@@ -5,6 +5,7 @@ import java.math.BigDecimal;
 import java.math.BigInteger;
 import java.util.Collection;
 import java.util.Date;
+import java.util.UUID;
 
 import jakarta.persistence.Basic;
 import jakarta.persistence.Entity;
@@ -36,13 +37,13 @@ public class LoanModel implements Serializable {
     @Basic(optional = false)
     @Lob
     @Column(name = "Id")
-    private String id;
+    private UUID id;
     @Basic(optional = false)
     @Column(name = "CustomerName")
     private String customerName;
     @Basic(optional = false)
     @Column(name = "CustomerId")
-    private String customerId;
+    private UUID customerId;
     @Basic(optional = false)
     @Column(name = "AcctNo")
     private String acctNo;
@@ -103,14 +104,14 @@ public class LoanModel implements Serializable {
     @Basic(optional = false)
     @Lob
     @Column(name = "CreatedById")
-    private String createdById;
+    private UUID createdById;
     @Basic(optional = false)
     @Column(name = "DateCreated")
     @Temporal(TemporalType.TIMESTAMP)
     private Date dateCreated;
     @Lob
     @Column(name = "LastModifiedById")
-    private String lastModifiedById;
+    private UUID lastModifiedById;
     @Column(name = "LastModifiedBy")
     private String lastModifiedBy;
     @Column(name = "LastModifiedDate")
@@ -120,7 +121,7 @@ public class LoanModel implements Serializable {
     private String approvedBy;
     @Lob
     @Column(name = "ApprovedById")
-    private String approvedById;
+    private UUID approvedById;
     @Column(name = "ApprovedDate")
     @Temporal(TemporalType.TIMESTAMP)
     private Date approvedDate;
@@ -129,7 +130,7 @@ public class LoanModel implements Serializable {
     private Date deletedDate;
     @Lob
     @Column(name = "DeletedById")
-    private String deletedById;
+    private UUID deletedById;
     @Column(name = "DeleteBy")
     private String deleteBy;
     @Column(name = "RequestStatus")
