@@ -1,0 +1,26 @@
+server:
+    port: 8082
+spring:
+    datasource:
+        driver-class-name: org.postgresql.Driver
+        password: postgres
+        url: jdbc:postgresql://localhost:5432/seaDev
+        username: postgres
+    jpa:
+        hibernate:
+            ddl-auto: none
+    flyway:
+        locations: classpath:db/migration
+        out-of-order: true
+        password: postgres
+        driver-class-name: org.postgresql.Driver
+        url: jdbc:postgresql://localhost:5432/seaDev
+        user: postgres
+    h2:
+        console.enabled: true
+    profiles:
+        active: DEV
+
+logging:
+    file:
+        name: LOGS/loanManagement.log
