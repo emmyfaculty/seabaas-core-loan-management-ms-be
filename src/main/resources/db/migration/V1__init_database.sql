@@ -492,7 +492,7 @@ CREATE TABLE IF NOT EXISTS "security_document" (
    "status" character varying(50) NOT NULL,
    "type" character varying(100),
    "created_by_id" uuid NOT NULL,
-   "Created_by" character varying(200) NOT NULL,
+   "created_by" character varying(200) NOT NULL,
    "date_created" timestamp without time zone NOT NULL,
    "last_modified_by_id" uuid,
    "last_modified_by" character varying(200),
