@@ -24,6 +24,7 @@ public class LoanController {
     public ResponseEntity<LoanModel> createLoan(LoanModel loan){
         return ResponseEntity.ok(loan);
     }
+    
     @GetMapping
     public Page<LoanModel> getAllLoans(
             @RequestParam(name = "page", defaultValue = "0") int page,
