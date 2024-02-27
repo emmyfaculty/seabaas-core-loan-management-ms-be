@@ -384,3 +384,7 @@ modules.order
 Module.symvers
 Mkfile.old
 dkms.conf
+*.lock
+.gradle
+*.lock
+.gradle/8.5/checksums/checksums.lock
