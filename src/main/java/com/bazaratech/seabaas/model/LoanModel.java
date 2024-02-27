@@ -3,8 +3,8 @@ package com.bazaratech.seabaas.model;
 import java.io.Serializable;
 import java.math.BigDecimal;
 import java.math.BigInteger;
+import java.time.LocalDateTime;
 import java.util.Collection;
-import java.util.Date;
 import java.util.UUID;
 
 import jakarta.persistence.Basic;
@@ -28,7 +28,7 @@ import lombok.Setter;
  * @author sakawabob
  */
 @Entity
-@Table(name = "loan")
+@Table(name = "Loan")
 @Getter
 @Setter
 public class LoanModel implements Serializable {
@@ -39,52 +39,51 @@ public class LoanModel implements Serializable {
     @Column(name = "Id")
     private UUID id;
     @Basic(optional = false)
-    @Column(name = "CustomerName")
+    @Column(name = "customerName")
     private String customerName;
     @Basic(optional = false)
-    @Column(name = "CustomerId")
+    @Column(name = "customerId")
     private UUID customerId;
     @Basic(optional = false)
-    @Column(name = "AcctNo")
+    @Column(name = "acctNo")
     private String acctNo;
     @Basic(optional = false)
     @Column(name = "BVN")
     private String bvn;
-    @Column(name = "ProductPurpose")
+    @Column(name = "productPurpose")
     private String productPurpose;
-    // @Max(value=?)  @Min(value=?)//if you know range of your decimal fields consider using these annotations to enforce field validation
     @Column(name = "Principal")
     private BigDecimal principal;
-    @Column(name = "InterestRate")
+    @Column(name = "interestRate")
     private Integer interestRate;
-    @Column(name = "TenorValue")
+    @Column(name = "tenorValue")
     private Integer tenorValue;
-    @Column(name = "TenorPeriod")
+    @Column(name = "tenorPeriod")
     private String tenorPeriod;
-    @Column(name = "IsMoratoriumReq")
+    @Column(name = "isMoratoriumReq")
     private Boolean isMoratoriumReq;
-    @Column(name = "MoratoriumValue")
+    @Column(name = "moratoriumValue")
     private Integer moratoriumValue;
-    @Column(name = "MoratoriumPeriod")
+    @Column(name = "moratoriumPeriod")
     private String moratoriumPeriod;
-    @Column(name = "MoratoriumDuration")
+    @Column(name = "moratoriumDuration")
     private String moratoriumDuration;
-    @Column(name = "IsGraceReq")
+    @Column(name = "isGraceReq")
     private Boolean isGraceReq;
-    @Column(name = "GraceValue")
+    @Column(name = "graceValue")
     private Integer graceValue;
-    @Column(name = "GracePeriod")
+    @Column(name = "gracePeriod")
     private String gracePeriod;
-    @Column(name = "DisburseMethd")
+    @Column(name = "disburseMethd")
     private String disburseMethd;
-    @Column(name = "DisburseAcct")
+    @Column(name = "disburseAcct")
     private String disburseAcct;
-    @Column(name = "DisburseDate")
+    @Column(name = "disburseDate")
     @Temporal(TemporalType.TIMESTAMP)
-    private Date disburseDate;
-    @Column(name = "OtherAcctNo")
+    private LocalDateTime disburseDate;
+    @Column(name = "otherAcctNo")
     private String otherAcctNo;
-    @Column(name = "IsDisburseNotReq")
+    @Column(name = "isDisburseNotReq")
     private Boolean isDisburseNotReq;
     @Column(name = "NotificationChannel")
     private String notificationChannel;
@@ -108,7 +107,7 @@ public class LoanModel implements Serializable {
     @Basic(optional = false)
     @Column(name = "DateCreated")
     @Temporal(TemporalType.TIMESTAMP)
-    private Date dateCreated;
+    private LocalDateTime dateCreated;
     @Lob
     @Column(name = "LastModifiedById")
     private UUID lastModifiedById;
@@ -116,7 +115,7 @@ public class LoanModel implements Serializable {
     private String lastModifiedBy;
     @Column(name = "LastModifiedDate")
     @Temporal(TemporalType.TIMESTAMP)
-    private Date lastModifiedDate;
+    private LocalDateTime lastModifiedDate;
     @Column(name = "ApprovedBy")
     private String approvedBy;
     @Lob
@@ -124,10 +123,10 @@ public class LoanModel implements Serializable {
     private UUID approvedById;
     @Column(name = "ApprovedDate")
     @Temporal(TemporalType.TIMESTAMP)
-    private Date approvedDate;
+    private LocalDateTime approvedDate;
     @Column(name = "DeletedDate")
     @Temporal(TemporalType.TIMESTAMP)
-    private Date deletedDate;
+    private LocalDateTime deletedDate;
     @Lob
     @Column(name = "DeletedById")
     private UUID deletedById;

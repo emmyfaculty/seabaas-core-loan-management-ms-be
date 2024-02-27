@@ -1,30 +1,67 @@
 package com.bazaratech.seabaas.controller;
 
+import com.bazaratech.seabaas.dto.LoanDto;
+import com.bazaratech.seabaas.dto.ProductDto;
+import com.bazaratech.seabaas.exceptions.NotFoundException;
 import com.bazaratech.seabaas.model.LoanModel;
 import com.bazaratech.seabaas.services.LoanService;
+
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RestController;
-import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.*;
+
+import java.util.List;
+import java.util.UUID;
 
 @RestController
 @RequestMapping("/api/v1/loans")
+//@Api(tags = "Loan Booking API")
 public class LoanController {
     private final LoanService loanService;
 
+    @Autowired
     public LoanController(LoanService loanService) {
         this.loanService = loanService;
     }
 
-    @PostMapping
-    public ResponseEntity<LoanModel> createLoan(LoanModel loan){
-        return ResponseEntity.ok(loan);
+    @PostMapping(consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
+    //@ApiOperation(value = "Create Loan", notes = "This endpoint creates a loan.")
+    @ResponseBody
+    public ResponseEntity<LoanDto> create(@RequestBody LoanDto loan){
+        return ResponseEntity.ok(loanService.createLoan(loan));
     }
-    @GetMapping
+
+    @PutMapping(value = "/{loanId}",consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
+    //@ApiOperation(value = "Get Loan", notes = "This endpoint retrieves a loan of a given loan Id.")
+    public ResponseEntity<LoanDto> update(@PathVariable UUID loanId, @RequestBody LoanDto loanUpdate){
+        return ResponseEntity.ok(loanService.updateLoan(loanId, loanUpdate));
+    }
+
+    @DeleteMapping(value = "/{loanId}", produces = MediaType.APPLICATION_JSON_VALUE)
+    //@ApiOperation(value = "Delete Loan", notes = "This endpoint deletes a loan of a given loan Id.")
+    public ResponseEntity<String> deleteLoan(@PathVariable UUID loanId) {
+        try {
+            loanService.deleteLoan(loanId);
+            return new ResponseEntity<>("Loan deleted successfully", HttpStatus.OK);
+        } catch (NotFoundException e) {
+            return new ResponseEntity<>("Loan not found", HttpStatus.NOT_FOUND);
+        } catch (Exception e) {
+            return new ResponseEntity<>("An error occurred while deleting the loan", HttpStatus.INTERNAL_SERVER_ERROR);
+        }
+    }
+
+    @GetMapping(value = "/filter", produces = MediaType.APPLICATION_JSON_VALUE)
+    //@ApiOperation(value = "Get Loan", notes = "This endpoint retrieves loans of given loan id or loan name.")
+    public List<LoanDto> filterLoans(@RequestParam(required = false) UUID loanId, @RequestParam(required = false) @RequestBody ProductDto product) {
+        return loanService.filterLoans(loanId, product);
+    }
+
+    @GetMapping(value = "/all", produces = MediaType.APPLICATION_JSON_VALUE)
+    //@ApiOperation(value = "Get Loan", notes = "This endpoint retrieves all loans.")
     public Page<LoanModel> getAllLoans(
             @RequestParam(name = "page", defaultValue = "0") int page,
             @RequestParam(name = "size", defaultValue = "10") int size) {
@@ -32,4 +69,13 @@ public class LoanController {
         Pageable pageable = Pageable.ofSize(size).withPage(page);
         return ResponseEntity.ok(loanService.getAllLoans(pageable)).getBody();
     }
+
+    @RequestMapping(path = "/allTest", method = RequestMethod.GET)
+    //@ApiOperation(value = "Get Loan", notes = "This endpoint retrieves all loans.")
+    @ResponseBody
+    public ResponseEntity<String> getAllLoans() {
+        //Pageable pageable = Pageable.ofSize(size).withPage(page);
+        return ResponseEntity.ok("Success");
+    }
+
 }

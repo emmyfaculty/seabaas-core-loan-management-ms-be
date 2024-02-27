@@ -1,0 +1,23 @@
+openapi: 3.0.3
+info:
+  description: loan_management_ms_be API
+  title: loan_management_ms_be API
+  version: 1.0.0
+servers:
+- url: https://loan_management_ms_be
+paths:
+  /loans/all:
+    get:
+      operationId: getAllLoans
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                type: string
+          description: OK
+      summary: GET loans/all
+      x-accepts: application/json
+components:
+  schemas: {}
+

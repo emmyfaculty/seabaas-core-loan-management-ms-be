@@ -1,11 +1,14 @@
 package com.bazaratech.seabaas.repository;
 
 import com.bazaratech.seabaas.model.LoanModel;
+import com.bazaratech.seabaas.model.ProductModel;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.stereotype.Repository;
 
+import java.util.List;
 import java.util.UUID;
 
 @Repository
 public interface LoanRepository extends JpaRepository<LoanModel, UUID> {
+    public List<LoanModel> findByProductId(ProductModel productId);
 }
