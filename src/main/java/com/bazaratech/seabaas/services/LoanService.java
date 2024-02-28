@@ -32,6 +32,7 @@ public class LoanService {
         this.loanRepository = loanRepository;
         this.modelMapper = modelMapper;
     }
+
     public LoanDto createLoan(LoanDto newLoan){
         LoanModel loanModel = modelMapper.map(newLoan,LoanModel.class);
         loanModel.setCreatedById(UUID.randomUUID());
