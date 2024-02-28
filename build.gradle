@@ -35,6 +35,9 @@ dependencies {
 	implementation 'org.postgresql:postgresql:42.7.2'
 	implementation 'com.h2database:h2:2.2.224'
 	implementation 'org.mapstruct:mapstruct:1.4.2.Final'
+	implementation 'org.springframework:spring-context'
+	implementation 'org.springframework.boot:spring-boot-starter'
+
 
 	compileOnly 'org.projectlombok:lombok'
 	developmentOnly 'org.springframework.boot:spring-boot-devtools'

@@ -3,11 +3,13 @@ package com.bazaratech.seabaas.model;
 import jakarta.persistence.*;
 import lombok.Getter;
 import lombok.Setter;
+import org.hibernate.annotations.GenericGenerator;
 
 import java.io.Serializable;
 import java.math.BigDecimal;
 import java.util.Collection;
 import java.util.Date;
+import java.util.UUID;
 
 /**
  *
@@ -22,8 +24,10 @@ public class ProductModel implements Serializable {
     @Id
     @Basic(optional = false)
     @Lob
-    @Column(name = "Id")
-    private String id;
+    @GeneratedValue(generator = "uuid2")
+    @GenericGenerator(name = "uuid2", strategy = "uuid2")
+    @Column(name = "id", columnDefinition = "BINARY(16)")
+    private UUID id;
     @Basic(optional = false)
     @Column(name = "Name")
     private String name;

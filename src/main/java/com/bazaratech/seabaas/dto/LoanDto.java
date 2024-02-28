@@ -17,14 +17,13 @@ import java.math.BigDecimal;
 import java.math.BigInteger;
 import java.util.Collection;
 import java.util.Date;
-import java.util.UUID;
 
 @Getter
 @Setter
 public class LoanDto {
-    private UUID id;
+    private String id;
     private String customerName;
-    private UUID customerId;
+    private String customerId;
     private String acctNo;
     private String bvn;
     private String productPurpose;
@@ -51,16 +50,16 @@ public class LoanDto {
     private String status;
     private String tenantId;
     private String createdBy;
-    private UUID createdById;
+    private String createdById;
     private Date dateCreated;
-    private UUID lastModifiedById;
+    private String lastModifiedById;
     private String lastModifiedBy;
     private Date lastModifiedDate;
     private String approvedBy;
-    private UUID approvedById;
+    private String approvedById;
     private Date approvedDate;
     private Date deletedDate;
-    private UUID deletedById;
+    private String deletedById;
     private String deleteBy;
     private String requestStatus;
     private BigInteger equityContribution;

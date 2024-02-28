@@ -23,7 +23,7 @@ import lombok.Setter;
  * @author sakawabob
  */
 @Entity
-@Table(name = "loandefaulters")
+@Table(name = "loan_defaulters")
 @Getter
 @Setter
 public class LoanDefaultersModel implements Serializable {

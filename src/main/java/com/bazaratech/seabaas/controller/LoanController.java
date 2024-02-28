@@ -31,13 +31,13 @@ public class LoanController {
     @PostMapping(consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
     //@ApiOperation(value = "Create Loan", notes = "This endpoint creates a loan.")
     @ResponseBody
-    public ResponseEntity<LoanDto> create(@RequestBody LoanDto loan){
+    public ResponseEntity<LoanDto> create(@RequestBody LoanModel loan){
         return ResponseEntity.ok(loanService.createLoan(loan));
     }
 
     @PutMapping(value = "/{loanId}",consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
     //@ApiOperation(value = "Get Loan", notes = "This endpoint retrieves a loan of a given loan Id.")
-    public ResponseEntity<LoanDto> update(@PathVariable UUID loanId, @RequestBody LoanDto loanUpdate){
+    public ResponseEntity<LoanModel> update(@PathVariable String loanId, @RequestBody LoanModel loanUpdate){
         return ResponseEntity.ok(loanService.updateLoan(loanId, loanUpdate));
     }
 
