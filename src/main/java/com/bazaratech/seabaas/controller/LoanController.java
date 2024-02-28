@@ -37,7 +37,7 @@ public class LoanController {
 
     @PutMapping(value = "/{loanId}",consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
     //@ApiOperation(value = "Get Loan", notes = "This endpoint retrieves a loan of a given loan Id.")
-    public ResponseEntity<LoanDto> update(@PathVariable UUID loanId, @RequestBody LoanDto loanUpdate){
+    public ResponseEntity<LoanModel> update(@PathVariable String loanId, @RequestBody LoanModel loanUpdate){
         return ResponseEntity.ok(loanService.updateLoan(loanId, loanUpdate));
     }
 
@@ -62,20 +62,12 @@ public class LoanController {
 
     @GetMapping(value = "/all", produces = MediaType.APPLICATION_JSON_VALUE)
     //@ApiOperation(value = "Get Loan", notes = "This endpoint retrieves all loans.")
-    public Page<LoanModel> getAllLoans(
+    public Page<LoanDto> getAllLoans(
             @RequestParam(name = "page", defaultValue = "0") int page,
             @RequestParam(name = "size", defaultValue = "10") int size) {
 
         Pageable pageable = Pageable.ofSize(size).withPage(page);
         return ResponseEntity.ok(loanService.getAllLoans(pageable)).getBody();
-    }
-
-    @RequestMapping(path = "/allTest", method = RequestMethod.GET)
-    //@ApiOperation(value = "Get Loan", notes = "This endpoint retrieves all loans.")
-    @ResponseBody
-    public ResponseEntity<String> getAllLoans() {
-        //Pageable pageable = Pageable.ofSize(size).withPage(page);
-        return ResponseEntity.ok("Success");
     }
 
 }

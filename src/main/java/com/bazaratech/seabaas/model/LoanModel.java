@@ -7,21 +7,11 @@ import java.time.LocalDateTime;
 import java.util.Collection;
 import java.util.UUID;
 
-import jakarta.persistence.Basic;
-import jakarta.persistence.Entity;
-import jakarta.persistence.Lob;
-import jakarta.persistence.Table;
-import jakarta.persistence.Id;
-import jakarta.persistence.Column;
-import jakarta.persistence.Temporal;
-import jakarta.persistence.TemporalType;
-import jakarta.persistence.JoinColumn;
-import jakarta.persistence.ManyToOne;
-import jakarta.persistence.OneToMany;
-import jakarta.persistence.OneToOne;
-import jakarta.persistence.CascadeType;
+import com.fasterxml.jackson.annotation.JsonInclude;
+import jakarta.persistence.*;
 import lombok.Getter;
 import lombok.Setter;
+import org.hibernate.annotations.GenericGenerator;
 
 /**
  *
@@ -36,148 +26,152 @@ public class LoanModel implements Serializable {
     @Id
     @Basic(optional = false)
     @Lob
-    @Column(name = "Id")
+    @GeneratedValue(generator = "uuid2")
+    @GenericGenerator(name = "uuid2", strategy = "uuid2")
+    @Column(name = "id", columnDefinition = "BINARY(16)")
     private UUID id;
     @Basic(optional = false)
-    @Column(name = "customerName")
+    @Column(name = "customer_name")
     private String customerName;
     @Basic(optional = false)
-    @Column(name = "customerId")
-    private UUID customerId;
+    @Column(name = "customer_id")
+    private String customerId;
     @Basic(optional = false)
-    @Column(name = "acctNo")
+    @Column(name = "acct_no")
     private String acctNo;
     @Basic(optional = false)
-    @Column(name = "BVN")
+    @Column(name = "bvn")
     private String bvn;
-    @Column(name = "productPurpose")
+    @Column(name = "product_purpose")
     private String productPurpose;
-    @Column(name = "Principal")
+    @Column(name = "principal")
     private BigDecimal principal;
-    @Column(name = "interestRate")
+    @Column(name = "interest_rate")
     private Integer interestRate;
-    @Column(name = "tenorValue")
+    @Column(name = "tenor_value")
     private Integer tenorValue;
-    @Column(name = "tenorPeriod")
+    @Column(name = "tenor_period")
     private String tenorPeriod;
-    @Column(name = "isMoratoriumReq")
+    @Column(name = "is_moratorium_req")
     private Boolean isMoratoriumReq;
-    @Column(name = "moratoriumValue")
+    @Column(name = "moratorium_value")
     private Integer moratoriumValue;
-    @Column(name = "moratoriumPeriod")
+    @Column(name = "moratorium_period")
     private String moratoriumPeriod;
-    @Column(name = "moratoriumDuration")
+    @Column(name = "moratorium_duration")
     private String moratoriumDuration;
-    @Column(name = "isGraceReq")
+    @Column(name = "is_grace_req")
     private Boolean isGraceReq;
-    @Column(name = "graceValue")
+    @Column(name = "grace_value")
     private Integer graceValue;
-    @Column(name = "gracePeriod")
+    @Column(name = "grace_period")
     private String gracePeriod;
-    @Column(name = "disburseMethd")
+    @Column(name = "disburse_methd")
     private String disburseMethd;
-    @Column(name = "disburseAcct")
+    @Column(name = "disburse_acct")
     private String disburseAcct;
-    @Column(name = "disburseDate")
+    @Column(name = "disburse_date")
     @Temporal(TemporalType.TIMESTAMP)
     private LocalDateTime disburseDate;
-    @Column(name = "otherAcctNo")
+    @Column(name = "other_acct_no")
     private String otherAcctNo;
-    @Column(name = "isDisburseNotReq")
+    @Column(name = "is_disburse_not_req")
     private Boolean isDisburseNotReq;
-    @Column(name = "NotificationChannel")
+    @Column(name = "notification_channel")
     private String notificationChannel;
-    @Column(name = "RepaymentChannel")
+    @Column(name = "repayment_channel")
     private String repaymentChannel;
-    @Column(name = "RepaymentSource")
+    @Column(name = "repayment_source")
     private String repaymentSource;
-    @Column(name = "RepaymentAcct")
+    @Column(name = "repayment_acct")
     private String repaymentAcct;
-    @Column(name = "Status")
+    @Column(name = "status")
     private String status;
-    @Column(name = "TenantId")
+    @Column(name = "tenant_id")
     private String tenantId;
     @Basic(optional = false)
-    @Column(name = "CreatedBy")
+    @Column(name = "created_by")
     private String createdBy;
     @Basic(optional = false)
     @Lob
-    @Column(name = "CreatedById")
+    @Column(name = "created_by_id")
     private UUID createdById;
     @Basic(optional = false)
-    @Column(name = "DateCreated")
+    @Column(name = "date_created")
     @Temporal(TemporalType.TIMESTAMP)
     private LocalDateTime dateCreated;
     @Lob
-    @Column(name = "LastModifiedById")
-    private UUID lastModifiedById;
-    @Column(name = "LastModifiedBy")
+    @Column(name = "last_modified_by_id")
+    private String lastModifiedById;
+    @Column(name = "last_modified_by")
     private String lastModifiedBy;
-    @Column(name = "LastModifiedDate")
+    @Column(name = "last_modified_date")
     @Temporal(TemporalType.TIMESTAMP)
     private LocalDateTime lastModifiedDate;
-    @Column(name = "ApprovedBy")
+    @Column(name = "approved_by")
     private String approvedBy;
     @Lob
-    @Column(name = "ApprovedById")
-    private UUID approvedById;
-    @Column(name = "ApprovedDate")
+    @Column(name = "approved_by_id")
+    private String approvedById;
+    @Column(name = "approved_date")
     @Temporal(TemporalType.TIMESTAMP)
     private LocalDateTime approvedDate;
-    @Column(name = "DeletedDate")
+    @Column(name = "deleted_date")
     @Temporal(TemporalType.TIMESTAMP)
     private LocalDateTime deletedDate;
     @Lob
-    @Column(name = "DeletedById")
-    private UUID deletedById;
-    @Column(name = "DeleteBy")
+    @Column(name = "deleted_by_id")
+    private String deletedById;
+    @Column(name = "delete_by")
     private String deleteBy;
-    @Column(name = "RequestStatus")
+    @Column(name = "request_status")
     private String requestStatus;
-    @Column(name = "EquityContribution")
+    @Column(name = "equity_contribution")
     private BigInteger equityContribution;
-    @Column(name = "RepaymentFrequency")
+    @Column(name = "repayment_frequency")
     private String repaymentFrequency;
-    @Column(name = "RepaymentFrequencyPeriod")
+    @Column(name = "repayment_frequency_period")
     private String repaymentFrequencyPeriod;
-    @Column(name = "RepaymentFrequencyStartDate")
+    @Column(name = "repayment_frequency_start_date")
     private String repaymentFrequencyStartDate;
-    @Column(name = "RepaymentFrequencyValue")
+    @Column(name = "repayment_frequency_value")
     private String repaymentFrequencyValue;
-    @Column(name = "RepaymentPattern")
+    @Column(name = "repayment_pattern")
     private String repaymentPattern;
-    @Column(name = "DisbursementAccountLedgerId")
+    @Column(name = "disbursement_account_ledger_id")
     private String disbursementAccountLedgerId;
     @Basic(optional = false)
-    @Column(name = "CustomerCategory")
+    @Column(name = "customer_category")
     private String customerCategory;
     @Basic(optional = false)
-    @Column(name = "LoanAccount")
+    @Column(name = "loan_account")
     private String loanAccount;
-    @Column(name = "OldData")
+    @Column(name = "old_data")
     private String oldData;
     @Basic(optional = false)
-    @Column(name = "IsNotificationEnabled")
+    @Column(name = "is_notification_enabled")
     private boolean isNotificationEnabled;
-    @Column(name = "SupportingDocument")
+    @Column(name = "supporting_document")
     private String supportingDocument;
     @OneToMany(cascade = CascadeType.ALL, mappedBy = "loanId")
-    private Collection<LoanRepaymentActivityModel> loanRepaymentActivityCollection;
+    private Collection<SystemEventsAuditModel> systemEventsAuditCollection;
+    @JoinColumn(name = "product_id", referencedColumnName = "id")
+    @ManyToOne
+    private ProductModel productId;
+    @OneToMany(cascade = CascadeType.ALL, mappedBy = "loanId")
+    private Collection<DisburseLoanDetailsModel> disburseLoanDetailsCollection;
     @OneToMany(cascade = CascadeType.ALL, mappedBy = "loanId")
     private Collection<InterestAccrualActivityModel> interestAccrualActivityCollection;
     @OneToMany(cascade = CascadeType.ALL, mappedBy = "loanId")
-    private Collection<LoanAssetModel> loanAssetCollection;
-    @JoinColumn(name = "ProductId", referencedColumnName = "Id")
-    @ManyToOne
-    private ProductModel productId;
-    @OneToOne(cascade = CascadeType.ALL, mappedBy = "loanId")
-    private LoanDefaultersModel loanDefaulters;
+    private Collection<LoanRepaymentActivityModel> loanRepaymentActivityCollection;
+    @OneToMany(cascade = CascadeType.ALL, mappedBy = "loanId")
+    private Collection<LoanActivityModel> loanActivityCollection;
     @OneToMany(cascade = CascadeType.ALL, mappedBy = "loanId")
     private Collection<LoanReconciliationActivityModel> loanReconciliationActivityCollection;
     @OneToMany(mappedBy = "loanId")
     private Collection<LoanRepaymentScheduleModel> loanRepaymentScheduleCollection;
     @OneToMany(cascade = CascadeType.ALL, mappedBy = "loanId")
-    private Collection<DisburseLoanDetailsModel> disburseLoanDetailsCollection;
-    @OneToMany(cascade = CascadeType.ALL, mappedBy = "loanId")
-    private Collection<LoanActivityModel> loanActivityCollection;
+    private Collection<LoanAssetModel> loanAssetCollection;
+    @OneToOne(cascade = CascadeType.ALL, mappedBy = "loanId")
+    private LoanDefaultersModel loanDefaulters;
 }
