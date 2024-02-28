@@ -3,11 +3,10 @@ package com.bazaratech.seabaas.services;
 import com.bazaratech.seabaas.dto.LoanDto;
 import com.bazaratech.seabaas.dto.ProductDto;
 import com.bazaratech.seabaas.exceptions.NotFoundException;
-import com.bazaratech.seabaas.mapper.LoanMapper;
-import com.bazaratech.seabaas.mapper.ProductMapper;
 import com.bazaratech.seabaas.model.LoanModel;
 import com.bazaratech.seabaas.model.ProductModel;
 import com.bazaratech.seabaas.repository.LoanRepository;
+import org.modelmapper.ModelMapper;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.BeanUtils;
@@ -20,48 +19,31 @@ import org.springframework.stereotype.Service;
 
 import java.time.LocalDateTime;
 import java.util.*;
+import java.util.stream.Collectors;
 
 @Service
 public class LoanService {
- private final LoanRepository loanRepository;
-
+    private final LoanRepository loanRepository;
     private final Logger log = LoggerFactory.getLogger(this.getClass());
-
-    private final LoanMapper loanMapper = LoanMapper.INSTANCE;
-    private final ProductMapper productMapper = ProductMapper.INSTANCE;
+    private final ModelMapper modelMapper;
 
     @Autowired
-    public LoanService(LoanRepository loanRepository) {
+    public LoanService(LoanRepository loanRepository, ModelMapper modelMapper) {
         this.loanRepository = loanRepository;
+        this.modelMapper = modelMapper;
     }
-    public LoanDto createLoan(LoanModel newLoan){
-        //LoanModel loan = loanMapper.loanDtoToLoan(newLoan);
-
-        // to be updated with actual creator details
-        //loan.setCreatedBy("");
-        //loan.setCreatedById(null);
-
-        LoanModel savedLoan = loanRepository.save(newLoan);
-        return loanMapper.loanToLoanDto(savedLoan);
+    public LoanDto createLoan(LoanDto newLoan){
+        LoanModel loanModel = modelMapper.map(newLoan,LoanModel.class);
+        loanModel.setCreatedById(UUID.randomUUID());
+        loanModel.setCreatedBy("TEST");
+        loanModel.setDateCreated(getCurrentTimestamp());
+        LoanModel res = loanRepository.save(loanModel);
+        return modelMapper.map(res, LoanDto.class);
     }
-/*
-    public LoanDto updateLoan(UUID loanId, LoanDto updatedLoanDto) {
-        LoanModel existingLoan = loanRepository.findById(loanId)
-                .orElseThrow(() -> new NotFoundException("Loan not found"));
 
-        loanMapper.updateLoanFromDto(updatedLoanDto, existingLoan);
-
-        // to be updated with actual updater details
-        existingLoan.setLastModifiedBy("");
-        existingLoan.setLastModifiedById(null);
-        existingLoan.setLastModifiedDate(getCurrentTimestamp());
-
-        LoanModel updatedLoan = loanRepository.save(existingLoan);
-        return loanMapper.loanToLoanDto(updatedLoan);
-    }
-*/
 public LoanModel updateLoan(String loanId, LoanModel updatedLoan) {
-    Optional<LoanModel> existingLoanOptional = loanRepository.findById(convertStringToUuid(loanId));
+    Optional<LoanModel> existingLoanOptional = Optional.ofNullable(loanRepository.findById(convertStringToUuid(loanId))
+            .orElseThrow(() -> new NotFoundException("Loan not found")));
 
     if (existingLoanOptional.isPresent()) {
         LoanModel existingLoan = existingLoanOptional.get();
@@ -97,21 +79,25 @@ public LoanModel updateLoan(String loanId, LoanModel updatedLoan) {
 
         loanRepository.delete(existingLoan);
     }
-
     public List<LoanDto> filterLoans(UUID loanId, ProductDto product) {
         if (loanId != null) {
-            return loanMapper.loanListToLoanDtoList(loanRepository.findById(loanId).stream().toList());
+            return loanRepository.findById(loanId).map(this::convertModelToDto)
+                    .stream().collect(Collectors.toList());
         } else if (product != null) {
-            ProductModel productModel =productMapper.productDtoToProduct(product);
+            ProductModel productModel = modelMapper.map(product, ProductModel.class);
 
-            return loanMapper.loanListToLoanDtoList(loanRepository.findByProductId(productModel));
+            return loanRepository.findByProductId(productModel).stream().map(this::convertModelToDto).collect(Collectors.toList());
         } else {
-            return loanMapper.loanListToLoanDtoList(loanRepository.findAll());
+            return loanRepository.findAll().stream().map(this::convertModelToDto).collect(Collectors.toList());
         }
     }
 
-    public Page<LoanModel> getAllLoans(Pageable pageable){
-        return loanRepository.findAll(pageable);
+    public Page<LoanDto> getAllLoans(Pageable pageable){
+        return loanRepository.findAll(pageable).map(this::convertModelToDto);
+    }
+
+    public LoanDto convertModelToDto(LoanModel loanModel) {
+        return modelMapper.map(loanModel, LoanDto.class);
     }
 
     private LocalDateTime getCurrentTimestamp(){

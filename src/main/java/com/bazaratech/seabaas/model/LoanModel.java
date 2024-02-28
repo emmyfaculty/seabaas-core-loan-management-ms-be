@@ -7,6 +7,7 @@ import java.time.LocalDateTime;
 import java.util.Collection;
 import java.util.UUID;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
 import jakarta.persistence.*;
 import lombok.Getter;
 import lombok.Setter;
@@ -38,8 +39,13 @@ public class LoanModel implements Serializable {
     @Basic(optional = false)
     @Column(name = "acct_no")
     private String acctNo;
+    @Basic(optional = false)
+    @Column(name = "bvn")
+    private String bvn;
     @Column(name = "product_purpose")
     private String productPurpose;
+    @Column(name = "principal")
+    private BigDecimal principal;
     @Column(name = "interest_rate")
     private Integer interestRate;
     @Column(name = "tenor_value")
@@ -79,6 +85,8 @@ public class LoanModel implements Serializable {
     private String repaymentSource;
     @Column(name = "repayment_acct")
     private String repaymentAcct;
+    @Column(name = "status")
+    private String status;
     @Column(name = "tenant_id")
     private String tenantId;
     @Basic(optional = false)
@@ -87,14 +95,14 @@ public class LoanModel implements Serializable {
     @Basic(optional = false)
     @Lob
     @Column(name = "created_by_id")
-    private Object createdById;
+    private UUID createdById;
     @Basic(optional = false)
     @Column(name = "date_created")
     @Temporal(TemporalType.TIMESTAMP)
     private LocalDateTime dateCreated;
     @Lob
     @Column(name = "last_modified_by_id")
-    private Object lastModifiedById;
+    private String lastModifiedById;
     @Column(name = "last_modified_by")
     private String lastModifiedBy;
     @Column(name = "last_modified_date")
@@ -104,7 +112,7 @@ public class LoanModel implements Serializable {
     private String approvedBy;
     @Lob
     @Column(name = "approved_by_id")
-    private Object approvedById;
+    private String approvedById;
     @Column(name = "approved_date")
     @Temporal(TemporalType.TIMESTAMP)
     private LocalDateTime approvedDate;
@@ -113,13 +121,13 @@ public class LoanModel implements Serializable {
     private LocalDateTime deletedDate;
     @Lob
     @Column(name = "deleted_by_id")
-    private Object deletedById;
+    private String deletedById;
     @Column(name = "delete_by")
     private String deleteBy;
     @Column(name = "request_status")
     private String requestStatus;
     @Column(name = "equity_contribution")
-    private Long equityContribution;
+    private BigInteger equityContribution;
     @Column(name = "repayment_frequency")
     private String repaymentFrequency;
     @Column(name = "repayment_frequency_period")
@@ -145,9 +153,25 @@ public class LoanModel implements Serializable {
     private boolean isNotificationEnabled;
     @Column(name = "supporting_document")
     private String supportingDocument;
+    @OneToMany(cascade = CascadeType.ALL, mappedBy = "loanId")
+    private Collection<SystemEventsAuditModel> systemEventsAuditCollection;
     @JoinColumn(name = "product_id", referencedColumnName = "id")
     @ManyToOne
     private ProductModel productId;
     @OneToMany(cascade = CascadeType.ALL, mappedBy = "loanId")
-    private Collection<SystemEventsAuditModel> systemAuditEventsCollection;
+    private Collection<DisburseLoanDetailsModel> disburseLoanDetailsCollection;
+    @OneToMany(cascade = CascadeType.ALL, mappedBy = "loanId")
+    private Collection<InterestAccrualActivityModel> interestAccrualActivityCollection;
+    @OneToMany(cascade = CascadeType.ALL, mappedBy = "loanId")
+    private Collection<LoanRepaymentActivityModel> loanRepaymentActivityCollection;
+    @OneToMany(cascade = CascadeType.ALL, mappedBy = "loanId")
+    private Collection<LoanActivityModel> loanActivityCollection;
+    @OneToMany(cascade = CascadeType.ALL, mappedBy = "loanId")
+    private Collection<LoanReconciliationActivityModel> loanReconciliationActivityCollection;
+    @OneToMany(mappedBy = "loanId")
+    private Collection<LoanRepaymentScheduleModel> loanRepaymentScheduleCollection;
+    @OneToMany(cascade = CascadeType.ALL, mappedBy = "loanId")
+    private Collection<LoanAssetModel> loanAssetCollection;
+    @OneToOne(cascade = CascadeType.ALL, mappedBy = "loanId")
+    private LoanDefaultersModel loanDefaulters;
 }
