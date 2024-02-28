@@ -1,26 +1,41 @@
+logging:
+    file:
+        name: LOGS/loanManagement.log
+    level:
+        org:
+            springframework:
+                web: DEBUG
 server:
     port: 8082
+    servlet:
+        context-path: /lm
 spring:
     datasource:
         driver-class-name: org.postgresql.Driver
         password: postgres
         url: jdbc:postgresql://localhost:5432/seaDev
         username: postgres
-    jpa:
-        hibernate:
-            ddl-auto: none
     flyway:
+        driver-class-name: org.postgresql.Driver
         locations: classpath:db/migration
         out-of-order: true
         password: postgres
-        driver-class-name: org.postgresql.Driver
         url: jdbc:postgresql://localhost:5432/seaDev
         user: postgres
     h2:
-        console.enabled: true
+        console:
+            enabled: true
+    jpa:
+        hibernate:
+            ddl-auto: none
+    mvc:
+        pathmatch:
+            matching-strategy: ant_path_matcher
     profiles:
         active: DEV
-
-logging:
-    file:
-        name: LOGS/loanManagement.log
+springfox:
+    documentation:
+        swagger-ui:
+            enabled: true
+            path: /swagger-ui.html
+            title: Loan Management Microservice BE
