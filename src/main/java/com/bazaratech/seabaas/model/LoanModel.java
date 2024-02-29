@@ -174,4 +174,5 @@ public class LoanModel implements Serializable {
     private Collection<LoanAssetModel> loanAssetCollection;
     @OneToOne(cascade = CascadeType.ALL, mappedBy = "loanId")
     private LoanDefaultersModel loanDefaulters;
+
 }

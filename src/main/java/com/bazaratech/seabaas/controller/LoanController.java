@@ -2,6 +2,7 @@ package com.bazaratech.seabaas.controller;
 
 import com.bazaratech.seabaas.dto.LoanDto;
 import com.bazaratech.seabaas.dto.ProductDto;
+import com.bazaratech.seabaas.dto.response.ResponseBodyWrapperDto;
 import com.bazaratech.seabaas.exceptions.NotFoundException;
 import com.bazaratech.seabaas.model.LoanModel;
 import com.bazaratech.seabaas.services.LoanService;
@@ -31,7 +32,7 @@ public class LoanController {
     @PostMapping(consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
     //@ApiOperation(value = "Create Loan", notes = "This endpoint creates a loan.")
     @ResponseBody
-    public ResponseEntity<LoanDto> create(@RequestBody LoanDto loan){
+    public ResponseEntity<ResponseBodyWrapperDto<LoanDto>> create(@RequestBody LoanDto loan){
         return ResponseEntity.ok(loanService.createLoan(loan));
     }
 
@@ -62,7 +63,7 @@ public class LoanController {
 
     @GetMapping(value = "/all", produces = MediaType.APPLICATION_JSON_VALUE)
     //@ApiOperation(value = "Get Loan", notes = "This endpoint retrieves all loans.")
-    public Page<LoanDto> getAllLoans(
+    public Page<ResponseBodyWrapperDto<LoanDto>> getAllLoans(
             @RequestParam(name = "page", defaultValue = "0") int page,
             @RequestParam(name = "size", defaultValue = "10") int size) {
 
