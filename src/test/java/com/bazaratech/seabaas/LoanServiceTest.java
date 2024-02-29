@@ -11,6 +11,7 @@ import org.junit.jupiter.api.Test;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.Mockito;
+import org.modelmapper.ModelMapper;
 
 import java.util.Optional;
 import java.util.UUID;
@@ -21,6 +22,9 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 public class LoanServiceTest {
     @Mock
     private LoanRepository loanRepository;
+
+    @Mock
+    private ModelMapper modelMapper;
 
     @InjectMocks
     private LoanService loanService;
@@ -44,7 +48,7 @@ public class LoanServiceTest {
     void testUpdateLoan() {
         // Arrange
         String loanId = "123e4567-e89b-12d3-a456-426614174000";
-        LoanModel existingLoan = new LoanModel();
+        LoanDto existingLoan = null;
         try {
             existingLoan = new ObjectMapper().readValue("{\n" +
                     "    \"id\": \"123e4567-e89b-12d3-a456-426614174000\",\n" +
@@ -113,12 +117,12 @@ public class LoanServiceTest {
                     "    \"loanRepaymentScheduleCollection\": [],\n" +
                     "    \"disburseLoanDetailsCollection\": [],\n" +
                     "    \"loanActivityCollection\": []\n" +
-                    "}", LoanModel.class);
+                    "}", LoanDto.class);
         } catch (JsonProcessingException e) {
             throw new RuntimeException(e);
         }
 
-        LoanModel updatedLoan = null;
+        LoanDto updatedLoan = null;
         try {
             updatedLoan = new ObjectMapper().readValue("{\n" +
                     "    \"id\": \"123e4567-e89b-12d3-a456-426614174000\",\n" +
@@ -162,17 +166,17 @@ public class LoanServiceTest {
                     "    \"oldData\": null,\n" +
                     "    \"isNotificationEnabled\": true,\n" +
                     "    \"supportingDocument\": \"path/to/document.pdf\",\n" +
-                    "}", LoanModel.class);
+                    "}", LoanDto.class);
         } catch (JsonProcessingException e) {
             throw new RuntimeException(e);
         }
 
         // Mock the behavior of the loanRepository
-        Mockito.when(loanRepository.findById(UUID.fromString(loanId))).thenReturn(Optional.of(existingLoan));
-        Mockito.when(loanRepository.save(Mockito.any(LoanModel.class))).thenReturn(existingLoan);
+        Mockito.when(loanRepository.findById(UUID.fromString(loanId))).thenReturn(Optional.of(modelMapper.map(existingLoan,LoanModel.class)));
+        Mockito.when(loanRepository.save(Mockito.any(LoanModel.class))).thenReturn(modelMapper.map(existingLoan,LoanModel.class));
 
         // Act
-        LoanModel updatedLoanResult = loanService.updateLoan(loanId, updatedLoan);
+        LoanDto updatedLoanResult = loanService.updateLoan(loanId, updatedLoan).getData();
 
         // Assert
         assertEquals(existingLoan, updatedLoanResult);
@@ -191,6 +195,6 @@ public class LoanServiceTest {
         Mockito.when(loanRepository.findById(UUID.fromString(loanId))).thenReturn(Optional.empty());
 
         // Act and Assert
-        assertThrows(EntityNotFoundException.class, () -> loanService.updateLoan(loanId, updatedLoan));
+        assertThrows(EntityNotFoundException.class, () -> loanService.updateLoan(loanId, modelMapper.map(updatedLoan,LoanDto.class)));
     }
 }
