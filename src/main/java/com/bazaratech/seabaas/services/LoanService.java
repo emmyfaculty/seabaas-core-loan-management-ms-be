@@ -2,6 +2,7 @@ package com.bazaratech.seabaas.services;
 
 import com.bazaratech.seabaas.dto.LoanDto;
 import com.bazaratech.seabaas.dto.ProductDto;
+import com.bazaratech.seabaas.exceptions.BadRequestException;
 import com.bazaratech.seabaas.exceptions.NotFoundException;
 import com.bazaratech.seabaas.model.LoanModel;
 import com.bazaratech.seabaas.model.ProductModel;
@@ -36,38 +37,37 @@ public class LoanService {
         this.modelMapper = modelMapper;
     }
 
-    public LoanDto createLoan(LoanDto newLoan){
+    public LoanDto createLoan(LoanDto newLoan) {
         //retrieving the product to validate all the product related checks before creating the loan
-        Optional<ProductModel> productOptional = Optional.ofNullable(productRepository.findById(newLoan.getProductId().getId()))
+        Optional<ProductModel> productOptional = Optional.of(productRepository.findById(newLoan.getProductId().getId()))
                 .orElseThrow(() -> new NotFoundException("Product not found"));
 
-        //check if the loan amount is within the product minimum and maximum loan principal
-        if (isBetween(newLoan.getPrincipal(), productOptional.get().getMinLoanPrincipal(), productOptional.get().getMaxLoanPrincipal())) {
+            //check if the loan amount is within the product minimum and maximum loan principal
+            if (productOptional.isPresent() && isBetween(newLoan.getPrincipal(), productOptional.get().getMinLoanPrincipal(), productOptional.get().getMaxLoanPrincipal())) {
 
-            //check if the loan tenor is within the product minimum and maximum loan tenor
-            if (isBetween(BigDecimal.valueOf(newLoan.getTenorValue()), BigDecimal.valueOf(productOptional.get().getMinLoanTenure()), BigDecimal.valueOf(productOptional.get().getMaxLoanTenure()))) {
+                //check if the loan tenor is within the product minimum and maximum loan tenor
+                if (isBetween(BigDecimal.valueOf(newLoan.getTenorValue()), BigDecimal.valueOf(productOptional.get().getMinLoanTenure()), BigDecimal.valueOf(productOptional.get().getMaxLoanTenure()))) {
 
-                //check if the loan interest rate is within the product minimum and maximum loan interest rate
-                if (isBetween(BigDecimal.valueOf(newLoan.getInterestRate()), BigDecimal.valueOf(productOptional.get().getMinInterestRate()), BigDecimal.valueOf(productOptional.get().getMaxInterestRate()))) {
+                    //check if the loan interest rate is within the product minimum and maximum loan interest rate
+                    if (isBetween(BigDecimal.valueOf(newLoan.getInterestRate()), BigDecimal.valueOf(productOptional.get().getMinInterestRate()), BigDecimal.valueOf(productOptional.get().getMaxInterestRate()))) {
 
-                    LoanModel loanModel = modelMapper.map(newLoan, LoanModel.class);
-                    loanModel.setCreatedById(UUID.randomUUID());
-                    loanModel.setCreatedBy("TEST"); //todo:get the user from the session
-                    loanModel.setDateCreated(getCurrentTimestamp());
-                    LoanModel res = loanRepository.save(loanModel);
+                        LoanModel loanModel = modelMapper.map(newLoan, LoanModel.class);
+                        loanModel.setCreatedById(UUID.randomUUID());
+                        loanModel.setCreatedBy("TEST"); //todo:get the user from the session
+                        loanModel.setDateCreated(getCurrentTimestamp());
+                        LoanModel res = loanRepository.save(loanModel);
 
-                    return modelMapper.map(res, LoanDto.class);
+                        return modelMapper.map(res, LoanDto.class);
+                    } else {
+                        throw new BadRequestException("Loan interest rate is less than the product minimum or greater than the product maximum");
+                    }
                 } else {
-                    throw new NotFoundException("Loan interest rate is less than the product minimum or greater than the product maximum");
+                    throw new BadRequestException("Loan tenor is less than the product minimum or greater than the product maximum");
                 }
             } else {
-                throw new NotFoundException("Loan tenor is less than the product minimum or greater than the product maximum");
+                throw new BadRequestException("Loan amount is less than the product minimum or greater than the product maximum");
             }
-        } else {
-            throw new NotFoundException("Loan amount is less than the product minimum or greater than the product maximum");
         }
-
-    }
 
 public LoanModel updateLoan(String loanId, LoanModel updatedLoan) {
     Optional<LoanModel> existingLoanOptional = Optional.ofNullable(loanRepository.findById(convertStringToUuid(loanId))
