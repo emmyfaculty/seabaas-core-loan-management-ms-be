@@ -143,7 +143,10 @@ public ResponseBodyWrapperDto<LoanDto> updateLoan(String loanId, LoanDto updated
                 new ResponseBodyWrapperDto<>(createResponseStatusDto(), loanDto));
     }
     private ResponseStatusDto createResponseStatusDto() {
-        return new ResponseStatusDto("0", "Success");
+        ResponseStatusDto status = new ResponseStatusDto();
+        status.setStatusDesc("Success");
+        status.setStatusCode("0");
+        return status;
     }
     public LoanDto convertModelToDto(LoanModel loanModel) {
         return modelMapper.map(loanModel, LoanDto.class);
