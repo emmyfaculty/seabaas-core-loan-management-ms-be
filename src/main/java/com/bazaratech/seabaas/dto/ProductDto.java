@@ -2,13 +2,17 @@ package com.bazaratech.seabaas.dto;
 
 import com.bazaratech.seabaas.model.*;
 import jakarta.persistence.*;
+import lombok.Getter;
+import lombok.Setter;
 
 import java.math.BigDecimal;
 import java.util.Collection;
 import java.util.Date;
-
+import java.util.UUID;
+@Getter
+@Setter
 public class ProductDto {
-    private String id;
+    private UUID id;
     private String name;
     private String description;
     private String code;

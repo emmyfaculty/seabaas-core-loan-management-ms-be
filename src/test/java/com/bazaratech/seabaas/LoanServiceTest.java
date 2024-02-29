@@ -34,7 +34,7 @@ public class LoanServiceTest {
         //Mockito.when(loanRepository.save(Mockito.any(LoanModel.class))).thenReturn(loan);
 
         // Act
-        LoanDto createdLoan = loanService.createLoan(loan);
+        LoanDto createdLoan = loanService.createLoan(loan).getData();
 
         // Assert
         assertEquals(loan, createdLoan);

@@ -5,6 +5,7 @@ import lombok.Getter;
 import lombok.Setter;
 import org.hibernate.annotations.GenericGenerator;
 
+import java.io.Serial;
 import java.io.Serializable;
 import java.math.BigDecimal;
 import java.util.Collection;
@@ -20,6 +21,7 @@ import java.util.UUID;
 @Getter
 @Setter
 public class ProductModel implements Serializable {
+    @Serial
     private static final long serialVersionUID = 1L;
     @Id
     @Basic(optional = false)
