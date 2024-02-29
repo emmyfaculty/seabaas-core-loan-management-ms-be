@@ -1,22 +1,14 @@
 package com.bazaratech.seabaas.model;
 
 import java.io.Serializable;
-import java.util.Date;
+import java.time.LocalDateTime;
+import java.util.UUID;
 
-import jakarta.persistence.Basic;
-import jakarta.persistence.Entity;
-import jakarta.persistence.Lob;
-import jakarta.persistence.Table;
-import jakarta.persistence.Id;
-import jakarta.persistence.Column;
-import jakarta.persistence.Temporal;
-import jakarta.persistence.TemporalType;
-import jakarta.persistence.JoinColumn;
-import jakarta.persistence.ManyToOne;
-import jakarta.persistence.OneToMany;
-import jakarta.persistence.CascadeType;
+import com.bazaratech.seabaas.enums.LoanActivityState;
+import jakarta.persistence.*;
 import lombok.Getter;
 import lombok.Setter;
+import org.hibernate.annotations.GenericGenerator;
 
 /**
  *
@@ -31,50 +23,53 @@ public class LoanActivityModel implements Serializable {
     @Id
     @Basic(optional = false)
     @Lob
-    @Column(name = "Id")
-    private String id;
-    @Column(name = "CommentText")
+    @GeneratedValue(generator = "uuid2")
+    @GenericGenerator(name = "uuid2", strategy = "uuid2")
+    @Column(name = "id", columnDefinition = "BINARY(16)")
+    private UUID id;
+    @Column(name = "comment_text")
     private String commentText;
-    @Column(name = "Action")
-    private String action;
+    @Enumerated(EnumType.STRING)
+    @Column(name = "action")
+    private LoanActivityState action;
     @Basic(optional = false)
     @Lob
-    @Column(name = "CreatedById")
-    private String createdById;
+    @Column(name = "created_by_id")
+    private Object createdById;
     @Basic(optional = false)
-    @Column(name = "CreatedBy")
+    @Column(name = "created_by")
     private String createdBy;
     @Basic(optional = false)
-    @Column(name = "DateCreated")
+    @Column(name = "date_created")
     @Temporal(TemporalType.TIMESTAMP)
-    private Date dateCreated;
+    private LocalDateTime dateCreated;
     @Lob
-    @Column(name = "LastModifiedById")
-    private String lastModifiedById;
-    @Column(name = "LastModifiedBy")
+    @Column(name = "last_modified_by_id")
+    private Object lastModifiedById;
+    @Column(name = "last_modified_by")
     private String lastModifiedBy;
-    @Column(name = "LastModifiedDate")
+    @Column(name = "last_modified_date")
     @Temporal(TemporalType.TIMESTAMP)
-    private Date lastModifiedDate;
-    @Column(name = "ApprovedBy")
+    private LocalDateTime lastModifiedDate;
+    @Column(name = "approved_by")
     private String approvedBy;
     @Lob
-    @Column(name = "ApprovedById")
-    private String approvedById;
-    @Column(name = "ApprovedDate")
+    @Column(name = "approved_by_id")
+    private Object approvedById;
+    @Column(name = "approved_date")
     @Temporal(TemporalType.TIMESTAMP)
-    private Date approvedDate;
-    @Column(name = "TenantId")
+    private LocalDateTime approvedDate;
+    @Column(name = "tenant_id")
     private String tenantId;
-    @Column(name = "DeletedDate")
+    @Column(name = "deleted_date")
     @Temporal(TemporalType.TIMESTAMP)
-    private Date deletedDate;
+    private LocalDateTime deletedDate;
     @Lob
-    @Column(name = "DeletedById")
-    private String deletedById;
-    @Column(name = "DeleteBy")
+    @Column(name = "deleted_by_id")
+    private Object deletedById;
+    @Column(name = "delete_by")
     private String deleteBy;
-    @JoinColumn(name = "LoanId", referencedColumnName = "Id")
+    @JoinColumn(name = "loan_id", referencedColumnName = "id")
     @ManyToOne(optional = false)
     private LoanModel loanId;
 

@@ -38,7 +38,7 @@ public class LoanController {
 
     @PutMapping(value = "/{loanId}",consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
     //@ApiOperation(value = "Get Loan", notes = "This endpoint retrieves a loan of a given loan Id.")
-    public ResponseEntity<LoanModel> update(@PathVariable String loanId, @RequestBody LoanModel loanUpdate){
+    public ResponseEntity<ResponseBodyWrapperDto<LoanDto>> update(@PathVariable String loanId, @RequestBody LoanDto loanUpdate){
         return ResponseEntity.ok(loanService.updateLoan(loanId, loanUpdate));
     }
 

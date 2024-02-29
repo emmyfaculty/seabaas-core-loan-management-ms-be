@@ -4,10 +4,13 @@ import com.bazaratech.seabaas.dto.LoanDto;
 import com.bazaratech.seabaas.dto.ProductDto;
 import com.bazaratech.seabaas.dto.response.ResponseBodyWrapperDto;
 import com.bazaratech.seabaas.dto.response.ResponseStatusDto;
+import com.bazaratech.seabaas.enums.LoanActivityState;
 import com.bazaratech.seabaas.exceptions.BadRequestException;
 import com.bazaratech.seabaas.exceptions.NotFoundException;
+import com.bazaratech.seabaas.model.LoanActivityModel;
 import com.bazaratech.seabaas.model.LoanModel;
 import com.bazaratech.seabaas.model.ProductModel;
+import com.bazaratech.seabaas.repository.LoanActivityRepository;
 import com.bazaratech.seabaas.repository.LoanRepository;
 import com.bazaratech.seabaas.repository.ProductRepository;
 
@@ -29,13 +32,15 @@ import java.util.stream.Collectors;
 @Service
 public class LoanService {
     private final LoanRepository loanRepository;
-    private ProductRepository productRepository;
+    private final ProductRepository productRepository;
+    private final LoanActivityRepository loanActivityRepository;
     private final Logger log = LoggerFactory.getLogger(this.getClass());
     private final ModelMapper modelMapper;
 
-    public LoanService(LoanRepository loanRepository, ProductRepository productRepository, ModelMapper modelMapper) {
+    public LoanService(LoanRepository loanRepository, ProductRepository productRepository, LoanActivityRepository loanActivityRepository, ModelMapper modelMapper) {
         this.loanRepository = loanRepository;
         this.productRepository = productRepository;
+        this.loanActivityRepository = loanActivityRepository;
         this.modelMapper = modelMapper;
     }
 
@@ -46,20 +51,22 @@ public class LoanService {
                 new NotFoundException("Product with product Id:" + newLoan.getProductId().getId() + " not found"));
 
             //check if the loan amount is within the product minimum and maximum loan principal
-            if (isBetween(newLoan.getPrincipal(), productOptional.get().getMinLoanPrincipal(), productOptional.get().getMaxLoanPrincipal())) {
+            if (isPrincipalAmountWithinProductMinAndMax(newLoan, productOptional.get())) {
                 //check if the loan tenor is within the product minimum and maximum loan tenor
-                if (isBetween(BigDecimal.valueOf(newLoan.getTenorValue()), BigDecimal.valueOf(productOptional.get().getMinLoanTenure()), BigDecimal.valueOf(productOptional.get().getMaxLoanTenure()))) {
-
+                if (isLoanTenorWithinProductMinAndMax(newLoan, productOptional.get())) {
                     //check if the loan interest rate is within the product minimum and maximum loan interest rate
-                    if (isBetween(BigDecimal.valueOf(newLoan.getInterestRate()), BigDecimal.valueOf(productOptional.get().getMinInterestRate()), BigDecimal.valueOf(productOptional.get().getMaxInterestRate()))) {
+                    if (isInterestRateWithinProductMinAndMax(newLoan, productOptional.get())) {
                         LoanModel loanModel = modelMapper.map(newLoan, LoanModel.class);
                         loanModel.setCreatedById(UUID.randomUUID());
                         loanModel.setCreatedBy("TEST"); //todo:get the user from the session
                         loanModel.setDateCreated(getCurrentTimestamp());
                         LoanModel res = loanRepository.save(loanModel);
-                        ResponseStatusDto statusDto = new ResponseStatusDto("0","Success");
+                        ResponseStatusDto statusDto = new ResponseStatusDto("0", "Success");
 
-                        return new ResponseBodyWrapperDto<>(statusDto,modelMapper.map(res, LoanDto.class));
+                        //log loan activities
+                        logLoanActivities(res, LoanActivityState.INITIATION);
+
+                        return new ResponseBodyWrapperDto<>(statusDto, modelMapper.map(res, LoanDto.class));
                     } else {
                         throw new BadRequestException("Loan interest rate is less than the product minimum or greater than the product maximum");
                     }
@@ -69,40 +76,45 @@ public class LoanService {
             } else {
                 throw new BadRequestException("Loan amount is less than the product minimum or greater than the product maximum");
             }
+    }
+
+public ResponseBodyWrapperDto<LoanDto> updateLoan(String loanId, LoanDto updatedLoan) {
+        Optional<ProductModel> productOptional = productRepository.findById(updatedLoan.getProductId().getId());
+
+        productOptional.orElseThrow(() ->
+            new NotFoundException("Product with product Id:" + updatedLoan.getProductId().getId() + " not found"));
+
+    Optional<LoanModel> existingLoanOptional = loanRepository.findById(convertStringToUuid(loanId));
+
+    existingLoanOptional.orElseThrow(() ->
+            new NotFoundException("Product with product Id:" + updatedLoan.getProductId().getId() + " not found"));
+
+    LoanModel existingLoan = existingLoanOptional.get();
+    // Copy non-null properties from updatedLoan to existingLoan
+    BeanUtils.copyProperties(updatedLoan, existingLoan, getNullPropertyNames(updatedLoan));
+
+    if (updatedLoan.getPrincipal() != null && isPrincipalAmountWithinProductMinAndMax(updatedLoan, productOptional.get())) {
+        //check if the loan tenor is within the product minimum and maximum loan tenor
+        if (isLoanTenorWithinProductMinAndMax(updatedLoan,productOptional.get())) {
+            //check if the loan interest rate is within the product minimum and maximum loan interest rate
+            if (isInterestRateWithinProductMinAndMax(updatedLoan, productOptional.get())) {
+                LoanModel updated = loanRepository.save(existingLoan);
+
+                logLoanActivities(updated,LoanActivityState.UPDATES);
+
+                ResponseStatusDto statusDto = new ResponseStatusDto("0", "Success");
+
+                return new ResponseBodyWrapperDto<>(statusDto,modelMapper.map(updated, LoanDto.class));
+            } else {
+                throw new BadRequestException("Loan interest rate is less than the product minimum or greater than the product maximum");
+            }
+        } else {
+            throw new BadRequestException("Loan tenor is less than the product minimum or greater than the product maximum");
         }
-
-public LoanModel updateLoan(String loanId, LoanModel updatedLoan) {
-    Optional<LoanModel> existingLoanOptional = Optional.ofNullable(loanRepository.findById(convertStringToUuid(loanId))
-            .orElseThrow(() -> new NotFoundException("Loan not found")));
-
-    if (existingLoanOptional.isPresent()) {
-        LoanModel existingLoan = existingLoanOptional.get();
-
-        // Copy non-null properties from updatedLoan to existingLoan
-        BeanUtils.copyProperties(updatedLoan, existingLoan, getNullPropertyNames(updatedLoan));
-
-        // Save the updated loan
-        return loanRepository.save(existingLoan);
     } else {
-        // Handle case where the loan with given ID doesn't exist
-        throw new NotFoundException("Loan with ID " + loanId + " not found");
+        throw new BadRequestException("Loan amount is less than the product minimum or greater than the product maximum");
     }
 }
-
-    // Helper method to get null property names
-    private String[] getNullPropertyNames(Object source) {
-        final BeanWrapper src = new BeanWrapperImpl(source);
-        java.beans.PropertyDescriptor[] pds = src.getPropertyDescriptors();
-
-        Set<String> emptyNames = new HashSet<>();
-        for (java.beans.PropertyDescriptor pd : pds) {
-            Object srcValue = src.getPropertyValue(pd.getName());
-            if (srcValue == null) emptyNames.add(pd.getName());
-        }
-
-        String[] result = new String[emptyNames.size()];
-        return emptyNames.toArray(result);
-    }
 
     public void deleteLoan(UUID loanId) {
         LoanModel existingLoan = loanRepository.findById(loanId)
@@ -131,10 +143,27 @@ public LoanModel updateLoan(String loanId, LoanModel updatedLoan) {
                 new ResponseBodyWrapperDto<>(createResponseStatusDto(), loanDto));
     }
     private ResponseStatusDto createResponseStatusDto() {
-        return new ResponseStatusDto("0", "Success");
+        ResponseStatusDto status = new ResponseStatusDto();
+        status.setStatusDesc("Success");
+        status.setStatusCode("0");
+        return status;
     }
     public LoanDto convertModelToDto(LoanModel loanModel) {
         return modelMapper.map(loanModel, LoanDto.class);
+    }
+
+    private void logLoanActivities(LoanModel loan, LoanActivityState state){
+        LoanActivityModel loanActivityModel = new LoanActivityModel();
+        loanActivityModel.setCreatedBy("");
+        loanActivityModel.setLoanId(loan);
+        loanActivityModel.setDateCreated(getCurrentTimestamp());
+        loanActivityModel.setAction(state); //The state depends on the loan approval level
+        loanActivityModel.setCreatedById(UUID.randomUUID());
+        loanActivityModel.setCommentText("");
+        loanActivityModel.setTenantId("tenant-id");
+
+        loanActivityRepository.save(loanActivityModel);
+
     }
 
     private LocalDateTime getCurrentTimestamp(){
@@ -154,5 +183,29 @@ public LoanModel updateLoan(String loanId, LoanModel updatedLoan) {
 
     private boolean isBetween(BigDecimal value, BigDecimal min, BigDecimal max) {
         return value.compareTo(min) >= 0 && value.compareTo(max) <= 0;
+    }
+    private boolean isLoanTenorWithinProductMinAndMax(LoanDto loan, ProductModel product) {
+        return isBetween(BigDecimal.valueOf(loan.getTenorValue()), BigDecimal.valueOf(product.getMinLoanTenure()), BigDecimal.valueOf(product.getMaxLoanTenure()));
+    }
+    private boolean isPrincipalAmountWithinProductMinAndMax(LoanDto updatedLoan, ProductModel productModel) {
+        return isBetween(updatedLoan.getPrincipal(), productModel.getMinLoanPrincipal(), productModel.getMaxLoanPrincipal());
+    }
+    private boolean isInterestRateWithinProductMinAndMax(LoanDto updatedLoan, ProductModel product) {
+        return isBetween(BigDecimal.valueOf(updatedLoan.getInterestRate()), BigDecimal.valueOf(product.getMinInterestRate()), BigDecimal.valueOf(product.getMaxInterestRate()));
+    }
+
+    // Helper method to get null property names
+    private String[] getNullPropertyNames(Object source) {
+        final BeanWrapper src = new BeanWrapperImpl(source);
+        java.beans.PropertyDescriptor[] pds = src.getPropertyDescriptors();
+
+        Set<String> emptyNames = new HashSet<>();
+        for (java.beans.PropertyDescriptor pd : pds) {
+            Object srcValue = src.getPropertyValue(pd.getName());
+            if (srcValue == null) emptyNames.add(pd.getName());
+        }
+
+        String[] result = new String[emptyNames.size()];
+        return emptyNames.toArray(result);
     }
 }
