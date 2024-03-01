@@ -6,99 +6,93 @@ package com.bazaratech.seabaas.model;
 
 import java.io.Serializable;
 import java.math.BigInteger;
-import java.util.Date;
+import java.time.LocalDateTime;
+import java.util.UUID;
 
-import jakarta.persistence.Basic;
-import jakarta.persistence.Entity;
-import jakarta.persistence.Lob;
-import jakarta.persistence.Table;
-import jakarta.persistence.Id;
-import jakarta.persistence.Column;
-import jakarta.persistence.Temporal;
-import jakarta.persistence.TemporalType;
-import jakarta.persistence.JoinColumn;
-import jakarta.persistence.ManyToOne;
+import jakarta.persistence.*;
 import lombok.Getter;
 import lombok.Setter;
+import org.hibernate.annotations.GenericGenerator;
 
 /**
  *
  * @author sakawabob
  */
 @Entity
-@Table(name = "loanrepaymentactivity")
+@Table(name = "loan_repayment_activity")
 @Getter
 @Setter
 public class LoanRepaymentActivityModel implements Serializable {
 
-    private static final long serialVersionUID = 1L;
     @Id
     @Basic(optional = false)
     @Lob
-    @Column(name = "Id")
-    private String id;
+    @GeneratedValue(generator = "uuid2")
+    @GenericGenerator(name = "uuid2", strategy = "uuid2")
+    @Column(name = "id", columnDefinition = "BINARY(16)")
+    private UUID id;
     @Basic(optional = false)
-    @Column(name = "Comment")
+    @Column(name = "comment")
     private String comment;
     @Basic(optional = false)
-    @Column(name = "Action")
+    @Column(name = "action")
     private String action;
     @Lob
-    @Column(name = "CreatedById")
+    @Column(name = "created_by_id")
     private String createdById;
-    @Column(name = "CreatedBy")
+    @Column(name = "created_by")
     private String createdBy;
-    @Column(name = "DateCreated")
+    @Column(name = "date_created")
     @Temporal(TemporalType.TIMESTAMP)
-    private Date dateCreated;
+    private LocalDateTime dateCreated;
     @Lob
-    @Column(name = "LastModifiedById")
+    @Column(name = "last_modified_by_id")
     private String lastModifiedById;
-    @Column(name = "LastModifiedBy")
+    @Column(name = "last_modified_by")
     private String lastModifiedBy;
-    @Column(name = "LastModifiedDate")
+    @Column(name = "last_modified_date")
     @Temporal(TemporalType.TIMESTAMP)
-    private Date lastModifiedDate;
-    @Column(name = "TenantId")
+    private LocalDateTime lastModifiedDate;
+    @Column(name = "tenant_id")
     private String tenantId;
-    @Column(name = "DeletedDate")
+    @Column(name = "deleted_date")
     @Temporal(TemporalType.TIMESTAMP)
-    private Date deletedDate;
+    private LocalDateTime deletedDate;
     @Lob
-    @Column(name = "DeletedById")
+    @Column(name = "deleted_by_id")
     private String deletedById;
-    @Column(name = "DeleteBy")
+    @Column(name = "delete_by")
     private String deleteBy;
-    @Column(name = "EMI")
+    @Column(name = "emi")
     private BigInteger emi;
     @Basic(optional = false)
-    @Column(name = "IsPrincipalRepaymentSuccessful")
+    @Column(name = "is_principal_repayment_successful")
     private boolean isPrincipalRepaymentSuccessful;
-    @Column(name = "Interest")
+    @Column(name = "interest")
     private BigInteger interest;
-    @Column(name = "OutstandingPrincipalAtTheBeginning")
+    @Column(name = "outstanding_principal_at_the_beginning")
     private BigInteger outstandingPrincipalAtTheBeginning;
-    @Column(name = "OutstandingPrincipalAtTheEnd")
+    @Column(name = "outstanding_principal_at_the_end")
     private BigInteger outstandingPrincipalAtTheEnd;
-    @Column(name = "PrincipalComponent")
+    @Column(name = "principal_component")
     private BigInteger principalComponent;
     @Basic(optional = false)
-    @Column(name = "IsPaymentCalculationCompleted")
-    private boolean isPaymentCalculationCompleted;
-    @Column(name = "InterestReferenceId")
+    @Column(name = "isPayment_calculation_completed")
+    private boolean isPaymentcalculationcompleted;
+    @Column(name = "interest_reference_id")
     private String interestReferenceId;
     @Basic(optional = false)
-    @Column(name = "IsInterestRepaymentSuccessful")
+    @Column(name = "is_interest_repayment_successful")
     private boolean isInterestRepaymentSuccessful;
-    @Column(name = "IsPenaltyRepaymentSuccessful")
+    @Column(name = "is_penalty_repayment_successful")
     private Boolean isPenaltyRepaymentSuccessful;
-    @Column(name = "PenaltyReferenceId")
+    @Column(name = "penalty_reference_id")
     private String penaltyReferenceId;
-    @Column(name = "PrincipalReferenceId")
+    @Column(name = "principal_reference_id")
     private String principalReferenceId;
-    @Column(name = "PenaltyAmountPaid")
+    @Column(name = "penalty_amount_paid")
     private BigInteger penaltyAmountPaid;
-    @JoinColumn(name = "LoanId", referencedColumnName = "Id")
+    @JoinColumn(name = "loan_id", referencedColumnName = "id")
     @ManyToOne(optional = false)
     private LoanModel loanId;
 }

@@ -3,24 +3,19 @@ package com.bazaratech.seabaas.model;
 import java.io.Serial;
 import java.io.Serializable;
 import java.math.BigDecimal;
+import java.util.UUID;
 
-import jakarta.persistence.Basic;
-import jakarta.persistence.Entity;
-import jakarta.persistence.Lob;
-import jakarta.persistence.Table;
-import jakarta.persistence.Id;
-import jakarta.persistence.Column;
-import jakarta.persistence.JoinColumn;
-import jakarta.persistence.ManyToOne;
+import jakarta.persistence.*;
 import lombok.Getter;
 import lombok.Setter;
+import org.hibernate.annotations.GenericGenerator;
 
 /**
  *
  * @author sakawabob
  */
 @Entity
-@Table(name = "eligibilitycriteriasecuritydoc", catalog = "seaDev", schema = "seadev")
+@Table(name = "eligibility_criteria_security_doc")
 @Getter
 @Setter
 public class EligibilityCriteriaSecurityDocModel implements Serializable {
@@ -29,30 +24,31 @@ public class EligibilityCriteriaSecurityDocModel implements Serializable {
     @Id
     @Basic(optional = false)
     @Lob
-    @Column(name = "Id")
-    private String id;
-    // @Max(value=?)  @Min(value=?)//if you know range of your decimal fields consider using these annotations to enforce field validation
-    @Column(name = "Value")
+    @GeneratedValue(generator = "uuid2")
+    @GenericGenerator(name = "uuid2", strategy = "uuid2")
+    @Column(name = "id", columnDefinition = "BINARY(16)")
+    private UUID id;
+    @Column(name = "value")
     private BigDecimal value;
-    @Column(name = "Unit")
+    @Column(name = "unit")
     private String unit;
-    @Column(name = "SecurityDocName")
+    @Column(name = "security_doc_name")
     private String securityDocName;
     @Lob
-    @Column(name = "OtherEligibilityReqJson")
+    @Column(name = "other_eligibility_req_json")
     private String otherEligibilityReqJson;
     @Lob
-    @Column(name = "ProductId")
+    @Column(name = "product_id")
     private String productId;
-    @Column(name = "Type")
+    @Column(name = "type")
     private String type;
-    @JoinColumn(name = "OtherEligibilityReqId", referencedColumnName = "Id")
+    @JoinColumn(name = "other_eligibility_req_id", referencedColumnName = "id")
     @ManyToOne
     private OtherEligibilityReqModel otherEligibilityReqId;
-    @JoinColumn(name = "ProductEligibilityCriteriaId", referencedColumnName = "Id")
+    @JoinColumn(name = "product_eligibility_criteria_id", referencedColumnName = "id")
     @ManyToOne(optional = false)
     private ProductEligibilityCriteriaModel productEligibilityCriteriaId;
-    @JoinColumn(name = "SecurityDocId", referencedColumnName = "Id")
+    @JoinColumn(name = "security_doc_id", referencedColumnName = "id")
     @ManyToOne
     private SecurityDocumentModel securityDocId;
 }

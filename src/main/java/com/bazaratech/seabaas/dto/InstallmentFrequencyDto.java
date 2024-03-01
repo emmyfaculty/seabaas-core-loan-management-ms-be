@@ -15,4 +15,7 @@ public class InstallmentFrequencyDto {
         this.id = id;
         this.frequencyName = frequencyName;
     }
+    public InstallmentFrequencyDto(){
+
+    }
 }

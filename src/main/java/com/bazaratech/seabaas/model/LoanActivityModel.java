@@ -1,7 +1,7 @@
 package com.bazaratech.seabaas.model;
 
 import java.io.Serializable;
-import java.time.LocalDateTime;
+import java.util.Date;
 import java.util.UUID;
 
 import com.bazaratech.seabaas.enums.LoanActivityState;
@@ -42,7 +42,7 @@ public class LoanActivityModel implements Serializable {
     @Basic(optional = false)
     @Column(name = "date_created")
     @Temporal(TemporalType.TIMESTAMP)
-    private LocalDateTime dateCreated;
+    private Date dateCreated;
     @Lob
     @Column(name = "last_modified_by_id")
     private Object lastModifiedById;
@@ -50,7 +50,7 @@ public class LoanActivityModel implements Serializable {
     private String lastModifiedBy;
     @Column(name = "last_modified_date")
     @Temporal(TemporalType.TIMESTAMP)
-    private LocalDateTime lastModifiedDate;
+    private Date lastModifiedDate;
     @Column(name = "approved_by")
     private String approvedBy;
     @Lob
@@ -58,12 +58,12 @@ public class LoanActivityModel implements Serializable {
     private Object approvedById;
     @Column(name = "approved_date")
     @Temporal(TemporalType.TIMESTAMP)
-    private LocalDateTime approvedDate;
+    private Date approvedDate;
     @Column(name = "tenant_id")
     private String tenantId;
     @Column(name = "deleted_date")
     @Temporal(TemporalType.TIMESTAMP)
-    private LocalDateTime deletedDate;
+    private Date deletedDate;
     @Lob
     @Column(name = "deleted_by_id")
     private Object deletedById;

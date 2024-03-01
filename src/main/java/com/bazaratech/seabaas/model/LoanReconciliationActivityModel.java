@@ -6,28 +6,21 @@ package com.bazaratech.seabaas.model;
 
 import java.io.Serializable;
 import java.math.BigInteger;
-import java.util.Date;
+import java.time.LocalDateTime;
+import java.util.UUID;
 
-import jakarta.persistence.Basic;
-import jakarta.persistence.Entity;
-import jakarta.persistence.Lob;
-import jakarta.persistence.Table;
-import jakarta.persistence.Id;
-import jakarta.persistence.Column;
-import jakarta.persistence.Temporal;
-import jakarta.persistence.TemporalType;
-import jakarta.persistence.JoinColumn;
-import jakarta.persistence.ManyToOne;
+import jakarta.persistence.*;
 
 import lombok.Getter;
 import lombok.Setter;
+import org.hibernate.annotations.GenericGenerator;
 
 /**
  *
  * @author sakawabob
  */
 @Entity
-@Table(name = "loanreconciliationactivity")
+@Table(name = "loan_reconciliation_activity")
 @Getter
 @Setter
 public class LoanReconciliationActivityModel implements Serializable {
@@ -36,90 +29,92 @@ public class LoanReconciliationActivityModel implements Serializable {
     @Id
     @Basic(optional = false)
     @Lob
-    @Column(name = "Id")
-    private String id;
+    @GeneratedValue(generator = "uuid2")
+    @GenericGenerator(name = "uuid2", strategy = "uuid2")
+    @Column(name = "id", columnDefinition = "BINARY(16)")
+    private UUID id;
     @Basic(optional = false)
-    @Column(name = "Comment")
+    @Column(name = "comment")
     private String comment;
-    @Column(name = "JournalEntryResponseForPrincipal")
+    @Column(name = "journal_entry_response_for_principal")
     private String journalEntryResponseForPrincipal;
-    @Column(name = "JournalEntryResponseForInterest")
+    @Column(name = "journal_entry_response_for_interest")
     private String journalEntryResponseForInterest;
-    @Column(name = "JournalEntryResponseForPenalty")
+    @Column(name = "journal_entry_response_for_penalty")
     private String journalEntryResponseForPenalty;
     @Basic(optional = false)
-    @Column(name = "LoanRepaymentJsonResponse")
+    @Column(name = "loan_repayment_json_response")
     private String loanRepaymentJsonResponse;
     @Basic(optional = false)
-    @Column(name = "IsPrincipalReconciled")
+    @Column(name = "is_principal_reconciled")
     private boolean isPrincipalReconciled;
     @Basic(optional = false)
-    @Column(name = "IsInterestReconciled")
+    @Column(name = "is_interest_reconciled")
     private boolean isInterestReconciled;
     @Basic(optional = false)
-    @Column(name = "IsPenaltyReconciled")
+    @Column(name = "is_penalty_reconciled")
     private boolean isPenaltyReconciled;
     @Basic(optional = false)
     @Lob
-    @Column(name = "CreatedById")
+    @Column(name = "created_by_id")
     private String createdById;
-    @Column(name = "CreatedBy")
+    @Column(name = "created_by")
     private String createdBy;
     @Basic(optional = false)
-    @Column(name = "DateCreated")
+    @Column(name = "date_created")
     @Temporal(TemporalType.TIMESTAMP)
-    private Date dateCreated;
+    private LocalDateTime dateCreated;
     @Lob
-    @Column(name = "LastModifiedById")
+    @Column(name = "last_modified_by_id")
     private String lastModifiedById;
-    @Column(name = "LastModifiedBy")
+    @Column(name = "last_modified_by")
     private String lastModifiedBy;
-    @Column(name = "LastModifiedDate")
+    @Column(name = "last_modified_date")
     @Temporal(TemporalType.TIMESTAMP)
-    private Date lastModifiedDate;
-    @Column(name = "TenantId")
+    private LocalDateTime lastModifiedDate;
+    @Column(name = "tenant_id")
     private String tenantId;
-    @Column(name = "DeletedDate")
+    @Column(name = "deleted_sate")
     @Temporal(TemporalType.TIMESTAMP)
-    private Date deletedDate;
+    private LocalDateTime deletedSate;
     @Lob
-    @Column(name = "DeletedById")
+    @Column(name = "deleted_by_id")
     private String deletedById;
-    @Column(name = "DeleteBy")
+    @Column(name = "delete_by")
     private String deleteBy;
-    @Column(name = "InterestAmountCalculated")
-    private BigInteger interestAmountCalculated;
-    @Column(name = "InterestAmountCredited")
+    @Column(name = "interest_amount_salculated")
+    private BigInteger interestAmountSalculated;
+    @Column(name = "interest_amount_credited")
     private BigInteger interestAmountCredited;
-    @Column(name = "InterestAmountDebited")
+    @Column(name = "interest_amount_debited")
     private BigInteger interestAmountDebited;
-    @Column(name = "PenaltyAmountCalculated")
+    @Column(name = "penalty_amount_calculated")
     private BigInteger penaltyAmountCalculated;
-    @Column(name = "PenaltyAmountCredited")
+    @Column(name = "penalty_amount_credited")
     private BigInteger penaltyAmountCredited;
-    @Column(name = "PenaltyAmountDebited")
+    @Column(name = "penalty_amount_debited")
     private BigInteger penaltyAmountDebited;
-    @Column(name = "PrincipalAmountCalculated")
+    @Column(name = "principal_amount_calculated")
     private BigInteger principalAmountCalculated;
-    @Column(name = "PrincipalAmountCredited")
+    @Column(name = "principal_amount_credited")
     private BigInteger principalAmountCredited;
-    @Column(name = "PrincipalAmountDebited")
+    @Column(name = "principal_amount_debited")
     private BigInteger principalAmountDebited;
     @Basic(optional = false)
-    @Column(name = "InterestAccrualCalculated")
+    @Column(name = "interest_accrual_calculated")
     private BigInteger interestAccrualCalculated;
     @Basic(optional = false)
-    @Column(name = "InterestAccrualCredited")
+    @Column(name = "interest_accrual_credited")
     private BigInteger interestAccrualCredited;
     @Basic(optional = false)
-    @Column(name = "InterestAccrualDebited")
+    @Column(name = "interest_accrual_debited")
     private BigInteger interestAccrualDebited;
     @Basic(optional = false)
-    @Column(name = "IsInterestAccrualReconciled")
+    @Column(name = "is_interest_accrual_reconciled")
     private boolean isInterestAccrualReconciled;
-    @Column(name = "JournalEntryResponseForInterestAccrual")
+    @Column(name = "journal_entry_response_for_interest_accrual")
     private String journalEntryResponseForInterestAccrual;
-    @JoinColumn(name = "LoanId", referencedColumnName = "Id")
+    @JoinColumn(name = "loan_id", referencedColumnName = "id")
     @ManyToOne(optional = false)
     private LoanModel loanId;
 
