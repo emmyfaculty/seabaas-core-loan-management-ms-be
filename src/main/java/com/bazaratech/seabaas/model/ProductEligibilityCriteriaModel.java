@@ -2,30 +2,22 @@ package com.bazaratech.seabaas.model;
 
 import java.io.Serializable;
 import java.math.BigDecimal;
+import java.time.LocalDateTime;
 import java.util.Collection;
-import java.util.Date;
 
-import jakarta.persistence.Basic;
-import jakarta.persistence.Entity;
-import jakarta.persistence.Lob;
-import jakarta.persistence.Table;
-import jakarta.persistence.Id;
-import jakarta.persistence.Column;
-import jakarta.persistence.Temporal;
-import jakarta.persistence.TemporalType;
-import jakarta.persistence.JoinColumn;
-import jakarta.persistence.ManyToOne;
-import jakarta.persistence.OneToMany;
-import jakarta.persistence.CascadeType;
+import java.util.UUID;
+
+import jakarta.persistence.*;
 import lombok.Getter;
 import lombok.Setter;
+import org.hibernate.annotations.GenericGenerator;
 
 /**
  *
  * @author sakawabob
  */
 @Entity
-@Table(name = "producteligibilitycriteria")
+@Table(name = "product_eligibility_criteria")
 @Getter
 @Setter
 public class ProductEligibilityCriteriaModel implements Serializable {
@@ -33,85 +25,87 @@ public class ProductEligibilityCriteriaModel implements Serializable {
     @Id
     @Basic(optional = false)
     @Lob
-    @Column(name = "Id")
-    private String id;
-    @Column(name = "Status")
+    @GeneratedValue(generator = "uuid2")
+    @GenericGenerator(name = "uuid2", strategy = "uuid2")
+    @Column(name = "id", columnDefinition = "BINARY(16)")
+    private UUID id;
+    @Column(name = "status")
     private String status;
-    @Column(name = "EarnType")
+    @Column(name = "earn_type")
     private String earnType;
-    @Column(name = "EarnValue")
+    @Column(name = "earn_value")
     private BigDecimal earnValue;
     @Basic(optional = false)
-    @Column(name = "EarnPeriodValue")
+    @Column(name = "earn_period_value")
     private int earnPeriodValue;
-    @Column(name = "EarnPeriod")
+    @Column(name = "earn_period")
     private String earnPeriod;
     @Basic(optional = false)
-    @Column(name = "RequireEarning")
+    @Column(name = "require_earning")
     private boolean requireEarning;
     @Basic(optional = false)
-    @Column(name = "RequireEquityContrib")
+    @Column(name = "require_equity_contrib")
     private boolean requireEquityContrib;
-    @Column(name = "EquityContribType")
+    @Column(name = "equity_contrib_type")
     private String equityContribType;
     @Basic(optional = false)
-    @Column(name = "ContributionValueFrom")
+    @Column(name = "contribution_value_from")
     private BigDecimal contributionValueFrom;
     @Basic(optional = false)
-    @Column(name = "ContributionValueTo")
+    @Column(name = "contribution_value_to")
     private BigDecimal contributionValueTo;
     @Basic(optional = false)
-    @Column(name = "RequireSecurity")
+    @Column(name = "require_security")
     private boolean requireSecurity;
     @Basic(optional = false)
-    @Column(name = "RequireOtherEligibilityCriteria")
+    @Column(name = "require_other_eligibility_criteria")
     private boolean requireOtherEligibilityCriteria;
     @Basic(optional = false)
-    @Column(name = "HasEligibility")
+    @Column(name = "has_eligibility")
     private boolean hasEligibility;
     @Basic(optional = false)
-    @Column(name = "IsDraft")
+    @Column(name = "is_draft")
     private boolean isDraft;
-    @Column(name = "DeletedDate")
+    @Column(name = "deleted_date")
     @Temporal(TemporalType.TIMESTAMP)
-    private Date deletedDate;
+    private LocalDateTime deletedDate;
     @Lob
-    @Column(name = "DeletedById")
+    @Column(name = "deleted_by_id")
     private String deletedById;
-    @Column(name = "DeleteBy")
+    @Column(name = "delete_by")
     private String deleteBy;
-    @Column(name = "ApprovedBy")
+    @Column(name = "approved_by")
     private String approvedBy;
     @Lob
-    @Column(name = "ApprovedById")
+    @Column(name = "approved_by_id")
     private String approvedById;
-    @Column(name = "ApprovedDate")
+    @Column(name = "approved_date")
     @Temporal(TemporalType.TIMESTAMP)
-    private Date approvedDate;
+    private LocalDateTime approvedDate;
     @Lob
-    @Column(name = "LastModifiedById")
+    @Column(name = "last_modified_by_id")
     private String lastModifiedById;
-    @Column(name = "LastModifiedBy")
+    @Column(name = "last_modified_by")
     private String lastModifiedBy;
-    @Column(name = "LastModifiedDate")
+    @Column(name = "last_modified_date")
     @Temporal(TemporalType.TIMESTAMP)
-    private Date lastModifiedDate;
+    private LocalDateTime lastModifiedDate;
     @Basic(optional = false)
     @Lob
-    @Column(name = "CreatedById")
+    @Column(name = "created_by_id")
     private String createdById;
     @Basic(optional = false)
-    @Column(name = "CreatedBy")
+    @Column(name = "created_by")
     private String createdBy;
     @Basic(optional = false)
-    @Column(name = "DateCreated")
+    @Column(name = "date_created")
     @Temporal(TemporalType.TIMESTAMP)
-    private Date dateCreated;
-    @Column(name = "TenantId")
+    private LocalDateTime dateCreated;
+    @Column(name = "tenant_id")
     private String tenantId;
-    @JoinColumn(name = "ProductId", referencedColumnName = "Id")
-    @ManyToOne(optional = false)
-    private ProductModel productId;
     @OneToMany(cascade = CascadeType.ALL, mappedBy = "productEligibilityCriteriaId")
     private Collection<EligibilityCriteriaSecurityDocModel> eligibilityCriteriaSecurityDocCollection;
+    @JoinColumn(name = "product_id", referencedColumnName = "id")
+    @ManyToOne(optional = false)
+    private ProductModel productId;
 }

@@ -1,13 +1,11 @@
 package com.bazaratech.seabaas.dto;
 
-import com.bazaratech.seabaas.model.*;
-import jakarta.persistence.*;
 import lombok.Getter;
 import lombok.Setter;
 
 import java.math.BigDecimal;
+import java.time.LocalDateTime;
 import java.util.Collection;
-import java.util.Date;
 import java.util.UUID;
 @Getter
 @Setter
@@ -38,15 +36,15 @@ public class ProductDto {
     private String requestStatus;
     private String createdById;
     private String createdBy;
-    private Date dateCreated;
+    private LocalDateTime dateCreated;
     private String lastModifiedById;
     private String lastModifiedBy;
-    private Date lastModifiedDate;
+    private LocalDateTime lastModifiedDate;
     private String approvedBy;
     private String approvedById;
-    private Date approvedDate;
+    private LocalDateTime approvedDate;
     private String tenantId;
-    private Date deletedDate;
+    private LocalDateTime deletedDate;
     private String deletedById;
     private String deleteBy;
     private int currentStep;
@@ -54,10 +52,10 @@ public class ProductDto {
     private boolean isNotificationEnabled;
     private String oldData;
     private String supportingDocument;
-    private Collection<ProductActivityModel> productActivityCollection;
-    private Collection<ProductEligibilityCriteriaModel> productEligibilityCriteriaCollection;
-    private Collection<ChargesTaxesPenaltyModel> chargesTaxesPenaltyCollection;
-    private Collection<AccountingEntryModel> accountingEntryCollection;
-    private Collection<PricingConfigurationModel> pricingConfigurationCollection;
-    private Collection<LoanModel> loanCollection;
+    private Collection<LoanDto> loanCollection;
+    //private Collection<ChargesTaxesPenaltyDto> chargesTaxesPenaltyCollection;
+    //private Collection<ProductActivityDto> productActivityCollection;
+    //private Collection<AccountingEntryDto> accountingEntryCollection;
+    //private Collection<ProductEligibilityCriteriaDto> productEligibilityCriteriaCollection;
+    //private Collection<PricingConfigurationDto> pricingConfigurationCollection;
 }

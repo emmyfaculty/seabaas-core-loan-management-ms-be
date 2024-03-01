@@ -1,71 +1,65 @@
 package com.bazaratech.seabaas.model;
 
 import java.io.Serializable;
-import java.util.Date;
+import java.time.LocalDateTime;
+import java.util.UUID;
 
-import jakarta.persistence.Basic;
-import jakarta.persistence.Entity;
-import jakarta.persistence.Lob;
-import jakarta.persistence.Table;
-import jakarta.persistence.Id;
-import jakarta.persistence.Column;
-import jakarta.persistence.Temporal;
-import jakarta.persistence.TemporalType;
-import jakarta.persistence.JoinColumn;
-import jakarta.persistence.ManyToOne;
+import jakarta.persistence.*;
 import lombok.Getter;
 import lombok.Setter;
+import org.hibernate.annotations.GenericGenerator;
 
 /**
  *
  * @author sakawabob
  */
 @Entity
-@Table(name = "loanrepaymentschedule")
+@Table(name = "loan_repayment_schedule")
 @Getter
 @Setter
 public class LoanRepaymentScheduleModel implements Serializable {
-    private static final long serialVersionUID = 1L;
     @Id
     @Basic(optional = false)
     @Lob
-    @Column(name = "Id")
-    private String id;
+    @GeneratedValue(generator = "uuid2")
+    @GenericGenerator(name = "uuid2", strategy = "uuid2")
+    @Column(name = "id", columnDefinition = "BINARY(16)")
+    private UUID id;
     @Basic(optional = false)
     @Lob
-    @Column(name = "ScheduleData")
+    @Column(name = "schedule_data")
     private String scheduleData;
-    @Column(name = "DeletedDate")
+    @Column(name = "deleted_date")
     @Temporal(TemporalType.TIMESTAMP)
-    private Date deletedDate;
+    private LocalDateTime deletedDate;
     @Lob
-    @Column(name = "DeletedById")
+    @Column(name = "deleted_by_id")
     private String deletedById;
-    @Column(name = "DeleteBy")
+    @Column(name = "delete_by")
     private String deleteBy;
     @Basic(optional = false)
     @Lob
-    @Column(name = "CreatedById")
+    @Column(name = "created_by_id")
     private String createdById;
     @Basic(optional = false)
-    @Column(name = "CreatedBy")
+    @Column(name = "created_by")
     private String createdBy;
     @Basic(optional = false)
-    @Column(name = "DateCreated")
+    @Column(name = "date_created")
     @Temporal(TemporalType.TIMESTAMP)
-    private Date dateCreated;
+    private LocalDateTime dateCreated;
     @Lob
-    @Column(name = "LastModifiedById")
+    @Column(name = "last_modified_by_id")
     private String lastModifiedById;
-    @Column(name = "LastModifiedBy")
+    @Column(name = "last_modified_by")
     private String lastModifiedBy;
-    @Column(name = "LastModifiedDate")
+    @Column(name = "last_modified_date")
     @Temporal(TemporalType.TIMESTAMP)
-    private Date lastModifiedDate;
+    private LocalDateTime lastModifiedDate;
     @Basic(optional = false)
-    @Column(name = "TenantId")
+    @Column(name = "tenant_id")
     private String tenantId;
-    @JoinColumn(name = "LoanId", referencedColumnName = "Id")
+    @JoinColumn(name = "loan_id", referencedColumnName = "id")
     @ManyToOne
     private LoanModel loanId;
 

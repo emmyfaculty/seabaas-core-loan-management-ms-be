@@ -3,11 +3,14 @@ package com.bazaratech.seabaas.model;
 import java.io.Serializable;
 import java.math.BigDecimal;
 import java.math.BigInteger;
-import java.time.LocalDateTime;
+import java.sql.Timestamp;
 import java.util.Collection;
 import java.util.UUID;
 
-import com.fasterxml.jackson.annotation.JsonInclude;
+import com.fasterxml.jackson.annotation.JsonBackReference;
+import com.fasterxml.jackson.annotation.JsonIdentityInfo;
+import com.fasterxml.jackson.annotation.JsonManagedReference;
+import com.fasterxml.jackson.annotation.ObjectIdGenerators;
 import jakarta.persistence.*;
 import lombok.Getter;
 import lombok.Setter;
@@ -21,6 +24,7 @@ import org.hibernate.annotations.GenericGenerator;
 @Table(name = "Loan")
 @Getter
 @Setter
+@JsonIdentityInfo(generator = ObjectIdGenerators.PropertyGenerator.class, property = "id")
 public class LoanModel implements Serializable {
     private static final long serialVersionUID = 1L;
     @Id
@@ -72,7 +76,7 @@ public class LoanModel implements Serializable {
     private String disburseAcct;
     @Column(name = "disburse_date")
     @Temporal(TemporalType.TIMESTAMP)
-    private LocalDateTime disburseDate;
+    private Timestamp disburseDate;
     @Column(name = "other_acct_no")
     private String otherAcctNo;
     @Column(name = "is_disburse_not_req")
@@ -99,7 +103,7 @@ public class LoanModel implements Serializable {
     @Basic(optional = false)
     @Column(name = "date_created")
     @Temporal(TemporalType.TIMESTAMP)
-    private LocalDateTime dateCreated;
+    private Timestamp dateCreated;
     @Lob
     @Column(name = "last_modified_by_id")
     private String lastModifiedById;
@@ -107,7 +111,7 @@ public class LoanModel implements Serializable {
     private String lastModifiedBy;
     @Column(name = "last_modified_date")
     @Temporal(TemporalType.TIMESTAMP)
-    private LocalDateTime lastModifiedDate;
+    private Timestamp lastModifiedDate;
     @Column(name = "approved_by")
     private String approvedBy;
     @Lob
@@ -115,10 +119,10 @@ public class LoanModel implements Serializable {
     private String approvedById;
     @Column(name = "approved_date")
     @Temporal(TemporalType.TIMESTAMP)
-    private LocalDateTime approvedDate;
+    private Timestamp approvedDate;
     @Column(name = "deleted_date")
     @Temporal(TemporalType.TIMESTAMP)
-    private LocalDateTime deletedDate;
+    private Timestamp deletedDate;
     @Lob
     @Column(name = "deleted_by_id")
     private String deletedById;
@@ -153,25 +157,43 @@ public class LoanModel implements Serializable {
     private boolean isNotificationEnabled;
     @Column(name = "supporting_document")
     private String supportingDocument;
+    @JsonManagedReference
     @OneToMany(cascade = CascadeType.ALL, mappedBy = "loanId")
     private Collection<SystemEventsAuditModel> systemEventsAuditCollection;
     @JoinColumn(name = "product_id", referencedColumnName = "id")
+    @JsonBackReference
     @ManyToOne
     private ProductModel productId;
+
+    @JsonManagedReference
     @OneToMany(cascade = CascadeType.ALL, mappedBy = "loanId")
     private Collection<DisburseLoanDetailsModel> disburseLoanDetailsCollection;
+
+    @JsonManagedReference
     @OneToMany(cascade = CascadeType.ALL, mappedBy = "loanId")
     private Collection<InterestAccrualActivityModel> interestAccrualActivityCollection;
+
+    @JsonManagedReference
     @OneToMany(cascade = CascadeType.ALL, mappedBy = "loanId")
     private Collection<LoanRepaymentActivityModel> loanRepaymentActivityCollection;
+
+    @JsonManagedReference
     @OneToMany(cascade = CascadeType.ALL, mappedBy = "loanId")
     private Collection<LoanActivityModel> loanActivityCollection;
+
+    @JsonManagedReference
     @OneToMany(cascade = CascadeType.ALL, mappedBy = "loanId")
     private Collection<LoanReconciliationActivityModel> loanReconciliationActivityCollection;
+
+    @JsonManagedReference
     @OneToMany(mappedBy = "loanId")
     private Collection<LoanRepaymentScheduleModel> loanRepaymentScheduleCollection;
+
+    @JsonManagedReference
     @OneToMany(cascade = CascadeType.ALL, mappedBy = "loanId")
     private Collection<LoanAssetModel> loanAssetCollection;
+
+    @JsonManagedReference
     @OneToOne(cascade = CascadeType.ALL, mappedBy = "loanId")
     private LoanDefaultersModel loanDefaulters;
 

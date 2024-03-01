@@ -1,27 +1,19 @@
 package com.bazaratech.seabaas.dto;
 
-import com.bazaratech.seabaas.model.InterestAccrualActivityModel;
-import com.bazaratech.seabaas.model.LoanAssetModel;
-import com.bazaratech.seabaas.model.LoanRepaymentActivityModel;
-import com.bazaratech.seabaas.model.ProductModel;
-import com.bazaratech.seabaas.model.LoanDefaultersModel;
-import com.bazaratech.seabaas.model.LoanReconciliationActivityModel;
-import com.bazaratech.seabaas.model.LoanRepaymentScheduleModel;
-import com.bazaratech.seabaas.model.DisburseLoanDetailsModel;
-import com.bazaratech.seabaas.model.LoanActivityModel;
 import lombok.Getter;
 import lombok.Setter;
 
-
+import java.io.Serializable;
 import java.math.BigDecimal;
 import java.math.BigInteger;
+import java.time.LocalDateTime;
 import java.util.Collection;
-import java.util.Date;
+import java.util.UUID;
 
 @Getter
 @Setter
-public class LoanDto {
-    private String id;
+public class LoanDto implements Serializable {
+    private UUID id;
     private String customerName;
     private String customerId;
     private String acctNo;
@@ -40,7 +32,7 @@ public class LoanDto {
     private String gracePeriod;
     private String disburseMethd;
     private String disburseAcct;
-    private Date disburseDate;
+    private LocalDateTime disburseDate;
     private String otherAcctNo;
     private Boolean isDisburseNotReq;
     private String notificationChannel;
@@ -50,15 +42,15 @@ public class LoanDto {
     private String status;
     private String tenantId;
     private String createdBy;
-    private String createdById;
-    private Date dateCreated;
+    private UUID createdById;
+    private LocalDateTime dateCreated;
     private String lastModifiedById;
     private String lastModifiedBy;
-    private Date lastModifiedDate;
+    private LocalDateTime lastModifiedDate;
     private String approvedBy;
     private String approvedById;
-    private Date approvedDate;
-    private Date deletedDate;
+    private LocalDateTime approvedDate;
+    private LocalDateTime deletedDate;
     private String deletedById;
     private String deleteBy;
     private String requestStatus;
@@ -74,13 +66,14 @@ public class LoanDto {
     private String oldData;
     private boolean isNotificationEnabled;
     private String supportingDocument;
-    private Collection<LoanRepaymentActivityModel> loanRepaymentActivityCollection;
-    private Collection<InterestAccrualActivityModel> interestAccrualActivityCollection;
-    private Collection<LoanAssetModel> loanAssetCollection;
-    private ProductModel productId;
-    private LoanDefaultersModel loanDefaulters;
-    private Collection<LoanReconciliationActivityModel> loanReconciliationActivityCollection;
-    private Collection<LoanRepaymentScheduleModel> loanRepaymentScheduleCollection;
-    private Collection<DisburseLoanDetailsModel> disburseLoanDetailsCollection;
-    private Collection<LoanActivityModel> loanActivityCollection;
+    private Collection<SystemEventsAuditDto> systemEventsAuditCollection;
+    private ProductDto productId;
+    //private Collection<DisburseLoanDetailsDto> disburseLoanDetailsCollection;
+    //private Collection<InterestAccrualActivityDto> interestAccrualActivityCollection;
+    //private Collection<LoanRepaymentActivityDto> loanRepaymentActivityCollection;
+    //private Collection<LoanActivityDto> loanActivityCollection;
+    //private Collection<LoanReconciliationActivityDto> loanReconciliationActivityCollection;
+    //private Collection<LoanRepaymentScheduleDto> loanRepaymentScheduleCollection;
+    //private Collection<LoanAssetDto> loanAssetCollection;
+    //private LoanDefaultersDto loanDefaulters;
 }

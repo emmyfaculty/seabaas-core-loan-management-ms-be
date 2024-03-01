@@ -1,22 +1,19 @@
 package com.bazaratech.seabaas.model;
 
 import java.io.Serializable;
+import java.util.UUID;
 
-import jakarta.persistence.Basic;
-import jakarta.persistence.Entity;
-import jakarta.persistence.Lob;
-import jakarta.persistence.Table;
-import jakarta.persistence.Id;
-import jakarta.persistence.Column;
+import jakarta.persistence.*;
 import lombok.Getter;
 import lombok.Setter;
+import org.hibernate.annotations.GenericGenerator;
 
 /**
  *
  * @author sakawabob
  */
 @Entity
-@Table(name = "lookupinfo")
+@Table(name = "look_up_info")
 @Getter
 @Setter
 public class LookupInfoModel implements Serializable {
@@ -25,11 +22,13 @@ public class LookupInfoModel implements Serializable {
     @Id
     @Basic(optional = false)
     @Lob
-    @Column(name = "Id")
-    private String id;
+    @GeneratedValue(generator = "uuid2")
+    @GenericGenerator(name = "uuid2", strategy = "uuid2")
+    @Column(name = "id", columnDefinition = "BINARY(16)")
+    private UUID id;
     @Basic(optional = false)
-    @Column(name = "Name")
+    @Column(name = "name")
     private String name;
-    @Column(name = "Type")
+    @Column(name = "type")
     private String type;
 }

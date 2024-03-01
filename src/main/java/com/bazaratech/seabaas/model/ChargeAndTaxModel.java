@@ -1,24 +1,16 @@
 package com.bazaratech.seabaas.model;
 
 
-import jakarta.persistence.Basic;
-import jakarta.persistence.Entity;
-import jakarta.persistence.Lob;
-import jakarta.persistence.Table;
-import jakarta.persistence.Id;
-import jakarta.persistence.Column;
-import jakarta.persistence.Temporal;
-import jakarta.persistence.TemporalType;
-import jakarta.persistence.JoinColumn;
-import jakarta.persistence.ManyToOne;
+import jakarta.persistence.*;
 
 import lombok.Data;
 import lombok.Getter;
 import lombok.Setter;
+import org.hibernate.annotations.GenericGenerator;
 
-import java.io.Serial;
 import java.io.Serializable;
-import java.util.Date;
+import java.time.LocalDateTime;
+import java.util.UUID;
 
 /**
  *
@@ -26,7 +18,7 @@ import java.util.Date;
  */
 @Data
 @Entity
-@Table(name = "chargeandtax")
+@Table(name = "charge_and_tax")
 @Getter
 @Setter
 public class ChargeAndTaxModel implements Serializable {
@@ -34,88 +26,90 @@ public class ChargeAndTaxModel implements Serializable {
     @Id
     @Basic(optional = false)
     @Lob
-    @Column(name = "Id")
-    private String id;
-    @Column(name = "ChargeType")
+    @GeneratedValue(generator = "uuid2")
+    @GenericGenerator(name = "uuid2", strategy = "uuid2")
+    @Column(name = "id", columnDefinition = "BINARY(16)")
+    private UUID id;
+    @Column(name = "charge_type")
     private String chargeType;
     @Basic(optional = false)
-    @Column(name = "Charge")
+    @Column(name = "charge")
     private int charge;
-    @Column(name = "Unit")
+    @Column(name = "unit")
     private String unit;
-    @Column(name = "Apply")
+    @Column(name = "apply")
     private String apply;
     @Basic(optional = false)
-    @Column(name = "InitiateChargeDeduction")
+    @Column(name = "initiate_charge_deduction")
     private boolean initiateChargeDeduction;
-    @Column(name = "ChargeAmountType")
+    @Column(name = "charge_amount_type")
     private String chargeAmountType;
     @Basic(optional = false)
-    @Column(name = "InitiateChargeAfter")
+    @Column(name = "initiate_charge_after")
     private int initiateChargeAfter;
-    @Column(name = "PercentCharge")
+    @Column(name = "percent_charge")
     private String percentCharge;
-    @Column(name = "DeductionPattern")
+    @Column(name = "deduction_pattern")
     private String deductionPattern;
-    @Column(name = "Period")
+    @Column(name = "period")
     private String period;
     @Basic(optional = false)
-    @Column(name = "PeriodNum")
+    @Column(name = "period_num")
     private int periodNum;
-    @Column(name = "PostingFrequency")
+    @Column(name = "posting_frequency")
     private String postingFrequency;
-    @Column(name = "Name")
+    @Column(name = "name")
     private String name;
-    @Column(name = "Description")
+    @Column(name = "description")
     private String description;
-    @Column(name = "Code")
+    @Column(name = "code")
     private String code;
-    @Column(name = "Type")
+    @Column(name = "type")
     private String type;
     @Lob
-    @Column(name = "Ledger")
+    @Column(name = "ledger")
     private String ledger;
     @Lob
-    @Column(name = "ChargeTaxJson")
+    @Column(name = "charge_tax_json")
     private String chargeTaxJson;
     @Basic(optional = false)
     @Lob
-    @Column(name = "CreatedById")
+    @Column(name = "created_by_id")
     private String createdById;
     @Basic(optional = false)
-    @Column(name = "CreatedBy")
+    @Column(name = "created_by")
     private String createdBy;
     @Basic(optional = false)
-    @Column(name = "DateCreated")
+    @Column(name = "date_created")
     @Temporal(TemporalType.TIMESTAMP)
-    private Date dateCreated;
+    private LocalDateTime dateCreated;
     @Lob
-    @Column(name = "LastModifiedById")
+    @Column(name = "last_modified_by_id")
     private String lastModifiedById;
-    @Column(name = "LastModifiedBy")
+    @Column(name = "last_modified_by")
     private String lastModifiedBy;
-    @Column(name = "LastModifiedDate")
+    @Column(name = "last_modified_date")
     @Temporal(TemporalType.TIMESTAMP)
-    private Date lastModifiedDate;
-    @Column(name = "ApprovedBy")
+    private LocalDateTime lastModifiedDate;
+    @Column(name = "approved_by")
     private String approvedBy;
     @Lob
-    @Column(name = "ApprovedById")
+    @Column(name = "approved_by_id")
     private String approvedById;
-    @Column(name = "ApprovedDate")
+    @Column(name = "approved_date")
     @Temporal(TemporalType.TIMESTAMP)
-    private Date approvedDate;
-    @Column(name = "TenantId")
+    private LocalDateTime approvedDate;
+    @Column(name = "tenant_id")
     private String tenantId;
-    @Column(name = "DeletedDate")
+    @Column(name = "deleted_date")
     @Temporal(TemporalType.TIMESTAMP)
-    private Date deletedDate;
+    private LocalDateTime deletedDate;
     @Lob
-    @Column(name = "DeletedById")
+    @Column(name = "deleted_by_id")
     private String deletedById;
-    @Column(name = "DeleteBy")
+    @Column(name = "delete_by")
     private String deleteBy;
-    @JoinColumn(name = "ChargeTaxPenaltyId", referencedColumnName = "Id")
+    @JoinColumn(name = "charge_tax_penalty_id", referencedColumnName = "id")
     @ManyToOne(optional = false)
     private ChargesTaxesPenaltyModel chargeTaxPenaltyId;
 }

@@ -6,27 +6,22 @@ package com.bazaratech.seabaas.model;
 
 import java.io.Serializable;
 
+import java.time.LocalDateTime;
 import java.util.Collection;
-import java.util.Date;
 
-import jakarta.persistence.Basic;
-import jakarta.persistence.Entity;
-import jakarta.persistence.Lob;
-import jakarta.persistence.Table;
-import jakarta.persistence.Id;
-import jakarta.persistence.Column;
-import jakarta.persistence.Temporal;
-import jakarta.persistence.TemporalType;
-import jakarta.persistence.OneToMany;
+import java.util.UUID;
+
+import jakarta.persistence.*;
 import lombok.Getter;
 import lombok.Setter;
+import org.hibernate.annotations.GenericGenerator;
 
 /**
  *
  * @author sakawabob
  */
 @Entity
-@Table(name = "securitydocument", catalog = "seaDev", schema = "seadev")
+@Table(name = "security_document", catalog = "seaDev", schema = "seadev")
 @Getter
 @Setter
 public class SecurityDocumentModel implements Serializable {
@@ -34,54 +29,55 @@ public class SecurityDocumentModel implements Serializable {
     @Id
     @Basic(optional = false)
     @Lob
-    @Column(name = "Id")
-    private String id;
+    @GeneratedValue(generator = "uuid2")
+    @GenericGenerator(name = "uuid2", strategy = "uuid2")
+    @Column(name = "id", columnDefinition = "BINARY(16)")
+    private UUID id;
     @Basic(optional = false)
-    @Column(name = "Name")
+    @Column(name = "name")
     private String name;
     @Basic(optional = false)
-    @Column(name = "Status")
+    @Column(name = "status")
     private String status;
-    @Column(name = "Type")
+    @Column(name = "type")
     private String type;
     @Basic(optional = false)
     @Lob
-    @Column(name = "CreatedById")
+    @Column(name = "created_by_id")
     private String createdById;
     @Basic(optional = false)
-    @Column(name = "CreatedBy")
-    private String createdBy;
+    @Column(name = "Created_by")
+    private String createdby;
     @Basic(optional = false)
-    @Column(name = "DateCreated")
+    @Column(name = "date_created")
     @Temporal(TemporalType.TIMESTAMP)
-    private Date dateCreated;
+    private LocalDateTime dateCreated;
     @Lob
-    @Column(name = "LastModifiedById")
+    @Column(name = "last_modified_by_id")
     private String lastModifiedById;
-    @Column(name = "LastModifiedBy")
+    @Column(name = "last_modified_by")
     private String lastModifiedBy;
-    @Column(name = "LastModifiedDate")
+    @Column(name = "last_modified_date")
     @Temporal(TemporalType.TIMESTAMP)
-    private Date lastModifiedDate;
-    @Column(name = "ApprovedBy")
+    private LocalDateTime lastModifiedDate;
+    @Column(name = "approved_by")
     private String approvedBy;
     @Lob
-    @Column(name = "ApprovedById")
+    @Column(name = "approved_by_id")
     private String approvedById;
-    @Column(name = "ApprovedDate")
+    @Column(name = "approved_date")
     @Temporal(TemporalType.TIMESTAMP)
-    private Date approvedDate;
-    @Column(name = "TenantId")
+    private LocalDateTime approvedDate;
+    @Column(name = "tenant_id")
     private String tenantId;
-    @Column(name = "DeletedDate")
+    @Column(name = "deleted_date")
     @Temporal(TemporalType.TIMESTAMP)
-    private Date deletedDate;
+    private LocalDateTime deletedDate;
     @Lob
-    @Column(name = "DeletedById")
+    @Column(name = "deleted_by_id")
     private String deletedById;
-    @Column(name = "DeleteBy")
+    @Column(name = "delete_by")
     private String deleteBy;
     @OneToMany(mappedBy = "securityDocId")
     private Collection<EligibilityCriteriaSecurityDocModel> eligibilityCriteriaSecurityDocCollection;
-
 }

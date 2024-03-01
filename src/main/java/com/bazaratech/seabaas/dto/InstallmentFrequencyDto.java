@@ -10,4 +10,12 @@ import java.util.UUID;
 public class InstallmentFrequencyDto {
     private UUID id;
     private String frequencyName;
+
+    public InstallmentFrequencyDto(UUID id, String frequencyName) {
+        this.id = id;
+        this.frequencyName = frequencyName;
+    }
+    public InstallmentFrequencyDto(){
+
+    }
 }

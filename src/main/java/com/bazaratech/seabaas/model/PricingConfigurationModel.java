@@ -2,26 +2,19 @@ package com.bazaratech.seabaas.model;
 
 import java.io.Serializable;
 import java.util.Date;
+import java.util.UUID;
 
-import jakarta.persistence.Basic;
-import jakarta.persistence.Entity;
-import jakarta.persistence.Lob;
-import jakarta.persistence.Table;
-import jakarta.persistence.Id;
-import jakarta.persistence.Column;
-import jakarta.persistence.Temporal;
-import jakarta.persistence.TemporalType;
-import jakarta.persistence.JoinColumn;
-import jakarta.persistence.ManyToOne;
+import jakarta.persistence.*;
 import lombok.Getter;
 import lombok.Setter;
+import org.hibernate.annotations.GenericGenerator;
 
 /**
  *
  * @author sakawabob
  */
 @Entity
-@Table(name = "pricingconfiguration", catalog = "seaDev", schema = "seadev")
+@Table(name = "pricing_configuration")
 @Getter
 @Setter
 public class PricingConfigurationModel implements Serializable {
@@ -29,26 +22,27 @@ public class PricingConfigurationModel implements Serializable {
     @Id
     @Basic(optional = false)
     @Lob
-    @Column(name = "Id")
-    private String id;
+    @GeneratedValue(generator = "uuid2")
+    @GenericGenerator(name = "uuid2", strategy = "uuid2")
+    @Column(name = "id", columnDefinition = "BINARY(16)")
+    private UUID id;
     @Basic(optional = false)
-    @Column(name = "IntCalcMethod")
+    @Column(name = "int_calc_method")
     private String intCalcMethod;
-    @Column(name = "IntComputeDays")
+    @Column(name = "int_compute_days")
     private String intComputeDays;
     @Lob
-    @Column(name = "IntRateConfigBand")
-    private String intRateConfigBand;
-    @Column(name = "DeletedDate")
+    @Column(name = "int_rate_config_band")
+    private Object intRateConfigBand;
+    @Column(name = "deleted_date")
     @Temporal(TemporalType.TIMESTAMP)
     private Date deletedDate;
     @Lob
-    @Column(name = "DeletedById")
-    private String deletedById;
-    @Column(name = "DeleteBy")
+    @Column(name = "deleted_by_id")
+    private Object deletedById;
+    @Column(name = "delete_by")
     private String deleteBy;
-
-    @JoinColumn(name = "ProductId", referencedColumnName = "Id")
+    @JoinColumn(name = "product_id", referencedColumnName = "id")
     @ManyToOne(optional = false)
     private ProductModel productId;
 

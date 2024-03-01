@@ -14,6 +14,8 @@ import com.bazaratech.seabaas.repository.LoanActivityRepository;
 import com.bazaratech.seabaas.repository.LoanRepository;
 import com.bazaratech.seabaas.repository.ProductRepository;
 
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import org.modelmapper.ModelMapper;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -25,7 +27,9 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 
 import java.math.BigDecimal;
+import java.sql.Timestamp;
 import java.time.LocalDateTime;
+import java.time.ZoneId;
 import java.util.*;
 import java.util.stream.Collectors;
 
@@ -137,10 +141,10 @@ public ResponseBodyWrapperDto<LoanDto> updateLoan(String loanId, LoanDto updated
     }
 
     public Page<ResponseBodyWrapperDto<LoanDto>> getAllLoans(Pageable pageable){
+
         Page<LoanDto> loanPage = loanRepository.findAll(pageable).map(this::convertModelToDto);
 
-        return loanPage.map(loanDto ->
-                new ResponseBodyWrapperDto<>(createResponseStatusDto(), loanDto));
+        return  loanPage.map(loanDto ->new ResponseBodyWrapperDto<>(createResponseStatusDto(), loanDto));
     }
     private ResponseStatusDto createResponseStatusDto() {
         ResponseStatusDto status = new ResponseStatusDto();
@@ -166,8 +170,13 @@ public ResponseBodyWrapperDto<LoanDto> updateLoan(String loanId, LoanDto updated
 
     }
 
-    private LocalDateTime getCurrentTimestamp(){
-        return LocalDateTime.now();
+    private Timestamp getCurrentTimestamp(){
+        LocalDateTime localDateTime = LocalDateTime.now();
+
+        // Convert LocalDateTime to Date
+        Date date = Date.from(localDateTime.atZone(ZoneId.systemDefault()).toInstant());
+
+        return (Timestamp) date;
     }
 
     private UUID convertStringToUuid(String stringValue){
