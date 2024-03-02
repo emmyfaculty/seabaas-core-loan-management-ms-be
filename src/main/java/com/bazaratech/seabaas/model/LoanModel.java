@@ -1,5 +1,14 @@
 package com.bazaratech.seabaas.model;
 
+import com.fasterxml.jackson.annotation.JsonBackReference;
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+import com.fasterxml.jackson.annotation.JsonManagedReference;
+import jakarta.persistence.*;
+import lombok.Data;
+import lombok.Getter;
+import lombok.Setter;
+import org.hibernate.annotations.GenericGenerator;
+
 import java.io.Serializable;
 import java.math.BigDecimal;
 import java.math.BigInteger;
@@ -7,24 +16,15 @@ import java.sql.Timestamp;
 import java.util.Collection;
 import java.util.UUID;
 
-import com.fasterxml.jackson.annotation.JsonBackReference;
-import com.fasterxml.jackson.annotation.JsonIdentityInfo;
-import com.fasterxml.jackson.annotation.JsonManagedReference;
-import com.fasterxml.jackson.annotation.ObjectIdGenerators;
-import jakarta.persistence.*;
-import lombok.Getter;
-import lombok.Setter;
-import org.hibernate.annotations.GenericGenerator;
-
 /**
  *
  * @author sakawabob
  */
+@Data
 @Entity
 @Table(name = "Loan")
 @Getter
 @Setter
-@JsonIdentityInfo(generator = ObjectIdGenerators.PropertyGenerator.class, property = "id")
 public class LoanModel implements Serializable {
     private static final long serialVersionUID = 1L;
     @Id
@@ -157,13 +157,16 @@ public class LoanModel implements Serializable {
     private boolean isNotificationEnabled;
     @Column(name = "supporting_document")
     private String supportingDocument;
+
+    @JsonIgnoreProperties("loanCollection")
+    @JsonBackReference
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "product_id", referencedColumnName = "id")
+    private ProductModel productId;
+
     @JsonManagedReference
     @OneToMany(cascade = CascadeType.ALL, mappedBy = "loanId")
     private Collection<SystemEventsAuditModel> systemEventsAuditCollection;
-    @JoinColumn(name = "product_id", referencedColumnName = "id")
-    @JsonBackReference
-    @ManyToOne
-    private ProductModel productId;
 
     @JsonManagedReference
     @OneToMany(cascade = CascadeType.ALL, mappedBy = "loanId")

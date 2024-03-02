@@ -4,6 +4,7 @@ import java.io.Serializable;
 import java.math.BigDecimal;
 import java.util.UUID;
 
+import com.fasterxml.jackson.annotation.JsonBackReference;
 import jakarta.persistence.*;
 import lombok.Getter;
 import lombok.Setter;
@@ -44,6 +45,8 @@ public class LoanAssetModel implements Serializable {
     @Basic(optional = false)
     @Column(name = "file_url")
     private String fileUrl;
+
+    @JsonBackReference
     @JoinColumn(name = "loan_id", referencedColumnName = "id")
     @ManyToOne(optional = false)
     private LoanModel loanId;

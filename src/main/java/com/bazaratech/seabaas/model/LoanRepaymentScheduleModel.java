@@ -4,6 +4,7 @@ import java.io.Serializable;
 import java.time.LocalDateTime;
 import java.util.UUID;
 
+import com.fasterxml.jackson.annotation.JsonBackReference;
 import jakarta.persistence.*;
 import lombok.Getter;
 import lombok.Setter;
@@ -59,6 +60,8 @@ public class LoanRepaymentScheduleModel implements Serializable {
     @Basic(optional = false)
     @Column(name = "tenant_id")
     private String tenantId;
+
+    @JsonBackReference
     @JoinColumn(name = "loan_id", referencedColumnName = "id")
     @ManyToOne
     private LoanModel loanId;

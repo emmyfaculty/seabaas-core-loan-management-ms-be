@@ -8,11 +8,13 @@ import com.bazaratech.seabaas.model.LoanModel;
 import com.bazaratech.seabaas.services.LoanService;
 
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.propertyeditors.UUIDEditor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.WebDataBinder;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
@@ -24,6 +26,10 @@ import java.util.UUID;
 public class LoanController {
     private final LoanService loanService;
 
+    @InitBinder
+    public void initBinder(WebDataBinder binder) {
+        binder.registerCustomEditor(UUID.class, new UUIDEditor());
+    }
     @Autowired
     public LoanController(LoanService loanService) {
         this.loanService = loanService;
