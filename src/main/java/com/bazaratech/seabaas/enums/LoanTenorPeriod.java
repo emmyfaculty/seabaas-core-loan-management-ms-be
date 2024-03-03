@@ -1,14 +1,17 @@
 package com.bazaratech.seabaas.enums;
 
 public enum LoanTenorPeriod {
-    HOURS("hours"),
-    DAYS("days"),
-    WEEKS("weeks"),
-    MONTHS("months"),
-    YEARS("years"),;
+    HOURS, DAYS, WEEKS, MONTHS, YEARS;
 
-    private final String value;
-    LoanTenorPeriod(String value) {
-        this.value = value;
+    @Override
+    public String toString() {
+        switch(this) {
+            case HOURS: return "Hours";
+            case DAYS: return "Days";
+            case WEEKS: return "Weeks";
+            case MONTHS: return "Months";
+            case YEARS: return "Years";
+            default: throw new IllegalArgumentException();
+        }
     }
 }

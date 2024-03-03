@@ -1,15 +1,18 @@
 package com.bazaratech.seabaas.enums;
 
 public enum LoanRepaymentFrequency {
-    DAILY("daily"),
-    WEEKLY("weekly"),
-    MONTHLY("monyhly"),
-    QUARTERLY("quarterly"),
-    BI_ANNUALLY("bi-annually"),
-    ANNUALLY("annually"),;
+    DAILY, WEEKLY, MONTHLY, QUARTERLY, BI_ANNUALLY, ANNUALLY;
 
-    private final String value;
-    LoanRepaymentFrequency(String value) {
-        this.value = value;
+    @Override
+    public String toString() {
+        switch(this) {
+            case DAILY: return "Daily";
+            case WEEKLY: return "Weekly";
+            case MONTHLY: return "Monthly";
+            case QUARTERLY: return "Quarterly";
+            case BI_ANNUALLY: return "Bi-Annually";
+            case ANNUALLY: return "Annually";
+            default: throw new IllegalArgumentException();
+        }
     }
 }

@@ -1,12 +1,15 @@
 package com.bazaratech.seabaas.enums;
 
 public enum LoanRepaymentPattern {
-    REDUCING_BALANCE("Reducing Balance"),
-    FIXED("Fixed"),
-    BULLET("Bullet");
+    REDUCING_BALANCE, FIXED, BULLET;
 
-    private final String value;
-    LoanRepaymentPattern(String value) {
-        this.value = value;
+    @Override
+    public String toString() {
+        switch(this) {
+            case REDUCING_BALANCE: return "Reducing Balance";
+            case FIXED: return "Fixed";
+            case BULLET: return "Bullet";
+            default: throw new IllegalArgumentException();
+        }
     }
 }

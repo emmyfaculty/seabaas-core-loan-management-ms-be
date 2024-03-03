@@ -71,7 +71,28 @@ public class LoanRepaymentScheduleService {
                 for (int i = 1; i < loanDetails.getTenorValue(); i++) {
                     LoanRepaymentScheduleModel nextLoanSchedule = new LoanRepaymentScheduleModel();
                     nextLoanSchedule.setId(loanDetails.getId());
-                    nextLoanSchedule.setDueDate(Date.valueOf(LocalDate.now().plusMonths(i)).toString()); //todo : calculate due date
+
+                    switch(loanDetails.getRepaymentFrequency()){
+                        case "DAILY":
+                            nextLoanSchedule.setDueDate(Date.valueOf(LocalDate.now().plusDays(i)).toString());
+                            break;
+                        case "WEEKLY":
+                            nextLoanSchedule.setDueDate(Date.valueOf(LocalDate.now().plusWeeks(i)).toString());
+                            break;
+                        case "MONTHLY":
+                            nextLoanSchedule.setDueDate(Date.valueOf(LocalDate.now().plusMonths(i)).toString());
+                            break;
+                        case "QUARTERLY":
+                            nextLoanSchedule.setDueDate(Date.valueOf(LocalDate.now().plusMonths(i * 3)).toString());
+                            break;
+                        case "BI_ANNUALLY":
+                            nextLoanSchedule.setDueDate(Date.valueOf(LocalDate.now().plusMonths(i * 6)).toString());
+                            break;
+                        case "ANNUALLY":
+                            nextLoanSchedule.setDueDate(Date.valueOf(LocalDate.now().plusYears(i)).toString());
+                            break;
+                    }
+
                     nextLoanSchedule.setTotalAmount(periodicRepaymentAmount);
                     nextLoanSchedule.setPrincipal(loanPrincipal/loanDetails.getTenorValue());
                     nextLoanSchedule.setInterest(totalInterestOnLoan/loanDetails.getTenorValue());
