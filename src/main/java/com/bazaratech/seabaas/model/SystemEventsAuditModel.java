@@ -4,6 +4,7 @@ import java.io.Serializable;
 import java.time.LocalDateTime;
 import java.util.UUID;
 
+import com.fasterxml.jackson.annotation.JsonBackReference;
 import jakarta.persistence.Basic;
 import jakarta.persistence.Entity;
 import jakarta.persistence.Lob;
@@ -68,8 +69,10 @@ public class SystemEventsAuditModel implements Serializable {
     @Column(name = "last_modified_date")
     @Temporal(TemporalType.TIMESTAMP)
     private LocalDateTime lastModifiedDate;
-    @JoinColumn(name = "loan_id", referencedColumnName = "id")
+
+    @JsonBackReference
     @ManyToOne(optional = false)
+    @JoinColumn(name = "loan_id", referencedColumnName = "id")
     private LoanModel loanId;
 
 }

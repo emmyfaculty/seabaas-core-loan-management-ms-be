@@ -4,7 +4,9 @@ public enum LoanActivityState {
     INITIATION("Initiation"),
     APPROVAL("Approval"),
     REJECTION("Rejection"),
-    UPDATES("Updates");
+    DELETION("Delete"),
+    UPDATES("Updates"),
+    RETRIEVE("Retrieve");
 
     private final String value;
     LoanActivityState(String value) {

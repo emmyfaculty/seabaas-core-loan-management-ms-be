@@ -1,8 +1,7 @@
 package com.bazaratech.seabaas.model;
 
-import com.fasterxml.jackson.annotation.JsonIdentityInfo;
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.annotation.JsonManagedReference;
-import com.fasterxml.jackson.annotation.ObjectIdGenerators;
 import jakarta.persistence.*;
 import lombok.Getter;
 import lombok.Setter;
@@ -13,7 +12,6 @@ import java.io.Serializable;
 import java.math.BigDecimal;
 import java.sql.Timestamp;
 import java.util.Collection;
-
 import java.util.UUID;
 
 /**
@@ -24,7 +22,6 @@ import java.util.UUID;
 @Table(name = "product")
 @Getter
 @Setter
-@JsonIdentityInfo(generator = ObjectIdGenerators.PropertyGenerator.class, property = "id")
 public class ProductModel implements Serializable {
     @Serial
     private static final long serialVersionUID = 1L;
@@ -76,7 +73,6 @@ public class ProductModel implements Serializable {
     @Basic(optional = false)
     @Column(name = "min_loan_tenure_period")
     private String minLoanTenurePeriod;
-    // @Max(value=?)  @Min(value=?)//if you know range of your decimal fields consider using these annotations to enforce field validation
     @Basic(optional = false)
     @Column(name = "min_loan_principal")
     private BigDecimal minLoanPrincipal;
@@ -148,22 +144,30 @@ public class ProductModel implements Serializable {
     private String oldData;
     @Column(name = "supporting_document")
     private String supportingDocument;
+
     @JsonManagedReference
+    @JsonIgnoreProperties("productId")
     @OneToMany(mappedBy = "productId")
     private Collection<LoanModel> loanCollection;
+
     @JsonManagedReference
     @OneToMany(cascade = CascadeType.ALL, mappedBy = "productId")
     private Collection<ChargesTaxesPenaltyModel> chargesTaxesPenaltyCollection;
+
     @JsonManagedReference
     @OneToMany(mappedBy = "productId")
     private Collection<ProductActivityModel> productActivityCollection;
+
     @JsonManagedReference
     @OneToMany(cascade = CascadeType.ALL, mappedBy = "productId")
     private Collection<AccountingEntryModel> accountingEntryCollection;
+
     @JsonManagedReference
     @OneToMany(cascade = CascadeType.ALL, mappedBy = "productId")
     private Collection<ProductEligibilityCriteriaModel> productEligibilityCriteriaCollection;
+
     @JsonManagedReference
     @OneToMany(cascade = CascadeType.ALL, mappedBy = "productId")
     private Collection<PricingConfigurationModel> pricingConfigurationCollection;
+
 }
