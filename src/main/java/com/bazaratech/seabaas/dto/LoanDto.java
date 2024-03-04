@@ -1,18 +1,22 @@
 package com.bazaratech.seabaas.dto;
 
+import com.fasterxml.jackson.annotation.*;
 import lombok.Getter;
 import lombok.Setter;
 
 import java.io.Serializable;
 import java.math.BigDecimal;
 import java.math.BigInteger;
-import java.time.LocalDateTime;
+import java.sql.Timestamp;
 import java.util.Collection;
 import java.util.UUID;
 
 @Getter
 @Setter
+@JsonIdentityInfo(generator = ObjectIdGenerators.PropertyGenerator.class, property = "id")
 public class LoanDto implements Serializable {
+    private static final long serialVersionUID = 1L;
+
     private UUID id;
     private String customerName;
     private String customerId;
@@ -32,7 +36,7 @@ public class LoanDto implements Serializable {
     private String gracePeriod;
     private String disburseMethd;
     private String disburseAcct;
-    private LocalDateTime disburseDate;
+    private Timestamp disburseDate;
     private String otherAcctNo;
     private Boolean isDisburseNotReq;
     private String notificationChannel;
@@ -43,14 +47,14 @@ public class LoanDto implements Serializable {
     private String tenantId;
     private String createdBy;
     private UUID createdById;
-    private LocalDateTime dateCreated;
+    private Timestamp dateCreated;
     private String lastModifiedById;
     private String lastModifiedBy;
-    private LocalDateTime lastModifiedDate;
+    private Timestamp lastModifiedDate;
     private String approvedBy;
     private String approvedById;
-    private LocalDateTime approvedDate;
-    private LocalDateTime deletedDate;
+    private Timestamp approvedDate;
+    private Timestamp deletedDate;
     private String deletedById;
     private String deleteBy;
     private String requestStatus;
@@ -66,14 +70,40 @@ public class LoanDto implements Serializable {
     private String oldData;
     private boolean isNotificationEnabled;
     private String supportingDocument;
+
+    // Reference to ProductModel
+    @JsonIdentityReference(alwaysAsId = true)
+    private UUID productId;
+
+    /*
+    // Collections
+    @JsonIdentityReference(alwaysAsId = true)
     private Collection<SystemEventsAuditDto> systemEventsAuditCollection;
-    private ProductDto productId;
-    //private Collection<DisburseLoanDetailsDto> disburseLoanDetailsCollection;
-    //private Collection<InterestAccrualActivityDto> interestAccrualActivityCollection;
-    //private Collection<LoanRepaymentActivityDto> loanRepaymentActivityCollection;
-    //private Collection<LoanActivityDto> loanActivityCollection;
-    //private Collection<LoanReconciliationActivityDto> loanReconciliationActivityCollection;
-    //private Collection<LoanRepaymentScheduleDto> loanRepaymentScheduleCollection;
-    //private Collection<LoanAssetDto> loanAssetCollection;
-    //private LoanDefaultersDto loanDefaulters;
+
+    @JsonIdentityReference(alwaysAsId = true)
+    private Collection<DisburseLoanDetailsDto> disburseLoanDetailsCollection;
+
+    @JsonIdentityReference(alwaysAsId = true)
+    private Collection<InterestAccrualActivityDto> interestAccrualActivityCollection;
+
+    @JsonIdentityReference(alwaysAsId = true)
+    private Collection<LoanRepaymentActivityDto> loanRepaymentActivityCollection;
+
+    @JsonIdentityReference(alwaysAsId = true)
+    private Collection<LoanActivityDto> loanActivityCollection;
+
+    @JsonIdentityReference(alwaysAsId = true)
+    private Collection<LoanReconciliationActivityDto> loanReconciliationActivityCollection;
+
+    @JsonIdentityReference(alwaysAsId = true)
+    private Collection<LoanRepaymentScheduleDto> loanRepaymentScheduleCollection;
+
+    @JsonIdentityReference(alwaysAsId = true)
+    private Collection<LoanAssetDto> loanAssetCollection;
+
+    @JsonIdentityReference(alwaysAsId = true)
+    private LoanDefaultersDto loanDefaulters;
+
+     */
+
 }

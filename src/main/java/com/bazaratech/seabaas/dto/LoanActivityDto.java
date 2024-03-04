@@ -1,29 +1,36 @@
 package com.bazaratech.seabaas.dto;
 
+import com.bazaratech.seabaas.enums.LoanActivityState;
 import lombok.Getter;
 import lombok.Setter;
 
-import java.time.LocalDateTime;
+import java.io.Serializable;
+import java.sql.Timestamp;
 import java.util.UUID;
 
 @Getter
 @Setter
-public class LoanActivityDto {
+public class LoanActivityDto implements Serializable {
+    private static final long serialVersionUID = 1L;
+
     private UUID id;
     private String commentText;
-    private String action;
+    private LoanActivityState action;
     private Object createdById;
     private String createdBy;
-    private LocalDateTime dateCreated;
+    private Timestamp dateCreated;
     private Object lastModifiedById;
     private String lastModifiedBy;
-    private LocalDateTime lastModifiedDate;
+    private Timestamp lastModifiedDate;
     private String approvedBy;
     private Object approvedById;
-    private LocalDateTime approvedDate;
+    private Timestamp approvedDate;
     private String tenantId;
-    private LocalDateTime deletedDate;
+    private Timestamp deletedDate;
     private Object deletedById;
     private String deleteBy;
-    private String loanId;
+
+    // Reference to LoanModel
+    private UUID loanId;
+
 }

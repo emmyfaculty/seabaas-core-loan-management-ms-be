@@ -317,7 +317,7 @@ CREATE TABLE IF NOT EXISTS "loan_repayment_activity" (
                                                          "outstanding_principal_at_the_beginning" numeric,
                                                          "outstanding_principal_at_the_end" numeric,
                                                          "principal_component" numeric,
-                                                         "isPayment_calculation_completed" boolean DEFAULT false NOT NULL,
+                                                         "is_payment_calculation_completed" boolean DEFAULT false NOT NULL,
                                                          "interest_reference_id" text,
                                                          "is_interest_repayment_successful" boolean DEFAULT false NOT NULL,
                                                          "is_penalty_repayment_successful" boolean,
