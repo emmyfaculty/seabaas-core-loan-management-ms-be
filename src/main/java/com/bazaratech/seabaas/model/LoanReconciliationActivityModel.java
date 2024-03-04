@@ -9,6 +9,7 @@ import java.math.BigInteger;
 import java.time.LocalDateTime;
 import java.util.UUID;
 
+import com.fasterxml.jackson.annotation.JsonBackReference;
 import jakarta.persistence.*;
 
 import lombok.Getter;
@@ -114,6 +115,8 @@ public class LoanReconciliationActivityModel implements Serializable {
     private boolean isInterestAccrualReconciled;
     @Column(name = "journal_entry_response_for_interest_accrual")
     private String journalEntryResponseForInterestAccrual;
+
+    @JsonBackReference
     @JoinColumn(name = "loan_id", referencedColumnName = "id")
     @ManyToOne(optional = false)
     private LoanModel loanId;

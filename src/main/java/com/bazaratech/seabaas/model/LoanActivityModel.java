@@ -1,10 +1,11 @@
 package com.bazaratech.seabaas.model;
 
 import java.io.Serializable;
-import java.util.Date;
+import java.sql.Timestamp;
 import java.util.UUID;
 
 import com.bazaratech.seabaas.enums.LoanActivityState;
+import com.fasterxml.jackson.annotation.JsonBackReference;
 import jakarta.persistence.*;
 import lombok.Getter;
 import lombok.Setter;
@@ -15,7 +16,7 @@ import org.hibernate.annotations.GenericGenerator;
  * @author sakawabob
  */
 @Entity
-@Table(name = "loanactivity", catalog = "seaDev", schema = "seadev")
+@Table(name = "loan_activity")
 @Getter
 @Setter
 public class LoanActivityModel implements Serializable {
@@ -42,7 +43,7 @@ public class LoanActivityModel implements Serializable {
     @Basic(optional = false)
     @Column(name = "date_created")
     @Temporal(TemporalType.TIMESTAMP)
-    private Date dateCreated;
+    private Timestamp dateCreated;
     @Lob
     @Column(name = "last_modified_by_id")
     private Object lastModifiedById;
@@ -50,7 +51,7 @@ public class LoanActivityModel implements Serializable {
     private String lastModifiedBy;
     @Column(name = "last_modified_date")
     @Temporal(TemporalType.TIMESTAMP)
-    private Date lastModifiedDate;
+    private Timestamp lastModifiedDate;
     @Column(name = "approved_by")
     private String approvedBy;
     @Lob
@@ -58,17 +59,19 @@ public class LoanActivityModel implements Serializable {
     private Object approvedById;
     @Column(name = "approved_date")
     @Temporal(TemporalType.TIMESTAMP)
-    private Date approvedDate;
+    private Timestamp approvedDate;
     @Column(name = "tenant_id")
     private String tenantId;
     @Column(name = "deleted_date")
     @Temporal(TemporalType.TIMESTAMP)
-    private Date deletedDate;
+    private Timestamp deletedDate;
     @Lob
     @Column(name = "deleted_by_id")
     private Object deletedById;
     @Column(name = "delete_by")
     private String deleteBy;
+
+    @JsonBackReference
     @JoinColumn(name = "loan_id", referencedColumnName = "id")
     @ManyToOne(optional = false)
     private LoanModel loanId;

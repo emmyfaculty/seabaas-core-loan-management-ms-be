@@ -50,9 +50,9 @@ public class LoanService {
 
     public ResponseBodyWrapperDto<LoanDto> createLoan(LoanDto newLoan) {
         //retrieving the product to validate all the product related checks before creating the loan
-        Optional<ProductModel> productOptional = productRepository.findById(newLoan.getProductId().getId());
+        Optional<ProductModel> productOptional = productRepository.findById(newLoan.getProductId());
         productOptional.orElseThrow(() ->
-                new NotFoundException("Product with product Id:" + newLoan.getProductId().getId() + " not found"));
+                new NotFoundException("Product with product Id:" + newLoan.getProductId() + " not found"));
 
             //check if the loan amount is within the product minimum and maximum loan principal
             if (isPrincipalAmountWithinProductMinAndMax(newLoan, productOptional.get())) {
@@ -83,15 +83,15 @@ public class LoanService {
     }
 
 public ResponseBodyWrapperDto<LoanDto> updateLoan(String loanId, LoanDto updatedLoan) {
-        Optional<ProductModel> productOptional = productRepository.findById(updatedLoan.getProductId().getId());
+        Optional<ProductModel> productOptional = productRepository.findById(updatedLoan.getProductId());
 
         productOptional.orElseThrow(() ->
-            new NotFoundException("Product with product Id:" + updatedLoan.getProductId().getId() + " not found"));
+            new NotFoundException("Product with product Id:" + updatedLoan.getProductId() + " not found"));
 
     Optional<LoanModel> existingLoanOptional = loanRepository.findById(convertStringToUuid(loanId));
 
     existingLoanOptional.orElseThrow(() ->
-            new NotFoundException("Product with product Id:" + updatedLoan.getProductId().getId() + " not found"));
+            new NotFoundException("Product with product Id:" + updatedLoan.getProductId() + " not found"));
 
     LoanModel existingLoan = existingLoanOptional.get();
     // Copy non-null properties from updatedLoan to existingLoan
@@ -123,6 +123,8 @@ public ResponseBodyWrapperDto<LoanDto> updateLoan(String loanId, LoanDto updated
     public void deleteLoan(UUID loanId) {
         LoanModel existingLoan = loanRepository.findById(loanId)
                 .orElseThrow(() -> new NotFoundException("Loan not found"));
+        //log loan activities
+        logLoanActivities(existingLoan, LoanActivityState.DELETION);
 
         loanRepository.delete(existingLoan);
     }
@@ -140,11 +142,13 @@ public ResponseBodyWrapperDto<LoanDto> updateLoan(String loanId, LoanDto updated
         }
     }
 
-    public Page<ResponseBodyWrapperDto<LoanDto>> getAllLoans(Pageable pageable){
-
-        Page<LoanDto> loanPage = loanRepository.findAll(pageable).map(this::convertModelToDto);
-
-        return  loanPage.map(loanDto ->new ResponseBodyWrapperDto<>(createResponseStatusDto(), loanDto));
+    public Page<ResponseBodyWrapperDto<LoanDto>> getAllLoans(Pageable pageable) {
+        return loanRepository.findAll(pageable)
+                .map(model -> {
+                    //logLoanActivities(model, LoanActivityState.RETRIEVE);
+                    return convertModelToDto(model);
+                })
+                .map(loanDto -> new ResponseBodyWrapperDto<>(createResponseStatusDto(), loanDto));
     }
     private ResponseStatusDto createResponseStatusDto() {
         ResponseStatusDto status = new ResponseStatusDto();
@@ -162,7 +166,7 @@ public ResponseBodyWrapperDto<LoanDto> updateLoan(String loanId, LoanDto updated
         loanActivityModel.setLoanId(loan);
         loanActivityModel.setDateCreated(getCurrentTimestamp());
         loanActivityModel.setAction(state); //The state depends on the loan approval level
-        loanActivityModel.setCreatedById(UUID.randomUUID());
+        loanActivityModel.setCreatedById(loan.getCreatedById());
         loanActivityModel.setCommentText("");
         loanActivityModel.setTenantId("tenant-id");
 
@@ -170,13 +174,10 @@ public ResponseBodyWrapperDto<LoanDto> updateLoan(String loanId, LoanDto updated
 
     }
 
-    private Timestamp getCurrentTimestamp(){
+    private Timestamp getCurrentTimestamp() {
         LocalDateTime localDateTime = LocalDateTime.now();
 
-        // Convert LocalDateTime to Date
-        Date date = Date.from(localDateTime.atZone(ZoneId.systemDefault()).toInstant());
-
-        return (Timestamp) date;
+        return Timestamp.valueOf(localDateTime);
     }
 
     private UUID convertStringToUuid(String stringValue){

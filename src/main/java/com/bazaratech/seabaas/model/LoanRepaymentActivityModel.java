@@ -9,6 +9,7 @@ import java.math.BigInteger;
 import java.time.LocalDateTime;
 import java.util.UUID;
 
+import com.fasterxml.jackson.annotation.JsonBackReference;
 import jakarta.persistence.*;
 import lombok.Getter;
 import lombok.Setter;
@@ -92,6 +93,8 @@ public class LoanRepaymentActivityModel implements Serializable {
     private String principalReferenceId;
     @Column(name = "penalty_amount_paid")
     private BigInteger penaltyAmountPaid;
+
+    @JsonBackReference
     @JoinColumn(name = "loan_id", referencedColumnName = "id")
     @ManyToOne(optional = false)
     private LoanModel loanId;
