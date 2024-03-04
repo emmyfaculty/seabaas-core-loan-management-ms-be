@@ -121,12 +121,12 @@ public ResponseBodyWrapperDto<LoanDto> updateLoan(String loanId, LoanDto updated
 
 @Transactional
 public ResponseBodyWrapperDto<LoanDto> approveLoan(UUID loanId, LoanDto loan){
-    String loanAccount = new LoanAccountNumberGenerator()
+    String loanAccount = LoanAccountNumberGenerator
             .generateLoanAccountNumber(loan.getDateCreated(),
                     loan.getCustomerId(),
                     loan.getPrincipal(),
                     loan.getCurrency(),
-                    loan.getProductId());
+                    loan.getProductId(), loanId);
 
     LoanModel existingLoan = loanRepository.findById(loanId)
             .orElseThrow( ()-> new NotFoundException("Loan with Loan Id:" + loanId+ " not found"));
