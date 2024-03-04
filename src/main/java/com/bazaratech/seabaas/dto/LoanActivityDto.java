@@ -1,6 +1,6 @@
 package com.bazaratech.seabaas.dto;
-
 import com.bazaratech.seabaas.enums.LoanActivityState;
+import com.fasterxml.jackson.annotation.JsonBackReference;
 import lombok.Getter;
 import lombok.Setter;
 
@@ -30,7 +30,7 @@ public class LoanActivityDto implements Serializable {
     private Object deletedById;
     private String deleteBy;
 
-    // Reference to LoanModel
+    @JsonBackReference
     private UUID loanId;
-
 }
+

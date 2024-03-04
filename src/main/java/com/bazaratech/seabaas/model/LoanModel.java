@@ -149,7 +149,7 @@ public class LoanModel implements Serializable {
 
     @Lob
     @Column(name = "last_modified_by_id")
-    private String lastModifiedById;
+    private UUID lastModifiedById;
 
     @Column(name = "last_modified_by")
     private String lastModifiedBy;
@@ -163,7 +163,7 @@ public class LoanModel implements Serializable {
 
     @Lob
     @Column(name = "approved_by_id")
-    private String approvedById;
+    private UUID approvedById;
 
     @Column(name = "approved_date")
     @Temporal(TemporalType.TIMESTAMP)
@@ -175,7 +175,7 @@ public class LoanModel implements Serializable {
 
     @Lob
     @Column(name = "deleted_by_id")
-    private String deletedById;
+    private UUID deletedById;
 
     @Column(name = "delete_by")
     private String deleteBy;
@@ -210,7 +210,6 @@ public class LoanModel implements Serializable {
     @Column(name = "customer_category")
     private String customerCategory;
 
-    @Basic(optional = false)
     @Column(name = "loan_account")
     private String loanAccount;
 
@@ -223,6 +222,9 @@ public class LoanModel implements Serializable {
 
     @Column(name = "supporting_document")
     private String supportingDocument;
+
+    @Column(name = "currency")
+    private String currency;
 
     @JsonManagedReference
     @OneToMany(cascade = CascadeType.ALL, mappedBy = "loanId")
@@ -244,6 +246,7 @@ public class LoanModel implements Serializable {
     @JsonManagedReference
     @OneToMany(cascade = CascadeType.ALL, mappedBy = "loanId")
     private Collection<LoanRepaymentActivityModel> loanRepaymentActivityCollection;
+
 
     @JsonManagedReference
     @OneToMany(cascade = CascadeType.ALL, mappedBy = "loanId")
