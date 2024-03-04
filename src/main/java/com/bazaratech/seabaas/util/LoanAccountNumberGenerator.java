@@ -6,55 +6,32 @@ import java.util.Date;
 import java.util.UUID;
 
 public class LoanAccountNumberGenerator {
+    public static String generateLoanAccountNumber(Date loanCreationDate, String customerNumber, BigDecimal loanPrincipal, String currency, UUID productId) {
+        try {
+            String uuidPart = productId.toString().replaceAll("-", "");
+            String customerIdPart = customerNumber.replaceAll("[^a-zA-Z0-9]", "");
+            String principalPart = loanPrincipal.toString().replaceAll("[^0-9]", "");
+            String datePart = new SimpleDateFormat("yyyyMMdd").format(loanCreationDate);
+            String currencyPart = currency.replaceAll("[^a-zA-Z]", "");
 
-    public String generateLoanAccountNumber(Date loanCreationDate, String customerNumber,
-                                                   BigDecimal loanPrincipal, String currency, UUID productId) {
-        // Format the date component
-        SimpleDateFormat dateFormat = new SimpleDateFormat("yyMMdd");
-        String datePart = dateFormat.format(loanCreationDate);
+            // Combine the extracted parts
+            StringBuilder combinedString = new StringBuilder(uuidPart + customerIdPart + principalPart + datePart + currencyPart);
 
-        // Extract a portion of the UUID for the product ID
-        String productUuidPart = extractUuidPart(productId);
+            // Ensure the combined string is exactly 12 characters
+            if (combinedString.length() > 12) {
+                combinedString = new StringBuilder(combinedString.substring(0, 12));
+            } else if (combinedString.length() < 12) {
+                while (combinedString.length() < 12) {
+                    combinedString.append("0");
+                }
+            }
 
-        // Format the loan principal without decimal points
-        String principalPart = loanPrincipal.setScale(0, BigDecimal.ROUND_DOWN).toString();
-
-        // Ensure customer number is 4 digits long
-        String formattedCustomerNumber = String.format("%04d", Integer.parseInt(customerNumber));
-
-        // Combine the components to form the account number
-        String accountNumber = datePart + formattedCustomerNumber + principalPart + currency + productUuidPart;
-
-        // Ensure the account number is 12 digits long, truncate or pad as needed
-        if (accountNumber.length() > 12) {
-            accountNumber = accountNumber.substring(0, 12);
-        } else if (accountNumber.length() < 12) {
-            accountNumber = String.format("%-12s", accountNumber).replace(' ', '0');
+            return combinedString.toString();
+        } catch (Exception e) {
+            // Handle any exceptions or return a default value
+            System.err.println("Error generating loan account number: " + e.getMessage());
+            return "000000000000"; // or throw an exception, return a default value, etc.
         }
-
-        return accountNumber;
     }
-
-    private static String extractUuidPart(UUID uuid) {
-        // Extract a portion of the UUID to include in the account number
-        String uuidString = uuid.toString();
-        return uuidString.substring(0, 4); // Adjust the length as needed
-    }
-
-    /*
-    public static void main(String[] args) {
-        // Example of how to use the method
-        Date loanCreationDate = new Date();
-        String customerNumber = "123";
-        BigDecimal loanPrincipal = new BigDecimal("5000");
-        String currency = "USD";
-        UUID productId = UUID.randomUUID();
-
-        String loanAccountNumber = generateLoanAccountNumber(loanCreationDate, customerNumber,
-                loanPrincipal, currency, productId);
-        System.out.println("Generated Loan Account Number: " + loanAccountNumber);
-    }
-
-     */
 }
 

@@ -141,7 +141,7 @@ public ResponseBodyWrapperDto<LoanDto> approveLoan(UUID loanId, LoanDto loan){
 
         LoanModel updated = loanRepository.save(existingLoan);
 
-        return new ResponseBodyWrapperDto<>(createResponseStatusDto(), modelMapper.map(updated, LoanDto.class));
+        return new ResponseBodyWrapperDto<>(createResponseStatusDto(), convertModelToDto(updated));
     }else{
         throw new NotFoundException("No Loan with Loan Id:" + loanId+ " in pending state");
     }
