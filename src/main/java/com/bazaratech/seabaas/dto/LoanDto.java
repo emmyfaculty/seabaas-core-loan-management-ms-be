@@ -1,10 +1,10 @@
 package com.bazaratech.seabaas.dto;
 
-import com.fasterxml.jackson.annotation.*;
+import com.fasterxml.jackson.annotation.JsonBackReference;
+import com.fasterxml.jackson.annotation.JsonManagedReference;
 import lombok.Getter;
 import lombok.Setter;
 
-import java.io.Serializable;
 import java.math.BigDecimal;
 import java.math.BigInteger;
 import java.sql.Timestamp;
@@ -13,9 +13,7 @@ import java.util.UUID;
 
 @Getter
 @Setter
-@JsonIdentityInfo(generator = ObjectIdGenerators.PropertyGenerator.class, property = "id")
-public class LoanDto implements Serializable {
-    private static final long serialVersionUID = 1L;
+public class LoanDto{
 
     private UUID id;
     private String customerName;
@@ -48,14 +46,14 @@ public class LoanDto implements Serializable {
     private String createdBy;
     private UUID createdById;
     private Timestamp dateCreated;
-    private String lastModifiedById;
+    private UUID lastModifiedById;
     private String lastModifiedBy;
     private Timestamp lastModifiedDate;
     private String approvedBy;
-    private String approvedById;
+    private UUID approvedById;
     private Timestamp approvedDate;
     private Timestamp deletedDate;
-    private String deletedById;
+    private UUID deletedById;
     private String deleteBy;
     private String requestStatus;
     private BigInteger equityContribution;
@@ -70,40 +68,40 @@ public class LoanDto implements Serializable {
     private String oldData;
     private boolean isNotificationEnabled;
     private String supportingDocument;
+    private String currency;
 
     // Reference to ProductModel
-    @JsonIdentityReference(alwaysAsId = true)
+    @JsonBackReference
     private UUID productId;
 
     /*
     // Collections
-    @JsonIdentityReference(alwaysAsId = true)
+    @JsonManagedReference
     private Collection<SystemEventsAuditDto> systemEventsAuditCollection;
 
-    @JsonIdentityReference(alwaysAsId = true)
+    @JsonManagedReference
     private Collection<DisburseLoanDetailsDto> disburseLoanDetailsCollection;
 
-    @JsonIdentityReference(alwaysAsId = true)
+    @JsonManagedReference
     private Collection<InterestAccrualActivityDto> interestAccrualActivityCollection;
 
-    @JsonIdentityReference(alwaysAsId = true)
+    @JsonManagedReference
     private Collection<LoanRepaymentActivityDto> loanRepaymentActivityCollection;
 
-    @JsonIdentityReference(alwaysAsId = true)
+    @JsonManagedReference
     private Collection<LoanActivityDto> loanActivityCollection;
 
-    @JsonIdentityReference(alwaysAsId = true)
+    @JsonManagedReference
     private Collection<LoanReconciliationActivityDto> loanReconciliationActivityCollection;
 
-    @JsonIdentityReference(alwaysAsId = true)
+    @JsonManagedReference
     private Collection<LoanRepaymentScheduleDto> loanRepaymentScheduleCollection;
 
-    @JsonIdentityReference(alwaysAsId = true)
+    @JsonManagedReference
     private Collection<LoanAssetDto> loanAssetCollection;
 
-    @JsonIdentityReference(alwaysAsId = true)
+    @JsonManagedReference
     private LoanDefaultersDto loanDefaulters;
 
      */
-
 }

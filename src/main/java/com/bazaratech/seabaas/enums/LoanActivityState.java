@@ -1,15 +1,24 @@
 package com.bazaratech.seabaas.enums;
 
 public enum LoanActivityState {
-    INITIATION("Initiation"),
-    APPROVAL("Approval"),
-    REJECTION("Rejection"),
-    DELETION("Delete"),
-    UPDATES("Updates"),
-    RETRIEVE("Retrieve");
+    INITIATION,
+    APPROVAL,
+    REJECTION,
+    DELETION,
+    UPDATES,
+    RETRIEVE;
 
-    private final String value;
-    LoanActivityState(String value) {
-        this.value = value;
+
+    @Override
+    public String toString() {
+        switch(this) {
+            case INITIATION: return "Initiation";
+            case APPROVAL: return "Approval";
+            case REJECTION: return "Rejection";
+            case DELETION: return "Delete";
+            case UPDATES: return "Updates";
+            case RETRIEVE: return "Retrieve";
+            default: throw new IllegalArgumentException();
+        }
     }
 }

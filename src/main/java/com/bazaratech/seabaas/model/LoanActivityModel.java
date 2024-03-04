@@ -36,7 +36,7 @@ public class LoanActivityModel implements Serializable {
     @Basic(optional = false)
     @Lob
     @Column(name = "created_by_id")
-    private Object createdById;
+    private UUID createdById;
     @Basic(optional = false)
     @Column(name = "created_by")
     private String createdBy;
@@ -46,9 +46,9 @@ public class LoanActivityModel implements Serializable {
     private Timestamp dateCreated;
     @Lob
     @Column(name = "last_modified_by_id")
-    private Object lastModifiedById;
+    private UUID lastModifiedById;
     @Column(name = "last_modified_by")
-    private String lastModifiedBy;
+    private UUID lastModifiedBy;
     @Column(name = "last_modified_date")
     @Temporal(TemporalType.TIMESTAMP)
     private Timestamp lastModifiedDate;
@@ -56,7 +56,7 @@ public class LoanActivityModel implements Serializable {
     private String approvedBy;
     @Lob
     @Column(name = "approved_by_id")
-    private Object approvedById;
+    private UUID approvedById;
     @Column(name = "approved_date")
     @Temporal(TemporalType.TIMESTAMP)
     private Timestamp approvedDate;
@@ -67,7 +67,7 @@ public class LoanActivityModel implements Serializable {
     private Timestamp deletedDate;
     @Lob
     @Column(name = "deleted_by_id")
-    private Object deletedById;
+    private UUID deletedById;
     @Column(name = "delete_by")
     private String deleteBy;
 

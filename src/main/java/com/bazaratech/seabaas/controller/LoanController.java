@@ -7,6 +7,7 @@ import com.bazaratech.seabaas.exceptions.NotFoundException;
 import com.bazaratech.seabaas.model.LoanModel;
 import com.bazaratech.seabaas.services.LoanService;
 
+import feign.Param;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.propertyeditors.UUIDEditor;
 import org.springframework.data.domain.Page;
@@ -42,21 +43,28 @@ public class LoanController {
         return ResponseEntity.ok(loanService.createLoan(loan));
     }
 
+    @PostMapping(value = "/approve/{loanId}",consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
+    //@ApiOperation(value = "Get Loan", notes = "This endpoint approves a loan of a given loan Id.")
+    public ResponseEntity<ResponseBodyWrapperDto<LoanDto>> approve(@PathVariable UUID loanId, @RequestBody LoanDto loanUpdate){
+        return ResponseEntity.ok(loanService.approveLoan(loanId, loanUpdate));
+    }
+
     @PutMapping(value = "/{loanId}",consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
     //@ApiOperation(value = "Get Loan", notes = "This endpoint retrieves a loan of a given loan Id.")
     public ResponseEntity<ResponseBodyWrapperDto<LoanDto>> update(@PathVariable String loanId, @RequestBody LoanDto loanUpdate){
         return ResponseEntity.ok(loanService.updateLoan(loanId, loanUpdate));
     }
 
-    @DeleteMapping(value = "/{loanId}", produces = MediaType.APPLICATION_JSON_VALUE)
+    @DeleteMapping(produces = MediaType.APPLICATION_JSON_VALUE)
     //@ApiOperation(value = "Delete Loan", notes = "This endpoint deletes a loan of a given loan Id.")
-    public ResponseEntity<String> deleteLoan(@PathVariable UUID loanId) {
+    public ResponseEntity<String> deleteLoan(@Param("loanId") String loanId) {
         try {
             loanService.deleteLoan(loanId);
             return new ResponseEntity<>("Loan deleted successfully", HttpStatus.OK);
         } catch (NotFoundException e) {
             return new ResponseEntity<>("Loan not found", HttpStatus.NOT_FOUND);
         } catch (Exception e) {
+            e.printStackTrace();
             return new ResponseEntity<>("An error occurred while deleting the loan", HttpStatus.INTERNAL_SERVER_ERROR);
         }
     }
@@ -69,7 +77,7 @@ public class LoanController {
 
     @GetMapping(value = "/all", produces = MediaType.APPLICATION_JSON_VALUE)
     //@ApiOperation(value = "Get Loan", notes = "This endpoint retrieves all loans.")
-    public Page<ResponseBodyWrapperDto<LoanDto>> getAllLoans(
+    public ResponseBodyWrapperDto<Page<LoanDto>> getAllLoans(
             @RequestParam(name = "page", defaultValue = "0") int page,
             @RequestParam(name = "size", defaultValue = "10") int size) {
 

@@ -5,6 +5,7 @@ import com.bazaratech.seabaas.dto.ProductDto;
 import com.bazaratech.seabaas.dto.response.ResponseBodyWrapperDto;
 import com.bazaratech.seabaas.dto.response.ResponseStatusDto;
 import com.bazaratech.seabaas.enums.LoanActivityState;
+import com.bazaratech.seabaas.enums.LoanTenorPeriod;
 import com.bazaratech.seabaas.exceptions.BadRequestException;
 import com.bazaratech.seabaas.exceptions.NotFoundException;
 import com.bazaratech.seabaas.model.LoanActivityModel;
@@ -13,9 +14,8 @@ import com.bazaratech.seabaas.model.ProductModel;
 import com.bazaratech.seabaas.repository.LoanActivityRepository;
 import com.bazaratech.seabaas.repository.LoanRepository;
 import com.bazaratech.seabaas.repository.ProductRepository;
-
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import com.bazaratech.seabaas.util.LoanAccountNumberGenerator;
+import com.bazaratech.seabaas.util.ModelMapperUtil;
 import org.modelmapper.ModelMapper;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -25,11 +25,11 @@ import org.springframework.beans.BeanWrapperImpl;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.sql.Timestamp;
 import java.time.LocalDateTime;
-import java.time.ZoneId;
 import java.util.*;
 import java.util.stream.Collectors;
 
@@ -61,16 +61,17 @@ public class LoanService {
                     //check if the loan interest rate is within the product minimum and maximum loan interest rate
                     if (isInterestRateWithinProductMinAndMax(newLoan, productOptional.get())) {
                         LoanModel loanModel = modelMapper.map(newLoan, LoanModel.class);
-                        loanModel.setCreatedById(UUID.randomUUID());
-                        loanModel.setCreatedBy("TEST"); //todo:get the user from the session
+                        loanModel.setCreatedById(newLoan.getCreatedById());
+                        loanModel.setTenorPeriod(LoanTenorPeriod.valueOf(String.valueOf(newLoan.getTenorPeriod())));
+                        loanModel.setCreatedBy(newLoan.getCreatedBy());
                         loanModel.setDateCreated(getCurrentTimestamp());
+
                         LoanModel res = loanRepository.save(loanModel);
-                        ResponseStatusDto statusDto = new ResponseStatusDto("0", "Success");
 
                         //log loan activities
                         logLoanActivities(res, LoanActivityState.INITIATION);
 
-                        return new ResponseBodyWrapperDto<>(statusDto, modelMapper.map(res, LoanDto.class));
+                        return new ResponseBodyWrapperDto<>(createResponseStatusDto(), convertModelToDto(res));
                     } else {
                         throw new BadRequestException("Loan interest rate is less than the product minimum or greater than the product maximum");
                     }
@@ -91,7 +92,7 @@ public ResponseBodyWrapperDto<LoanDto> updateLoan(String loanId, LoanDto updated
     Optional<LoanModel> existingLoanOptional = loanRepository.findById(convertStringToUuid(loanId));
 
     existingLoanOptional.orElseThrow(() ->
-            new NotFoundException("Product with product Id:" + updatedLoan.getProductId() + " not found"));
+            new NotFoundException("Loan with Loan Id:" + updatedLoan.getId() + " not found"));
 
     LoanModel existingLoan = existingLoanOptional.get();
     // Copy non-null properties from updatedLoan to existingLoan
@@ -106,9 +107,7 @@ public ResponseBodyWrapperDto<LoanDto> updateLoan(String loanId, LoanDto updated
 
                 logLoanActivities(updated,LoanActivityState.UPDATES);
 
-                ResponseStatusDto statusDto = new ResponseStatusDto("0", "Success");
-
-                return new ResponseBodyWrapperDto<>(statusDto,modelMapper.map(updated, LoanDto.class));
+                return new ResponseBodyWrapperDto<>(createResponseStatusDto(),convertModelToDto(updated));
             } else {
                 throw new BadRequestException("Loan interest rate is less than the product minimum or greater than the product maximum");
             }
@@ -120,13 +119,40 @@ public ResponseBodyWrapperDto<LoanDto> updateLoan(String loanId, LoanDto updated
     }
 }
 
-    public void deleteLoan(UUID loanId) {
-        LoanModel existingLoan = loanRepository.findById(loanId)
-                .orElseThrow(() -> new NotFoundException("Loan not found"));
+@Transactional
+public ResponseBodyWrapperDto<LoanDto> approveLoan(UUID loanId, LoanDto loan){
+    String loanAccount = LoanAccountNumberGenerator
+            .generateLoanAccountNumber(loan.getDateCreated(),
+                    loan.getCustomerId(),
+                    loan.getPrincipal(),
+                    loan.getCurrency(),
+                    loan.getProductId(), loanId);
+
+    LoanModel existingLoan = loanRepository.findById(loanId)
+            .orElseThrow( ()-> new NotFoundException("Loan with Loan Id:" + loanId+ " not found"));
+
+    if(existingLoan.getStatus().equalsIgnoreCase("Pending") ){
+
+        existingLoan.setLoanAccount(loanAccount);
+        existingLoan.setApprovedBy(loan.getApprovedBy());
+        existingLoan.setApprovedById(loan.getApprovedById()); // update with userId
+        existingLoan.setApprovedDate(getCurrentTimestamp());
+        existingLoan.setStatus("Approved");
+
+        LoanModel updated = loanRepository.save(existingLoan);
+
+        return new ResponseBodyWrapperDto<>(createResponseStatusDto(), convertModelToDto(updated));
+    }else{
+        throw new NotFoundException("No Loan with Loan Id:" + loanId+ " in pending state");
+    }
+    }
+    public void deleteLoan(String loanId) {
+        LoanModel existingLoan = loanRepository.findById(UUID.fromString(loanId))
+                .orElseThrow(() -> new NotFoundException("Loan with loan id: "+loanId+" not found"));
         //log loan activities
         logLoanActivities(existingLoan, LoanActivityState.DELETION);
 
-        loanRepository.delete(existingLoan);
+        loanRepository.deleteById(existingLoan.getId());
     }
 
     public List<LoanDto> filterLoans(UUID loanId, ProductDto product) {
@@ -142,13 +168,13 @@ public ResponseBodyWrapperDto<LoanDto> updateLoan(String loanId, LoanDto updated
         }
     }
 
-    public Page<ResponseBodyWrapperDto<LoanDto>> getAllLoans(Pageable pageable) {
-        return loanRepository.findAll(pageable)
+    public ResponseBodyWrapperDto<Page<LoanDto>> getAllLoans(Pageable pageable) {
+        Page<LoanDto> loan = loanRepository.findAll(pageable)
                 .map(model -> {
-                    //logLoanActivities(model, LoanActivityState.RETRIEVE);
+                    logLoanActivities(model, LoanActivityState.RETRIEVE);
                     return convertModelToDto(model);
-                })
-                .map(loanDto -> new ResponseBodyWrapperDto<>(createResponseStatusDto(), loanDto));
+                });
+        return new ResponseBodyWrapperDto<>(createResponseStatusDto(), loan);
     }
     private ResponseStatusDto createResponseStatusDto() {
         ResponseStatusDto status = new ResponseStatusDto();
@@ -157,12 +183,12 @@ public ResponseBodyWrapperDto<LoanDto> updateLoan(String loanId, LoanDto updated
         return status;
     }
     public LoanDto convertModelToDto(LoanModel loanModel) {
-        return modelMapper.map(loanModel, LoanDto.class);
+        return fromEntity(loanModel);//modelMapper.map(loanModel, LoanDto.class);
     }
 
     private void logLoanActivities(LoanModel loan, LoanActivityState state){
         LoanActivityModel loanActivityModel = new LoanActivityModel();
-        loanActivityModel.setCreatedBy("");
+        loanActivityModel.setCreatedBy(loan.getCreatedBy());
         loanActivityModel.setLoanId(loan);
         loanActivityModel.setDateCreated(getCurrentTimestamp());
         loanActivityModel.setAction(state); //The state depends on the loan approval level
@@ -217,5 +243,15 @@ public ResponseBodyWrapperDto<LoanDto> updateLoan(String loanId, LoanDto updated
 
         String[] result = new String[emptyNames.size()];
         return emptyNames.toArray(result);
+    }
+    public static LoanDto fromEntity(LoanModel loanModel) {
+        ModelMapper modelMapper = ModelMapperUtil.getModelMapper();
+        return modelMapper.map(loanModel, LoanDto.class);
+    }
+
+    // Method to convert LoanDto to LoanModel entity
+    public LoanModel toEntity() {
+        ModelMapper modelMapper = ModelMapperUtil.getModelMapper();
+        return modelMapper.map(this, LoanModel.class);
     }
 }
