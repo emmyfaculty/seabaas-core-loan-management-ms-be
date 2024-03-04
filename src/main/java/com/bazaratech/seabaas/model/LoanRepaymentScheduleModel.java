@@ -10,6 +10,8 @@ import lombok.Getter;
 import lombok.Setter;
 import org.hibernate.annotations.GenericGenerator;
 
+import com.bazaratech.seabaas.enums.LoanRepaymentStatus;
+
 /**
  *
  * @author sakawabob
@@ -26,44 +28,91 @@ public class LoanRepaymentScheduleModel implements Serializable {
     @GenericGenerator(name = "uuid2", strategy = "uuid2")
     @Column(name = "id", columnDefinition = "BINARY(16)")
     private UUID id;
+
     @Basic(optional = false)
-    @Lob
-    @Column(name = "schedule_data")
-    private String scheduleData;
+    @Column(name = "due_date")
+    private String dueDate;
+
+    @Basic(optional = false)
+    @Column(name = "total_amount")
+    private Double totalAmount;
+
+    @Basic(optional = false)
+    @Column(name = "principal")
+    private Double principal;
+
+    @Basic(optional = false)
+    @Column(name = "interest")
+    private Double interest;
+
+    @Column(name = "fees")
+    private Double fees;
+
+    @Column(name = "penalty")
+    private Double penalty;
+
+    @Column(name = "total_amount_paid")
+    private Double totalAmountPaid;
+
+    @Column(name = "principal_paid")
+    private Double principalPaid;
+
+    @Basic(optional = false)
+    @Column(name = "interest_paid")
+    private Double interestPaid;
+
+    @Column(name = "fees_paid")
+    private Double feesPaid;
+
+    @Column(name = "penalty_paid")
+    private Double penaltyPaid;
+
+    @Basic(optional = false)
+    @Enumerated(EnumType.STRING)
+    @Column(name = "payment_status")
+    private LoanRepaymentStatus paymentStatus;
+
     @Column(name = "deleted_date")
     @Temporal(TemporalType.TIMESTAMP)
     private LocalDateTime deletedDate;
+
     @Lob
     @Column(name = "deleted_by_id")
     private String deletedById;
+
     @Column(name = "delete_by")
     private String deleteBy;
+
     @Basic(optional = false)
     @Lob
     @Column(name = "created_by_id")
     private String createdById;
+
     @Basic(optional = false)
     @Column(name = "created_by")
     private String createdBy;
+
     @Basic(optional = false)
     @Column(name = "date_created")
     @Temporal(TemporalType.TIMESTAMP)
     private LocalDateTime dateCreated;
+
     @Lob
     @Column(name = "last_modified_by_id")
     private String lastModifiedById;
+
     @Column(name = "last_modified_by")
     private String lastModifiedBy;
+
     @Column(name = "last_modified_date")
     @Temporal(TemporalType.TIMESTAMP)
     private LocalDateTime lastModifiedDate;
+
     @Basic(optional = false)
     @Column(name = "tenant_id")
     private String tenantId;
 
-    @JsonBackReference
-    @JoinColumn(name = "loan_id", referencedColumnName = "id")
-    @ManyToOne
-    private LoanModel loanId;
+    @Column(name = "loan_id")
+    private UUID loanId;
 
 }

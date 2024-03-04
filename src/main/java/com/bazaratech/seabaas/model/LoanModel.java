@@ -1,5 +1,16 @@
 package com.bazaratech.seabaas.model;
 
+import java.io.Serializable;
+import java.math.BigDecimal;
+import java.math.BigInteger;
+import java.sql.Timestamp;
+import java.util.Collection;
+import java.util.UUID;
+
+import com.bazaratech.seabaas.enums.LoanRepaymentFrequency;
+import com.bazaratech.seabaas.enums.LoanRepaymentPattern;
+import com.bazaratech.seabaas.enums.LoanTenorPeriod;
+
 import com.fasterxml.jackson.annotation.JsonBackReference;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.annotation.JsonManagedReference;
@@ -34,139 +45,193 @@ public class LoanModel implements Serializable {
     @GenericGenerator(name = "uuid2", strategy = "uuid2")
     @Column(name = "id", columnDefinition = "BINARY(16)")
     private UUID id;
+
     @Basic(optional = false)
     @Column(name = "customer_name")
     private String customerName;
+
     @Basic(optional = false)
     @Column(name = "customer_id")
     private String customerId;
+
     @Basic(optional = false)
     @Column(name = "acct_no")
     private String acctNo;
+
     @Basic(optional = false)
     @Column(name = "bvn")
     private String bvn;
+
     @Column(name = "product_purpose")
     private String productPurpose;
+
     @Column(name = "principal")
     private BigDecimal principal;
+
     @Column(name = "interest_rate")
     private Integer interestRate;
+
     @Column(name = "tenor_value")
     private Integer tenorValue;
+
+    @Enumerated(EnumType.STRING)
     @Column(name = "tenor_period")
-    private String tenorPeriod;
+    private LoanTenorPeriod tenorPeriod;
+
     @Column(name = "is_moratorium_req")
     private Boolean isMoratoriumReq;
+
     @Column(name = "moratorium_value")
     private Integer moratoriumValue;
+
     @Column(name = "moratorium_period")
     private String moratoriumPeriod;
+
     @Column(name = "moratorium_duration")
     private String moratoriumDuration;
+
     @Column(name = "is_grace_req")
     private Boolean isGraceReq;
+
     @Column(name = "grace_value")
     private Integer graceValue;
+
     @Column(name = "grace_period")
     private String gracePeriod;
+
     @Column(name = "disburse_methd")
     private String disburseMethd;
+
     @Column(name = "disburse_acct")
     private String disburseAcct;
+
     @Column(name = "disburse_date")
     @Temporal(TemporalType.TIMESTAMP)
     private Timestamp disburseDate;
+
     @Column(name = "other_acct_no")
     private String otherAcctNo;
+
     @Column(name = "is_disburse_not_req")
     private Boolean isDisburseNotReq;
+
     @Column(name = "notification_channel")
     private String notificationChannel;
+
     @Column(name = "repayment_channel")
     private String repaymentChannel;
+
     @Column(name = "repayment_source")
     private String repaymentSource;
+
     @Column(name = "repayment_acct")
     private String repaymentAcct;
+
     @Column(name = "status")
     private String status;
+
     @Column(name = "tenant_id")
     private String tenantId;
+
     @Basic(optional = false)
     @Column(name = "created_by")
     private String createdBy;
+
     @Basic(optional = false)
     @Lob
     @Column(name = "created_by_id")
     private UUID createdById;
+
     @Basic(optional = false)
     @Column(name = "date_created")
     @Temporal(TemporalType.TIMESTAMP)
     private Timestamp dateCreated;
+
     @Lob
     @Column(name = "last_modified_by_id")
     private String lastModifiedById;
+
     @Column(name = "last_modified_by")
     private String lastModifiedBy;
+
     @Column(name = "last_modified_date")
     @Temporal(TemporalType.TIMESTAMP)
     private Timestamp lastModifiedDate;
+
     @Column(name = "approved_by")
     private String approvedBy;
+
     @Lob
     @Column(name = "approved_by_id")
     private String approvedById;
+
     @Column(name = "approved_date")
     @Temporal(TemporalType.TIMESTAMP)
     private Timestamp approvedDate;
+
     @Column(name = "deleted_date")
     @Temporal(TemporalType.TIMESTAMP)
     private Timestamp deletedDate;
+
     @Lob
     @Column(name = "deleted_by_id")
     private String deletedById;
+
     @Column(name = "delete_by")
     private String deleteBy;
+
     @Column(name = "request_status")
     private String requestStatus;
+
     @Column(name = "equity_contribution")
     private BigInteger equityContribution;
+
+    @Enumerated(EnumType.STRING)
     @Column(name = "repayment_frequency")
-    private String repaymentFrequency;
+    private LoanRepaymentFrequency repaymentFrequency;
+
     @Column(name = "repayment_frequency_period")
     private String repaymentFrequencyPeriod;
+
     @Column(name = "repayment_frequency_start_date")
     private String repaymentFrequencyStartDate;
+
     @Column(name = "repayment_frequency_value")
     private String repaymentFrequencyValue;
+
+    @Enumerated(EnumType.STRING)
     @Column(name = "repayment_pattern")
-    private String repaymentPattern;
+    private LoanRepaymentPattern repaymentPattern;
+
     @Column(name = "disbursement_account_ledger_id")
     private String disbursementAccountLedgerId;
+
     @Basic(optional = false)
     @Column(name = "customer_category")
     private String customerCategory;
+
     @Basic(optional = false)
     @Column(name = "loan_account")
     private String loanAccount;
+
     @Column(name = "old_data")
     private String oldData;
+
     @Basic(optional = false)
     @Column(name = "is_notification_enabled")
     private boolean isNotificationEnabled;
+
     @Column(name = "supporting_document")
     private String supportingDocument;
-
-    @JsonIgnoreProperties("loanCollection")
-    @JsonBackReference
-    @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "product_id", referencedColumnName = "id")
-    private ProductModel productId;
 
     @JsonManagedReference
     @OneToMany(cascade = CascadeType.ALL, mappedBy = "loanId")
     private Collection<SystemEventsAuditModel> systemEventsAuditCollection;
+    
+    @JoinColumn(name = "product_id", referencedColumnName = "id")
+    @JsonBackReference
+    @ManyToOne
+    private ProductModel productId;
 
     @JsonManagedReference
     @OneToMany(cascade = CascadeType.ALL, mappedBy = "loanId")

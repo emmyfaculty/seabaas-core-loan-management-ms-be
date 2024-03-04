@@ -1,0 +1,14 @@
+AlTER TABLE loan_repayment_schedule
+ADD COLUMN due_date DATE NOT NULL,
+ADD COLUMN total_amount DECIMAL NOT NULL,
+ADD COLUMN principal DECIMAL NOT NULL,
+ADD COLUMN interest DECIMAL NOT NULL,
+ADD COLUMN fees DECIMAL NULL,
+ADD COLUMN penalty DECIMAL NULL,
+ADD COLUMN total_amount_paid DECIMAL NULL,
+ADD COLUMN principal_paid DECIMAL NULL,
+ADD COLUMN interest_paid DECIMAL NULL,
+ADD COLUMN fees_paid DECIMAL NULL,
+ADD COLUMN penalty_paid DECIMAL NULL,
+ADD COLUMN payment_status character varying(50) NOT NULL;
+
