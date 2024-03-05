@@ -1,5 +1,12 @@
-FROM ghcr.io/sterling-retailcore-team/java-base-image:17.0
-#FROM openjdk:17-jdk-alpine
-ARG JAR_FILE=build/libs/*.jar
-COPY ${JAR_FILE} app.jar
-ENTRYPOINT ["java","-jar","/app.jar"]
+FROM gradle AS build
+COPY --chown=gradle:gradle . /home/gradle/src
+WORKDIR /home/gradle/src
+RUN gradle build --no-daemon 
+
+FROM eclipse-temurin:17-jdk-jammy
+
+ARG JAR_FILE=/home/gradle/src/build/libs/*.jar
+# RUN mkdir /app
+COPY --from=build ${JAR_FILE} app.jar
+EXPOSE 8080
+ENTRYPOINT ["java", "-XX:+UnlockExperimentalVMOptions", "-XX:+UseCGroupMemoryLimitForHeap", "-jar","/app.jar"]

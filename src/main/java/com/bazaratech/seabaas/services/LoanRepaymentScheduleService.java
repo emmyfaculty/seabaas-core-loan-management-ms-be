@@ -62,9 +62,19 @@ public class LoanRepaymentScheduleService {
 
             if (loanDetails.getRepaymentPattern().equals(LoanRepaymentPattern.REDUCING_BALANCE)) {
 
-                periodicRepaymentAmount = loanPrincipal * (effectiveInterestRatePerPeriod.getRate() * Math.pow((1 + effectiveInterestRatePerPeriod.getRate()), effectiveInterestRatePerPeriod.getTenor())) / (Math.pow((1 + effectiveInterestRatePerPeriod.getRate()), effectiveInterestRatePerPeriod.getTenor()) - 1);
+                double installmentInterest = 0.0;
+                double installmentPrincipal = 0.0;
+                double outstandingPrincipal = loanPrincipal;
+                    
+
 
                     for (int i = 1; i < loanDetails.getTenorValue(); i++) {
+
+                        periodicRepaymentAmount = outstandingPrincipal * (effectiveInterestRatePerPeriod.getRate() * Math.pow((1 + effectiveInterestRatePerPeriod.getRate()), effectiveInterestRatePerPeriod.getTenor())) / (Math.pow((1 + effectiveInterestRatePerPeriod.getRate()), effectiveInterestRatePerPeriod.getTenor()) - 1);
+                        installmentInterest = outstandingPrincipal * effectiveInterestRatePerPeriod.getRate();
+                        installmentPrincipal = periodicRepaymentAmount - installmentInterest;
+                        outstandingPrincipal = outstandingPrincipal - installmentPrincipal;
+
                         LoanRepaymentScheduleModel nextLoanSchedule = new LoanRepaymentScheduleModel();
                         nextLoanSchedule.setId(loanDetails.getId());
 
@@ -90,8 +100,8 @@ public class LoanRepaymentScheduleService {
                         }
 
                         nextLoanSchedule.setTotalAmount(periodicRepaymentAmount);
-                        nextLoanSchedule.setPrincipal(loanPrincipal/loanDetails.getTenorValue());
-                        nextLoanSchedule.setInterest(totalInterestOnLoan/loanDetails.getTenorValue());
+                        nextLoanSchedule.setPrincipal(installmentPrincipal);
+                        nextLoanSchedule.setInterest(installmentInterest);
                         nextLoanSchedule.setPaymentStatus(LoanRepaymentStatus.NOT_DUE);
                         finalLoanSchedule[i] = nextLoanSchedule;
                         
