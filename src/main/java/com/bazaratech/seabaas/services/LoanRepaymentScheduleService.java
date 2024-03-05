@@ -61,8 +61,9 @@ public class LoanRepaymentScheduleService {
             EffectiveLoanDetailsDto effectiveInterestRatePerPeriod = getEffectiveLoanDetails(loanDetails);
 
             if (loanDetails.getRepaymentPattern().equals(LoanRepaymentPattern.REDUCING_BALANCE)) {
-                // Calculate the total interest on the loan
-                //totalInterestOnLoan = 
+
+                periodicRepaymentAmount = loanPrincipal * (effectiveInterestRatePerPeriod.getRate() * Math.pow((1 + effectiveInterestRatePerPeriod.getRate()), effectiveInterestRatePerPeriod.getTenor())) / (Math.pow((1 + effectiveInterestRatePerPeriod.getRate()), effectiveInterestRatePerPeriod.getTenor()) - 1);
+
                     for (int i = 1; i < loanDetails.getTenorValue(); i++) {
                         LoanRepaymentScheduleModel nextLoanSchedule = new LoanRepaymentScheduleModel();
                         nextLoanSchedule.setId(loanDetails.getId());
@@ -94,8 +95,6 @@ public class LoanRepaymentScheduleService {
                         nextLoanSchedule.setPaymentStatus(LoanRepaymentStatus.NOT_DUE);
                         finalLoanSchedule[i] = nextLoanSchedule;
                         
-                     
-
                     }
 
 
