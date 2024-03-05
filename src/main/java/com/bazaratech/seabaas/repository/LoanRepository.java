@@ -10,6 +10,6 @@ import java.util.UUID;
 
 @Repository
 public interface LoanRepository extends JpaRepository<LoanModel, UUID> {
-    public List<LoanModel> findByProductId(ProductModel productId);
+    List<LoanModel> findByProductId(ProductModel productId);
     
 }

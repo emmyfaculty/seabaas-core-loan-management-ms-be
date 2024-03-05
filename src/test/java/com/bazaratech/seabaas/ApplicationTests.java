@@ -1,12 +1,13 @@
 package com.bazaratech.seabaas;
 
-import org.springframework.boot.SpringApplication;
-import org.springframework.boot.autoconfigure.SpringBootApplication;
+import org.junit.jupiter.api.Test;
+import org.junit.runner.RunWith;
+import org.springframework.test.context.junit4.SpringJUnit4ClassRunner;
 
-
+@RunWith(SpringJUnit4ClassRunner.class)
 class ApplicationTests {
-	public static void main(String[] args) {
-		SpringApplication.run(ApplicationTests.class, args);
+	@Test
+	public void contextLoads(){
 	}
 
 
