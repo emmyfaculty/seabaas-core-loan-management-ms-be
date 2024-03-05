@@ -8,19 +8,15 @@ import java.util.UUID;
 import org.modelmapper.ModelMapper;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.cglib.core.Local;
 import org.springframework.stereotype.Service;
 
 import com.bazaratech.seabaas.dto.EffectiveLoanDetailsDto;
 import com.bazaratech.seabaas.dto.LoanDto;
-import com.bazaratech.seabaas.dto.ProductDto;
 import com.bazaratech.seabaas.enums.LoanRepaymentFrequency;
 import com.bazaratech.seabaas.enums.LoanRepaymentPattern;
 import com.bazaratech.seabaas.enums.LoanRepaymentStatus;
 import com.bazaratech.seabaas.enums.LoanTenorPeriod;
 import com.bazaratech.seabaas.exceptions.BadRequestException;
-import com.bazaratech.seabaas.exceptions.NotFoundException;
-import com.bazaratech.seabaas.model.LoanModel;
 import com.bazaratech.seabaas.model.LoanRepaymentScheduleModel;
 import com.bazaratech.seabaas.model.ProductModel;
 import com.bazaratech.seabaas.repository.ProductRepository;
@@ -70,7 +66,7 @@ public class LoanRepaymentScheduleService {
 
                 for (int i = 1; i < loanDetails.getTenorValue(); i++) {
                     LoanRepaymentScheduleModel nextLoanSchedule = new LoanRepaymentScheduleModel();
-                    nextLoanSchedule.setId(loanDetails.getId());
+                    nextLoanSchedule.setId(loanDetails.getLoanId());
 
                     switch(loanDetails.getRepaymentFrequency()){
                         case "DAILY":
