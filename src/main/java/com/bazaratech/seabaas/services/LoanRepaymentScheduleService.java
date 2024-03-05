@@ -61,8 +61,53 @@ public class LoanRepaymentScheduleService {
             EffectiveLoanDetailsDto effectiveInterestRatePerPeriod = getEffectiveLoanDetails(loanDetails);
 
             if (loanDetails.getRepaymentPattern().equals(LoanRepaymentPattern.REDUCING_BALANCE)) {
-                // Calculate the total interest on the loan
-                //totalInterestOnLoan = 
+
+                double installmentInterest = 0.0;
+                double installmentPrincipal = 0.0;
+                double outstandingPrincipal = loanPrincipal;
+                    
+
+
+                    for (int i = 1; i < loanDetails.getTenorValue(); i++) {
+
+                        periodicRepaymentAmount = outstandingPrincipal * (effectiveInterestRatePerPeriod.getRate() * Math.pow((1 + effectiveInterestRatePerPeriod.getRate()), effectiveInterestRatePerPeriod.getTenor())) / (Math.pow((1 + effectiveInterestRatePerPeriod.getRate()), effectiveInterestRatePerPeriod.getTenor()) - 1);
+                        installmentInterest = outstandingPrincipal * effectiveInterestRatePerPeriod.getRate();
+                        installmentPrincipal = periodicRepaymentAmount - installmentInterest;
+                        outstandingPrincipal = outstandingPrincipal - installmentPrincipal;
+
+                        LoanRepaymentScheduleModel nextLoanSchedule = new LoanRepaymentScheduleModel();
+                        nextLoanSchedule.setId(loanDetails.getId());
+
+                        switch(loanDetails.getRepaymentFrequency()){
+                            case "DAILY":
+                                nextLoanSchedule.setDueDate(Date.valueOf(LocalDate.now().plusDays(i)).toString());
+                                break;
+                            case "WEEKLY":
+                                nextLoanSchedule.setDueDate(Date.valueOf(LocalDate.now().plusWeeks(i)).toString());
+                                break;
+                            case "MONTHLY":
+                                nextLoanSchedule.setDueDate(Date.valueOf(LocalDate.now().plusMonths(i)).toString());
+                                break;
+                            case "QUARTERLY":
+                                nextLoanSchedule.setDueDate(Date.valueOf(LocalDate.now().plusMonths(i * 3)).toString());
+                                break;
+                            case "BI_ANNUALLY":
+                                nextLoanSchedule.setDueDate(Date.valueOf(LocalDate.now().plusMonths(i * 6)).toString());
+                                break;
+                            case "ANNUALLY":
+                                nextLoanSchedule.setDueDate(Date.valueOf(LocalDate.now().plusYears(i)).toString());
+                                break;
+                        }
+
+                        nextLoanSchedule.setTotalAmount(periodicRepaymentAmount);
+                        nextLoanSchedule.setPrincipal(installmentPrincipal);
+                        nextLoanSchedule.setInterest(installmentInterest);
+                        nextLoanSchedule.setPaymentStatus(LoanRepaymentStatus.NOT_DUE);
+                        finalLoanSchedule[i] = nextLoanSchedule;
+                        
+                    }
+
+
             } else if (loanDetails.getRepaymentPattern().equals(LoanRepaymentPattern.FIXED)) {
                 totalInterestOnLoan = effectiveInterestRatePerPeriod.getRate() * loanPrincipal * effectiveInterestRatePerPeriod.getTenor();
                 
