@@ -6,7 +6,9 @@ public enum LoanActivityState {
     REJECTION,
     DELETION,
     UPDATES,
-    RETRIEVE, DRAFT, PENDING;
+    RETRIEVE,
+    DRAFT,
+    PENDING;
 
 
     @Override

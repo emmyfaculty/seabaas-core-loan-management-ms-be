@@ -46,9 +46,7 @@ public class LoanService {
     private final LoanActivityRepository loanActivityRepository;
     private final Logger log = LoggerFactory.getLogger(this.getClass());
     private final ModelMapper modelMapper;
-
     private final DisbursementMethodService disbursementMethodService;
-    private final DisbursementMethodRepository disbursementMethodRepository;
 
     @Autowired
     public LoanService(LoanRepository loanRepository, ProductRepository productRepository, LoanActivityRepository loanActivityRepository, ModelMapper modelMapper, DisbursementMethodService disbursementMethodService, DisbursementMethodRepository disbursementMethodRepository) {
@@ -57,7 +55,6 @@ public class LoanService {
         this.loanActivityRepository = loanActivityRepository;
         this.modelMapper = modelMapper;
         this.disbursementMethodService = disbursementMethodService;
-        this.disbursementMethodRepository = disbursementMethodRepository;
     }
 
     public ResponseBodyWrapperDto<LoanDto> createLoan(LoanDto newLoan) {
@@ -236,6 +233,14 @@ public class LoanService {
         List<LoanDto> loans = loanRepository.findByCreatedBy(loanDto.getCreatedBy())
                 .stream().map(this::convertModelToDto).toList();
         return new ResponseBodyWrapperDto<>(createResponseStatusDto(),loans);
+    }
+    public ResponseBodyWrapperDto<Page<LoanDto>> listAllPendingLoans(Pageable pageable){
+        Page<LoanDto> loan = loanRepository.findByApplicationStage(LoanActivityState.PENDING, pageable)
+                .map(model -> {
+                    logLoanActivities(model, LoanActivityState.RETRIEVE);
+                    return convertModelToDto(model);
+                });
+        return new ResponseBodyWrapperDto<>(createResponseStatusDto(), loan);
     }
     private ResponseStatusDto createResponseStatusDto() {
         ResponseStatusDto status = new ResponseStatusDto();

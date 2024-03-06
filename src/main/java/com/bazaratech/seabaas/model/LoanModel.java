@@ -226,6 +226,7 @@ public class LoanModel implements Serializable {
     @Column(name = "draft_level")
     private int draftLevel;
 
+    @Enumerated(EnumType.STRING)
     @Column(name = "application_stage")
     private LoanActivityState applicationStage;
 
