@@ -50,15 +50,21 @@ public class LoanController {
         return ResponseEntity.ok(loanService.createLoanDraft(loan));
     }
 
-    @PostMapping(value = "/approve/{loanId}",consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
+    @PostMapping(value = "/confirm-approval/{loanId}",consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
     //@ApiOperation(value = "Get Loan", notes = "This endpoint approves a loan of a given loan Id.")
-    public ResponseEntity<ResponseBodyWrapperDto<LoanDto>> approve(@PathVariable UUID loanId, @RequestBody LoanDto loanUpdate){
+    public ResponseEntity<ResponseBodyWrapperDto<LoanDto>> requestApproval(@PathVariable UUID loanId, @RequestBody LoanDto loanUpdate){
         return ResponseEntity.ok(loanService.approveLoan(loanId, loanUpdate));
+    }
+
+    @PostMapping(value = "/request-approval/{loanId}",consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
+    //@ApiOperation(value = "Get Loan", notes = "This endpoint approves a loan of a given loan Id.")
+    public ResponseEntity<ResponseBodyWrapperDto<LoanDto>> confirmApproval(@PathVariable UUID loanId, @RequestBody LoanDto loanDetails){
+        return ResponseEntity.ok(loanService.requestLoanApproval(loanId, loanDetails));
     }
 
     @PutMapping(value = "/{loanId}",consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
     //@ApiOperation(value = "Get Loan", notes = "This endpoint retrieves a loan of a given loan Id.")
-    public ResponseEntity<ResponseBodyWrapperDto<LoanDto>> update(@PathVariable String loanId, @RequestBody LoanDto loanUpdate){
+    public ResponseEntity<ResponseBodyWrapperDto<LoanDto>> update(@PathVariable UUID loanId, @RequestBody LoanDto loanUpdate){
         return ResponseEntity.ok(loanService.updateLoan(loanId, loanUpdate));
     }
 
