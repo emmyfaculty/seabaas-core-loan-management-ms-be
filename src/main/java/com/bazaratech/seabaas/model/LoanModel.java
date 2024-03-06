@@ -91,6 +91,7 @@ public class LoanModel implements Serializable {
     @Column(name = "grace_period")
     private String gracePeriod;
 
+    @Basic(optional = false)
     @Column(name = "disburse_methd")
     private String disburseMethd;
 
