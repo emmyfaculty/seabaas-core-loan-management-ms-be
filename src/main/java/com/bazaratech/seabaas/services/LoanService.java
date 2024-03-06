@@ -11,20 +11,19 @@ import com.bazaratech.seabaas.exceptions.NotFoundException;
 import com.bazaratech.seabaas.model.LoanActivityModel;
 import com.bazaratech.seabaas.model.LoanModel;
 import com.bazaratech.seabaas.model.ProductModel;
+import com.bazaratech.seabaas.repository.DisbursementMethodRepository;
 import com.bazaratech.seabaas.repository.LoanActivityRepository;
 import com.bazaratech.seabaas.repository.LoanRepository;
 import com.bazaratech.seabaas.repository.ProductRepository;
 import com.bazaratech.seabaas.util.LoanAccountNumberGenerator;
 import com.bazaratech.seabaas.util.ModelMapperUtil;
-import com.fasterxml.jackson.databind.JsonMappingException;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.google.gson.Gson;
 import org.modelmapper.ModelMapper;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.BeanUtils;
 import org.springframework.beans.BeanWrapper;
 import org.springframework.beans.BeanWrapperImpl;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
@@ -33,7 +32,11 @@ import org.springframework.transaction.annotation.Transactional;
 import java.math.BigDecimal;
 import java.sql.Timestamp;
 import java.time.LocalDateTime;
-import java.util.*;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Optional;
+import java.util.Set;
+import java.util.UUID;
 
 @Service
 public class LoanService {
@@ -43,11 +46,17 @@ public class LoanService {
     private final Logger log = LoggerFactory.getLogger(this.getClass());
     private final ModelMapper modelMapper;
 
-    public LoanService(LoanRepository loanRepository, ProductRepository productRepository, LoanActivityRepository loanActivityRepository, ModelMapper modelMapper) {
+    private final DisbursementMethodService disbursementMethodService;
+    private final DisbursementMethodRepository disbursementMethodRepository;
+
+    @Autowired
+    public LoanService(LoanRepository loanRepository, ProductRepository productRepository, LoanActivityRepository loanActivityRepository, ModelMapper modelMapper, DisbursementMethodService disbursementMethodService, DisbursementMethodRepository disbursementMethodRepository) {
         this.loanRepository = loanRepository;
         this.productRepository = productRepository;
         this.loanActivityRepository = loanActivityRepository;
         this.modelMapper = modelMapper;
+        this.disbursementMethodService = disbursementMethodService;
+        this.disbursementMethodRepository = disbursementMethodRepository;
     }
 
     public ResponseBodyWrapperDto<LoanDto> createLoan(LoanDto newLoan) {
@@ -67,6 +76,12 @@ public class LoanService {
                         loanModel.setTenorPeriod(LoanTenorPeriod.valueOf(String.valueOf(newLoan.getTenorPeriod())));
                         loanModel.setCreatedBy(newLoan.getCreatedBy());
                         loanModel.setDateCreated(getCurrentTimestamp());
+                        //validate disbursement details
+                        boolean disbursementStatus = disbursementMethodService.isDisbursementDateRequired(UUID.fromString(newLoan.getDisburseMethd()));
+
+                        if ((newLoan.getDisburseDate() == null || newLoan.getDisburseDate().toString().isEmpty()) && disbursementStatus){
+                            throw new BadRequestException("Disbursement option selected requires disbursement date which is not provided!");
+                        }
 
                         LoanModel res = loanRepository.save(loanModel);
 
@@ -105,6 +120,14 @@ public ResponseBodyWrapperDto<LoanDto> updateLoan(String loanId, LoanDto updated
         if (isLoanTenorWithinProductMinAndMax(updatedLoan,productOptional.get())) {
             //check if the loan interest rate is within the product minimum and maximum loan interest rate
             if (isInterestRateWithinProductMinAndMax(updatedLoan, productOptional.get())) {
+
+                //validate disbursement details
+                boolean disbursementStatus = disbursementMethodService.isDisbursementDateRequired(UUID.fromString(updatedLoan.getDisburseMethd()));
+
+                if ((updatedLoan.getDisburseDate() == null || updatedLoan.getDisburseDate().toString().isEmpty()) && disbursementStatus){
+                    throw new BadRequestException("Disbursement option selected requires disbursement date which is not provided!");
+                }
+
                 LoanModel updated = loanRepository.save(existingLoan);
 
                 logLoanActivities(updated,LoanActivityState.UPDATES);

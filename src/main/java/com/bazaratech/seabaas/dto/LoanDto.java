@@ -1,6 +1,5 @@
 package com.bazaratech.seabaas.dto;
 
-import com.bazaratech.seabaas.model.ProductModel;
 import com.fasterxml.jackson.annotation.JsonBackReference;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import lombok.Getter;
