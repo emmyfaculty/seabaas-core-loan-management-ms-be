@@ -21,6 +21,7 @@ IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE  rolname = 'loanmanagementdb') THEN
 END IF;
 END $$;
 
+GRANT loanmanagementdb TO loanmgmt;
 
 
 -- tables creation
