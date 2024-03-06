@@ -6,7 +6,7 @@ public enum LoanActivityState {
     REJECTION,
     DELETION,
     UPDATES,
-    RETRIEVE;
+    RETRIEVE, DRAFT;
 
 
     @Override
@@ -18,6 +18,7 @@ public enum LoanActivityState {
             case DELETION: return "Delete";
             case UPDATES: return "Updates";
             case RETRIEVE: return "Retrieve";
+            case DRAFT: return "Draft";
             default: throw new IllegalArgumentException();
         }
     }

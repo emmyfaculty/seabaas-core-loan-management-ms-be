@@ -12,20 +12,12 @@ import com.bazaratech.seabaas.enums.LoanRepaymentPattern;
 import com.bazaratech.seabaas.enums.LoanTenorPeriod;
 
 import com.fasterxml.jackson.annotation.JsonBackReference;
-import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.annotation.JsonManagedReference;
 import jakarta.persistence.*;
 import lombok.Data;
 import lombok.Getter;
 import lombok.Setter;
 import org.hibernate.annotations.GenericGenerator;
-
-import java.io.Serializable;
-import java.math.BigDecimal;
-import java.math.BigInteger;
-import java.sql.Timestamp;
-import java.util.Collection;
-import java.util.UUID;
 
 /**
  *
@@ -44,7 +36,7 @@ public class LoanModel implements Serializable {
     @GeneratedValue(generator = "uuid2")
     @GenericGenerator(name = "uuid2", strategy = "uuid2")
     @Column(name = "id", columnDefinition = "BINARY(16)")
-    private UUID id;
+    private UUID loanId;
 
     @Basic(optional = false)
     @Column(name = "customer_name")
@@ -225,6 +217,12 @@ public class LoanModel implements Serializable {
 
     @Column(name = "currency")
     private String currency;
+
+    @Column(name = "channel")
+    private String channel;
+
+    @Column(name = "draft_level")
+    private int draftLevel;
 
     @JsonManagedReference
     @OneToMany(cascade = CascadeType.ALL, mappedBy = "loanId")
