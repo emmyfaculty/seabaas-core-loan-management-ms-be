@@ -1,19 +1,24 @@
--- create seabaas schema
--- CREATE SCHEMA IF NOT EXISTS seabaas;
--- ALTER SCHEMA seabaas OWNER TO postgres;
+-- create seabaas loanmgmtdb
+CREATE SCHEMA IF NOT EXISTS loanmgmtdb;
+ALTER SCHEMA loanmgmtdb OWNER TO postgres;
 
 -- COMMENT ON SCHEMA seabaas IS 'standard seabaas schema';
 
 SET default_tablespace = '';
 SET default_table_access_method = heap;
 
--- create loanmanagementdb role
+--IF NOT EXISTS (SELECT * FROM pg_user WHERE  username = 'loanmanagementdb') THEN
 
-/*CREATE USER loanmanagementdb
-    superuser
-    createdb
-    createrole;
-*/
+    create role loanmanagementdb;
+
+    CREATE USER loanmanagementdb
+         superuser
+         createdb
+         createrole;
+--END IF;
+
+
+
 -- tables creation
 CREATE TABLE IF NOT EXISTS "accounting_entry" (
                                                   "id" uuid NOT NULL,
