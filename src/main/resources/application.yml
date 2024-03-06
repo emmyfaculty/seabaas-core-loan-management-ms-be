@@ -45,9 +45,9 @@ spring:
     activate:
       on-profile: "dev"   
   datasource:
-    driver-class-name: org.postgresql.Driver
-    password: YttIh3466uU0
-    url: jdbc:postgresql://dev-peerless.c9d2lr6sfoa6.eu-west-3.rds.amazonaws.com/loanmgmtdb
-    username: loanmgmt
-
-
+    driver-class-name: com.amazonaws.secretsmanager.sql.AWSSecretsManagerPostgreSQLDriver
+    password: arn:aws:secretsmanager:eu-west-3:076475085218:secret:dev2-loanmgmt-A2JKnY
+    url: jdbc-secretsmanager:postgresql://dev-peerless.c9d2lr6sfoa6.eu-west-3.rds.amazonaws.com/loanmgmtdb
+    username: dev2-loanmgmt
+  jpa:
+    database-platform: org.hibernate.dialect.PostgreSQLDialect    
