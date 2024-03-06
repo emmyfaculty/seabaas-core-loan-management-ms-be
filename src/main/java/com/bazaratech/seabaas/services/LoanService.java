@@ -16,6 +16,9 @@ import com.bazaratech.seabaas.repository.LoanRepository;
 import com.bazaratech.seabaas.repository.ProductRepository;
 import com.bazaratech.seabaas.util.LoanAccountNumberGenerator;
 import com.bazaratech.seabaas.util.ModelMapperUtil;
+import com.fasterxml.jackson.databind.JsonMappingException;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.google.gson.Gson;
 import org.modelmapper.ModelMapper;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -31,7 +34,6 @@ import java.math.BigDecimal;
 import java.sql.Timestamp;
 import java.time.LocalDateTime;
 import java.util.*;
-import java.util.stream.Collectors;
 
 @Service
 public class LoanService {
@@ -92,7 +94,7 @@ public ResponseBodyWrapperDto<LoanDto> updateLoan(String loanId, LoanDto updated
     Optional<LoanModel> existingLoanOptional = loanRepository.findById(convertStringToUuid(loanId));
 
     existingLoanOptional.orElseThrow(() ->
-            new NotFoundException("Loan with Loan Id:" + updatedLoan.getId() + " not found"));
+            new NotFoundException("Loan with Loan Id:" + updatedLoan.getLoanId() + " not found"));
 
     LoanModel existingLoan = existingLoanOptional.get();
     // Copy non-null properties from updatedLoan to existingLoan
@@ -152,20 +154,17 @@ public ResponseBodyWrapperDto<LoanDto> approveLoan(UUID loanId, LoanDto loan){
         //log loan activities
         logLoanActivities(existingLoan, LoanActivityState.DELETION);
 
-        loanRepository.deleteById(existingLoan.getId());
+        loanRepository.deleteById(existingLoan.getLoanId());
     }
 
-    public List<LoanDto> filterLoans(UUID loanId, ProductDto product) {
-        if (loanId != null) {
-            return loanRepository.findById(loanId).map(this::convertModelToDto)
-                    .stream().collect(Collectors.toList());
-        } else if (product != null) {
-            ProductModel productModel = modelMapper.map(product, ProductModel.class);
+    public ResponseBodyWrapperDto<List<LoanDto>> filterLoans(UUID loanId, UUID product) {
+        ProductModel productDetail = getLinkedProductDetails(product);
 
-            return loanRepository.findByProductId(productModel).stream().map(this::convertModelToDto).collect(Collectors.toList());
-        } else {
-            return loanRepository.findAll().stream().map(this::convertModelToDto).collect(Collectors.toList());
-        }
+        List<LoanDto> loanList = loanRepository.findByProductIdOrLoanId(productDetail, loanId)
+                    .stream()
+                    .map(this::convertModelToDto)
+                    .toList();
+            return new ResponseBodyWrapperDto<>(createResponseStatusDto(),loanList);
     }
 
     public ResponseBodyWrapperDto<Page<LoanDto>> getAllLoans(Pageable pageable) {
@@ -176,6 +175,22 @@ public ResponseBodyWrapperDto<LoanDto> approveLoan(UUID loanId, LoanDto loan){
                 });
         return new ResponseBodyWrapperDto<>(createResponseStatusDto(), loan);
     }
+
+    public ResponseBodyWrapperDto<LoanDto> createLoanDraft(LoanDto draftLoan){
+        draftLoan.setStatus("DRAFT");
+        draftLoan.setDateCreated(getCurrentTimestamp());
+
+        LoanModel draft = loanRepository.save(toEntity(draftLoan));
+        logLoanActivities(draft,LoanActivityState.DRAFT);
+
+        return new ResponseBodyWrapperDto<>(createResponseStatusDto(),fromEntity(draft));
+    }
+
+    public ResponseBodyWrapperDto<List<LoanDto>> findLoanDraftByUserId(LoanDto loanDto){
+        List<LoanDto> loans = loanRepository.findByCreatedBy(loanDto.getCreatedBy())
+                .stream().map(this::convertModelToDto).toList();
+        return new ResponseBodyWrapperDto<>(createResponseStatusDto(),loans);
+    }
     private ResponseStatusDto createResponseStatusDto() {
         ResponseStatusDto status = new ResponseStatusDto();
         status.setStatusDesc("Success");
@@ -183,7 +198,7 @@ public ResponseBodyWrapperDto<LoanDto> approveLoan(UUID loanId, LoanDto loan){
         return status;
     }
     public LoanDto convertModelToDto(LoanModel loanModel) {
-        return fromEntity(loanModel);//modelMapper.map(loanModel, LoanDto.class);
+        return fromEntity(loanModel);
     }
 
     private void logLoanActivities(LoanModel loan, LoanActivityState state){
@@ -199,7 +214,11 @@ public ResponseBodyWrapperDto<LoanDto> approveLoan(UUID loanId, LoanDto loan){
         loanActivityRepository.save(loanActivityModel);
 
     }
+    public ProductModel getLinkedProductDetails(UUID productId) {
+        Optional<ProductModel> productModelOptional = productRepository.findById(productId);
 
+        return productModelOptional.orElseGet(ProductModel::new);
+    }
     private Timestamp getCurrentTimestamp() {
         LocalDateTime localDateTime = LocalDateTime.now();
 
@@ -250,8 +269,13 @@ public ResponseBodyWrapperDto<LoanDto> approveLoan(UUID loanId, LoanDto loan){
     }
 
     // Method to convert LoanDto to LoanModel entity
-    public LoanModel toEntity() {
+    public LoanModel toEntity(LoanDto loanDto) {
         ModelMapper modelMapper = ModelMapperUtil.getModelMapper();
-        return modelMapper.map(this, LoanModel.class);
+        return modelMapper.map(loanDto, LoanModel.class);
+    }
+
+    public ProductModel toProductEntity(ProductDto productDto) {
+        ModelMapper modelMapper = ModelMapperUtil.getModelMapper();
+        return modelMapper.map(productDto, ProductModel.class);
     }
 }

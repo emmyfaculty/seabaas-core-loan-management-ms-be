@@ -2,6 +2,7 @@ package com.bazaratech.seabaas.model;
 
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.annotation.JsonManagedReference;
+import com.fasterxml.jackson.core.JsonFactory;
 import jakarta.persistence.*;
 import lombok.Getter;
 import lombok.Setter;

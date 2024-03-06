@@ -1,22 +1,21 @@
 package com.bazaratech.seabaas.dto;
 
+import com.bazaratech.seabaas.model.ProductModel;
 import com.fasterxml.jackson.annotation.JsonBackReference;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
-import com.fasterxml.jackson.annotation.JsonManagedReference;
 import lombok.Getter;
 import lombok.Setter;
 
 import java.math.BigDecimal;
 import java.math.BigInteger;
 import java.sql.Timestamp;
-import java.util.Collection;
 import java.util.UUID;
 
 @Getter
 @Setter
 @JsonIgnoreProperties(ignoreUnknown = true)
 public class LoanDto{
-    private UUID id;
+    private UUID loanId;
     private String customerName;
     private String customerId;
     private String acctNo;
@@ -70,7 +69,9 @@ public class LoanDto{
     private boolean isNotificationEnabled;
     private String supportingDocument;
     private String currency;
-
+    private String channel;
+    private int draftLevel;
+    private UUID product;
     // Reference to ProductModel
     @JsonBackReference
     private UUID productId;
