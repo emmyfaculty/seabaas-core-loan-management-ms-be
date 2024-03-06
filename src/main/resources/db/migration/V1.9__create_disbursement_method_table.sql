@@ -15,8 +15,8 @@ CREATE TABLE IF NOT EXISTS "disbursement_method" (
     );
 
 -- Set the owner of the table to "loanmanagementdb"
-ALTER TABLE "disbursement_method" OWNER TO loanmanagementdb;
+--ALTER TABLE "disbursement_method" OWNER TO loanmanagementdb;
 
 CREATE INDEX "IX_DisbursementMethod_DisbursementName" ON "disbursement_method" USING btree ("disbursement_name");
 -- Grant permissions to "loanmanagementdb"
-GRANT SELECT, REFERENCES, TRIGGER ON TABLE "disbursement_method" TO loanmanagementdb;
+--GRANT SELECT, REFERENCES, TRIGGER ON TABLE "disbursement_method" TO loanmanagementdb;
