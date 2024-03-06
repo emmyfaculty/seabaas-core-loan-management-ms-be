@@ -14,8 +14,8 @@ CREATE TABLE IF NOT EXISTS "installment_frequency" (
     );
 
 -- Set the owner of the table to "loanmanagementdb"
-ALTER TABLE "installment_frequency" OWNER TO loanmanagementdb;
+--ALTER TABLE "installment_frequency" OWNER TO loanmanagementdb;
 
 CREATE INDEX "IX_InstallmentFrequency_FrequencyName" ON "installment_frequency" USING btree ("frequency_name");
 -- Grant permissions to "loanmanagementdb"
-GRANT SELECT, REFERENCES, TRIGGER ON TABLE "installment_frequency" TO loanmanagementdb;
+--GRANT SELECT, REFERENCES, TRIGGER ON TABLE "installment_frequency" TO loanmanagementdb;
