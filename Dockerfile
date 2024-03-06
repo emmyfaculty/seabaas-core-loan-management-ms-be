@@ -6,7 +6,9 @@ RUN gradle build --no-daemon
 FROM eclipse-temurin:17-jdk-jammy
 
 ARG JAR_FILE=/home/gradle/src/build/libs/*.jar
+ENV PROFILE=${INPUT_ENV}
+
 # RUN mkdir /app
 COPY --from=build ${JAR_FILE} app.jar
 EXPOSE 8080
-ENTRYPOINT ["java", "-XX:+UnlockExperimentalVMOptions", "-jar","/app.jar"]
+ENTRYPOINT ["java", "-XX:+UnlockExperimentalVMOptions", , "-Dspring.profiles.active=$PROFILE", "-jar","/app.jar"]
