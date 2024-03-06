@@ -41,8 +41,6 @@ spring:
 
 ---            
 spring:
-  server:
-    port: 80
   config:
     activate:
       on-profile: "dev"   
