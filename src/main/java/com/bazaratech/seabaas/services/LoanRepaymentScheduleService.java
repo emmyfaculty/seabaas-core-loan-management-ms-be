@@ -72,7 +72,7 @@ public class LoanRepaymentScheduleService {
                         outstandingPrincipal = outstandingPrincipal - installmentPrincipal;
 
                         LoanRepaymentScheduleModel nextLoanSchedule = new LoanRepaymentScheduleModel();
-                        nextLoanSchedule.setId(loanDetails.getId());
+                        nextLoanSchedule.setId(loanDetails.getLoanId());
 
                         switch(loanDetails.getRepaymentFrequency()){
                             case "DAILY":

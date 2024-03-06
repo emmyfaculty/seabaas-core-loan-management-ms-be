@@ -8,6 +8,6 @@ import org.springframework.stereotype.Repository;
 import com.bazaratech.seabaas.model.LoanRepaymentScheduleModel;
 
 @Repository
-public interface LoanRepaymentScheduleRepository extends JpaRepository<LoanRepaymentScheduleModel, String> {
+public interface LoanRepaymentScheduleRepository extends JpaRepository<LoanRepaymentScheduleModel, UUID> {
   
 }
