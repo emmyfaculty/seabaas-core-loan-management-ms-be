@@ -41,12 +41,11 @@ jobs:
       VARIANT_DOCKERFILE_NAME: '' # name of the variant dockerfile
       VARIANT_CONTAINER_NAME: '' # provide a name for the container variant if building one
       MFE_CUSTOM_BUILD_SCRIPT: '' # use example below if you want to override the default MFE build script
-      ENV: ${GITHUB_BASE_REF}
       # CUSTOM_BUILD_SCRIPT: |
       #   yarn --ignore-scripts build:webpack
       MFE: false # set to true for microfrontend repositories and false for microservices
     secrets:
-      BUILDTIME_ARGS: '' # if using buildtime variables, specify secrets in this format "${{ secrets.example }}"
+      BUILDTIME_ARGS: ${GITHUB_BASE_REF} # if using buildtime variables, specify secrets in this format "${{ secrets.example }}"
       VARIANT_BUILDTIME_ARGS: '' # if using buildtime variables for the variant, specify secrets in this format "${{ secrets.example }}"
       GH_ACTIONS_PAT: ${{ secrets.GH_ACTIONS_PAT }} # mandatory, do not remove
 
