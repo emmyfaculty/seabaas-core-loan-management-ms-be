@@ -33,7 +33,7 @@ spring:
   datasource:
     driver-class-name: org.postgresql.Driver
     password: postgres
-    url: jdbc:postgresql://localhost:5432/loanmgmtdb
+    url: jdbc:postgresql://localhost:5432/seaDev
     username: postgres
   h2:
     console:

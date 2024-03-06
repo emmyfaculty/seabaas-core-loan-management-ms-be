@@ -1,28 +1,8 @@
 -- create seabaas loanmgmtdb
---CREATE SCHEMA IF NOT EXISTS loanmgmtdb;
---ALTER SCHEMA loanmgmtdb OWNER TO postgres;
 
--- COMMENT ON SCHEMA seabaas IS 'standard seabaas schema';
 
 SET default_tablespace = '';
 SET default_table_access_method = heap;
-
-
-DO $$ 
-BEGIN
-IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE  rolname = 'loanmanagementdb') THEN
-
-    create role loanmanagementdb;
-
-    CREATE USER loanmanagementdb
-         superuser
-         createdb
-         createrole;
-END IF;
-END $$;
-
-GRANT loanmanagementdb TO loanmgmt;
-
 
 -- tables creation
 CREATE TABLE IF NOT EXISTS "accounting_entry" (
@@ -45,7 +25,6 @@ CREATE TABLE IF NOT EXISTS "accounting_entry" (
     "approved_date" timestamp without time zone,
     "tenant_id" text
     );
-ALTER TABLE "accounting_entry" OWNER TO loanmanagementdb;
 
 CREATE TABLE IF NOT EXISTS "charge_and_tax" (
 "id" uuid NOT NULL,
@@ -82,7 +61,6 @@ CREATE TABLE IF NOT EXISTS "charge_and_tax" (
     "deleted_by_id" uuid,
     "delete_by" character varying(200)
     );
-ALTER TABLE "charge_and_tax" OWNER TO loanmanagementdb;
 
 CREATE TABLE IF NOT EXISTS "charges_taxes_penalty" (
 "id" uuid NOT NULL,
@@ -95,7 +73,6 @@ CREATE TABLE IF NOT EXISTS "charges_taxes_penalty" (
     "delete_by" text,
     "product_id" uuid NOT NULL
     );
-ALTER TABLE "charges_taxes_penalty" OWNER TO loanmanagementdb;
 
 CREATE TABLE IF NOT EXISTS "disburse_loan_details" (
 "id" uuid NOT NULL,
@@ -118,7 +95,6 @@ CREATE TABLE IF NOT EXISTS "disburse_loan_details" (
     "deleted_by_id" uuid,
     "delete_by" character varying(100)
     );
-ALTER TABLE "disburse_loan_details" OWNER TO loanmanagementdb;
 
 CREATE TABLE IF NOT EXISTS "eligibility_criteria_security_doc" (
                                                                    "id" uuid NOT NULL,
@@ -132,7 +108,6 @@ CREATE TABLE IF NOT EXISTS "eligibility_criteria_security_doc" (
     "product_id" uuid,
     "type" text
     );
-ALTER TABLE "eligibility_criteria_security_doc" OWNER TO loanmanagementdb;
 
 CREATE TABLE IF NOT EXISTS "interest_accrual_activity" (
 "id" uuid NOT NULL,
@@ -155,7 +130,6 @@ CREATE TABLE IF NOT EXISTS "interest_accrual_activity" (
 "request" text,
 "response" text
 );
-ALTER TABLE "interest_accrual_activity" OWNER TO loanmanagementdb;
 
 CREATE TABLE IF NOT EXISTS "loan" (
     "id" uuid NOT NULL,
@@ -213,7 +187,6 @@ CREATE TABLE IF NOT EXISTS "loan" (
     "is_notification_enabled" boolean DEFAULT false NOT NULL,
     "supporting_document" text
     );
-ALTER TABLE "loan" OWNER TO loanmanagementdb;
 
 CREATE TABLE IF NOT EXISTS "loan_activity" (
                                                "id" uuid NOT NULL,
@@ -234,7 +207,6 @@ CREATE TABLE IF NOT EXISTS "loan_activity" (
     "deleted_by_id" uuid,
     "delete_by" character varying(200) DEFAULT ''::text
     );
-ALTER TABLE "loan_activity" OWNER TO loanmanagementdb;
 
 CREATE TABLE IF NOT EXISTS "loan_asset" (
                                             "id" uuid NOT NULL,
@@ -246,7 +218,6 @@ CREATE TABLE IF NOT EXISTS "loan_asset" (
     "file_name" character varying(255),
     "file_url" character varying(150) NOT NULL
     );
-ALTER TABLE "loan_asset" OWNER TO loanmanagementdb;
 
 CREATE TABLE IF NOT EXISTS "loan_defaulters" (
 "id" uuid NOT NULL,
@@ -266,7 +237,6 @@ CREATE TABLE IF NOT EXISTS "loan_defaulters" (
 "defaulted_interest_amount" numeric DEFAULT 0.0 NOT NULL,
 "defaulted_principal_amount" numeric DEFAULT 0.0 NOT NULL
 );
-ALTER TABLE "loan_defaulters" OWNER TO loanmanagementdb;
 
 CREATE TABLE IF NOT EXISTS "loan_reconciliation_activity" (
                                                               "id" uuid NOT NULL,
@@ -304,7 +274,6 @@ CREATE TABLE IF NOT EXISTS "loan_reconciliation_activity" (
                                                               "is_interest_accrual_reconciled" boolean DEFAULT false NOT NULL,
                                                               "journal_entry_response_for_interest_accrual" text
 );
-ALTER TABLE "loan_reconciliation_activity" OWNER TO loanmanagementdb;
 
 CREATE TABLE IF NOT EXISTS "loan_repayment_activity" (
                                                          "id" uuid NOT NULL,
@@ -335,7 +304,6 @@ CREATE TABLE IF NOT EXISTS "loan_repayment_activity" (
                                                          "principal_reference_id" text,
                                                          "penalty_amount_paid" numeric
 );
-ALTER TABLE "loan_repayment_activity" OWNER TO loanmanagementdb;
 
 CREATE TABLE IF NOT EXISTS "loan_repayment_schedule" (
                                                          "id" uuid NOT NULL,
@@ -352,14 +320,12 @@ CREATE TABLE IF NOT EXISTS "loan_repayment_schedule" (
     "last_modified_date" timestamp without time zone,
     "tenant_id" character varying(50) NOT NULL
     );
-ALTER TABLE "loan_repayment_schedule" OWNER TO loanmanagementdb;
 
 CREATE TABLE IF NOT EXISTS "look_up_info" (
-                                              "id" uuid NOT NULL,
-                                              "name" character varying(50) NOT NULL,
+    "id" uuid NOT NULL,
+    "name" character varying(50) NOT NULL,
     "type" character varying(255)
     );
-ALTER TABLE "look_up_info" OWNER TO loanmanagementdb;
 
 CREATE TABLE IF NOT EXISTS "other_eligibility_req" (
 "id" uuid NOT NULL,
@@ -384,7 +350,6 @@ CREATE TABLE IF NOT EXISTS "other_eligibility_req" (
     "deleted_by_id" uuid,
     "delete_by" character varying(200)
     );
-ALTER TABLE "other_eligibility_req" OWNER TO loanmanagementdb;
 
 CREATE TABLE IF NOT EXISTS "pricing_configuration" (
 "id" uuid NOT NULL,
@@ -396,7 +361,6 @@ CREATE TABLE IF NOT EXISTS "pricing_configuration" (
     "delete_by" character varying(200),
     "product_id" uuid NOT NULL
     );
-ALTER TABLE "pricing_configuration" OWNER TO loanmanagementdb;
 
 CREATE TABLE IF NOT EXISTS "product" (
 "id" uuid NOT NULL,
@@ -442,7 +406,6 @@ CREATE TABLE IF NOT EXISTS "product" (
     "old_data" text,
     "supporting_document" text
     );
-ALTER TABLE "product" OWNER TO loanmanagementdb;
 
 CREATE TABLE IF NOT EXISTS "product_activity" (
                                                   "id" uuid NOT NULL,
@@ -463,7 +426,6 @@ CREATE TABLE IF NOT EXISTS "product_activity" (
                                                   "delete_by" text,
                                                   "product_id" uuid
 );
-ALTER TABLE "product_activity" OWNER TO loanmanagementdb;
 
 CREATE TABLE IF NOT EXISTS "product_eligibility_criteria" (
                                                               "id" uuid NOT NULL,
@@ -495,7 +457,7 @@ CREATE TABLE IF NOT EXISTS "product_eligibility_criteria" (
     "created_by" character varying(200) NOT NULL,
     "date_created" timestamp without time zone NOT NULL,
     "tenant_id" character varying(50)
-    );ALTER TABLE "product_eligibility_criteria" OWNER TO loanmanagementdb;
+    );
 
 CREATE TABLE IF NOT EXISTS "security_document" (
                                                    "id" uuid NOT NULL,
@@ -515,8 +477,7 @@ CREATE TABLE IF NOT EXISTS "security_document" (
     "deleted_date" timestamp without time zone,
     "deleted_by_id" uuid,
     "delete_by" character varying(200)
-    );ALTER TABLE "security_document" OWNER TO loanmanagementdb;
-
+    );
 -- --
 -- -- Name: __EFMigrationsHistory; Type: TABLE; Owner: loanmanagementdb
 -- --
@@ -739,64 +700,64 @@ ALTER TABLE ONLY "product_eligibility_criteria"
     ADD CONSTRAINT "FK_ProductEligibilityCriteria_Product_ProductId" FOREIGN KEY ("product_id") REFERENCES "product"("id") ON DELETE CASCADE;
 
 -- Name: TABLE "AccountingEntry"; Type: ACL; Owner: loanmanagementdb
-GRANT SELECT,REFERENCES,TRIGGER ON TABLE "accounting_entry" TO loanmanagementdb;
+--GRANT SELECT,REFERENCES,TRIGGER ON TABLE "accounting_entry" TO loanmanagementdb;
 
 -- Name: TABLE "ChargeAndTax"; Type: ACL; Owner: loanmanagementdb
-GRANT SELECT,REFERENCES,TRIGGER ON TABLE "charge_and_tax" TO loanmanagementdb;
+--GRANT SELECT,REFERENCES,TRIGGER ON TABLE "charge_and_tax" TO loanmanagementdb;
 
 -- Name: TABLE "ChargesTaxesPenalty"; Type: ACL; Owner: loanmanagementdb
-GRANT SELECT,REFERENCES,TRIGGER ON TABLE "charges_taxes_penalty" TO loanmanagementdb;
+--GRANT SELECT,REFERENCES,TRIGGER ON TABLE "charges_taxes_penalty" TO loanmanagementdb;
 
 -- Name: TABLE "DisburseLoanDetails"; Type: ACL; Owner: loanmanagementdb
-GRANT SELECT,REFERENCES,TRIGGER ON TABLE "disburse_loan_details" TO loanmanagementdb;
+--GRANT SELECT,REFERENCES,TRIGGER ON TABLE "disburse_loan_details" TO loanmanagementdb;
 
 -- Name: TABLE "eligibility_criteria_security_doc"; Type: ACL; Owner: loanmanagementdb
-GRANT SELECT,REFERENCES,TRIGGER ON TABLE "eligibility_criteria_security_doc" TO loanmanagementdb;
+--GRANT SELECT,REFERENCES,TRIGGER ON TABLE "eligibility_criteria_security_doc" TO loanmanagementdb;
 
 -- Name: TABLE "InterestAccrualActivity"; Type: ACL; Owner: loanmanagementdb
-GRANT SELECT,REFERENCES,TRIGGER ON TABLE "interest_accrual_activity" TO loanmanagementdb;
+--GRANT SELECT,REFERENCES,TRIGGER ON TABLE "interest_accrual_activity" TO loanmanagementdb;
 
--- Name: TABLE "Loan"; Type: ACL; Owner: loanmanagementdb
-GRANT SELECT,REFERENCES,TRIGGER ON TABLE "loan" TO loanmanagementdb;
+-- -- Name: TABLE "Loan"; Type: ACL; Owner: loanmanagementdb
+-- GRANT SELECT,REFERENCES,TRIGGER ON TABLE "loan" TO loanmanagementdb;
 
--- Name: TABLE "LoanActivity"; Type: ACL; Owner: loanmanagementdb
-GRANT SELECT,REFERENCES,TRIGGER ON TABLE "loan_activity" TO loanmanagementdb;
+-- -- Name: TABLE "LoanActivity"; Type: ACL; Owner: loanmanagementdb
+-- GRANT SELECT,REFERENCES,TRIGGER ON TABLE "loan_activity" TO loanmanagementdb;
 
--- Name: TABLE "LoanAsset"; Type: ACL; Owner: loanmanagementdb
-GRANT SELECT,REFERENCES,TRIGGER ON TABLE "loan_asset" TO loanmanagementdb;
+-- -- Name: TABLE "LoanAsset"; Type: ACL; Owner: loanmanagementdb
+-- GRANT SELECT,REFERENCES,TRIGGER ON TABLE "loan_asset" TO loanmanagementdb;
 
--- Name: TABLE "LoanDefaulters"; Type: ACL; Owner: loanmanagementdb
-GRANT SELECT,REFERENCES,TRIGGER ON TABLE "loan_defaulters" TO loanmanagementdb;
+-- -- Name: TABLE "LoanDefaulters"; Type: ACL; Owner: loanmanagementdb
+-- GRANT SELECT,REFERENCES,TRIGGER ON TABLE "loan_defaulters" TO loanmanagementdb;
 
--- Name: TABLE "LoanReconciliationActivity"; Type: ACL; Owner: loanmanagementdb
-GRANT SELECT,REFERENCES,TRIGGER ON TABLE "loan_reconciliation_activity" TO loanmanagementdb;
+-- -- Name: TABLE "LoanReconciliationActivity"; Type: ACL; Owner: loanmanagementdb
+-- GRANT SELECT,REFERENCES,TRIGGER ON TABLE "loan_reconciliation_activity" TO loanmanagementdb;
 
--- Name: TABLE "LoanRepaymentActivity"; Type: ACL; Owner: loanmanagementdb
-GRANT SELECT,REFERENCES,TRIGGER ON TABLE "loan_repayment_activity" TO loanmanagementdb;
+-- -- Name: TABLE "LoanRepaymentActivity"; Type: ACL; Owner: loanmanagementdb
+-- GRANT SELECT,REFERENCES,TRIGGER ON TABLE "loan_repayment_activity" TO loanmanagementdb;
 
--- Name: TABLE "LoanRepaymentSchedule"; Type: ACL; Owner: loanmanagementdb
-GRANT SELECT,REFERENCES,TRIGGER ON TABLE "loan_repayment_schedule" TO loanmanagementdb;
+-- -- Name: TABLE "LoanRepaymentSchedule"; Type: ACL; Owner: loanmanagementdb
+-- GRANT SELECT,REFERENCES,TRIGGER ON TABLE "loan_repayment_schedule" TO loanmanagementdb;
 
--- Name: TABLE "LookUpInfo"; Type: ACL; Owner: loanmanagementdb
-GRANT SELECT,REFERENCES,TRIGGER ON TABLE "look_up_info" TO loanmanagementdb;
+-- -- Name: TABLE "LookUpInfo"; Type: ACL; Owner: loanmanagementdb
+-- GRANT SELECT,REFERENCES,TRIGGER ON TABLE "look_up_info" TO loanmanagementdb;
 
--- Name: TABLE "OtherEligibilityReq"; Type: ACL; Owner: loanmanagementdb
-GRANT SELECT,REFERENCES,TRIGGER ON TABLE "other_eligibility_req" TO loanmanagementdb;
+-- -- Name: TABLE "OtherEligibilityReq"; Type: ACL; Owner: loanmanagementdb
+-- GRANT SELECT,REFERENCES,TRIGGER ON TABLE "other_eligibility_req" TO loanmanagementdb;
 
--- Name: TABLE "PricingConfiguration"; Type: ACL; Owner: loanmanagementdb
-GRANT SELECT,REFERENCES,TRIGGER ON TABLE "pricing_configuration" TO loanmanagementdb;
+-- -- Name: TABLE "PricingConfiguration"; Type: ACL; Owner: loanmanagementdb
+-- GRANT SELECT,REFERENCES,TRIGGER ON TABLE "pricing_configuration" TO loanmanagementdb;
 
--- Name: TABLE "Product"; Type: ACL; Owner: loanmanagementdb
-GRANT SELECT,REFERENCES,TRIGGER ON TABLE "product" TO loanmanagementdb;
+-- -- Name: TABLE "Product"; Type: ACL; Owner: loanmanagementdb
+-- GRANT SELECT,REFERENCES,TRIGGER ON TABLE "product" TO loanmanagementdb;
 
--- Name: TABLE "ProductActivity"; Type: ACL; Owner: loanmanagementdb
-GRANT SELECT,REFERENCES,TRIGGER ON TABLE "product_activity" TO loanmanagementdb;
+-- -- Name: TABLE "ProductActivity"; Type: ACL; Owner: loanmanagementdb
+-- GRANT SELECT,REFERENCES,TRIGGER ON TABLE "product_activity" TO loanmanagementdb;
 
--- Name: TABLE "ProductEligibilityCriteria"; Type: ACL; Owner: loanmanagementdb
-GRANT SELECT,REFERENCES,TRIGGER ON TABLE "product_eligibility_criteria" TO loanmanagementdb;
+-- -- Name: TABLE "ProductEligibilityCriteria"; Type: ACL; Owner: loanmanagementdb
+-- GRANT SELECT,REFERENCES,TRIGGER ON TABLE "product_eligibility_criteria" TO loanmanagementdb;
 
--- Name: TABLE "SecurityDocument"; Type: ACL; Owner: loanmanagementdb
-GRANT SELECT,REFERENCES,TRIGGER ON TABLE "security_document" TO loanmanagementdb;
+-- -- Name: TABLE "SecurityDocument"; Type: ACL; Owner: loanmanagementdb
+-- GRANT SELECT,REFERENCES,TRIGGER ON TABLE "security_document" TO loanmanagementdb;
 
 -- -- Name: TABLE "__EFMigrationsHistory"; Type: ACL; Owner: loanmanagementdb
 -- GRANT SELECT,REFERENCES,TRIGGER ON TABLE "__EFMigrationsHistory" TO loanmanagementdb;
