@@ -11,4 +11,4 @@ ENV PROFILE=${BUILDTIME_ARGS}
 # RUN mkdir /app
 COPY --from=build ${JAR_FILE} app.jar
 EXPOSE 8080
-ENTRYPOINT ["java", "-XX:+UnlockExperimentalVMOptions", , "-Dspring.profiles.active=$PROFILE", "-jar","/app.jar"]
+ENTRYPOINT ["java", "-XX:+UnlockExperimentalVMOptions", "-Dspring.profiles.active=$PROFILE", "-jar","/app.jar"]
