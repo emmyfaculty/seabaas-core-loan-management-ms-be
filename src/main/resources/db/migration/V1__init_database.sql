@@ -1,6 +1,6 @@
 -- create seabaas loanmgmtdb
-CREATE SCHEMA IF NOT EXISTS loanmgmtdb;
-ALTER SCHEMA loanmgmtdb OWNER TO postgres;
+--CREATE SCHEMA IF NOT EXISTS loanmgmtdb;
+--ALTER SCHEMA loanmgmtdb OWNER TO postgres;
 
 -- COMMENT ON SCHEMA seabaas IS 'standard seabaas schema';
 
