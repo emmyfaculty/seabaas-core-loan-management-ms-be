@@ -7,6 +7,7 @@ import com.bazaratech.seabaas.dto.response.ResponseStatusDto;
 import com.bazaratech.seabaas.enums.LoanActivityState;
 import com.bazaratech.seabaas.enums.LoanTenorPeriod;
 import com.bazaratech.seabaas.exceptions.BadRequestException;
+import com.bazaratech.seabaas.exceptions.InternalErrorException;
 import com.bazaratech.seabaas.exceptions.NotFoundException;
 import com.bazaratech.seabaas.model.LoanActivityModel;
 import com.bazaratech.seabaas.model.LoanModel;
@@ -65,111 +66,133 @@ public class LoanService {
         productOptional.orElseThrow(() ->
                 new NotFoundException("Product with product Id:" + newLoan.getProductId() + " not found"));
 
-            //check if the loan amount is within the product minimum and maximum loan principal
-            if (isPrincipalAmountWithinProductMinAndMax(newLoan, productOptional.get())) {
-                //check if the loan tenor is within the product minimum and maximum loan tenor
-                if (isLoanTenorWithinProductMinAndMax(newLoan, productOptional.get())) {
-                    //check if the loan interest rate is within the product minimum and maximum loan interest rate
-                    if (isInterestRateWithinProductMinAndMax(newLoan, productOptional.get())) {
-                        LoanModel loanModel = modelMapper.map(newLoan, LoanModel.class);
-                        loanModel.setCreatedById(newLoan.getCreatedById());
-                        loanModel.setTenorPeriod(LoanTenorPeriod.valueOf(String.valueOf(newLoan.getTenorPeriod())));
-                        loanModel.setCreatedBy(newLoan.getCreatedBy());
-                        loanModel.setDateCreated(getCurrentTimestamp());
-                        //validate disbursement details
-                        boolean disbursementStatus = disbursementMethodService.isDisbursementDateRequired(UUID.fromString(newLoan.getDisburseMethd()));
+        //check if the loan amount is within the product minimum and maximum loan principal
+        if (isPrincipalAmountWithinProductMinAndMax(newLoan, productOptional.get())) {
+            //check if the loan tenor is within the product minimum and maximum loan tenor
+            if (isLoanTenorWithinProductMinAndMax(newLoan, productOptional.get())) {
+                //check if the loan interest rate is within the product minimum and maximum loan interest rate
+                if (isInterestRateWithinProductMinAndMax(newLoan, productOptional.get())) {
+                    LoanModel loanModel = modelMapper.map(newLoan, LoanModel.class);
+                    loanModel.setCreatedById(newLoan.getCreatedById());
+                    loanModel.setTenorPeriod(LoanTenorPeriod.valueOf(String.valueOf(newLoan.getTenorPeriod())));
+                    loanModel.setCreatedBy(newLoan.getCreatedBy());
+                    loanModel.setDateCreated(getCurrentTimestamp());
+                    loanModel.setApplicationStage(LoanActivityState.INITIATION);
+                    //validate disbursement details
+                    boolean disbursementStatus = disbursementMethodService.isDisbursementDateRequired(UUID.fromString(newLoan.getDisburseMethd()));
 
-                        if ((newLoan.getDisburseDate() == null || newLoan.getDisburseDate().toString().isEmpty()) && disbursementStatus){
-                            throw new BadRequestException("Disbursement option selected requires disbursement date which is not provided!");
-                        }
-
-                        LoanModel res = loanRepository.save(loanModel);
-
-                        //log loan activities
-                        logLoanActivities(res, LoanActivityState.INITIATION);
-
-                        return new ResponseBodyWrapperDto<>(createResponseStatusDto(), convertModelToDto(res));
-                    } else {
-                        throw new BadRequestException("Loan interest rate is less than the product minimum or greater than the product maximum");
+                    if ((newLoan.getDisburseDate() == null || newLoan.getDisburseDate().toString().isEmpty()) && disbursementStatus){
+                        throw new BadRequestException("Disbursement option selected requires disbursement date which is not provided!");
                     }
+
+                    LoanModel res = loanRepository.save(loanModel);
+
+                    //log loan activities
+                    logLoanActivities(res, LoanActivityState.INITIATION);
+
+                    return new ResponseBodyWrapperDto<>(createResponseStatusDto(), convertModelToDto(res));
                 } else {
-                    throw new BadRequestException("Loan tenor is less than the product minimum or greater than the product maximum");
+                    throw new BadRequestException("Loan interest rate is less than the product minimum or greater than the product maximum");
                 }
             } else {
-                throw new BadRequestException("Loan amount is less than the product minimum or greater than the product maximum");
-            }
-    }
-
-public ResponseBodyWrapperDto<LoanDto> updateLoan(String loanId, LoanDto updatedLoan) {
-        Optional<ProductModel> productOptional = productRepository.findById(updatedLoan.getProductId());
-
-        productOptional.orElseThrow(() ->
-            new NotFoundException("Product with product Id:" + updatedLoan.getProductId() + " not found"));
-
-    Optional<LoanModel> existingLoanOptional = loanRepository.findById(convertStringToUuid(loanId));
-
-    existingLoanOptional.orElseThrow(() ->
-            new NotFoundException("Loan with Loan Id:" + updatedLoan.getLoanId() + " not found"));
-
-    LoanModel existingLoan = existingLoanOptional.get();
-    // Copy non-null properties from updatedLoan to existingLoan
-    BeanUtils.copyProperties(updatedLoan, existingLoan, getNullPropertyNames(updatedLoan));
-
-    if (updatedLoan.getPrincipal() != null && isPrincipalAmountWithinProductMinAndMax(updatedLoan, productOptional.get())) {
-        //check if the loan tenor is within the product minimum and maximum loan tenor
-        if (isLoanTenorWithinProductMinAndMax(updatedLoan,productOptional.get())) {
-            //check if the loan interest rate is within the product minimum and maximum loan interest rate
-            if (isInterestRateWithinProductMinAndMax(updatedLoan, productOptional.get())) {
-
-                //validate disbursement details
-                boolean disbursementStatus = disbursementMethodService.isDisbursementDateRequired(UUID.fromString(updatedLoan.getDisburseMethd()));
-
-                if ((updatedLoan.getDisburseDate() == null || updatedLoan.getDisburseDate().toString().isEmpty()) && disbursementStatus){
-                    throw new BadRequestException("Disbursement option selected requires disbursement date which is not provided!");
-                }
-
-                LoanModel updated = loanRepository.save(existingLoan);
-
-                logLoanActivities(updated,LoanActivityState.UPDATES);
-
-                return new ResponseBodyWrapperDto<>(createResponseStatusDto(),convertModelToDto(updated));
-            } else {
-                throw new BadRequestException("Loan interest rate is less than the product minimum or greater than the product maximum");
+                throw new BadRequestException("Loan tenor is less than the product minimum or greater than the product maximum");
             }
         } else {
-            throw new BadRequestException("Loan tenor is less than the product minimum or greater than the product maximum");
+            throw new BadRequestException("Loan amount is less than the product minimum or greater than the product maximum");
         }
-    } else {
-        throw new BadRequestException("Loan amount is less than the product minimum or greater than the product maximum");
     }
-}
 
-@Transactional
-public ResponseBodyWrapperDto<LoanDto> approveLoan(UUID loanId, LoanDto loan){
-    String loanAccount = LoanAccountNumberGenerator
-            .generateLoanAccountNumber(loan.getDateCreated(),
-                    loan.getCustomerId(),
-                    loan.getPrincipal(),
-                    loan.getCurrency(),
-                    loan.getProductId(), loanId);
+    public ResponseBodyWrapperDto<LoanDto> requestLoanApproval(UUID loanId, LoanDto loanDetails){
+        try {
+            LoanModel loan = loanRepository.findByLoanId(loanId)
+                    .orElseThrow(() -> new NotFoundException("No loan with loan id: " + loanId + " found"));
 
-    LoanModel existingLoan = loanRepository.findById(loanId)
-            .orElseThrow( ()-> new NotFoundException("Loan with Loan Id:" + loanId+ " not found"));
+            if (loan.getApplicationStage().equals(LoanActivityState.INITIATION)) {
+                loan.setApplicationStage(LoanActivityState.PENDING);
 
-    if(existingLoan.getStatus().equalsIgnoreCase("Pending") ){
+                LoanModel result = loanRepository.save(loan);
 
-        existingLoan.setLoanAccount(loanAccount);
-        existingLoan.setApprovedBy(loan.getApprovedBy());
-        existingLoan.setApprovedById(loan.getApprovedById()); // update with userId
-        existingLoan.setApprovedDate(getCurrentTimestamp());
-        existingLoan.setStatus("Approved");
-
-        LoanModel updated = loanRepository.save(existingLoan);
-
-        return new ResponseBodyWrapperDto<>(createResponseStatusDto(), convertModelToDto(updated));
-    }else{
-        throw new NotFoundException("No Loan with Loan Id:" + loanId+ " in pending state");
+                return new ResponseBodyWrapperDto<>(createResponseStatusDto(), convertModelToDto(result));
+            }else {
+                throw new BadRequestException("No loan with loan id: "+loanId+" in the requested state");
+            }
+        }catch (Exception e) {
+            throw new InternalErrorException("An Error Occurred: "+e.getMessage());
+        }
     }
+
+    public ResponseBodyWrapperDto<LoanDto> updateLoan(UUID loanId, LoanDto updatedLoan) {
+        Optional<ProductModel> productOptional = productRepository.findById(updatedLoan.getProductId());
+
+        if (productOptional.isEmpty())
+            throw new NotFoundException("Product with product Id:" + updatedLoan.getProductId() + " not found");
+
+        Optional<LoanModel> existingLoanOptional = loanRepository.findById(loanId);
+
+        if (existingLoanOptional.isEmpty())
+                throw new NotFoundException("Loan with Loan Id:" + loanId + " not found");
+
+        LoanModel existingLoan = existingLoanOptional.get();
+        // Copy non-null properties from updatedLoan to existingLoan
+        BeanUtils.copyProperties(updatedLoan, existingLoan, getNullPropertyNames(updatedLoan));
+
+        if (updatedLoan.getPrincipal() != null && isPrincipalAmountWithinProductMinAndMax(updatedLoan, productOptional.get())) {
+            //check if the loan tenor is within the product minimum and maximum loan tenor
+            if (isLoanTenorWithinProductMinAndMax(updatedLoan,productOptional.get())) {
+                //check if the loan interest rate is within the product minimum and maximum loan interest rate
+                if (isInterestRateWithinProductMinAndMax(updatedLoan, productOptional.get())) {
+
+                    //validate disbursement details
+                    boolean disbursementStatus = disbursementMethodService.isDisbursementDateRequired(UUID.fromString(updatedLoan.getDisburseMethd()));
+
+                    if ((updatedLoan.getDisburseDate() == null || updatedLoan.getDisburseDate().toString().isEmpty()) && disbursementStatus){
+                        throw new BadRequestException("Disbursement option selected requires disbursement date which is not provided!");
+                    }
+
+                    LoanModel updated = loanRepository.save(existingLoan);
+
+                    logLoanActivities(updated,LoanActivityState.UPDATES);
+
+                    return new ResponseBodyWrapperDto<>(createResponseStatusDto(),convertModelToDto(updated));
+                } else {
+                    throw new BadRequestException("Loan interest rate is less than the product minimum or greater than the product maximum");
+                }
+            } else {
+                throw new BadRequestException("Loan tenor is less than the product minimum or greater than the product maximum");
+            }
+        } else {
+            throw new BadRequestException("Loan amount is less than the product minimum or greater than the product maximum");
+        }
+    }
+
+    @Transactional
+    public ResponseBodyWrapperDto<LoanDto> approveLoan(UUID loanId, LoanDto loan){
+        String loanAccount = LoanAccountNumberGenerator
+                .generateLoanAccountNumber(loan.getDateCreated(),
+                        loan.getCustomerId(),
+                        loan.getPrincipal(),
+                        loan.getCurrency(),
+                        loan.getProductId(), loanId);
+
+        LoanModel existingLoan = loanRepository.findById(loanId)
+                .orElseThrow( ()-> new NotFoundException("Loan with Loan Id:" + loanId+ " not found"));
+
+        if(existingLoan.getApplicationStage().equals(LoanActivityState.PENDING) ){
+
+            existingLoan.setLoanAccount(loanAccount);
+            existingLoan.setApprovedBy(loan.getApprovedBy());
+            existingLoan.setApprovedById(loan.getApprovedById()); // update with userId
+            existingLoan.setApprovedDate(getCurrentTimestamp());
+            existingLoan.setApplicationStage(LoanActivityState.APPROVAL);
+
+            LoanModel updated = loanRepository.save(existingLoan);
+
+            //check if disbursement is upon approval
+
+            return new ResponseBodyWrapperDto<>(createResponseStatusDto(), convertModelToDto(updated));
+        }else{
+            throw new NotFoundException("No Loan with Loan Id:" + loanId+ " in pending state");
+        }
     }
     public void deleteLoan(String loanId) {
         LoanModel existingLoan = loanRepository.findById(UUID.fromString(loanId))
@@ -184,10 +207,10 @@ public ResponseBodyWrapperDto<LoanDto> approveLoan(UUID loanId, LoanDto loan){
         ProductModel productDetail = getLinkedProductDetails(product);
 
         List<LoanDto> loanList = loanRepository.findByProductIdOrLoanId(productDetail, loanId)
-                    .stream()
-                    .map(this::convertModelToDto)
-                    .toList();
-            return new ResponseBodyWrapperDto<>(createResponseStatusDto(),loanList);
+                .stream()
+                .map(this::convertModelToDto)
+                .toList();
+        return new ResponseBodyWrapperDto<>(createResponseStatusDto(),loanList);
     }
 
     public ResponseBodyWrapperDto<Page<LoanDto>> getAllLoans(Pageable pageable) {
@@ -200,7 +223,7 @@ public ResponseBodyWrapperDto<LoanDto> approveLoan(UUID loanId, LoanDto loan){
     }
 
     public ResponseBodyWrapperDto<LoanDto> createLoanDraft(LoanDto draftLoan){
-        draftLoan.setStatus("DRAFT");
+        draftLoan.setApplicationStage(LoanActivityState.DRAFT);
         draftLoan.setDateCreated(getCurrentTimestamp());
 
         LoanModel draft = loanRepository.save(toEntity(draftLoan));

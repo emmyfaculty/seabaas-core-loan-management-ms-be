@@ -7,6 +7,7 @@ import java.sql.Timestamp;
 import java.util.Collection;
 import java.util.UUID;
 
+import com.bazaratech.seabaas.enums.LoanActivityState;
 import com.bazaratech.seabaas.enums.LoanRepaymentFrequency;
 import com.bazaratech.seabaas.enums.LoanRepaymentPattern;
 import com.bazaratech.seabaas.enums.LoanTenorPeriod;
@@ -224,6 +225,9 @@ public class LoanModel implements Serializable {
 
     @Column(name = "draft_level")
     private int draftLevel;
+
+    @Column(name = "application_stage")
+    private LoanActivityState applicationStage;
 
     @JsonManagedReference
     @OneToMany(cascade = CascadeType.ALL, mappedBy = "loanId")

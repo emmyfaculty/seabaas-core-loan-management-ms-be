@@ -1,11 +1,13 @@
 package com.bazaratech.seabaas.repository;
 
+import com.bazaratech.seabaas.enums.LoanActivityState;
 import com.bazaratech.seabaas.model.LoanModel;
 import com.bazaratech.seabaas.model.ProductModel;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.stereotype.Repository;
 
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 
 @Repository
@@ -13,5 +15,9 @@ public interface LoanRepository extends JpaRepository<LoanModel, UUID> {
     List<LoanModel> findByProductIdOrLoanId(ProductModel product, UUID id);
 
     List<LoanModel> findByCreatedBy(String user);
-    
+
+    Optional<LoanModel> findByLoanIdAndApplicationStage(UUID loanId, LoanActivityState loanActivityState);
+
+    Optional<LoanModel> findByLoanId(UUID loanId);
+
 }
