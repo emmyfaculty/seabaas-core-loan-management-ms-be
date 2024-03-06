@@ -6,7 +6,7 @@ RUN gradle build --no-daemon
 FROM eclipse-temurin:17-jdk-jammy
 
 ARG JAR_FILE=/home/gradle/src/build/libs/*.jar
-ENV PROFILE=${INPUT_ENV}
+ENV PROFILE=${BUILDTIME_ARGS}
 
 # RUN mkdir /app
 COPY --from=build ${JAR_FILE} app.jar
