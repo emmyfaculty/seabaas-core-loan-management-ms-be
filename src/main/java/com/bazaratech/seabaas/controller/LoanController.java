@@ -1,10 +1,13 @@
 package com.bazaratech.seabaas.controller;
 
 import com.bazaratech.seabaas.dto.LoanDto;
+import com.bazaratech.seabaas.dto.LoanRepaymentScheduleDto;
 import com.bazaratech.seabaas.dto.ProductDto;
 import com.bazaratech.seabaas.dto.response.ResponseBodyWrapperDto;
 import com.bazaratech.seabaas.exceptions.NotFoundException;
 import com.bazaratech.seabaas.model.LoanModel;
+import com.bazaratech.seabaas.model.LoanRepaymentScheduleModel;
+import com.bazaratech.seabaas.services.LoanRepaymentScheduleService;
 import com.bazaratech.seabaas.services.LoanService;
 
 import feign.Param;
@@ -25,14 +28,16 @@ import java.util.UUID;
 @RequestMapping("/api/v1/loans")
 public class LoanController {
     private final LoanService loanService;
+    private final LoanRepaymentScheduleService loanRepaymentScheduleService;
 
     @InitBinder
     public void initBinder(WebDataBinder binder) {
         binder.registerCustomEditor(UUID.class, new UUIDEditor());
     }
     @Autowired
-    public LoanController(LoanService loanService) {
+    public LoanController(LoanService loanService, LoanRepaymentScheduleService loanRepaymentScheduleService) {
         this.loanService = loanService;
+        this.loanRepaymentScheduleService = loanRepaymentScheduleService;
     }
 
     @PostMapping(consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
@@ -99,6 +104,11 @@ public class LoanController {
 
         Pageable pageable = Pageable.ofSize(size).withPage(page);
         return ResponseEntity.ok(loanService.listAllPendingLoans(pageable)).getBody();
+    }
+
+    @GetMapping(value = "generate_schedule/{loanId}", produces = MediaType.APPLICATION_JSON_VALUE)
+    public ResponseEntity<LoanRepaymentScheduleModel[]> generateRepaymentSchedule(@PathVariable UUID loanId){
+        return ResponseEntity.ok(loanRepaymentScheduleService.generateLoanRepaymentSchedule(loanId));
     }
 
 }
