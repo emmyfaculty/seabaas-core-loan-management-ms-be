@@ -11,5 +11,5 @@ ARG PROFILE=${BUILDTIME_ARGS}
 # RUN mkdir /app
 COPY --from=build ${JAR_FILE} app.jar
 EXPOSE 80
-ENTRYPOINT ["java", "-XX:+UnlockExperimentalVMOptions", "-Dspring.profiles.active=dev", "-Dserver.port=80",  "-jar","/app.jar"]
+ENTRYPOINT ["java", "-XX:+UnlockExperimentalVMOptions", "-Dserver.port=80",  "-jar","/app.jar"]
 
