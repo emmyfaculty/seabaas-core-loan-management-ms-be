@@ -10,7 +10,7 @@ import java.util.UUID;
 @Setter
 public class DisbursementMethodDto {
     private UUID id;
-    private String frequencyName;
+    private String disbursementName;
     private String createdBy;
     private int isDisbursementDateRequired;
     private LocalDateTime dateCreated;

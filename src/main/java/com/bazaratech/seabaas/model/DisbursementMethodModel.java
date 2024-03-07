@@ -26,7 +26,7 @@ public class DisbursementMethodModel {
     private UUID id;
 
     @Column(name = "disbursement_name", nullable = false, unique = true, length = 20)
-    private String frequencyName;
+    private String disbursementName;
 
     @Column(name = "created_by", nullable = false, length = 200)
     private String createdBy;

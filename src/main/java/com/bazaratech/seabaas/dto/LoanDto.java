@@ -72,6 +72,7 @@ public class LoanDto{
     private String channel;
     private int draftLevel;
     private LoanActivityState applicationStage;
+    private String disbursementAccountSource;
     @JsonBackReference
     private UUID productId;
 
