@@ -1,4 +1,4 @@
-package com.bazaratech.seabaas;
+package com.bazaratech.seabaas.controller;
 
 import com.bazaratech.seabaas.controller.InstallmentFrequencyController;
 import com.bazaratech.seabaas.dto.InstallmentFrequencyDto;
