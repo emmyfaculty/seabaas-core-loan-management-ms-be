@@ -75,6 +75,7 @@ public class LoanService {
                     loanModel.setCreatedBy(newLoan.getCreatedBy());
                     loanModel.setDateCreated(getCurrentTimestamp());
                     loanModel.setApplicationStage(LoanActivityState.INITIATION);
+                    loanModel.setDisbursementAccountSource(newLoan.getDisbursementAccountSource());
                     //validate disbursement details
                     boolean disbursementStatus = disbursementMethodService.isDisbursementDateRequired(UUID.fromString(newLoan.getDisburseMethd()));
 
