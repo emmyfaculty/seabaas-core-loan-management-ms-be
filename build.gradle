@@ -38,7 +38,6 @@ dependencies {
 	implementation 'org.springframework.boot:spring-boot-starter'
 	implementation 'org.modelmapper:modelmapper:2.4.4'
 	implementation 'com.fasterxml.jackson.datatype:jackson-datatype-jsr310:2.12.4'
-	implementation 'com.amazonaws.secretsmanager:aws-secretsmanager-jdbc:2.0.2'
 	testImplementation 'junit:junit:4.13.1'
 
 
