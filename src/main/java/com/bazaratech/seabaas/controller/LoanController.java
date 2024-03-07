@@ -62,8 +62,8 @@ public class LoanController {
         return ResponseEntity.ok(loanService.updateLoan(loanId, loanUpdate));
     }
 
-    @DeleteMapping(produces = MediaType.APPLICATION_JSON_VALUE)
-    public ResponseEntity<String> deleteLoan(@Param("loanId") String loanId) {
+    @DeleteMapping(value = "/{loanId}",produces = MediaType.APPLICATION_JSON_VALUE)
+    public ResponseEntity<String> deleteLoan(@PathVariable("loanId") String loanId) {
         try {
             loanService.deleteLoan(loanId);
             return new ResponseEntity<>("Loan deleted successfully", HttpStatus.OK);
@@ -79,7 +79,7 @@ public class LoanController {
         return loanService.filterLoans(loanDetails.getLoanId(), loanDetails.getProductId());
     }
 
-    @GetMapping(value = "/draft", produces = MediaType.APPLICATION_JSON_VALUE)
+    @GetMapping(value = "/save-draft", produces = MediaType.APPLICATION_JSON_VALUE)
     public ResponseBodyWrapperDto<List<LoanDto>> getLoanDraftsByCreator(@RequestBody LoanDto loanDetail) {
         return loanService.findLoanDraftByUserId(loanDetail);
     }
@@ -92,7 +92,7 @@ public class LoanController {
         Pageable pageable = Pageable.ofSize(size).withPage(page);
         return ResponseEntity.ok(loanService.getAllLoans(pageable)).getBody();
     }
-    @GetMapping(value = "/all/pending", produces = MediaType.APPLICATION_JSON_VALUE)
+    @GetMapping(value = "/all/pending-loans", produces = MediaType.APPLICATION_JSON_VALUE)
     public ResponseBodyWrapperDto<Page<LoanDto>> getAllPendingLoans(
             @RequestParam(name = "page", defaultValue = "0") int page,
             @RequestParam(name = "size", defaultValue = "10") int size) {
