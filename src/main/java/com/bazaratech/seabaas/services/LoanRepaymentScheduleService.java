@@ -43,7 +43,7 @@ public class LoanRepaymentScheduleService {
             double totalInterestOnLoan = 0.0;
             double periodicRepaymentAmount = 0.0;
             double loanPrincipal = 0.0;
-            Date firstRepaymentDate = calculateFirstRepaymentDate(loanDetails);
+            String firstRepaymentDate = calculateFirstRepaymentDate(loanDetails);
             LoanRepaymentScheduleModel[] finalLoanSchedule = null;
 
             if (loanDetails.getEquityContribution() != null) {
@@ -110,25 +110,26 @@ public class LoanRepaymentScheduleService {
                 for (int i = 1; i < loanDetails.getTenorValue(); i++) {
                     LoanRepaymentScheduleModel nextLoanSchedule = new LoanRepaymentScheduleModel();
                     nextLoanSchedule.setId(loanDetails.getLoanId());
+                    LocalDate repaymentDate = LocalDate.parse(firstRepaymentDate);
 
                     switch(loanDetails.getRepaymentFrequency()){
                         case "DAILY":
-                            nextLoanSchedule.setDueDate(Date.valueOf(LocalDate.now().plusDays(i)).toString());
+                            nextLoanSchedule.setDueDate(Date.valueOf(repaymentDate.plusDays(i)).toString());
                             break;
                         case "WEEKLY":
-                            nextLoanSchedule.setDueDate(Date.valueOf(LocalDate.now().plusWeeks(i)).toString());
+                            nextLoanSchedule.setDueDate(Date.valueOf(repaymentDate.plusWeeks(i)).toString());
                             break;
                         case "MONTHLY":
-                            nextLoanSchedule.setDueDate(Date.valueOf(LocalDate.now().plusMonths(i)).toString());
+                            nextLoanSchedule.setDueDate(Date.valueOf(repaymentDate.plusMonths(i)).toString());
                             break;
                         case "QUARTERLY":
-                            nextLoanSchedule.setDueDate(Date.valueOf(LocalDate.now().plusMonths(i * 3)).toString());
+                            nextLoanSchedule.setDueDate(Date.valueOf(repaymentDate.plusMonths(i * 3)).toString());
                             break;
                         case "BI_ANNUALLY":
-                            nextLoanSchedule.setDueDate(Date.valueOf(LocalDate.now().plusMonths(i * 6)).toString());
+                            nextLoanSchedule.setDueDate(Date.valueOf(repaymentDate.plusMonths(i * 6)).toString());
                             break;
                         case "ANNUALLY":
-                            nextLoanSchedule.setDueDate(Date.valueOf(LocalDate.now().plusYears(i)).toString());
+                            nextLoanSchedule.setDueDate(Date.valueOf(repaymentDate.plusYears(i)).toString());
                             break;
                     }
 
@@ -153,26 +154,26 @@ public class LoanRepaymentScheduleService {
         }
     }
 
-    private Date calculateFirstRepaymentDate(LoanDto loanDetails) {
-        Date starDate = null;
+    private String calculateFirstRepaymentDate(LoanDto loanDetails) {
+        String starDate = null;
 
         if (Boolean.TRUE.equals(loanDetails.getIsMoratoriumReq())) {
             if (Integer.parseInt(loanDetails.getMoratoriumPeriod()) > 0) {
                 if(loanDetails.getMoratoriumPeriod().equals(LoanTenorPeriod.DAYS)){
-                    starDate = Date.valueOf(LocalDate.now().plusDays(Integer.parseInt(loanDetails.getMoratoriumPeriod())));
+                    starDate = Date.valueOf(LocalDate.now().plusDays(Integer.parseInt(loanDetails.getMoratoriumPeriod()))).toString();
                 } else if(loanDetails.getMoratoriumPeriod().equals(LoanTenorPeriod.WEEKS)){
-                    starDate = Date.valueOf(LocalDate.now().plusWeeks(Integer.parseInt(loanDetails.getMoratoriumPeriod())));
+                    starDate = Date.valueOf(LocalDate.now().plusWeeks(Integer.parseInt(loanDetails.getMoratoriumPeriod()))).toString();
                 } else if(loanDetails.getMoratoriumPeriod().equals(LoanTenorPeriod.MONTHS)){
-                    starDate = Date.valueOf(LocalDate.now().plusMonths(Integer.parseInt(loanDetails.getMoratoriumPeriod())));
+                    starDate = Date.valueOf(LocalDate.now().plusMonths(Integer.parseInt(loanDetails.getMoratoriumPeriod()))).toString();
                 } else if(loanDetails.getMoratoriumPeriod().equals(LoanTenorPeriod.YEARS)){
-                    starDate = Date.valueOf(LocalDate.now().plusYears(Integer.parseInt(loanDetails.getMoratoriumPeriod())));
+                    starDate = Date.valueOf(LocalDate.now().plusYears(Integer.parseInt(loanDetails.getMoratoriumPeriod()))).toString();
                 }
-                starDate = Date.valueOf(LocalDate.now().plusMonths(Integer.parseInt(loanDetails.getMoratoriumPeriod())));
+                starDate = Date.valueOf(LocalDate.now().plusMonths(Integer.parseInt(loanDetails.getMoratoriumPeriod()))).toString();
             } else {
                 throw new BadRequestException("Moratorium period cannot be less than 1");
             }
         } else {
-            return new Date(System.currentTimeMillis());
+            return new Date(System.currentTimeMillis()).toString();
         }
 
 
