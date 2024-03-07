@@ -30,11 +30,10 @@ public class LoanAssetModel implements Serializable {
     @Basic(optional = false)
     @Lob
     @Column(name = "asset_id")
-    private String assetId;
+    private UUID assetId;
     @Basic(optional = false)
     @Column(name = "asset_name")
     private String assetName;
-    // @Max(value=?)  @Min(value=?)//if you know range of your decimal fields consider using these annotations to enforce field validation
     @Basic(optional = false)
     @Column(name = "asset_value")
     private BigDecimal assetValue;
@@ -45,9 +44,10 @@ public class LoanAssetModel implements Serializable {
     @Basic(optional = false)
     @Column(name = "file_url")
     private String fileUrl;
+    @Column(name = "loan_id")
+    private UUID loanId;
+    @Lob
+    @Column(name = "document_content")
+    private String documentContent;
 
-    @JsonBackReference
-    @JoinColumn(name = "loan_id", referencedColumnName = "id")
-    @ManyToOne(optional = false)
-    private LoanModel loanId;
 }

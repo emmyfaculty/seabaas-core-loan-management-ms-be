@@ -236,11 +236,14 @@ public class LoanModel implements Serializable {
     @JsonManagedReference
     @OneToMany(cascade = CascadeType.ALL, mappedBy = "loanId")
     private Collection<SystemEventsAuditModel> systemEventsAuditCollection;
-    
+    /*
     @JoinColumn(name = "product_id", referencedColumnName = "id")
     @JsonBackReference
     @ManyToOne
-    private ProductModel productId;
+
+     */
+    @Column(name = "product_id")
+    private UUID productId;
 
     @JsonManagedReference
     @OneToMany(cascade = CascadeType.ALL, mappedBy = "loanId")
@@ -266,11 +269,13 @@ public class LoanModel implements Serializable {
     @JsonManagedReference
     @OneToMany(mappedBy = "loanId")
     private Collection<LoanRepaymentScheduleModel> loanRepaymentScheduleCollection;
-
+/*
     @JsonManagedReference
     @OneToMany(cascade = CascadeType.ALL, mappedBy = "loanId")
     private Collection<LoanAssetModel> loanAssetCollection;
 
+
+ */
     @JsonManagedReference
     @OneToOne(cascade = CascadeType.ALL, mappedBy = "loanId")
     private LoanDefaultersModel loanDefaulters;

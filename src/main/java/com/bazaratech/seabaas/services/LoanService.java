@@ -202,9 +202,7 @@ public class LoanService {
     }
 
     public ResponseBodyWrapperDto<List<LoanDto>> filterLoans(UUID loanId, UUID product) {
-        ProductModel productDetail = getLinkedProductDetails(product);
-
-        List<LoanDto> loanList = loanRepository.findByProductIdOrLoanId(productDetail, loanId)
+        List<LoanDto> loanList = loanRepository.findByProductIdOrLoanId(product, loanId)
                 .stream()
                 .map(this::convertModelToDto)
                 .toList();
@@ -276,18 +274,6 @@ public class LoanService {
 
         return Timestamp.valueOf(localDateTime);
     }
-
-    private UUID convertStringToUuid(String stringValue){
-        UUID uuidValue = null;
-        try {
-            uuidValue = UUID.fromString(stringValue);
-            log.info("UUID value: " + uuidValue);
-        } catch (IllegalArgumentException e) {
-            log.error("Invalid UUID string: {}", e.getLocalizedMessage());
-        }
-        return uuidValue;
-    }
-
     private boolean isBetween(BigDecimal value, BigDecimal min, BigDecimal max) {
         return value.compareTo(min) >= 0 && value.compareTo(max) <= 0;
     }

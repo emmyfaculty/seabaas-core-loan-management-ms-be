@@ -146,11 +146,14 @@ public class ProductModel implements Serializable {
     @Column(name = "supporting_document")
     private String supportingDocument;
 
+    /*
     @JsonManagedReference
     @JsonIgnoreProperties("productId")
     @OneToMany(mappedBy = "productId")
     private Collection<LoanModel> loanCollection;
 
+
+     */
     @JsonManagedReference
     @OneToMany(cascade = CascadeType.ALL, mappedBy = "productId")
     private Collection<ChargesTaxesPenaltyModel> chargesTaxesPenaltyCollection;
