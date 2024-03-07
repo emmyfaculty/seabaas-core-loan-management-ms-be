@@ -64,23 +64,4 @@ public class ProductDto {
     private String oldData;
     private String supportingDocument;
 
-    @JsonManagedReference
-    @JsonIgnoreProperties("productId")
-    private Collection<LoanDto> loanCollection;
-
-    @JsonManagedReference
-    private Collection<ChargesTaxesPenaltyDto> chargesTaxesPenaltyCollection;
-
-    @JsonManagedReference
-    private Collection<ProductActivityDto> productActivityCollection;
-
-    @JsonManagedReference
-    private Collection<AccountingEntryDto> accountingEntryCollection;
-
-    @JsonManagedReference
-    private Collection<ProductEligibilityCriteriaDto> productEligibilityCriteriaCollection;
-
-    @JsonManagedReference
-    private Collection<PricingConfigurationDto> pricingConfigurationCollection;
-
 }

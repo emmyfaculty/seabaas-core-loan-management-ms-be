@@ -23,7 +23,6 @@ import java.util.UUID;
 
 @RestController
 @RequestMapping("/api/v1/loans")
-//@Api(tags = "Loan Booking API")
 public class LoanController {
     private final LoanService loanService;
 
@@ -37,34 +36,34 @@ public class LoanController {
     }
 
     @PostMapping(consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
-    //@ApiOperation(value = "Create Loan", notes = "This endpoint creates a loan.")
     @ResponseBody
     public ResponseEntity<ResponseBodyWrapperDto<LoanDto>> create(@RequestBody LoanDto loan){
         return ResponseEntity.ok(loanService.createLoan(loan));
     }
 
     @PostMapping(value = "/draft" ,consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
-    //@ApiOperation(value = "Create Loan", notes = "This endpoint creates a loan draft.")
     @ResponseBody
     public ResponseEntity<ResponseBodyWrapperDto<LoanDto>> createLoanDraft(@RequestBody LoanDto loan){
         return ResponseEntity.ok(loanService.createLoanDraft(loan));
     }
 
-    @PostMapping(value = "/approve/{loanId}",consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
-    //@ApiOperation(value = "Get Loan", notes = "This endpoint approves a loan of a given loan Id.")
-    public ResponseEntity<ResponseBodyWrapperDto<LoanDto>> approve(@PathVariable UUID loanId, @RequestBody LoanDto loanUpdate){
+    @PostMapping(value = "/confirm-approval/{loanId}",consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
+    public ResponseEntity<ResponseBodyWrapperDto<LoanDto>> requestApproval(@PathVariable UUID loanId, @RequestBody LoanDto loanUpdate){
         return ResponseEntity.ok(loanService.approveLoan(loanId, loanUpdate));
     }
 
+    @PostMapping(value = "/request-approval/{loanId}",consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
+    public ResponseEntity<ResponseBodyWrapperDto<LoanDto>> confirmApproval(@PathVariable UUID loanId, @RequestBody LoanDto loanDetails){
+        return ResponseEntity.ok(loanService.requestLoanApproval(loanId, loanDetails));
+    }
+
     @PutMapping(value = "/{loanId}",consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
-    //@ApiOperation(value = "Get Loan", notes = "This endpoint retrieves a loan of a given loan Id.")
-    public ResponseEntity<ResponseBodyWrapperDto<LoanDto>> update(@PathVariable String loanId, @RequestBody LoanDto loanUpdate){
+    public ResponseEntity<ResponseBodyWrapperDto<LoanDto>> update(@PathVariable UUID loanId, @RequestBody LoanDto loanUpdate){
         return ResponseEntity.ok(loanService.updateLoan(loanId, loanUpdate));
     }
 
-    @DeleteMapping(produces = MediaType.APPLICATION_JSON_VALUE)
-    //@ApiOperation(value = "Delete Loan", notes = "This endpoint deletes a loan of a given loan Id.")
-    public ResponseEntity<String> deleteLoan(@Param("loanId") String loanId) {
+    @DeleteMapping(value = "/{loanId}",produces = MediaType.APPLICATION_JSON_VALUE)
+    public ResponseEntity<String> deleteLoan(@PathVariable("loanId") String loanId) {
         try {
             loanService.deleteLoan(loanId);
             return new ResponseEntity<>("Loan deleted successfully", HttpStatus.OK);
@@ -76,25 +75,30 @@ public class LoanController {
     }
 
     @GetMapping(value = "/filter", produces = MediaType.APPLICATION_JSON_VALUE)
-    //@ApiOperation(value = "Get Loan", notes = "This endpoint retrieves loans of given loan id or loan name.")
     public ResponseBodyWrapperDto<List<LoanDto>> filterLoans(@RequestBody LoanDto loanDetails) {
         return loanService.filterLoans(loanDetails.getLoanId(), loanDetails.getProductId());
     }
 
-    @GetMapping(value = "/draft", produces = MediaType.APPLICATION_JSON_VALUE)
-    //@ApiOperation(value = "Get Loan", notes = "This endpoint retrieves loans of given loan id or loan name.")
+    @GetMapping(value = "/save-draft", produces = MediaType.APPLICATION_JSON_VALUE)
     public ResponseBodyWrapperDto<List<LoanDto>> getLoanDraftsByCreator(@RequestBody LoanDto loanDetail) {
         return loanService.findLoanDraftByUserId(loanDetail);
     }
 
     @GetMapping(value = "/all", produces = MediaType.APPLICATION_JSON_VALUE)
-    //@ApiOperation(value = "Get Loan", notes = "This endpoint retrieves all loans.")
     public ResponseBodyWrapperDto<Page<LoanDto>> getAllLoans(
             @RequestParam(name = "page", defaultValue = "0") int page,
             @RequestParam(name = "size", defaultValue = "10") int size) {
 
         Pageable pageable = Pageable.ofSize(size).withPage(page);
         return ResponseEntity.ok(loanService.getAllLoans(pageable)).getBody();
+    }
+    @GetMapping(value = "/all/pending-loans", produces = MediaType.APPLICATION_JSON_VALUE)
+    public ResponseBodyWrapperDto<Page<LoanDto>> getAllPendingLoans(
+            @RequestParam(name = "page", defaultValue = "0") int page,
+            @RequestParam(name = "size", defaultValue = "10") int size) {
+
+        Pageable pageable = Pageable.ofSize(size).withPage(page);
+        return ResponseEntity.ok(loanService.listAllPendingLoans(pageable)).getBody();
     }
 
 }

@@ -24,17 +24,15 @@ import com.bazaratech.seabaas.repository.ProductRepository;
 @Service
 public class LoanRepaymentScheduleService {
    private final Logger log = LoggerFactory.getLogger(this.getClass());
-   private final ModelMapper modelMapper;
-   private ProductRepository productRepository;
+    private final ProductRepository productRepository;
 
     public LoanRepaymentScheduleService(ProductRepository productRepository ,ModelMapper modelMapper) {
-         this.modelMapper = modelMapper;
-         this.productRepository = productRepository;
+        this.productRepository = productRepository;
     }
 
     public LoanRepaymentScheduleModel[] generateLoanRepaymentSchedule(LoanDto loanDetails, UUID productId) {
 
-        Optional<ProductModel> productOptional = Optional.ofNullable(productRepository.findById(productId))
+        Optional<ProductModel> productOptional = Optional.of(productRepository.findById(productId))
                 .orElseThrow(() -> new BadRequestException("Product not found"));
 
         if (productOptional.isPresent()) {

@@ -1,6 +1,6 @@
 package com.bazaratech.seabaas.dto;
 
-import com.bazaratech.seabaas.model.ProductModel;
+import com.bazaratech.seabaas.enums.LoanActivityState;
 import com.fasterxml.jackson.annotation.JsonBackReference;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import lombok.Getter;
@@ -71,8 +71,8 @@ public class LoanDto{
     private String currency;
     private String channel;
     private int draftLevel;
-    private UUID product;
-    // Reference to ProductModel
+    private LoanActivityState applicationStage;
+    private String disbursementAccountSource;
     @JsonBackReference
     private UUID productId;
 

@@ -11,12 +11,17 @@ server:
         context-path: /lm
 
 spring:
+  datasource:
+    driver-class-name: org.postgresql.Driver
+    password: ${DB_PASSWORD:postgres}
+    url: jdbc:postgresql://${DB_HOST:localhost}:${DB_PORT:5432}/${DB_NAME:seaDev}
+    username: ${DB_USER:postgres}
   h2:
     console:
         enabled: true
   jpa:
     hibernate:
-        ddl-auto: validate
+        ddl-auto: none
   mvc:
     pathmatch:
         matching-strategy: ANT_PATH_MATCHER          
@@ -27,27 +32,3 @@ springfox:
             enabled: true
             path: /swagger-ui.html
             title: Loan Management Microservice BE
-
----
-spring:
-  config:
-    activate:
-      on-profile: "default"
-  datasource:
-    driver-class-name: org.postgresql.Driver
-    password: postgres
-    url: jdbc:postgresql://localhost:5432/seaDev
-    username: postgres
-
----            
-spring:
-  config:
-    activate:
-      on-profile: "dev"   
-  datasource:
-    driver-class-name: org.postgresql.Driver
-    password: YttIh3466uU0
-    url: jdbc:postgresql://dev-peerless.c9d2lr6sfoa6.eu-west-3.rds.amazonaws.com/loanmgmtdb
-    username: loanmgmt
-
-
