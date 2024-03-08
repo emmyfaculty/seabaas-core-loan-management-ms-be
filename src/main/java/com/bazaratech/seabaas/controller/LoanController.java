@@ -108,7 +108,7 @@ public class LoanController {
     }
 
     @GetMapping(value = "generate_schedule/{loanId}", produces = MediaType.APPLICATION_JSON_VALUE)
-    public ResponseEntity<LoanRepaymentScheduleModel[]> generateRepaymentSchedule(@PathVariable UUID loanId){
+    public ResponseEntity<LoanRepaymentScheduleModel[]> generateRepaymentSchedule(@PathVariable("loanId") UUID loanId){
         return ResponseEntity.ok(loanRepaymentScheduleService.generateLoanRepaymentSchedule(loanId));
     }
 
