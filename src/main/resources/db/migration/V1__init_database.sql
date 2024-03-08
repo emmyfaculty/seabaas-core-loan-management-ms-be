@@ -1,7 +1,4 @@
 -- create seabaas loanmgmtdb
--- create seabaas schema
-CREATE SCHEMA IF NOT EXISTS seabaas;
-ALTER SCHEMA seabaas OWNER TO postgres;
 
 
 SET default_tablespace = '';
