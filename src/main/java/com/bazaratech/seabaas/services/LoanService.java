@@ -264,11 +264,6 @@ public class LoanService {
         loanActivityRepository.save(loanActivityModel);
 
     }
-    public ProductModel getLinkedProductDetails(UUID productId) {
-        Optional<ProductModel> productModelOptional = productRepository.findById(productId);
-
-        return productModelOptional.orElseGet(ProductModel::new);
-    }
     private Timestamp getCurrentTimestamp() {
         LocalDateTime localDateTime = LocalDateTime.now();
 
