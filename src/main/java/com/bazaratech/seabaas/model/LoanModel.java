@@ -27,7 +27,6 @@ import org.hibernate.annotations.GenericGenerator;
 @Data
 @Entity
 @Table(name = "Loan")
-UUID
 @Setter
 public class LoanModel implements Serializable {
     private static final long serialVersionUID = 1L;
