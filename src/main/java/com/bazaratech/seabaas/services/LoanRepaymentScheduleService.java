@@ -1,17 +1,6 @@
 package com.bazaratech.seabaas.services;
 
-import java.sql.Date;
-import java.time.LocalDate;
-import java.util.Optional;
-import java.util.UUID;
-
-import org.modelmapper.ModelMapper;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
-import org.springframework.stereotype.Service;
-
 import com.bazaratech.seabaas.dto.EffectiveLoanDetailsDto;
-import com.bazaratech.seabaas.dto.LoanDto;
 import com.bazaratech.seabaas.enums.LoanRepaymentFrequency;
 import com.bazaratech.seabaas.enums.LoanRepaymentPattern;
 import com.bazaratech.seabaas.enums.LoanRepaymentStatus;
@@ -19,18 +8,24 @@ import com.bazaratech.seabaas.enums.LoanTenorPeriod;
 import com.bazaratech.seabaas.exceptions.BadRequestException;
 import com.bazaratech.seabaas.model.LoanModel;
 import com.bazaratech.seabaas.model.LoanRepaymentScheduleModel;
-import com.bazaratech.seabaas.model.ProductModel;
 import com.bazaratech.seabaas.repository.LoanRepository;
-import com.bazaratech.seabaas.repository.ProductRepository;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.stereotype.Service;
+
+import java.sql.Date;
+import java.time.LocalDate;
+import java.util.Optional;
+import java.util.UUID;
 
 @Service
 public class LoanRepaymentScheduleService {
    private final Logger log = LoggerFactory.getLogger(this.getClass());
-    private final ProductRepository productRepository;
     private final LoanRepository loanRepository;
 
-    public LoanRepaymentScheduleService(ProductRepository productRepository, LoanRepository loanRepository ,ModelMapper modelMapper) {
-        this.productRepository = productRepository;
+    @Autowired
+    public LoanRepaymentScheduleService(LoanRepository loanRepository) {
         this.loanRepository = loanRepository;
     }
 
@@ -90,10 +85,10 @@ public class LoanRepaymentScheduleService {
                                 nextLoanSchedule.setDueDate(Date.valueOf(LocalDate.now().plusMonths(i)).toString());
                                 break;
                             case "QUARTERLY":
-                                nextLoanSchedule.setDueDate(Date.valueOf(LocalDate.now().plusMonths(i * 3)).toString());
+                                nextLoanSchedule.setDueDate(Date.valueOf(LocalDate.now().plusMonths(i * 3L)).toString());
                                 break;
                             case "BI_ANNUALLY":
-                                nextLoanSchedule.setDueDate(Date.valueOf(LocalDate.now().plusMonths(i * 6)).toString());
+                                nextLoanSchedule.setDueDate(Date.valueOf(LocalDate.now().plusMonths(i * 6L)).toString());
                                 break;
                             case "ANNUALLY":
                                 nextLoanSchedule.setDueDate(Date.valueOf(LocalDate.now().plusYears(i)).toString());
@@ -130,10 +125,10 @@ public class LoanRepaymentScheduleService {
                             nextLoanSchedule.setDueDate(Date.valueOf(repaymentDate.plusMonths(i)).toString());
                             break;
                         case "QUARTERLY":
-                            nextLoanSchedule.setDueDate(Date.valueOf(repaymentDate.plusMonths(i * 3)).toString());
+                            nextLoanSchedule.setDueDate(Date.valueOf(repaymentDate.plusMonths(i * 3L)).toString());
                             break;
                         case "BI_ANNUALLY":
-                            nextLoanSchedule.setDueDate(Date.valueOf(repaymentDate.plusMonths(i * 6)).toString());
+                            nextLoanSchedule.setDueDate(Date.valueOf(repaymentDate.plusMonths(i * 6L)).toString());
                             break;
                         case "ANNUALLY":
                             nextLoanSchedule.setDueDate(Date.valueOf(repaymentDate.plusYears(i)).toString());

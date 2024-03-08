@@ -3,6 +3,7 @@ package com.bazaratech.seabaas.controller;
 import com.bazaratech.seabaas.dto.LoanDto;
 import com.bazaratech.seabaas.dto.response.ResponseBodyWrapperDto;
 import com.bazaratech.seabaas.dto.response.ResponseStatusDto;
+import com.bazaratech.seabaas.services.LoanRepaymentScheduleService;
 import com.bazaratech.seabaas.services.LoanService;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -29,6 +30,9 @@ public class LoanControllerTest {
     @MockBean
     private LoanService loanService;
 
+    @MockBean
+    private LoanRepaymentScheduleService loanRepaymentScheduleService;
+
     @InjectMocks
     private LoanController loanController;
 
@@ -46,23 +50,23 @@ public class LoanControllerTest {
                 "  \"tenorValue\": 12,\n" +
                 "  \"tenorPeriod\": \"MONTHS\",\n" +
                 "  \"isMoratoriumReq\": true,\n" +
-                "  \"currency\":\"NRA\",\n" +
+                "  \"Currency\":\"NRA\",\n" +
                 "  \"moratoriumValue\": 3,\n" +
                 "  \"moratoriumPeriod\": \"Months\",\n" +
                 "  \"moratoriumDuration\": \"Fixed\",\n" +
                 "  \"isGraceReq\": true,\n" +
                 "  \"graceValue\": 1,\n" +
                 "  \"gracePeriod\": \"Months\",\n" +
-                "  \"disburseMethd\": \"Wire Transfer\",\n" +
+                "  \"disburseMethd\": \"7a687ce7-e1b3-44ac-b15c-352b75549a8c\",\n" +
                 "  \"disburseAcct\": \"ACC789012\",\n" +
-                "  \"disburseDate\": \"2024-02-27T10:30:00Z\",\n" +
+                "  \"disburseDate\": \"2024-03-06\",\n" +
                 "  \"otherAcctNo\": \"ACC789456\",\n" +
                 "  \"isDisburseNotReq\": false,\n" +
                 "  \"notificationChannel\": \"Email\",\n" +
                 "  \"repaymentChannel\": \"Bank Transfer\",\n" +
                 "  \"repaymentSource\": \"Salary\",\n" +
                 "  \"repaymentAcct\": \"ACC345678\",\n" +
-                "  \"status\": \"Pending\",\n" +
+                "  \"status\": \"Active\",\n" +
                 "  \"tenantId\": \"TENANT123\",\n" +
                 "  \"createdBy\": \"admin\",\n" +
                 "  \"createdById\": \"3fa85f64-5717-4562-b3fc-2c963f66afa7\",\n" +
@@ -84,6 +88,7 @@ public class LoanControllerTest {
                 "  \"repaymentFrequencyValue\": \"15\",\n" +
                 "  \"repaymentPattern\": \"Fixed\",\n" +
                 "  \"disbursementAccountLedgerId\": \"ledger123\",\n" +
+                "  \"disbursementAccountSource\":\"69081035-4ddb-44d6-a0fe-f4c22ce59998\",\n" +
                 "  \"customerCategory\": \"Regular\",\n" +
                 "  \"oldData\": null,\n" +
                 "  \"isNotificationEnabled\": true,\n" +
@@ -130,23 +135,23 @@ public class LoanControllerTest {
                 "  \"tenorValue\": 12,\n" +
                 "  \"tenorPeriod\": \"MONTHS\",\n" +
                 "  \"isMoratoriumReq\": true,\n" +
-                "  \"currency\":\"NRA\",\n" +
+                "  \"Currency\":\"NRA\",\n" +
                 "  \"moratoriumValue\": 3,\n" +
                 "  \"moratoriumPeriod\": \"Months\",\n" +
                 "  \"moratoriumDuration\": \"Fixed\",\n" +
                 "  \"isGraceReq\": true,\n" +
                 "  \"graceValue\": 1,\n" +
                 "  \"gracePeriod\": \"Months\",\n" +
-                "  \"disburseMethd\": \"Wire Transfer\",\n" +
+                "  \"disburseMethd\": \"7a687ce7-e1b3-44ac-b15c-352b75549a8c\",\n" +
                 "  \"disburseAcct\": \"ACC789012\",\n" +
-                "  \"disburseDate\": \"2024-02-27T10:30:00Z\",\n" +
+                "  \"disburseDate\": \"2024-03-06\",\n" +
                 "  \"otherAcctNo\": \"ACC789456\",\n" +
                 "  \"isDisburseNotReq\": false,\n" +
                 "  \"notificationChannel\": \"Email\",\n" +
                 "  \"repaymentChannel\": \"Bank Transfer\",\n" +
                 "  \"repaymentSource\": \"Salary\",\n" +
                 "  \"repaymentAcct\": \"ACC345678\",\n" +
-                "  \"status\": \"Pending\",\n" +
+                "  \"status\": \"Active\",\n" +
                 "  \"tenantId\": \"TENANT123\",\n" +
                 "  \"createdBy\": \"admin\",\n" +
                 "  \"createdById\": \"3fa85f64-5717-4562-b3fc-2c963f66afa7\",\n" +
@@ -168,6 +173,7 @@ public class LoanControllerTest {
                 "  \"repaymentFrequencyValue\": \"15\",\n" +
                 "  \"repaymentPattern\": \"Fixed\",\n" +
                 "  \"disbursementAccountLedgerId\": \"ledger123\",\n" +
+                "  \"disbursementAccountSource\":\"69081035-4ddb-44d6-a0fe-f4c22ce59998\",\n" +
                 "  \"customerCategory\": \"Regular\",\n" +
                 "  \"oldData\": null,\n" +
                 "  \"isNotificationEnabled\": true,\n" +
@@ -189,7 +195,7 @@ public class LoanControllerTest {
             when(loanService.createLoan(any(LoanDto.class))).thenReturn(responseBodyWrapperDto);
 
             try {
-                mockMvc.perform(put("/api/v1/loans/a3c617a3-d5d3-4fb8-9130-6629e37a0786")
+                mockMvc.perform(put("/api/v1/loans/4a2bfb1b-b907-41c3-8fb7-bab22c3b050e")
                                 .contentType(MediaType.APPLICATION_JSON)
                                 .content(request))
                         .andExpect(status().isOk());
