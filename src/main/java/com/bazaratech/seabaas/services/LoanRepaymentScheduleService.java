@@ -16,6 +16,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
 import java.sql.Date;
+import java.text.DecimalFormat;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.Optional;
@@ -50,6 +51,7 @@ public class LoanRepaymentScheduleService {
             double loanPrincipal = 0.0;
             String firstRepaymentDate = calculateFirstRepaymentDate(loanDetails);
             LoanRepaymentScheduleModel[] finalLoanSchedule = new LoanRepaymentScheduleModel[loanDetails.getTenorValue()];
+            DecimalFormat decimalFormat = new DecimalFormat("##.00");
 
             if (loanDetails.getEquityContribution() != null) {
                 loanPrincipal = loanDetails.getPrincipal().doubleValue() - ( loanDetails.getPrincipal().doubleValue() * (loanDetails.getEquityContribution().doubleValue() / 100));
@@ -108,9 +110,9 @@ public class LoanRepaymentScheduleService {
                                 break;
                         }
 
-                        nextLoanSchedule.setTotalAmount(periodicRepaymentAmount);
-                        nextLoanSchedule.setPrincipal(installmentPrincipal);
-                        nextLoanSchedule.setInterest(installmentInterest);
+                        nextLoanSchedule.setTotalAmount(Double.parseDouble(decimalFormat.format(periodicRepaymentAmount)));
+                        nextLoanSchedule.setPrincipal(Double.parseDouble(decimalFormat.format(installmentPrincipal)));
+                        nextLoanSchedule.setInterest(Double.parseDouble(decimalFormat.format(installmentInterest)));
                         nextLoanSchedule.setPaymentStatus(LoanRepaymentStatus.NOT_DUE);
                         nextLoanSchedule.setCreatedBy("test-user");
                         nextLoanSchedule.setCreatedById("test-user-id");
@@ -161,9 +163,9 @@ public class LoanRepaymentScheduleService {
                             break;
                     }
 
-                    nextLoanSchedule.setTotalAmount(periodicRepaymentAmount);
-                    nextLoanSchedule.setPrincipal(loanPrincipal/loanDetails.getTenorValue());
-                    nextLoanSchedule.setInterest(totalInterestOnLoan/loanDetails.getTenorValue());
+                    nextLoanSchedule.setTotalAmount(Double.parseDouble(decimalFormat.format(periodicRepaymentAmount)));
+                    nextLoanSchedule.setPrincipal(Double.parseDouble(decimalFormat.format(loanPrincipal/loanDetails.getTenorValue())));
+                    nextLoanSchedule.setInterest(Double.parseDouble(decimalFormat.format(totalInterestOnLoan/loanDetails.getTenorValue())));
                     nextLoanSchedule.setPaymentStatus(LoanRepaymentStatus.NOT_DUE);
                     nextLoanSchedule.setCreatedBy("test-user");
                     nextLoanSchedule.setCreatedById("test-user-id");
