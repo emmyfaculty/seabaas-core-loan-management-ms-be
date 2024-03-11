@@ -1,6 +1,7 @@
 package com.bazaratech.seabaas.services;
 
 import com.bazaratech.seabaas.dto.EffectiveLoanDetailsDto;
+import com.bazaratech.seabaas.enums.LoanActivityState;
 import com.bazaratech.seabaas.enums.LoanRepaymentFrequency;
 import com.bazaratech.seabaas.enums.LoanRepaymentPattern;
 import com.bazaratech.seabaas.enums.LoanRepaymentStatus;
@@ -16,6 +17,7 @@ import org.springframework.stereotype.Service;
 
 import java.sql.Date;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -69,7 +71,7 @@ public class LoanRepaymentScheduleService {
                     
 
 
-                    for (int i = 1; i < loanDetails.getTenorValue(); i++) {
+                    for (int i = 0; i < loanDetails.getTenorValue(); i++) {
 
                         log.info("outstandingPrincipal: {}", outstandingPrincipal);
                         log.info("effectiveInterestRatePerPeriod: {}", effectiveInterestRatePerPeriod.getRate());
@@ -110,8 +112,16 @@ public class LoanRepaymentScheduleService {
                         nextLoanSchedule.setPrincipal(installmentPrincipal);
                         nextLoanSchedule.setInterest(installmentInterest);
                         nextLoanSchedule.setPaymentStatus(LoanRepaymentStatus.NOT_DUE);
-                        finalLoanSchedule[i] = nextLoanSchedule;
-                        
+                        nextLoanSchedule.setCreatedBy("test-user");
+                        nextLoanSchedule.setCreatedById("test-user-id");
+                        nextLoanSchedule.setDateCreated(LocalDateTime.now());
+                        nextLoanSchedule.setLastModifiedBy("test-user");
+                        nextLoanSchedule.setLastModifiedById("test-user-id");
+                        nextLoanSchedule.setLastModifiedDate(LocalDateTime.now());
+                        nextLoanSchedule.setLoanId(loanId);
+                        nextLoanSchedule.setTenantId("test-tenant-id");
+
+                        finalLoanSchedule[i] = nextLoanSchedule;            
                     }
 
 
@@ -155,6 +165,15 @@ public class LoanRepaymentScheduleService {
                     nextLoanSchedule.setPrincipal(loanPrincipal/loanDetails.getTenorValue());
                     nextLoanSchedule.setInterest(totalInterestOnLoan/loanDetails.getTenorValue());
                     nextLoanSchedule.setPaymentStatus(LoanRepaymentStatus.NOT_DUE);
+                    nextLoanSchedule.setCreatedBy("test-user");
+                    nextLoanSchedule.setCreatedById("test-user-id");
+                    nextLoanSchedule.setDateCreated(LocalDateTime.now());
+                    nextLoanSchedule.setLastModifiedBy("test-user");
+                    nextLoanSchedule.setLastModifiedById("test-user-id");
+                    nextLoanSchedule.setLastModifiedDate(LocalDateTime.now());
+                    nextLoanSchedule.setLoanId(loanId);
+                    nextLoanSchedule.setTenantId("test-tenant-id");
+
                     finalLoanSchedule[i] = nextLoanSchedule;
                 }
 
@@ -163,10 +182,10 @@ public class LoanRepaymentScheduleService {
             } else {
                 throw new BadRequestException("Invalid loan repayment pattern");
             }
-            
 
-
+            updateLoanRepaymentSchedule(loanId, finalLoanSchedule); //todo: write to DB
             return finalLoanSchedule;
+
         } else {
             throw new BadRequestException("Loan with loan ID " + loanId + " not found");
         }
@@ -319,5 +338,11 @@ public class LoanRepaymentScheduleService {
     }
 
 
+    private void updateLoanRepaymentSchedule(UUID loanId, LoanRepaymentScheduleModel[] loanRepaymentSchedule) {
+        Optional<LoanModel> loanOptional = Optional.of(loanRepository.findById(loanId))
+                .orElseThrow(() -> new BadRequestException("Loan not found"));
+                
+        
+    }
 
 }
