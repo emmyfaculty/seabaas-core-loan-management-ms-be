@@ -353,19 +353,4 @@ public class LoanService {
         ModelMapper modelMapper = ModelMapperUtil.getModelMapper();
         return modelMapper.map(productDto, ProductModel.class);
     }
-
-    public void dailyInterestAccrual() {
-        List<LoanModel> loans = loanRepository.findAll();
-
-        for (LoanModel loan : loans) {
-            // Your interest calculation logic here
-            double interestAccrued = Double.parseDouble(String.valueOf(loan.getPrincipal())) * Double.valueOf(loan.getInterestRate()) / 100;
-
-            //loan.setBalance(loan.getBalance() + interestAccrued);
-
-            // Update the loan in the database
-            loanRepository.save(loan);
-        }
-    }
-
 }
