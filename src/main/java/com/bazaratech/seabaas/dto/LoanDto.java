@@ -74,7 +74,7 @@ public class LoanDto{
     private LoanActivityState applicationStage;
     private String disbursementAccountSource;
     private String interestAccrualOption;
-    @JsonBackReference
+    //@JsonBackReference
     private UUID productId;
 
     /*
