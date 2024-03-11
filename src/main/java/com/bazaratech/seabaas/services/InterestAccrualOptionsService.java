@@ -1,13 +1,10 @@
 package com.bazaratech.seabaas.services;
 
-import com.bazaratech.seabaas.dto.DisbursementMethodDto;
 import com.bazaratech.seabaas.dto.InterestAccrualOptionsDto;
 import com.bazaratech.seabaas.dto.response.ResponseBodyWrapperDto;
 import com.bazaratech.seabaas.dto.response.ResponseStatusDto;
 import com.bazaratech.seabaas.exceptions.NotFoundException;
-import com.bazaratech.seabaas.model.DisbursementMethodModel;
 import com.bazaratech.seabaas.model.InterestAccrualOptionsModel;
-import com.bazaratech.seabaas.repository.DisbursementMethodRepository;
 import com.bazaratech.seabaas.repository.InterestAccrualOptionsRepository;
 import org.modelmapper.ModelMapper;
 import org.slf4j.Logger;

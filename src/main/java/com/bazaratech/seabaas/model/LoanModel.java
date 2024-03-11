@@ -232,6 +232,9 @@ public class LoanModel implements Serializable {
     @Column(name = "disbursement_account_source")
     private String disbursementAccountSource;
 
+    @Column(name = "interest_accrual_option")
+    private String interestAccrualOption;
+
     @JsonManagedReference
     @OneToMany(cascade = CascadeType.ALL, mappedBy = "loanId")
     private Collection<SystemEventsAuditModel> systemEventsAuditCollection;
