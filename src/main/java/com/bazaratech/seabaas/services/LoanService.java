@@ -134,7 +134,7 @@ public class LoanService {
             if (productOptional.isEmpty())
                 throw new NotFoundException("Product with product Id:" + updatedLoan.getProductId() + " not found");
 
-            Optional<LoanModel> existingLoanOptional = loanRepository.findByLoanIdAndApplicationStageOrApplicationStage(loanId,LoanActivityState.PENDING, LoanActivityState.INITIATION);
+            Optional<LoanModel> existingLoanOptional = loanRepository.findByLoanId(loanId);
 
             if (existingLoanOptional.isEmpty())
                 throw new NotFoundException("Loan with Loan Id:" + loanId + " not found");
