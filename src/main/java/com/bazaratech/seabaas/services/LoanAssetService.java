@@ -1,10 +1,15 @@
 package com.bazaratech.seabaas.services;
 
 import com.bazaratech.seabaas.dto.LoanAssetDto;
+import com.bazaratech.seabaas.dto.LoanDto;
 import com.bazaratech.seabaas.dto.response.ResponseBodyWrapperDto;
 import com.bazaratech.seabaas.dto.response.ResponseStatusDto;
+import com.bazaratech.seabaas.enums.LoanActivityState;
+import com.bazaratech.seabaas.exceptions.InternalErrorException;
 import com.bazaratech.seabaas.exceptions.NotFoundException;
 import com.bazaratech.seabaas.model.LoanAssetModel;
+import com.bazaratech.seabaas.model.LoanModel;
+import com.bazaratech.seabaas.model.SystemEventsAuditModel;
 import com.bazaratech.seabaas.repository.LoanAssetRepository;
 import com.bazaratech.seabaas.repository.LoanRepository;
 import com.google.gson.Gson;
@@ -16,6 +21,8 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
 
+import java.sql.Timestamp;
+import java.time.LocalDateTime;
 import java.util.Base64;
 import java.util.List;
 import java.util.UUID;
@@ -27,12 +34,14 @@ public class LoanAssetService {
     private final LoanRepository loanRepository;
     private final Logger log = LoggerFactory.getLogger(this.getClass());
     private final ModelMapper modelMapper;
+    private final SystemEventsAuditService systemEventsAuditService;
 @Autowired
-    public LoanAssetService(LoanAssetRepository loanAssetRepository, LoanRepository loanRepository, ModelMapper modelMapper) {
+    public LoanAssetService(LoanAssetRepository loanAssetRepository, LoanRepository loanRepository, ModelMapper modelMapper, SystemEventsAuditService systemEventsAuditService) {
         this.loanAssetRepository = loanAssetRepository;
     this.loanRepository = loanRepository;
     this.modelMapper = modelMapper;
-    }
+    this.systemEventsAuditService = systemEventsAuditService;
+}
 
 
     public ResponseBodyWrapperDto<LoanAssetDto> saveLoanAssets(UUID loanId,String loanAssets, List<MultipartFile> files){
@@ -44,19 +53,26 @@ public class LoanAssetService {
         assets.setDocumentContent(convertFilesToBase64(files));
 
         LoanAssetModel loanAssetModel = loanAssetRepository.save(modelMapper.map(assets, LoanAssetModel.class));
-
+        recordSystemsAuditEvent(loanAssetModel, "saveLoanAssets",loanId, LoanActivityState.PENDING);
         return new ResponseBodyWrapperDto<>(createResponseStatus(),convertModelToDto(loanAssetModel));
     }
 
-    public ResponseBodyWrapperDto<List<LoanAssetDto>> getLoanAssets(UUID loanAsset){
-        List<LoanAssetDto> loanAssetDto = loanAssetRepository.findAll()
-                .stream()
-                .map(this::convertModelToDto)
-                .toList();
+    public ResponseBodyWrapperDto<List<LoanAssetDto>> getAllLoanAssets(UUID loanId){
+        try {
+            List<LoanAssetDto> loanAssetDto = loanAssetRepository.findByLoanIdOrderByLoanIdDesc(loanId)
+                    .stream()
+                    .map(model -> {
+                        recordSystemsAuditEvent(model, "getAllLoanAssets", model.getLoanId(), LoanActivityState.PENDING);
+                        return convertModelToDto(model);
+                    })
+                    .toList();
 
-        return new ResponseBodyWrapperDto<>(
-                createResponseStatus(),
-                loanAssetDto);
+            return new ResponseBodyWrapperDto<>(
+                    createResponseStatus(),
+                    loanAssetDto);
+        }catch (Exception e){
+            throw new InternalErrorException("An error occurred: "+e.getMessage());
+        }
     }
 
     private ResponseStatusDto createResponseStatus() {
@@ -84,5 +100,24 @@ public class LoanAssetService {
     private String convertFileToBase64(MultipartFile file) {
         byte[] fileContentBytes = file.getBytes();
         return Base64.getEncoder().encodeToString(fileContentBytes);
+    }
+    private Timestamp getCurrentTimestamp() {
+        LocalDateTime localDateTime = LocalDateTime.now();
+
+        return Timestamp.valueOf(localDateTime);
+    }
+    private void recordSystemsAuditEvent(LoanAssetModel record, String eventName, UUID loanId, LoanActivityState eventType) {
+        LoanModel loan = new LoanModel();
+        loan.setLoanId(loanId);
+        SystemEventsAuditModel systemEventsAuditModel = new SystemEventsAuditModel();
+        systemEventsAuditModel.setDateCreated(getCurrentTimestamp());
+        systemEventsAuditModel.setEventDescription(eventName);
+        systemEventsAuditModel.setEventType(eventType);
+        systemEventsAuditModel.setLoanId(loan);
+        systemEventsAuditModel.setDetails(new Gson().toJson(record));
+        systemEventsAuditModel.setActorId(record.getAssetId());
+        systemEventsAuditModel.setCreatedBy(""); // todo: to be updated with system user
+
+        systemEventsAuditService.persistEvents(systemEventsAuditModel);
     }
 }
