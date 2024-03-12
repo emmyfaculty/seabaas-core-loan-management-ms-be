@@ -1,7 +1,6 @@
 package com.bazaratech.seabaas.controller;
 
 import com.bazaratech.seabaas.dto.LoanAssetDto;
-import com.bazaratech.seabaas.dto.LoanDto;
 import com.bazaratech.seabaas.dto.response.ResponseBodyWrapperDto;
 import com.bazaratech.seabaas.services.LoanAssetService;
 import org.springframework.http.MediaType;
@@ -37,7 +36,7 @@ public class LoanAssetController {
     @GetMapping(value = "/{loanId}", produces = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<ResponseBodyWrapperDto<List<LoanAssetDto>>> getAllLoanAssets(@PathVariable("loanId") UUID loanId){
 
-            return ResponseEntity.ok(loanAssetService.getLoanAssets(loanId));
+            return ResponseEntity.ok(loanAssetService.getAllLoanAssets(loanId));
     }
 
 

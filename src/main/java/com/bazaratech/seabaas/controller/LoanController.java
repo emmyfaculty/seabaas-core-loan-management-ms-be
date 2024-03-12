@@ -49,7 +49,7 @@ public class LoanController {
         return ResponseEntity.ok(loanService.createLoan(loan));
     }
 
-    @PostMapping(value = "/draft" ,consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
+    @PostMapping(value = "/save-draft" ,consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
     @ResponseBody
     public ResponseEntity<ResponseBodyWrapperDto<LoanDto>> createLoanDraft(@RequestBody LoanDto loan){
         return ResponseEntity.ok(loanService.createLoanDraft(loan));
@@ -71,7 +71,7 @@ public class LoanController {
     }
 
     @DeleteMapping(value = "/{loanId}",produces = MediaType.APPLICATION_JSON_VALUE)
-    public ResponseEntity<String> deleteLoan(@PathVariable("loanId") String loanId) {
+    public ResponseEntity<String> deleteLoan(@PathVariable("loanId") UUID loanId) {
         try {
             loanService.deleteLoan(loanId);
             return new ResponseEntity<>("Loan deleted successfully", HttpStatus.OK);
