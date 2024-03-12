@@ -206,7 +206,7 @@ public class LoanControllerTest {
 
             // When/Then
             try {
-                mockMvc.perform(post("/api/v1/loans/draft")
+                mockMvc.perform(post("/api/v1/loans/save-draft")
                                 .contentType(MediaType.APPLICATION_JSON)
                                 .content(request))
                         .andExpect(status().isOk());
