@@ -1,8 +1,6 @@
 package com.bazaratech.seabaas.services;
 
-import com.bazaratech.seabaas.dto.LoanDto;
 import com.bazaratech.seabaas.dto.SystemEventsAuditDto;
-import com.bazaratech.seabaas.model.LoanModel;
 import com.bazaratech.seabaas.model.SystemEventsAuditModel;
 import com.bazaratech.seabaas.repository.SystemEventsAuditRepository;
 import org.modelmapper.ModelMapper;
@@ -10,8 +8,8 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 
+import java.sql.Timestamp;
 import java.time.LocalDateTime;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 import java.util.stream.Collectors;
@@ -32,7 +30,7 @@ public class SystemEventsAuditService {
         SystemEventsAuditModel event = modelMapper.map(newEvent,SystemEventsAuditModel.class);
 
         // to be updated with actual creator details
-        event.setCreatedBy("");
+        event.setCreatedBy(newEvent.getCreatedBy());
         event.setDateCreated(getCurrentTimestamp());
 
         SystemEventsAuditModel savedEvent = systemEventsAuditRepository.save(event);
@@ -54,7 +52,14 @@ public class SystemEventsAuditService {
     public SystemEventsAuditDto convertModelToDto(SystemEventsAuditModel systemEventsAuditModel) {
         return modelMapper.map(systemEventsAuditModel, SystemEventsAuditDto.class);
     }
-    private LocalDateTime getCurrentTimestamp(){
-        return LocalDateTime.now();
+
+    private Timestamp getCurrentTimestamp() {
+        LocalDateTime localDateTime = LocalDateTime.now();
+
+        return Timestamp.valueOf(localDateTime);
+    }
+
+    public void persistEvents(SystemEventsAuditModel events){
+        systemEventsAuditRepository.save(events);
     }
 }
