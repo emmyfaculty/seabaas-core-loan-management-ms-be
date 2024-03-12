@@ -134,7 +134,7 @@ public class LoanService {
             if (productOptional.isEmpty())
                 throw new NotFoundException("Product with product Id:" + updatedLoan.getProductId() + " not found");
 
-            Optional<LoanModel> existingLoanOptional = loanRepository.findByLoanIdAndApplicationStage(loanId,LoanActivityState.PENDING);
+            Optional<LoanModel> existingLoanOptional = loanRepository.findByLoanIdAndApplicationStageOrApplicationStage(loanId,LoanActivityState.PENDING, LoanActivityState.PENDING);
 
             if (existingLoanOptional.isEmpty())
                 throw new NotFoundException("Loan with Loan Id:" + loanId + " not found");
@@ -209,13 +209,15 @@ public class LoanService {
         }
     }
 
-    public void deleteLoan(UUID loanId) {
+    public ResponseBodyWrapperDto<Object> deleteLoan(UUID loanId) {
         LoanModel existingLoan = loanRepository.findById(loanId)
                 .orElseThrow(() -> new NotFoundException("Loan with loan id: "+loanId+" not found"));
         //log loan activities
         logLoanActivities(existingLoan, LoanActivityState.DELETION,"deleteLoan");
         recordSystemsAuditEvent(convertModelToDto(existingLoan), "deleteLoan", loanId,LoanActivityState.DELETION);
         loanRepository.deleteById(existingLoan.getLoanId());
+
+        return new ResponseBodyWrapperDto<>(createResponseStatusDto(),null);
     }
 
     public ResponseBodyWrapperDto<List<LoanDto>> filterLoans(UUID loanId, UUID product) {

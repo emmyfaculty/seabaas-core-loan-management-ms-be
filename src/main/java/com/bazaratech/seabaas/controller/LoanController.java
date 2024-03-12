@@ -4,6 +4,8 @@ import com.bazaratech.seabaas.dto.LoanDto;
 import com.bazaratech.seabaas.dto.LoanRepaymentScheduleDto;
 import com.bazaratech.seabaas.dto.ProductDto;
 import com.bazaratech.seabaas.dto.response.ResponseBodyWrapperDto;
+import com.bazaratech.seabaas.dto.response.ResponseStatusDto;
+import com.bazaratech.seabaas.exceptions.InternalErrorException;
 import com.bazaratech.seabaas.exceptions.NotFoundException;
 import com.bazaratech.seabaas.model.LoanModel;
 import com.bazaratech.seabaas.model.LoanRepaymentScheduleModel;
@@ -71,15 +73,22 @@ public class LoanController {
     }
 
     @DeleteMapping(value = "/{loanId}",produces = MediaType.APPLICATION_JSON_VALUE)
-    public ResponseEntity<String> deleteLoan(@PathVariable("loanId") UUID loanId) {
+    public ResponseEntity<ResponseBodyWrapperDto<Object>> deleteLoan(@PathVariable("loanId") UUID loanId) {
         try {
-            loanService.deleteLoan(loanId);
-            return new ResponseEntity<>("Loan deleted successfully", HttpStatus.OK);
+            ;
+            return new ResponseEntity<>(loanService.deleteLoan(loanId), HttpStatus.OK);
         } catch (NotFoundException e) {
-            return new ResponseEntity<>("Loan with loan id: "+loanId+" not found", HttpStatus.NOT_FOUND);
+            return new ResponseEntity<>(new ResponseBodyWrapperDto<>(createStatusResponse(),new NotFoundException("Loan with loan id: "+loanId+" not found")), HttpStatus.NOT_FOUND);
         } catch (Exception e) {
-            return new ResponseEntity<>("An error occurred while deleting the loan", HttpStatus.INTERNAL_SERVER_ERROR);
+            return new ResponseEntity<>(new ResponseBodyWrapperDto<>(createStatusResponse(), new InternalErrorException("An error occurred while deleting the loan")), HttpStatus.INTERNAL_SERVER_ERROR);
         }
+    }
+
+    private ResponseStatusDto createStatusResponse() {
+        ResponseStatusDto statusDto = new ResponseStatusDto();
+        statusDto.setStatusDesc("An error occurred");
+        statusDto.setStatusCode("1");
+        return statusDto;
     }
 
     @GetMapping(value = "/filter", produces = MediaType.APPLICATION_JSON_VALUE)

@@ -5,6 +5,7 @@ import com.bazaratech.seabaas.dto.LoanDto;
 import com.bazaratech.seabaas.dto.response.ResponseBodyWrapperDto;
 import com.bazaratech.seabaas.dto.response.ResponseStatusDto;
 import com.bazaratech.seabaas.enums.LoanActivityState;
+import com.bazaratech.seabaas.exceptions.InternalErrorException;
 import com.bazaratech.seabaas.exceptions.NotFoundException;
 import com.bazaratech.seabaas.model.LoanAssetModel;
 import com.bazaratech.seabaas.model.LoanModel;
@@ -57,17 +58,21 @@ public class LoanAssetService {
     }
 
     public ResponseBodyWrapperDto<List<LoanAssetDto>> getAllLoanAssets(UUID loanId){
-        List<LoanAssetDto> loanAssetDto = loanAssetRepository.findByLoanIdOrderByLoanIdDesc(loanId)
-                .stream()
-                .map(model ->{
-                    recordSystemsAuditEvent(model, "getAllLoanAssets",model.getLoanId(), LoanActivityState.PENDING);
-                    return convertModelToDto(model);
-                })
-                .toList();
+        try {
+            List<LoanAssetDto> loanAssetDto = loanAssetRepository.findByLoanIdOrderByLoanIdDesc(loanId)
+                    .stream()
+                    .map(model -> {
+                        recordSystemsAuditEvent(model, "getAllLoanAssets", model.getLoanId(), LoanActivityState.PENDING);
+                        return convertModelToDto(model);
+                    })
+                    .toList();
 
-        return new ResponseBodyWrapperDto<>(
-                createResponseStatus(),
-                loanAssetDto);
+            return new ResponseBodyWrapperDto<>(
+                    createResponseStatus(),
+                    loanAssetDto);
+        }catch (Exception e){
+            throw new InternalErrorException("An error occurred: "+e.getMessage());
+        }
     }
 
     private ResponseStatusDto createResponseStatus() {
