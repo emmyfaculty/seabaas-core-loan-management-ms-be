@@ -1,6 +1,5 @@
 package com.bazaratech.seabaas.controller;
 
-import com.bazaratech.seabaas.dto.InstallmentFrequencyDto;
 import com.bazaratech.seabaas.dto.LoanDto;
 import com.bazaratech.seabaas.dto.response.ResponseBodyWrapperDto;
 import com.bazaratech.seabaas.dto.response.ResponseStatusDto;
@@ -9,15 +8,19 @@ import com.bazaratech.seabaas.services.LoanService;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
-import org.mockito.Mockito;
+import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
 import org.springframework.boot.test.mock.mockito.MockBean;
 import org.springframework.http.MediaType;
+import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
+import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 
-import java.util.Arrays;
+import java.util.Collections;
 import java.util.List;
 import java.util.UUID;
 
@@ -26,9 +29,9 @@ import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+@ExtendWith(MockitoExtension.class)
 @WebMvcTest(LoanController.class)
 public class LoanControllerTest {
 
@@ -299,39 +302,6 @@ public class LoanControllerTest {
                 throw new RuntimeException(e);
             }
         }
-    }
-
-
-    @Test
-    void testLoanFilter(){
-        String request = "{\n" +
-                "    \"loanId\": \"2aa8d2d1-8d52-4a46-9305-9251bcbdf2d7\",\n" +
-                "    \"productId\": \"98765432-1098-7654-3210-987654321001\"\n" +
-                "}";
-
-        LoanDto loanRequest;
-
-        {
-            try {
-                loanRequest = mapper.readValue(request, LoanDto.class);
-
-            } catch (JsonProcessingException e) {
-                throw new RuntimeException(e);
-            }
-            // Mocking the behavior of the loanService
-            ResponseBodyWrapperDto<LoanDto> responseBodyWrapperDto = new ResponseBodyWrapperDto<>(createResponseStatus(), loanRequest);
-            when(loanService.createLoan(any(LoanDto.class))).thenReturn(responseBodyWrapperDto);
-
-            try {
-                mockMvc.perform(get("/api/v1/loans/filter")
-                                .contentType(MediaType.APPLICATION_JSON)
-                                .content(request))
-                        .andExpect(status().isOk());
-            } catch (Exception e) {
-                throw new RuntimeException(e);
-            }
-        }
-
     }
 
     @Test

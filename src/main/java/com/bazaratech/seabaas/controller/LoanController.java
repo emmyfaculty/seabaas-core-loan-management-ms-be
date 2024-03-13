@@ -38,6 +38,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseBody;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -156,14 +157,23 @@ public class LoanController {
             return new ResponseEntity<>(new ResponseBodyWrapperDto<>(createStatusResponse(), new InternalErrorException("An error occurred while deleting the loan")), HttpStatus.INTERNAL_SERVER_ERROR);
         }
     }
-    @Operation(summary = "Filter loans", description = "Filter loans based on loan details", tags = { "Book-Loan", "get" })
+    @Operation(summary = "Filter loans", description = "This endpoint filters loans based on loanId or productId", tags = { "Book-Loan", "get" })
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "Successful operation", content = {
-                    @Content(mediaType = "application/json", schema = @Schema(implementation = ResponseBodyWrapperDto.class)) })
+                    @Content(mediaType = "application/json", schema = @Schema(implementation = ResponseBodyWrapperDto.class)) }),
+            @ApiResponse(responseCode = "400",description = "Bad request", content = { @Content(schema = @Schema()) })
     })
     @GetMapping(value = "/filter", produces = MediaType.APPLICATION_JSON_VALUE)
-    public ResponseBodyWrapperDto<List<LoanDto>> filterLoans(@RequestBody LoanDto loanDetails) {
-        return loanService.filterLoans(loanDetails.getLoanId(), loanDetails.getProductId());
+    public ResponseEntity<ResponseBodyWrapperDto<List<LoanDto>>> filterLoans(
+            @RequestParam(name = "loanId", required = false) UUID loanId,
+            @RequestParam(name = "productId", required = false) UUID productId) {
+        if (loanId == null  && productId == null){
+            ResponseStatusDto statusDto = new ResponseStatusDto();
+            statusDto.setStatusCode("1");
+            statusDto.setStatusDesc("Both loanId and productId cannot be empty");
+            return ResponseEntity.badRequest().body(new ResponseBodyWrapperDto<>(statusDto, null));
+        }
+        return ResponseEntity.ok(loanService.filterLoans(loanId, productId));
     }
 
     @Operation(summary = "Get loan drafts by creator", description = "Get loan drafts created by a specific user", tags = { "Book-Loan", "get" })
@@ -172,7 +182,7 @@ public class LoanController {
                     @Content(mediaType = "application/json", schema = @Schema(implementation = ResponseBodyWrapperDto.class)) })
     })
     @GetMapping(value = "/save-draft", produces = MediaType.APPLICATION_JSON_VALUE)
-    public ResponseBodyWrapperDto<List<LoanDto>> getLoanDraftsByCreator(@RequestBody LoanDto loanDetail) {
+    public ResponseBodyWrapperDto<List<LoanDto>> getLoanDraftsByCreator(@Valid @RequestBody LoanDto loanDetail) {
         return loanService.findLoanDraftByUserId(loanDetail);
     }
 
