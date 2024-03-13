@@ -17,7 +17,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
 
-@Tag(name = "Loan-Management", description = "Loan Management APIs")
+@Tag(name = "Product-Management", description = "Product Management APIs")
 @RestController
 @RequestMapping("/api/v1/loans/product")
 public class ProductController {

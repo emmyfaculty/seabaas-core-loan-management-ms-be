@@ -22,7 +22,7 @@ import org.springframework.web.multipart.MultipartFile;
 import java.util.List;
 import java.util.UUID;
 
-@Tag(name = "Loan-Management", description = "Loan Management APIs")
+@Tag(name = "Loan-Collateral", description = "Loan Collateral Management APIs")
 @RestController
 @RequestMapping("/api/v1/loans/loan-assets")
 public class LoanAssetController {
@@ -32,7 +32,7 @@ public class LoanAssetController {
         this.loanAssetService = loanAssetService;
     }
 
-    @Operation(summary = "Save loan assets", description = "Save assets related to a loan", tags = { "loans", "post" })
+    @Operation(summary = "Save loan assets", description = "Save assets related to a loan", tags = { "loan-assets", "post" })
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "Successful operation", content = {
                     @Content(mediaType = "application/json", schema = @Schema(implementation = ResponseBodyWrapperDto.class)) })
@@ -44,7 +44,7 @@ public class LoanAssetController {
         return ResponseEntity.ok(loanAssetService.saveLoanAssets(loanId,assetDetails, files));
     }
 
-    @Operation(summary = "Get all loan assets", description = "Retrieve all assets related to a loan", tags = { "loans", "get" })
+    @Operation(summary = "Get all loan assets", description = "Retrieve all assets related to a loan", tags = { "loan-assets", "get" })
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "Successful operation", content = {
                     @Content(mediaType = "application/json", schema = @Schema(implementation = ResponseBodyWrapperDto.class)) })
