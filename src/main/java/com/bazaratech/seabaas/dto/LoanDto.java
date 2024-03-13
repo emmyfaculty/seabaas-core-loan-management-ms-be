@@ -3,6 +3,7 @@ package com.bazaratech.seabaas.dto;
 import com.bazaratech.seabaas.enums.LoanActivityState;
 import com.bazaratech.seabaas.enums.RequestStatusEnum;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import lombok.Getter;
 import lombok.Setter;
@@ -17,19 +18,19 @@ import java.util.UUID;
 @JsonIgnoreProperties(ignoreUnknown = true)
 public class LoanDto{
     private UUID loanId;
-    @NotNull(message = "Customer name cannot be empty")
+    @NotBlank(message = "Customer name cannot be empty")
     private String customerName;
 
-    @NotNull(message = "Customer Id cannot be empty")
+    @NotBlank(message = "Customer Id cannot be empty")
     private String customerId;
 
-    @NotNull(message = "Account number cannot be empty")
+    @NotBlank(message = "Account number cannot be empty")
     private String acctNo;
 
-    @NotNull(message = "BVN cannot be empty")
+    @NotBlank(message = "BVN cannot be empty")
     private String bvn;
 
-    @NotNull(message = "Loan purpose cannot be empty")
+    @NotBlank(message = "Loan purpose cannot be empty")
     private String loanPurpose;
 
     @NotNull(message = "Principal amount cannot be empty")
@@ -47,10 +48,10 @@ public class LoanDto{
     private Integer graceValue;
     private String gracePeriod;
 
-    @NotNull(message = "Disbursement method cannot be empty")
+    @NotBlank(message = "Disbursement method cannot be empty")
     private String disburseMethd;
 
-    @NotNull(message = "Disbursement account cannot be empty")
+    @NotBlank(message = "Disbursement account cannot be empty")
     private String disburseAcct;
     @NotNull(message = "Disbursement date cannot be empty")
     private Timestamp disburseDate;
@@ -75,30 +76,30 @@ public class LoanDto{
     private UUID deletedById;
     private String deleteBy;
     private BigInteger equityContribution;
-    @NotNull(message = "Repayment frequency cannot be empty")
+    @NotBlank(message = "Repayment frequency cannot be empty")
     private String repaymentFrequency;
-    @NotNull(message = "Repayment frequency period cannot be empty")
+    @NotBlank(message = "Repayment frequency period cannot be empty")
     private String repaymentFrequencyPeriod;
     private String repaymentFrequencyStartDate;
-    @NotNull(message = "Repayment frequency value cannot be empty")
+    @NotBlank(message = "Repayment frequency value cannot be empty")
     private String repaymentFrequencyValue;
-    @NotNull(message = "Repayment pattern cannot be empty")
+    @NotBlank(message = "Repayment pattern cannot be empty")
     private String repaymentPattern;
-    @NotNull(message = "Disbursement account ledger cannot be empty")
+    @NotBlank(message = "Disbursement account ledger cannot be empty")
     private String disbursementAccountLedgerId;
     private String customerCategory;
     private String loanAccount;
     private String oldData;
     private boolean isNotificationEnabled;
     private String supportingDocument;
-    @NotNull(message = "Currency cannot be empty")
+    @NotBlank(message = "Currency cannot be empty")
     private String currency;
     private String channel;
     private int draftLevel;
     private LoanActivityState applicationStage;
-    @NotNull(message = "Disbursement account source cannot be empty")
+    @NotBlank(message = "Disbursement account source cannot be empty")
     private String disbursementAccountSource;
-    @NotNull(message = "Interest accrual option cannot be empty")
+    @NotBlank(message = "Interest accrual option cannot be empty")
     private String interestAccrualOption;
     //@JsonBackReference
 
