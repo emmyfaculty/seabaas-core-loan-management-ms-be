@@ -1,55 +1,61 @@
 package com.bazaratech.seabaas.model;
 
-import java.io.Serializable;
-import java.time.LocalDateTime;
-import java.util.UUID;
-
+import com.bazaratech.seabaas.enums.LoanActivityState;
 import com.fasterxml.jackson.annotation.JsonBackReference;
 import jakarta.persistence.Basic;
-import jakarta.persistence.Entity;
-import jakarta.persistence.Lob;
-import jakarta.persistence.Table;
-import jakarta.persistence.Id;
 import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
+import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.Id;
+import jakarta.persistence.JoinColumn;
+import jakarta.persistence.Lob;
+import jakarta.persistence.ManyToOne;
+import jakarta.persistence.Table;
 import jakarta.persistence.Temporal;
 import jakarta.persistence.TemporalType;
-import jakarta.persistence.JoinColumn;
-import jakarta.persistence.ManyToOne;
-
 import lombok.Getter;
 import lombok.Setter;
+import org.hibernate.annotations.GenericGenerator;
+
+import java.io.Serializable;
+import java.sql.Timestamp;
+import java.util.UUID;
 
 /**
  *
  * @author sakawabob
  */
 @Entity
-@Table(name = "SystemEventsAudit")
+@Table(name = "system_events_audit")
 @Getter
 @Setter
-public class SystemEventsAuditModel implements Serializable {
-
-    private static final long serialVersionUID = 1L;
+public class SystemEventsAuditModel {
     @Id
     @Basic(optional = false)
     @Lob
-    @Column(name = "id")
+    @GeneratedValue(generator = "uuid2")
+    @GenericGenerator(name = "uuid2", strategy = "uuid2")
+    @Column(name = "id", columnDefinition = "BINARY(16)")
     private UUID id;
+
+    @Enumerated(EnumType.STRING)
     @Basic(optional = false)
     @Column(name = "event_type")
-    private String eventType;
-    @Lob
+    private LoanActivityState eventType;
+
     @Column(name = "event_description")
-    private UUID eventDescription;
+    private String eventDescription;
     @Basic(optional = false)
-    @Lob
+
     @Column(name = "actor_id")
     private UUID actorId;
     @Column(name = "actor_username")
     private String actorUsername;
-    @Lob
+
     @Column(name = "details")
-    private UUID details;
+    private String details;
     @Column(name = "access_ip_address")
     private String accessIpAddress;
     @Column(name = "access_location")
@@ -60,15 +66,14 @@ public class SystemEventsAuditModel implements Serializable {
     @Basic(optional = false)
     @Column(name = "date_created")
     @Temporal(TemporalType.TIMESTAMP)
-    private LocalDateTime dateCreated;
-    @Lob
+    private Timestamp dateCreated;
     @Column(name = "last_modified_by_id")
     private UUID lastModifiedById;
     @Column(name = "last_modified_by")
     private String lastModifiedBy;
     @Column(name = "last_modified_date")
     @Temporal(TemporalType.TIMESTAMP)
-    private LocalDateTime lastModifiedDate;
+    private Timestamp lastModifiedDate;
 
     @JsonBackReference
     @ManyToOne(optional = false)

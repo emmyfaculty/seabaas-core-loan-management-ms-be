@@ -19,34 +19,23 @@ public class EodActivitiesService {
         this.loanRepository = loanRepository;
     }
     @Async
-    @Scheduled(cron = "5 * * * * *") // run midnight every day
+    @Scheduled(cron = "0 0 0 * * *") // run midnight every day
     public void interestAccrualProcessor() {
         log.info("EodActivitiesService | penaltiesAccrualProcessor | STARTED");
-        List<LoanModel> loans = loanRepository.findAll();
 
-        for (LoanModel loan : loans) {
-            // Your interest calculation logic here
-            double interestAccrued = Double.parseDouble(String.valueOf(loan.getPrincipal())) * Double.valueOf(loan.getInterestRate()) / 100;
-
-            log.info("dailyInterestAccrual | interestAccrued: {}", interestAccrued);
-            //loan.setBalance(loan.getBalance() + interestAccrued);
-
-            // Update the loan in the database
-            //loanRepository.save(loan);
-        }
     }
     @Async
-    @Scheduled(cron = "5 * * * * *") // run midnight every day
+    @Scheduled(cron = "0 0 0 * * *") // run midnight every day
     public void penaltiesAccrualProcessor() {
         log.info("EodActivitiesService | penaltiesAccrualProcessor | STARTED");
     }
     @Async
-    @Scheduled(cron = "5 * * * * *") // run midnight every day
+    @Scheduled(cron = "0 0 0 * * *") // run midnight every day
     public void repaymentInterestAccrualProcessor() {
         log.info("EodActivitiesService | repaymentInterestAccrualProcessor | STARTED");
     }
     @Async
-    @Scheduled(cron = "5 * * * * *") // run midnight every day
+    @Scheduled(cron = "0 0 0 * * *") // run midnight every day
     public void repaymentPrincipalAccrualProcessor() {
         log.info("EodActivitiesService | repaymentPrincipalAccrualProcessor | STARTED");
     }
