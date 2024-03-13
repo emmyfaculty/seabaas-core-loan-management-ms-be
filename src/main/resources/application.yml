@@ -1,3 +1,7 @@
+lm:
+    openapi:
+        dev-url: http://localhost:8082
+        prod-url: https://loan-management-ms-be.dev.bepeerless.co
 logging:
     file:
         name: LOGS/loanManagement.log
@@ -7,27 +11,25 @@ logging:
                 web: DEBUG
 server:
     port: 8082
-    servlet:
-        context-path: /lm
-
 spring:
-  datasource:
-    driver-class-name: org.postgresql.Driver
-    password: ${DB_PASSWORD:postgres}
-    url: jdbc:postgresql://${DB_HOST:localhost}:${DB_PORT:5432}/${DB_NAME:seaDev}
-    username: ${DB_USER:postgres}
-  h2:
-    console:
-        enabled: true
-  jpa:
-    hibernate:
-        ddl-auto: none
-  mvc:
-    pathmatch:
-        matching-strategy: ANT_PATH_MATCHER
-springfox:
-    documentation:
-        swagger-ui:
+    datasource:
+        driver-class-name: org.postgresql.Driver
+        password: ${DB_PASSWORD:postgres}
+        url: jdbc:postgresql://${DB_HOST:localhost}:${DB_PORT:5432}/${DB_NAME:seaDev}
+        username: ${DB_USER:postgres}
+    h2:
+        console:
             enabled: true
-            path: /swagger-ui.html
-            title: Loan Management Microservice BE
+    jpa:
+        hibernate:
+            ddl-auto: none
+    mvc:
+        pathmatch:
+            matching-strategy: ANT_PATH_MATCHER
+springdoc:
+    api-docs:
+        path: /loan-management-api-docs
+    swagger-ui:
+        filter: true
+        path: /loan-management-documentation
+        tryItOutEnabled: true
