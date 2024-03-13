@@ -17,7 +17,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
 
-@Tag(name = "Loan-Management", description = "Loan Management APIs")
+@Tag(name = "Interest-Accrual-Options", description = "Interest Accrual Options APIs")
 @RestController
 @RequestMapping("/api/v1/loans/interest-accrual-options")
 public class InterestAccrualOptionsController {

@@ -19,7 +19,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
 
-@Tag(name = "Loan-Management", description = "Loan Management APIs")
+@Tag(name = "Loan-Disbursement-Methods", description = "Loan Disbursement Methods APIs")
 @RestController
 @RequestMapping("/api/v1/loans/disbursement-method")
 public class DisbursementMethodController {

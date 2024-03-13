@@ -7,6 +7,7 @@ import com.bazaratech.seabaas.dto.response.ResponseBodyWrapperDto;
 import com.bazaratech.seabaas.dto.response.ResponseStatusDto;
 import com.bazaratech.seabaas.enums.LoanActivityState;
 import com.bazaratech.seabaas.enums.LoanTenorPeriod;
+import com.bazaratech.seabaas.enums.RequestStatusEnum;
 import com.bazaratech.seabaas.exceptions.BadRequestException;
 import com.bazaratech.seabaas.exceptions.NotFoundException;
 import com.bazaratech.seabaas.model.LoanActivityModel;
@@ -53,7 +54,6 @@ public class LoanService {
     private final DisbursementMethodService disbursementMethodService;
     private final InterestAccrualOptionsService interestAccrualOptionsService;
     private final SystemEventsAuditService systemEventsAuditService;
-    private final SystemEventsAuditRepository systemEventsAuditRepository;
 
     @Autowired
     public LoanService(LoanRepository loanRepository, ProductRepository productRepository, LoanActivityRepository loanActivityRepository, ModelMapper modelMapper, DisbursementMethodService disbursementMethodService, DisbursementMethodRepository disbursementMethodRepository, InterestAccrualOptionsService interestAccrualOptionsService, SystemEventsAuditService systemEventsAuditService, SystemEventsAuditRepository systemEventsAuditRepository) {
@@ -64,7 +64,6 @@ public class LoanService {
         this.disbursementMethodService = disbursementMethodService;
         this.interestAccrualOptionsService = interestAccrualOptionsService;
         this.systemEventsAuditService = systemEventsAuditService;
-        this.systemEventsAuditRepository = systemEventsAuditRepository;
     }
 
     public ResponseBodyWrapperDto<LoanDto> createLoan(LoanDto newLoan) {
@@ -93,6 +92,9 @@ public class LoanService {
                         throw new BadRequestException("Disbursement option selected requires disbursement date which is not provided!");
                     }
 
+                    if (!productOptional.get().getCurrency().equalsIgnoreCase(newLoan.getCurrency()))
+                        throw new BadRequestException("The currency of the selected product does not match the provided currency.");
+                    loanModel.setRequestStatus(RequestStatusEnum.ACTIVE);
                     LoanModel res = loanRepository.save(loanModel);
 
                     //log loan activities
@@ -101,13 +103,13 @@ public class LoanService {
 
                     return new ResponseBodyWrapperDto<>(createResponseStatusDto(), convertModelToDto(res));
                 } else {
-                    throw new BadRequestException("Loan interest rate is less than the product minimum or greater than the product maximum");
+                    throw new BadRequestException("Loan interest rate is outside the range of the product minimum and the product maximum");
                 }
             } else {
-                throw new BadRequestException("Loan tenor is less than the product minimum or greater than the product maximum");
+                throw new BadRequestException("Loan tenor is outside the range of the product minimum and the product maximum");
             }
         } else {
-            throw new BadRequestException("Loan amount is less than the product minimum or greater than the product maximum");
+            throw new BadRequestException("Loan amount is outside the range of the product minimum and the product maximum");
         }
     }
 
@@ -215,9 +217,20 @@ public class LoanService {
         //log loan activities
         logLoanActivities(existingLoan, LoanActivityState.DELETION,"deleteLoan");
         recordSystemsAuditEvent(convertModelToDto(existingLoan), "deleteLoan", loanId,LoanActivityState.DELETION);
-        loanRepository.deleteById(existingLoan.getLoanId());
+        existingLoan.setRequestStatus(RequestStatusEnum.INACTIVE);
+        loanRepository.save(existingLoan);
 
         return new ResponseBodyWrapperDto<>(createResponseStatusDto(),null);
+    }
+
+    public ResponseBodyWrapperDto<LoanDto> retrieveLoanByLoanId(UUID loanId){
+        LoanModel existingLoan = loanRepository.findById(loanId).orElseThrow(
+                () -> new NotFoundException("Loan with loan id: "+loanId+" not found"));
+
+        logLoanActivities(existingLoan, LoanActivityState.RETRIEVE,"retrieveLoanByLoanId");
+        recordSystemsAuditEvent(convertModelToDto(existingLoan), "retrieveLoanByLoanId", loanId,LoanActivityState.RETRIEVE);
+
+        return new ResponseBodyWrapperDto<>(createResponseStatusDto(),convertModelToDto(existingLoan));
     }
 
     public ResponseBodyWrapperDto<List<LoanDto>> filterLoans(UUID loanId, UUID product) {
@@ -290,7 +303,7 @@ public class LoanService {
         loanActivityModel.setAction(state); //The state depends on the loan approval level
         loanActivityModel.setCreatedById(loan.getCreatedById());
         loanActivityModel.setCommentText(method);
-        loanActivityModel.setTenantId("tenant-id");
+        loanActivityModel.setTenantId(loan.getTenantId());
 
         loanActivityRepository.save(loanActivityModel);
 
@@ -300,8 +313,8 @@ public class LoanService {
 
         return Timestamp.valueOf(localDateTime);
     }
-    private boolean isBetween(BigDecimal value, BigDecimal min, BigDecimal max) {
-        return value.compareTo(min) >= 0 && value.compareTo(max) <= 0;
+    private boolean isBetween(BigDecimal value, BigDecimal minValue, BigDecimal maxValue) {
+        return value.compareTo(minValue) >= 0 && value.compareTo(maxValue) <= 0;
     }
     private boolean isLoanTenorWithinProductMinAndMax(LoanDto loan, ProductModel product) {
         return isBetween(BigDecimal.valueOf(loan.getTenorValue()), BigDecimal.valueOf(product.getMinLoanTenure()), BigDecimal.valueOf(product.getMaxLoanTenure()));

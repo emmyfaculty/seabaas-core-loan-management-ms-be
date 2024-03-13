@@ -2,6 +2,7 @@ package com.bazaratech.seabaas.exceptions;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 
@@ -10,6 +11,12 @@ import java.io.StringWriter;
 
 @RestControllerAdvice
 public class GlobalExceptionHandler {
+
+    @ExceptionHandler(MethodArgumentNotValidException.class)
+    public ResponseEntity<String> handleValidationExceptions(MethodArgumentNotValidException ex) {
+        return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(ex.getBindingResult().getAllErrors().get(0).getDefaultMessage());
+    }
+
     @ExceptionHandler(value = InternalErrorException.class)
     public ResponseEntity<Object> exception(InternalErrorException exception) {
         HttpStatus status = HttpStatus.INTERNAL_SERVER_ERROR; // 500

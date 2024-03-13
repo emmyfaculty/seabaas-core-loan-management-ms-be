@@ -17,7 +17,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
 
-@Tag(name = "Loan-Management", description = "Loan Management APIs")
+@Tag(name = "Installment-Frequency", description = "Installment Frequency APIs")
 @RestController
 @RequestMapping("/api/v1/loans/installment-frequency")
 public class InstallmentFrequencyController {

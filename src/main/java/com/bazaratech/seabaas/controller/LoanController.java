@@ -1,24 +1,20 @@
 package com.bazaratech.seabaas.controller;
 
 import com.bazaratech.seabaas.dto.LoanDto;
-import com.bazaratech.seabaas.dto.LoanRepaymentScheduleDto;
-import com.bazaratech.seabaas.dto.ProductDto;
 import com.bazaratech.seabaas.dto.response.ResponseBodyWrapperDto;
 import com.bazaratech.seabaas.dto.response.ResponseStatusDto;
+import com.bazaratech.seabaas.exceptions.BadRequestException;
 import com.bazaratech.seabaas.exceptions.InternalErrorException;
 import com.bazaratech.seabaas.exceptions.NotFoundException;
-import com.bazaratech.seabaas.model.LoanModel;
-import com.bazaratech.seabaas.model.LoanRepaymentScheduleModel;
 import com.bazaratech.seabaas.services.LoanRepaymentScheduleService;
 import com.bazaratech.seabaas.services.LoanService;
-
-import feign.Param;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.validation.Valid;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.propertyeditors.UUIDEditor;
 import org.springframework.data.domain.Page;
@@ -26,15 +22,29 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
+import org.springframework.validation.BindingResult;
+import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.WebDataBinder;
-import org.springframework.web.bind.annotation.*;
+import org.springframework.web.bind.annotation.CrossOrigin;
+import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.InitBinder;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.ResponseBody;
+import org.springframework.web.bind.annotation.RestController;
 
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
-@Tag(name = "Loan-Management", description = "Loan Management APIs")
+//@Validated
+@Tag(name = "Book-Loan", description = "Loan Booking APIs")
 @CrossOrigin
 @RestController
 @RequestMapping("/api/v1/loans")
@@ -52,18 +62,27 @@ public class LoanController {
         this.loanRepaymentScheduleService = loanRepaymentScheduleService;
     }
 
-    @Operation(summary = "Create a new Loan", tags = { "Loan-Management", "post" })
+    @Operation(summary = "Create a new Loan", tags = { "Book-Loan", "post" })
     @ApiResponses({
             @ApiResponse(responseCode = "200", content = {
                     @Content(schema = @Schema(implementation = LoanDto.class), mediaType = "application/json") }),
-            @ApiResponse(responseCode = "500", content = { @Content(schema = @Schema()) }) })
+            @ApiResponse(responseCode = "500", content = { @Content(schema = @Schema()) }),
+            @ApiResponse(responseCode = "400", content = { @Content(schema = @Schema()) })
+        })
     @PostMapping(consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
     @ResponseBody
-    public ResponseEntity<ResponseBodyWrapperDto<LoanDto>> create(@RequestBody LoanDto loan){
+    public ResponseEntity<ResponseBodyWrapperDto<LoanDto>> create(@Valid @RequestBody LoanDto loan, BindingResult result){
+        if (result.hasErrors()) {
+            // Handle validation errors
+            ResponseStatusDto statusDto = new ResponseStatusDto();
+            statusDto.setStatusDesc(String.valueOf(result.getAllErrors().get(0).getDefaultMessage()));
+            statusDto.setStatusCode("1");
+            return ResponseEntity.badRequest().body(new ResponseBodyWrapperDto<>(statusDto,null));
+        }
         return ResponseEntity.ok(loanService.createLoan(loan));
     }
 
-    @Operation(summary = "Save a Loan Draft", tags = { "Loan-Management", "post" })
+    @Operation(summary = "Save a Loan Draft", tags = { "Book-Loan", "post" })
     @ApiResponses({
             @ApiResponse(responseCode = "200", content = {
                     @Content(schema = @Schema(implementation = LoanDto.class), mediaType = "application/json") }),
@@ -71,11 +90,18 @@ public class LoanController {
 
     @PostMapping(value = "/save-draft" ,consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
     @ResponseBody
-    public ResponseEntity<ResponseBodyWrapperDto<LoanDto>> createLoanDraft(@RequestBody LoanDto loan){
+    public ResponseEntity<ResponseBodyWrapperDto<LoanDto>> createLoanDraft(@Valid @RequestBody LoanDto loan, BindingResult result){
+        if (result.hasErrors()) {
+            // Handle validation errors
+            ResponseStatusDto statusDto = new ResponseStatusDto();
+            statusDto.setStatusDesc(String.valueOf(result.getAllErrors().get(0).getDefaultMessage()));
+            statusDto.setStatusCode("1");
+            return ResponseEntity.badRequest().body(new ResponseBodyWrapperDto<>(statusDto,null));
+        }
         return ResponseEntity.ok(loanService.createLoanDraft(loan));
     }
 
-    @Operation(summary = "Request for loan approval", tags = { "Loan-Management", "post" })
+    @Operation(summary = "Request for loan approval", tags = { "Book-Loan", "post" })
     @ApiResponses({
             @ApiResponse(responseCode = "200", content = {
                     @Content(schema = @Schema(implementation = LoanDto.class), mediaType = "application/json") }),
@@ -85,7 +111,7 @@ public class LoanController {
         return ResponseEntity.ok(loanService.approveLoan(loanId, loanUpdate));
     }
 
-    @Operation(summary = "Request for loan approval", tags = { "Loan-Management", "post" })
+    @Operation(summary = "Request for loan approval", tags = { "Book-Loan", "post" })
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "Successful operation", content = {
                     @Content(mediaType = "application/json", schema = @Schema(implementation = ResponseBodyWrapperDto.class)) })
@@ -95,16 +121,23 @@ public class LoanController {
         return ResponseEntity.ok(loanService.requestLoanApproval(loanId, loanDetails));
     }
 
-    @Operation(summary = "Update loan", tags = { "Loan-Management", "put" })
+    @Operation(summary = "Update loan", tags = { "Book-Loan", "put" })
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "Successful operation", content = {
                     @Content(mediaType = "application/json", schema = @Schema(implementation = ResponseBodyWrapperDto.class)) })
     })
     @PutMapping(value = "/{loanId}",consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
-    public ResponseEntity<ResponseBodyWrapperDto<LoanDto>> update(@PathVariable UUID loanId, @RequestBody LoanDto loanUpdate){
+    public ResponseEntity<ResponseBodyWrapperDto<LoanDto>> update(@Valid @PathVariable UUID loanId, @RequestBody LoanDto loanUpdate, BindingResult result){
+        if (result.hasErrors()) {
+            // Handle validation errors
+            ResponseStatusDto statusDto = new ResponseStatusDto();
+            statusDto.setStatusDesc(String.valueOf(result.getAllErrors().get(0).getDefaultMessage()));
+            statusDto.setStatusCode("1");
+            return ResponseEntity.badRequest().body(new ResponseBodyWrapperDto<>(statusDto,null));
+        }
         return ResponseEntity.ok(loanService.updateLoan(loanId, loanUpdate));
     }
-    @Operation(summary = "Delete loan by ID", description = "Deletes a loan with the specified ID", tags = { "Loan-Management", "delete" })
+    @Operation(summary = "Delete loan by ID", description = "Deletes a loan with the specified ID", tags = { "Book-Loan", "delete" })
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "Loan deleted successfully", content = {
                     @Content(mediaType = "application/json", schema = @Schema(implementation = ResponseBodyWrapperDto.class)) }),
@@ -123,7 +156,7 @@ public class LoanController {
             return new ResponseEntity<>(new ResponseBodyWrapperDto<>(createStatusResponse(), new InternalErrorException("An error occurred while deleting the loan")), HttpStatus.INTERNAL_SERVER_ERROR);
         }
     }
-    @Operation(summary = "Filter loans", description = "Filter loans based on loan details", tags = { "Loan-Management", "get" })
+    @Operation(summary = "Filter loans", description = "Filter loans based on loan details", tags = { "Book-Loan", "get" })
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "Successful operation", content = {
                     @Content(mediaType = "application/json", schema = @Schema(implementation = ResponseBodyWrapperDto.class)) })
@@ -133,7 +166,7 @@ public class LoanController {
         return loanService.filterLoans(loanDetails.getLoanId(), loanDetails.getProductId());
     }
 
-    @Operation(summary = "Get loan drafts by creator", description = "Get loan drafts created by a specific user", tags = { "Loan-Management", "get" })
+    @Operation(summary = "Get loan drafts by creator", description = "Get loan drafts created by a specific user", tags = { "Book-Loan", "get" })
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "Successful operation", content = {
                     @Content(mediaType = "application/json", schema = @Schema(implementation = ResponseBodyWrapperDto.class)) })
@@ -142,7 +175,18 @@ public class LoanController {
     public ResponseBodyWrapperDto<List<LoanDto>> getLoanDraftsByCreator(@RequestBody LoanDto loanDetail) {
         return loanService.findLoanDraftByUserId(loanDetail);
     }
-    @Operation(summary = "Get all loans", description = "Retrieve a paginated list of all loans", tags = { "Loan-Management", "get" })
+
+    @Operation(summary = "Retrieve loan by loan ID", description = "Retrieve loan details by loan ID", tags = { "loans", "get" })
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "Successful operation", content = {
+                    @Content(mediaType = "application/json", schema = @Schema(implementation = ResponseBodyWrapperDto.class)) })
+    })
+    @GetMapping(value = "/retrieve-loan/{loanId}", produces = MediaType.APPLICATION_JSON_VALUE)
+    public ResponseBodyWrapperDto<LoanDto> getLoanByLoanId(@PathVariable("loanId") UUID loanId) {
+        return loanService.retrieveLoanByLoanId(loanId);
+    }
+
+    @Operation(summary = "Get all loans", description = "Retrieve a paginated list of all loans", tags = { "Book-Loan", "get" })
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "Successful operation", content = {
                     @Content(mediaType = "application/json", schema = @Schema(implementation = ResponseBodyWrapperDto.class)) })
@@ -155,7 +199,7 @@ public class LoanController {
         Pageable pageable = Pageable.ofSize(size).withPage(page);
         return ResponseEntity.ok(loanService.getAllLoans(pageable)).getBody();
     }
-    @Operation(summary = "Get all pending loans", description = "Retrieve a paginated list of all pending loans", tags = { "Loan-Management", "get" })
+    @Operation(summary = "Get all pending loans", description = "Retrieve a paginated list of all pending loans", tags = { "Book-Loan", "get" })
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "Successful operation", content = {
                     @Content(mediaType = "application/json", schema = @Schema(implementation = ResponseBodyWrapperDto.class)) })
@@ -169,7 +213,7 @@ public class LoanController {
         return ResponseEntity.ok(loanService.listAllPendingLoans(pageable)).getBody();
     }
 
-    @Operation(summary = "Generate repayment schedule", description = "Generate repayment schedule for the loan with the specified ID", tags = { "Loan-Management", "get" })
+    @Operation(summary = "Generate repayment schedule", description = "Generate repayment schedule for the loan with the specified ID", tags = { "Book-Loan", "get" })
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "Successful operation", content = {
                     @Content(mediaType = "application/json", schema = @Schema(implementation = Map.class)) })

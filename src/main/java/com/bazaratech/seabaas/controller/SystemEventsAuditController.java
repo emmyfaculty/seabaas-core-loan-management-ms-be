@@ -26,7 +26,7 @@ import org.springframework.web.bind.annotation.RestController;
 import java.util.List;
 import java.util.UUID;
 
-@Tag(name = "Loan-Management", description = "Loan Management APIs")
+@Tag(name = "Audit Events", description = "Loan Audit Events APIs")
 @RestController
 @RequestMapping("/api/v1/events")
 public class SystemEventsAuditController {
