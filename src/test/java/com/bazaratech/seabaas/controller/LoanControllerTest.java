@@ -1,6 +1,7 @@
 package com.bazaratech.seabaas.controller;
 
 import com.bazaratech.seabaas.dto.LoanDto;
+import com.bazaratech.seabaas.dto.request.RequestBodyWrapperDto;
 import com.bazaratech.seabaas.dto.response.ResponseBodyWrapperDto;
 import com.bazaratech.seabaas.dto.response.ResponseStatusDto;
 import com.bazaratech.seabaas.services.LoanRepaymentScheduleService;
@@ -51,61 +52,77 @@ public class LoanControllerTest {
     @Test
     void testCreateLoan() {
         final String request = "{\n" +
-                "  \"customerName\": \"John Doe\",\n" +
-                "  \"customerId\": \"CUST123\",\n" +
-                "  \"acctNo\": \"ACC123456\",\n" +
-                "  \"bvn\": \"123456789\",\n" +
-                "  \"loanPurpose\": \"Home Improvement\",\n" +
-                "  \"principal\": 50000.00,\n" +
-                "  \"interestRate\": 6,\n" +
-                "  \"tenorValue\": 12,\n" +
-                "  \"tenorPeriod\": \"MONTHS\",\n" +
-                "  \"isMoratoriumReq\": true,\n" +
-                "  \"currency\":\"NGN\",\n" +
-                "  \"moratoriumValue\": 3,\n" +
-                "  \"moratoriumPeriod\": \"Months\",\n" +
-                "  \"moratoriumDuration\": \"Fixed\",\n" +
-                "  \"isGraceReq\": true,\n" +
-                "  \"graceValue\": 1,\n" +
-                "  \"gracePeriod\": \"Months\",\n" +
-                "  \"disburseMethd\": \"7a687ce7-e1b3-44ac-b15c-352b75549a8c\",\n" +
-                "  \"disburseAcct\": \"ACC789012\",\n" +
-                "  \"disburseDate\": \"2024-03-06\",\n" +
-                "  \"otherAcctNo\": \"ACC789456\",\n" +
-                "  \"isDisburseNotReq\": false,\n" +
-                "  \"notificationChannel\": \"Email\",\n" +
-                "  \"repaymentChannel\": \"Bank Transfer\",\n" +
-                "  \"repaymentSource\": \"Salary\",\n" +
-                "  \"repaymentAcct\": \"ACC345678\",\n" +
-                "  \"interestAccrualOption\":\"90774e6c-1a13-4145-8ab8-1ba221e2b99c\",\n" +
-                "  \"status\": \"Active\",\n" +
-                "  \"tenantId\": \"TENANT123\",\n" +
-                "  \"createdBy\": \"admin\",\n" +
-                "  \"createdById\": \"3fa85f64-5717-4562-b3fc-2c963f66afa7\",\n" +
-                "  \"dateCreated\": \"2024-02-27T10:00:00Z\",\n" +
-                "  \"lastModifiedById\": \"3fa85f64-5717-4562-b3fc-2c963f66afa8\",\n" +
-                "  \"lastModifiedBy\": \"admin\",\n" +
-                "  \"lastModifiedDate\": \"2024-02-27T11:00:00Z\",\n" +
-                "  \"approvedBy\": \"\",\n" +
-                "  \"approvedById\": \"\",\n" +
-                "  \"approvedDate\": \"\",\n" +
-                "  \"deletedDate\": null,\n" +
-                "  \"deletedById\": null,\n" +
-                "  \"deleteBy\": null,\n" +
-                "  \"equityContribution\": 10000,\n" +
-                "  \"repaymentFrequency\": \"Custom\",\n" +
-                "  \"repaymentFrequencyPeriod\": \"Month\",\n" +
-                "  \"repaymentFrequencyStartDate\": \"2024-03-01\",\n" +
-                "  \"repaymentFrequencyValue\": \"15\",\n" +
-                "  \"repaymentPattern\": \"Fixed\",\n" +
-                "  \"disbursementAccountLedgerId\": \"ledger123\",\n" +
-                "  \"disbursementAccountSource\":\"69081035-4ddb-44d6-a0fe-f4c22ce59998\",\n" +
-                "  \"customerCategory\": \"Regular\",\n" +
-                "  \"oldData\": null,\n" +
-                "  \"isNotificationEnabled\": true,\n" +
-                "  \"supportingDocument\": \"document.pdf\",\n" +
-                "  \"productId\": \"98765432-1098-7654-3210-987654321000\",\n" +
-                "  \"productType\": \"69081035-4ddb-44d6-a0fe-f4c22ce59777\"\n" +
+                "  \"access\": \"string\",\n" +
+                "  \"permission\": {\n" +
+                "    \"roles\": [\n" +
+                "      \"string\"\n" +
+                "    ],\n" +
+                "    \"permissions\": [\n" +
+                "      \"string\"\n" +
+                "    ],\n" +
+                "    \"modules\": [\n" +
+                "      \"string\"\n" +
+                "    ],\n" +
+                "    \"tenant_admin\": true,\n" +
+                "    \"user\": {\n" +
+                "      \"id\": \"3fa85f64-5717-4562-b3fc-2c963f66afa6\",\n" +
+                "      \"firstname\": \"string\",\n" +
+                "      \"lastname\": \"string\",\n" +
+                "      \"email\": \"string\",\n" +
+                "      \"username\": \"string\",\n" +
+                "      \"phone\": \"string\",\n" +
+                "      \"image\": \"string\",\n" +
+                "      \"verified\": true,\n" +
+                "      \"is_active\": true\n" +
+                "    }\n" +
+                "  },\n" +
+                "  \"loan\": {\n" +
+                "    \"loanId\": \"3fa85f64-5717-4562-b3fc-2c963f66afa6\",\n" +
+                "    \"customerName\": \"string\",\n" +
+                "    \"customerId\": \"string\",\n" +
+                "    \"acctNo\": \"string\",\n" +
+                "    \"bvn\": \"string\",\n" +
+                "    \"loanPurpose\": \"string\",\n" +
+                "    \"principal\": 9700,\n" +
+                "    \"interestRate\": 5,\n" +
+                "    \"tenorValue\": 4,\n" +
+                "    \"tenorPeriod\": \"HOURS\",\n" +
+                "    \"isMoratoriumReq\": true,\n" +
+                "    \"moratoriumValue\": 0,\n" +
+                "    \"moratoriumPeriod\": \"string\",\n" +
+                "    \"moratoriumDuration\": \"string\",\n" +
+                "    \"isGraceReq\": true,\n" +
+                "    \"graceValue\": 0,\n" +
+                "    \"gracePeriod\": \"string\",\n" +
+                "    \"disburseMethod\": \"ON_APPROVAL\",\n" +
+                "    \"disburseAcct\": \"string\",\n" +
+                "    \"disburseDate\": \"2024-03-14T17:12:26.213Z\",\n" +
+                "    \"otherAcctNo\": \"string\",\n" +
+                "    \"isDisburseNotReq\": true,\n" +
+                "    \"notificationChannel\": \"string\",\n" +
+                "    \"repaymentChannel\": \"string\",\n" +
+                "    \"repaymentSource\": \"string\",\n" +
+                "    \"repaymentAcct\": \"string\",\n" +
+                "    \"status\": \"string\",\n" +
+                "    \"tenantId\": \"string\",\n" +
+                "    \"equityContribution\": 0,\n" +
+                "    \"repaymentFrequency\": \"DAILY\",\n" +
+                "    \"repaymentFrequencyPeriod\": \"string\",\n" +
+                "    \"repaymentFrequencyStartDate\": \"string\",\n" +
+                "    \"repaymentFrequencyValue\": \"string\",\n" +
+                "    \"repaymentPattern\": \"REDUCING_BALANCE\",\n" +
+                "    \"disbursementAccountLedgerId\": \"string\",\n" +
+                "    \"customerCategory\": \"string\",\n" +
+                "    \"oldData\": \"string\",\n" +
+                "    \"supportingDocument\": \"string\",\n" +
+                "    \"currency\": \"NGN\",\n" +
+                "    \"channel\": \"string\",\n" +
+                "    \"disbursementAccountSource\": \"CUSTOMER_REPAYMENT_ACCOUNT\",\n" +
+                "    \"interestAccrualOption\": \"ON_REQUEST_APPROVAL\",\n" +
+                "    \"productId\": \"98765432-1098-7654-3210-987654321000\",\n" +
+                "    \"productType\": \"3fa85f64-5717-4562-b3fc-2c963f66afa6\",\n" +
+                "    \"notificationEnabled\": true\n" +
+                "  }\n" +
                 "}";
 
         LoanDto loanRequest;
@@ -119,7 +136,7 @@ public class LoanControllerTest {
             }
             // Mocking the behavior of the loanService
             ResponseBodyWrapperDto<LoanDto> responseBodyWrapperDto = new ResponseBodyWrapperDto<>(createResponseStatus(), loanRequest);
-            when(loanService.createLoan(any(LoanDto.class))).thenReturn(responseBodyWrapperDto);
+            when(loanService.createLoan(any(RequestBodyWrapperDto.class))).thenReturn(responseBodyWrapperDto);
 
 
             // When/Then
@@ -137,61 +154,77 @@ public class LoanControllerTest {
     @Test
     void testSaveLoanDraft() {
         final String request = "{\n" +
-                "  \"customerName\": \"John Doe\",\n" +
-                "  \"customerId\": \"CUST123\",\n" +
-                "  \"acctNo\": \"ACC123456\",\n" +
-                "  \"bvn\": \"123456789\",\n" +
-                "  \"loanPurpose\": \"Home Improvement\",\n" +
-                "  \"principal\": 50000.00,\n" +
-                "  \"interestRate\": 6,\n" +
-                "  \"tenorValue\": 12,\n" +
-                "  \"tenorPeriod\": \"MONTHS\",\n" +
-                "  \"isMoratoriumReq\": true,\n" +
-                "  \"currency\":\"NGN\",\n" +
-                "  \"moratoriumValue\": 3,\n" +
-                "  \"moratoriumPeriod\": \"Months\",\n" +
-                "  \"moratoriumDuration\": \"Fixed\",\n" +
-                "  \"isGraceReq\": true,\n" +
-                "  \"graceValue\": 1,\n" +
-                "  \"gracePeriod\": \"Months\",\n" +
-                "  \"disburseMethd\": \"7a687ce7-e1b3-44ac-b15c-352b75549a8c\",\n" +
-                "  \"disburseAcct\": \"ACC789012\",\n" +
-                "  \"disburseDate\": \"2024-03-06\",\n" +
-                "  \"otherAcctNo\": \"ACC789456\",\n" +
-                "  \"isDisburseNotReq\": false,\n" +
-                "  \"notificationChannel\": \"Email\",\n" +
-                "  \"repaymentChannel\": \"Bank Transfer\",\n" +
-                "  \"repaymentSource\": \"Salary\",\n" +
-                "  \"repaymentAcct\": \"ACC345678\",\n" +
-                "  \"interestAccrualOption\":\"90774e6c-1a13-4145-8ab8-1ba221e2b99c\",\n" +
-                "  \"status\": \"Active\",\n" +
-                "  \"tenantId\": \"TENANT123\",\n" +
-                "  \"createdBy\": \"admin\",\n" +
-                "  \"createdById\": \"3fa85f64-5717-4562-b3fc-2c963f66afa7\",\n" +
-                "  \"dateCreated\": \"2024-02-27T10:00:00Z\",\n" +
-                "  \"lastModifiedById\": \"3fa85f64-5717-4562-b3fc-2c963f66afa8\",\n" +
-                "  \"lastModifiedBy\": \"admin\",\n" +
-                "  \"lastModifiedDate\": \"2024-02-27T11:00:00Z\",\n" +
-                "  \"approvedBy\": \"\",\n" +
-                "  \"approvedById\": \"\",\n" +
-                "  \"approvedDate\": \"\",\n" +
-                "  \"deletedDate\": null,\n" +
-                "  \"deletedById\": null,\n" +
-                "  \"deleteBy\": null,\n" +
-                "  \"equityContribution\": 10000,\n" +
-                "  \"repaymentFrequency\": \"Custom\",\n" +
-                "  \"repaymentFrequencyPeriod\": \"Month\",\n" +
-                "  \"repaymentFrequencyStartDate\": \"2024-03-01\",\n" +
-                "  \"repaymentFrequencyValue\": \"15\",\n" +
-                "  \"repaymentPattern\": \"Fixed\",\n" +
-                "  \"disbursementAccountLedgerId\": \"ledger123\",\n" +
-                "  \"disbursementAccountSource\":\"69081035-4ddb-44d6-a0fe-f4c22ce59998\",\n" +
-                "  \"customerCategory\": \"Regular\",\n" +
-                "  \"oldData\": null,\n" +
-                "  \"isNotificationEnabled\": true,\n" +
-                "  \"supportingDocument\": \"document.pdf\",\n" +
-                "  \"productId\": \"98765432-1098-7654-3210-987654321000\",\n" +
-                "  \"productType\": \"69081035-4ddb-44d6-a0fe-f4c22ce59777\"\n" +
+                "  \"access\": \"string\",\n" +
+                "  \"permission\": {\n" +
+                "    \"roles\": [\n" +
+                "      \"string\"\n" +
+                "    ],\n" +
+                "    \"permissions\": [\n" +
+                "      \"string\"\n" +
+                "    ],\n" +
+                "    \"modules\": [\n" +
+                "      \"string\"\n" +
+                "    ],\n" +
+                "    \"tenant_admin\": true,\n" +
+                "    \"user\": {\n" +
+                "      \"id\": \"3fa85f64-5717-4562-b3fc-2c963f66afa6\",\n" +
+                "      \"firstname\": \"string\",\n" +
+                "      \"lastname\": \"string\",\n" +
+                "      \"email\": \"string\",\n" +
+                "      \"username\": \"string\",\n" +
+                "      \"phone\": \"string\",\n" +
+                "      \"image\": \"string\",\n" +
+                "      \"verified\": true,\n" +
+                "      \"is_active\": true\n" +
+                "    }\n" +
+                "  },\n" +
+                "  \"loan\": {\n" +
+                "    \"loanId\": \"3fa85f64-5717-4562-b3fc-2c963f66afa6\",\n" +
+                "    \"customerName\": \"string\",\n" +
+                "    \"customerId\": \"string\",\n" +
+                "    \"acctNo\": \"string\",\n" +
+                "    \"bvn\": \"string\",\n" +
+                "    \"loanPurpose\": \"string\",\n" +
+                "    \"principal\": 9700,\n" +
+                "    \"interestRate\": 5,\n" +
+                "    \"tenorValue\": 4,\n" +
+                "    \"tenorPeriod\": \"HOURS\",\n" +
+                "    \"isMoratoriumReq\": true,\n" +
+                "    \"moratoriumValue\": 0,\n" +
+                "    \"moratoriumPeriod\": \"string\",\n" +
+                "    \"moratoriumDuration\": \"string\",\n" +
+                "    \"isGraceReq\": true,\n" +
+                "    \"graceValue\": 0,\n" +
+                "    \"gracePeriod\": \"string\",\n" +
+                "    \"disburseMethod\": \"ON_APPROVAL\",\n" +
+                "    \"disburseAcct\": \"string\",\n" +
+                "    \"disburseDate\": \"2024-03-14T17:12:26.213Z\",\n" +
+                "    \"otherAcctNo\": \"string\",\n" +
+                "    \"isDisburseNotReq\": true,\n" +
+                "    \"notificationChannel\": \"string\",\n" +
+                "    \"repaymentChannel\": \"string\",\n" +
+                "    \"repaymentSource\": \"string\",\n" +
+                "    \"repaymentAcct\": \"string\",\n" +
+                "    \"status\": \"string\",\n" +
+                "    \"tenantId\": \"string\",\n" +
+                "    \"equityContribution\": 0,\n" +
+                "    \"repaymentFrequency\": \"DAILY\",\n" +
+                "    \"repaymentFrequencyPeriod\": \"string\",\n" +
+                "    \"repaymentFrequencyStartDate\": \"string\",\n" +
+                "    \"repaymentFrequencyValue\": \"string\",\n" +
+                "    \"repaymentPattern\": \"REDUCING_BALANCE\",\n" +
+                "    \"disbursementAccountLedgerId\": \"string\",\n" +
+                "    \"customerCategory\": \"string\",\n" +
+                "    \"oldData\": \"string\",\n" +
+                "    \"supportingDocument\": \"string\",\n" +
+                "    \"currency\": \"NGN\",\n" +
+                "    \"channel\": \"string\",\n" +
+                "    \"disbursementAccountSource\": \"CUSTOMER_REPAYMENT_ACCOUNT\",\n" +
+                "    \"interestAccrualOption\": \"ON_REQUEST_APPROVAL\",\n" +
+                "    \"productId\": \"98765432-1098-7654-3210-987654321000\",\n" +
+                "    \"productType\": \"3fa85f64-5717-4562-b3fc-2c963f66afa6\",\n" +
+                "    \"notificationEnabled\": true\n" +
+                "  }\n" +
                 "}";
 
         LoanDto loanRequest;
@@ -205,7 +238,7 @@ public class LoanControllerTest {
             }
             // Mocking the behavior of the loanService
             ResponseBodyWrapperDto<LoanDto> responseBodyWrapperDto = new ResponseBodyWrapperDto<>(createResponseStatus(), loanRequest);
-            when(loanService.createLoan(any(LoanDto.class))).thenReturn(responseBodyWrapperDto);
+            when(loanService.createLoan(any(RequestBodyWrapperDto.class))).thenReturn(responseBodyWrapperDto);
 
 
             // When/Then
@@ -223,61 +256,77 @@ public class LoanControllerTest {
     @Test
     void testUpdateLoan() {
         final String request = "{\n" +
-                "  \"customerName\": \"John Doe\",\n" +
-                "  \"customerId\": \"CUST123\",\n" +
-                "  \"acctNo\": \"ACC123456\",\n" +
-                "  \"bvn\": \"123456789\",\n" +
-                "  \"loanPurpose\": \"Home Improvement\",\n" +
-                "  \"principal\": 50000.00,\n" +
-                "  \"interestRate\": 6,\n" +
-                "  \"tenorValue\": 12,\n" +
-                "  \"tenorPeriod\": \"MONTHS\",\n" +
-                "  \"isMoratoriumReq\": true,\n" +
-                "  \"currency\":\"NGN\",\n" +
-                "  \"moratoriumValue\": 3,\n" +
-                "  \"moratoriumPeriod\": \"Months\",\n" +
-                "  \"moratoriumDuration\": \"Fixed\",\n" +
-                "  \"isGraceReq\": true,\n" +
-                "  \"graceValue\": 1,\n" +
-                "  \"gracePeriod\": \"Months\",\n" +
-                "  \"disburseMethd\": \"7a687ce7-e1b3-44ac-b15c-352b75549a8c\",\n" +
-                "  \"disburseAcct\": \"ACC789012\",\n" +
-                "  \"disburseDate\": \"2024-03-06\",\n" +
-                "  \"otherAcctNo\": \"ACC789456\",\n" +
-                "  \"isDisburseNotReq\": false,\n" +
-                "  \"notificationChannel\": \"Email\",\n" +
-                "  \"repaymentChannel\": \"Bank Transfer\",\n" +
-                "  \"repaymentSource\": \"Salary\",\n" +
-                "  \"repaymentAcct\": \"ACC345678\",\n" +
-                "  \"interestAccrualOption\":\"90774e6c-1a13-4145-8ab8-1ba221e2b99c\",\n" +
-                "  \"status\": \"Active\",\n" +
-                "  \"tenantId\": \"TENANT123\",\n" +
-                "  \"createdBy\": \"admin\",\n" +
-                "  \"createdById\": \"3fa85f64-5717-4562-b3fc-2c963f66afa7\",\n" +
-                "  \"dateCreated\": \"2024-02-27T10:00:00Z\",\n" +
-                "  \"lastModifiedById\": \"3fa85f64-5717-4562-b3fc-2c963f66afa8\",\n" +
-                "  \"lastModifiedBy\": \"admin\",\n" +
-                "  \"lastModifiedDate\": \"2024-02-27T11:00:00Z\",\n" +
-                "  \"approvedBy\": \"\",\n" +
-                "  \"approvedById\": \"\",\n" +
-                "  \"approvedDate\": \"\",\n" +
-                "  \"deletedDate\": null,\n" +
-                "  \"deletedById\": null,\n" +
-                "  \"deleteBy\": null,\n" +
-                "  \"equityContribution\": 10000,\n" +
-                "  \"repaymentFrequency\": \"Custom\",\n" +
-                "  \"repaymentFrequencyPeriod\": \"Month\",\n" +
-                "  \"repaymentFrequencyStartDate\": \"2024-03-01\",\n" +
-                "  \"repaymentFrequencyValue\": \"15\",\n" +
-                "  \"repaymentPattern\": \"Fixed\",\n" +
-                "  \"disbursementAccountLedgerId\": \"ledger123\",\n" +
-                "  \"disbursementAccountSource\":\"69081035-4ddb-44d6-a0fe-f4c22ce59998\",\n" +
-                "  \"customerCategory\": \"Regular\",\n" +
-                "  \"oldData\": null,\n" +
-                "  \"isNotificationEnabled\": true,\n" +
-                "  \"supportingDocument\": \"document.pdf\",\n" +
-                "  \"productId\": \"98765432-1098-7654-3210-987654321000\",\n" +
-                "  \"productType\": \"69081035-4ddb-44d6-a0fe-f4c22ce59777\"\n" +
+                "  \"access\": \"string\",\n" +
+                "  \"permission\": {\n" +
+                "    \"roles\": [\n" +
+                "      \"string\"\n" +
+                "    ],\n" +
+                "    \"permissions\": [\n" +
+                "      \"string\"\n" +
+                "    ],\n" +
+                "    \"modules\": [\n" +
+                "      \"string\"\n" +
+                "    ],\n" +
+                "    \"tenant_admin\": true,\n" +
+                "    \"user\": {\n" +
+                "      \"id\": \"3fa85f64-5717-4562-b3fc-2c963f66afa6\",\n" +
+                "      \"firstname\": \"string\",\n" +
+                "      \"lastname\": \"string\",\n" +
+                "      \"email\": \"string\",\n" +
+                "      \"username\": \"string\",\n" +
+                "      \"phone\": \"string\",\n" +
+                "      \"image\": \"string\",\n" +
+                "      \"verified\": true,\n" +
+                "      \"is_active\": true\n" +
+                "    }\n" +
+                "  },\n" +
+                "  \"loan\": {\n" +
+                "    \"loanId\": \"3fa85f64-5717-4562-b3fc-2c963f66afa6\",\n" +
+                "    \"customerName\": \"string\",\n" +
+                "    \"customerId\": \"string\",\n" +
+                "    \"acctNo\": \"string\",\n" +
+                "    \"bvn\": \"string\",\n" +
+                "    \"loanPurpose\": \"string\",\n" +
+                "    \"principal\": 9700,\n" +
+                "    \"interestRate\": 5,\n" +
+                "    \"tenorValue\": 4,\n" +
+                "    \"tenorPeriod\": \"HOURS\",\n" +
+                "    \"isMoratoriumReq\": true,\n" +
+                "    \"moratoriumValue\": 0,\n" +
+                "    \"moratoriumPeriod\": \"string\",\n" +
+                "    \"moratoriumDuration\": \"string\",\n" +
+                "    \"isGraceReq\": true,\n" +
+                "    \"graceValue\": 0,\n" +
+                "    \"gracePeriod\": \"string\",\n" +
+                "    \"disburseMethod\": \"ON_APPROVAL\",\n" +
+                "    \"disburseAcct\": \"string\",\n" +
+                "    \"disburseDate\": \"2024-03-14T17:12:26.213Z\",\n" +
+                "    \"otherAcctNo\": \"string\",\n" +
+                "    \"isDisburseNotReq\": true,\n" +
+                "    \"notificationChannel\": \"string\",\n" +
+                "    \"repaymentChannel\": \"string\",\n" +
+                "    \"repaymentSource\": \"string\",\n" +
+                "    \"repaymentAcct\": \"string\",\n" +
+                "    \"status\": \"string\",\n" +
+                "    \"tenantId\": \"string\",\n" +
+                "    \"equityContribution\": 0,\n" +
+                "    \"repaymentFrequency\": \"DAILY\",\n" +
+                "    \"repaymentFrequencyPeriod\": \"string\",\n" +
+                "    \"repaymentFrequencyStartDate\": \"string\",\n" +
+                "    \"repaymentFrequencyValue\": \"string\",\n" +
+                "    \"repaymentPattern\": \"REDUCING_BALANCE\",\n" +
+                "    \"disbursementAccountLedgerId\": \"string\",\n" +
+                "    \"customerCategory\": \"string\",\n" +
+                "    \"oldData\": \"string\",\n" +
+                "    \"supportingDocument\": \"string\",\n" +
+                "    \"currency\": \"NGN\",\n" +
+                "    \"channel\": \"string\",\n" +
+                "    \"disbursementAccountSource\": \"CUSTOMER_REPAYMENT_ACCOUNT\",\n" +
+                "    \"interestAccrualOption\": \"ON_REQUEST_APPROVAL\",\n" +
+                "    \"productId\": \"98765432-1098-7654-3210-987654321000\",\n" +
+                "    \"productType\": \"3fa85f64-5717-4562-b3fc-2c963f66afa6\",\n" +
+                "    \"notificationEnabled\": true\n" +
+                "  }\n" +
                 "}";
 
         LoanDto loanRequest;
@@ -291,7 +340,7 @@ public class LoanControllerTest {
             }
             // Mocking the behavior of the loanService
             ResponseBodyWrapperDto<LoanDto> responseBodyWrapperDto = new ResponseBodyWrapperDto<>(createResponseStatus(), loanRequest);
-            when(loanService.createLoan(any(LoanDto.class))).thenReturn(responseBodyWrapperDto);
+            when(loanService.createLoan(any(RequestBodyWrapperDto.class))).thenReturn(responseBodyWrapperDto);
 
             try {
                 mockMvc.perform(put("/api/v1/loans/4a2bfb1b-b907-41c3-8fb7-bab22c3b050e")
@@ -307,61 +356,77 @@ public class LoanControllerTest {
     @Test
     void testApprovePendingLoans(){
         String request = "{\n" +
-                "  \"customerName\": \"John Doe\",\n" +
-                "  \"customerId\": \"CUST123\",\n" +
-                "  \"acctNo\": \"ACC123456\",\n" +
-                "  \"bvn\": \"123456789\",\n" +
-                "  \"loanPurpose\": \"Home Improvement\",\n" +
-                "  \"principal\": 50000.00,\n" +
-                "  \"interestRate\": 6,\n" +
-                "  \"tenorValue\": 12,\n" +
-                "  \"tenorPeriod\": \"MONTHS\",\n" +
-                "  \"isMoratoriumReq\": true,\n" +
-                "  \"currency\":\"NGN\",\n" +
-                "  \"moratoriumValue\": 3,\n" +
-                "  \"moratoriumPeriod\": \"Months\",\n" +
-                "  \"moratoriumDuration\": \"Fixed\",\n" +
-                "  \"isGraceReq\": true,\n" +
-                "  \"graceValue\": 1,\n" +
-                "  \"gracePeriod\": \"Months\",\n" +
-                "  \"disburseMethd\": \"7a687ce7-e1b3-44ac-b15c-352b75549a8c\",\n" +
-                "  \"disburseAcct\": \"ACC789012\",\n" +
-                "  \"disburseDate\": \"2024-03-06\",\n" +
-                "  \"otherAcctNo\": \"ACC789456\",\n" +
-                "  \"isDisburseNotReq\": false,\n" +
-                "  \"notificationChannel\": \"Email\",\n" +
-                "  \"repaymentChannel\": \"Bank Transfer\",\n" +
-                "  \"repaymentSource\": \"Salary\",\n" +
-                "  \"repaymentAcct\": \"ACC345678\",\n" +
-                "  \"interestAccrualOption\":\"90774e6c-1a13-4145-8ab8-1ba221e2b99c\",\n" +
-                "  \"status\": \"Active\",\n" +
-                "  \"tenantId\": \"TENANT123\",\n" +
-                "  \"createdBy\": \"admin\",\n" +
-                "  \"createdById\": \"3fa85f64-5717-4562-b3fc-2c963f66afa7\",\n" +
-                "  \"dateCreated\": \"2024-02-27T10:00:00Z\",\n" +
-                "  \"lastModifiedById\": \"3fa85f64-5717-4562-b3fc-2c963f66afa8\",\n" +
-                "  \"lastModifiedBy\": \"admin\",\n" +
-                "  \"lastModifiedDate\": \"2024-02-27T11:00:00Z\",\n" +
-                "  \"approvedBy\": \"\",\n" +
-                "  \"approvedById\": \"\",\n" +
-                "  \"approvedDate\": \"\",\n" +
-                "  \"deletedDate\": null,\n" +
-                "  \"deletedById\": null,\n" +
-                "  \"deleteBy\": null,\n" +
-                "  \"equityContribution\": 10000,\n" +
-                "  \"repaymentFrequency\": \"Custom\",\n" +
-                "  \"repaymentFrequencyPeriod\": \"Month\",\n" +
-                "  \"repaymentFrequencyStartDate\": \"2024-03-01\",\n" +
-                "  \"repaymentFrequencyValue\": \"15\",\n" +
-                "  \"repaymentPattern\": \"Fixed\",\n" +
-                "  \"disbursementAccountLedgerId\": \"ledger123\",\n" +
-                "  \"disbursementAccountSource\":\"69081035-4ddb-44d6-a0fe-f4c22ce59998\",\n" +
-                "  \"customerCategory\": \"Regular\",\n" +
-                "  \"oldData\": null,\n" +
-                "  \"isNotificationEnabled\": true,\n" +
-                "  \"supportingDocument\": \"document.pdf\",\n" +
-                "  \"productId\": \"98765432-1098-7654-3210-987654321000\",\n" +
-                "  \"productType\": \"69081035-4ddb-44d6-a0fe-f4c22ce59777\"\n" +
+                "  \"access\": \"string\",\n" +
+                "  \"permission\": {\n" +
+                "    \"roles\": [\n" +
+                "      \"string\"\n" +
+                "    ],\n" +
+                "    \"permissions\": [\n" +
+                "      \"string\"\n" +
+                "    ],\n" +
+                "    \"modules\": [\n" +
+                "      \"string\"\n" +
+                "    ],\n" +
+                "    \"tenant_admin\": true,\n" +
+                "    \"user\": {\n" +
+                "      \"id\": \"3fa85f64-5717-4562-b3fc-2c963f66afa6\",\n" +
+                "      \"firstname\": \"string\",\n" +
+                "      \"lastname\": \"string\",\n" +
+                "      \"email\": \"string\",\n" +
+                "      \"username\": \"string\",\n" +
+                "      \"phone\": \"string\",\n" +
+                "      \"image\": \"string\",\n" +
+                "      \"verified\": true,\n" +
+                "      \"is_active\": true\n" +
+                "    }\n" +
+                "  },\n" +
+                "  \"loan\": {\n" +
+                "    \"loanId\": \"3fa85f64-5717-4562-b3fc-2c963f66afa6\",\n" +
+                "    \"customerName\": \"string\",\n" +
+                "    \"customerId\": \"string\",\n" +
+                "    \"acctNo\": \"string\",\n" +
+                "    \"bvn\": \"string\",\n" +
+                "    \"loanPurpose\": \"string\",\n" +
+                "    \"principal\": 9700,\n" +
+                "    \"interestRate\": 5,\n" +
+                "    \"tenorValue\": 4,\n" +
+                "    \"tenorPeriod\": \"HOURS\",\n" +
+                "    \"isMoratoriumReq\": true,\n" +
+                "    \"moratoriumValue\": 0,\n" +
+                "    \"moratoriumPeriod\": \"string\",\n" +
+                "    \"moratoriumDuration\": \"string\",\n" +
+                "    \"isGraceReq\": true,\n" +
+                "    \"graceValue\": 0,\n" +
+                "    \"gracePeriod\": \"string\",\n" +
+                "    \"disburseMethod\": \"ON_APPROVAL\",\n" +
+                "    \"disburseAcct\": \"string\",\n" +
+                "    \"disburseDate\": \"2024-03-14T17:12:26.213Z\",\n" +
+                "    \"otherAcctNo\": \"string\",\n" +
+                "    \"isDisburseNotReq\": true,\n" +
+                "    \"notificationChannel\": \"string\",\n" +
+                "    \"repaymentChannel\": \"string\",\n" +
+                "    \"repaymentSource\": \"string\",\n" +
+                "    \"repaymentAcct\": \"string\",\n" +
+                "    \"status\": \"string\",\n" +
+                "    \"tenantId\": \"string\",\n" +
+                "    \"equityContribution\": 0,\n" +
+                "    \"repaymentFrequency\": \"DAILY\",\n" +
+                "    \"repaymentFrequencyPeriod\": \"string\",\n" +
+                "    \"repaymentFrequencyStartDate\": \"string\",\n" +
+                "    \"repaymentFrequencyValue\": \"string\",\n" +
+                "    \"repaymentPattern\": \"REDUCING_BALANCE\",\n" +
+                "    \"disbursementAccountLedgerId\": \"string\",\n" +
+                "    \"customerCategory\": \"string\",\n" +
+                "    \"oldData\": \"string\",\n" +
+                "    \"supportingDocument\": \"string\",\n" +
+                "    \"currency\": \"NGN\",\n" +
+                "    \"channel\": \"string\",\n" +
+                "    \"disbursementAccountSource\": \"CUSTOMER_REPAYMENT_ACCOUNT\",\n" +
+                "    \"interestAccrualOption\": \"ON_REQUEST_APPROVAL\",\n" +
+                "    \"productId\": \"98765432-1098-7654-3210-987654321000\",\n" +
+                "    \"productType\": \"3fa85f64-5717-4562-b3fc-2c963f66afa6\",\n" +
+                "    \"notificationEnabled\": true\n" +
+                "  }\n" +
                 "}";
 
         LoanDto loanRequest;
@@ -375,7 +440,7 @@ public class LoanControllerTest {
             }
             // Mocking the behavior of the loanService
             ResponseBodyWrapperDto<LoanDto> responseBodyWrapperDto = new ResponseBodyWrapperDto<>(createResponseStatus(), loanRequest);
-            when(loanService.createLoan(any(LoanDto.class))).thenReturn(responseBodyWrapperDto);
+            when(loanService.createLoan(any(RequestBodyWrapperDto.class))).thenReturn(responseBodyWrapperDto);
 
             try {
                 mockMvc.perform(post("/api/v1/loans/request-approval/c6247feb-9ba9-44ef-8563-a6b7ba316806")
@@ -392,64 +457,78 @@ public class LoanControllerTest {
     @Test
     void testRequestLoanApproval(){
         String request = "{\n" +
-                "        \"loanId\": \"c6247feb-9ba9-44ef-8563-a6b7ba316806\",\n" +
-                "        \"customerName\": \"John Doe\",\n" +
-                "        \"customerId\": \"CUST123\",\n" +
-                "        \"acctNo\": \"ACC123456\",\n" +
-                "        \"bvn\": \"123456789\",\n" +
-                "        \"productPurpose\": \"Home Improvement\",\n" +
-                "        \"principal\": 50000.00,\n" +
-                "        \"interestRate\": 5,\n" +
-                "        \"tenorValue\": 12,\n" +
-                "        \"tenorPeriod\": \"Months\",\n" +
-                "        \"isMoratoriumReq\": true,\n" +
-                "        \"moratoriumValue\": 3,\n" +
-                "        \"moratoriumPeriod\": \"Months\",\n" +
-                "        \"moratoriumDuration\": \"Fixed\",\n" +
-                "        \"isGraceReq\": true,\n" +
-                "        \"graceValue\": 1,\n" +
-                "        \"gracePeriod\": \"Months\",\n" +
-                "        \"disburseMethd\": \"7a687ce7-e1b3-44ac-b15c-352b75549a8c\",\n" +
-                "        \"disburseAcct\": \"ACC789012\",\n" +
-                "        \"disburseDate\": \"2024-03-06T00:00:00.000+00:00\",\n" +
-                "        \"otherAcctNo\": \"ACC789456\",\n" +
-                "        \"isDisburseNotReq\": false,\n" +
-                "        \"notificationChannel\": \"Email\",\n" +
-                "        \"repaymentChannel\": \"Bank Transfer\",\n" +
-                "        \"repaymentSource\": \"Salary\",\n" +
-                "        \"repaymentAcct\": \"ACC345678\",\n" +
-                "        \"status\": \"Active\",\n" +
-                "        \"tenantId\": \"TENANT123\",\n" +
-                "        \"createdBy\": \"admin\",\n" +
-                "        \"createdById\": \"3fa85f64-5717-4562-b3fc-2c963f66afa7\",\n" +
-                "        \"dateCreated\": \"2024-03-07T09:29:32.443+00:00\",\n" +
-                "        \"lastModifiedById\": \"3fa85f64-5717-4562-b3fc-2c963f66afa8\",\n" +
-                "        \"lastModifiedBy\": \"admin\",\n" +
-                "        \"lastModifiedDate\": \"2024-02-27T11:00:00.000+00:00\",\n" +
-                "        \"approvedBy\": \"\",\n" +
-                "        \"approvedById\": null,\n" +
-                "        \"approvedDate\": null,\n" +
-                "        \"deletedDate\": null,\n" +
-                "        \"deletedById\": null,\n" +
-                "        \"deleteBy\": null,\n" +
-                "        \"equityContribution\": 10000,\n" +
-                "        \"repaymentFrequency\": null,\n" +
-                "        \"repaymentFrequencyPeriod\": \"1\",\n" +
-                "        \"repaymentFrequencyStartDate\": \"2024-03-01\",\n" +
-                "        \"repaymentFrequencyValue\": \"15\",\n" +
-                "        \"repaymentPattern\": null,\n" +
-                "        \"disbursementAccountLedgerId\": \"ledger123\",\n" +
-                "        \"customerCategory\": \"Regular\",\n" +
-                "        \"loanAccount\": null,\n" +
-                "        \"oldData\": null,\n" +
-                "        \"supportingDocument\": \"document.pdf\",\n" +
-                "        \"currency\": \"NGR\",\n" +
-                "        \"channel\": null,\n" +
-                "        \"draftLevel\": 0,\n" +
-                "        \"applicationStage\": \"INITIATION\",\n" +
-                "        \"disbursementAccountSource\": \"69081035-4ddb-44d6-a0fe-f4c22ce59998\",\n" +
-                "        \"notificationEnabled\": false\n" +
-                "    }";
+                "  \"access\": \"string\",\n" +
+                "  \"permission\": {\n" +
+                "    \"roles\": [\n" +
+                "      \"string\"\n" +
+                "    ],\n" +
+                "    \"permissions\": [\n" +
+                "      \"string\"\n" +
+                "    ],\n" +
+                "    \"modules\": [\n" +
+                "      \"string\"\n" +
+                "    ],\n" +
+                "    \"tenant_admin\": true,\n" +
+                "    \"user\": {\n" +
+                "      \"id\": \"3fa85f64-5717-4562-b3fc-2c963f66afa6\",\n" +
+                "      \"firstname\": \"string\",\n" +
+                "      \"lastname\": \"string\",\n" +
+                "      \"email\": \"string\",\n" +
+                "      \"username\": \"string\",\n" +
+                "      \"phone\": \"string\",\n" +
+                "      \"image\": \"string\",\n" +
+                "      \"verified\": true,\n" +
+                "      \"is_active\": true\n" +
+                "    }\n" +
+                "  },\n" +
+                "  \"loan\": {\n" +
+                "    \"loanId\": \"3fa85f64-5717-4562-b3fc-2c963f66afa6\",\n" +
+                "    \"customerName\": \"string\",\n" +
+                "    \"customerId\": \"string\",\n" +
+                "    \"acctNo\": \"string\",\n" +
+                "    \"bvn\": \"string\",\n" +
+                "    \"loanPurpose\": \"string\",\n" +
+                "    \"principal\": 9700,\n" +
+                "    \"interestRate\": 5,\n" +
+                "    \"tenorValue\": 4,\n" +
+                "    \"tenorPeriod\": \"HOURS\",\n" +
+                "    \"isMoratoriumReq\": true,\n" +
+                "    \"moratoriumValue\": 0,\n" +
+                "    \"moratoriumPeriod\": \"string\",\n" +
+                "    \"moratoriumDuration\": \"string\",\n" +
+                "    \"isGraceReq\": true,\n" +
+                "    \"graceValue\": 0,\n" +
+                "    \"gracePeriod\": \"string\",\n" +
+                "    \"disburseMethod\": \"ON_APPROVAL\",\n" +
+                "    \"disburseAcct\": \"string\",\n" +
+                "    \"disburseDate\": \"2024-03-14T17:12:26.213Z\",\n" +
+                "    \"otherAcctNo\": \"string\",\n" +
+                "    \"isDisburseNotReq\": true,\n" +
+                "    \"notificationChannel\": \"string\",\n" +
+                "    \"repaymentChannel\": \"string\",\n" +
+                "    \"repaymentSource\": \"string\",\n" +
+                "    \"repaymentAcct\": \"string\",\n" +
+                "    \"status\": \"string\",\n" +
+                "    \"tenantId\": \"string\",\n" +
+                "    \"equityContribution\": 0,\n" +
+                "    \"repaymentFrequency\": \"DAILY\",\n" +
+                "    \"repaymentFrequencyPeriod\": \"string\",\n" +
+                "    \"repaymentFrequencyStartDate\": \"string\",\n" +
+                "    \"repaymentFrequencyValue\": \"string\",\n" +
+                "    \"repaymentPattern\": \"REDUCING_BALANCE\",\n" +
+                "    \"disbursementAccountLedgerId\": \"string\",\n" +
+                "    \"customerCategory\": \"string\",\n" +
+                "    \"oldData\": \"string\",\n" +
+                "    \"supportingDocument\": \"string\",\n" +
+                "    \"currency\": \"NGN\",\n" +
+                "    \"channel\": \"string\",\n" +
+                "    \"disbursementAccountSource\": \"CUSTOMER_REPAYMENT_ACCOUNT\",\n" +
+                "    \"interestAccrualOption\": \"ON_REQUEST_APPROVAL\",\n" +
+                "    \"productId\": \"98765432-1098-7654-3210-987654321000\",\n" +
+                "    \"productType\": \"3fa85f64-5717-4562-b3fc-2c963f66afa6\",\n" +
+                "    \"notificationEnabled\": true\n" +
+                "  }\n" +
+                "}";
 
         LoanDto loanRequest;
 
@@ -462,7 +541,7 @@ public class LoanControllerTest {
             }
             // Mocking the behavior of the loanService
             ResponseBodyWrapperDto<LoanDto> responseBodyWrapperDto = new ResponseBodyWrapperDto<>(createResponseStatus(), loanRequest);
-            when(loanService.createLoan(any(LoanDto.class))).thenReturn(responseBodyWrapperDto);
+            when(loanService.createLoan(any(RequestBodyWrapperDto.class))).thenReturn(responseBodyWrapperDto);
 
             try {
                 mockMvc.perform(post("/api/v1/loans/confirm-approval/b23a998a-ee14-4df2-a29b-268c0c08a3ae")
@@ -480,7 +559,7 @@ public class LoanControllerTest {
     public void testGetAllPendingLoans() {
         // Mock the service response
             ResponseBodyWrapperDto<LoanDto> responseBodyWrapperDto = new ResponseBodyWrapperDto<>(createResponseStatus(), new LoanDto());
-            when(loanService.createLoan(any(LoanDto.class))).thenReturn(responseBodyWrapperDto);
+            when(loanService.createLoan(any(RequestBodyWrapperDto.class))).thenReturn(responseBodyWrapperDto);
 
             try {
                 mockMvc.perform(get("/api/v1/loans/all/pending-loans")

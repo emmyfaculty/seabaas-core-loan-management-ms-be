@@ -1,6 +1,7 @@
 package com.bazaratech.seabaas.controller;
 
 import com.bazaratech.seabaas.dto.LoanDto;
+import com.bazaratech.seabaas.dto.request.RequestBodyWrapperDto;
 import com.bazaratech.seabaas.dto.response.ResponseBodyWrapperDto;
 import com.bazaratech.seabaas.dto.response.ResponseStatusDto;
 import com.bazaratech.seabaas.services.LoanService;
@@ -38,11 +39,12 @@ public class LoanFilterByLoanIdOrProductId {
     public void testFilterLoansWithLoanId() throws Exception {
         UUID loanId = UUID.randomUUID();
         UUID productId = null;
+        RequestBodyWrapperDto requestBodyWrapperDto = new RequestBodyWrapperDto();
 
         List<LoanDto> loanDtoList = Collections.singletonList(new LoanDto());
 
         // Mocking loanService.filterLoans() method
-        when(loanService.filterLoans(loanId, productId)).thenReturn(new ResponseBodyWrapperDto<>(createResponseStatus(),loanDtoList));
+        when(loanService.filterLoans(loanId, productId, requestBodyWrapperDto)).thenReturn(new ResponseBodyWrapperDto<>(createResponseStatus(),loanDtoList));
 
         // Setting up mockMvc
         mockMvc = MockMvcBuilders.standaloneSetup(loanController).build();
@@ -63,11 +65,12 @@ public class LoanFilterByLoanIdOrProductId {
     public void testFilterLoansWithProductId() throws Exception {
         UUID loanId = null;
         UUID productId = UUID.randomUUID();
+        RequestBodyWrapperDto requestBodyWrapperDto = new RequestBodyWrapperDto();
 
         List<LoanDto> loanDtoList = Collections.singletonList(new LoanDto());
 
         // Mocking loanService.filterLoans() method
-        when(loanService.filterLoans(loanId, productId)).thenReturn(new ResponseBodyWrapperDto<>(createResponseStatus(),loanDtoList));
+        when(loanService.filterLoans(loanId, productId, requestBodyWrapperDto)).thenReturn(new ResponseBodyWrapperDto<>(createResponseStatus(),loanDtoList));
 
         // Setting up mockMvc
         mockMvc = MockMvcBuilders.standaloneSetup(loanController).build();
