@@ -117,8 +117,8 @@ public class LoanController {
             @ApiResponse(responseCode = "500", content = { @Content(schema = @Schema()) }) })
     @PostMapping(value = "/confirm-approval/{loanId}",consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<ResponseBodyWrapperDto<LoanDto>> confirmApproval(@PathVariable UUID loanId, @RequestHeader(value = "accessToken") String token,
-                                                                           @Param("userId") UUID userId,
-                                                                           @Param("username") String username){
+                                                                           @RequestParam("userId") UUID userId,
+                                                                           @RequestParam("username") String username){
         return ResponseEntity.ok(loanService.approveLoan(loanId, populateUserDetails(userId,username,loanId)));
     }
 
@@ -129,8 +129,8 @@ public class LoanController {
     })
     @PostMapping(value = "/request-approval/{loanId}",consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<ResponseBodyWrapperDto<LoanDto>> requestApproval(@PathVariable UUID loanId, @RequestHeader(value = "accessToken") String token,
-                                                                           @Param("userId") UUID userId,
-                                                                           @Param("username") String username){
+                                                                           @RequestParam("userId") UUID userId,
+                                                                           @RequestParam("username") String username){
         return ResponseEntity.ok(loanService.requestLoanApproval(loanId, populateUserDetails(userId,username,loanId)));
     }
 
@@ -140,7 +140,8 @@ public class LoanController {
                     @Content(mediaType = "application/json", schema = @Schema(implementation = ResponseBodyWrapperDto.class)) })
     })
     @PutMapping(value = "/{loanId}",consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
-    public ResponseEntity<ResponseBodyWrapperDto<LoanDto>> update(@Valid @PathVariable UUID loanId, @RequestHeader(value = "accessToken") String token,@RequestBody RequestBodyWrapperDto request, BindingResult result){
+    public ResponseEntity<ResponseBodyWrapperDto<LoanDto>> update(@Valid @PathVariable UUID loanId, @RequestHeader(value = "accessToken") String token,
+                                                                  @RequestBody RequestBodyWrapperDto request, BindingResult result){
         if (result.hasErrors()) {
             // Handle validation errors
             ResponseStatusDto statusDto = new ResponseStatusDto();
@@ -161,8 +162,8 @@ public class LoanController {
     })
     @DeleteMapping(value = "/{loanId}",produces = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<ResponseBodyWrapperDto<Object>> deleteLoan(@PathVariable("loanId") UUID loanId, @RequestHeader(value = "accessToken") String token,
-                                                                     @Param("userId") UUID userId,
-                                                                     @Param("username") String username) {
+                                                                     @RequestParam("userId") UUID userId,
+                                                                     @RequestParam("username") String username) {
         try {
             return new ResponseEntity<>(loanService.deleteLoan(loanId, populateUserDetails(userId,username,loanId)), HttpStatus.OK);
         } catch (NotFoundException e) {
@@ -182,8 +183,8 @@ public class LoanController {
             @RequestParam(name = "loanId", required = false) UUID loanId,
             @RequestParam(name = "productId", required = false) UUID productId,
             @RequestHeader(value = "accessToken") String token,
-            @Param("userId") UUID userId,
-            @Param("username") String username) {
+            @RequestParam("userId") UUID userId,
+            @RequestParam("username") String username) {
         if (loanId == null  && productId == null){
             ResponseStatusDto statusDto = new ResponseStatusDto();
             statusDto.setStatusCode("1");
@@ -199,7 +200,7 @@ public class LoanController {
                     @Content(mediaType = "application/json", schema = @Schema(implementation = ResponseBodyWrapperDto.class)) })
     })
     @GetMapping(value = "/save-draft", produces = MediaType.APPLICATION_JSON_VALUE)
-    public ResponseBodyWrapperDto<List<LoanDto>> getLoanDraftsByCreator(@Param("userId") UUID userId,@Param("username") String username,
+    public ResponseBodyWrapperDto<List<LoanDto>> getLoanDraftsByCreator(@RequestParam("userId") UUID userId,@RequestParam("username") String username,
                                                                         @RequestHeader(value = "accessToken") String token) {
         return loanService.findLoanDraftByUserId(userId, populateUserDetails(userId,username,null));
     }
@@ -212,8 +213,8 @@ public class LoanController {
     @GetMapping(value = "/retrieve-loan/{loanId}", produces = MediaType.APPLICATION_JSON_VALUE)
     public ResponseBodyWrapperDto<LoanDto> getLoanByLoanId(@PathVariable("loanId") UUID loanId,
                                                            @RequestHeader(value = "accessToken") String token,
-                                                           @Param("userId") UUID userId,
-                                                           @Param("username") String username) {
+                                                           @RequestParam("userId") UUID userId,
+                                                           @RequestParam("username") String username) {
         return loanService.retrieveLoanByLoanId(loanId,populateUserDetails(userId,username, loanId));
     }
 
@@ -227,8 +228,8 @@ public class LoanController {
             @RequestParam(name = "page", defaultValue = "0") int page,
             @RequestParam(name = "size", defaultValue = "50") int size,
             @RequestHeader(value = "accessToken") String token,
-            @Param("userId") UUID userId,
-            @Param("username") String username) {
+            @RequestParam("userId") UUID userId,
+            @RequestParam("username") String username) {
 /*
         if (isTokenInvalid(token)){
             throw new UnAuthorizedAccess("Invalid or expired token");
@@ -245,8 +246,8 @@ public class LoanController {
     })
     @GetMapping(value = "/all/pending-loans", produces = MediaType.APPLICATION_JSON_VALUE)
     public ResponseBodyWrapperDto<Page<LoanDto>> getAllPendingLoans(@RequestHeader(value = "accessToken") String token,
-                                                                    @Param("userId") UUID userId,
-                                                                    @Param("username") String username,
+                                                                    @RequestParam("userId") UUID userId,
+                                                                    @RequestParam("username") String username,
                                                                     @RequestParam(name = "page", defaultValue = "0") int page,
                                                                     @RequestParam(name = "size", defaultValue = "50") int size) {
 
@@ -263,8 +264,8 @@ public class LoanController {
     @GetMapping(value = "generate_schedule/{loanId}", produces = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<Map<String, Object>> generateRepaymentSchedule(@PathVariable("loanId") UUID loanId,
                                                                          @RequestHeader(value = "accessToken") String token,
-                                                                         @Param("userId") UUID userId,
-                                                                         @Param("username") String username){
+                                                                         @RequestParam("userId") UUID userId,
+                                                                         @RequestParam("username") String username){
 
         Map<String, Object> response = new HashMap<String, Object>();
         response.put("statusCode", "0");

@@ -6,6 +6,7 @@ import com.bazaratech.seabaas.dto.response.ResponseBodyWrapperDto;
 import com.bazaratech.seabaas.dto.response.ResponseStatusDto;
 import com.bazaratech.seabaas.services.LoanRepaymentScheduleService;
 import com.bazaratech.seabaas.services.LoanService;
+import com.bazaratech.seabaas.util.auth.AuthTokenValidatorService;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
@@ -44,6 +45,9 @@ public class LoanControllerTest {
 
     @MockBean
     private LoanRepaymentScheduleService loanRepaymentScheduleService;
+
+    @MockBean
+    private AuthTokenValidatorService authTokenValidatorService;
 
     @InjectMocks
     private LoanController loanController;
@@ -143,6 +147,9 @@ public class LoanControllerTest {
             try {
                 mockMvc.perform(post("/api/v1/loans")
                                 .contentType(MediaType.APPLICATION_JSON)
+                                .header("accessToken", "token")
+                                .param("userId", String.valueOf(UUID.randomUUID()))
+                                .param("username", "Sakawa")
                                 .content(request))
                         .andExpect(status().isOk());
             } catch (Exception e) {
@@ -245,6 +252,9 @@ public class LoanControllerTest {
             try {
                 mockMvc.perform(post("/api/v1/loans/save-draft")
                                 .contentType(MediaType.APPLICATION_JSON)
+                                .header("accessToken", "token")
+                                .param("userId", String.valueOf(UUID.randomUUID()))
+                                .param("username", "Sakawa")
                                 .content(request))
                         .andExpect(status().isOk());
             } catch (Exception e) {
@@ -345,6 +355,9 @@ public class LoanControllerTest {
             try {
                 mockMvc.perform(put("/api/v1/loans/4a2bfb1b-b907-41c3-8fb7-bab22c3b050e")
                                 .contentType(MediaType.APPLICATION_JSON)
+                                .header("accessToken", "token")
+                                .param("userId", String.valueOf(UUID.randomUUID()))
+                                .param("username", "Sakawa")
                                 .content(request))
                         .andExpect(status().isOk());
             } catch (Exception e) {
@@ -445,6 +458,9 @@ public class LoanControllerTest {
             try {
                 mockMvc.perform(post("/api/v1/loans/request-approval/c6247feb-9ba9-44ef-8563-a6b7ba316806")
                                 .contentType(MediaType.APPLICATION_JSON)
+                                .header("accessToken", "token")
+                                .param("userId", String.valueOf(UUID.randomUUID()))
+                                .param("username", "Sakawa")
                                 .content(request))
                         .andExpect(status().isOk());
             } catch (Exception e) {
@@ -546,6 +562,9 @@ public class LoanControllerTest {
             try {
                 mockMvc.perform(post("/api/v1/loans/confirm-approval/b23a998a-ee14-4df2-a29b-268c0c08a3ae")
                                 .contentType(MediaType.APPLICATION_JSON)
+                                .header("accessToken", "token")
+                                .param("userId", String.valueOf(UUID.randomUUID()))
+                                .param("username", "Sakawa")
                                 .content(request))
                         .andExpect(status().isOk());
             } catch (Exception e) {
@@ -563,7 +582,11 @@ public class LoanControllerTest {
 
             try {
                 mockMvc.perform(get("/api/v1/loans/all/pending-loans")
-                                .contentType(MediaType.APPLICATION_JSON))
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .header("accessToken", "token")
+                                .param("userId", String.valueOf(UUID.randomUUID()))
+                                .param("username", "Sakawa")
+                        )
                         .andExpect(status().isOk());
             } catch (Exception e) {
                 throw new RuntimeException(e);
