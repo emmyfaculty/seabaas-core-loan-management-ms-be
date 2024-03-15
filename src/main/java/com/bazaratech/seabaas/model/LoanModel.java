@@ -7,16 +7,19 @@ import java.sql.Timestamp;
 import java.util.Collection;
 import java.util.UUID;
 
+import com.bazaratech.seabaas.enums.DisbursementAccountSourceEnum;
+import com.bazaratech.seabaas.enums.DisbursementMethodEnum;
+import com.bazaratech.seabaas.enums.InterestAccrualOptionEnum;
 import com.bazaratech.seabaas.enums.LoanActivityState;
 import com.bazaratech.seabaas.enums.LoanRepaymentFrequency;
 import com.bazaratech.seabaas.enums.LoanRepaymentPattern;
 import com.bazaratech.seabaas.enums.LoanTenorPeriod;
 
-import com.fasterxml.jackson.annotation.JsonBackReference;
+import com.bazaratech.seabaas.enums.RequestStatusEnum;
 import com.fasterxml.jackson.annotation.JsonManagedReference;
 import jakarta.persistence.*;
+import jakarta.validation.constraints.NotNull;
 import lombok.Data;
-import lombok.Getter;
 import lombok.Setter;
 import org.hibernate.annotations.GenericGenerator;
 
@@ -38,28 +41,35 @@ public class LoanModel implements Serializable {
     @Column(name = "id", columnDefinition = "BINARY(16)")
     private UUID loanId;
 
+    @NotNull
     @Basic(optional = false)
     @Column(name = "customer_name")
     private String customerName;
 
+    @NotNull
     @Basic(optional = false)
     @Column(name = "customer_id")
     private String customerId;
 
+    @NotNull
     @Basic(optional = false)
     @Column(name = "acct_no")
     private String acctNo;
 
+    @NotNull
     @Basic(optional = false)
     @Column(name = "bvn")
     private String bvn;
 
+    @NotNull
     @Column(name = "product_purpose")
-    private String productPurpose;
+    private String loanPurpose;
 
+    @NotNull
     @Column(name = "principal")
     private BigDecimal principal;
 
+    @NotNull
     @Column(name = "interest_rate")
     private Integer interestRate;
 
@@ -91,9 +101,10 @@ public class LoanModel implements Serializable {
     @Column(name = "grace_period")
     private String gracePeriod;
 
+    @Enumerated(EnumType.STRING)
     @Basic(optional = false)
     @Column(name = "disburse_methd")
-    private String disburseMethd;
+    private DisbursementMethodEnum disburseMethod;
 
     @Column(name = "disburse_acct")
     private String disburseAcct;
@@ -173,8 +184,9 @@ public class LoanModel implements Serializable {
     @Column(name = "delete_by")
     private String deleteBy;
 
+    @Enumerated(EnumType.STRING)
     @Column(name = "request_status")
-    private String requestStatus;
+    private RequestStatusEnum requestStatus;
 
     @Column(name = "equity_contribution")
     private BigInteger equityContribution;
@@ -196,6 +208,7 @@ public class LoanModel implements Serializable {
     @Column(name = "repayment_pattern")
     private LoanRepaymentPattern repaymentPattern;
 
+    @NotNull
     @Column(name = "disbursement_account_ledger_id")
     private String disbursementAccountLedgerId;
 
@@ -209,6 +222,7 @@ public class LoanModel implements Serializable {
     @Column(name = "old_data")
     private String oldData;
 
+    @NotNull
     @Basic(optional = false)
     @Column(name = "is_notification_enabled")
     private boolean isNotificationEnabled;
@@ -216,6 +230,7 @@ public class LoanModel implements Serializable {
     @Column(name = "supporting_document")
     private String supportingDocument;
 
+    @NotNull
     @Column(name = "currency")
     private String currency;
 
@@ -229,57 +244,65 @@ public class LoanModel implements Serializable {
     @Column(name = "application_stage")
     private LoanActivityState applicationStage;
 
+    @Enumerated(EnumType.STRING)
+    @NotNull
     @Column(name = "disbursement_account_source")
-    private String disbursementAccountSource;
+    private DisbursementAccountSourceEnum disbursementAccountSource;
 
+    @Enumerated(EnumType.STRING)
+    @NotNull
     @Column(name = "interest_accrual_option")
-    private String interestAccrualOption;
-
-    @JsonManagedReference
-    @OneToMany(cascade = CascadeType.ALL, mappedBy = "loanId")
+    private InterestAccrualOptionEnum interestAccrualOption;
+    /*
+    @OneToMany(fetch = FetchType.EAGER,cascade= CascadeType.MERGE, mappedBy = "loanId")
     private Collection<SystemEventsAuditModel> systemEventsAuditCollection;
+
+     */
     /*
     @JoinColumn(name = "product_id", referencedColumnName = "id")
     @JsonBackReference
     @ManyToOne
 
      */
+    @NotNull
     @Column(name = "product_id")
     private UUID productId;
 
+    @NotNull
+    @Column(name = "product_type")
+    private UUID productType;
+
     @JsonManagedReference
-    @OneToMany(cascade = CascadeType.ALL, mappedBy = "loanId")
+    @OneToMany(fetch = FetchType.EAGER,cascade= CascadeType.ALL, mappedBy = "loanId")
     private Collection<DisburseLoanDetailsModel> disburseLoanDetailsCollection;
 
     @JsonManagedReference
-    @OneToMany(cascade = CascadeType.ALL, mappedBy = "loanId")
+    @OneToMany(fetch = FetchType.EAGER,cascade= CascadeType.ALL, mappedBy = "loanId")
     private Collection<InterestAccrualActivityModel> interestAccrualActivityCollection;
 
     @JsonManagedReference
-    @OneToMany(cascade = CascadeType.ALL, mappedBy = "loanId")
+    @OneToMany(fetch = FetchType.EAGER,cascade= CascadeType.ALL, mappedBy = "loanId")
     private Collection<LoanRepaymentActivityModel> loanRepaymentActivityCollection;
 
 
     @JsonManagedReference
-    @OneToMany(cascade = CascadeType.ALL, mappedBy = "loanId")
+    @OneToMany(fetch = FetchType.EAGER,cascade= CascadeType.ALL, mappedBy = "loanId")
     private Collection<LoanActivityModel> loanActivityCollection;
 
     @JsonManagedReference
-    @OneToMany(cascade = CascadeType.ALL, mappedBy = "loanId")
+    @OneToMany(fetch = FetchType.EAGER,cascade= CascadeType.ALL, mappedBy = "loanId")
     private Collection<LoanReconciliationActivityModel> loanReconciliationActivityCollection;
 
     @JsonManagedReference
-    @OneToMany(mappedBy = "loanId")
+    @OneToMany(fetch = FetchType.EAGER,cascade= CascadeType.ALL,mappedBy = "loanId")
     private Collection<LoanRepaymentScheduleModel> loanRepaymentScheduleCollection;
-/*
+
     @JsonManagedReference
-    @OneToMany(cascade = CascadeType.ALL, mappedBy = "loanId")
+    @OneToMany(fetch = FetchType.EAGER,cascade= CascadeType.ALL, mappedBy = "loanId")
     private Collection<LoanAssetModel> loanAssetCollection;
 
-
- */
     @JsonManagedReference
-    @OneToOne(cascade = CascadeType.ALL, mappedBy = "loanId")
+    @OneToOne(fetch = FetchType.EAGER,cascade= CascadeType.ALL, mappedBy = "loanId")
     private LoanDefaultersModel loanDefaulters;
 
 }
