@@ -18,7 +18,6 @@ import com.bazaratech.seabaas.model.LoanActivityModel;
 import com.bazaratech.seabaas.model.LoanModel;
 import com.bazaratech.seabaas.model.ProductModel;
 import com.bazaratech.seabaas.model.SystemEventsAuditModel;
-import com.bazaratech.seabaas.repository.DisbursementMethodRepository;
 import com.bazaratech.seabaas.repository.LoanActivityRepository;
 import com.bazaratech.seabaas.repository.LoanRepository;
 import com.bazaratech.seabaas.repository.ProductRepository;
@@ -37,12 +36,10 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.sql.Timestamp;
 import java.time.LocalDateTime;
-import java.util.Arrays;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Optional;
@@ -58,15 +55,17 @@ public class LoanService {
     private final ModelMapper modelMapper;
     private final DisbursementMethodService disbursementMethodService;
     private final SystemEventsAuditService systemEventsAuditService;
+    private final SystemEventsAuditRepository systemEventsAuditRepository;
 
     @Autowired
-    public LoanService(LoanRepository loanRepository, ProductRepository productRepository, LoanActivityRepository loanActivityRepository, ModelMapper modelMapper, DisbursementMethodService disbursementMethodService, DisbursementMethodRepository disbursementMethodRepository, SystemEventsAuditService systemEventsAuditService, SystemEventsAuditRepository systemEventsAuditRepository) {
+    public LoanService(LoanRepository loanRepository, ProductRepository productRepository, LoanActivityRepository loanActivityRepository, ModelMapper modelMapper, DisbursementMethodService disbursementMethodService, SystemEventsAuditService systemEventsAuditService, SystemEventsAuditRepository systemEventsAuditRepository) {
         this.loanRepository = loanRepository;
         this.productRepository = productRepository;
         this.loanActivityRepository = loanActivityRepository;
         this.modelMapper = modelMapper;
         this.disbursementMethodService = disbursementMethodService;
         this.systemEventsAuditService = systemEventsAuditService;
+        this.systemEventsAuditRepository = systemEventsAuditRepository;
     }
 
     public ResponseBodyWrapperDto<LoanResponseBodyDto> createLoan(RequestBodyWrapperDto request) {
@@ -390,7 +389,7 @@ public class LoanService {
         loanActivityModel.setCreatedBy(loan.getCreatedBy());
         loanActivityModel.setLoanId(loan);
         loanActivityModel.setDateCreated(getCurrentTimestamp());
-        loanActivityModel.setAction(state); //The state depends on the loan approval level
+        loanActivityModel.setAction(state);
         loanActivityModel.setCreatedById(loan.getCreatedById());
         loanActivityModel.setCommentText(method);
         loanActivityModel.setTenantId(loan.getTenantId());
@@ -445,21 +444,19 @@ public class LoanService {
         ModelMapper modelMapper = ModelMapperUtil.getModelMapper();
         return modelMapper.map(productDto, ProductModel.class);
     }
+
     @Async
     protected void recordSystemsAuditEvent(RequestBodyWrapperDto request, String eventName, UUID loanId, LoanActivityState eventType) {
-       //String data = new Gson().toJson(newLoan);
-        LoanModel loan = new LoanModel();
-        loan.setLoanId(loanId);
         SystemEventsAuditModel systemEventsAuditModel = new SystemEventsAuditModel();
         systemEventsAuditModel.setDateCreated(getCurrentTimestamp());
         systemEventsAuditModel.setEventDescription(eventName);
         systemEventsAuditModel.setEventType(eventType);
-        systemEventsAuditModel.setLoanId(loan);
+        systemEventsAuditModel.setLoanId(loanId);
         systemEventsAuditModel.setDetails(new Gson().toJson(request));
         systemEventsAuditModel.setActorId(request.getPermission().getUser().getId());
         systemEventsAuditModel.setCreatedBy(request.getPermission().getUser().getUsername());
 
-        systemEventsAuditService.persistEvents(systemEventsAuditModel);
+        systemEventsAuditService.createEvent(systemEventsAuditModel);
     }
 
 

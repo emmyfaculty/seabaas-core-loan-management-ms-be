@@ -253,10 +253,11 @@ public class LoanModel implements Serializable {
     @NotNull
     @Column(name = "interest_accrual_option")
     private InterestAccrualOptionEnum interestAccrualOption;
-
-    @JsonManagedReference
-    @OneToMany(fetch = FetchType.EAGER,cascade= CascadeType.ALL, mappedBy = "loanId")
+    /*
+    @OneToMany(fetch = FetchType.EAGER,cascade= CascadeType.MERGE, mappedBy = "loanId")
     private Collection<SystemEventsAuditModel> systemEventsAuditCollection;
+
+     */
     /*
     @JoinColumn(name = "product_id", referencedColumnName = "id")
     @JsonBackReference

@@ -2,6 +2,7 @@ package com.bazaratech.seabaas.model;
 
 import com.bazaratech.seabaas.enums.LoanActivityState;
 import com.fasterxml.jackson.annotation.JsonBackReference;
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import jakarta.persistence.Basic;
 import jakarta.persistence.CascadeType;
 import jakarta.persistence.Column;
@@ -77,9 +78,12 @@ public class SystemEventsAuditModel {
     @Temporal(TemporalType.TIMESTAMP)
     private Timestamp lastModifiedDate;
 
-    @JsonBackReference
-    @ManyToOne(fetch = FetchType.EAGER,cascade= CascadeType.ALL, optional = false)
+    /*
+    @ManyToOne(fetch = FetchType.EAGER,cascade= CascadeType.MERGE, optional = false)
     @JoinColumn(name = "loan_id", referencedColumnName = "id")
-    private LoanModel loanId;
+
+     */
+    @Column(name = "loan_id")
+    private UUID loanId;
 
 }
