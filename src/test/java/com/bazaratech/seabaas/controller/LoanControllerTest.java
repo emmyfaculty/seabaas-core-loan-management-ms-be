@@ -2,11 +2,12 @@ package com.bazaratech.seabaas.controller;
 
 import com.bazaratech.seabaas.dto.LoanDto;
 import com.bazaratech.seabaas.dto.request.RequestBodyWrapperDto;
+import com.bazaratech.seabaas.dto.response.LoanResponseBodyDto;
 import com.bazaratech.seabaas.dto.response.ResponseBodyWrapperDto;
 import com.bazaratech.seabaas.dto.response.ResponseStatusDto;
 import com.bazaratech.seabaas.services.LoanRepaymentScheduleService;
 import com.bazaratech.seabaas.services.LoanService;
-import com.bazaratech.seabaas.util.auth.AuthTokenValidatorService;
+import com.bazaratech.seabaas.client.AuthTokenValidatorService;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
@@ -17,13 +18,8 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
 import org.springframework.boot.test.mock.mockito.MockBean;
 import org.springframework.http.MediaType;
-import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.test.web.servlet.MockMvc;
-import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
-import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 
-import java.util.Collections;
-import java.util.List;
 import java.util.UUID;
 
 import static org.mockito.ArgumentMatchers.any;
@@ -129,17 +125,17 @@ public class LoanControllerTest {
                 "  }\n" +
                 "}";
 
-        LoanDto loanRequest;
+        LoanResponseBodyDto loanRequest;
 
         {
             try {
-                loanRequest = mapper.readValue(request, LoanDto.class);
+                loanRequest = mapper.readValue(request, LoanResponseBodyDto.class);
 
             } catch (JsonProcessingException e) {
                 throw new RuntimeException(e);
             }
             // Mocking the behavior of the loanService
-            ResponseBodyWrapperDto<LoanDto> responseBodyWrapperDto = new ResponseBodyWrapperDto<>(createResponseStatus(), loanRequest);
+            ResponseBodyWrapperDto<LoanResponseBodyDto> responseBodyWrapperDto = new ResponseBodyWrapperDto<>(createResponseStatus(), loanRequest);
             when(loanService.createLoan(any(RequestBodyWrapperDto.class))).thenReturn(responseBodyWrapperDto);
 
 
@@ -234,17 +230,17 @@ public class LoanControllerTest {
                 "  }\n" +
                 "}";
 
-        LoanDto loanRequest;
+        LoanResponseBodyDto loanRequest;
 
         {
             try {
-                loanRequest = mapper.readValue(request, LoanDto.class);
+                loanRequest = mapper.readValue(request, LoanResponseBodyDto.class);
 
             } catch (JsonProcessingException e) {
                 throw new RuntimeException(e);
             }
             // Mocking the behavior of the loanService
-            ResponseBodyWrapperDto<LoanDto> responseBodyWrapperDto = new ResponseBodyWrapperDto<>(createResponseStatus(), loanRequest);
+            ResponseBodyWrapperDto<LoanResponseBodyDto> responseBodyWrapperDto = new ResponseBodyWrapperDto<>(createResponseStatus(), loanRequest);
             when(loanService.createLoan(any(RequestBodyWrapperDto.class))).thenReturn(responseBodyWrapperDto);
 
 
@@ -339,17 +335,17 @@ public class LoanControllerTest {
                 "  }\n" +
                 "}";
 
-        LoanDto loanRequest;
+        LoanResponseBodyDto loanRequest;
 
         {
             try {
-                loanRequest = mapper.readValue(request, LoanDto.class);
+                loanRequest = mapper.readValue(request, LoanResponseBodyDto.class);
 
             } catch (JsonProcessingException e) {
                 throw new RuntimeException(e);
             }
             // Mocking the behavior of the loanService
-            ResponseBodyWrapperDto<LoanDto> responseBodyWrapperDto = new ResponseBodyWrapperDto<>(createResponseStatus(), loanRequest);
+            ResponseBodyWrapperDto<LoanResponseBodyDto> responseBodyWrapperDto = new ResponseBodyWrapperDto<>(createResponseStatus(), loanRequest);
             when(loanService.createLoan(any(RequestBodyWrapperDto.class))).thenReturn(responseBodyWrapperDto);
 
             try {
@@ -442,17 +438,17 @@ public class LoanControllerTest {
                 "  }\n" +
                 "}";
 
-        LoanDto loanRequest;
+        LoanResponseBodyDto loanRequest;
 
         {
             try {
-                loanRequest = mapper.readValue(request, LoanDto.class);
+                loanRequest = mapper.readValue(request, LoanResponseBodyDto.class);
 
             } catch (JsonProcessingException e) {
                 throw new RuntimeException(e);
             }
             // Mocking the behavior of the loanService
-            ResponseBodyWrapperDto<LoanDto> responseBodyWrapperDto = new ResponseBodyWrapperDto<>(createResponseStatus(), loanRequest);
+            ResponseBodyWrapperDto<LoanResponseBodyDto> responseBodyWrapperDto = new ResponseBodyWrapperDto<>(createResponseStatus(), loanRequest);
             when(loanService.createLoan(any(RequestBodyWrapperDto.class))).thenReturn(responseBodyWrapperDto);
 
             try {
@@ -546,17 +542,17 @@ public class LoanControllerTest {
                 "  }\n" +
                 "}";
 
-        LoanDto loanRequest;
+        LoanResponseBodyDto loanRequest;
 
         {
             try {
-                loanRequest = mapper.readValue(request, LoanDto.class);
+                loanRequest = mapper.readValue(request, LoanResponseBodyDto.class);
 
             } catch (JsonProcessingException e) {
                 throw new RuntimeException(e);
             }
             // Mocking the behavior of the loanService
-            ResponseBodyWrapperDto<LoanDto> responseBodyWrapperDto = new ResponseBodyWrapperDto<>(createResponseStatus(), loanRequest);
+            ResponseBodyWrapperDto<LoanResponseBodyDto> responseBodyWrapperDto = new ResponseBodyWrapperDto<>(createResponseStatus(), loanRequest);
             when(loanService.createLoan(any(RequestBodyWrapperDto.class))).thenReturn(responseBodyWrapperDto);
 
             try {
@@ -577,7 +573,7 @@ public class LoanControllerTest {
     @Test
     public void testGetAllPendingLoans() {
         // Mock the service response
-            ResponseBodyWrapperDto<LoanDto> responseBodyWrapperDto = new ResponseBodyWrapperDto<>(createResponseStatus(), new LoanDto());
+            ResponseBodyWrapperDto<LoanResponseBodyDto> responseBodyWrapperDto = new ResponseBodyWrapperDto<>(createResponseStatus(), new LoanResponseBodyDto());
             when(loanService.createLoan(any(RequestBodyWrapperDto.class))).thenReturn(responseBodyWrapperDto);
 
             try {

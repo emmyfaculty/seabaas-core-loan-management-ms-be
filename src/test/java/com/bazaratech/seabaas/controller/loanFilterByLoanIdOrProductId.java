@@ -4,6 +4,7 @@ import com.bazaratech.seabaas.dto.LoanDto;
 import com.bazaratech.seabaas.dto.request.PermissionDto;
 import com.bazaratech.seabaas.dto.request.RequestBodyWrapperDto;
 import com.bazaratech.seabaas.dto.request.UserDto;
+import com.bazaratech.seabaas.dto.response.LoanResponseBodyDto;
 import com.bazaratech.seabaas.dto.response.ResponseBodyWrapperDto;
 import com.bazaratech.seabaas.dto.response.ResponseStatusDto;
 import com.bazaratech.seabaas.services.LoanService;
@@ -36,7 +37,7 @@ public class loanFilterByLoanIdOrProductId {
     private final ObjectMapper objectMapper = new ObjectMapper();
 
     private MockMvc mockMvc;
-/*
+
     @Test
     public void testFilterLoansWithLoanId() throws Exception {
         UUID loanId = UUID.randomUUID();
@@ -45,18 +46,21 @@ public class loanFilterByLoanIdOrProductId {
         String username = "Sakawa";
 
         RequestBodyWrapperDto request = new RequestBodyWrapperDto();
-        LoanDto loan = new LoanDto();
-        loan.setLoanId(loanId);
-        loan.setProductId(productId);
+        LoanResponseBodyDto loanBody = new LoanResponseBodyDto();
+        loanBody.setLoanId(loanId);
+
+        loanBody.getLoan().setProductId(productId);
+
         UserDto user = new UserDto();
         user.setUsername(username);
         user.setId(userId);
 
         PermissionDto permissionDto = new PermissionDto();
         permissionDto.setUser(user);
-        request.setLoan(loan);
+
+        request.setLoan(loanBody.getLoan());
         request.setPermission(permissionDto);
-        List<LoanDto> loanDtoList = Collections.singletonList(new LoanDto());
+        List<LoanResponseBodyDto> loanDtoList = Collections.singletonList(new LoanResponseBodyDto());
 
         // Mocking loanService.filterLoans() method
         when(loanService.filterLoans(loanId, productId, request)).thenReturn(new ResponseBodyWrapperDto<>(createResponseStatus(),loanDtoList));
@@ -88,19 +92,19 @@ public class loanFilterByLoanIdOrProductId {
         String username = "Sakawa";
 
         RequestBodyWrapperDto request = new RequestBodyWrapperDto();
-        LoanDto loan = new LoanDto();
-        loan.setLoanId(loanId);
-        loan.setProductId(productId);
+        LoanResponseBodyDto responseDto = new LoanResponseBodyDto();
+        responseDto.setLoanId(loanId);
+        responseDto.getLoan().setProductId(productId);
         UserDto user = new UserDto();
         user.setUsername(username);
         user.setId(userId);
 
         PermissionDto permissionDto = new PermissionDto();
         permissionDto.setUser(user);
-        request.setLoan(loan);
+        request.setLoan(request.getLoan());
         request.setPermission(permissionDto);
 
-        List<LoanDto> loanDtoList = Collections.singletonList(new LoanDto());
+        List<LoanResponseBodyDto> loanDtoList = Collections.singletonList(new LoanResponseBodyDto());
 
         // Mocking loanService.filterLoans() method
         when(loanService.filterLoans(loanId, productId, request)).thenReturn(new ResponseBodyWrapperDto<>(createResponseStatus(),loanDtoList));
@@ -124,7 +128,6 @@ public class loanFilterByLoanIdOrProductId {
         assert response.getContentAsString() != null; // Check if response is not empty
     }
 
- */
 
     @Test
     public void testFilterLoansWithoutParameters() throws Exception {
@@ -137,6 +140,8 @@ public class loanFilterByLoanIdOrProductId {
                         .header("accessToken", "token")
                         .param("userId", String.valueOf(UUID.randomUUID()))
                         .param("username", "Sakawa")
+                        .param("loanId", "")
+                        .param("productId", "")
                         .accept(MediaType.APPLICATION_JSON))
                 .andReturn()
                 .getResponse();
