@@ -54,4 +54,14 @@ public class GlobalExceptionHandler {
         exception.printStackTrace(printWriter);
         return new ResponseEntity<>(new ErrorResponse(status,exception.getMessage()),status);
     }
+
+    @ExceptionHandler(value = UnAuthorizedAccess.class)
+    public ResponseEntity<Object> exception(UnAuthorizedAccess exception) {
+        HttpStatus status = HttpStatus.UNAUTHORIZED;
+        // converting the stack trace to String
+        StringWriter stringWriter = new StringWriter();
+        PrintWriter printWriter = new PrintWriter(stringWriter);
+        exception.printStackTrace(printWriter);
+        return new ResponseEntity<>(new ErrorResponse(status,exception.getMessage()),status);
+    }
 }

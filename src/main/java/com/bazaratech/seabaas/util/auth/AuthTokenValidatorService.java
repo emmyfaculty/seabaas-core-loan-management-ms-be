@@ -1,0 +1,24 @@
+package com.bazaratech.seabaas.util.auth;
+
+import com.google.gson.Gson;
+import org.springframework.http.ResponseEntity;
+import org.springframework.stereotype.Service;
+
+@Service
+public class AuthTokenValidatorService {
+
+    private final AuthTokenValidator authTokenValidator;
+
+    public AuthTokenValidatorService(AuthTokenValidator authTokenValidator) {
+        this.authTokenValidator = authTokenValidator;
+    }
+
+    public TokenValidatorResponse validateAuthToken(String token){
+        TokenValidatorRequest request = new TokenValidatorRequest();
+        request.setToken(token);
+        ResponseEntity<TokenValidatorResponse> response = authTokenValidator.validateAuthToken(new Gson().toJson(request));
+
+        return response.getBody();
+    }
+
+}

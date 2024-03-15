@@ -60,6 +60,11 @@ public class SystemEventsAuditService {
     }
 
     public void persistEvents(SystemEventsAuditModel events){
-        systemEventsAuditRepository.save(events);
+        try {
+            systemEventsAuditRepository.save(events);
+        }catch (Exception e){
+
+        }
+
     }
 }
