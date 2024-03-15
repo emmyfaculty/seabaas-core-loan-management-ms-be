@@ -1,582 +1,155 @@
 package com.bazaratech.seabaas.controller;
 
-import com.bazaratech.seabaas.dto.LoanDto;
+import com.bazaratech.seabaas.client.AuthTokenValidatorService;
 import com.bazaratech.seabaas.dto.request.RequestBodyWrapperDto;
 import com.bazaratech.seabaas.dto.response.LoanResponseBodyDto;
 import com.bazaratech.seabaas.dto.response.ResponseBodyWrapperDto;
 import com.bazaratech.seabaas.dto.response.ResponseStatusDto;
-import com.bazaratech.seabaas.services.LoanRepaymentScheduleService;
+import com.bazaratech.seabaas.exceptions.UnAuthorizedAccess;
 import com.bazaratech.seabaas.services.LoanService;
-import com.bazaratech.seabaas.client.AuthTokenValidatorService;
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
-import org.mockito.junit.jupiter.MockitoExtension;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
-import org.springframework.boot.test.mock.mockito.MockBean;
-import org.springframework.http.MediaType;
-import org.springframework.test.web.servlet.MockMvc;
+import org.mockito.Mock;
+import org.mockito.MockitoAnnotations;
+import org.springframework.data.domain.Page;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.validation.BindingResult;
+import org.springframework.validation.MapBindingResult;
+import org.springframework.validation.ObjectError;
 
+import java.util.Collections;
+import java.util.List;
 import java.util.UUID;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-@ExtendWith(MockitoExtension.class)
-@WebMvcTest(LoanController.class)
-public class LoanControllerTest {
-
-    @Autowired
-    private MockMvc mockMvc;
-
-    @MockBean
-    private LoanService loanService;
-
-    @MockBean
-    private LoanRepaymentScheduleService loanRepaymentScheduleService;
-
-    @MockBean
-    private AuthTokenValidatorService authTokenValidatorService;
+class LoanControllerTest {
 
     @InjectMocks
     private LoanController loanController;
 
-    ObjectMapper mapper = new ObjectMapper();
-    //@Test
-    void testCreateLoan() {
-        final String request = "{\n" +
-                "  \"permission\": {\n" +
-                "    \"roles\": [\n" +
-                "      \"string\"\n" +
-                "    ],\n" +
-                "    \"permissions\": [\n" +
-                "      \"string\"\n" +
-                "    ],\n" +
-                "    \"modules\": [\n" +
-                "      \"string\"\n" +
-                "    ],\n" +
-                "    \"tenant_admin\": true,\n" +
-                "    \"user\": {\n" +
-                "      \"id\": \"3fa85f64-5717-4562-b3fc-2c963f66afa6\",\n" +
-                "      \"firstname\": \"string\",\n" +
-                "      \"lastname\": \"string\",\n" +
-                "      \"email\": \"string\",\n" +
-                "      \"username\": \"string\",\n" +
-                "      \"phone\": \"string\",\n" +
-                "      \"image\": \"string\",\n" +
-                "      \"verified\": true,\n" +
-                "      \"is_active\": true\n" +
-                "    }\n" +
-                "  },\n" +
-                "  \"loan\": {\n" +
-                "    \"customerName\": \"string\",\n" +
-                "    \"customerId\": \"string\",\n" +
-                "    \"acctNo\": \"string\",\n" +
-                "    \"bvn\": \"string\",\n" +
-                "    \"loanPurpose\": \"string\",\n" +
-                "    \"principal\": 1200,\n" +
-                "    \"interestRate\": 6,\n" +
-                "    \"tenorValue\": 5,\n" +
-                "    \"tenorPeriod\": \"HOURS\",\n" +
-                "    \"isMoratoriumReq\": true,\n" +
-                "    \"moratoriumValue\": 2,\n" +
-                "    \"moratoriumPeriod\": \"string\",\n" +
-                "    \"moratoriumDuration\": \"string\",\n" +
-                "    \"isGraceReq\": true,\n" +
-                "    \"graceValue\": 0,\n" +
-                "    \"gracePeriod\": \"string\",\n" +
-                "    \"disburseMethod\": \"ON_APPROVAL\",\n" +
-                "    \"disburseAcct\": \"string\",\n" +
-                "    \"disburseDate\": \"2024-03-15T12:31:51.203Z\",\n" +
-                "    \"otherAcctNo\": \"string\",\n" +
-                "    \"isDisburseNotReq\": true,\n" +
-                "    \"notificationChannel\": \"string\",\n" +
-                "    \"repaymentChannel\": \"string\",\n" +
-                "    \"repaymentSource\": \"string\",\n" +
-                "    \"repaymentAcct\": \"string\",\n" +
-                "    \"status\": \"string\",\n" +
-                "    \"tenantId\": \"string\",\n" +
-                "    \"equityContribution\": 0,\n" +
-                "    \"repaymentFrequency\": \"DAILY\",\n" +
-                "    \"repaymentFrequencyPeriod\": \"string\",\n" +
-                "    \"repaymentFrequencyStartDate\": \"string\",\n" +
-                "    \"repaymentFrequencyValue\": \"string\",\n" +
-                "    \"repaymentPattern\": \"REDUCING_BALANCE\",\n" +
-                "    \"disbursementAccountLedgerId\": \"string\",\n" +
-                "    \"customerCategory\": \"string\",\n" +
-                "    \"oldData\": \"string\",\n" +
-                "    \"supportingDocument\": \"string\",\n" +
-                "    \"currency\": \"NGN\",\n" +
-                "    \"channel\": \"string\",\n" +
-                "    \"disbursementAccountSource\": \"CUSTOMER_REPAYMENT_ACCOUNT\",\n" +
-                "    \"interestAccrualOption\": \"ON_REQUEST_APPROVAL\",\n" +
-                "    \"productId\": \"98765432-1098-7654-3210-987654321000\",\n" +
-                "    \"productType\": \"3fa85f64-5717-4562-b3fc-2c963f66afa6\",\n" +
-                "    \"notificationEnabled\": true\n" +
-                "  }\n" +
-                "}";
+    @Mock
+    private LoanService loanService;
 
-        LoanResponseBodyDto loanResponse;
+    @Mock
+    private AuthTokenValidatorService tokenValidationService;
 
-        {
-            try {
-                loanResponse = mapper.readValue(request, LoanResponseBodyDto.class);
-
-            } catch (JsonProcessingException e) {
-                throw new RuntimeException(e);
-            }
-            // Mocking the behavior of the loanService
-            ResponseBodyWrapperDto<LoanResponseBodyDto> responseBodyWrapperDto = new ResponseBodyWrapperDto<>(createResponseStatus(), loanResponse);
-            when(loanService.createLoan(any(RequestBodyWrapperDto.class))).thenReturn(responseBodyWrapperDto);
-
-
-            // When/Then
-            try {
-                mockMvc.perform(post("/api/v1/loans")
-                                .contentType(MediaType.APPLICATION_JSON)
-                                .header("accessToken", "token")
-                                .param("userId", String.valueOf(UUID.randomUUID()))
-                                .param("username", "Sakawa")
-                                .content(request))
-                        .andExpect(status().isOk());
-            } catch (Exception e) {
-                throw new RuntimeException(e);
-            }
-        }
+    @BeforeEach
+    void setUp() {
+        MockitoAnnotations.openMocks(this);
     }
 
-   // @Test
-    void testSaveLoanDraft() {
-        final String request = "{\n" +
-                "  \"permission\": {\n" +
-                "    \"roles\": [\n" +
-                "      \"string\"\n" +
-                "    ],\n" +
-                "    \"permissions\": [\n" +
-                "      \"string\"\n" +
-                "    ],\n" +
-                "    \"modules\": [\n" +
-                "      \"string\"\n" +
-                "    ],\n" +
-                "    \"tenant_admin\": true,\n" +
-                "    \"user\": {\n" +
-                "      \"id\": \"3fa85f64-5717-4562-b3fc-2c963f66afa6\",\n" +
-                "      \"firstname\": \"string\",\n" +
-                "      \"lastname\": \"string\",\n" +
-                "      \"email\": \"string\",\n" +
-                "      \"username\": \"string\",\n" +
-                "      \"phone\": \"string\",\n" +
-                "      \"image\": \"string\",\n" +
-                "      \"verified\": true,\n" +
-                "      \"is_active\": true\n" +
-                "    }\n" +
-                "  },\n" +
-                "  \"loan\": {\n" +
-                "    \"customerName\": \"string\",\n" +
-                "    \"customerId\": \"string\",\n" +
-                "    \"acctNo\": \"string\",\n" +
-                "    \"bvn\": \"string\",\n" +
-                "    \"loanPurpose\": \"string\",\n" +
-                "    \"principal\": 1200,\n" +
-                "    \"interestRate\": 6,\n" +
-                "    \"tenorValue\": 5,\n" +
-                "    \"tenorPeriod\": \"HOURS\",\n" +
-                "    \"isMoratoriumReq\": true,\n" +
-                "    \"moratoriumValue\": 2,\n" +
-                "    \"moratoriumPeriod\": \"string\",\n" +
-                "    \"moratoriumDuration\": \"string\",\n" +
-                "    \"isGraceReq\": true,\n" +
-                "    \"graceValue\": 0,\n" +
-                "    \"gracePeriod\": \"string\",\n" +
-                "    \"disburseMethod\": \"ON_APPROVAL\",\n" +
-                "    \"disburseAcct\": \"string\",\n" +
-                "    \"disburseDate\": \"2024-03-15T12:31:51.203Z\",\n" +
-                "    \"otherAcctNo\": \"string\",\n" +
-                "    \"isDisburseNotReq\": true,\n" +
-                "    \"notificationChannel\": \"string\",\n" +
-                "    \"repaymentChannel\": \"string\",\n" +
-                "    \"repaymentSource\": \"string\",\n" +
-                "    \"repaymentAcct\": \"string\",\n" +
-                "    \"status\": \"string\",\n" +
-                "    \"tenantId\": \"string\",\n" +
-                "    \"equityContribution\": 0,\n" +
-                "    \"repaymentFrequency\": \"DAILY\",\n" +
-                "    \"repaymentFrequencyPeriod\": \"string\",\n" +
-                "    \"repaymentFrequencyStartDate\": \"string\",\n" +
-                "    \"repaymentFrequencyValue\": \"string\",\n" +
-                "    \"repaymentPattern\": \"REDUCING_BALANCE\",\n" +
-                "    \"disbursementAccountLedgerId\": \"string\",\n" +
-                "    \"customerCategory\": \"string\",\n" +
-                "    \"oldData\": \"string\",\n" +
-                "    \"supportingDocument\": \"string\",\n" +
-                "    \"currency\": \"NGN\",\n" +
-                "    \"channel\": \"string\",\n" +
-                "    \"disbursementAccountSource\": \"CUSTOMER_REPAYMENT_ACCOUNT\",\n" +
-                "    \"interestAccrualOption\": \"ON_REQUEST_APPROVAL\",\n" +
-                "    \"productId\": \"98765432-1098-7654-3210-987654321000\",\n" +
-                "    \"productType\": \"3fa85f64-5717-4562-b3fc-2c963f66afa6\",\n" +
-                "    \"notificationEnabled\": true\n" +
-                "  }\n" +
-                "}";
+    @Test
+    void testCreateLoanWithValidTokenAndValidRequest() {
+        String accessToken = "validToken";
+        RequestBodyWrapperDto request = new RequestBodyWrapperDto();
 
-        LoanResponseBodyDto loanRequest;
+        when(tokenValidationService.isTokenInvalid(anyString())).thenReturn(false);
 
-        {
-            try {
-                loanRequest = mapper.readValue(request, LoanResponseBodyDto.class);
+        LoanResponseBodyDto loanResponseBodyDto = new LoanResponseBodyDto();
+        when(loanService.createLoan(request)).thenReturn(new ResponseBodyWrapperDto<>(createResponseStatus(),loanResponseBodyDto));
 
-            } catch (JsonProcessingException e) {
-                throw new RuntimeException(e);
-            }
-            // Mocking the behavior of the loanService
-            ResponseBodyWrapperDto<LoanResponseBodyDto> responseBodyWrapperDto = new ResponseBodyWrapperDto<>(createResponseStatus(), loanRequest);
-            when(loanService.createLoan(any(RequestBodyWrapperDto.class))).thenReturn(responseBodyWrapperDto);
+        ResponseEntity<ResponseBodyWrapperDto<LoanResponseBodyDto>> responseEntity = loanController.create(accessToken, request, null);
 
-
-            // When/Then
-            try {
-                mockMvc.perform(post("/api/v1/loans/save-draft")
-                                .contentType(MediaType.APPLICATION_JSON)
-                                .header("accessToken", "token")
-                                .param("userId", String.valueOf(UUID.randomUUID()))
-                                .param("username", "Sakawa")
-                                .content(request))
-                        .andExpect(status().isOk());
-            } catch (Exception e) {
-                throw new RuntimeException(e);
-            }
-        }
+        assertEquals(HttpStatus.OK, responseEntity.getStatusCode());
+        assertNotNull(responseEntity.getBody());
+        assertEquals(loanResponseBodyDto, responseEntity.getBody().getData());
     }
 
-    //@Test
-    void testUpdateLoan() {
-        final String request = "{\n" +
-                "  \"permission\": {\n" +
-                "    \"roles\": [\n" +
-                "      \"string\"\n" +
-                "    ],\n" +
-                "    \"permissions\": [\n" +
-                "      \"string\"\n" +
-                "    ],\n" +
-                "    \"modules\": [\n" +
-                "      \"string\"\n" +
-                "    ],\n" +
-                "    \"tenant_admin\": true,\n" +
-                "    \"user\": {\n" +
-                "      \"id\": \"3fa85f64-5717-4562-b3fc-2c963f66afa6\",\n" +
-                "      \"firstname\": \"string\",\n" +
-                "      \"lastname\": \"string\",\n" +
-                "      \"email\": \"string\",\n" +
-                "      \"username\": \"string\",\n" +
-                "      \"phone\": \"string\",\n" +
-                "      \"image\": \"string\",\n" +
-                "      \"verified\": true,\n" +
-                "      \"is_active\": true\n" +
-                "    }\n" +
-                "  },\n" +
-                "  \"loan\": {\n" +
-                "    \"customerName\": \"string\",\n" +
-                "    \"customerId\": \"string\",\n" +
-                "    \"acctNo\": \"string\",\n" +
-                "    \"bvn\": \"string\",\n" +
-                "    \"loanPurpose\": \"string\",\n" +
-                "    \"principal\": 1200,\n" +
-                "    \"interestRate\": 6,\n" +
-                "    \"tenorValue\": 5,\n" +
-                "    \"tenorPeriod\": \"HOURS\",\n" +
-                "    \"isMoratoriumReq\": true,\n" +
-                "    \"moratoriumValue\": 2,\n" +
-                "    \"moratoriumPeriod\": \"string\",\n" +
-                "    \"moratoriumDuration\": \"string\",\n" +
-                "    \"isGraceReq\": true,\n" +
-                "    \"graceValue\": 0,\n" +
-                "    \"gracePeriod\": \"string\",\n" +
-                "    \"disburseMethod\": \"ON_APPROVAL\",\n" +
-                "    \"disburseAcct\": \"string\",\n" +
-                "    \"disburseDate\": \"2024-03-15T12:31:51.203Z\",\n" +
-                "    \"otherAcctNo\": \"string\",\n" +
-                "    \"isDisburseNotReq\": true,\n" +
-                "    \"notificationChannel\": \"string\",\n" +
-                "    \"repaymentChannel\": \"string\",\n" +
-                "    \"repaymentSource\": \"string\",\n" +
-                "    \"repaymentAcct\": \"string\",\n" +
-                "    \"status\": \"string\",\n" +
-                "    \"tenantId\": \"string\",\n" +
-                "    \"equityContribution\": 0,\n" +
-                "    \"repaymentFrequency\": \"DAILY\",\n" +
-                "    \"repaymentFrequencyPeriod\": \"string\",\n" +
-                "    \"repaymentFrequencyStartDate\": \"string\",\n" +
-                "    \"repaymentFrequencyValue\": \"string\",\n" +
-                "    \"repaymentPattern\": \"REDUCING_BALANCE\",\n" +
-                "    \"disbursementAccountLedgerId\": \"string\",\n" +
-                "    \"customerCategory\": \"string\",\n" +
-                "    \"oldData\": \"string\",\n" +
-                "    \"supportingDocument\": \"string\",\n" +
-                "    \"currency\": \"NGN\",\n" +
-                "    \"channel\": \"string\",\n" +
-                "    \"disbursementAccountSource\": \"CUSTOMER_REPAYMENT_ACCOUNT\",\n" +
-                "    \"interestAccrualOption\": \"ON_REQUEST_APPROVAL\",\n" +
-                "    \"productId\": \"98765432-1098-7654-3210-987654321000\",\n" +
-                "    \"productType\": \"3fa85f64-5717-4562-b3fc-2c963f66afa6\",\n" +
-                "    \"notificationEnabled\": true\n" +
-                "  }\n" +
-                "}";
+    @Test
+    void testCreateLoanWithValidationErrors() {
+        String token = "validToken";
+        RequestBodyWrapperDto request = new RequestBodyWrapperDto();
+        BindingResult result = mock(BindingResult.class);
+        when(result.hasErrors()).thenReturn(true);
+        when(result.getAllErrors()).thenReturn(Collections.singletonList(new ObjectError("", "Validation Error")));
 
-        LoanResponseBodyDto loanRequest;
+        ResponseEntity<ResponseBodyWrapperDto<LoanResponseBodyDto>> responseEntity = loanController.create(token, request, result);
 
-        {
-            try {
-                loanRequest = mapper.readValue(request, LoanResponseBodyDto.class);
-
-            } catch (JsonProcessingException e) {
-                throw new RuntimeException(e);
-            }
-            // Mocking the behavior of the loanService
-            ResponseBodyWrapperDto<LoanResponseBodyDto> responseBodyWrapperDto = new ResponseBodyWrapperDto<>(createResponseStatus(), loanRequest);
-            when(loanService.createLoan(any(RequestBodyWrapperDto.class))).thenReturn(responseBodyWrapperDto);
-
-            try {
-                mockMvc.perform(put("/api/v1/loans/4a2bfb1b-b907-41c3-8fb7-bab22c3b050e")
-                                .contentType(MediaType.APPLICATION_JSON)
-                                .header("accessToken", "token")
-                                .param("userId", String.valueOf(UUID.randomUUID()))
-                                .param("username", "Sakawa")
-                                .content(request))
-                        .andExpect(status().isOk());
-            } catch (Exception e) {
-                throw new RuntimeException(e);
-            }
-        }
+        assertNotNull(responseEntity.getBody());
+        assertNotNull(responseEntity.getBody().getStatus());
+        assertEquals("1", responseEntity.getBody().getStatus().getStatusCode());
+        assertNotNull(responseEntity.getBody().getStatus().getStatusDesc());
     }
 
-    //@Test
-    void testApprovePendingLoans(){
-        String request = "{\n" +
-                "  \"permission\": {\n" +
-                "    \"roles\": [\n" +
-                "      \"string\"\n" +
-                "    ],\n" +
-                "    \"permissions\": [\n" +
-                "      \"string\"\n" +
-                "    ],\n" +
-                "    \"modules\": [\n" +
-                "      \"string\"\n" +
-                "    ],\n" +
-                "    \"tenant_admin\": true,\n" +
-                "    \"user\": {\n" +
-                "      \"id\": \"3fa85f64-5717-4562-b3fc-2c963f66afa6\",\n" +
-                "      \"firstname\": \"string\",\n" +
-                "      \"lastname\": \"string\",\n" +
-                "      \"email\": \"string\",\n" +
-                "      \"username\": \"string\",\n" +
-                "      \"phone\": \"string\",\n" +
-                "      \"image\": \"string\",\n" +
-                "      \"verified\": true,\n" +
-                "      \"is_active\": true\n" +
-                "    }\n" +
-                "  },\n" +
-                "  \"loan\": {\n" +
-                "    \"customerName\": \"string\",\n" +
-                "    \"customerId\": \"string\",\n" +
-                "    \"acctNo\": \"string\",\n" +
-                "    \"bvn\": \"string\",\n" +
-                "    \"loanPurpose\": \"string\",\n" +
-                "    \"principal\": 1200,\n" +
-                "    \"interestRate\": 6,\n" +
-                "    \"tenorValue\": 5,\n" +
-                "    \"tenorPeriod\": \"HOURS\",\n" +
-                "    \"isMoratoriumReq\": true,\n" +
-                "    \"moratoriumValue\": 2,\n" +
-                "    \"moratoriumPeriod\": \"string\",\n" +
-                "    \"moratoriumDuration\": \"string\",\n" +
-                "    \"isGraceReq\": true,\n" +
-                "    \"graceValue\": 0,\n" +
-                "    \"gracePeriod\": \"string\",\n" +
-                "    \"disburseMethod\": \"ON_APPROVAL\",\n" +
-                "    \"disburseAcct\": \"string\",\n" +
-                "    \"disburseDate\": \"2024-03-15T12:31:51.203Z\",\n" +
-                "    \"otherAcctNo\": \"string\",\n" +
-                "    \"isDisburseNotReq\": true,\n" +
-                "    \"notificationChannel\": \"string\",\n" +
-                "    \"repaymentChannel\": \"string\",\n" +
-                "    \"repaymentSource\": \"string\",\n" +
-                "    \"repaymentAcct\": \"string\",\n" +
-                "    \"status\": \"string\",\n" +
-                "    \"tenantId\": \"string\",\n" +
-                "    \"equityContribution\": 0,\n" +
-                "    \"repaymentFrequency\": \"DAILY\",\n" +
-                "    \"repaymentFrequencyPeriod\": \"string\",\n" +
-                "    \"repaymentFrequencyStartDate\": \"string\",\n" +
-                "    \"repaymentFrequencyValue\": \"string\",\n" +
-                "    \"repaymentPattern\": \"REDUCING_BALANCE\",\n" +
-                "    \"disbursementAccountLedgerId\": \"string\",\n" +
-                "    \"customerCategory\": \"string\",\n" +
-                "    \"oldData\": \"string\",\n" +
-                "    \"supportingDocument\": \"string\",\n" +
-                "    \"currency\": \"NGN\",\n" +
-                "    \"channel\": \"string\",\n" +
-                "    \"disbursementAccountSource\": \"CUSTOMER_REPAYMENT_ACCOUNT\",\n" +
-                "    \"interestAccrualOption\": \"ON_REQUEST_APPROVAL\",\n" +
-                "    \"productId\": \"98765432-1098-7654-3210-987654321000\",\n" +
-                "    \"productType\": \"3fa85f64-5717-4562-b3fc-2c963f66afa6\",\n" +
-                "    \"notificationEnabled\": true\n" +
-                "  }\n" +
-                "}";
 
-        LoanResponseBodyDto loanRequest;
+    @Test
+    void testGetAllLoansWithValidToken() {
+        UUID userId = UUID.randomUUID();
+        String username = "testUser";
+        String accessToken = "validToken";
 
-        {
-            try {
-                loanRequest = mapper.readValue(request, LoanResponseBodyDto.class);
+        when(tokenValidationService.isTokenInvalid(anyString())).thenReturn(false);
 
-            } catch (JsonProcessingException e) {
-                throw new RuntimeException(e);
-            }
-            // Mocking the behavior of the loanService
-            ResponseBodyWrapperDto<LoanResponseBodyDto> responseBodyWrapperDto = new ResponseBodyWrapperDto<>(createResponseStatus(), loanRequest);
-            when(loanService.createLoan(any(RequestBodyWrapperDto.class))).thenReturn(responseBodyWrapperDto);
+        ResponseEntity<ResponseBodyWrapperDto<Page<LoanResponseBodyDto>>> responseEntity = loanController.getAllLoans(0, 50, accessToken, userId, username);
 
-            try {
-                mockMvc.perform(post("/api/v1/loans/request-approval/c6247feb-9ba9-44ef-8563-a6b7ba316806")
-                                .contentType(MediaType.APPLICATION_JSON)
-                                .header("accessToken", "token")
-                                .param("userId", String.valueOf(UUID.randomUUID()))
-                                .param("username", "Sakawa")
-                                .content(request))
-                        .andExpect(status().isOk());
-            } catch (Exception e) {
-                throw new RuntimeException(e);
-            }
-        }
+        assertEquals(HttpStatus.OK, responseEntity.getStatusCode());
 
     }
 
-    //@Test
-    void testRequestLoanApproval(){
-        String request = "{\n" +
-                "  \"permission\": {\n" +
-                "    \"roles\": [\n" +
-                "      \"string\"\n" +
-                "    ],\n" +
-                "    \"permissions\": [\n" +
-                "      \"string\"\n" +
-                "    ],\n" +
-                "    \"modules\": [\n" +
-                "      \"string\"\n" +
-                "    ],\n" +
-                "    \"tenant_admin\": true,\n" +
-                "    \"user\": {\n" +
-                "      \"id\": \"3fa85f64-5717-4562-b3fc-2c963f66afa6\",\n" +
-                "      \"firstname\": \"string\",\n" +
-                "      \"lastname\": \"string\",\n" +
-                "      \"email\": \"string\",\n" +
-                "      \"username\": \"string\",\n" +
-                "      \"phone\": \"string\",\n" +
-                "      \"image\": \"string\",\n" +
-                "      \"verified\": true,\n" +
-                "      \"is_active\": true\n" +
-                "    }\n" +
-                "  },\n" +
-                "  \"loan\": {\n" +
-                "    \"customerName\": \"string\",\n" +
-                "    \"customerId\": \"string\",\n" +
-                "    \"acctNo\": \"string\",\n" +
-                "    \"bvn\": \"string\",\n" +
-                "    \"loanPurpose\": \"string\",\n" +
-                "    \"principal\": 1200,\n" +
-                "    \"interestRate\": 6,\n" +
-                "    \"tenorValue\": 5,\n" +
-                "    \"tenorPeriod\": \"HOURS\",\n" +
-                "    \"isMoratoriumReq\": true,\n" +
-                "    \"moratoriumValue\": 2,\n" +
-                "    \"moratoriumPeriod\": \"string\",\n" +
-                "    \"moratoriumDuration\": \"string\",\n" +
-                "    \"isGraceReq\": true,\n" +
-                "    \"graceValue\": 0,\n" +
-                "    \"gracePeriod\": \"string\",\n" +
-                "    \"disburseMethod\": \"ON_APPROVAL\",\n" +
-                "    \"disburseAcct\": \"string\",\n" +
-                "    \"disburseDate\": \"2024-03-15T12:31:51.203Z\",\n" +
-                "    \"otherAcctNo\": \"string\",\n" +
-                "    \"isDisburseNotReq\": true,\n" +
-                "    \"notificationChannel\": \"string\",\n" +
-                "    \"repaymentChannel\": \"string\",\n" +
-                "    \"repaymentSource\": \"string\",\n" +
-                "    \"repaymentAcct\": \"string\",\n" +
-                "    \"status\": \"string\",\n" +
-                "    \"tenantId\": \"string\",\n" +
-                "    \"equityContribution\": 0,\n" +
-                "    \"repaymentFrequency\": \"DAILY\",\n" +
-                "    \"repaymentFrequencyPeriod\": \"string\",\n" +
-                "    \"repaymentFrequencyStartDate\": \"string\",\n" +
-                "    \"repaymentFrequencyValue\": \"string\",\n" +
-                "    \"repaymentPattern\": \"REDUCING_BALANCE\",\n" +
-                "    \"disbursementAccountLedgerId\": \"string\",\n" +
-                "    \"customerCategory\": \"string\",\n" +
-                "    \"oldData\": \"string\",\n" +
-                "    \"supportingDocument\": \"string\",\n" +
-                "    \"currency\": \"NGN\",\n" +
-                "    \"channel\": \"string\",\n" +
-                "    \"disbursementAccountSource\": \"CUSTOMER_REPAYMENT_ACCOUNT\",\n" +
-                "    \"interestAccrualOption\": \"ON_REQUEST_APPROVAL\",\n" +
-                "    \"productId\": \"98765432-1098-7654-3210-987654321000\",\n" +
-                "    \"productType\": \"3fa85f64-5717-4562-b3fc-2c963f66afa6\",\n" +
-                "    \"notificationEnabled\": true\n" +
-                "  }\n" +
-                "}";
+    @Test
+    void testFilterLoansWithValidTokenAndLoanId() {
+        UUID loanId = UUID.randomUUID();
+        UUID productId = null;
+        UUID userId = UUID.randomUUID();
+        String username = "testUser";
+        String accessToken = "validToken";
 
-        LoanResponseBodyDto loanRequest;
+        when(tokenValidationService.isTokenInvalid(anyString())).thenReturn(false);
 
-        {
-            try {
-                loanRequest = mapper.readValue(request, LoanResponseBodyDto.class);
+        List<LoanResponseBodyDto> loanList = Collections.singletonList(new LoanResponseBodyDto());
 
-            } catch (JsonProcessingException e) {
-                throw new RuntimeException(e);
-            }
-            // Mocking the behavior of the loanService
-            ResponseBodyWrapperDto<LoanResponseBodyDto> responseBodyWrapperDto = new ResponseBodyWrapperDto<>(createResponseStatus(), loanRequest);
-            when(loanService.createLoan(any(RequestBodyWrapperDto.class))).thenReturn(responseBodyWrapperDto);
+        when(loanService.filterLoans(eq(loanId), eq(productId), any())).thenReturn(new ResponseBodyWrapperDto<>(createResponseStatus(), loanList));
 
-            try {
-                mockMvc.perform(post("/api/v1/loans/confirm-approval/b23a998a-ee14-4df2-a29b-268c0c08a3ae")
-                                .contentType(MediaType.APPLICATION_JSON)
-                                .header("accessToken", "token")
-                                .param("userId", String.valueOf(UUID.randomUUID()))
-                                .param("username", "Sakawa")
-                                .content(request))
-                        .andExpect(status().isOk());
-            } catch (Exception e) {
-                throw new RuntimeException(e);
-            }
-        }
+        ResponseEntity<ResponseBodyWrapperDto<List<LoanResponseBodyDto>>> responseEntity = loanController.filterLoans(loanId, productId, accessToken, userId, username);
 
+        assertEquals(HttpStatus.OK, responseEntity.getStatusCode());
+        assertNotNull(responseEntity.getBody());
+        assertEquals(loanList, responseEntity.getBody().getData());
     }
 
-    //@Test
-    public void testGetAllPendingLoans() {
-        // Mock the service response
-            ResponseBodyWrapperDto<LoanResponseBodyDto> responseBodyWrapperDto = new ResponseBodyWrapperDto<>(createResponseStatus(), new LoanResponseBodyDto());
-            when(loanService.createLoan(any(RequestBodyWrapperDto.class))).thenReturn(responseBodyWrapperDto);
+    @Test
+    void testFilterLoansWithInvalidToken() {
+        UUID loanId = UUID.randomUUID();
+        UUID productId = null;
+        UUID userId = UUID.randomUUID();
+        String username = "testUser";
+        String accessToken = "invalidToken";
 
-            try {
-                mockMvc.perform(get("/api/v1/loans/all/pending-loans")
-                                .contentType(MediaType.APPLICATION_JSON)
-                                .header("accessToken", "token")
-                                .param("userId", String.valueOf(UUID.randomUUID()))
-                                .param("username", "Sakawa")
-                        )
-                        .andExpect(status().isOk());
-            } catch (Exception e) {
-                throw new RuntimeException(e);
-            }
+        when(tokenValidationService.isTokenInvalid(anyString())).thenReturn(true);
+
+        assertThrows(UnAuthorizedAccess.class,
+                () -> loanController.filterLoans(loanId, productId, accessToken, userId, username));
+    }
+
+    @Test
+    void testFilterLoansWithEmptyLoanIdAndProductId() {
+        UUID loanId = null;
+        UUID productId = null;
+        UUID userId = UUID.randomUUID();
+        String username = "testUser";
+        String accessToken = "validToken";
+
+        when(tokenValidationService.isTokenInvalid(anyString())).thenReturn(false);
+
+        ResponseEntity<ResponseBodyWrapperDto<List<LoanResponseBodyDto>>> responseEntity = loanController.filterLoans(loanId, productId, accessToken, userId, username);
+
+        assertEquals(HttpStatus.BAD_REQUEST, responseEntity.getStatusCode());
+        assertNotNull(responseEntity.getBody());
+        assertNotNull(responseEntity.getBody().getStatus());
+        assertEquals("1", responseEntity.getBody().getStatus().getStatusCode());
+        assertEquals("Both loanId and productId cannot be empty", responseEntity.getBody().getStatus().getStatusDesc());
+        assertNull(responseEntity.getBody().getData());
     }
 
     private ResponseStatusDto createResponseStatus() {

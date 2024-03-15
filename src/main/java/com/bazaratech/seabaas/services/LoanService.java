@@ -88,6 +88,7 @@ public class LoanService {
                     loanModel.setLastModifiedById(request.getPermission().getUser().getId());
                     loanModel.setLastModifiedDate(getCurrentTimestamp());
                     loanModel.setDateCreated(getCurrentTimestamp());
+                    loanModel.setLoanAccount(null);
                     loanModel.setApplicationStage(LoanActivityState.INITIATION);
                     loanModel.setDisbursementAccountSource(request.getLoan().getDisbursementAccountSource());
                     //validate disbursement details
@@ -108,7 +109,7 @@ public class LoanService {
                         logLoanActivities(res, LoanActivityState.INITIATION, "createLoan");
                         recordSystemsAuditEvent(request, "createLoan", res.getLoanId(), LoanActivityState.INITIATION);
                     }catch (Exception e){
-                        throw new InternalErrorException("An error occurred: "+ e.getLocalizedMessage());
+                        throw new InternalErrorException("Oops! Something went wrong. Contact system administrator: "+ e.getLocalizedMessage());
                     }
                     LoanResponseBodyDto loanResponse = new LoanResponseBodyDto();
                     loanResponse.setLoan(convertModelToDto(res));
@@ -176,13 +177,18 @@ public class LoanService {
                         //validate disbursement details
                         boolean disbursementStatus = disbursementMethodService.isDisbursementDateRequired(updatedLoan.getDisburseMethod());
 
-                        if ((updatedLoan.getDisburseDate() == null || updatedLoan.getDisburseDate().toString().isEmpty()) && disbursementStatus) {
+                        if ((updatedLoan.getDisburseDate() == null || request.getLoan().getDisburseDate().toString().isEmpty()) && disbursementStatus){
                             throw new BadRequestException("Disbursement option selected requires disbursement date which is not provided!");
                         }
+
+                        if (!productOptional.get().getCurrency().equalsIgnoreCase(request.getLoan().getCurrency()))
+                            throw new BadRequestException("The currency of the selected product does not match the provided currency.");
+
 
                         existingLoan.setLastModifiedBy(request.getPermission().getUser().getUsername());
                         existingLoan.setLastModifiedById(request.getPermission().getUser().getId());
                         existingLoan.setLastModifiedDate(getCurrentTimestamp());
+                        existingLoan.setLoanAccount(null);
 
                         LoanModel updated = loanRepository.save(existingLoan);
 
@@ -196,13 +202,13 @@ public class LoanService {
 
                         return new ResponseBodyWrapperDto<>(createResponseStatusDto(), loanResponse);
                     } else {
-                        throw new BadRequestException("Loan interest rate is less than the product minimum or greater than the product maximum");
+                        throw new BadRequestException("Loan interest rate is outside the range of the product minimum and the product maximum");
                     }
                 } else {
-                    throw new BadRequestException("Loan tenor is less than the product minimum or greater than the product maximum");
+                    throw new BadRequestException("Loan tenor is outside the range of the product minimum and the product maximum");
                 }
             } else {
-                throw new BadRequestException("Loan amount is less than the product minimum or greater than the product maximum");
+                throw new BadRequestException("Loan amount is outside the range of the product minimum and the product maximum");
             }
     }
 
@@ -338,7 +344,7 @@ public class LoanService {
             logLoanActivities(draft, LoanActivityState.DRAFT, "createLoanDraft");
             recordSystemsAuditEvent(request, "createLoanDraft", draft.getLoanId(), LoanActivityState.DRAFT);
         }catch (Exception e){
-            throw new InternalErrorException("An error has occurred. Try again!");
+            throw new InternalErrorException("Oops! Something went wrong. Contact system administrator.");
         }
         return new ResponseBodyWrapperDto<>(createResponseStatusDto(),loanResponse);
     }
@@ -440,11 +446,6 @@ public class LoanService {
         return modelMapper.map(loanDto, LoanModel.class);
     }
 
-    public ProductModel toProductEntity(ProductDto productDto) {
-        ModelMapper modelMapper = ModelMapperUtil.getModelMapper();
-        return modelMapper.map(productDto, ProductModel.class);
-    }
-
     @Async
     protected void recordSystemsAuditEvent(RequestBodyWrapperDto request, String eventName, UUID loanId, LoanActivityState eventType) {
         SystemEventsAuditModel systemEventsAuditModel = new SystemEventsAuditModel();
@@ -454,6 +455,7 @@ public class LoanService {
         systemEventsAuditModel.setLoanId(loanId);
         systemEventsAuditModel.setDetails(new Gson().toJson(request));
         systemEventsAuditModel.setActorId(request.getPermission().getUser().getId());
+        systemEventsAuditModel.setActorUsername(request.getPermission().getUser().getUsername());
         systemEventsAuditModel.setCreatedBy(request.getPermission().getUser().getUsername());
 
         systemEventsAuditService.createEvent(systemEventsAuditModel);

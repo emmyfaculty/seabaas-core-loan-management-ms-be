@@ -27,4 +27,14 @@ public class AuthTokenValidatorService {
         return response.getBody();
     }
 
+    public boolean isTokenInvalid(String token) {
+        //---- DISABLED TEMPORARY -----
+        /*
+        TokenValidatorResponse response = validateAuthToken(token);
+
+        return response != null && "token_not_valid".equalsIgnoreCase(response.getCode());
+
+         */
+        return false;
+    }
 }

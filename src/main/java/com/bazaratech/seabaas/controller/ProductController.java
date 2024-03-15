@@ -27,7 +27,7 @@ public class ProductController {
         this.productService = productService;
     }
 
-    @Operation(summary = "Get all products", description = "Retrieve a list of all products", tags = { "products", "get" })
+    @Operation(summary = "Get all products", description = "Retrieve a list of all products")
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "Successful operation", content = {
                     @Content(mediaType = "application/json", schema = @Schema(implementation = ResponseBodyWrapperDto.class)) })
