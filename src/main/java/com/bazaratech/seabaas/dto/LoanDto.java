@@ -22,7 +22,6 @@ import java.util.UUID;
 @Setter
 @JsonIgnoreProperties(ignoreUnknown = true)
 public class LoanDto{
-    private UUID loanId;
     @NotBlank(message = "Customer name cannot be empty")
     private String customerName;
 
@@ -82,7 +81,6 @@ public class LoanDto{
     @NotBlank(message = "Disbursement account ledger cannot be empty")
     private String disbursementAccountLedgerId;
     private String customerCategory;
-    private String loanAccount;
     private String oldData;
     private boolean isNotificationEnabled;
     private String supportingDocument;
