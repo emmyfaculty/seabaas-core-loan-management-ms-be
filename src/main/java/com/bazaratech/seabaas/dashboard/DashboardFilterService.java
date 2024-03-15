@@ -69,18 +69,16 @@ public class DashboardFilterService {
 
     @Async
     protected void recordSystemsAuditEvent(RequestBodyWrapperDto request, String eventName, UUID loanId, LoanActivityState eventType) {
-        LoanModel loan = new LoanModel();
-        loan.setLoanId(loanId);
         SystemEventsAuditModel systemEventsAuditModel = new SystemEventsAuditModel();
         systemEventsAuditModel.setDateCreated(getCurrentTimestamp());
         systemEventsAuditModel.setEventDescription(eventName);
         systemEventsAuditModel.setEventType(eventType);
-        systemEventsAuditModel.setLoanId(loan);
+        systemEventsAuditModel.setLoanId(loanId);
         systemEventsAuditModel.setDetails(new Gson().toJson(request));
         systemEventsAuditModel.setActorId(request.getPermission().getUser().getId());
         systemEventsAuditModel.setCreatedBy(request.getPermission().getUser().getUsername());
 
-        systemEventsAuditService.persistEvents(systemEventsAuditModel);
+        systemEventsAuditService.createEvent(systemEventsAuditModel);
     }
     private Timestamp getCurrentTimestamp() {
         LocalDateTime localDateTime = LocalDateTime.now();

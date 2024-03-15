@@ -1,6 +1,8 @@
 package com.bazaratech.seabaas.services;
 
 import com.bazaratech.seabaas.dto.SystemEventsAuditDto;
+import com.bazaratech.seabaas.dto.request.RequestBodyWrapperDto;
+import com.bazaratech.seabaas.model.LoanModel;
 import com.bazaratech.seabaas.model.SystemEventsAuditModel;
 import com.bazaratech.seabaas.repository.SystemEventsAuditRepository;
 import org.modelmapper.ModelMapper;
@@ -25,28 +27,18 @@ public class SystemEventsAuditService {
         this.modelMapper = modelMapper;
     }
 
-    public SystemEventsAuditDto createEvent(SystemEventsAuditDto newEvent){
+    public void createEvent(SystemEventsAuditModel event){
 
-        SystemEventsAuditModel event = modelMapper.map(newEvent,SystemEventsAuditModel.class);
-
-        // to be updated with actual creator details
-        event.setCreatedBy(newEvent.getCreatedBy());
-        event.setDateCreated(getCurrentTimestamp());
-
-        SystemEventsAuditModel savedEvent = systemEventsAuditRepository.save(event);
-
-        return modelMapper.map(savedEvent,SystemEventsAuditDto.class);
+        systemEventsAuditRepository.save(event);
     }
 
-    public List<SystemEventsAuditDto> filterLoansEvents(UUID loanId) {
-        if (loanId != null) {
-            return systemEventsAuditRepository.findById(loanId).stream().map(this::convertModelToDto).collect(Collectors.toList());
-        } else {
-            return systemEventsAuditRepository.findAll().stream().map(this::convertModelToDto).collect(Collectors.toList());
-        }
+    public List<SystemEventsAuditDto> filterLoansEvents(UUID loanId, RequestBodyWrapperDto requestBodyWrapperDto) {
+
+            return systemEventsAuditRepository.findByLoanIdOrderByDateCreatedDesc(loanId)
+                    .stream().map(this::convertModelToDto).collect(Collectors.toList());
     }
 
-    public Page<SystemEventsAuditModel> getAllEvents(Pageable pageable){
+    public Page<SystemEventsAuditModel> getAllEvents(Pageable pageable, RequestBodyWrapperDto requestBodyWrapperDto){
         return systemEventsAuditRepository.findAll(pageable);
     }
     public SystemEventsAuditDto convertModelToDto(SystemEventsAuditModel systemEventsAuditModel) {
@@ -57,14 +49,5 @@ public class SystemEventsAuditService {
         LocalDateTime localDateTime = LocalDateTime.now();
 
         return Timestamp.valueOf(localDateTime);
-    }
-
-    public void persistEvents(SystemEventsAuditModel events){
-        try {
-            systemEventsAuditRepository.save(events);
-        }catch (Exception e){
-
-        }
-
     }
 }

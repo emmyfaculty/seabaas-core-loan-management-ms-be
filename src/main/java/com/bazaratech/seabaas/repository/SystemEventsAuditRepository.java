@@ -11,5 +11,5 @@ import java.util.UUID;
 
 @Repository
 public interface SystemEventsAuditRepository extends JpaRepository<SystemEventsAuditModel, UUID> {
-
+    List<SystemEventsAuditModel> findByLoanIdOrderByDateCreatedDesc(UUID loanId);
 }
