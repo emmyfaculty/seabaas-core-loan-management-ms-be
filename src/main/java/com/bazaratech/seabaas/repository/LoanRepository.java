@@ -21,7 +21,8 @@ public interface LoanRepository extends JpaRepository<LoanModel, UUID> {
 
     Optional<LoanModel> findByLoanId(UUID loanId);
 
-    List<LoanModel> findByApprovedByOrderByApprovedDateDesc(String userId);
+    List<LoanModel> findByApprovedByOrderByApprovedDateDesc(String username);
+    List<LoanModel> findByApprovedByIdOrderByApprovedDateDesc(UUID userId);
 
     Page<LoanModel> findByApplicationStage(LoanActivityState loanActivityState, Pageable pageable);
 }

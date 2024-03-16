@@ -44,13 +44,15 @@ public class LoanAssetService {
 }
 
 
-    public ResponseBodyWrapperDto<LoanAssetDto> saveLoanAssets(UUID loanId, String loanAssets, List<MultipartFile> files, RequestBodyWrapperDto request){
-        loanRepository.findByLoanId(loanId).orElseThrow(
+    public ResponseBodyWrapperDto<LoanAssetDto> saveLoanAssets(UUID loanId, LoanAssetDto assets, List<MultipartFile> files, RequestBodyWrapperDto request){
+        loanRepository.findById(loanId).orElseThrow(
                 () ->  new NotFoundException("Loan with loan id: "+loanId+ " not found"));
 
-        LoanAssetDto assets = new Gson().fromJson(loanAssets,LoanAssetDto.class);
+        //LoanAssetDto assets = new Gson().fromJson(loanAssets,LoanAssetDto.class);
         assets.setLoanId(loanId);
-        assets.setDocumentContent(convertFilesToBase64(files));
+        if (!files.isEmpty()) {
+            assets.setDocumentContent(convertFilesToBase64(files));
+        }
 
         LoanAssetModel loanAssetModel = loanAssetRepository.save(modelMapper.map(assets, LoanAssetModel.class));
         recordSystemsAuditEvent(request, "saveLoanAssets",loanId, LoanActivityState.PENDING);
@@ -59,7 +61,7 @@ public class LoanAssetService {
 
     public ResponseBodyWrapperDto<List<LoanAssetDto>> getAllLoanAssets(UUID loanId, RequestBodyWrapperDto request){
         try {
-            List<LoanAssetDto> loanAssetDto = loanAssetRepository.findByLoanIdOrderByLoanIdDesc(loanId)
+            List<LoanAssetDto> loanAssetDto = loanAssetRepository.findByLoanId(loanId)
                     .stream()
                     .map(model -> {
                         recordSystemsAuditEvent(request, "getAllLoanAssets", model.getLoanId(), LoanActivityState.PENDING);
@@ -71,7 +73,7 @@ public class LoanAssetService {
                     createResponseStatus(),
                     loanAssetDto);
         }catch (Exception e){
-            throw new InternalErrorException("An error occurred: "+e.getMessage());
+            throw new InternalErrorException("Oops! Something went wrong. Contact system administrator: "+e.getMessage());
         }
     }
 
@@ -115,6 +117,7 @@ public class LoanAssetService {
         systemEventsAuditModel.setLoanId(loanId);
         systemEventsAuditModel.setDetails(new Gson().toJson(request));
         systemEventsAuditModel.setActorId(request.getPermission().getUser().getId());
+        systemEventsAuditModel.setActorUsername(request.getPermission().getUser().getUsername());
         systemEventsAuditModel.setCreatedBy(request.getPermission().getUser().getUsername());
 
         systemEventsAuditService.createEvent(systemEventsAuditModel);
