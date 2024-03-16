@@ -1,14 +1,13 @@
 package com.bazaratech.seabaas.services;
 
 import com.bazaratech.seabaas.dto.LoanAssetDto;
-import com.bazaratech.seabaas.dto.LoanDto;
+import com.bazaratech.seabaas.dto.request.RequestBodyWrapperDto;
 import com.bazaratech.seabaas.dto.response.ResponseBodyWrapperDto;
 import com.bazaratech.seabaas.dto.response.ResponseStatusDto;
 import com.bazaratech.seabaas.enums.LoanActivityState;
 import com.bazaratech.seabaas.exceptions.InternalErrorException;
 import com.bazaratech.seabaas.exceptions.NotFoundException;
 import com.bazaratech.seabaas.model.LoanAssetModel;
-import com.bazaratech.seabaas.model.LoanModel;
 import com.bazaratech.seabaas.model.SystemEventsAuditModel;
 import com.bazaratech.seabaas.repository.LoanAssetRepository;
 import com.bazaratech.seabaas.repository.LoanRepository;
@@ -18,6 +17,7 @@ import org.modelmapper.ModelMapper;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
 
@@ -44,25 +44,27 @@ public class LoanAssetService {
 }
 
 
-    public ResponseBodyWrapperDto<LoanAssetDto> saveLoanAssets(UUID loanId,String loanAssets, List<MultipartFile> files){
-        loanRepository.findByLoanId(loanId).orElseThrow(
+    public ResponseBodyWrapperDto<LoanAssetDto> saveLoanAssets(UUID loanId, LoanAssetDto assets, List<MultipartFile> files, RequestBodyWrapperDto request){
+        loanRepository.findById(loanId).orElseThrow(
                 () ->  new NotFoundException("Loan with loan id: "+loanId+ " not found"));
 
-        LoanAssetDto assets = new Gson().fromJson(loanAssets,LoanAssetDto.class);
+        //LoanAssetDto assets = new Gson().fromJson(loanAssets,LoanAssetDto.class);
         assets.setLoanId(loanId);
-        assets.setDocumentContent(convertFilesToBase64(files));
+        if (!files.isEmpty()) {
+            assets.setDocumentContent(convertFilesToBase64(files));
+        }
 
         LoanAssetModel loanAssetModel = loanAssetRepository.save(modelMapper.map(assets, LoanAssetModel.class));
-        recordSystemsAuditEvent(loanAssetModel, "saveLoanAssets",loanId, LoanActivityState.PENDING);
+        recordSystemsAuditEvent(request, "saveLoanAssets",loanId, LoanActivityState.PENDING);
         return new ResponseBodyWrapperDto<>(createResponseStatus(),convertModelToDto(loanAssetModel));
     }
 
-    public ResponseBodyWrapperDto<List<LoanAssetDto>> getAllLoanAssets(UUID loanId){
+    public ResponseBodyWrapperDto<List<LoanAssetDto>> getAllLoanAssets(UUID loanId, RequestBodyWrapperDto request){
         try {
-            List<LoanAssetDto> loanAssetDto = loanAssetRepository.findByLoanIdOrderByLoanIdDesc(loanId)
+            List<LoanAssetDto> loanAssetDto = loanAssetRepository.findByLoanId(loanId)
                     .stream()
                     .map(model -> {
-                        recordSystemsAuditEvent(model, "getAllLoanAssets", model.getLoanId(), LoanActivityState.PENDING);
+                        recordSystemsAuditEvent(request, "getAllLoanAssets", model.getLoanId(), LoanActivityState.PENDING);
                         return convertModelToDto(model);
                     })
                     .toList();
@@ -71,7 +73,7 @@ public class LoanAssetService {
                     createResponseStatus(),
                     loanAssetDto);
         }catch (Exception e){
-            throw new InternalErrorException("An error occurred: "+e.getMessage());
+            throw new InternalErrorException("Oops! Something went wrong. Contact system administrator: "+e.getMessage());
         }
     }
 
@@ -106,18 +108,18 @@ public class LoanAssetService {
 
         return Timestamp.valueOf(localDateTime);
     }
-    private void recordSystemsAuditEvent(LoanAssetModel record, String eventName, UUID loanId, LoanActivityState eventType) {
-        LoanModel loan = new LoanModel();
-        loan.setLoanId(loanId);
+    @Async
+    protected void recordSystemsAuditEvent(RequestBodyWrapperDto request, String eventName, UUID loanId, LoanActivityState eventType) {
         SystemEventsAuditModel systemEventsAuditModel = new SystemEventsAuditModel();
         systemEventsAuditModel.setDateCreated(getCurrentTimestamp());
         systemEventsAuditModel.setEventDescription(eventName);
         systemEventsAuditModel.setEventType(eventType);
-        systemEventsAuditModel.setLoanId(loan);
-        systemEventsAuditModel.setDetails(new Gson().toJson(record));
-        systemEventsAuditModel.setActorId(record.getAssetId());
-        systemEventsAuditModel.setCreatedBy(""); // todo: to be updated with system user
+        systemEventsAuditModel.setLoanId(loanId);
+        systemEventsAuditModel.setDetails(new Gson().toJson(request));
+        systemEventsAuditModel.setActorId(request.getPermission().getUser().getId());
+        systemEventsAuditModel.setActorUsername(request.getPermission().getUser().getUsername());
+        systemEventsAuditModel.setCreatedBy(request.getPermission().getUser().getUsername());
 
-        systemEventsAuditService.persistEvents(systemEventsAuditModel);
+        systemEventsAuditService.createEvent(systemEventsAuditModel);
     }
 }

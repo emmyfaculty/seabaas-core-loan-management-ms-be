@@ -1,7 +1,7 @@
 package com.bazaratech.seabaas.services;
 
 import com.bazaratech.seabaas.dto.EffectiveLoanDetailsDto;
-import com.bazaratech.seabaas.enums.LoanActivityState;
+import com.bazaratech.seabaas.dto.request.RequestBodyWrapperDto;
 import com.bazaratech.seabaas.enums.LoanRepaymentFrequency;
 import com.bazaratech.seabaas.enums.LoanRepaymentPattern;
 import com.bazaratech.seabaas.enums.LoanRepaymentStatus;
@@ -32,7 +32,7 @@ public class LoanRepaymentScheduleService {
         this.loanRepository = loanRepository;
     }
 
-    public LoanRepaymentScheduleModel[] generateLoanRepaymentSchedule(UUID loanId) {
+    public LoanRepaymentScheduleModel[] generateLoanRepaymentSchedule(UUID loanId, RequestBodyWrapperDto request) {
 
         Optional<LoanModel> loanOptional = Optional.of(loanRepository.findById(loanId))
                 .orElseThrow(() -> new BadRequestException("Loan not found"));
@@ -70,7 +70,6 @@ public class LoanRepaymentScheduleService {
                 double installmentInterest = 0.0;
                 double installmentPrincipal = 0.0;
                 double outstandingPrincipal = loanPrincipal;
-                    
 
 
                     for (int i = 0; i < loanDetails.getTenorValue(); i++) {

@@ -17,7 +17,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
 
-@Tag(name = "Loan-Management", description = "Loan Management APIs")
+@Tag(name = "Product-Management", description = "Product Management APIs")
 @RestController
 @RequestMapping("/api/v1/loans/product")
 public class ProductController {
@@ -27,7 +27,7 @@ public class ProductController {
         this.productService = productService;
     }
 
-    @Operation(summary = "Get all products", description = "Retrieve a list of all products", tags = { "products", "get" })
+    @Operation(summary = "Get all products", description = "Retrieve a list of all products")
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "Successful operation", content = {
                     @Content(mediaType = "application/json", schema = @Schema(implementation = ResponseBodyWrapperDto.class)) })

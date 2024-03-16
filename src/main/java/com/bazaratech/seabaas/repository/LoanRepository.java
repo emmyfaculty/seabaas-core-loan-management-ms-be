@@ -2,7 +2,6 @@ package com.bazaratech.seabaas.repository;
 
 import com.bazaratech.seabaas.enums.LoanActivityState;
 import com.bazaratech.seabaas.model.LoanModel;
-import com.bazaratech.seabaas.model.ProductModel;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -16,12 +15,14 @@ import java.util.UUID;
 public interface LoanRepository extends JpaRepository<LoanModel, UUID> {
     List<LoanModel> findByProductIdOrLoanId(UUID product, UUID id);
 
-    List<LoanModel> findByCreatedBy(String user);
+    List<LoanModel> findByCreatedById(UUID userId);
 
-    Page<LoanModel> findByApplicationStage(LoanActivityState state, Pageable pageable);
+    Page<LoanModel> findByApplicationStageOrderByApprovedDateDesc(LoanActivityState state, Pageable pageable);
 
     Optional<LoanModel> findByLoanId(UUID loanId);
 
-    List<LoanModel> findByApprovedByOrderByApprovedDateDesc(String userId);
+    List<LoanModel> findByApprovedByOrderByApprovedDateDesc(String username);
+    List<LoanModel> findByApprovedByIdOrderByApprovedDateDesc(UUID userId);
 
+    Page<LoanModel> findByApplicationStage(LoanActivityState loanActivityState, Pageable pageable);
 }
