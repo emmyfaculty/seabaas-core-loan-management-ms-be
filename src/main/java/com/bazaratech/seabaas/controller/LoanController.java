@@ -295,12 +295,14 @@ public class LoanController {
         return ResponseEntity.ok(loanService.listAllPendingLoans(pageable,populateUserDetails(userId,username,null))).getBody();
     }
 
+    
     @Operation(summary = "Generate repayment schedule", description = "Generate repayment schedule for the loan with the specified ID")
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "Successful operation", content = {
                     @Content(mediaType = "application/json", schema = @Schema(implementation = Map.class)) }),
             @ApiResponse(responseCode = "401",description = "Unauthorized", content = { @Content(schema = @Schema()) })
     })
+
     @GetMapping(value = "generate_schedule/{loanId}", produces = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<Map<String, Object>> generateRepaymentSchedule(@PathVariable("loanId") UUID loanId,
                                                                          @RequestHeader(value = "accessToken") String token,
@@ -310,6 +312,7 @@ public class LoanController {
         if (authTokenValidatorService.isTokenInvalid(token)){
             throw new UnAuthorizedAccess("Invalid or expired token");
         }
+        
         Map<String, Object> response = new HashMap<String, Object>();
         response.put("statusCode", "0");
         response.put("statusDesc", "Success");

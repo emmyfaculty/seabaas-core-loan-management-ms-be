@@ -196,6 +196,7 @@ public class LoanRepaymentScheduleService {
         String starDate = null;
 
         if (Boolean.TRUE.equals(loanDetails.getIsMoratoriumReq())) {
+            // check if moratorium is included or not include
             if (loanDetails.getMoratoriumValue() > 0) {
                 if(loanDetails.getMoratoriumPeriod().equals(LoanTenorPeriod.DAYS)){
                     starDate = Date.valueOf(LocalDate.now().plusDays(Integer.parseInt(loanDetails.getMoratoriumPeriod()))).toString();
