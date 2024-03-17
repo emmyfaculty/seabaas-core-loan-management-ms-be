@@ -68,7 +68,6 @@ public class AccountingEntryModel implements Serializable {
     private LocalDateTime approvedDate;
     @Column(name = "tenant_id")
     private String tenantId;
-    @JoinColumn(name = "product_id", referencedColumnName = "id")
-    @ManyToOne(optional = false)
-    private ProductModel productId;
+    @Column(name = "product_id")
+    private UUID productId;
 }

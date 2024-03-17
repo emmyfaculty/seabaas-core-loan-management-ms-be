@@ -45,9 +45,6 @@ public class EligibilityCriteriaSecurityDocModel implements Serializable {
     @JoinColumn(name = "other_eligibility_req_id", referencedColumnName = "id")
     @ManyToOne
     private OtherEligibilityReqModel otherEligibilityReqId;
-    @JoinColumn(name = "product_eligibility_criteria_id", referencedColumnName = "id")
-    @ManyToOne(optional = false)
-    private ProductEligibilityCriteriaModel productEligibilityCriteriaId;
     @JoinColumn(name = "security_doc_id", referencedColumnName = "id")
     @ManyToOne
     private SecurityDocumentModel securityDocId;

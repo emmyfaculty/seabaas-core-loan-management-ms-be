@@ -1,4 +1,4 @@
-package com.bazaratech.seabaas.client;
+package com.bazaratech.seabaas.client.auth;
 
 import com.fasterxml.jackson.annotation.JsonProperty;
 import lombok.Getter;
