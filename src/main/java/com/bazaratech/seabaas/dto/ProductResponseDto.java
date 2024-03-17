@@ -3,6 +3,8 @@ package com.bazaratech.seabaas.dto;
 import lombok.Getter;
 import lombok.Setter;
 
+import java.util.UUID;
+
 /**
  * DTO class for transferring Product data.
  *
@@ -40,5 +42,6 @@ public class ProductResponseDto {
         private boolean allowMultipleReq;
         private boolean isDraft;
         private boolean isActive;
+        private UUID productCategoryId;
     }
 }
