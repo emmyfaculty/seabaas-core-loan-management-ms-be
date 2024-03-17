@@ -1,6 +1,6 @@
 package com.bazaratech.seabaas.controller;
 
-import com.bazaratech.seabaas.client.AuthTokenValidatorService;
+import com.bazaratech.seabaas.client.auth.AuthTokenValidatorService;
 import com.bazaratech.seabaas.dto.request.RequestBodyWrapperDto;
 import com.bazaratech.seabaas.dto.response.LoanResponseBodyDto;
 import com.bazaratech.seabaas.dto.response.ResponseBodyWrapperDto;
@@ -16,7 +16,6 @@ import org.springframework.data.domain.Page;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.validation.BindingResult;
-import org.springframework.validation.MapBindingResult;
 import org.springframework.validation.ObjectError;
 
 import java.util.Collections;
@@ -57,7 +56,7 @@ class LoanControllerTest {
         when(tokenValidationService.isTokenInvalid(anyString())).thenReturn(false);
 
         LoanResponseBodyDto loanResponseBodyDto = new LoanResponseBodyDto();
-        when(loanService.createLoan(request)).thenReturn(new ResponseBodyWrapperDto<>(createResponseStatus(),loanResponseBodyDto));
+        when(loanService.createLoan(request, accessToken)).thenReturn(new ResponseBodyWrapperDto<>(createResponseStatus(),loanResponseBodyDto));
 
         ResponseEntity<ResponseBodyWrapperDto<LoanResponseBodyDto>> responseEntity = loanController.create(accessToken, request, null);
 

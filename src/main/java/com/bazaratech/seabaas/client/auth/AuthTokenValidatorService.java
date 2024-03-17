@@ -1,7 +1,6 @@
-package com.bazaratech.seabaas.client;
+package com.bazaratech.seabaas.client.auth;
 
 import com.bazaratech.seabaas.exceptions.UnAuthorizedAccess;
-import com.google.gson.Gson;
 import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Service;
 

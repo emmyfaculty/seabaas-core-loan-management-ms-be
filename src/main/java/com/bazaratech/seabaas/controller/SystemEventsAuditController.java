@@ -1,6 +1,6 @@
 package com.bazaratech.seabaas.controller;
 
-import com.bazaratech.seabaas.client.AuthTokenValidatorService;
+import com.bazaratech.seabaas.client.auth.AuthTokenValidatorService;
 import com.bazaratech.seabaas.dto.LoanDto;
 import com.bazaratech.seabaas.dto.SystemEventsAuditDto;
 import com.bazaratech.seabaas.dto.request.PermissionDto;
