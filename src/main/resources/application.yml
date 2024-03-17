@@ -41,7 +41,7 @@ springdoc:
 
 client:
     integrations:
-        fetch-product-endpoint: ${FETCH_PRODUCT_ENDPOINT:https://dev2-loan-credit-factory-msa-be.dev.bepeerless.co}
+        fetch-product-endpoint: ${FETCH_PRODUCT_ENDPOINT:https://loan-credit-factory-msa-be.dev.bepeerless.co}
         fetch-product-uri: ${FETCH_PRODUCT_URI:/api/products/getproductbyid}
-        token-validator-endpoint: ${TOKEN_VALIDATOR_ENDPOINT:https://dev2-retailcore-auth-api.dev.bepeerless.co/api/v1}
+        token-validator-endpoint: ${TOKEN_VALIDATOR_ENDPOINT:https://retailcore-auth-api.dev.bepeerless.co/api/v1}
         token-validator-uri: ${TOKEN_VALIDATOR_ENDPOINT:/auth/token/verify/}
