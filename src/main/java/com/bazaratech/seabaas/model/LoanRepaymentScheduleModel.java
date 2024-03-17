@@ -86,7 +86,7 @@ public class LoanRepaymentScheduleModel implements Serializable {
     @Basic(optional = false)
     @Lob
     @Column(name = "created_by_id")
-    private String createdById;
+    private UUID createdById;
 
     @Basic(optional = false)
     @Column(name = "created_by")
@@ -99,7 +99,7 @@ public class LoanRepaymentScheduleModel implements Serializable {
 
     @Lob
     @Column(name = "last_modified_by_id")
-    private String lastModifiedById;
+    private UUID lastModifiedById;
 
     @Column(name = "last_modified_by")
     private String lastModifiedBy;
