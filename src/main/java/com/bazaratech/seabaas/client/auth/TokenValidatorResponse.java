@@ -1,4 +1,4 @@
-package com.bazaratech.seabaas.client;
+package com.bazaratech.seabaas.client.auth;
 
 import lombok.Getter;
 import lombok.Setter;

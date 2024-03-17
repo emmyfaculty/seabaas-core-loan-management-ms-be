@@ -1,6 +1,6 @@
 package com.bazaratech.seabaas.controller;
 
-import com.bazaratech.seabaas.client.AuthTokenValidatorService;
+import com.bazaratech.seabaas.client.auth.AuthTokenValidatorService;
 import com.bazaratech.seabaas.dto.LoanDto;
 import com.bazaratech.seabaas.dto.request.PermissionDto;
 import com.bazaratech.seabaas.dto.request.RequestBodyWrapperDto;
@@ -89,7 +89,7 @@ public class LoanController {
             statusDto.setStatusCode("1");
             return ResponseEntity.badRequest().body(new ResponseBodyWrapperDto<>(statusDto,null));
         }
-        return ResponseEntity.ok(loanService.createLoan(request));
+        return ResponseEntity.ok(loanService.createLoan(request, token));
     }
 
     @Operation(summary = "Save a Loan Draft")
@@ -113,7 +113,7 @@ public class LoanController {
             statusDto.setStatusCode("1");
             return ResponseEntity.badRequest().body(new ResponseBodyWrapperDto<>(statusDto,null));
         }
-        return ResponseEntity.ok(loanService.createLoanDraft(request));
+        return ResponseEntity.ok(loanService.createLoanDraft(request, token));
     }
 
     @Operation(summary = "Request for loan approval")
@@ -168,7 +168,7 @@ public class LoanController {
             statusDto.setStatusCode("1");
             return ResponseEntity.badRequest().body(new ResponseBodyWrapperDto<>(statusDto,null));
         }
-        return ResponseEntity.ok(loanService.updateLoan(loanId, request));
+        return ResponseEntity.ok(loanService.updateLoan(loanId, request, token));
     }
     @Operation(summary = "Delete loan by ID", description = "Deletes a loan with the specified ID")
     @ApiResponses({
