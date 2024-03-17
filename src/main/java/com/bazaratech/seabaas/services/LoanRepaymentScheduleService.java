@@ -345,12 +345,18 @@ public class LoanRepaymentScheduleService {
 
 
     private void updateLoanRepaymentSchedule(UUID loanId, LoanRepaymentScheduleModel[] loanRepaymentSchedule) {
-               
-            this.loanRepaymentScheduleRepository.deleteByLoanId(loanId);
 
-                for (LoanRepaymentScheduleModel loanRepaymentScheduleModel : loanRepaymentSchedule) {
-                    this.loanRepaymentScheduleRepository.save(loanRepaymentScheduleModel);
-                }     
+        List<LoanRepaymentScheduleModel> loanSchedule = this.loanRepaymentScheduleRepository.findByLoanId(loanId);
+        
+        if(loanSchedule.size() > 0){
+            for (LoanRepaymentScheduleModel loanRepaymentScheduleModel : loanSchedule) {
+                this.loanRepaymentScheduleRepository.delete(loanRepaymentScheduleModel);
+            }
+        }
+            
+        for (LoanRepaymentScheduleModel loanRepaymentScheduleModel : loanRepaymentSchedule) {
+            this.loanRepaymentScheduleRepository.save(loanRepaymentScheduleModel);
+        }     
         
     }
 
