@@ -312,11 +312,29 @@ public class LoanController {
         if (authTokenValidatorService.isTokenInvalid(token)){
             throw new UnAuthorizedAccess("Invalid or expired token");
         }
-        
+
         Map<String, Object> response = new HashMap<String, Object>();
         response.put("statusCode", "0");
         response.put("statusDesc", "Success");
         response.put("data", loanRepaymentScheduleService.generateLoanRepaymentSchedule(loanId, populateUserDetails(userId,username,loanId)));
+
+        return ResponseEntity.ok(response);
+    }
+
+    @GetMapping(value = "get_schedule/{loanId}", produces = MediaType.APPLICATION_JSON_VALUE)
+    public ResponseEntity<Map<String, Object>> getRepaymentScheduleList(@PathVariable("loanId") UUID loanId,
+                                                                         @RequestHeader(value = "accessToken") String token,
+                                                                         @RequestParam("userId") UUID userId,
+                                                                         @RequestParam("username") String username){
+
+        if (authTokenValidatorService.isTokenInvalid(token)){
+            throw new UnAuthorizedAccess("Invalid or expired token");
+        }
+        
+        Map<String, Object> response = new HashMap<String, Object>();
+        response.put("statusCode", "0");
+        response.put("statusDesc", "Success");
+        response.put("data", loanRepaymentScheduleService.getLoanRepaymentScheduleList(loanId, populateUserDetails(userId,username,loanId)));
 
         return ResponseEntity.ok(response);
     }
