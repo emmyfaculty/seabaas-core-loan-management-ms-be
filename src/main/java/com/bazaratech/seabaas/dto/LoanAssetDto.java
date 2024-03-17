@@ -20,6 +20,5 @@ public class LoanAssetDto {
     private String fileName;
     private String fileUrl;
     private UUID loanId;
-    @Lob
     private String documentContent;
 }

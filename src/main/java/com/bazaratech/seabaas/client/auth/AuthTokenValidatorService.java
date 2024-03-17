@@ -1,7 +1,6 @@
-package com.bazaratech.seabaas.client;
+package com.bazaratech.seabaas.client.auth;
 
 import com.bazaratech.seabaas.exceptions.UnAuthorizedAccess;
-import com.google.gson.Gson;
 import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Service;
 
@@ -27,4 +26,16 @@ public class AuthTokenValidatorService {
         return response.getBody();
     }
 
+    public boolean isTokenInvalid(String token) {
+        //---- DISABLED TEMPORARY -----
+        /*
+        TokenValidatorResponse response = validateAuthToken(token);
+
+        return response != null && "token_not_valid".equalsIgnoreCase(response.getCode());
+
+
+         */
+
+        return false;
+    }
 }

@@ -1,6 +1,6 @@
 package com.bazaratech.seabaas.controller;
 
-import com.bazaratech.seabaas.client.AuthTokenValidatorService;
+import com.bazaratech.seabaas.client.auth.AuthTokenValidatorService;
 import com.bazaratech.seabaas.dto.LoanDto;
 import com.bazaratech.seabaas.dto.request.PermissionDto;
 import com.bazaratech.seabaas.dto.request.RequestBodyWrapperDto;
@@ -67,7 +67,7 @@ public class LoanController {
         this.authTokenValidatorService = authTokenValidatorService;
     }
 
-    @Operation(summary = "Create a new Loan", tags = { "Book-Loan" })
+    @Operation(summary = "Create a new Loan")
     @ApiResponses({
             @ApiResponse(responseCode = "200", content = {
                     @Content(schema = @Schema(implementation = RequestBodyWrapperDto.class), mediaType = "application/json") }),
@@ -79,20 +79,20 @@ public class LoanController {
     @ResponseBody
     public ResponseEntity<ResponseBodyWrapperDto<LoanResponseBodyDto>> create(@Valid @RequestHeader(value = "accessToken") String token,
                                                                               @RequestBody RequestBodyWrapperDto request, BindingResult result){
-        if (isTokenInvalid(token)){
+        if (authTokenValidatorService.isTokenInvalid(token)){
             throw new UnAuthorizedAccess("Invalid or expired token");
         }
-        if (result.hasErrors()) {
+        if (result != null && result.hasErrors()) {
             // Handle validation errors
             ResponseStatusDto statusDto = new ResponseStatusDto();
             statusDto.setStatusDesc(String.valueOf(result.getAllErrors().get(0).getDefaultMessage()));
             statusDto.setStatusCode("1");
             return ResponseEntity.badRequest().body(new ResponseBodyWrapperDto<>(statusDto,null));
         }
-        return ResponseEntity.ok(loanService.createLoan(request));
+        return ResponseEntity.ok(loanService.createLoan(request, token));
     }
 
-    @Operation(summary = "Save a Loan Draft", tags = { "Book-Loan" })
+    @Operation(summary = "Save a Loan Draft")
     @ApiResponses({
             @ApiResponse(responseCode = "200", content = {
                     @Content(schema = @Schema(implementation = RequestBodyWrapperDto.class), mediaType = "application/json") }),
@@ -103,7 +103,7 @@ public class LoanController {
     @ResponseBody
     public ResponseEntity<ResponseBodyWrapperDto<LoanResponseBodyDto>> createLoanDraft(@Valid @RequestHeader(value = "accessToken") String token,
                                                                            @RequestBody RequestBodyWrapperDto request, BindingResult result){
-        if (isTokenInvalid(token)){
+        if (authTokenValidatorService.isTokenInvalid(token)){
             throw new UnAuthorizedAccess("Invalid or expired token");
         }
         if (result.hasErrors()) {
@@ -113,10 +113,10 @@ public class LoanController {
             statusDto.setStatusCode("1");
             return ResponseEntity.badRequest().body(new ResponseBodyWrapperDto<>(statusDto,null));
         }
-        return ResponseEntity.ok(loanService.createLoanDraft(request));
+        return ResponseEntity.ok(loanService.createLoanDraft(request, token));
     }
 
-    @Operation(summary = "Request for loan approval", tags = { "Book-Loan" })
+    @Operation(summary = "Request for loan approval")
     @ApiResponses({
             @ApiResponse(responseCode = "200", content = {
                     @Content(schema = @Schema(implementation = RequestBodyWrapperDto.class), mediaType = "application/json") }),
@@ -127,13 +127,13 @@ public class LoanController {
                                                                            @RequestHeader(value = "accessToken") String token,
                                                                            @RequestParam("userId") UUID userId,
                                                                            @RequestParam("username") String username){
-        if (isTokenInvalid(token)){
+        if (authTokenValidatorService.isTokenInvalid(token)){
             throw new UnAuthorizedAccess("Invalid or expired token");
         }
         return ResponseEntity.ok(loanService.approveLoan(loanId, populateUserDetails(userId,username,loanId)));
     }
 
-    @Operation(summary = "Request for loan approval", tags = { "Book-Loan" })
+    @Operation(summary = "Request for loan approval")
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "Successful operation", content = {
                     @Content(mediaType = "application/json", schema = @Schema(implementation = ResponseBodyWrapperDto.class)) }),
@@ -143,13 +143,13 @@ public class LoanController {
     public ResponseEntity<ResponseBodyWrapperDto<LoanResponseBodyDto>> requestApproval(@PathVariable UUID loanId, @RequestHeader(value = "accessToken") String token,
                                                                            @RequestParam("userId") UUID userId,
                                                                            @RequestParam("username") String username){
-        if (isTokenInvalid(token)){
+        if (authTokenValidatorService.isTokenInvalid(token)){
             throw new UnAuthorizedAccess("Invalid or expired token");
         }
         return ResponseEntity.ok(loanService.requestLoanApproval(loanId, populateUserDetails(userId,username,loanId)));
     }
 
-    @Operation(summary = "Update loan", tags = { "Book-Loan" })
+    @Operation(summary = "Update loan")
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "Successful operation", content = {
                     @Content(mediaType = "application/json", schema = @Schema(implementation = ResponseBodyWrapperDto.class)) }),
@@ -158,19 +158,19 @@ public class LoanController {
     @PutMapping(value = "/{loanId}",consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<ResponseBodyWrapperDto<LoanResponseBodyDto>> update(@Valid @PathVariable UUID loanId, @RequestHeader(value = "accessToken") String token,
                                                                   @RequestBody RequestBodyWrapperDto request, BindingResult result){
-        if (isTokenInvalid(token)){
+        if (authTokenValidatorService.isTokenInvalid(token)){
             throw new UnAuthorizedAccess("Invalid or expired token");
         }
-        if (result.hasErrors()) {
+        if (result !=null && result.hasErrors()) {
             // Handle validation errors
             ResponseStatusDto statusDto = new ResponseStatusDto();
             statusDto.setStatusDesc(String.valueOf(result.getAllErrors().get(0).getDefaultMessage()));
             statusDto.setStatusCode("1");
             return ResponseEntity.badRequest().body(new ResponseBodyWrapperDto<>(statusDto,null));
         }
-        return ResponseEntity.ok(loanService.updateLoan(loanId, request));
+        return ResponseEntity.ok(loanService.updateLoan(loanId, request, token));
     }
-    @Operation(summary = "Delete loan by ID", description = "Deletes a loan with the specified ID", tags = { "Book-Loan" })
+    @Operation(summary = "Delete loan by ID", description = "Deletes a loan with the specified ID")
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "Loan deleted successfully", content = {
                     @Content(mediaType = "application/json", schema = @Schema(implementation = ResponseBodyWrapperDto.class)) }),
@@ -184,7 +184,7 @@ public class LoanController {
     public ResponseEntity<ResponseBodyWrapperDto<LoanResponseBodyDto>> deleteLoan(@PathVariable("loanId") UUID loanId, @RequestHeader(value = "accessToken") String token,
                                                                      @RequestParam("userId") UUID userId,
                                                                      @RequestParam("username") String username) {
-        if (isTokenInvalid(token)){
+        if (authTokenValidatorService.isTokenInvalid(token)){
             throw new UnAuthorizedAccess("Invalid or expired token");
         }
         try {
@@ -195,7 +195,7 @@ public class LoanController {
             throw new InternalErrorException("An error occurred while deleting the loan");
         }
     }
-    @Operation(summary = "Filter loans", description = "This endpoint filters loans based on loanId or productId", tags = { "Book-Loan" })
+    @Operation(summary = "Filter loans", description = "This endpoint filters loans based on loanId or productId")
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "Successful operation", content = {
                     @Content(mediaType = "application/json", schema = @Schema(implementation = ResponseBodyWrapperDto.class)) }),
@@ -209,7 +209,7 @@ public class LoanController {
             @RequestHeader(value = "accessToken") String token,
             @RequestParam("userId") UUID userId,
             @RequestParam("username") String username) {
-        if (isTokenInvalid(token)){
+        if (authTokenValidatorService.isTokenInvalid(token)){
             throw new UnAuthorizedAccess("Invalid or expired token");
         }
         if (loanId == null  && productId == null){
@@ -221,7 +221,7 @@ public class LoanController {
         return ResponseEntity.ok(loanService.filterLoans(loanId, productId, populateUserDetails(userId,username,loanId)));
     }
 
-    @Operation(summary = "Get loan drafts by creator", description = "Get loan drafts created by a specific user", tags = { "Book-Loan" })
+    @Operation(summary = "Get loan drafts by creator", description = "Get loan drafts created by a specific user")
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "Successful operation", content = {
                     @Content(mediaType = "application/json", schema = @Schema(implementation = ResponseBodyWrapperDto.class)) }),
@@ -230,13 +230,13 @@ public class LoanController {
     @GetMapping(value = "/save-draft", produces = MediaType.APPLICATION_JSON_VALUE)
     public ResponseBodyWrapperDto<List<LoanResponseBodyDto>> getLoanDraftsByCreator(@RequestParam("userId") UUID userId,@RequestParam("username") String username,
                                                                         @RequestHeader(value = "accessToken") String token) {
-        if (isTokenInvalid(token)){
+        if (authTokenValidatorService.isTokenInvalid(token)){
             throw new UnAuthorizedAccess("Invalid or expired token");
         }
         return loanService.findLoanDraftByUserId(userId, populateUserDetails(userId,username,null));
     }
 
-    @Operation(summary = "Retrieve loan by loan ID", description = "Retrieve loan details by loan ID", tags = { "Book-Loan" })
+    @Operation(summary = "Retrieve loan by loan ID", description = "Retrieve loan details by loan ID")
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "Successful operation", content = {
                     @Content(mediaType = "application/json", schema = @Schema(implementation = ResponseBodyWrapperDto.class)) }),
@@ -247,13 +247,13 @@ public class LoanController {
                                                            @RequestHeader(value = "accessToken") String token,
                                                            @RequestParam("userId") UUID userId,
                                                            @RequestParam("username") String username) {
-        if (isTokenInvalid(token)){
+        if (authTokenValidatorService.isTokenInvalid(token)){
             throw new UnAuthorizedAccess("Invalid or expired token");
         }
         return loanService.retrieveLoanByLoanId(loanId,populateUserDetails(userId,username, loanId));
     }
 
-    @Operation(summary = "Get all loans", description = "Retrieve a paginated list of all loans", tags = { "Book-Loan" })
+    @Operation(summary = "Get all loans", description = "Retrieve a paginated list of all loans")
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "Successful operation", content = {
                     @Content(mediaType = "application/json", schema = @Schema(implementation = ResponseBodyWrapperDto.class)) }),
@@ -267,14 +267,14 @@ public class LoanController {
             @RequestParam("userId") UUID userId,
             @RequestParam("username") String username) {
 
-        if (isTokenInvalid(token)){
+        if (authTokenValidatorService.isTokenInvalid(token)){
             throw new UnAuthorizedAccess("Invalid or expired token");
         }
 
         Pageable pageable = Pageable.ofSize(size).withPage(page);
         return ResponseEntity.ok(loanService.getAllLoans(pageable,populateUserDetails(userId,username, null)));
     }
-    @Operation(summary = "Get all pending loans", description = "Retrieve a paginated list of all pending loans", tags = { "Book-Loan" })
+    @Operation(summary = "Get all pending loans", description = "Retrieve a paginated list of all pending loans")
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "Successful operation", content = {
                     @Content(mediaType = "application/json", schema = @Schema(implementation = ResponseBodyWrapperDto.class)) }),
@@ -287,7 +287,7 @@ public class LoanController {
                                                                     @RequestParam(name = "page", defaultValue = "0") int page,
                                                                     @RequestParam(name = "size", defaultValue = "50") int size) {
 
-        if (isTokenInvalid(token)){
+        if (authTokenValidatorService.isTokenInvalid(token)){
             throw new UnAuthorizedAccess("Invalid or expired token");
         }
         Pageable pageable = Pageable.ofSize(size).withPage(page);
@@ -295,7 +295,7 @@ public class LoanController {
         return ResponseEntity.ok(loanService.listAllPendingLoans(pageable,populateUserDetails(userId,username,null))).getBody();
     }
 
-    @Operation(summary = "Generate repayment schedule", description = "Generate repayment schedule for the loan with the specified ID", tags = { "Book-Loan" })
+    @Operation(summary = "Generate repayment schedule", description = "Generate repayment schedule for the loan with the specified ID")
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "Successful operation", content = {
                     @Content(mediaType = "application/json", schema = @Schema(implementation = Map.class)) }),
@@ -307,7 +307,7 @@ public class LoanController {
                                                                          @RequestParam("userId") UUID userId,
                                                                          @RequestParam("username") String username){
 
-        if (isTokenInvalid(token)){
+        if (authTokenValidatorService.isTokenInvalid(token)){
             throw new UnAuthorizedAccess("Invalid or expired token");
         }
         Map<String, Object> response = new HashMap<String, Object>();
@@ -338,14 +338,4 @@ public class LoanController {
         return request;
     }
 
-    private boolean isTokenInvalid(String token){
-        //implement API call to validate token
-        /*
-        TokenValidatorResponse response = authTokenValidatorService.validateAuthToken(token);
-
-        return response != null && "token_not_valid".equalsIgnoreCase(response.getCode());
-
-         */
-        return false;
-    }
 }

@@ -1,7 +1,7 @@
 package com.bazaratech.seabaas.controller;
 
+import com.bazaratech.seabaas.client.auth.AuthTokenValidatorService;
 import com.bazaratech.seabaas.dto.LoanDto;
-import com.bazaratech.seabaas.dto.ProductDto;
 import com.bazaratech.seabaas.dto.SystemEventsAuditDto;
 import com.bazaratech.seabaas.dto.request.PermissionDto;
 import com.bazaratech.seabaas.dto.request.RequestBodyWrapperDto;
@@ -21,12 +21,9 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
-import org.springframework.web.bind.annotation.ResponseBody;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
@@ -37,13 +34,15 @@ import java.util.UUID;
 @RequestMapping("/api/v1/events")
 public class SystemEventsAuditController {
     private final SystemEventsAuditService systemEventsAuditService;
+    private final AuthTokenValidatorService authTokenValidatorService;
 
     @Autowired
-    public SystemEventsAuditController(SystemEventsAuditService systemEventsAuditService) {
+    public SystemEventsAuditController(SystemEventsAuditService systemEventsAuditService, AuthTokenValidatorService authTokenValidatorService) {
         this.systemEventsAuditService = systemEventsAuditService;
+        this.authTokenValidatorService = authTokenValidatorService;
     }
 
-    @Operation(summary = "Filter events", description = "Filter events based on loan ID", tags = { "events"})
+    @Operation(summary = "Filter events", description = "Filter events based on loan ID")
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "Successful operation", content = {
                     @Content(mediaType = "application/json", schema = @Schema(implementation = SystemEventsAuditDto.class)) }),
@@ -55,13 +54,13 @@ public class SystemEventsAuditController {
                                                    @RequestParam("userId") UUID userId,
                                                    @RequestParam("username") String username) {
 
-        if (isTokenInvalid(token)){
+        if (authTokenValidatorService.isTokenInvalid(token)){
             throw new UnAuthorizedAccess("Invalid or expired token");
         }
-        return systemEventsAuditService.filterLoansEvents(loanId,populateUserDetails(userId,username,null));
+        return systemEventsAuditService.filterLoansEvents(loanId,populateUserDetails(userId,username));
     }
 
-    @Operation(summary = "Get all events", description = "Retrieve a paginated list of all events", tags = { "events" })
+    @Operation(summary = "Get all events", description = "Retrieve a paginated list of all events")
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "Successful operation", content = {
                     @Content(mediaType = "application/json", schema = @Schema(implementation = SystemEventsAuditModel.class)) }),
@@ -75,15 +74,15 @@ public class SystemEventsAuditController {
             @RequestParam(name = "page", defaultValue = "0") int page,
             @RequestParam(name = "size", defaultValue = "50") int size) {
 
-        if (isTokenInvalid(token)){
+        if (authTokenValidatorService.isTokenInvalid(token)){
             throw new UnAuthorizedAccess("Invalid or expired token");
         }
 
         Pageable pageable = Pageable.ofSize(size).withPage(page);
-        return ResponseEntity.ok(systemEventsAuditService.getAllEvents(pageable, populateUserDetails(userId,username,null)));
+        return ResponseEntity.ok(systemEventsAuditService.getAllEvents(pageable, populateUserDetails(userId,username)));
     }
 
-    private RequestBodyWrapperDto populateUserDetails(UUID id, String username, UUID loanId){
+    private RequestBodyWrapperDto populateUserDetails(UUID id, String username){
         RequestBodyWrapperDto request = new RequestBodyWrapperDto();
         PermissionDto permission = new PermissionDto();
         UserDto user = new UserDto();
@@ -94,16 +93,5 @@ public class SystemEventsAuditController {
         request.setLoan(loan);
         request.setPermission(permission);
         return request;
-    }
-
-    private boolean isTokenInvalid(String token){
-        //implement API call to validate token
-        /*
-        TokenValidatorResponse response = authTokenValidatorService.validateAuthToken(token);
-
-        return response != null && "token_not_valid".equalsIgnoreCase(response.getCode());
-
-         */
-        return false;
     }
 }

@@ -26,6 +26,11 @@ spring:
     mvc:
         pathmatch:
             matching-strategy: ANT_PATH_MATCHER
+    servlet:
+        multipart:
+            enabled: true
+            max-file-size: 5MB
+            max-request-size: 10MB
 springdoc:
     api-docs:
         path: /loan-management-api-docs
@@ -33,3 +38,10 @@ springdoc:
         filter: true
         path: /loan-management-documentation
         tryItOutEnabled: true
+
+client:
+    integrations:
+        fetch-product-endpoint: ${FETCH_PRODUCT_ENDPOINT:https://loan-credit-factory-msa-be.dev.bepeerless.co}
+        fetch-product-uri: ${FETCH_PRODUCT_URI:/api/products/getproductbyid}
+        token-validator-endpoint: ${TOKEN_VALIDATOR_ENDPOINT:https://retailcore-auth-api.dev.bepeerless.co/api/v1}
+        token-validator-uri: ${TOKEN_VALIDATOR_ENDPOINT:/auth/token/verify/}

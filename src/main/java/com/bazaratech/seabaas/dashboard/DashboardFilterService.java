@@ -2,6 +2,7 @@ package com.bazaratech.seabaas.dashboard;
 
 import com.bazaratech.seabaas.dto.LoanDto;
 import com.bazaratech.seabaas.dto.request.RequestBodyWrapperDto;
+import com.bazaratech.seabaas.dto.response.LoanResponseBodyDto;
 import com.bazaratech.seabaas.dto.response.ResponseBodyWrapperDto;
 import com.bazaratech.seabaas.dto.response.ResponseStatusDto;
 import com.bazaratech.seabaas.enums.LoanActivityState;
@@ -12,7 +13,9 @@ import com.bazaratech.seabaas.repository.LoanActivityRepository;
 import com.bazaratech.seabaas.repository.LoanRepository;
 import com.bazaratech.seabaas.services.LoanService;
 import com.bazaratech.seabaas.services.SystemEventsAuditService;
+import com.bazaratech.seabaas.util.ModelMapperUtil;
 import com.google.gson.Gson;
+import org.modelmapper.ModelMapper;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.scheduling.annotation.Async;
@@ -37,26 +40,38 @@ public class DashboardFilterService {
         this.loanActivityRepository = loanActivityRepository;
     }
 
-    public ResponseBodyWrapperDto<List<LoanDto>> getAllLoansApprovedByMe(String userId, RequestBodyWrapperDto request){
-        List<LoanDto> loanDto = loanRepository.findByApprovedByOrderByApprovedDateDesc(userId).stream().map(loan ->{
+    public ResponseBodyWrapperDto<List<LoanResponseBodyDto>> getAllLoansApprovedByMe(UUID userId, RequestBodyWrapperDto request){
+        List<LoanResponseBodyDto> loanBodyResponse = loanRepository.findByApprovedByIdOrderByApprovedDateDesc(userId).stream().map(loan ->{
             if (loan.getApplicationStage().equals(LoanActivityState.APPROVAL)) {
+
+                LoanResponseBodyDto loanResponse = new LoanResponseBodyDto();
+                loanResponse.setLoan(convertModelToDto(loan));
+                loanResponse.setLoanAccount(loan.getLoanAccount());
+                loanResponse.setLoanId(loan.getLoanId());
+
                 recordSystemsAuditEvent(request, "getAllLoansApprovedByMe", loan.getLoanId(), LoanActivityState.RETRIEVE);
-                return loanService.convertModelToDto(loan);
+                return loanResponse;
             }else{
-                return null;
+                return new LoanResponseBodyDto();
             }
         }).toList();
-        return new ResponseBodyWrapperDto<>(createStatusDto(),loanDto);
+        return new ResponseBodyWrapperDto<>(createStatusDto(),loanBodyResponse);
     }
 
-    public ResponseBodyWrapperDto<Page<LoanDto>> listAllApprovedLoans(Pageable pageable, RequestBodyWrapperDto request){
-        Page<LoanDto> loan = loanRepository.findByApplicationStageOrderByApprovedDateDesc(LoanActivityState.APPROVAL, pageable)
+    public ResponseBodyWrapperDto<Page<LoanResponseBodyDto>> listAllApprovedLoans(Pageable pageable, RequestBodyWrapperDto request){
+        Page<LoanResponseBodyDto> loanResponseBodyDtos = loanRepository.findByApplicationStageOrderByApprovedDateDesc(LoanActivityState.APPROVAL, pageable)
                 .map(model -> {
+
+                    LoanResponseBodyDto loanResponse = new LoanResponseBodyDto();
+                    loanResponse.setLoan(convertModelToDto(model));
+                    loanResponse.setLoanAccount(model.getLoanAccount());
+                    loanResponse.setLoanId(model.getLoanId());
+
                     logLoanActivities(model, LoanActivityState.RETRIEVE, "listAllApprovedLoans");
                     recordSystemsAuditEvent(request, "listAllApprovedLoans", model.getLoanId(),LoanActivityState.RETRIEVE);
-                    return loanService.convertModelToDto(model);
+                    return loanResponse;
                 });
-        return new ResponseBodyWrapperDto<>(createStatusDto(), loan);
+        return new ResponseBodyWrapperDto<>(createStatusDto(), loanResponseBodyDtos);
     }
 
     private ResponseStatusDto createStatusDto() {
@@ -99,5 +114,20 @@ public class DashboardFilterService {
 
         loanActivityRepository.save(loanActivityModel);
 
+    }
+
+    public LoanDto convertModelToDto(LoanModel loanModel) {
+        return fromEntity(loanModel);
+    }
+
+    public static LoanDto fromEntity(LoanModel loanModel) {
+        ModelMapper modelMapper = ModelMapperUtil.getModelMapper();
+        return modelMapper.map(loanModel, LoanDto.class);
+    }
+
+    // Method to convert LoanDto to LoanModel entity
+    public LoanModel toEntity(LoanDto loanDto) {
+        ModelMapper modelMapper = ModelMapperUtil.getModelMapper();
+        return modelMapper.map(loanDto, LoanModel.class);
     }
 }

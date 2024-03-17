@@ -1,13 +1,15 @@
 package com.bazaratech.seabaas.controller;
 
+import com.bazaratech.seabaas.client.auth.AuthTokenValidatorService;
 import com.bazaratech.seabaas.dto.LoanAssetDto;
-import com.bazaratech.seabaas.dto.LoanDto;
 import com.bazaratech.seabaas.dto.request.PermissionDto;
 import com.bazaratech.seabaas.dto.request.RequestBodyWrapperDto;
 import com.bazaratech.seabaas.dto.request.UserDto;
 import com.bazaratech.seabaas.dto.response.ResponseBodyWrapperDto;
+import com.bazaratech.seabaas.exceptions.InternalErrorException;
 import com.bazaratech.seabaas.exceptions.UnAuthorizedAccess;
 import com.bazaratech.seabaas.services.LoanAssetService;
+import com.google.gson.Gson;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.Schema;
@@ -34,31 +36,41 @@ import java.util.UUID;
 @RequestMapping("/api/v1/loans/loan-assets")
 public class LoanAssetController {
     private final LoanAssetService loanAssetService;
+    private final AuthTokenValidatorService authTokenValidatorService;
 
-    public LoanAssetController(LoanAssetService loanAssetService) {
+    public LoanAssetController(LoanAssetService loanAssetService, AuthTokenValidatorService authTokenValidatorService) {
         this.loanAssetService = loanAssetService;
+        this.authTokenValidatorService = authTokenValidatorService;
     }
 
-    @Operation(summary = "Save loan assets", description = "Save assets related to a loan", tags = {"loan-assets"})
+    @Operation(summary = "Save loan assets", description = "Save assets related to a loan")
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "Successful operation", content = {
-                    @Content(mediaType = "application/json", schema = @Schema(implementation = ResponseBodyWrapperDto.class))}),
+                    @Content(mediaType = "application/json", schema = @Schema(implementation = ResponseBodyWrapperDto.class)),
+                    @Content(mediaType = "application/json", schema = @Schema(implementation = LoanAssetDto.class))
+
+            }),
             @ApiResponse(responseCode = "401",description = "Unauthorized", content = { @Content(schema = @Schema()) })
     })
-    @PostMapping(value = "/{loanId}", consumes = {MediaType.APPLICATION_JSON_VALUE, MediaType.MULTIPART_FORM_DATA_VALUE})
+    @PostMapping(value = "/{loanId}",consumes = {MediaType.APPLICATION_JSON_VALUE, MediaType.MULTIPART_FORM_DATA_VALUE}, produces = {MediaType.APPLICATION_JSON_VALUE})
     public ResponseEntity<ResponseBodyWrapperDto<LoanAssetDto>> saveLoanAssets(@PathVariable("loanId") UUID loanId,
                                                                                @RequestPart("assetDetails") String assetDetails,
                                                                                @RequestPart("files") List<MultipartFile> files,
                                                                                @RequestHeader(value = "accessToken") String token,
                                                                                @RequestParam("userId") UUID userId,
                                                                                @RequestParam("username") String username) {
-        if (isTokenInvalid(token)) {
+        if (authTokenValidatorService.isTokenInvalid(token)){
             throw new UnAuthorizedAccess("Invalid or expired token");
         }
-        return ResponseEntity.ok(loanAssetService.saveLoanAssets(loanId, assetDetails, files, populateUserDetails(userId, username, loanId)));
+        try {
+            LoanAssetDto request = new Gson().fromJson(assetDetails,LoanAssetDto.class);
+            return ResponseEntity.ok(loanAssetService.saveLoanAssets(loanId, request, files, populateUserDetails(userId, username, loanId)));
+        }catch (Exception e){
+            throw new InternalErrorException("Oops! Something went wrong. Contact system administrator: "+e.getMessage());
+        }
     }
 
-    @Operation(summary = "Get all loan assets", description = "Retrieve all assets related to a loan", tags = {"loan-assets"})
+    @Operation(summary = "Get all loan assets", description = "Retrieve all assets related to a loan")
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "Successful operation", content = {
                     @Content(mediaType = "application/json", schema = @Schema(implementation = ResponseBodyWrapperDto.class))}),
@@ -71,7 +83,7 @@ public class LoanAssetController {
                                                                                        @RequestParam("username") String username) {
 
 
-        if (isTokenInvalid(token)) {
+        if (authTokenValidatorService.isTokenInvalid(token)){
             throw new UnAuthorizedAccess("Invalid or expired token");
         }
         return ResponseEntity.ok(loanAssetService.getAllLoanAssets(loanId, populateUserDetails(userId, username, loanId)));
@@ -81,23 +93,12 @@ public class LoanAssetController {
         RequestBodyWrapperDto request = new RequestBodyWrapperDto();
         PermissionDto permission = new PermissionDto();
         UserDto user = new UserDto();
-        LoanDto loan = new LoanDto();
+        //LoanDto loan = new LoanDto();
         user.setId(id);
         user.setUsername(username);
         permission.setUser(user);
-        request.setLoan(loan);
+        //request.setLoan(loan);
         request.setPermission(permission);
         return request;
-    }
-
-    private boolean isTokenInvalid(String token) {
-        //implement API call to validate token
-        /*
-        TokenValidatorResponse response = authTokenValidatorService.validateAuthToken(token);
-
-        return response != null && "token_not_valid".equalsIgnoreCase(response.getCode());
-
-         */
-        return false;
     }
 }
