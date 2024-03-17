@@ -1,5 +1,6 @@
 package com.bazaratech.seabaas.repository;
 
+import java.util.List;
 import java.util.UUID;
 
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -9,5 +10,9 @@ import com.bazaratech.seabaas.model.LoanRepaymentScheduleModel;
 
 @Repository
 public interface LoanRepaymentScheduleRepository extends JpaRepository<LoanRepaymentScheduleModel, UUID> {
+    
+    List<LoanRepaymentScheduleModel> findByLoanId(UUID loanId);
+
+    void deleteByLoanId(UUID loanId);
   
 }

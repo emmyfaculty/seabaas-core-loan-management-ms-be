@@ -9,6 +9,7 @@ import com.bazaratech.seabaas.enums.LoanTenorPeriod;
 import com.bazaratech.seabaas.exceptions.BadRequestException;
 import com.bazaratech.seabaas.model.LoanModel;
 import com.bazaratech.seabaas.model.LoanRepaymentScheduleModel;
+import com.bazaratech.seabaas.repository.LoanRepaymentScheduleRepository;
 import com.bazaratech.seabaas.repository.LoanRepository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -16,19 +17,23 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
 import java.sql.Date;
+import java.text.DecimalFormat;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
 @Service
 public class LoanRepaymentScheduleService {
-   private final Logger log = LoggerFactory.getLogger(this.getClass());
+    private final Logger log = LoggerFactory.getLogger(this.getClass());
     private final LoanRepository loanRepository;
+    private final LoanRepaymentScheduleRepository loanRepaymentScheduleRepository;
 
     @Autowired
-    public LoanRepaymentScheduleService(LoanRepository loanRepository) {
+    public LoanRepaymentScheduleService(LoanRepository loanRepository, LoanRepaymentScheduleRepository loanRepaymentScheduleRepository) {
         this.loanRepository = loanRepository;
+        this.loanRepaymentScheduleRepository = loanRepaymentScheduleRepository;
     }
 
     public LoanRepaymentScheduleModel[] generateLoanRepaymentSchedule(UUID loanId, RequestBodyWrapperDto request) {
@@ -50,6 +55,7 @@ public class LoanRepaymentScheduleService {
             double loanPrincipal = 0.0;
             String firstRepaymentDate = calculateFirstRepaymentDate(loanDetails);
             LoanRepaymentScheduleModel[] finalLoanSchedule = new LoanRepaymentScheduleModel[loanDetails.getTenorValue()];
+            DecimalFormat decimalFormat = new DecimalFormat("##.00");
 
             if (loanDetails.getEquityContribution() != null) {
                 loanPrincipal = loanDetails.getPrincipal().doubleValue() - ( loanDetails.getPrincipal().doubleValue() * (loanDetails.getEquityContribution().doubleValue() / 100));
@@ -107,15 +113,15 @@ public class LoanRepaymentScheduleService {
                                 break;
                         }
 
-                        nextLoanSchedule.setTotalAmount(periodicRepaymentAmount);
-                        nextLoanSchedule.setPrincipal(installmentPrincipal);
-                        nextLoanSchedule.setInterest(installmentInterest);
+                        nextLoanSchedule.setTotalAmount(Double.parseDouble(decimalFormat.format(periodicRepaymentAmount)));
+                        nextLoanSchedule.setPrincipal(Double.parseDouble(decimalFormat.format(installmentPrincipal)));
+                        nextLoanSchedule.setInterest(Double.parseDouble(decimalFormat.format(installmentInterest)));
                         nextLoanSchedule.setPaymentStatus(LoanRepaymentStatus.NOT_DUE);
-                        nextLoanSchedule.setCreatedBy("test-user");
-                        nextLoanSchedule.setCreatedById("test-user-id");
+                        nextLoanSchedule.setCreatedBy(request.getPermission().getUser().getUsername());
+                        nextLoanSchedule.setCreatedById(request.getPermission().getUser().getId());
                         nextLoanSchedule.setDateCreated(LocalDateTime.now());
-                        nextLoanSchedule.setLastModifiedBy("test-user");
-                        nextLoanSchedule.setLastModifiedById("test-user-id");
+                        nextLoanSchedule.setLastModifiedBy(request.getPermission().getUser().getUsername());
+                        nextLoanSchedule.setLastModifiedById(request.getPermission().getUser().getId());
                         nextLoanSchedule.setLastModifiedDate(LocalDateTime.now());
                         nextLoanSchedule.setLoanId(loanId);
                         nextLoanSchedule.setTenantId("test-tenant-id");
@@ -160,15 +166,15 @@ public class LoanRepaymentScheduleService {
                             break;
                     }
 
-                    nextLoanSchedule.setTotalAmount(periodicRepaymentAmount);
-                    nextLoanSchedule.setPrincipal(loanPrincipal/loanDetails.getTenorValue());
-                    nextLoanSchedule.setInterest(totalInterestOnLoan/loanDetails.getTenorValue());
+                    nextLoanSchedule.setTotalAmount(Double.parseDouble(decimalFormat.format(periodicRepaymentAmount)));
+                    nextLoanSchedule.setPrincipal(Double.parseDouble(decimalFormat.format(loanPrincipal/loanDetails.getTenorValue())));
+                    nextLoanSchedule.setInterest(Double.parseDouble(decimalFormat.format(totalInterestOnLoan/loanDetails.getTenorValue())));
                     nextLoanSchedule.setPaymentStatus(LoanRepaymentStatus.NOT_DUE);
-                    nextLoanSchedule.setCreatedBy("test-user");
-                    nextLoanSchedule.setCreatedById("test-user-id");
+                    nextLoanSchedule.setCreatedBy(request.getPermission().getUser().getUsername());
+                    nextLoanSchedule.setCreatedById(request.getPermission().getUser().getId());
                     nextLoanSchedule.setDateCreated(LocalDateTime.now());
-                    nextLoanSchedule.setLastModifiedBy("test-user");
-                    nextLoanSchedule.setLastModifiedById("test-user-id");
+                    nextLoanSchedule.setLastModifiedBy(request.getPermission().getUser().getUsername());
+                    nextLoanSchedule.setLastModifiedById(request.getPermission().getUser().getId());
                     nextLoanSchedule.setLastModifiedDate(LocalDateTime.now());
                     nextLoanSchedule.setLoanId(loanId);
                     nextLoanSchedule.setTenantId("test-tenant-id");
@@ -194,6 +200,7 @@ public class LoanRepaymentScheduleService {
         String starDate = null;
 
         if (Boolean.TRUE.equals(loanDetails.getIsMoratoriumReq())) {
+            // check if moratorium is included or not include
             if (loanDetails.getMoratoriumValue() > 0) {
                 if(loanDetails.getMoratoriumPeriod().equals(LoanTenorPeriod.DAYS)){
                     starDate = Date.valueOf(LocalDate.now().plusDays(Integer.parseInt(loanDetails.getMoratoriumPeriod()))).toString();
@@ -338,10 +345,17 @@ public class LoanRepaymentScheduleService {
 
 
     private void updateLoanRepaymentSchedule(UUID loanId, LoanRepaymentScheduleModel[] loanRepaymentSchedule) {
-        Optional<LoanModel> loanOptional = Optional.of(loanRepository.findById(loanId))
-                .orElseThrow(() -> new BadRequestException("Loan not found"));
-                
+               
+            this.loanRepaymentScheduleRepository.deleteByLoanId(loanId);
+
+                for (LoanRepaymentScheduleModel loanRepaymentScheduleModel : loanRepaymentSchedule) {
+                    this.loanRepaymentScheduleRepository.save(loanRepaymentScheduleModel);
+                }     
         
+    }
+
+    public List<LoanRepaymentScheduleModel> getLoanRepaymentScheduleList(UUID loanId, RequestBodyWrapperDto populateUserDetails) { 
+        return this.loanRepaymentScheduleRepository.findByLoanId(loanId);
     }
 
 }
