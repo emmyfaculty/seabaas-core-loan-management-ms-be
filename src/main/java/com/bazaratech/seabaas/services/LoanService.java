@@ -17,11 +17,9 @@ import com.bazaratech.seabaas.exceptions.InternalErrorException;
 import com.bazaratech.seabaas.exceptions.NotFoundException;
 import com.bazaratech.seabaas.model.LoanActivityModel;
 import com.bazaratech.seabaas.model.LoanModel;
-import com.bazaratech.seabaas.model.ProductModel;
 import com.bazaratech.seabaas.model.SystemEventsAuditModel;
 import com.bazaratech.seabaas.repository.LoanActivityRepository;
 import com.bazaratech.seabaas.repository.LoanRepository;
-import com.bazaratech.seabaas.repository.ProductRepository;
 import com.bazaratech.seabaas.repository.SystemEventsAuditRepository;
 import com.bazaratech.seabaas.util.LoanAccountNumberGenerator;
 import com.bazaratech.seabaas.util.ModelMapperUtil;
@@ -50,7 +48,6 @@ import java.util.UUID;
 @Service
 public class LoanService {
     private final LoanRepository loanRepository;
-    private final ProductRepository productRepository;
     private final LoanActivityRepository loanActivityRepository;
     private final Logger log = LoggerFactory.getLogger(this.getClass());
     private final ModelMapper modelMapper;
@@ -59,9 +56,8 @@ public class LoanService {
     private final RetrieveProductDetails retrieveProductDetails;
 
     @Autowired
-    public LoanService(LoanRepository loanRepository, ProductRepository productRepository, LoanActivityRepository loanActivityRepository, ModelMapper modelMapper, DisbursementMethodService disbursementMethodService, SystemEventsAuditService systemEventsAuditService, SystemEventsAuditRepository systemEventsAuditRepository, RetrieveProductDetails retrieveProductDetails) {
+    public LoanService(LoanRepository loanRepository, LoanActivityRepository loanActivityRepository, ModelMapper modelMapper, DisbursementMethodService disbursementMethodService, SystemEventsAuditService systemEventsAuditService, SystemEventsAuditRepository systemEventsAuditRepository, RetrieveProductDetails retrieveProductDetails) {
         this.loanRepository = loanRepository;
-        this.productRepository = productRepository;
         this.loanActivityRepository = loanActivityRepository;
         this.modelMapper = modelMapper;
         this.disbursementMethodService = disbursementMethodService;

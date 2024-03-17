@@ -10,8 +10,8 @@ import org.springframework.web.bind.annotation.RequestHeader;
 
 import java.util.UUID;
 
-@FeignClient(name = "product-api", url = "https://loan-credit-factory-msa-be.dev.bepeerless.co/api/", configuration = FeignClientConfig.class)
+@FeignClient(name = "product-api", url = "${client.integrations.fetch-product-endpoint}", configuration = FeignClientConfig.class)
 public interface ProductRetrieverClient {
-    @GetMapping(value = "products/getproductbyid/{productId}",produces = MediaType.APPLICATION_JSON_VALUE)
+    @GetMapping(value = "${client.integrations.fetch-product-uri}/{productId}",produces = MediaType.APPLICATION_JSON_VALUE)
     ResponseEntity<ProductResponseDto> fetchProductDetails(@PathVariable("productId") UUID productId, @RequestHeader("accessToken") String accessToken);
 }

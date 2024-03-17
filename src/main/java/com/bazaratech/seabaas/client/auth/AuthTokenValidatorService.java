@@ -28,12 +28,12 @@ public class AuthTokenValidatorService {
 
     public boolean isTokenInvalid(String token) {
         //---- DISABLED TEMPORARY -----
-        /*
+
         TokenValidatorResponse response = validateAuthToken(token);
 
         return response != null && "token_not_valid".equalsIgnoreCase(response.getCode());
 
-         */
-        return false;
+
+        //return false;
     }
 }
