@@ -183,8 +183,66 @@ public class LoanRepaymentScheduleService {
                 }
 
             } else if (loanDetails.getRepaymentPattern().equals(LoanRepaymentPattern.BULLET)) {
+
+                totalInterestOnLoan = effectiveInterestRatePerPeriod.getRate() * loanPrincipal * effectiveInterestRatePerPeriod.getTenor();
+
+                log.info("outstandingPrincipal: {}", loanPrincipal);
+                log.info("effectiveInterestRatePerPeriod: {}", effectiveInterestRatePerPeriod.getRate());
+                log.info("effectiveTenure: {}", effectiveInterestRatePerPeriod.getTenor());
+                log.info("totalInterestOnLoan: {}", totalInterestOnLoan);
+                
+                Double princpalPerSchedule = 0.0; // no principal is paid until the end of the loan tenor for bullet repayment
+                periodicRepaymentAmount = totalInterestOnLoan / loanDetails.getTenorValue();
+
+                for (int i = 1; i < loanDetails.getTenorValue(); i++) {
+                    LoanRepaymentScheduleModel nextLoanSchedule = new LoanRepaymentScheduleModel();
+                    nextLoanSchedule.setId(loanDetails.getLoanId());
+                    LocalDate repaymentDate = LocalDate.parse(firstRepaymentDate);
+
+                    if(i == loanDetails.getTenorValue() - 1){
+                        periodicRepaymentAmount = periodicRepaymentAmount + loanPrincipal;
+                        princpalPerSchedule = loanPrincipal;
+                    }
+
+                    switch(loanDetails.getRepaymentFrequency().toString()){
+                        case "DAILY":
+                            nextLoanSchedule.setDueDate(Date.valueOf(repaymentDate.plusDays(i)).toLocalDate().atStartOfDay());
+                            break;
+                        case "WEEKLY":
+                            nextLoanSchedule.setDueDate(Date.valueOf(repaymentDate.plusWeeks(i)).toLocalDate().atStartOfDay());
+                            break;
+                        case "MONTHLY":
+                            nextLoanSchedule.setDueDate(Date.valueOf(repaymentDate.plusMonths(i)).toLocalDate().atStartOfDay());
+                            break;
+                        case "QUARTERLY":
+                            nextLoanSchedule.setDueDate(Date.valueOf(repaymentDate.plusMonths(i * 3L)).toLocalDate().atStartOfDay());
+                            break;
+                        case "BI_ANNUALLY":
+                            nextLoanSchedule.setDueDate(Date.valueOf(repaymentDate.plusMonths(i * 6L)).toLocalDate().atStartOfDay());
+                            break;
+                        case "ANNUALLY":
+                            nextLoanSchedule.setDueDate(Date.valueOf(repaymentDate.plusYears(i)).toLocalDate().atStartOfDay());
+                            break;
+                    }
+
+                    nextLoanSchedule.setTotalAmount(Double.parseDouble(decimalFormat.format(periodicRepaymentAmount)));
+                    nextLoanSchedule.setPrincipal(Double.parseDouble(decimalFormat.format(princpalPerSchedule)));
+                    nextLoanSchedule.setInterest(Double.parseDouble(decimalFormat.format(totalInterestOnLoan/loanDetails.getTenorValue())));
+                    nextLoanSchedule.setPaymentStatus(LoanRepaymentStatus.NOT_DUE);
+                    nextLoanSchedule.setCreatedBy(request.getPermission().getUser().getUsername());
+                    nextLoanSchedule.setCreatedById(request.getPermission().getUser().getId());
+                    nextLoanSchedule.setDateCreated(LocalDateTime.now());
+                    nextLoanSchedule.setLastModifiedBy(request.getPermission().getUser().getUsername());
+                    nextLoanSchedule.setLastModifiedById(request.getPermission().getUser().getId());
+                    nextLoanSchedule.setLastModifiedDate(LocalDateTime.now());
+                    nextLoanSchedule.setLoanId(loanId);
+                    nextLoanSchedule.setTenantId("test-tenant-id");
+
+                    finalLoanSchedule[i] = nextLoanSchedule;
+
                 //todo : Bullet calculation
-            } else {
+            }
+        } else {
                 throw new BadRequestException("Invalid loan repayment pattern");
             }
 
