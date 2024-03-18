@@ -94,22 +94,22 @@ public class LoanRepaymentScheduleService {
 
                         switch(loanDetails.getRepaymentFrequency().toString()){
                             case "DAILY":
-                                nextLoanSchedule.setDueDate(Date.valueOf(LocalDate.now().plusDays(i)).toString());
+                                nextLoanSchedule.setDueDate(Date.valueOf(LocalDate.now().plusDays(i)).toLocalDate().atStartOfDay());
                                 break;
                             case "WEEKLY":
-                                nextLoanSchedule.setDueDate(Date.valueOf(LocalDate.now().plusWeeks(i)).toString());
+                                nextLoanSchedule.setDueDate(Date.valueOf(LocalDate.now().plusWeeks(i)).toLocalDate().atStartOfDay());
                                 break;
                             case "MONTHLY":
-                                nextLoanSchedule.setDueDate(Date.valueOf(LocalDate.now().plusMonths(i)).toString());
+                                nextLoanSchedule.setDueDate(Date.valueOf(LocalDate.now().plusMonths(i)).toLocalDate().atStartOfDay());
                                 break;
                             case "QUARTERLY":
-                                nextLoanSchedule.setDueDate(Date.valueOf(LocalDate.now().plusMonths(i * 3L)).toString());
+                                nextLoanSchedule.setDueDate(Date.valueOf(LocalDate.now().plusMonths(i * 3L)).toLocalDate().atStartOfDay());
                                 break;
                             case "BI_ANNUALLY":
-                                nextLoanSchedule.setDueDate(Date.valueOf(LocalDate.now().plusMonths(i * 6L)).toString());
+                                nextLoanSchedule.setDueDate(Date.valueOf(LocalDate.now().plusMonths(i * 6L)).toLocalDate().atStartOfDay());
                                 break;
                             case "ANNUALLY":
-                                nextLoanSchedule.setDueDate(Date.valueOf(LocalDate.now().plusYears(i)).toString());
+                                nextLoanSchedule.setDueDate(Date.valueOf(LocalDate.now().plusYears(i)).toLocalDate().atStartOfDay());
                                 break;
                         }
 
@@ -147,22 +147,22 @@ public class LoanRepaymentScheduleService {
 
                     switch(loanDetails.getRepaymentFrequency().toString()){
                         case "DAILY":
-                            nextLoanSchedule.setDueDate(Date.valueOf(repaymentDate.plusDays(i)).toString());
+                            nextLoanSchedule.setDueDate(Date.valueOf(repaymentDate.plusDays(i)).toLocalDate().atStartOfDay());
                             break;
                         case "WEEKLY":
-                            nextLoanSchedule.setDueDate(Date.valueOf(repaymentDate.plusWeeks(i)).toString());
+                            nextLoanSchedule.setDueDate(Date.valueOf(repaymentDate.plusWeeks(i)).toLocalDate().atStartOfDay());
                             break;
                         case "MONTHLY":
-                            nextLoanSchedule.setDueDate(Date.valueOf(repaymentDate.plusMonths(i)).toString());
+                            nextLoanSchedule.setDueDate(Date.valueOf(repaymentDate.plusMonths(i)).toLocalDate().atStartOfDay());
                             break;
                         case "QUARTERLY":
-                            nextLoanSchedule.setDueDate(Date.valueOf(repaymentDate.plusMonths(i * 3L)).toString());
+                            nextLoanSchedule.setDueDate(Date.valueOf(repaymentDate.plusMonths(i * 3L)).toLocalDate().atStartOfDay());
                             break;
                         case "BI_ANNUALLY":
-                            nextLoanSchedule.setDueDate(Date.valueOf(repaymentDate.plusMonths(i * 6L)).toString());
+                            nextLoanSchedule.setDueDate(Date.valueOf(repaymentDate.plusMonths(i * 6L)).toLocalDate().atStartOfDay());
                             break;
                         case "ANNUALLY":
-                            nextLoanSchedule.setDueDate(Date.valueOf(repaymentDate.plusYears(i)).toString());
+                            nextLoanSchedule.setDueDate(Date.valueOf(repaymentDate.plusYears(i)).toLocalDate().atStartOfDay());
                             break;
                     }
 
@@ -345,12 +345,18 @@ public class LoanRepaymentScheduleService {
 
 
     private void updateLoanRepaymentSchedule(UUID loanId, LoanRepaymentScheduleModel[] loanRepaymentSchedule) {
-               
-            this.loanRepaymentScheduleRepository.deleteByLoanId(loanId);
 
-                for (LoanRepaymentScheduleModel loanRepaymentScheduleModel : loanRepaymentSchedule) {
-                    this.loanRepaymentScheduleRepository.save(loanRepaymentScheduleModel);
-                }     
+        List<LoanRepaymentScheduleModel> loanSchedule = this.loanRepaymentScheduleRepository.findByLoanId(loanId);
+        
+        if(loanSchedule.size() > 0){
+            for (LoanRepaymentScheduleModel loanRepaymentScheduleModel : loanSchedule) {
+                this.loanRepaymentScheduleRepository.delete(loanRepaymentScheduleModel);
+            }
+        }
+            
+        for (LoanRepaymentScheduleModel loanRepaymentScheduleModel : loanRepaymentSchedule) {
+            this.loanRepaymentScheduleRepository.save(loanRepaymentScheduleModel);
+        }     
         
     }
 

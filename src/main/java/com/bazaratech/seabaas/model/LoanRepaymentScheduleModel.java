@@ -31,7 +31,7 @@ public class LoanRepaymentScheduleModel implements Serializable {
 
     @Basic(optional = false)
     @Column(name = "due_date")
-    private String dueDate;
+    private LocalDateTime dueDate;
 
     @Basic(optional = false)
     @Column(name = "total_amount")
@@ -73,12 +73,11 @@ public class LoanRepaymentScheduleModel implements Serializable {
     private LoanRepaymentStatus paymentStatus;
 
     @Column(name = "deleted_date")
-    @Temporal(TemporalType.TIMESTAMP)
     private LocalDateTime deletedDate;
 
     @Lob
     @Column(name = "deleted_by_id")
-    private String deletedById;
+    private UUID deletedById;
 
     @Column(name = "delete_by")
     private String deleteBy;

@@ -13,6 +13,4 @@ public interface LoanRepaymentScheduleRepository extends JpaRepository<LoanRepay
     
     List<LoanRepaymentScheduleModel> findByLoanId(UUID loanId);
 
-    void deleteByLoanId(UUID loanId);
-  
 }
