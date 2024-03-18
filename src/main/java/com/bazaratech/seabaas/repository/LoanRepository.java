@@ -13,16 +13,23 @@ import java.util.UUID;
 
 @Repository
 public interface LoanRepository extends JpaRepository<LoanModel, UUID> {
-    List<LoanModel> findByProductIdOrLoanId(UUID product, UUID id);
+    List<LoanModel> findByProductIdOrLoanIdAndApplicationStageIsNot(UUID product, UUID id, LoanActivityState loanActivityState);
 
-    List<LoanModel> findByCreatedById(UUID userId);
+    List<LoanModel> findByCreatedByIdAndApplicationStageIsNot(UUID userId, LoanActivityState loanActivityState);
 
     Page<LoanModel> findByApplicationStageOrderByApprovedDateDesc(LoanActivityState state, Pageable pageable);
 
     Optional<LoanModel> findByLoanId(UUID loanId);
 
-    List<LoanModel> findByApprovedByOrderByApprovedDateDesc(String username);
-    List<LoanModel> findByApprovedByIdOrderByApprovedDateDesc(UUID userId);
+    List<LoanModel> findByIsLoanDraft(boolean status);
+    List<LoanModel> findByApprovedByIdAndApplicationStageOrderByApprovedDateDesc(UUID userId, LoanActivityState loanActivityState);
 
     Page<LoanModel> findByApplicationStage(LoanActivityState loanActivityState, Pageable pageable);
+    Page<LoanModel> findByCreatedByIdAndApplicationStageIsNotOrderByDateCreated(UUID userId, LoanActivityState loanActivityState, Pageable pageable);
+
+    Page<LoanModel> findAllByApplicationStageIsNot(Pageable pageable, LoanActivityState loanActivityState);
+
+    Page<LoanModel> findAllByApplicationStageIsNotOrderByDateCreated(LoanActivityState loanActivityState, Pageable pageable);
+    Page<LoanModel> findAllByApproverAndApplicationStageOrderByDateCreated(String approver,LoanActivityState loanActivityState, Pageable pageable);
+    Page<LoanModel> findAllByApplicationStageOrderByDateCreated(LoanActivityState loanActivityState, Pageable pageable);
 }

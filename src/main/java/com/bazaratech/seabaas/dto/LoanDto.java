@@ -3,7 +3,6 @@ package com.bazaratech.seabaas.dto;
 import com.bazaratech.seabaas.enums.DisbursementAccountSourceEnum;
 import com.bazaratech.seabaas.enums.DisbursementMethodEnum;
 import com.bazaratech.seabaas.enums.InterestAccrualOptionEnum;
-import com.bazaratech.seabaas.enums.LoanActivityState;
 import com.bazaratech.seabaas.enums.LoanRepaymentFrequency;
 import com.bazaratech.seabaas.enums.LoanRepaymentPattern;
 import com.bazaratech.seabaas.enums.LoanTenorPeriod;
@@ -97,6 +96,11 @@ public class LoanDto{
 
     @NotNull(message = "Product type cannot be empty")
     private UUID productType;
+    @NotBlank(message = "Customer Branch cannot be empty")
+    private String customerBranch;
+    private String approverBranch;
+    private String approver;
+    //private boolean isLoanDraft = false;
 
     /*
     // Collections
