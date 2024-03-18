@@ -39,28 +39,32 @@ public class DashboardFilterController {
         this.authTokenValidatorService = authTokenValidatorService;
     }
 
-    @Operation(summary = "Get all loans approved by user", description = "Retrieve a list of all loans approved by the specified user", tags = { "dashboard" })
+    @Operation(summary = "Get all loans approved by me")
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "Successful operation", content = {
-                    @Content(mediaType = "application/json", schema = @Schema(implementation = ResponseBodyWrapperDto.class)) })
+                    @Content(mediaType = "application/json", schema = @Schema(implementation = ResponseBodyWrapperDto.class)) }),
+            @ApiResponse(responseCode = "401", description = "Unauthorized", content = { @Content(schema = @Schema()) })
     })
-    @GetMapping(value = "/approved-by-me/{userId}",produces = MediaType.APPLICATION_JSON_VALUE)
-    public ResponseEntity<ResponseBodyWrapperDto<List<LoanResponseBodyDto>>> getAllLoansApprovedByMe(@PathVariable("userId") UUID userId,
+    @GetMapping(value = "/records/approved-by-me/{initiatorId}",produces = MediaType.APPLICATION_JSON_VALUE)
+    public ResponseEntity<ResponseBodyWrapperDto<List<LoanResponseBodyDto>>> getAllLoansApprovedByMe(
+            @PathVariable("initiatorId") UUID initiatorId,
+            @RequestParam("userId") UUID userId,
                                                                                                      @RequestHeader(value = "accessToken") String token,
                                                                                                      @RequestParam("username") String username){
 
         if (authTokenValidatorService.isTokenInvalid(token)){
             throw new UnAuthorizedAccess("Invalid or expired token");
         }
-        return ResponseEntity.ok(dashboardFilterService.getAllLoansApprovedByMe(userId, populateUserDetails(userId, username)));
+        return ResponseEntity.ok(dashboardFilterService.allLoansApprovedByMe(userId, populateUserDetails(userId, username), initiatorId));
     }
 
-    @Operation(summary = "Get all loans approved by user", description = "Retrieve a list of all loans approved by the specified user", tags = { "dashboard" })
+    @Operation(summary = "Get all loans approved system-wide")
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "Successful operation", content = {
-                    @Content(mediaType = "application/json", schema = @Schema(implementation = ResponseBodyWrapperDto.class)) })
+                    @Content(mediaType = "application/json", schema = @Schema(implementation = ResponseBodyWrapperDto.class)) }),
+            @ApiResponse(responseCode = "401", description = "Unauthorized", content = { @Content(schema = @Schema()) })
     })
-    @GetMapping(value = "/approved-system-wide",produces = MediaType.APPLICATION_JSON_VALUE)
+    @GetMapping(value = "/records/approved-system-wide",produces = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<ResponseBodyWrapperDto<Page<LoanResponseBodyDto>>> getAllLoansApprovedSystemWide(
             @RequestParam(name = "page", defaultValue = "0") int page,
             @RequestParam(name = "size", defaultValue = "50") int size,
@@ -72,8 +76,139 @@ public class DashboardFilterController {
             throw new UnAuthorizedAccess("Invalid or expired token");
         }
         Pageable pageable = Pageable.ofSize(size).withPage(page);
-        return ResponseEntity.ok(dashboardFilterService.listAllApprovedLoans(pageable, populateUserDetails(userId, username)));
+        return ResponseEntity.ok(dashboardFilterService.allApprovedLoans(pageable, populateUserDetails(userId, username)));
     }
+
+    @Operation(summary = "Get all loans created by a specific user")
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "Successful operation", content = {
+                    @Content(mediaType = "application/json", schema = @Schema(implementation = ResponseBodyWrapperDto.class)) }),
+            @ApiResponse(responseCode = "401", description = "Unauthorized", content = { @Content(schema = @Schema()) })
+    })
+    @GetMapping(value = "/records/created-by-me/{initiatorId}", produces = MediaType.APPLICATION_JSON_VALUE)
+    public ResponseBodyWrapperDto<Page<LoanResponseBodyDto>> getAllCreatedByUser(@RequestHeader(value = "accessToken") String token,
+                                                                                      @PathVariable("initiatorId") UUID initiatorId,
+                                                                                      @RequestParam("userId") UUID userId,
+                                                                                      @RequestParam("username") String username,
+                                                                                      @RequestParam(name = "page", defaultValue = "0") int page,
+                                                                                      @RequestParam(name = "size", defaultValue = "50") int size) {
+
+        if (authTokenValidatorService.isTokenInvalid(token)){
+            throw new UnAuthorizedAccess("Invalid or expired token");
+        }
+        Pageable pageable = Pageable.ofSize(size).withPage(page);
+
+        return ResponseEntity.ok(dashboardFilterService.allLoansCreatedByUser(pageable,populateUserDetails(userId,username), initiatorId)).getBody();
+    }
+
+    @Operation(summary = "Get all loans created system-wide")
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "Successful operation", content = {
+                    @Content(mediaType = "application/json", schema = @Schema(implementation = ResponseBodyWrapperDto.class)) }),
+            @ApiResponse(responseCode = "401", description = "Unauthorized", content = { @Content(schema = @Schema()) })
+    })
+    @GetMapping(value = "/records/created-system-wide", produces = MediaType.APPLICATION_JSON_VALUE)
+    public ResponseBodyWrapperDto<Page<LoanResponseBodyDto>> getAllCreatedSystemWide(@RequestHeader(value = "accessToken") String token,
+                                                                                      @RequestParam("userId") UUID userId,
+                                                                                      @RequestParam("username") String username,
+                                                                                      @RequestParam(name = "page", defaultValue = "0") int page,
+                                                                                      @RequestParam(name = "size", defaultValue = "50") int size) {
+
+        if (authTokenValidatorService.isTokenInvalid(token)){
+            throw new UnAuthorizedAccess("Invalid or expired token");
+        }
+        Pageable pageable = Pageable.ofSize(size).withPage(page);
+
+        return ResponseEntity.ok(dashboardFilterService.allLoansCreatedSystemWide(pageable,populateUserDetails(userId,username))).getBody();
+    }
+
+
+    @Operation(summary = "Get all loans initiated by a user")
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "Successful operation", content = {
+                    @Content(mediaType = "application/json", schema = @Schema(implementation = ResponseBodyWrapperDto.class)) }),
+            @ApiResponse(responseCode = "401", description = "Unauthorized", content = { @Content(schema = @Schema()) })
+    })
+    @GetMapping(value = "/requests/initiated-by-user{initiatorId}", produces = MediaType.APPLICATION_JSON_VALUE)
+    public ResponseBodyWrapperDto<Page<LoanResponseBodyDto>> getAllInitiatedByUser(@RequestHeader(value = "accessToken") String token,
+                                                                                     @PathVariable("initiatorId") UUID initiatorId,
+                                                                                     @RequestParam("userId") UUID userId,
+                                                                                     @RequestParam("username") String username,
+                                                                                     @RequestParam(name = "page", defaultValue = "0") int page,
+                                                                                     @RequestParam(name = "size", defaultValue = "50") int size) {
+
+        if (authTokenValidatorService.isTokenInvalid(token)){
+            throw new UnAuthorizedAccess("Invalid or expired token");
+        }
+        Pageable pageable = Pageable.ofSize(size).withPage(page);
+
+        return ResponseEntity.ok(dashboardFilterService.allLoansCreatedByUser(pageable,populateUserDetails(userId,username), initiatorId)).getBody();
+    }
+
+    @Operation(summary = "Get all loans initiated system-wide")
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "Successful operation", content = {
+                    @Content(mediaType = "application/json", schema = @Schema(implementation = ResponseBodyWrapperDto.class)) }),
+            @ApiResponse(responseCode = "401", description = "Unauthorized", content = { @Content(schema = @Schema()) })
+    })
+    @GetMapping(value = "/requests/initiated-system-wide", produces = MediaType.APPLICATION_JSON_VALUE)
+    public ResponseBodyWrapperDto<Page<LoanResponseBodyDto>> getAllInitiatedSystemWide(@RequestHeader(value = "accessToken") String token,
+                                                                                   @RequestParam("userId") UUID userId,
+                                                                                   @RequestParam("username") String username,
+                                                                                   @RequestParam(name = "page", defaultValue = "0") int page,
+                                                                                   @RequestParam(name = "size", defaultValue = "50") int size) {
+
+        if (authTokenValidatorService.isTokenInvalid(token)){
+            throw new UnAuthorizedAccess("Invalid or expired token");
+        }
+        Pageable pageable = Pageable.ofSize(size).withPage(page);
+
+        return ResponseEntity.ok(dashboardFilterService.allLoansCreatedSystemWide(pageable,populateUserDetails(userId,username))).getBody();
+    }
+
+    @Operation(summary = "Get all loans sent to the user")
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "Successful operation", content = {
+                    @Content(mediaType = "application/json", schema = @Schema(implementation = ResponseBodyWrapperDto.class)) }),
+            @ApiResponse(responseCode = "401", description = "Unauthorized", content = { @Content(schema = @Schema()) })
+    })
+    @GetMapping(value = "/requests/sent-to-me{approverId}", produces = MediaType.APPLICATION_JSON_VALUE)
+    public ResponseBodyWrapperDto<Page<LoanResponseBodyDto>> getAllSentToMe(@RequestHeader(value = "accessToken") String token,
+                                                                                       @PathVariable("approverId") UUID approverId,
+                                                                                       @RequestParam("userId") UUID userId,
+                                                                                       @RequestParam("username") String username,
+                                                                                       @RequestParam(name = "page", defaultValue = "0") int page,
+                                                                                       @RequestParam(name = "size", defaultValue = "50") int size) {
+
+        if (authTokenValidatorService.isTokenInvalid(token)){
+            throw new UnAuthorizedAccess("Invalid or expired token");
+        }
+        Pageable pageable = Pageable.ofSize(size).withPage(page);
+
+        return ResponseEntity.ok(dashboardFilterService.allLoansSentToMe(pageable,populateUserDetails(userId,username), approverId)).getBody();
+    }
+
+    @Operation(summary = "Get all loans sent system-wide")
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "Successful operation", content = {
+                    @Content(mediaType = "application/json", schema = @Schema(implementation = ResponseBodyWrapperDto.class)) }),
+            @ApiResponse(responseCode = "401", description = "Unauthorized", content = { @Content(schema = @Schema()) })
+    })
+    @GetMapping(value = "/requests/sent-system-wide", produces = MediaType.APPLICATION_JSON_VALUE)
+    public ResponseBodyWrapperDto<Page<LoanResponseBodyDto>> getAllSentSystemWide(@RequestHeader(value = "accessToken") String token,
+                                                                            @RequestParam("userId") UUID userId,
+                                                                            @RequestParam("username") String username,
+                                                                            @RequestParam(name = "page", defaultValue = "0") int page,
+                                                                            @RequestParam(name = "size", defaultValue = "50") int size) {
+
+        if (authTokenValidatorService.isTokenInvalid(token)){
+            throw new UnAuthorizedAccess("Invalid or expired token");
+        }
+        Pageable pageable = Pageable.ofSize(size).withPage(page);
+
+        return ResponseEntity.ok(dashboardFilterService.allLoansSentSystemWide(pageable,populateUserDetails(userId,username))).getBody();
+    }
+
 
     private RequestBodyWrapperDto populateUserDetails(UUID id, String username) {
         RequestBodyWrapperDto request = new RequestBodyWrapperDto();

@@ -272,6 +272,19 @@ public class LoanModel implements Serializable {
     @Column(name = "product_type")
     private UUID productType;
 
+    @Column(name = "customer_branch")
+    private String customerBranch;
+
+    @Column(name = "approver_branch")
+    private String approverBranch;
+
+    @Column(name = "approver")
+    private String approver;
+    @NotNull
+    @Basic(optional = false)
+    @Column(name = "is_draft")
+    private boolean isLoanDraft;
+
     @JsonManagedReference
     @OneToMany(fetch = FetchType.EAGER,cascade= CascadeType.ALL, mappedBy = "loanId")
     private Collection<DisburseLoanDetailsModel> disburseLoanDetailsCollection;

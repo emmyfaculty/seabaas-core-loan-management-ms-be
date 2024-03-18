@@ -1,0 +1,82 @@
+package com.bazaratech.seabaas.dto;
+
+import com.bazaratech.seabaas.enums.DisbursementAccountSourceEnum;
+import com.bazaratech.seabaas.enums.DisbursementMethodEnum;
+import com.bazaratech.seabaas.enums.InterestAccrualOptionEnum;
+import com.bazaratech.seabaas.enums.LoanRepaymentFrequency;
+import com.bazaratech.seabaas.enums.LoanRepaymentPattern;
+import com.bazaratech.seabaas.enums.LoanTenorPeriod;
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
+import lombok.Getter;
+import lombok.Setter;
+
+import java.math.BigDecimal;
+import java.math.BigInteger;
+import java.sql.Timestamp;
+import java.util.UUID;
+
+@Getter
+@Setter
+@JsonIgnoreProperties(ignoreUnknown = true)
+public class LoanDraftDto {
+    private String customerName;
+
+    private String customerId;
+
+    private String acctNo;
+
+    private String bvn;
+
+    private String loanPurpose;
+
+    private BigDecimal principal;
+
+    private Integer interestRate;
+    private Integer tenorValue;
+    private LoanTenorPeriod tenorPeriod;
+    private Boolean isMoratoriumReq;
+    private Integer moratoriumValue;
+    private String moratoriumPeriod;
+    private String moratoriumDuration;
+    private Boolean isGraceReq;
+    private Integer graceValue;
+    private String gracePeriod;
+
+    private DisbursementMethodEnum disburseMethod;
+
+    private String disburseAcct;
+    private Timestamp disburseDate;
+    private String otherAcctNo;
+    private Boolean isDisburseNotReq;
+    private String notificationChannel;
+    private String repaymentChannel;
+    private String repaymentSource;
+    private String repaymentAcct;
+    private String status;
+    private String tenantId;
+
+    private BigInteger equityContribution;
+    private LoanRepaymentFrequency repaymentFrequency;
+    private String repaymentFrequencyPeriod;
+    private String repaymentFrequencyStartDate;
+    private String repaymentFrequencyValue;
+    private LoanRepaymentPattern repaymentPattern;
+    private String disbursementAccountLedgerId;
+    private String customerCategory;
+    private String oldData;
+    private boolean isNotificationEnabled;
+    private String supportingDocument;
+    private String currency;
+    private String channel;
+    private DisbursementAccountSourceEnum disbursementAccountSource;
+    private InterestAccrualOptionEnum interestAccrualOption;
+
+    private UUID productId;
+
+    private UUID productType;
+    private String customerBranch;
+    private String approverBranch;
+    private String approver;
+}
