@@ -11,6 +11,7 @@ import com.bazaratech.seabaas.model.LoanModel;
 import com.bazaratech.seabaas.model.LoanRepaymentScheduleModel;
 import com.bazaratech.seabaas.repository.LoanRepaymentScheduleRepository;
 import com.bazaratech.seabaas.repository.LoanRepository;
+
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -74,14 +75,15 @@ public class LoanRepaymentScheduleService {
                 double installmentInterest = 0.0;
                 double installmentPrincipal = 0.0;
                 double outstandingPrincipal = loanPrincipal;
-
-
+                periodicRepaymentAmount = outstandingPrincipal * (effectiveInterestRatePerPeriod.getRate() * Math.pow((1 + effectiveInterestRatePerPeriod.getRate()), loanDetails.getTenorValue())) / (Math.pow((1 + effectiveInterestRatePerPeriod.getRate()), loanDetails.getTenorValue()) - 1);
+                    
                     for (int i = 0; i < loanDetails.getTenorValue(); i++) {
 
                         log.info("outstandingPrincipal: {}", outstandingPrincipal);
                         log.info("effectiveInterestRatePerPeriod: {}", effectiveInterestRatePerPeriod.getRate());
+                        
 
-                        periodicRepaymentAmount = outstandingPrincipal * (effectiveInterestRatePerPeriod.getRate() * Math.pow((1 + effectiveInterestRatePerPeriod.getRate()), effectiveInterestRatePerPeriod.getTenor())) / (Math.pow((1 + effectiveInterestRatePerPeriod.getRate()), effectiveInterestRatePerPeriod.getTenor()) - 1);
+
                         installmentInterest = outstandingPrincipal * effectiveInterestRatePerPeriod.getRate();
                         installmentPrincipal = periodicRepaymentAmount - installmentInterest;
                         outstandingPrincipal = outstandingPrincipal - installmentPrincipal;
@@ -90,7 +92,6 @@ public class LoanRepaymentScheduleService {
                         log.info("installmentInterest: {}", installmentInterest);
 
                         LoanRepaymentScheduleModel nextLoanSchedule = new LoanRepaymentScheduleModel();
-                        nextLoanSchedule.setId(loanDetails.getLoanId());
 
                         switch(loanDetails.getRepaymentFrequency().toString()){
                             case "DAILY":
@@ -140,9 +141,10 @@ public class LoanRepaymentScheduleService {
                 
                 periodicRepaymentAmount = (loanPrincipal + totalInterestOnLoan) / loanDetails.getTenorValue();
 
-                for (int i = 1; i < loanDetails.getTenorValue(); i++) {
+                log.info("periodicRepaymentAmount: {}", periodicRepaymentAmount);
+
+                for (int i = 0; i < loanDetails.getTenorValue(); i++) {
                     LoanRepaymentScheduleModel nextLoanSchedule = new LoanRepaymentScheduleModel();
-                    nextLoanSchedule.setId(loanDetails.getLoanId());
                     LocalDate repaymentDate = LocalDate.parse(firstRepaymentDate);
 
                     switch(loanDetails.getRepaymentFrequency().toString()){
@@ -194,9 +196,8 @@ public class LoanRepaymentScheduleService {
                 Double princpalPerSchedule = 0.0; // no principal is paid until the end of the loan tenor for bullet repayment
                 periodicRepaymentAmount = totalInterestOnLoan / loanDetails.getTenorValue();
 
-                for (int i = 1; i < loanDetails.getTenorValue(); i++) {
+                for (int i = 0; i < loanDetails.getTenorValue(); i++) {
                     LoanRepaymentScheduleModel nextLoanSchedule = new LoanRepaymentScheduleModel();
-                    nextLoanSchedule.setId(loanDetails.getLoanId());
                     LocalDate repaymentDate = LocalDate.parse(firstRepaymentDate);
 
                     if(i == loanDetails.getTenorValue() - 1){
@@ -238,15 +239,15 @@ public class LoanRepaymentScheduleService {
                     nextLoanSchedule.setLoanId(loanId);
                     nextLoanSchedule.setTenantId("test-tenant-id");
 
-                    finalLoanSchedule[i] = nextLoanSchedule;
 
-                //todo : Bullet calculation
-            }
+
+                    finalLoanSchedule[i] = nextLoanSchedule;
+                }
         } else {
                 throw new BadRequestException("Invalid loan repayment pattern");
             }
 
-            updateLoanRepaymentSchedule(loanId, finalLoanSchedule); //todo: write to DB
+            updateLoanRepaymentSchedule(loanId, finalLoanSchedule);
             return finalLoanSchedule;
 
         } else {
@@ -404,17 +405,20 @@ public class LoanRepaymentScheduleService {
 
     private void updateLoanRepaymentSchedule(UUID loanId, LoanRepaymentScheduleModel[] loanRepaymentSchedule) {
 
+
+
         List<LoanRepaymentScheduleModel> loanSchedule = this.loanRepaymentScheduleRepository.findByLoanId(loanId);
-        
+
+        //empty old loan schedule   
         if(loanSchedule.size() > 0){
             for (LoanRepaymentScheduleModel loanRepaymentScheduleModel : loanSchedule) {
                 this.loanRepaymentScheduleRepository.delete(loanRepaymentScheduleModel);
             }
         }
-            
+
         for (LoanRepaymentScheduleModel loanRepaymentScheduleModel : loanRepaymentSchedule) {
             this.loanRepaymentScheduleRepository.save(loanRepaymentScheduleModel);
-        }     
+        }
         
     }
 
