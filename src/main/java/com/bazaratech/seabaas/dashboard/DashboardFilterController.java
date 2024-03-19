@@ -6,6 +6,8 @@ import com.bazaratech.seabaas.dto.request.RequestBodyWrapperDto;
 import com.bazaratech.seabaas.dto.request.UserDto;
 import com.bazaratech.seabaas.dto.response.LoanResponseBodyDto;
 import com.bazaratech.seabaas.dto.response.ResponseBodyWrapperDto;
+import com.bazaratech.seabaas.exceptions.InternalErrorException;
+import com.bazaratech.seabaas.exceptions.NotFoundException;
 import com.bazaratech.seabaas.exceptions.UnAuthorizedAccess;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.media.Content;
@@ -17,6 +19,7 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestHeader;
@@ -24,6 +27,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.sql.Timestamp;
 import java.util.List;
 import java.util.UUID;
 
@@ -55,7 +59,7 @@ public class DashboardFilterController {
         if (authTokenValidatorService.isTokenInvalid(token)){
             throw new UnAuthorizedAccess("Invalid or expired token");
         }
-        return ResponseEntity.ok(dashboardFilterService.allLoansApprovedByMe(userId, populateUserDetails(userId, username), initiatorId));
+        return ResponseEntity.ok(dashboardFilterService.getAllLoansApprovedByMe(userId, populateUserDetails(userId, username), initiatorId));
     }
 
     @Operation(summary = "Get all loans approved system-wide")
@@ -76,7 +80,7 @@ public class DashboardFilterController {
             throw new UnAuthorizedAccess("Invalid or expired token");
         }
         Pageable pageable = Pageable.ofSize(size).withPage(page);
-        return ResponseEntity.ok(dashboardFilterService.allApprovedLoans(pageable, populateUserDetails(userId, username)));
+        return ResponseEntity.ok(dashboardFilterService.getAllApprovedLoans(pageable, populateUserDetails(userId, username)));
     }
 
     @Operation(summary = "Get all loans created by a specific user")
@@ -98,7 +102,7 @@ public class DashboardFilterController {
         }
         Pageable pageable = Pageable.ofSize(size).withPage(page);
 
-        return ResponseEntity.ok(dashboardFilterService.allLoansCreatedByUser(pageable,populateUserDetails(userId,username), initiatorId)).getBody();
+        return ResponseEntity.ok(dashboardFilterService.getAllLoansCreatedByUser(pageable,populateUserDetails(userId,username), initiatorId)).getBody();
     }
 
     @Operation(summary = "Get all loans created system-wide")
@@ -119,7 +123,7 @@ public class DashboardFilterController {
         }
         Pageable pageable = Pageable.ofSize(size).withPage(page);
 
-        return ResponseEntity.ok(dashboardFilterService.allLoansCreatedSystemWide(pageable,populateUserDetails(userId,username))).getBody();
+        return ResponseEntity.ok(dashboardFilterService.getAllLoansCreatedSystemWide(pageable,populateUserDetails(userId,username))).getBody();
     }
 
 
@@ -142,7 +146,7 @@ public class DashboardFilterController {
         }
         Pageable pageable = Pageable.ofSize(size).withPage(page);
 
-        return ResponseEntity.ok(dashboardFilterService.allLoansCreatedByUser(pageable,populateUserDetails(userId,username), initiatorId)).getBody();
+        return ResponseEntity.ok(dashboardFilterService.getAllLoansCreatedByUser(pageable,populateUserDetails(userId,username), initiatorId)).getBody();
     }
 
     @Operation(summary = "Get all loans initiated system-wide")
@@ -163,7 +167,7 @@ public class DashboardFilterController {
         }
         Pageable pageable = Pageable.ofSize(size).withPage(page);
 
-        return ResponseEntity.ok(dashboardFilterService.allLoansCreatedSystemWide(pageable,populateUserDetails(userId,username))).getBody();
+        return ResponseEntity.ok(dashboardFilterService.getAllLoansCreatedSystemWide(pageable,populateUserDetails(userId,username))).getBody();
     }
 
     @Operation(summary = "Get all loans sent to the user")
@@ -185,7 +189,7 @@ public class DashboardFilterController {
         }
         Pageable pageable = Pageable.ofSize(size).withPage(page);
 
-        return ResponseEntity.ok(dashboardFilterService.allLoansSentToMe(pageable,populateUserDetails(userId,username), approverId)).getBody();
+        return ResponseEntity.ok(dashboardFilterService.getAllLoansSentToMe(pageable,populateUserDetails(userId,username), approverId)).getBody();
     }
 
     @Operation(summary = "Get all loans sent system-wide")
@@ -206,10 +210,56 @@ public class DashboardFilterController {
         }
         Pageable pageable = Pageable.ofSize(size).withPage(page);
 
-        return ResponseEntity.ok(dashboardFilterService.allLoansSentSystemWide(pageable,populateUserDetails(userId,username))).getBody();
+        return ResponseEntity.ok(dashboardFilterService.getAllLoansSentSystemWide(pageable,populateUserDetails(userId,username))).getBody();
     }
 
+    @Operation(summary = "Get all loans updated within a specified date range")
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "Successful operation", content = {
+                    @Content(mediaType = "application/json", schema = @Schema(implementation = ResponseBodyWrapperDto.class)) }),
+            @ApiResponse(responseCode = "400", description = "Bad request", content = { @Content(schema = @Schema()) }),
+            @ApiResponse(responseCode = "401", description = "Unauthorized", content = { @Content(schema = @Schema()) })
+    })
+    @GetMapping(value = "/requests/updated-on", produces = MediaType.APPLICATION_JSON_VALUE)
+    public ResponseBodyWrapperDto<Page<LoanResponseBodyDto>> getAllLoansByLastUpdatedOn(@RequestHeader(value = "accessToken") String token,
+                                                                                  @RequestParam("userId") UUID userId,
+                                                                                  @RequestParam("username") String username,
+                                                                                        @RequestParam("fromDate") String startDate,
+                                                                                        @RequestParam("toDate") String endDate,
+                                                                                  @RequestParam(name = "page", defaultValue = "0") int page,
+                                                                                  @RequestParam(name = "size", defaultValue = "50") int size) {
 
+        if (authTokenValidatorService.isTokenInvalid(token)){
+            throw new UnAuthorizedAccess("Invalid or expired token");
+        }
+        Pageable pageable = Pageable.ofSize(size).withPage(page);
+
+        return ResponseEntity.ok(dashboardFilterService.getAllLoansByLastUpdatedOn(startDate, endDate,pageable,populateUserDetails(userId,username))).getBody();
+    }
+
+    @Operation(summary = "Cancel a Loan", description = "This endpoint cancels a loan by its ID")
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "Loan cancelled successfully", content = {
+                    @Content(mediaType = "application/json", schema = @Schema(implementation = ResponseBodyWrapperDto.class)) }),
+            @ApiResponse(responseCode = "401",description = "Unauthorized", content = { @Content(schema = @Schema()) }),
+            @ApiResponse(responseCode = "404",description = "Loan not found", content = { @Content(schema = @Schema()) }),
+            @ApiResponse(responseCode = "500",description = "Internal Server Error", content = { @Content(schema = @Schema()) })
+    })
+    @DeleteMapping(value = "/{loanId}",produces = MediaType.APPLICATION_JSON_VALUE)
+    public ResponseEntity<ResponseBodyWrapperDto<LoanResponseBodyDto>> cancelLoan(@PathVariable("loanId") UUID loanId, @RequestHeader(value = "accessToken") String token,
+                                                                                  @RequestParam("userId") UUID userId,
+                                                                                  @RequestParam("username") String username) {
+        if (authTokenValidatorService.isTokenInvalid(token)){
+            throw new UnAuthorizedAccess("Invalid or expired token");
+        }
+        try {
+            return ResponseEntity.ok(dashboardFilterService.cancelLoan(loanId, populateUserDetails(userId,username)));
+        } catch (NotFoundException e) {
+            throw new NotFoundException("Loan with loan id: "+loanId+" not found");
+        } catch (Exception e) {
+            throw new InternalErrorException("An error occurred while deleting the loan");
+        }
+    }
     private RequestBodyWrapperDto populateUserDetails(UUID id, String username) {
         RequestBodyWrapperDto request = new RequestBodyWrapperDto();
         PermissionDto permission = new PermissionDto();
