@@ -6,12 +6,13 @@ import com.bazaratech.seabaas.dto.response.LoanResponseBodyDto;
 import com.bazaratech.seabaas.dto.response.ResponseBodyWrapperDto;
 import com.bazaratech.seabaas.dto.response.ResponseStatusDto;
 import com.bazaratech.seabaas.enums.LoanActivityState;
+import com.bazaratech.seabaas.enums.RequestStatusEnum;
+import com.bazaratech.seabaas.exceptions.BadRequestException;
 import com.bazaratech.seabaas.model.LoanActivityModel;
 import com.bazaratech.seabaas.model.LoanModel;
 import com.bazaratech.seabaas.model.SystemEventsAuditModel;
 import com.bazaratech.seabaas.repository.LoanActivityRepository;
 import com.bazaratech.seabaas.repository.LoanRepository;
-import com.bazaratech.seabaas.services.LoanService;
 import com.bazaratech.seabaas.services.SystemEventsAuditService;
 import com.bazaratech.seabaas.util.ModelMapperUtil;
 import com.google.gson.Gson;
@@ -22,7 +23,10 @@ import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Service;
 
 import java.sql.Timestamp;
+import java.text.ParseException;
+import java.text.SimpleDateFormat;
 import java.time.LocalDateTime;
+import java.util.Date;
 import java.util.List;
 import java.util.UUID;
 
@@ -32,14 +36,14 @@ public class DashboardFilterService {
     private final SystemEventsAuditService systemEventsAuditService;
     private final LoanActivityRepository loanActivityRepository;
 
-    public DashboardFilterService(LoanRepository loanRepository, SystemEventsAuditService systemEventsAuditService, LoanService loanService, LoanActivityRepository loanActivityRepository) {
+    public DashboardFilterService(LoanRepository loanRepository, SystemEventsAuditService systemEventsAuditService, LoanActivityRepository loanActivityRepository) {
         this.loanRepository = loanRepository;
         this.systemEventsAuditService = systemEventsAuditService;
         this.loanActivityRepository = loanActivityRepository;
     }
 
     // RECORDS
-    public ResponseBodyWrapperDto<List<LoanResponseBodyDto>> allLoansApprovedByMe(UUID userId, RequestBodyWrapperDto request, UUID initiatorId){
+    public ResponseBodyWrapperDto<List<LoanResponseBodyDto>> getAllLoansApprovedByMe(UUID userId, RequestBodyWrapperDto request, UUID initiatorId){
         List<LoanResponseBodyDto> loanBodyResponse = loanRepository.findByApprovedByIdAndApplicationStageOrderByApprovedDateDesc(userId, LoanActivityState.PERFORMING)
                 .stream().map(loan ->{
                 LoanResponseBodyDto loanResponse = new LoanResponseBodyDto();
@@ -48,14 +52,14 @@ public class DashboardFilterService {
                 loanResponse.setLoanId(loan.getLoanId());
                 loanResponse.setLoanStatus(loan.getApplicationStage());
 
-                logLoanActivities(loan, LoanActivityState.RETRIEVE, "allLoansApprovedByMe");
-                recordSystemsAuditEvent(request, "allLoansApprovedByMe", loan.getLoanId(), LoanActivityState.RETRIEVE);
+                logLoanActivities(loan, LoanActivityState.RETRIEVE, "getAllLoansApprovedByMe");
+                recordSystemsAuditEvent(request, "getAllLoansApprovedByMe", loan.getLoanId(), LoanActivityState.RETRIEVE);
                 return loanResponse;
         }).toList();
         return new ResponseBodyWrapperDto<>(createResponseStatusDto(),loanBodyResponse);
     }
 
-    public ResponseBodyWrapperDto<Page<LoanResponseBodyDto>> allApprovedLoans(Pageable pageable, RequestBodyWrapperDto request){
+    public ResponseBodyWrapperDto<Page<LoanResponseBodyDto>> getAllApprovedLoans(Pageable pageable, RequestBodyWrapperDto request){
         Page<LoanResponseBodyDto> loanResponseBodyDtos = loanRepository.findByApplicationStageOrderByApprovedDateDesc(LoanActivityState.PERFORMING, pageable)
                 .map(model -> {
 
@@ -65,16 +69,16 @@ public class DashboardFilterService {
                     loanResponse.setLoanId(model.getLoanId());
                     loanResponse.setLoanStatus(model.getApplicationStage());
 
-                    logLoanActivities(model, LoanActivityState.RETRIEVE, "allApprovedLoans");
-                    recordSystemsAuditEvent(request, "allApprovedLoans", model.getLoanId(),LoanActivityState.RETRIEVE);
+                    logLoanActivities(model, LoanActivityState.RETRIEVE, "getAllApprovedLoans");
+                    recordSystemsAuditEvent(request, "getAllApprovedLoans", model.getLoanId(),LoanActivityState.RETRIEVE);
                     return loanResponse;
                 });
         return new ResponseBodyWrapperDto<>(createResponseStatusDto(), loanResponseBodyDtos);
     }
 
-    public ResponseBodyWrapperDto<Page<LoanResponseBodyDto>> allLoansCreatedByUser(Pageable pageable, RequestBodyWrapperDto request, UUID initiatorId){
-        Page<LoanResponseBodyDto> loans = loanRepository.findByCreatedByIdAndApplicationStageIsNotOrderByDateCreated(
-                request.getPermission().getUser().getId(),LoanActivityState.DELETED, pageable)
+    public ResponseBodyWrapperDto<Page<LoanResponseBodyDto>> getAllLoansCreatedByUser(Pageable pageable, RequestBodyWrapperDto request, UUID initiatorId){
+        Page<LoanResponseBodyDto> loans = loanRepository.findByCreatedByIdAndRequestStatusOrderByDateCreated(
+                request.getPermission().getUser().getId(),RequestStatusEnum.ACTIVE, pageable)
                 .map(model -> {
 
                     LoanResponseBodyDto loanResponse = new LoanResponseBodyDto();
@@ -83,14 +87,14 @@ public class DashboardFilterService {
                     loanResponse.setLoanId(model.getLoanId());
                     loanResponse.setLoanStatus(model.getApplicationStage());
 
-                    logLoanActivities(model, LoanActivityState.RETRIEVE, "allLoansCreatedByUser");
-                    recordSystemsAuditEvent(request, "allLoansCreatedByUser", model.getLoanId(),LoanActivityState.RETRIEVE);
+                    logLoanActivities(model, LoanActivityState.RETRIEVE, "getAllLoansCreatedByUser");
+                    recordSystemsAuditEvent(request, "getAllLoansCreatedByUser", model.getLoanId(),LoanActivityState.RETRIEVE);
                     return loanResponse;
                 });
         return new ResponseBodyWrapperDto<>(createResponseStatusDto(), loans);
     }
 
-    public ResponseBodyWrapperDto<Page<LoanResponseBodyDto>> allLoansCreatedSystemWide(Pageable pageable, RequestBodyWrapperDto request) {
+    public ResponseBodyWrapperDto<Page<LoanResponseBodyDto>> getAllLoansCreatedSystemWide(Pageable pageable, RequestBodyWrapperDto request) {
         Page<LoanResponseBodyDto> loans = loanRepository.findAllByApplicationStageIsNotOrderByDateCreated(LoanActivityState.DELETED, pageable)
                 .map(model -> {
                     LoanResponseBodyDto loanResponse = new LoanResponseBodyDto();
@@ -99,15 +103,15 @@ public class DashboardFilterService {
                     loanResponse.setLoanId(model.getLoanId());
                     loanResponse.setLoanStatus(model.getApplicationStage());
 
-                    logLoanActivities(model, LoanActivityState.RETRIEVE, "allLoansCreatedSystemWide");
-                    recordSystemsAuditEvent(request, "allLoansCreatedSystemWide", model.getLoanId(),LoanActivityState.RETRIEVE);
+                    logLoanActivities(model, LoanActivityState.RETRIEVE, "getAllLoansCreatedSystemWide");
+                    recordSystemsAuditEvent(request, "getAllLoansCreatedSystemWide", model.getLoanId(),LoanActivityState.RETRIEVE);
                     return loanResponse;
                 });
         return new ResponseBodyWrapperDto<>(createResponseStatusDto(), loans);
     }
 
-    public ResponseBodyWrapperDto<Page<LoanResponseBodyDto>> allLoansSentToMe(Pageable pageable, RequestBodyWrapperDto request, UUID approverId) {
-        Page<LoanResponseBodyDto> loans = loanRepository.findAllByApproverAndApplicationStageOrderByDateCreated(request.getPermission().getUser().getUsername(),LoanActivityState.PENDING, pageable)
+    public ResponseBodyWrapperDto<Page<LoanResponseBodyDto>> getAllLoansSentToMe(Pageable pageable, RequestBodyWrapperDto request, UUID approverId) {
+        Page<LoanResponseBodyDto> loans = loanRepository.findAllByApproverAndApplicationStageAndStatusOrderByDateCreated(request.getPermission().getUser().getUsername(),LoanActivityState.PENDING, String.valueOf(RequestStatusEnum.ACTIVE),pageable)
                 .map(model -> {
                     LoanResponseBodyDto loanResponse = new LoanResponseBodyDto();
                     loanResponse.setLoan(convertModelToDto(model));
@@ -115,14 +119,14 @@ public class DashboardFilterService {
                     loanResponse.setLoanId(model.getLoanId());
                     loanResponse.setLoanStatus(model.getApplicationStage());
 
-                    logLoanActivities(model, LoanActivityState.RETRIEVE, "allLoansSentToMe");
-                    recordSystemsAuditEvent(request, "allLoansSentToMe", model.getLoanId(),LoanActivityState.RETRIEVE);
+                    logLoanActivities(model, LoanActivityState.RETRIEVE, "getAllLoansSentToMe");
+                    recordSystemsAuditEvent(request, "getAllLoansSentToMe", model.getLoanId(),LoanActivityState.RETRIEVE);
                     return loanResponse;
                 });
         return new ResponseBodyWrapperDto<>(createResponseStatusDto(), loans);
     }
-    public ResponseBodyWrapperDto<Page<LoanResponseBodyDto>> allLoansSentSystemWide(Pageable pageable, RequestBodyWrapperDto request) {
-        Page<LoanResponseBodyDto> loans = loanRepository.findAllByApplicationStageOrderByDateCreated(LoanActivityState.PENDING, pageable)
+    public ResponseBodyWrapperDto<Page<LoanResponseBodyDto>> getAllLoansSentSystemWide(Pageable pageable, RequestBodyWrapperDto request) {
+        Page<LoanResponseBodyDto> loans = loanRepository.findAllByApplicationStageAndStatusOrderByDateCreated(LoanActivityState.PENDING, String.valueOf(RequestStatusEnum.ACTIVE), pageable)
                 .map(model -> {
                     LoanResponseBodyDto loanResponse = new LoanResponseBodyDto();
                     loanResponse.setLoan(convertModelToDto(model));
@@ -130,8 +134,26 @@ public class DashboardFilterService {
                     loanResponse.setLoanId(model.getLoanId());
                     loanResponse.setLoanStatus(model.getApplicationStage());
 
-                    logLoanActivities(model, LoanActivityState.RETRIEVE, "allLoansSentSystemWide");
-                    recordSystemsAuditEvent(request, "allLoansSentSystemWide", model.getLoanId(),LoanActivityState.RETRIEVE);
+                    logLoanActivities(model, LoanActivityState.RETRIEVE, "getAllLoansSentSystemWide");
+                    recordSystemsAuditEvent(request, "getAllLoansSentSystemWide", model.getLoanId(),LoanActivityState.RETRIEVE);
+                    return loanResponse;
+                });
+        return new ResponseBodyWrapperDto<>(createResponseStatusDto(), loans);
+    }
+
+    public ResponseBodyWrapperDto<Page<LoanResponseBodyDto>> getAllLoansByLastUpdatedOn(String startDate, String endDate, Pageable pageable, RequestBodyWrapperDto request){
+        Timestamp fromDate = convertStringToTimestamp(startDate);
+        Timestamp toDate = convertStringToTimestamp(endDate);
+        Page<LoanResponseBodyDto> loans = loanRepository.findAllByLastModifiedDateBetweenAndRequestStatus(fromDate, toDate, RequestStatusEnum.ACTIVE, pageable)
+                .map(model -> {
+                    LoanResponseBodyDto loanResponse = new LoanResponseBodyDto();
+                    loanResponse.setLoan(convertModelToDto(model));
+                    loanResponse.setLoanAccount(model.getLoanAccount());
+                    loanResponse.setLoanId(model.getLoanId());
+                    loanResponse.setLoanStatus(model.getApplicationStage());
+
+                    logLoanActivities(model, LoanActivityState.RETRIEVE, "getAllLoansByLastUpdatedOn");
+                    recordSystemsAuditEvent(request, "getAllLoansByLastUpdatedOn", model.getLoanId(),LoanActivityState.RETRIEVE);
                     return loanResponse;
                 });
         return new ResponseBodyWrapperDto<>(createResponseStatusDto(), loans);
@@ -192,5 +214,16 @@ public class DashboardFilterService {
     public LoanModel toEntity(LoanDto loanDto) {
         ModelMapper modelMapper = ModelMapperUtil.getModelMapper();
         return modelMapper.map(loanDto, LoanModel.class);
+    }
+    private static Timestamp convertStringToTimestamp(String dateString) {
+        String format = "yyyy-MM-dd HH:mm:ss";
+        SimpleDateFormat dateFormat = new SimpleDateFormat(format);
+        Date parsedDate = null;
+        try {
+            parsedDate = dateFormat.parse(dateString);
+        } catch (ParseException e) {
+            throw new BadRequestException("Invalid dateformat. Accepted format is YYYY-MM-dd HH:mm:ss");
+        }
+        return new Timestamp(parsedDate.getTime());
     }
 }

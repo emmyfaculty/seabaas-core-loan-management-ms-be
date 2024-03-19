@@ -9,6 +9,7 @@ import com.bazaratech.seabaas.dto.request.UserDto;
 import com.bazaratech.seabaas.dto.response.LoanResponseBodyDto;
 import com.bazaratech.seabaas.dto.response.ResponseBodyWrapperDto;
 import com.bazaratech.seabaas.dto.response.ResponseStatusDto;
+import com.bazaratech.seabaas.enums.LoanActivityState;
 import com.bazaratech.seabaas.exceptions.InternalErrorException;
 import com.bazaratech.seabaas.exceptions.NotFoundException;
 import com.bazaratech.seabaas.exceptions.UnAuthorizedAccess;
@@ -125,13 +126,14 @@ public class LoanController {
             @ApiResponse(responseCode = "500", content = { @Content(schema = @Schema()) }) })
     @PostMapping(value = "/confirm-approval/{loanId}", produces = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<ResponseBodyWrapperDto<LoanResponseBodyDto>> confirmApproval(@PathVariable UUID loanId,
-                                                                           @RequestHeader(value = "accessToken") String token,
-                                                                           @RequestParam("userId") UUID userId,
-                                                                           @RequestParam("username") String username){
+                                                                                       @RequestHeader(value = "accessToken") String token,
+                                                                                       @RequestParam("userId") UUID userId,
+                                                                                       @RequestParam("approvalCode") LoanActivityState approvalCode,
+                                                                                       @RequestParam("username") String username){
         if (authTokenValidatorService.isTokenInvalid(token)){
             throw new UnAuthorizedAccess("Invalid or expired token");
         }
-        return ResponseEntity.ok(loanService.approveLoan(loanId, populateUserDetails(userId,username,loanId)));
+        return ResponseEntity.ok(loanService.approveLoan(loanId, populateUserDetails(userId,username,loanId), approvalCode));
     }
 
     @Operation(summary = "Request for loan approval")

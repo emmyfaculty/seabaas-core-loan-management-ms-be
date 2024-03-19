@@ -100,6 +100,9 @@ public class LoanService {
                     if (!product.getResponseData().getCurrency().equalsIgnoreCase(request.getLoan().getCurrency()))
                         throw new BadRequestException("The currency of the selected product does not match the provided currency.");
 
+                    if (request.getLoan().getIsMoratoriumReq() && request.getLoan().getMoratoriumValue() < 0)
+                        throw new BadRequestException("The moratorium value must be greater than 0.");
+
                     loanModel.setRequestStatus(RequestStatusEnum.ACTIVE);
                     LoanModel res = null;
                     try {
@@ -213,9 +216,9 @@ public class LoanService {
             }
     }
 
-    public ResponseBodyWrapperDto<LoanResponseBodyDto> approveLoan(UUID loanId, RequestBodyWrapperDto request){
+    public ResponseBodyWrapperDto<LoanResponseBodyDto> approveLoan(UUID loanId, RequestBodyWrapperDto request, LoanActivityState approvalCode){
         UserDto user = request.getPermission().getUser();
-        LoanModel existingLoan = loanRepository.findById(loanId)
+        LoanModel existingLoan = loanRepository.findByLoanIdAndApplicationStageAndStatus(loanId,LoanActivityState.PENDING, String.valueOf(RequestStatusEnum.ACTIVE))
                 .orElseThrow( ()-> new NotFoundException("Loan with Loan Id:" + loanId+ " not found"));
 
         if(existingLoan.getApplicationStage().equals(LoanActivityState.PENDING) ) {
@@ -234,7 +237,7 @@ public class LoanService {
             existingLoan.setApprover(user.getUsername());
             existingLoan.setApproverBranch(request.getLoan().getApproverBranch());
 
-            existingLoan.setApplicationStage(LoanActivityState.PERFORMING);
+            existingLoan.setApplicationStage(approvalCode);
 
             LoanModel updated = loanRepository.save(existingLoan);
 
@@ -342,7 +345,7 @@ public class LoanService {
     }
 
     public ResponseBodyWrapperDto<List<LoanResponseBodyDto>> filterLoans(UUID loanId, UUID product, RequestBodyWrapperDto request) {
-        List<LoanResponseBodyDto> loanList = loanRepository.findByProductIdOrLoanIdAndApplicationStageIsNot(product, loanId, LoanActivityState.DELETED)
+        List<LoanResponseBodyDto> loanList = loanRepository.findByProductIdOrLoanIdAndRequestStatusOrderByDateCreatedDesc(product, loanId, RequestStatusEnum.ACTIVE)
                 .stream()
                 .map(model ->{
 
@@ -361,7 +364,7 @@ public class LoanService {
     }
 
     public ResponseBodyWrapperDto<Page<LoanResponseBodyDto>> getAllLoans(Pageable pageable, RequestBodyWrapperDto request) {
-        Page<LoanResponseBodyDto> loanBody = loanRepository.findAllByApplicationStageIsNot(pageable, LoanActivityState.DELETED)
+        Page<LoanResponseBodyDto> loanBody = loanRepository.findAllByRequestStatus(pageable, RequestStatusEnum.ACTIVE)
                 .map(model -> {
 
                     LoanResponseBodyDto loanResponse = new LoanResponseBodyDto();

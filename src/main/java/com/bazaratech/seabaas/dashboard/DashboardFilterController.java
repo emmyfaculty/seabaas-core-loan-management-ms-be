@@ -24,6 +24,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.sql.Timestamp;
 import java.util.List;
 import java.util.UUID;
 
@@ -55,7 +56,7 @@ public class DashboardFilterController {
         if (authTokenValidatorService.isTokenInvalid(token)){
             throw new UnAuthorizedAccess("Invalid or expired token");
         }
-        return ResponseEntity.ok(dashboardFilterService.allLoansApprovedByMe(userId, populateUserDetails(userId, username), initiatorId));
+        return ResponseEntity.ok(dashboardFilterService.getAllLoansApprovedByMe(userId, populateUserDetails(userId, username), initiatorId));
     }
 
     @Operation(summary = "Get all loans approved system-wide")
@@ -76,7 +77,7 @@ public class DashboardFilterController {
             throw new UnAuthorizedAccess("Invalid or expired token");
         }
         Pageable pageable = Pageable.ofSize(size).withPage(page);
-        return ResponseEntity.ok(dashboardFilterService.allApprovedLoans(pageable, populateUserDetails(userId, username)));
+        return ResponseEntity.ok(dashboardFilterService.getAllApprovedLoans(pageable, populateUserDetails(userId, username)));
     }
 
     @Operation(summary = "Get all loans created by a specific user")
@@ -98,7 +99,7 @@ public class DashboardFilterController {
         }
         Pageable pageable = Pageable.ofSize(size).withPage(page);
 
-        return ResponseEntity.ok(dashboardFilterService.allLoansCreatedByUser(pageable,populateUserDetails(userId,username), initiatorId)).getBody();
+        return ResponseEntity.ok(dashboardFilterService.getAllLoansCreatedByUser(pageable,populateUserDetails(userId,username), initiatorId)).getBody();
     }
 
     @Operation(summary = "Get all loans created system-wide")
@@ -119,7 +120,7 @@ public class DashboardFilterController {
         }
         Pageable pageable = Pageable.ofSize(size).withPage(page);
 
-        return ResponseEntity.ok(dashboardFilterService.allLoansCreatedSystemWide(pageable,populateUserDetails(userId,username))).getBody();
+        return ResponseEntity.ok(dashboardFilterService.getAllLoansCreatedSystemWide(pageable,populateUserDetails(userId,username))).getBody();
     }
 
 
@@ -142,7 +143,7 @@ public class DashboardFilterController {
         }
         Pageable pageable = Pageable.ofSize(size).withPage(page);
 
-        return ResponseEntity.ok(dashboardFilterService.allLoansCreatedByUser(pageable,populateUserDetails(userId,username), initiatorId)).getBody();
+        return ResponseEntity.ok(dashboardFilterService.getAllLoansCreatedByUser(pageable,populateUserDetails(userId,username), initiatorId)).getBody();
     }
 
     @Operation(summary = "Get all loans initiated system-wide")
@@ -163,7 +164,7 @@ public class DashboardFilterController {
         }
         Pageable pageable = Pageable.ofSize(size).withPage(page);
 
-        return ResponseEntity.ok(dashboardFilterService.allLoansCreatedSystemWide(pageable,populateUserDetails(userId,username))).getBody();
+        return ResponseEntity.ok(dashboardFilterService.getAllLoansCreatedSystemWide(pageable,populateUserDetails(userId,username))).getBody();
     }
 
     @Operation(summary = "Get all loans sent to the user")
@@ -185,7 +186,7 @@ public class DashboardFilterController {
         }
         Pageable pageable = Pageable.ofSize(size).withPage(page);
 
-        return ResponseEntity.ok(dashboardFilterService.allLoansSentToMe(pageable,populateUserDetails(userId,username), approverId)).getBody();
+        return ResponseEntity.ok(dashboardFilterService.getAllLoansSentToMe(pageable,populateUserDetails(userId,username), approverId)).getBody();
     }
 
     @Operation(summary = "Get all loans sent system-wide")
@@ -206,7 +207,31 @@ public class DashboardFilterController {
         }
         Pageable pageable = Pageable.ofSize(size).withPage(page);
 
-        return ResponseEntity.ok(dashboardFilterService.allLoansSentSystemWide(pageable,populateUserDetails(userId,username))).getBody();
+        return ResponseEntity.ok(dashboardFilterService.getAllLoansSentSystemWide(pageable,populateUserDetails(userId,username))).getBody();
+    }
+
+    @Operation(summary = "Get all loans updated within a specified date range")
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "Successful operation", content = {
+                    @Content(mediaType = "application/json", schema = @Schema(implementation = ResponseBodyWrapperDto.class)) }),
+            @ApiResponse(responseCode = "400", description = "Bad request", content = { @Content(schema = @Schema()) }),
+            @ApiResponse(responseCode = "401", description = "Unauthorized", content = { @Content(schema = @Schema()) })
+    })
+    @GetMapping(value = "/requests/updated-on", produces = MediaType.APPLICATION_JSON_VALUE)
+    public ResponseBodyWrapperDto<Page<LoanResponseBodyDto>> getAllLoansByLastUpdatedOn(@RequestHeader(value = "accessToken") String token,
+                                                                                  @RequestParam("userId") UUID userId,
+                                                                                  @RequestParam("username") String username,
+                                                                                        @RequestParam("fromDate") String startDate,
+                                                                                        @RequestParam("toDate") String endDate,
+                                                                                  @RequestParam(name = "page", defaultValue = "0") int page,
+                                                                                  @RequestParam(name = "size", defaultValue = "50") int size) {
+
+        if (authTokenValidatorService.isTokenInvalid(token)){
+            throw new UnAuthorizedAccess("Invalid or expired token");
+        }
+        Pageable pageable = Pageable.ofSize(size).withPage(page);
+
+        return ResponseEntity.ok(dashboardFilterService.getAllLoansByLastUpdatedOn(startDate, endDate,pageable,populateUserDetails(userId,username))).getBody();
     }
 
 
