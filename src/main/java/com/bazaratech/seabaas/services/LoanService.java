@@ -4,6 +4,7 @@ import com.bazaratech.seabaas.client.product.RetrieveProductDetails;
 import com.bazaratech.seabaas.dto.LoanDraftDto;
 import com.bazaratech.seabaas.dto.LoanDto;
 import com.bazaratech.seabaas.dto.ProductResponseDto;
+import com.bazaratech.seabaas.dto.request.LoanCheckerRequestDto;
 import com.bazaratech.seabaas.dto.request.RequestBodyWrapperDraftDto;
 import com.bazaratech.seabaas.dto.request.RequestBodyWrapperDto;
 import com.bazaratech.seabaas.dto.request.UserDto;
@@ -69,6 +70,13 @@ public class LoanService {
     }
 
     public ResponseBodyWrapperDto<LoanResponseBodyDto> createLoan(RequestBodyWrapperDto request, String token) {
+        UserDto user = request.getPermission().getUser();
+
+        if ((user.getUsername() != null) && (!user.getUsername().isEmpty())){
+            user.setUsername(user.getUsername());
+        }else{
+            user.setUsername(user.getEmail());
+        }
         //retrieving the product to validate all the product related checks before creating the loan
         ProductResponseDto product = retrieveProductDetails.retrieveProductDetails(request.getLoan().getProductId(), token);
 
@@ -100,7 +108,7 @@ public class LoanService {
                     if (!product.getResponseData().getCurrency().equalsIgnoreCase(request.getLoan().getCurrency()))
                         throw new BadRequestException("The currency of the selected product does not match the provided currency.");
 
-                    if (request.getLoan().getIsMoratoriumReq() && request.getLoan().getMoratoriumValue() < 0)
+                    if (request.getLoan().getIsMoratoriumReq() && request.getLoan().getMoratoriumValue() <= 0)
                         throw new BadRequestException("The moratorium value must be greater than 0.");
 
                     loanModel.setRequestStatus(RequestStatusEnum.ACTIVE);
@@ -186,6 +194,8 @@ public class LoanService {
                         if (!product.getResponseData().getCurrency().equalsIgnoreCase(request.getLoan().getCurrency()))
                             throw new BadRequestException("The currency of the selected product does not match the provided currency.");
 
+                        if (request.getLoan().getIsMoratoriumReq() && request.getLoan().getMoratoriumValue() <= 0)
+                            throw new BadRequestException("The moratorium value must be greater than 0.");
 
                         existingLoan.setLastModifiedBy(request.getPermission().getUser().getUsername());
                         existingLoan.setLastModifiedById(request.getPermission().getUser().getId());
@@ -216,9 +226,9 @@ public class LoanService {
             }
     }
 
-    public ResponseBodyWrapperDto<LoanResponseBodyDto> approveLoan(UUID loanId, RequestBodyWrapperDto request, LoanActivityState approvalCode){
+    public ResponseBodyWrapperDto<LoanResponseBodyDto> approveLoan(UUID loanId, LoanCheckerRequestDto request){
         UserDto user = request.getPermission().getUser();
-        LoanModel existingLoan = loanRepository.findByLoanIdAndApplicationStageAndStatus(loanId,LoanActivityState.PENDING, String.valueOf(RequestStatusEnum.ACTIVE))
+        LoanModel existingLoan = loanRepository.findByLoanIdAndApplicationStageAndRequestStatus(loanId,LoanActivityState.PENDING, RequestStatusEnum.ACTIVE)
                 .orElseThrow( ()-> new NotFoundException("Loan with Loan Id:" + loanId+ " not found"));
 
         if(existingLoan.getApplicationStage().equals(LoanActivityState.PENDING) ) {
@@ -235,9 +245,10 @@ public class LoanService {
             existingLoan.setApprovedById(user.getId());
             existingLoan.setApprovedDate(getCurrentTimestamp());
             existingLoan.setApprover(user.getUsername());
-            existingLoan.setApproverBranch(request.getLoan().getApproverBranch());
+            existingLoan.setApproverBranch(request.getBranch());
+            existingLoan.setApproverComment(request.getApproverComment());
 
-            existingLoan.setApplicationStage(approvalCode);
+            existingLoan.setApplicationStage(request.getApprovalStatus());
 
             LoanModel updated = loanRepository.save(existingLoan);
 
@@ -247,8 +258,11 @@ public class LoanService {
             loanResponse.setLoanId(updated.getLoanId());
             loanResponse.setLoanStatus(updated.getApplicationStage());
 
+            RequestBodyWrapperDto requestBodyWrapperDto = new RequestBodyWrapperDto();
+            requestBodyWrapperDto.setPermission(request.getPermission());
+
             logLoanActivities(updated, LoanActivityState.PERFORMING, "approveLoan");
-            recordSystemsAuditEvent(request, "approveLoan", loanId,LoanActivityState.PERFORMING);
+            recordSystemsAuditEvent(requestBodyWrapperDto, "approveLoan", loanId,LoanActivityState.PERFORMING);
             //check if disbursement is upon approval
             initiateLoanDisbursement(updated);
 
@@ -268,6 +282,7 @@ public class LoanService {
         existingLoan.setDeleteBy(request.getPermission().getUser().getUsername());
         existingLoan.setDeletedById(request.getPermission().getUser().getId());
         existingLoan.setDeletedDate(getCurrentTimestamp());
+        existingLoan.setApplicationStage(LoanActivityState.DELETED);
 
         LoanResponseBodyDto loanResponse = new LoanResponseBodyDto();
         loanResponse.setLoan(null);
@@ -328,7 +343,7 @@ public class LoanService {
 
 
     public ResponseBodyWrapperDto<List<LoanResponseBodyDto>> fetchAllLoanDrafts(RequestBodyWrapperDto request){
-        List<LoanResponseBodyDto> existingLoanDraft = loanRepository.findByIsLoanDraft(true).stream()
+        List<LoanResponseBodyDto> existingLoanDraft = loanRepository.findByIsLoanDraftAndRequestStatus(true, RequestStatusEnum.ACTIVE ).stream()
                 .map(loanDraft ->{
                     LoanResponseBodyDto loanResponse = new LoanResponseBodyDto();
                     loanResponse.setLoan(convertModelToDto(loanDraft));
@@ -340,6 +355,8 @@ public class LoanService {
                     recordSystemsAuditEvent(request, "retrieveLoanByLoanId", loanDraft.getLoanId(),LoanActivityState.RETRIEVE);
                     return loanResponse;
                 }).collect(Collectors.toList());
+        if (existingLoanDraft.isEmpty())
+            throw new NotFoundException("No loan draft found");
 
         return new ResponseBodyWrapperDto<>(createResponseStatusDto(),existingLoanDraft);
     }
@@ -360,6 +377,9 @@ public class LoanService {
                     return loanResponse;
                 })
                 .toList();
+        if (loanList.isEmpty())
+            throw new NotFoundException("There are no loans for the productId or loanId provided");
+
         return new ResponseBodyWrapperDto<>(createResponseStatusDto(),loanList);
     }
 
@@ -380,9 +400,8 @@ public class LoanService {
         return new ResponseBodyWrapperDto<>(createResponseStatusDto(), loanBody);
     }
     public ResponseBodyWrapperDto<List<LoanResponseBodyDto>> findLoanDraftByUserId(UUID userId, RequestBodyWrapperDto request){
-        List<LoanResponseBodyDto> loans = loanRepository.findByCreatedByIdAndApplicationStageIsNot(userId, LoanActivityState.DELETED)
+        List<LoanResponseBodyDto> loans = loanRepository.findByCreatedByIdAndApplicationStageAndRequestStatus(userId,LoanActivityState.DRAFT ,RequestStatusEnum.ACTIVE)
                 .stream().map(model ->{
-
                     LoanResponseBodyDto loanResponse = new LoanResponseBodyDto();
                     loanResponse.setLoan(convertModelToDto(model));
                     loanResponse.setLoanAccount(model.getLoanAccount());
@@ -393,6 +412,9 @@ public class LoanService {
                     recordSystemsAuditEvent(request, "findLoanDraftByUserId", model.getLoanId(),LoanActivityState.RETRIEVE);
                     return loanResponse;
                 }).toList();
+        if (loans.isEmpty())
+            throw new NotFoundException("No loan drafts for user: "+userId+" found");
+
         return new ResponseBodyWrapperDto<>(createResponseStatusDto(),loans);
     }
     public ResponseBodyWrapperDto<Page<LoanResponseBodyDto>> listAllPendingLoans(Pageable pageable,RequestBodyWrapperDto request){

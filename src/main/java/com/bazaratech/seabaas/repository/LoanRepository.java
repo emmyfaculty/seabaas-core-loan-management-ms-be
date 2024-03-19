@@ -17,24 +17,27 @@ import java.util.UUID;
 public interface LoanRepository extends JpaRepository<LoanModel, UUID> {
     List<LoanModel> findByProductIdOrLoanIdAndRequestStatusOrderByDateCreatedDesc(UUID product, UUID id, RequestStatusEnum requestStatus);
 
-    List<LoanModel> findByCreatedByIdAndApplicationStageIsNot(UUID userId, LoanActivityState loanActivityState);
+    List<LoanModel> findByCreatedByIdAndApplicationStageAndRequestStatus(UUID userId, LoanActivityState loanActivityState, RequestStatusEnum requestStatus);
 
     Page<LoanModel> findByApplicationStageOrderByApprovedDateDesc(LoanActivityState state, Pageable pageable);
 
     Optional<LoanModel> findByLoanId(UUID loanId);
 
-    List<LoanModel> findByIsLoanDraft(boolean status);
+    List<LoanModel> findByIsLoanDraftAndRequestStatus(boolean status, RequestStatusEnum active);
     List<LoanModel> findByApprovedByIdAndApplicationStageOrderByApprovedDateDesc(UUID userId, LoanActivityState loanActivityState);
 
     Page<LoanModel> findByApplicationStage(LoanActivityState loanActivityState, Pageable pageable);
     Page<LoanModel> findByCreatedByIdAndRequestStatusOrderByDateCreated(UUID userId, RequestStatusEnum requestStatus, Pageable pageable);
 
-    Page<LoanModel> findAllByRequestStatus(Pageable pageable, RequestStatusEnum requestStatus);
+    Page<LoanModel> findAllByRequestStatus(Pageable pageable, RequestStatusEnum active);
 
     Page<LoanModel> findAllByApplicationStageIsNotOrderByDateCreated(LoanActivityState loanActivityState, Pageable pageable);
     Page<LoanModel> findAllByApproverAndApplicationStageAndStatusOrderByDateCreated(String approver,LoanActivityState loanActivityState, String status,Pageable pageable);
     Page<LoanModel> findAllByApplicationStageAndStatusOrderByDateCreated(LoanActivityState loanActivityState, String status, Pageable pageable);
     Page<LoanModel> findAllByLastModifiedDateBetweenAndRequestStatus(Timestamp lastModifiedDate, Timestamp lastModifiedDate2, RequestStatusEnum requestStatus, Pageable pageable);
 
-    Optional<LoanModel> findByLoanIdAndApplicationStageAndStatus(UUID loanId, LoanActivityState applicationStage, String status);
+    Optional<LoanModel> findByLoanIdAndApplicationStageAndRequestStatus(UUID loanId, LoanActivityState applicationStage, RequestStatusEnum active);
+
+    Optional<LoanModel> findByLoanIdAndRequestStatus(UUID loanId, RequestStatusEnum requestStatusEnum);
+
 }

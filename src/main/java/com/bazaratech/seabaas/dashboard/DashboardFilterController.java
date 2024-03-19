@@ -6,6 +6,8 @@ import com.bazaratech.seabaas.dto.request.RequestBodyWrapperDto;
 import com.bazaratech.seabaas.dto.request.UserDto;
 import com.bazaratech.seabaas.dto.response.LoanResponseBodyDto;
 import com.bazaratech.seabaas.dto.response.ResponseBodyWrapperDto;
+import com.bazaratech.seabaas.exceptions.InternalErrorException;
+import com.bazaratech.seabaas.exceptions.NotFoundException;
 import com.bazaratech.seabaas.exceptions.UnAuthorizedAccess;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.media.Content;
@@ -17,6 +19,7 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestHeader;
@@ -234,7 +237,29 @@ public class DashboardFilterController {
         return ResponseEntity.ok(dashboardFilterService.getAllLoansByLastUpdatedOn(startDate, endDate,pageable,populateUserDetails(userId,username))).getBody();
     }
 
-
+    @Operation(summary = "Cancel a Loan", description = "This endpoint cancels a loan by its ID")
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "Loan cancelled successfully", content = {
+                    @Content(mediaType = "application/json", schema = @Schema(implementation = ResponseBodyWrapperDto.class)) }),
+            @ApiResponse(responseCode = "401",description = "Unauthorized", content = { @Content(schema = @Schema()) }),
+            @ApiResponse(responseCode = "404",description = "Loan not found", content = { @Content(schema = @Schema()) }),
+            @ApiResponse(responseCode = "500",description = "Internal Server Error", content = { @Content(schema = @Schema()) })
+    })
+    @DeleteMapping(value = "/{loanId}",produces = MediaType.APPLICATION_JSON_VALUE)
+    public ResponseEntity<ResponseBodyWrapperDto<LoanResponseBodyDto>> cancelLoan(@PathVariable("loanId") UUID loanId, @RequestHeader(value = "accessToken") String token,
+                                                                                  @RequestParam("userId") UUID userId,
+                                                                                  @RequestParam("username") String username) {
+        if (authTokenValidatorService.isTokenInvalid(token)){
+            throw new UnAuthorizedAccess("Invalid or expired token");
+        }
+        try {
+            return ResponseEntity.ok(dashboardFilterService.cancelLoan(loanId, populateUserDetails(userId,username)));
+        } catch (NotFoundException e) {
+            throw new NotFoundException("Loan with loan id: "+loanId+" not found");
+        } catch (Exception e) {
+            throw new InternalErrorException("An error occurred while deleting the loan");
+        }
+    }
     private RequestBodyWrapperDto populateUserDetails(UUID id, String username) {
         RequestBodyWrapperDto request = new RequestBodyWrapperDto();
         PermissionDto permission = new PermissionDto();

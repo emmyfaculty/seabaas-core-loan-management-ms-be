@@ -280,10 +280,15 @@ public class LoanModel implements Serializable {
 
     @Column(name = "approver")
     private String approver;
+
+    @Column(name = "approver_comment")
+    private String approverComment;
+
     @NotNull
     @Basic(optional = false)
     @Column(name = "is_draft")
     private boolean isLoanDraft;
+
 
     @JsonManagedReference
     @OneToMany(fetch = FetchType.EAGER,cascade= CascadeType.ALL, mappedBy = "loanId")

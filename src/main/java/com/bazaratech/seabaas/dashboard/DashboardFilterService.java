@@ -8,6 +8,7 @@ import com.bazaratech.seabaas.dto.response.ResponseStatusDto;
 import com.bazaratech.seabaas.enums.LoanActivityState;
 import com.bazaratech.seabaas.enums.RequestStatusEnum;
 import com.bazaratech.seabaas.exceptions.BadRequestException;
+import com.bazaratech.seabaas.exceptions.NotFoundException;
 import com.bazaratech.seabaas.model.LoanActivityModel;
 import com.bazaratech.seabaas.model.LoanModel;
 import com.bazaratech.seabaas.model.SystemEventsAuditModel;
@@ -225,5 +226,29 @@ public class DashboardFilterService {
             throw new BadRequestException("Invalid dateformat. Accepted format is YYYY-MM-dd HH:mm:ss");
         }
         return new Timestamp(parsedDate.getTime());
+    }
+
+    public ResponseBodyWrapperDto<LoanResponseBodyDto> cancelLoan(UUID loanId, RequestBodyWrapperDto request) {
+        LoanModel existingLoan = loanRepository.findByLoanIdAndRequestStatus(loanId, RequestStatusEnum.ACTIVE)
+                .orElseThrow(() -> new NotFoundException("Loan with loan id: "+loanId+" not found"));
+
+        existingLoan.setRequestStatus(RequestStatusEnum.INACTIVE);
+        existingLoan.setDeleteBy(request.getPermission().getUser().getUsername());
+        existingLoan.setDeletedById(request.getPermission().getUser().getId());
+        existingLoan.setDeletedDate(getCurrentTimestamp());
+        existingLoan.setApplicationStage(LoanActivityState.CANCELLED);
+
+        LoanResponseBodyDto loanResponse = new LoanResponseBodyDto();
+        loanResponse.setLoan(null);
+        loanResponse.setLoanAccount(null);
+        loanResponse.setLoanId(null);
+
+        loanRepository.save(existingLoan);
+
+        //log loan activities
+        logLoanActivities(existingLoan, LoanActivityState.CANCELLED,"cancelLoan");
+        recordSystemsAuditEvent(request, "cancelLoan", loanId,LoanActivityState.CANCELLED);
+
+        return new ResponseBodyWrapperDto<>(createResponseStatusDto(),loanResponse);
     }
 }
