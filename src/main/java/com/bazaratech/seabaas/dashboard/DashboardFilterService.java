@@ -45,7 +45,7 @@ public class DashboardFilterService {
 
     // RECORDS
     public ResponseBodyWrapperDto<List<LoanResponseBodyDto>> getAllLoansApprovedByMe(UUID userId, RequestBodyWrapperDto request, UUID initiatorId){
-        List<LoanResponseBodyDto> loanBodyResponse = loanRepository.findByApprovedByIdAndApplicationStageOrderByApprovedDateDesc(userId, LoanActivityState.PERFORMING)
+        List<LoanResponseBodyDto> loanBodyResponse = loanRepository.findByApprovedByIdAndApplicationStageOrderByApprovedDateDesc(userId, LoanActivityState.APPROVED)
                 .stream().map(loan ->{
                 LoanResponseBodyDto loanResponse = new LoanResponseBodyDto();
                 loanResponse.setLoan(convertModelToDto(loan));
@@ -61,7 +61,7 @@ public class DashboardFilterService {
     }
 
     public ResponseBodyWrapperDto<Page<LoanResponseBodyDto>> getAllApprovedLoans(Pageable pageable, RequestBodyWrapperDto request){
-        Page<LoanResponseBodyDto> loanResponseBodyDtos = loanRepository.findByApplicationStageOrderByApprovedDateDesc(LoanActivityState.PERFORMING, pageable)
+        Page<LoanResponseBodyDto> loanResponseBodyDtos = loanRepository.findByApplicationStageOrderByApprovedDateDesc(LoanActivityState.APPROVED, pageable)
                 .map(model -> {
 
                     LoanResponseBodyDto loanResponse = new LoanResponseBodyDto();
@@ -191,7 +191,7 @@ public class DashboardFilterService {
     protected void logLoanActivities(LoanModel loan, LoanActivityState state, String method){
         LoanActivityModel loanActivityModel = new LoanActivityModel();
         loanActivityModel.setCreatedBy(loan.getCreatedBy());
-        loanActivityModel.setLoanId(loan);
+        loanActivityModel.setLoanId(loan.getLoanId());
         loanActivityModel.setDateCreated(getCurrentTimestamp());
         loanActivityModel.setAction(state); //The state depends on the loan approval level
         loanActivityModel.setCreatedById(loan.getCreatedById());
