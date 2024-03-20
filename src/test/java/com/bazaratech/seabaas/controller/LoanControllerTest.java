@@ -56,7 +56,7 @@ class LoanControllerTest {
         when(tokenValidationService.isTokenInvalid(anyString())).thenReturn(false);
 
         LoanResponseBodyDto loanResponseBodyDto = new LoanResponseBodyDto();
-        when(loanService.createLoan(request, accessToken)).thenReturn(new ResponseBodyWrapperDto<>(createResponseStatus(),loanResponseBodyDto));
+        when(loanService.createLoan(request, accessToken, httpServletRequest)).thenReturn(new ResponseBodyWrapperDto<>(createResponseStatus(),loanResponseBodyDto));
 
         ResponseEntity<ResponseBodyWrapperDto<LoanResponseBodyDto>> responseEntity = loanController.create(accessToken, request, null);
 
@@ -108,7 +108,7 @@ class LoanControllerTest {
 
         List<LoanResponseBodyDto> loanList = Collections.singletonList(new LoanResponseBodyDto());
 
-        when(loanService.filterLoans(eq(loanId), eq(productId), any())).thenReturn(new ResponseBodyWrapperDto<>(createResponseStatus(), loanList));
+        when(loanService.filterLoans(eq(loanId), eq(productId), any(), httpServletRequest)).thenReturn(new ResponseBodyWrapperDto<>(createResponseStatus(), loanList));
 
         ResponseEntity<ResponseBodyWrapperDto<List<LoanResponseBodyDto>>> responseEntity = loanController.filterLoans(loanId, productId, accessToken, userId, username);
 

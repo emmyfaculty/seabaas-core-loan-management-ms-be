@@ -10,7 +10,6 @@ import com.bazaratech.seabaas.dto.request.UserDto;
 import com.bazaratech.seabaas.dto.response.LoanResponseBodyDto;
 import com.bazaratech.seabaas.dto.response.ResponseBodyWrapperDto;
 import com.bazaratech.seabaas.dto.response.ResponseStatusDto;
-import com.bazaratech.seabaas.enums.LoanActivityState;
 import com.bazaratech.seabaas.exceptions.InternalErrorException;
 import com.bazaratech.seabaas.exceptions.NotFoundException;
 import com.bazaratech.seabaas.exceptions.UnAuthorizedAccess;
@@ -22,6 +21,7 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.propertyeditors.UUIDEditor;
@@ -58,16 +58,18 @@ public class LoanController {
     private final LoanService loanService;
     private final LoanRepaymentScheduleService loanRepaymentScheduleService;
     private final AuthTokenValidatorService authTokenValidatorService;
+    private final HttpServletRequest httpServletRequest;
 
     @InitBinder
     public void initBinder(WebDataBinder binder) {
         binder.registerCustomEditor(UUID.class, new UUIDEditor());
     }
     @Autowired
-    public LoanController(LoanService loanService, LoanRepaymentScheduleService loanRepaymentScheduleService, AuthTokenValidatorService authTokenValidatorService) {
+    public LoanController(LoanService loanService, LoanRepaymentScheduleService loanRepaymentScheduleService, AuthTokenValidatorService authTokenValidatorService, HttpServletRequest httpServletRequest) {
         this.loanService = loanService;
         this.loanRepaymentScheduleService = loanRepaymentScheduleService;
         this.authTokenValidatorService = authTokenValidatorService;
+        this.httpServletRequest = httpServletRequest;
     }
 
     @Operation(summary = "Create a new Loan")
@@ -92,7 +94,7 @@ public class LoanController {
             statusDto.setStatusCode("1");
             return ResponseEntity.badRequest().body(new ResponseBodyWrapperDto<>(statusDto,null));
         }
-        return ResponseEntity.ok(loanService.createLoan(request, token));
+        return ResponseEntity.ok(loanService.createLoan(request, token, httpServletRequest));
     }
 
     @Operation(summary = "Save a Loan Draft")
@@ -116,7 +118,7 @@ public class LoanController {
             statusDto.setStatusCode("1");
             return ResponseEntity.badRequest().body(new ResponseBodyWrapperDto<>(statusDto,null));
         }
-        return ResponseEntity.ok(loanService.createLoanDraft(request, token));
+        return ResponseEntity.ok(loanService.createLoanDraft(request, token, httpServletRequest));
     }
 
     @Operation(summary = "Request for loan approval")
@@ -132,7 +134,7 @@ public class LoanController {
         if (authTokenValidatorService.isTokenInvalid(token)){
             throw new UnAuthorizedAccess("Invalid or expired token");
         }
-        return ResponseEntity.ok(loanService.approveLoan(loanId,request));
+        return ResponseEntity.ok(loanService.approveLoan(loanId,request, httpServletRequest));
     }
 
     @Operation(summary = "Request for loan approval")
@@ -148,7 +150,7 @@ public class LoanController {
         if (authTokenValidatorService.isTokenInvalid(token)){
             throw new UnAuthorizedAccess("Invalid or expired token");
         }
-        return ResponseEntity.ok(loanService.requestLoanApproval(loanId, populateUserDetails(userId,username,loanId)));
+        return ResponseEntity.ok(loanService.requestLoanApproval(loanId, populateUserDetails(userId,username,loanId), httpServletRequest));
     }
 
     @Operation(summary = "Update loan")
@@ -170,7 +172,7 @@ public class LoanController {
             statusDto.setStatusCode("1");
             return ResponseEntity.badRequest().body(new ResponseBodyWrapperDto<>(statusDto,null));
         }
-        return ResponseEntity.ok(loanService.updateLoan(loanId, request, token));
+        return ResponseEntity.ok(loanService.updateLoan(loanId, request, token, httpServletRequest));
     }
     @Operation(summary = "Delete loan by ID", description = "Deletes a loan with the specified ID")
     @ApiResponses({
@@ -190,7 +192,7 @@ public class LoanController {
             throw new UnAuthorizedAccess("Invalid or expired token");
         }
         try {
-            return ResponseEntity.ok(loanService.deleteLoan(loanId, populateUserDetails(userId,username,loanId)));
+            return ResponseEntity.ok(loanService.deleteLoan(loanId, populateUserDetails(userId,username,loanId),httpServletRequest));
         } catch (NotFoundException e) {
             throw new NotFoundException("Loan with loan id: "+loanId+" not found");
         } catch (Exception e) {
@@ -220,7 +222,7 @@ public class LoanController {
             statusDto.setStatusDesc("Both loanId and productId cannot be empty");
             return ResponseEntity.badRequest().body(new ResponseBodyWrapperDto<>(statusDto, null));
         }
-        return ResponseEntity.ok(loanService.filterLoans(loanId, productId, populateUserDetails(userId,username,loanId)));
+        return ResponseEntity.ok(loanService.filterLoans(loanId, productId, populateUserDetails(userId,username,loanId), httpServletRequest));
     }
 
 
@@ -239,7 +241,7 @@ public class LoanController {
         if (authTokenValidatorService.isTokenInvalid(token)){
             throw new UnAuthorizedAccess("Invalid or expired token");
         }
-        return ResponseEntity.ok(loanService.fetchAllLoanDrafts(populateUserDetails(userId,username,null)));
+        return ResponseEntity.ok(loanService.fetchAllLoanDrafts(populateUserDetails(userId,username,null), httpServletRequest));
     }
 
     @Operation(summary = "Get loan drafts by creator", description = "Get loan drafts created by a specific user")
@@ -254,7 +256,7 @@ public class LoanController {
         if (authTokenValidatorService.isTokenInvalid(token)){
             throw new UnAuthorizedAccess("Invalid or expired token");
         }
-        return loanService.findLoanDraftByUserId(userId, populateUserDetails(userId,username,null));
+        return loanService.findLoanDraftByUserId(userId, populateUserDetails(userId,username,null),httpServletRequest);
     }
 
     @Operation(summary = "Retrieve loan by loan ID", description = "Retrieve loan details by loan ID")
@@ -271,7 +273,7 @@ public class LoanController {
         if (authTokenValidatorService.isTokenInvalid(token)){
             throw new UnAuthorizedAccess("Invalid or expired token");
         }
-        return loanService.retrieveLoanByLoanId(loanId,populateUserDetails(userId,username, loanId));
+        return loanService.retrieveLoanByLoanId(loanId,populateUserDetails(userId,username, loanId),httpServletRequest);
     }
 
     @Operation(summary = "Get all loans", description = "Retrieve a paginated list of all loans")
@@ -293,7 +295,7 @@ public class LoanController {
         }
 
         Pageable pageable = Pageable.ofSize(size).withPage(page);
-        return ResponseEntity.ok(loanService.getAllLoans(pageable,populateUserDetails(userId,username, null)));
+        return ResponseEntity.ok(loanService.getAllLoans(pageable,populateUserDetails(userId,username, null),httpServletRequest));
     }
     @Operation(summary = "Get all pending loans", description = "Retrieve a paginated list of all pending loans")
     @ApiResponses({
@@ -313,7 +315,7 @@ public class LoanController {
         }
         Pageable pageable = Pageable.ofSize(size).withPage(page);
 
-        return ResponseEntity.ok(loanService.listAllPendingLoans(pageable,populateUserDetails(userId,username,null))).getBody();
+        return ResponseEntity.ok(loanService.listAllPendingLoans(pageable,populateUserDetails(userId,username,null), httpServletRequest)).getBody();
     }
 
     
@@ -337,7 +339,7 @@ public class LoanController {
         Map<String, Object> response = new HashMap<String, Object>();
         response.put("statusCode", "0");
         response.put("statusDesc", "Success");
-        response.put("data", loanRepaymentScheduleService.generateLoanRepaymentSchedule(loanId, populateUserDetails(userId,username,loanId)));
+        response.put("data", loanRepaymentScheduleService.generateLoanRepaymentSchedule(loanId, populateUserDetails(userId,username,loanId), httpServletRequest));
 
         return ResponseEntity.ok(response);
     }
@@ -355,7 +357,7 @@ public class LoanController {
         Map<String, Object> response = new HashMap<String, Object>();
         response.put("statusCode", "0");
         response.put("statusDesc", "Success");
-        response.put("data", loanRepaymentScheduleService.getLoanRepaymentScheduleList(loanId, populateUserDetails(userId,username,loanId)));
+        response.put("data", loanRepaymentScheduleService.getLoanRepaymentScheduleList(loanId, populateUserDetails(userId,username,loanId), httpServletRequest));
 
         return ResponseEntity.ok(response);
     }

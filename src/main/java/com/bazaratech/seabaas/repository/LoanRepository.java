@@ -26,7 +26,7 @@ public interface LoanRepository extends JpaRepository<LoanModel, UUID> {
     List<LoanModel> findByIsLoanDraftAndRequestStatus(boolean status, RequestStatusEnum active);
     List<LoanModel> findByApprovedByIdAndApplicationStageOrderByApprovedDateDesc(UUID userId, LoanActivityState loanActivityState);
 
-    Page<LoanModel> findByApplicationStage(LoanActivityState loanActivityState, Pageable pageable);
+    Page<LoanModel> findByApplicationStageAndRequestStatus(LoanActivityState loanActivityState, RequestStatusEnum active, Pageable pageable);
     Page<LoanModel> findByCreatedByIdAndRequestStatusOrderByDateCreated(UUID userId, RequestStatusEnum requestStatus, Pageable pageable);
 
     Page<LoanModel> findAllByRequestStatus(Pageable pageable, RequestStatusEnum active);
