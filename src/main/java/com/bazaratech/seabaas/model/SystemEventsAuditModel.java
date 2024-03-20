@@ -85,5 +85,7 @@ public class SystemEventsAuditModel {
      */
     @Column(name = "loan_id")
     private UUID loanId;
+    @Column(name= "user_agent")
+    private String userAgent;
 
 }

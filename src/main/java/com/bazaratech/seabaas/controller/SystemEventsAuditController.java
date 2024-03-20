@@ -2,7 +2,6 @@ package com.bazaratech.seabaas.controller;
 
 import com.bazaratech.seabaas.client.auth.AuthTokenValidatorService;
 import com.bazaratech.seabaas.dto.LoanDto;
-import com.bazaratech.seabaas.dto.SystemEventsAuditDto;
 import com.bazaratech.seabaas.dto.request.PermissionDto;
 import com.bazaratech.seabaas.dto.request.RequestBodyWrapperDto;
 import com.bazaratech.seabaas.dto.request.UserDto;
@@ -15,6 +14,7 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -35,21 +35,23 @@ import java.util.UUID;
 public class SystemEventsAuditController {
     private final SystemEventsAuditService systemEventsAuditService;
     private final AuthTokenValidatorService authTokenValidatorService;
+    private final HttpServletRequest httpServletRequest;
 
     @Autowired
-    public SystemEventsAuditController(SystemEventsAuditService systemEventsAuditService, AuthTokenValidatorService authTokenValidatorService) {
+    public SystemEventsAuditController(SystemEventsAuditService systemEventsAuditService, AuthTokenValidatorService authTokenValidatorService, HttpServletRequest httpServletRequest) {
         this.systemEventsAuditService = systemEventsAuditService;
         this.authTokenValidatorService = authTokenValidatorService;
+        this.httpServletRequest = httpServletRequest;
     }
 
     @Operation(summary = "Filter events", description = "Filter events based on loan ID")
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "Successful operation", content = {
-                    @Content(mediaType = "application/json", schema = @Schema(implementation = SystemEventsAuditDto.class)) }),
+                    @Content(mediaType = "application/json", schema = @Schema(implementation = SystemEventsAuditModel.class)) }),
             @ApiResponse(responseCode = "401",description = "Unauthorized", content = { @Content(schema = @Schema()) })
     })
     @GetMapping(value = "/filter", produces = MediaType.APPLICATION_JSON_VALUE)
-    public List<SystemEventsAuditDto> filterEvents(@RequestParam(name = "loanId") UUID loanId,
+    public List<SystemEventsAuditModel> filterEvents(@RequestParam(name = "loanId") UUID loanId,
                                                    @RequestHeader(value = "accessToken") String token,
                                                    @RequestParam("userId") UUID userId,
                                                    @RequestParam("username") String username) {
@@ -57,7 +59,7 @@ public class SystemEventsAuditController {
         if (authTokenValidatorService.isTokenInvalid(token)){
             throw new UnAuthorizedAccess("Invalid or expired token");
         }
-        return systemEventsAuditService.filterLoansEvents(loanId,populateUserDetails(userId,username));
+        return systemEventsAuditService.filterLoansEvents(loanId,populateUserDetails(userId,username),httpServletRequest);
     }
 
     @Operation(summary = "Get all events", description = "Retrieve a paginated list of all events")
@@ -79,7 +81,7 @@ public class SystemEventsAuditController {
         }
 
         Pageable pageable = Pageable.ofSize(size).withPage(page);
-        return ResponseEntity.ok(systemEventsAuditService.getAllEvents(pageable, populateUserDetails(userId,username)));
+        return ResponseEntity.ok(systemEventsAuditService.getAllEvents(pageable, populateUserDetails(userId,username),httpServletRequest));
     }
 
     private RequestBodyWrapperDto populateUserDetails(UUID id, String username){
