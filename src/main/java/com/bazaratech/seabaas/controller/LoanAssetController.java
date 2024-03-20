@@ -16,6 +16,7 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -37,10 +38,12 @@ import java.util.UUID;
 public class LoanAssetController {
     private final LoanAssetService loanAssetService;
     private final AuthTokenValidatorService authTokenValidatorService;
+    private final HttpServletRequest httpServletRequest;
 
-    public LoanAssetController(LoanAssetService loanAssetService, AuthTokenValidatorService authTokenValidatorService) {
+    public LoanAssetController(LoanAssetService loanAssetService, AuthTokenValidatorService authTokenValidatorService, HttpServletRequest httpServletRequest) {
         this.loanAssetService = loanAssetService;
         this.authTokenValidatorService = authTokenValidatorService;
+        this.httpServletRequest = httpServletRequest;
     }
 
     @Operation(summary = "Save loan assets", description = "Save assets related to a loan")
@@ -64,7 +67,7 @@ public class LoanAssetController {
         }
         try {
             LoanAssetDto request = new Gson().fromJson(assetDetails,LoanAssetDto.class);
-            return ResponseEntity.ok(loanAssetService.saveLoanAssets(loanId, request, files, populateUserDetails(userId, username, loanId)));
+            return ResponseEntity.ok(loanAssetService.saveLoanAssets(loanId, request, files, populateUserDetails(userId, username, loanId), httpServletRequest));
         }catch (Exception e){
             throw new InternalErrorException("Oops! Something went wrong. Contact system administrator: "+e.getMessage());
         }
@@ -86,7 +89,7 @@ public class LoanAssetController {
         if (authTokenValidatorService.isTokenInvalid(token)){
             throw new UnAuthorizedAccess("Invalid or expired token");
         }
-        return ResponseEntity.ok(loanAssetService.getAllLoanAssets(loanId, populateUserDetails(userId, username, loanId)));
+        return ResponseEntity.ok(loanAssetService.getAllLoanAssets(loanId, populateUserDetails(userId, username, loanId),httpServletRequest));
     }
 
     private RequestBodyWrapperDto populateUserDetails(UUID id, String username, UUID loanId) {
