@@ -7,6 +7,7 @@ import com.bazaratech.seabaas.dto.response.ResponseBodyWrapperDto;
 import com.bazaratech.seabaas.dto.response.ResponseStatusDto;
 import com.bazaratech.seabaas.exceptions.UnAuthorizedAccess;
 import com.bazaratech.seabaas.services.LoanService;
+import jakarta.servlet.http.HttpServletRequest;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.InjectMocks;
@@ -39,6 +40,8 @@ class LoanControllerTest {
 
     @Mock
     private LoanService loanService;
+    @Mock
+    private HttpServletRequest httpServletRequest;
 
     @Mock
     private AuthTokenValidatorService tokenValidationService;
