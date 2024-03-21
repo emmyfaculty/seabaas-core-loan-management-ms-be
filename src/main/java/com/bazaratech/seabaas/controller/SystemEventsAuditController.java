@@ -29,7 +29,7 @@ import org.springframework.web.bind.annotation.RestController;
 import java.util.List;
 import java.util.UUID;
 
-@Tag(name = "Audit Events", description = "Loan Audit Events APIs")
+@Tag(name = "System Audit Events", description = "Loan Audit Events APIs")
 @RestController
 @RequestMapping("/api/v1/events")
 public class SystemEventsAuditController {
@@ -80,7 +80,12 @@ public class SystemEventsAuditController {
             throw new UnAuthorizedAccess("Invalid or expired token");
         }
 
-        Pageable pageable = Pageable.ofSize(size).withPage(page);
+        Pageable pageable;
+        if (page == 0 && size == 0) {
+            pageable = Pageable.unpaged();
+        } else {
+            pageable = Pageable.ofSize(size).withPage(page);
+        }
         return ResponseEntity.ok(systemEventsAuditService.getAllEvents(pageable, populateUserDetails(userId,username),httpServletRequest));
     }
 

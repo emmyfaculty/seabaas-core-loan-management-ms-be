@@ -52,11 +52,16 @@ public class DashboardFilterService {
                 loanResponse.setLoanAccount(loan.getLoanAccount());
                 loanResponse.setLoanId(loan.getLoanId());
                 loanResponse.setLoanStatus(loan.getApplicationStage());
+                    loanResponse.setProductName(loan.getProductName());
+                    loanResponse.setUpdatedOn(loan.getLastModifiedDate());
 
                 logLoanActivities(loan, LoanActivityState.RETRIEVE, "getAllLoansApprovedByMe");
                 recordSystemsAuditEvent(request, "getAllLoansApprovedByMe", loan.getLoanId(), LoanActivityState.RETRIEVE);
                 return loanResponse;
         }).toList();
+        if (loanBodyResponse.isEmpty())
+            throw new NotFoundException("Loan record(s) not found");
+
         return new ResponseBodyWrapperDto<>(createResponseStatusDto(),loanBodyResponse);
     }
 
@@ -69,11 +74,16 @@ public class DashboardFilterService {
                     loanResponse.setLoanAccount(model.getLoanAccount());
                     loanResponse.setLoanId(model.getLoanId());
                     loanResponse.setLoanStatus(model.getApplicationStage());
+                    loanResponse.setProductName(model.getProductName());
+                    loanResponse.setUpdatedOn(model.getLastModifiedDate());
 
                     logLoanActivities(model, LoanActivityState.RETRIEVE, "getAllApprovedLoans");
                     recordSystemsAuditEvent(request, "getAllApprovedLoans", model.getLoanId(),LoanActivityState.RETRIEVE);
                     return loanResponse;
                 });
+        if (loanResponseBodyDtos.isEmpty())
+            throw new NotFoundException("Loan record(s) not found");
+
         return new ResponseBodyWrapperDto<>(createResponseStatusDto(), loanResponseBodyDtos);
     }
 
@@ -87,11 +97,17 @@ public class DashboardFilterService {
                     loanResponse.setLoanAccount(model.getLoanAccount());
                     loanResponse.setLoanId(model.getLoanId());
                     loanResponse.setLoanStatus(model.getApplicationStage());
+                    loanResponse.setProductName(model.getProductName());
+                    loanResponse.setUpdatedOn(model.getLastModifiedDate());
 
                     logLoanActivities(model, LoanActivityState.RETRIEVE, "getAllLoansCreatedByUser");
                     recordSystemsAuditEvent(request, "getAllLoansCreatedByUser", model.getLoanId(),LoanActivityState.RETRIEVE);
                     return loanResponse;
                 });
+
+        if (loans.isEmpty())
+            throw new NotFoundException("Loan record(s) not found");
+
         return new ResponseBodyWrapperDto<>(createResponseStatusDto(), loans);
     }
 
@@ -103,11 +119,16 @@ public class DashboardFilterService {
                     loanResponse.setLoanAccount(model.getLoanAccount());
                     loanResponse.setLoanId(model.getLoanId());
                     loanResponse.setLoanStatus(model.getApplicationStage());
+                    loanResponse.setProductName(model.getProductName());
+                    loanResponse.setUpdatedOn(model.getLastModifiedDate());
 
                     logLoanActivities(model, LoanActivityState.RETRIEVE, "getAllLoansCreatedSystemWide");
                     recordSystemsAuditEvent(request, "getAllLoansCreatedSystemWide", model.getLoanId(),LoanActivityState.RETRIEVE);
                     return loanResponse;
                 });
+        if (loans.isEmpty())
+            throw new NotFoundException("Loan record(s) not found");
+
         return new ResponseBodyWrapperDto<>(createResponseStatusDto(), loans);
     }
 
@@ -119,11 +140,16 @@ public class DashboardFilterService {
                     loanResponse.setLoanAccount(model.getLoanAccount());
                     loanResponse.setLoanId(model.getLoanId());
                     loanResponse.setLoanStatus(model.getApplicationStage());
+                    loanResponse.setProductName(model.getProductName());
+                    loanResponse.setUpdatedOn(model.getLastModifiedDate());
 
                     logLoanActivities(model, LoanActivityState.RETRIEVE, "getAllLoansSentToMe");
                     recordSystemsAuditEvent(request, "getAllLoansSentToMe", model.getLoanId(),LoanActivityState.RETRIEVE);
                     return loanResponse;
                 });
+        if (loans.isEmpty())
+            throw new NotFoundException("Loan record(s) not found");
+
         return new ResponseBodyWrapperDto<>(createResponseStatusDto(), loans);
     }
     public ResponseBodyWrapperDto<Page<LoanResponseBodyDto>> getAllLoansSentSystemWide(Pageable pageable, RequestBodyWrapperDto request) {
@@ -134,11 +160,16 @@ public class DashboardFilterService {
                     loanResponse.setLoanAccount(model.getLoanAccount());
                     loanResponse.setLoanId(model.getLoanId());
                     loanResponse.setLoanStatus(model.getApplicationStage());
+                    loanResponse.setProductName(model.getProductName());
+                    loanResponse.setUpdatedOn(model.getLastModifiedDate());
 
                     logLoanActivities(model, LoanActivityState.RETRIEVE, "getAllLoansSentSystemWide");
                     recordSystemsAuditEvent(request, "getAllLoansSentSystemWide", model.getLoanId(),LoanActivityState.RETRIEVE);
                     return loanResponse;
                 });
+        if (loans.isEmpty())
+            throw new NotFoundException("Loan record(s) not found");
+
         return new ResponseBodyWrapperDto<>(createResponseStatusDto(), loans);
     }
 
@@ -152,11 +183,16 @@ public class DashboardFilterService {
                     loanResponse.setLoanAccount(model.getLoanAccount());
                     loanResponse.setLoanId(model.getLoanId());
                     loanResponse.setLoanStatus(model.getApplicationStage());
+                    loanResponse.setProductName(model.getProductName());
+                    loanResponse.setUpdatedOn(model.getLastModifiedDate());
 
                     logLoanActivities(model, LoanActivityState.RETRIEVE, "getAllLoansByLastUpdatedOn");
                     recordSystemsAuditEvent(request, "getAllLoansByLastUpdatedOn", model.getLoanId(),LoanActivityState.RETRIEVE);
                     return loanResponse;
                 });
+        if (loans.isEmpty())
+            throw new NotFoundException("Loan record(s) not found");
+
         return new ResponseBodyWrapperDto<>(createResponseStatusDto(), loans);
     }
 
@@ -217,7 +253,7 @@ public class DashboardFilterService {
         return modelMapper.map(loanDto, LoanModel.class);
     }
     private static Timestamp convertStringToTimestamp(String dateString) {
-        String format = "yyyy-MM-dd HH:mm:ss";
+        String format = "yyyy-MM-dd'T'HH:mm:ss.SSS'Z'";
         SimpleDateFormat dateFormat = new SimpleDateFormat(format);
         Date parsedDate = null;
         try {
