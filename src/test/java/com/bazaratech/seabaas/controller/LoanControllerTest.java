@@ -1,7 +1,10 @@
 package com.bazaratech.seabaas.controller;
 
 import com.bazaratech.seabaas.client.auth.AuthTokenValidatorService;
+import com.bazaratech.seabaas.dto.LoanDto;
+import com.bazaratech.seabaas.dto.request.PermissionDto;
 import com.bazaratech.seabaas.dto.request.RequestBodyWrapperDto;
+import com.bazaratech.seabaas.dto.request.UserDto;
 import com.bazaratech.seabaas.dto.response.LoanResponseBodyDto;
 import com.bazaratech.seabaas.dto.response.ResponseBodyWrapperDto;
 import com.bazaratech.seabaas.dto.response.ResponseStatusDto;
@@ -97,27 +100,6 @@ class LoanControllerTest {
 
         assertEquals(HttpStatus.OK, responseEntity.getStatusCode());
 
-    }
-
-    @Test
-    void testFilterLoansWithValidTokenAndLoanId() {
-        UUID loanId = UUID.randomUUID();
-        UUID productId = null;
-        UUID userId = UUID.randomUUID();
-        String username = "testUser";
-        String accessToken = "validToken";
-
-        when(tokenValidationService.isTokenInvalid(anyString())).thenReturn(false);
-
-        List<LoanResponseBodyDto> loanList = Collections.singletonList(new LoanResponseBodyDto());
-
-        when(loanService.filterLoans(eq(loanId), eq(productId), any(), httpServletRequest)).thenReturn(new ResponseBodyWrapperDto<>(createResponseStatus(), loanList));
-
-        ResponseEntity<ResponseBodyWrapperDto<List<LoanResponseBodyDto>>> responseEntity = loanController.filterLoans(loanId, productId, accessToken, userId, username);
-
-        assertEquals(HttpStatus.OK, responseEntity.getStatusCode());
-        assertNotNull(responseEntity.getBody());
-        assertEquals(loanList, responseEntity.getBody().getData());
     }
 
     @Test

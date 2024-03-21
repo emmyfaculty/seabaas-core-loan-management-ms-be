@@ -212,7 +212,7 @@ public class LoanService {
                         loanResponse.setLoanId(updated.getLoanId());
                         loanResponse.setLoanStatus(updated.getApplicationStage());
 
-                        logLoanActivities(updated, LoanActivityState.UPDATED, "updateLoan");
+                        logLoanActivities(updated, LoanActivityState.PENDING, "updateLoan");
                         recordSystemsAuditEvent(request, "updateLoan", loanId,LoanActivityState.UPDATED, httpServletRequest);
 
                         return new ResponseBodyWrapperDto<>(createResponseStatusDto(), loanResponse);
@@ -262,8 +262,8 @@ public class LoanService {
             RequestBodyWrapperDto requestBodyWrapperDto = new RequestBodyWrapperDto();
             requestBodyWrapperDto.setPermission(request.getPermission());
 
-            logLoanActivities(updated, LoanActivityState.PERFORMING, "approveLoan");
-            recordSystemsAuditEvent(requestBodyWrapperDto, "approveLoan", loanId,LoanActivityState.PERFORMING, httpServletRequest);
+            logLoanActivities(updated, LoanActivityState.APPROVED, "approveLoan");
+            recordSystemsAuditEvent(requestBodyWrapperDto, "approveLoan", loanId,LoanActivityState.APPROVED, httpServletRequest);
             //check if disbursement is upon approval
             initiateLoanDisbursement(updated);
 
@@ -293,7 +293,7 @@ public class LoanService {
         loanRepository.save(existingLoan);
 
         //log loan activities
-        logLoanActivities(existingLoan, LoanActivityState.DELETED,"deleteLoan");
+        logLoanActivities(existingLoan, LoanActivityState.CANCELLED,"deleteLoan");
         recordSystemsAuditEvent(request, "deleteLoan", loanId,LoanActivityState.DELETED, httpServletRequest);
 
         return new ResponseBodyWrapperDto<>(createResponseStatusDto(),loanResponse);
@@ -309,7 +309,7 @@ public class LoanService {
         loanResponse.setLoanId(existingLoan.getLoanId());
         loanResponse.setLoanStatus(existingLoan.getApplicationStage());
 
-        logLoanActivities(existingLoan, LoanActivityState.RETRIEVE,"retrieveLoanByLoanId");
+        //logLoanActivities(existingLoan, LoanActivityState.RETRIEVE,"retrieveLoanByLoanId");
         recordSystemsAuditEvent(request, "retrieveLoanByLoanId", loanId,LoanActivityState.RETRIEVE, httpServletRequest);
 
         return new ResponseBodyWrapperDto<>(createResponseStatusDto(),loanResponse);
@@ -334,7 +334,7 @@ public class LoanService {
             loanResponse.setLoanId(draft.getLoanId());
             loanResponse.setLoanStatus(draft.getApplicationStage());
 
-            logLoanActivities(draft, LoanActivityState.DRAFT, "createLoanDraft");
+            //logLoanActivities(draft, LoanActivityState.DRAFT, "createLoanDraft");
             recordSystemsAuditDraftEvent(request, "createLoanDraft", draft.getLoanId(), LoanActivityState.DRAFT,httpServletRequest);
         }catch (Exception e){
             throw new InternalErrorException("Oops! Something went wrong. Contact system administrator.");
@@ -352,7 +352,7 @@ public class LoanService {
                     loanResponse.setLoanId(loanDraft.getLoanId());
                     loanResponse.setLoanStatus(loanDraft.getApplicationStage());
 
-                    logLoanActivities(loanDraft, LoanActivityState.RETRIEVE,"retrieveLoanByLoanId");
+                    //logLoanActivities(loanDraft, LoanActivityState.RETRIEVE,"retrieveLoanByLoanId");
                     recordSystemsAuditEvent(request, "retrieveLoanByLoanId", loanDraft.getLoanId(),LoanActivityState.RETRIEVE, httpServletRequest);
                     return loanResponse;
                 }).collect(Collectors.toList());
@@ -373,7 +373,7 @@ public class LoanService {
                     loanResponse.setLoanId(model.getLoanId());
                     loanResponse.setLoanStatus(model.getApplicationStage());
 
-                    logLoanActivities(model, LoanActivityState.RETRIEVE,"filterLoans");
+                    //logLoanActivities(model, LoanActivityState.RETRIEVE,"filterLoans");
                     recordSystemsAuditEvent(request, "filterLoans", loanId,LoanActivityState.RETRIEVE, httpServletRequest);
                     return loanResponse;
                 })
@@ -394,7 +394,7 @@ public class LoanService {
                     loanResponse.setLoanId(model.getLoanId());
                     loanResponse.setLoanStatus(model.getApplicationStage());
 
-                    logLoanActivities(model, LoanActivityState.RETRIEVE,"getAllLoans");
+                    //logLoanActivities(model, LoanActivityState.RETRIEVE,"getAllLoans");
                     recordSystemsAuditEvent(request, "getAllLoans", model.getLoanId(),LoanActivityState.RETRIEVE, httpServletRequest);
                     return loanResponse;
                 });
@@ -409,7 +409,7 @@ public class LoanService {
                     loanResponse.setLoanId(model.getLoanId());
                     loanResponse.setLoanStatus(model.getApplicationStage());
 
-                    logLoanActivities(model, LoanActivityState.RETRIEVE,"findLoanDraftByUserId");
+                    //logLoanActivities(model, LoanActivityState.RETRIEVE,"findLoanDraftByUserId");
                     recordSystemsAuditEvent(request, "findLoanDraftByUserId", model.getLoanId(),LoanActivityState.RETRIEVE, httpServletRequest);
                     return loanResponse;
                 }).toList();
@@ -428,7 +428,7 @@ public class LoanService {
                     loanResponse.setLoanId(model.getLoanId());
                     loanResponse.setLoanStatus(model.getApplicationStage());
 
-                    logLoanActivities(model, LoanActivityState.RETRIEVE, "listAllPendingLoans");
+                    //logLoanActivities(model, LoanActivityState.RETRIEVE, "listAllPendingLoans");
                     recordSystemsAuditEvent(request, "listAllPendingLoans", model.getLoanId(),LoanActivityState.RETRIEVE, httpServletRequest);
                     return loanResponse;
                 });
@@ -446,16 +446,25 @@ public class LoanService {
 
     @Async
     protected void logLoanActivities(LoanModel loan, LoanActivityState state, String method){
-        LoanActivityModel loanActivityModel = new LoanActivityModel();
-        loanActivityModel.setCreatedBy(loan.getCreatedBy());
-        loanActivityModel.setLoanId(loan);
-        loanActivityModel.setDateCreated(getCurrentTimestamp());
-        loanActivityModel.setAction(state);
-        loanActivityModel.setCreatedById(loan.getCreatedById());
-        loanActivityModel.setCommentText(method);
-        loanActivityModel.setTenantId(loan.getTenantId());
+        List<LoanActivityModel> activityModels = loanActivityRepository.findAllByLoanId(loan.getLoanId()).stream()
+                .peek(loanModel ->{
+            loanModel.setAction(state);
+            loanActivityRepository.save(loanModel);
+                }).toList();
 
-        loanActivityRepository.save(loanActivityModel);
+        if (activityModels.isEmpty()){
+            LoanActivityModel loanActivityModel = new LoanActivityModel();
+            loanActivityModel.setCreatedBy(loan.getCreatedBy());
+            loanActivityModel.setLoanId(loan.getLoanId());
+            loanActivityModel.setDateCreated(getCurrentTimestamp());
+            loanActivityModel.setAction(state);
+            loanActivityModel.setCreatedById(loan.getCreatedById());
+            loanActivityModel.setCommentText(method);
+            loanActivityModel.setTenantId(loan.getTenantId());
+
+            loanActivityRepository.save(loanActivityModel);
+        }
+
 
     }
     private Timestamp getCurrentTimestamp() {

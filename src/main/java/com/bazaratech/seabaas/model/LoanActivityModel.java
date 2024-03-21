@@ -71,9 +71,7 @@ public class LoanActivityModel implements Serializable {
     @Column(name = "delete_by")
     private String deleteBy;
 
-    @JsonBackReference
-    @JoinColumn(name = "loan_id", referencedColumnName = "id")
-    @ManyToOne(optional = false)
-    private LoanModel loanId;
+    @Column(name = "loan_id")
+    private UUID loanId;
 
 }
