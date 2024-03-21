@@ -79,7 +79,12 @@ public class DashboardFilterController {
         if (authTokenValidatorService.isTokenInvalid(token)){
             throw new UnAuthorizedAccess("Invalid or expired token");
         }
-        Pageable pageable = Pageable.ofSize(size).withPage(page);
+        Pageable pageable;
+        if (page == 0 && size == 0) {
+            pageable = Pageable.unpaged();
+        } else {
+            pageable = Pageable.ofSize(size).withPage(page);
+        }
         return ResponseEntity.ok(dashboardFilterService.getAllApprovedLoans(pageable, populateUserDetails(userId, username)));
     }
 
@@ -100,7 +105,12 @@ public class DashboardFilterController {
         if (authTokenValidatorService.isTokenInvalid(token)){
             throw new UnAuthorizedAccess("Invalid or expired token");
         }
-        Pageable pageable = Pageable.ofSize(size).withPage(page);
+        Pageable pageable;
+        if (page == 0 && size == 0) {
+            pageable = Pageable.unpaged();
+        } else {
+            pageable = Pageable.ofSize(size).withPage(page);
+        }
 
         return ResponseEntity.ok(dashboardFilterService.getAllLoansCreatedByUser(pageable,populateUserDetails(userId,username), initiatorId)).getBody();
     }
@@ -121,7 +131,12 @@ public class DashboardFilterController {
         if (authTokenValidatorService.isTokenInvalid(token)){
             throw new UnAuthorizedAccess("Invalid or expired token");
         }
-        Pageable pageable = Pageable.ofSize(size).withPage(page);
+        Pageable pageable;
+        if (page == 0 && size == 0) {
+            pageable = Pageable.unpaged();
+        } else {
+            pageable = Pageable.ofSize(size).withPage(page);
+        }
 
         return ResponseEntity.ok(dashboardFilterService.getAllLoansCreatedSystemWide(pageable,populateUserDetails(userId,username))).getBody();
     }
@@ -144,7 +159,12 @@ public class DashboardFilterController {
         if (authTokenValidatorService.isTokenInvalid(token)){
             throw new UnAuthorizedAccess("Invalid or expired token");
         }
-        Pageable pageable = Pageable.ofSize(size).withPage(page);
+        Pageable pageable;
+        if (page == 0 && size == 0) {
+            pageable = Pageable.unpaged();
+        } else {
+            pageable = Pageable.ofSize(size).withPage(page);
+        }
 
         return ResponseEntity.ok(dashboardFilterService.getAllLoansCreatedByUser(pageable,populateUserDetails(userId,username), initiatorId)).getBody();
     }
@@ -165,7 +185,12 @@ public class DashboardFilterController {
         if (authTokenValidatorService.isTokenInvalid(token)){
             throw new UnAuthorizedAccess("Invalid or expired token");
         }
-        Pageable pageable = Pageable.ofSize(size).withPage(page);
+        Pageable pageable;
+        if (page == 0 && size == 0) {
+            pageable = Pageable.unpaged();
+        } else {
+            pageable = Pageable.ofSize(size).withPage(page);
+        }
 
         return ResponseEntity.ok(dashboardFilterService.getAllLoansCreatedSystemWide(pageable,populateUserDetails(userId,username))).getBody();
     }
@@ -187,7 +212,12 @@ public class DashboardFilterController {
         if (authTokenValidatorService.isTokenInvalid(token)){
             throw new UnAuthorizedAccess("Invalid or expired token");
         }
-        Pageable pageable = Pageable.ofSize(size).withPage(page);
+        Pageable pageable;
+        if (page == 0 && size == 0) {
+            pageable = Pageable.unpaged();
+        } else {
+            pageable = Pageable.ofSize(size).withPage(page);
+        }
 
         return ResponseEntity.ok(dashboardFilterService.getAllLoansSentToMe(pageable,populateUserDetails(userId,username), approverId)).getBody();
     }
@@ -208,7 +238,12 @@ public class DashboardFilterController {
         if (authTokenValidatorService.isTokenInvalid(token)){
             throw new UnAuthorizedAccess("Invalid or expired token");
         }
-        Pageable pageable = Pageable.ofSize(size).withPage(page);
+        Pageable pageable;
+        if (page == 0 && size == 0) {
+            pageable = Pageable.unpaged();
+        } else {
+            pageable = Pageable.ofSize(size).withPage(page);
+        }
 
         return ResponseEntity.ok(dashboardFilterService.getAllLoansSentSystemWide(pageable,populateUserDetails(userId,username))).getBody();
     }
@@ -232,7 +267,12 @@ public class DashboardFilterController {
         if (authTokenValidatorService.isTokenInvalid(token)){
             throw new UnAuthorizedAccess("Invalid or expired token");
         }
-        Pageable pageable = Pageable.ofSize(size).withPage(page);
+        Pageable pageable;
+        if (page == 0 && size == 0) {
+            pageable = Pageable.unpaged();
+        } else {
+            pageable = Pageable.ofSize(size).withPage(page);
+        }
 
         return ResponseEntity.ok(dashboardFilterService.getAllLoansByLastUpdatedOn(startDate, endDate,pageable,populateUserDetails(userId,username))).getBody();
     }

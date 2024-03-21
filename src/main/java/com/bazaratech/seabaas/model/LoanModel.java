@@ -284,6 +284,9 @@ public class LoanModel implements Serializable {
     @Column(name = "approver_comment")
     private String approverComment;
 
+    @Column(name = "product_name")
+    private String productName;
+
     @NotNull
     @Basic(optional = false)
     @Column(name = "is_draft")
