@@ -73,9 +73,7 @@ public class LoanService {
     public ResponseBodyWrapperDto<LoanResponseBodyDto> createLoan(RequestBodyWrapperDto request, String token, HttpServletRequest httpServletRequest) {
         UserDto user = request.getPermission().getUser();
 
-        if ((user.getUsername() != null) && (!user.getUsername().isEmpty())){
-            user.setUsername(user.getUsername());
-        }else{
+        if ((user.getUsername() == null) || (user.getUsername().isEmpty())){
             user.setUsername(user.getEmail());
         }
         //retrieving the product to validate all the product related checks before creating the loan
