@@ -43,6 +43,7 @@ import org.springframework.stereotype.Service;
 import java.math.BigDecimal;
 import java.sql.Timestamp;
 import java.time.LocalDateTime;
+import java.util.Arrays;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Optional;
@@ -585,6 +586,18 @@ public class LoanService {
         if (loanBody.isEmpty())
             throw new NotFoundException("No loan record(s) with status: "+loanStatus+ " found");
         return new ResponseBodyWrapperDto<>(createResponseStatusDto(), loanBody);
+    }
+
+    public ResponseBodyWrapperDto<List<LoanActivityState>> fetchAllLoanStatuses(RequestBodyWrapperDto request, HttpServletRequest httpServletRequest){
+        UserDto user = request.getPermission().getUser();
+
+        if ((user.getUsername() != null) && (!user.getUsername().isEmpty())){
+            user.setUsername(user.getUsername());
+        }else{
+            user.setUsername(user.getEmail());
+        }
+        recordSystemsAuditEvent(request, "fetchAllLoanStatus", UUID.randomUUID(),LoanActivityState.RETRIEVE, httpServletRequest);
+        return new ResponseBodyWrapperDto<>(createResponseStatusDto(), Arrays.asList(LoanActivityState.values()));
     }
 
     private ResponseStatusDto createResponseStatusDto() {

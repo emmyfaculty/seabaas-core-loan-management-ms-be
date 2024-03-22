@@ -17,6 +17,7 @@ import com.bazaratech.seabaas.repository.LoanRepository;
 import com.bazaratech.seabaas.services.SystemEventsAuditService;
 import com.bazaratech.seabaas.util.ModelMapperUtil;
 import com.google.gson.Gson;
+import jakarta.servlet.http.HttpServletRequest;
 import org.modelmapper.ModelMapper;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -44,7 +45,7 @@ public class DashboardFilterService {
     }
 
     // RECORDS
-    public ResponseBodyWrapperDto<List<LoanResponseBodyDto>> getAllLoansApprovedByMe(UUID userId, RequestBodyWrapperDto request, UUID initiatorId){
+    public ResponseBodyWrapperDto<List<LoanResponseBodyDto>> getAllLoansApprovedByMe(UUID userId, RequestBodyWrapperDto request, UUID initiatorId, HttpServletRequest httpServletRequest){
         List<LoanResponseBodyDto> loanBodyResponse = loanRepository.findByApprovedByIdAndApplicationStageOrderByApprovedDateDesc(userId, LoanActivityState.APPROVED)
                 .stream().map(loan ->{
                 LoanResponseBodyDto loanResponse = new LoanResponseBodyDto();
@@ -56,7 +57,7 @@ public class DashboardFilterService {
                     loanResponse.setUpdatedOn(loan.getLastModifiedDate());
 
                 logLoanActivities(loan, LoanActivityState.RETRIEVE, "getAllLoansApprovedByMe");
-                recordSystemsAuditEvent(request, "getAllLoansApprovedByMe", loan.getLoanId(), LoanActivityState.RETRIEVE);
+                recordSystemsAuditEvent(request, "getAllLoansApprovedByMe", loan.getLoanId(), LoanActivityState.RETRIEVE, httpServletRequest);
                 return loanResponse;
         }).toList();
         if (loanBodyResponse.isEmpty())
@@ -65,7 +66,7 @@ public class DashboardFilterService {
         return new ResponseBodyWrapperDto<>(createResponseStatusDto(),loanBodyResponse);
     }
 
-    public ResponseBodyWrapperDto<Page<LoanResponseBodyDto>> getAllApprovedLoans(Pageable pageable, RequestBodyWrapperDto request){
+    public ResponseBodyWrapperDto<Page<LoanResponseBodyDto>> getAllApprovedLoans(Pageable pageable, RequestBodyWrapperDto request, HttpServletRequest httpServletRequest){
         Page<LoanResponseBodyDto> loanResponseBodyDtos = loanRepository.findByApplicationStageOrderByApprovedDateDesc(LoanActivityState.APPROVED, pageable)
                 .map(model -> {
 
@@ -78,7 +79,7 @@ public class DashboardFilterService {
                     loanResponse.setUpdatedOn(model.getLastModifiedDate());
 
                     logLoanActivities(model, LoanActivityState.RETRIEVE, "getAllApprovedLoans");
-                    recordSystemsAuditEvent(request, "getAllApprovedLoans", model.getLoanId(),LoanActivityState.RETRIEVE);
+                    recordSystemsAuditEvent(request, "getAllApprovedLoans", model.getLoanId(),LoanActivityState.RETRIEVE, httpServletRequest);
                     return loanResponse;
                 });
         if (loanResponseBodyDtos.isEmpty())
@@ -87,7 +88,7 @@ public class DashboardFilterService {
         return new ResponseBodyWrapperDto<>(createResponseStatusDto(), loanResponseBodyDtos);
     }
 
-    public ResponseBodyWrapperDto<Page<LoanResponseBodyDto>> getAllLoansCreatedByUser(Pageable pageable, RequestBodyWrapperDto request, UUID initiatorId){
+    public ResponseBodyWrapperDto<Page<LoanResponseBodyDto>> getAllLoansCreatedByUser(Pageable pageable, RequestBodyWrapperDto request, UUID initiatorId, HttpServletRequest httpServletRequest){
         Page<LoanResponseBodyDto> loans = loanRepository.findByCreatedByIdAndRequestStatusOrderByDateCreated(
                 request.getPermission().getUser().getId(),RequestStatusEnum.ACTIVE, pageable)
                 .map(model -> {
@@ -101,7 +102,7 @@ public class DashboardFilterService {
                     loanResponse.setUpdatedOn(model.getLastModifiedDate());
 
                     logLoanActivities(model, LoanActivityState.RETRIEVE, "getAllLoansCreatedByUser");
-                    recordSystemsAuditEvent(request, "getAllLoansCreatedByUser", model.getLoanId(),LoanActivityState.RETRIEVE);
+                    recordSystemsAuditEvent(request, "getAllLoansCreatedByUser", model.getLoanId(),LoanActivityState.RETRIEVE, httpServletRequest);
                     return loanResponse;
                 });
 
@@ -111,8 +112,8 @@ public class DashboardFilterService {
         return new ResponseBodyWrapperDto<>(createResponseStatusDto(), loans);
     }
 
-    public ResponseBodyWrapperDto<Page<LoanResponseBodyDto>> getAllLoansCreatedSystemWide(Pageable pageable, RequestBodyWrapperDto request) {
-        Page<LoanResponseBodyDto> loans = loanRepository.findAllByApplicationStageIsNotOrderByDateCreated(LoanActivityState.DELETED, pageable)
+    public ResponseBodyWrapperDto<Page<LoanResponseBodyDto>> getAllLoansCreatedSystemWide(Pageable pageable, RequestBodyWrapperDto request,HttpServletRequest httpServletRequest) {
+        Page<LoanResponseBodyDto> loans = loanRepository.findAllByRequestStatusOrderByDateCreated(RequestStatusEnum.ACTIVE, pageable)
                 .map(model -> {
                     LoanResponseBodyDto loanResponse = new LoanResponseBodyDto();
                     loanResponse.setLoan(convertModelToDto(model));
@@ -123,7 +124,7 @@ public class DashboardFilterService {
                     loanResponse.setUpdatedOn(model.getLastModifiedDate());
 
                     logLoanActivities(model, LoanActivityState.RETRIEVE, "getAllLoansCreatedSystemWide");
-                    recordSystemsAuditEvent(request, "getAllLoansCreatedSystemWide", model.getLoanId(),LoanActivityState.RETRIEVE);
+                    recordSystemsAuditEvent(request, "getAllLoansCreatedSystemWide", model.getLoanId(),LoanActivityState.RETRIEVE, httpServletRequest);
                     return loanResponse;
                 });
         if (loans.isEmpty())
@@ -132,7 +133,7 @@ public class DashboardFilterService {
         return new ResponseBodyWrapperDto<>(createResponseStatusDto(), loans);
     }
 
-    public ResponseBodyWrapperDto<Page<LoanResponseBodyDto>> getAllLoansSentToMe(Pageable pageable, RequestBodyWrapperDto request, UUID approverId) {
+    public ResponseBodyWrapperDto<Page<LoanResponseBodyDto>> getAllLoansSentToMe(Pageable pageable, RequestBodyWrapperDto request, UUID approverId, HttpServletRequest httpServletRequest) {
         Page<LoanResponseBodyDto> loans = loanRepository.findAllByApproverAndApplicationStageAndStatusOrderByDateCreated(request.getPermission().getUser().getUsername(),LoanActivityState.PENDING, String.valueOf(RequestStatusEnum.ACTIVE),pageable)
                 .map(model -> {
                     LoanResponseBodyDto loanResponse = new LoanResponseBodyDto();
@@ -144,7 +145,7 @@ public class DashboardFilterService {
                     loanResponse.setUpdatedOn(model.getLastModifiedDate());
 
                     logLoanActivities(model, LoanActivityState.RETRIEVE, "getAllLoansSentToMe");
-                    recordSystemsAuditEvent(request, "getAllLoansSentToMe", model.getLoanId(),LoanActivityState.RETRIEVE);
+                    recordSystemsAuditEvent(request, "getAllLoansSentToMe", model.getLoanId(),LoanActivityState.RETRIEVE, httpServletRequest);
                     return loanResponse;
                 });
         if (loans.isEmpty())
@@ -152,7 +153,7 @@ public class DashboardFilterService {
 
         return new ResponseBodyWrapperDto<>(createResponseStatusDto(), loans);
     }
-    public ResponseBodyWrapperDto<Page<LoanResponseBodyDto>> getAllLoansSentSystemWide(Pageable pageable, RequestBodyWrapperDto request) {
+    public ResponseBodyWrapperDto<Page<LoanResponseBodyDto>> getAllLoansSentSystemWide(Pageable pageable, RequestBodyWrapperDto request, HttpServletRequest httpServletRequest) {
         Page<LoanResponseBodyDto> loans = loanRepository.findAllByApplicationStageAndStatusOrderByDateCreated(LoanActivityState.PENDING, String.valueOf(RequestStatusEnum.ACTIVE), pageable)
                 .map(model -> {
                     LoanResponseBodyDto loanResponse = new LoanResponseBodyDto();
@@ -164,7 +165,7 @@ public class DashboardFilterService {
                     loanResponse.setUpdatedOn(model.getLastModifiedDate());
 
                     logLoanActivities(model, LoanActivityState.RETRIEVE, "getAllLoansSentSystemWide");
-                    recordSystemsAuditEvent(request, "getAllLoansSentSystemWide", model.getLoanId(),LoanActivityState.RETRIEVE);
+                    recordSystemsAuditEvent(request, "getAllLoansSentSystemWide", model.getLoanId(),LoanActivityState.RETRIEVE, httpServletRequest);
                     return loanResponse;
                 });
         if (loans.isEmpty())
@@ -173,7 +174,7 @@ public class DashboardFilterService {
         return new ResponseBodyWrapperDto<>(createResponseStatusDto(), loans);
     }
 
-    public ResponseBodyWrapperDto<Page<LoanResponseBodyDto>> getAllLoansByLastUpdatedOn(String startDate, String endDate, Pageable pageable, RequestBodyWrapperDto request){
+    public ResponseBodyWrapperDto<Page<LoanResponseBodyDto>> getAllLoansByLastUpdatedOn(String startDate, String endDate, Pageable pageable, RequestBodyWrapperDto request,HttpServletRequest httpServletRequest){
         Timestamp fromDate = convertStringToTimestamp(startDate);
         Timestamp toDate = convertStringToTimestamp(endDate);
         Page<LoanResponseBodyDto> loans = loanRepository.findAllByLastModifiedDateBetweenAndRequestStatus(fromDate, toDate, RequestStatusEnum.ACTIVE, pageable)
@@ -187,7 +188,7 @@ public class DashboardFilterService {
                     loanResponse.setUpdatedOn(model.getLastModifiedDate());
 
                     logLoanActivities(model, LoanActivityState.RETRIEVE, "getAllLoansByLastUpdatedOn");
-                    recordSystemsAuditEvent(request, "getAllLoansByLastUpdatedOn", model.getLoanId(),LoanActivityState.RETRIEVE);
+                    recordSystemsAuditEvent(request, "getAllLoansByLastUpdatedOn", model.getLoanId(),LoanActivityState.RETRIEVE, httpServletRequest);
                     return loanResponse;
                 });
         if (loans.isEmpty())
@@ -205,7 +206,7 @@ public class DashboardFilterService {
     }
 
     @Async
-    protected void recordSystemsAuditEvent(RequestBodyWrapperDto request, String eventName, UUID loanId, LoanActivityState eventType) {
+    protected void recordSystemsAuditEvent(RequestBodyWrapperDto request, String eventName, UUID loanId, LoanActivityState eventType, HttpServletRequest httpServletRequest) {
         SystemEventsAuditModel systemEventsAuditModel = new SystemEventsAuditModel();
         systemEventsAuditModel.setDateCreated(getCurrentTimestamp());
         systemEventsAuditModel.setEventDescription(eventName);
@@ -214,6 +215,7 @@ public class DashboardFilterService {
         systemEventsAuditModel.setDetails(new Gson().toJson(request));
         systemEventsAuditModel.setActorId(request.getPermission().getUser().getId());
         systemEventsAuditModel.setCreatedBy(request.getPermission().getUser().getUsername());
+        systemEventsAuditModel.setAccessIpAddress(httpServletRequest.getRemoteAddr());
 
         systemEventsAuditService.createEvent(systemEventsAuditModel);
     }
@@ -264,7 +266,7 @@ public class DashboardFilterService {
         return new Timestamp(parsedDate.getTime());
     }
 
-    public ResponseBodyWrapperDto<LoanResponseBodyDto> cancelLoan(UUID loanId, RequestBodyWrapperDto request) {
+    public ResponseBodyWrapperDto<LoanResponseBodyDto> cancelLoan(UUID loanId, RequestBodyWrapperDto request,HttpServletRequest httpServletRequest) {
         LoanModel existingLoan = loanRepository.findByLoanIdAndRequestStatus(loanId, RequestStatusEnum.ACTIVE)
                 .orElseThrow(() -> new NotFoundException("Loan with loan id: "+loanId+" not found"));
 
@@ -283,8 +285,28 @@ public class DashboardFilterService {
 
         //log loan activities
         logLoanActivities(existingLoan, LoanActivityState.CANCELLED,"cancelLoan");
-        recordSystemsAuditEvent(request, "cancelLoan", loanId,LoanActivityState.CANCELLED);
+        recordSystemsAuditEvent(request, "cancelLoan", loanId,LoanActivityState.CANCELLED, httpServletRequest);
 
         return new ResponseBodyWrapperDto<>(createResponseStatusDto(),loanResponse);
+    }
+
+    public ResponseBodyWrapperDto<Page<LoanResponseBodyDto>> getAllLoansCreatedBranchWide(String branch,Pageable pageable, RequestBodyWrapperDto request, HttpServletRequest httpServletRequest) {
+        Page<LoanResponseBodyDto> loans = loanRepository.findAllByApproverBranchAndRequestStatusOrderByDateCreated(branch, RequestStatusEnum.ACTIVE, pageable)
+                .map(model -> {
+                    LoanResponseBodyDto loanResponse = new LoanResponseBodyDto();
+                    loanResponse.setLoan(convertModelToDto(model));
+                    loanResponse.setLoanAccount(model.getLoanAccount());
+                    loanResponse.setLoanId(model.getLoanId());
+                    loanResponse.setLoanStatus(model.getApplicationStage());
+                    loanResponse.setProductName(model.getProductName());
+                    loanResponse.setUpdatedOn(model.getLastModifiedDate());
+
+                    recordSystemsAuditEvent(request, "getAllLoansCreatedBranchWide", model.getLoanId(),LoanActivityState.RETRIEVE,httpServletRequest);
+                    return loanResponse;
+                });
+        if (loans.isEmpty())
+            throw new NotFoundException("Loan record(s) not found");
+
+        return new ResponseBodyWrapperDto<>(createResponseStatusDto(), loans);
     }
 }
