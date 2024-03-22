@@ -11,7 +11,6 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import lombok.Getter;
 import lombok.Setter;
-
 import java.math.BigDecimal;
 import java.math.BigInteger;
 import java.sql.Timestamp;
@@ -21,7 +20,8 @@ import java.util.UUID;
 @Setter
 @JsonIgnoreProperties(ignoreUnknown = true)
 public class LoanDto{
-    @NotBlank(message = "Customer name cannot be empty")
+
+    @NotBlank(message = "Customer name cannot be blank")
     private String customerName;
 
     @NotBlank(message = "Customer Id cannot be empty")
@@ -42,6 +42,7 @@ public class LoanDto{
     @NotNull(message = "Interest rate cannot be empty")
     private Integer interestRate;
     private Integer tenorValue;
+    @NotNull(message = "Loan Tenor cannot be null")
     private LoanTenorPeriod tenorPeriod;
     private Boolean isMoratoriumReq;
     private Integer moratoriumValue;
@@ -51,7 +52,7 @@ public class LoanDto{
     private Integer graceValue;
     private String gracePeriod;
 
-    @NotBlank(message = "Disbursement method cannot be empty")
+    @NotNull(message = "Disbursement method cannot be null")
     private DisbursementMethodEnum disburseMethod;
 
     @NotBlank(message = "Disbursement account cannot be empty")
@@ -69,14 +70,14 @@ public class LoanDto{
     private String tenantId;
 
     private BigInteger equityContribution;
-    @NotBlank(message = "Repayment frequency cannot be empty")
+    @NotNull(message = "Repayment frequency cannot be null")
     private LoanRepaymentFrequency repaymentFrequency;
     @NotBlank(message = "Repayment frequency period cannot be empty")
     private String repaymentFrequencyPeriod;
     private String repaymentFrequencyStartDate;
     @NotBlank(message = "Repayment frequency value cannot be empty")
     private String repaymentFrequencyValue;
-    @NotBlank(message = "Repayment pattern cannot be empty")
+    @NotNull(message = "Repayment pattern cannot be empty or null")
     private LoanRepaymentPattern repaymentPattern;
     @NotBlank(message = "Disbursement account ledger cannot be empty")
     private String disbursementAccountLedgerId;
@@ -87,9 +88,9 @@ public class LoanDto{
     @NotBlank(message = "Currency cannot be empty")
     private String currency;
     private String channel;
-    @NotBlank(message = "Disbursement account source cannot be empty")
+    @NotNull(message = "Disbursement account source cannot be null")
     private DisbursementAccountSourceEnum disbursementAccountSource;
-    @NotBlank(message = "Interest accrual option cannot be empty")
+    @NotNull(message = "Interest accrual option cannot be null")
     private InterestAccrualOptionEnum interestAccrualOption;
 
     @NotNull(message = "Product Id cannot be empty")

@@ -57,6 +57,8 @@ import java.util.UUID;
 @RestController
 @RequestMapping("/api/v1/loans")
 public class LoanController {
+
+    public static final String INVALID_OR_EXPIRED_TOKEN = "Invalid or expired token";
     private final LoanService loanService;
     private final LoanRepaymentScheduleService loanRepaymentScheduleService;
     private final AuthTokenValidatorService authTokenValidatorService;
@@ -85,9 +87,9 @@ public class LoanController {
     @PostMapping(consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
     @ResponseBody
     public ResponseEntity<ResponseBodyWrapperDto<LoanResponseBodyDto>> create(@Valid @RequestHeader(value = "accessToken") String token,
-                                                                              @RequestBody RequestBodyWrapperDto request, BindingResult result){
+                                                                              @Valid @RequestBody RequestBodyWrapperDto request, BindingResult result){
         if (authTokenValidatorService.isTokenInvalid(token)){
-            throw new UnAuthorizedAccess("Invalid or expired token");
+            throw new UnAuthorizedAccess(INVALID_OR_EXPIRED_TOKEN);
         }
         if (result != null && result.hasErrors()) {
             // Handle validation errors
@@ -111,7 +113,7 @@ public class LoanController {
     public ResponseEntity<ResponseBodyWrapperDto<LoanResponseBodyDto>> createLoanDraft(@Valid @RequestHeader(value = "accessToken") String token,
                                                                                        @RequestBody RequestBodyWrapperDraftDto request, BindingResult result){
         if (authTokenValidatorService.isTokenInvalid(token)){
-            throw new UnAuthorizedAccess("Invalid or expired token");
+            throw new UnAuthorizedAccess(INVALID_OR_EXPIRED_TOKEN);
         }
         if (result.hasErrors()) {
             // Handle validation errors
@@ -134,7 +136,7 @@ public class LoanController {
                                                                                        @RequestHeader(value = "accessToken") String token,
                                                                                        @RequestBody LoanCheckerRequestDto request){
         if (authTokenValidatorService.isTokenInvalid(token)){
-            throw new UnAuthorizedAccess("Invalid or expired token");
+            throw new UnAuthorizedAccess(INVALID_OR_EXPIRED_TOKEN);
         }
         return ResponseEntity.ok(loanService.approveLoan(loanId,request, httpServletRequest));
     }
@@ -150,7 +152,7 @@ public class LoanController {
                                                                            @RequestParam("userId") UUID userId,
                                                                            @RequestParam("username") String username){
         if (authTokenValidatorService.isTokenInvalid(token)){
-            throw new UnAuthorizedAccess("Invalid or expired token");
+            throw new UnAuthorizedAccess(INVALID_OR_EXPIRED_TOKEN);
         }
         return ResponseEntity.ok(loanService.requestLoanApproval(loanId, populateUserDetails(userId,username,loanId), httpServletRequest));
     }
@@ -165,7 +167,7 @@ public class LoanController {
     public ResponseEntity<ResponseBodyWrapperDto<LoanResponseBodyDto>> update(@Valid @PathVariable UUID loanId, @RequestHeader(value = "accessToken") String token,
                                                                   @RequestBody RequestBodyWrapperDto request, BindingResult result){
         if (authTokenValidatorService.isTokenInvalid(token)){
-            throw new UnAuthorizedAccess("Invalid or expired token");
+            throw new UnAuthorizedAccess(INVALID_OR_EXPIRED_TOKEN);
         }
         if (result !=null && result.hasErrors()) {
             // Handle validation errors
@@ -191,7 +193,7 @@ public class LoanController {
                                                                      @RequestParam("userId") UUID userId,
                                                                      @RequestParam("username") String username) {
         if (authTokenValidatorService.isTokenInvalid(token)){
-            throw new UnAuthorizedAccess("Invalid or expired token");
+            throw new UnAuthorizedAccess(INVALID_OR_EXPIRED_TOKEN);
         }
         try {
             return ResponseEntity.ok(loanService.deleteLoan(loanId, populateUserDetails(userId,username,loanId),httpServletRequest));
@@ -216,7 +218,7 @@ public class LoanController {
             @RequestParam("userId") UUID userId,
             @RequestParam("username") String username) {
         if (authTokenValidatorService.isTokenInvalid(token)){
-            throw new UnAuthorizedAccess("Invalid or expired token");
+            throw new UnAuthorizedAccess(INVALID_OR_EXPIRED_TOKEN);
         }
         if (loanId == null  && productId == null){
             ResponseStatusDto statusDto = new ResponseStatusDto();
@@ -241,7 +243,7 @@ public class LoanController {
             @RequestParam("userId") UUID userId,
             @RequestParam("username") String username) {
         if (authTokenValidatorService.isTokenInvalid(token)){
-            throw new UnAuthorizedAccess("Invalid or expired token");
+            throw new UnAuthorizedAccess(INVALID_OR_EXPIRED_TOKEN);
         }
         return ResponseEntity.ok(loanService.fetchAllLoanDrafts(populateUserDetails(userId,username,null), httpServletRequest));
     }
@@ -256,7 +258,7 @@ public class LoanController {
     public ResponseBodyWrapperDto<List<LoanResponseBodyDto>> getLoanDraftsByCreator(@RequestParam("userId") UUID userId,@RequestParam("username") String username,
                                                                         @RequestHeader(value = "accessToken") String token) {
         if (authTokenValidatorService.isTokenInvalid(token)){
-            throw new UnAuthorizedAccess("Invalid or expired token");
+            throw new UnAuthorizedAccess(INVALID_OR_EXPIRED_TOKEN);
         }
         return loanService.findLoanDraftByUserId(userId, populateUserDetails(userId,username,null),httpServletRequest);
     }
@@ -273,7 +275,7 @@ public class LoanController {
                                                            @RequestParam("userId") UUID userId,
                                                            @RequestParam("username") String username) {
         if (authTokenValidatorService.isTokenInvalid(token)){
-            throw new UnAuthorizedAccess("Invalid or expired token");
+            throw new UnAuthorizedAccess(INVALID_OR_EXPIRED_TOKEN);
         }
         return loanService.retrieveLoanByLoanId(loanId,populateUserDetails(userId,username, loanId),httpServletRequest);
     }
@@ -293,7 +295,7 @@ public class LoanController {
             @RequestParam("username") String username) {
 
         if (authTokenValidatorService.isTokenInvalid(token)){
-            throw new UnAuthorizedAccess("Invalid or expired token");
+            throw new UnAuthorizedAccess(INVALID_OR_EXPIRED_TOKEN);
         }
         Pageable pageable;
         if (page == 0 && size == 0) {
@@ -318,7 +320,7 @@ public class LoanController {
                                                                     @RequestParam(name = "size", defaultValue = "50") int size) {
 
         if (authTokenValidatorService.isTokenInvalid(token)){
-            throw new UnAuthorizedAccess("Invalid or expired token");
+            throw new UnAuthorizedAccess(INVALID_OR_EXPIRED_TOKEN);
         }
         Pageable pageable;
         if (page == 0 && size == 0) {
@@ -345,7 +347,7 @@ public class LoanController {
                                                                          @RequestParam("username") String username){
 
         if (authTokenValidatorService.isTokenInvalid(token)){
-            throw new UnAuthorizedAccess("Invalid or expired token");
+            throw new UnAuthorizedAccess(INVALID_OR_EXPIRED_TOKEN);
         }
 
         Map<String, Object> response = new HashMap<String, Object>();
@@ -371,7 +373,7 @@ public class LoanController {
                                                                          @RequestParam("username") String username){
 
         if (authTokenValidatorService.isTokenInvalid(token)){
-            throw new UnAuthorizedAccess("Invalid or expired token");
+            throw new UnAuthorizedAccess(INVALID_OR_EXPIRED_TOKEN);
         }
 
         Pageable pageable;
@@ -401,7 +403,7 @@ public class LoanController {
                                                                   @RequestParam("username") String username){
 
         if (authTokenValidatorService.isTokenInvalid(token)){
-            throw new UnAuthorizedAccess("Invalid or expired token");
+            throw new UnAuthorizedAccess(INVALID_OR_EXPIRED_TOKEN);
         }
         Map<String, Object> response = new HashMap<String, Object>();
         response.put("statusCode", "0");
@@ -424,7 +426,7 @@ public class LoanController {
                                                                          @RequestParam("username") String username){
 
         if (authTokenValidatorService.isTokenInvalid(token)){
-            throw new UnAuthorizedAccess("Invalid or expired token");
+            throw new UnAuthorizedAccess(INVALID_OR_EXPIRED_TOKEN);
         }
         
         Map<String, Object> response = new HashMap<String, Object>();
