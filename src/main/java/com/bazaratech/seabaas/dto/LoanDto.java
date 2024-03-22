@@ -61,6 +61,7 @@ public class LoanDto{
     private String otherAcctNo;
     private Boolean isDisburseNotReq;
     private String notificationChannel;
+    @NotBlank(message = "Repayment channel cannot be empty")
     private String repaymentChannel;
     private String repaymentSource;
     private String repaymentAcct;

@@ -107,11 +107,14 @@ public class LoanRepaymentScheduleModel implements Serializable {
     @Temporal(TemporalType.TIMESTAMP)
     private LocalDateTime lastModifiedDate;
 
-    @Basic(optional = false)
+    //@Basic(optional = false)
     @Column(name = "tenant_id")
     private String tenantId;
 
     @Column(name = "loan_id")
     private UUID loanId;
+
+    @Transient
+    private String currency;
 
 }
