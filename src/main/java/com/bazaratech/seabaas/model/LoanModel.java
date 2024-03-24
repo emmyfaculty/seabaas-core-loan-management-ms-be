@@ -13,6 +13,7 @@ import com.bazaratech.seabaas.enums.InterestAccrualOptionEnum;
 import com.bazaratech.seabaas.enums.LoanActivityState;
 import com.bazaratech.seabaas.enums.LoanRepaymentFrequency;
 import com.bazaratech.seabaas.enums.LoanRepaymentPattern;
+import com.bazaratech.seabaas.enums.LoanStatus;
 import com.bazaratech.seabaas.enums.LoanTenorPeriod;
 
 import com.bazaratech.seabaas.enums.RequestStatusEnum;
@@ -21,6 +22,8 @@ import jakarta.persistence.*;
 import jakarta.validation.constraints.NotNull;
 import lombok.Data;
 import lombok.Setter;
+import lombok.Builder.Default;
+
 import org.hibernate.annotations.GenericGenerator;
 
 /**
@@ -131,8 +134,10 @@ public class LoanModel implements Serializable {
     @Column(name = "repayment_acct")
     private String repaymentAcct;
 
+    @Enumerated(EnumType.STRING)
     @Column(name = "status")
-    private String status;
+    @NotNull
+    private LoanStatus status;
 
     @Column(name = "tenant_id")
     private String tenantId;
