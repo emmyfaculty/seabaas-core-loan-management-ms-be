@@ -285,10 +285,18 @@ public class LoanModel implements Serializable {
 
     @Column(name = "approver")
     private String approver;
+
+    @Column(name = "approver_comment")
+    private String approverComment;
+
+    @Column(name = "product_name")
+    private String productName;
+
     @NotNull
     @Basic(optional = false)
     @Column(name = "is_draft")
     private boolean isLoanDraft;
+
 
     @JsonManagedReference
     @OneToMany(fetch = FetchType.EAGER,cascade= CascadeType.ALL, mappedBy = "loanId")
@@ -302,10 +310,12 @@ public class LoanModel implements Serializable {
     @OneToMany(fetch = FetchType.EAGER,cascade= CascadeType.ALL, mappedBy = "loanId")
     private Collection<LoanRepaymentActivityModel> loanRepaymentActivityCollection;
 
-
+/*
     @JsonManagedReference
     @OneToMany(fetch = FetchType.EAGER,cascade= CascadeType.ALL, mappedBy = "loanId")
     private Collection<LoanActivityModel> loanActivityCollection;
+
+ */
 
     @JsonManagedReference
     @OneToMany(fetch = FetchType.EAGER,cascade= CascadeType.ALL, mappedBy = "loanId")

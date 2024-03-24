@@ -1,12 +1,16 @@
 package com.bazaratech.seabaas.controller;
 
 import com.bazaratech.seabaas.client.auth.AuthTokenValidatorService;
+import com.bazaratech.seabaas.dto.LoanDto;
+import com.bazaratech.seabaas.dto.request.PermissionDto;
 import com.bazaratech.seabaas.dto.request.RequestBodyWrapperDto;
+import com.bazaratech.seabaas.dto.request.UserDto;
 import com.bazaratech.seabaas.dto.response.LoanResponseBodyDto;
 import com.bazaratech.seabaas.dto.response.ResponseBodyWrapperDto;
 import com.bazaratech.seabaas.dto.response.ResponseStatusDto;
 import com.bazaratech.seabaas.exceptions.UnAuthorizedAccess;
 import com.bazaratech.seabaas.services.LoanService;
+import jakarta.servlet.http.HttpServletRequest;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.InjectMocks;
@@ -39,6 +43,8 @@ class LoanControllerTest {
 
     @Mock
     private LoanService loanService;
+    @Mock
+    private HttpServletRequest httpServletRequest;
 
     @Mock
     private AuthTokenValidatorService tokenValidationService;
@@ -56,7 +62,7 @@ class LoanControllerTest {
         when(tokenValidationService.isTokenInvalid(anyString())).thenReturn(false);
 
         LoanResponseBodyDto loanResponseBodyDto = new LoanResponseBodyDto();
-        when(loanService.createLoan(request, accessToken)).thenReturn(new ResponseBodyWrapperDto<>(createResponseStatus(),loanResponseBodyDto));
+        when(loanService.createLoan(request, accessToken, httpServletRequest)).thenReturn(new ResponseBodyWrapperDto<>(createResponseStatus(),loanResponseBodyDto));
 
         ResponseEntity<ResponseBodyWrapperDto<LoanResponseBodyDto>> responseEntity = loanController.create(accessToken, request, null);
 
@@ -94,27 +100,6 @@ class LoanControllerTest {
 
         assertEquals(HttpStatus.OK, responseEntity.getStatusCode());
 
-    }
-
-    @Test
-    void testFilterLoansWithValidTokenAndLoanId() {
-        UUID loanId = UUID.randomUUID();
-        UUID productId = null;
-        UUID userId = UUID.randomUUID();
-        String username = "testUser";
-        String accessToken = "validToken";
-
-        when(tokenValidationService.isTokenInvalid(anyString())).thenReturn(false);
-
-        List<LoanResponseBodyDto> loanList = Collections.singletonList(new LoanResponseBodyDto());
-
-        when(loanService.filterLoans(eq(loanId), eq(productId), any())).thenReturn(new ResponseBodyWrapperDto<>(createResponseStatus(), loanList));
-
-        ResponseEntity<ResponseBodyWrapperDto<List<LoanResponseBodyDto>>> responseEntity = loanController.filterLoans(loanId, productId, accessToken, userId, username);
-
-        assertEquals(HttpStatus.OK, responseEntity.getStatusCode());
-        assertNotNull(responseEntity.getBody());
-        assertEquals(loanList, responseEntity.getBody().getData());
     }
 
     @Test

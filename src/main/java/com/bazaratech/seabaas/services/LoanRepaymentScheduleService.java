@@ -7,11 +7,13 @@ import com.bazaratech.seabaas.enums.LoanRepaymentPattern;
 import com.bazaratech.seabaas.enums.LoanRepaymentStatus;
 import com.bazaratech.seabaas.enums.LoanTenorPeriod;
 import com.bazaratech.seabaas.exceptions.BadRequestException;
+import com.bazaratech.seabaas.exceptions.NotFoundException;
 import com.bazaratech.seabaas.model.LoanModel;
 import com.bazaratech.seabaas.model.LoanRepaymentScheduleModel;
 import com.bazaratech.seabaas.repository.LoanRepaymentScheduleRepository;
 import com.bazaratech.seabaas.repository.LoanRepository;
 
+import jakarta.servlet.http.HttpServletRequest;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -37,7 +39,7 @@ public class LoanRepaymentScheduleService {
         this.loanRepaymentScheduleRepository = loanRepaymentScheduleRepository;
     }
 
-    public LoanRepaymentScheduleModel[] generateLoanRepaymentSchedule(UUID loanId, RequestBodyWrapperDto request) {
+    public LoanRepaymentScheduleModel[] generateLoanRepaymentSchedule(UUID loanId, RequestBodyWrapperDto request, HttpServletRequest httpServletRequest) {
 
         Optional<LoanModel> loanOptional = Optional.of(loanRepository.findById(loanId))
                 .orElseThrow(() -> new BadRequestException("Loan not found"));
@@ -117,6 +119,7 @@ public class LoanRepaymentScheduleService {
                         nextLoanSchedule.setTotalAmount(Double.parseDouble(decimalFormat.format(periodicRepaymentAmount)));
                         nextLoanSchedule.setPrincipal(Double.parseDouble(decimalFormat.format(installmentPrincipal)));
                         nextLoanSchedule.setInterest(Double.parseDouble(decimalFormat.format(installmentInterest)));
+
                         nextLoanSchedule.setPaymentStatus(LoanRepaymentStatus.NOT_DUE);
                         nextLoanSchedule.setCreatedBy(request.getPermission().getUser().getUsername());
                         nextLoanSchedule.setCreatedById(request.getPermission().getUser().getId());
@@ -125,7 +128,8 @@ public class LoanRepaymentScheduleService {
                         nextLoanSchedule.setLastModifiedById(request.getPermission().getUser().getId());
                         nextLoanSchedule.setLastModifiedDate(LocalDateTime.now());
                         nextLoanSchedule.setLoanId(loanId);
-                        nextLoanSchedule.setTenantId("test-tenant-id");
+                        nextLoanSchedule.setCurrency(loanOptional.get().getCurrency());
+                        nextLoanSchedule.setTenantId("tenant-id");
 
                         finalLoanSchedule[i] = nextLoanSchedule;            
                     }
@@ -179,7 +183,8 @@ public class LoanRepaymentScheduleService {
                     nextLoanSchedule.setLastModifiedById(request.getPermission().getUser().getId());
                     nextLoanSchedule.setLastModifiedDate(LocalDateTime.now());
                     nextLoanSchedule.setLoanId(loanId);
-                    nextLoanSchedule.setTenantId("test-tenant-id");
+                    nextLoanSchedule.setCurrency(loanOptional.get().getCurrency());
+                    nextLoanSchedule.setTenantId("tenant-id");
 
                     finalLoanSchedule[i] = nextLoanSchedule;
                 }
@@ -237,7 +242,8 @@ public class LoanRepaymentScheduleService {
                     nextLoanSchedule.setLastModifiedById(request.getPermission().getUser().getId());
                     nextLoanSchedule.setLastModifiedDate(LocalDateTime.now());
                     nextLoanSchedule.setLoanId(loanId);
-                    nextLoanSchedule.setTenantId("test-tenant-id");
+                    nextLoanSchedule.setCurrency(loanOptional.get().getCurrency());
+                    nextLoanSchedule.setTenantId("tenant-id");
 
 
 
@@ -422,8 +428,15 @@ public class LoanRepaymentScheduleService {
         
     }
 
-    public List<LoanRepaymentScheduleModel> getLoanRepaymentScheduleList(UUID loanId, RequestBodyWrapperDto populateUserDetails) { 
-        return this.loanRepaymentScheduleRepository.findByLoanId(loanId);
+    public List<LoanRepaymentScheduleModel> getLoanRepaymentScheduleList(UUID loanId, RequestBodyWrapperDto populateUserDetails, HttpServletRequest httpServletRequest) {
+        LoanModel loan = loanRepository.findById(loanId)
+                .orElseThrow(() -> new NotFoundException("Loan for loanId: " + loanId + " not found"));
+
+        return loanRepaymentScheduleRepository.findByLoanId(loanId).stream().map(loanSchedule ->{
+            loanSchedule.setCurrency(loan.getCurrency());
+
+            return loanSchedule;
+        }).toList();
     }
 
 }

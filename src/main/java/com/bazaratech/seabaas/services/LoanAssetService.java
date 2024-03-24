@@ -12,6 +12,7 @@ import com.bazaratech.seabaas.model.SystemEventsAuditModel;
 import com.bazaratech.seabaas.repository.LoanAssetRepository;
 import com.bazaratech.seabaas.repository.LoanRepository;
 import com.google.gson.Gson;
+import jakarta.servlet.http.HttpServletRequest;
 import lombok.SneakyThrows;
 import org.modelmapper.ModelMapper;
 import org.slf4j.Logger;
@@ -44,7 +45,7 @@ public class LoanAssetService {
 }
 
 
-    public ResponseBodyWrapperDto<LoanAssetDto> saveLoanAssets(UUID loanId, LoanAssetDto assets, List<MultipartFile> files, RequestBodyWrapperDto request){
+    public ResponseBodyWrapperDto<LoanAssetDto> saveLoanAssets(UUID loanId, LoanAssetDto assets, List<MultipartFile> files, RequestBodyWrapperDto request, HttpServletRequest httpServletRequest){
         loanRepository.findById(loanId).orElseThrow(
                 () ->  new NotFoundException("Loan with loan id: "+loanId+ " not found"));
 
@@ -55,16 +56,16 @@ public class LoanAssetService {
         }
 
         LoanAssetModel loanAssetModel = loanAssetRepository.save(modelMapper.map(assets, LoanAssetModel.class));
-        recordSystemsAuditEvent(request, "saveLoanAssets",loanId, LoanActivityState.PENDING);
+        recordSystemsAuditEvent(request, "saveLoanAssets",loanId, LoanActivityState.PENDING, httpServletRequest);
         return new ResponseBodyWrapperDto<>(createResponseStatus(),convertModelToDto(loanAssetModel));
     }
 
-    public ResponseBodyWrapperDto<List<LoanAssetDto>> getAllLoanAssets(UUID loanId, RequestBodyWrapperDto request){
+    public ResponseBodyWrapperDto<List<LoanAssetDto>> getAllLoanAssets(UUID loanId, RequestBodyWrapperDto request, HttpServletRequest httpServletRequest){
         try {
             List<LoanAssetDto> loanAssetDto = loanAssetRepository.findByLoanId(loanId)
                     .stream()
                     .map(model -> {
-                        recordSystemsAuditEvent(request, "getAllLoanAssets", model.getLoanId(), LoanActivityState.PENDING);
+                        recordSystemsAuditEvent(request, "getAllLoanAssets", model.getLoanId(), LoanActivityState.PENDING, httpServletRequest);
                         return convertModelToDto(model);
                     })
                     .toList();
@@ -109,7 +110,7 @@ public class LoanAssetService {
         return Timestamp.valueOf(localDateTime);
     }
     @Async
-    protected void recordSystemsAuditEvent(RequestBodyWrapperDto request, String eventName, UUID loanId, LoanActivityState eventType) {
+    protected void recordSystemsAuditEvent(RequestBodyWrapperDto request, String eventName, UUID loanId, LoanActivityState eventType, HttpServletRequest httpServletRequest) {
         SystemEventsAuditModel systemEventsAuditModel = new SystemEventsAuditModel();
         systemEventsAuditModel.setDateCreated(getCurrentTimestamp());
         systemEventsAuditModel.setEventDescription(eventName);
@@ -119,6 +120,8 @@ public class LoanAssetService {
         systemEventsAuditModel.setActorId(request.getPermission().getUser().getId());
         systemEventsAuditModel.setActorUsername(request.getPermission().getUser().getUsername());
         systemEventsAuditModel.setCreatedBy(request.getPermission().getUser().getUsername());
+        systemEventsAuditModel.setAccessIpAddress(httpServletRequest.getRemoteAddr());
+        systemEventsAuditModel.setUserAgent(httpServletRequest.getHeader("User-Agent"));
 
         systemEventsAuditService.createEvent(systemEventsAuditModel);
     }
