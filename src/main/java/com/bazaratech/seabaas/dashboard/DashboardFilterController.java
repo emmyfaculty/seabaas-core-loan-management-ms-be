@@ -23,6 +23,7 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.CrossOrigin;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -36,6 +37,7 @@ import java.util.UUID;
 
 @Tag(name = "Dashboard Filter", description = "Loan Management API")
 @RestController
+@CrossOrigin
 @RequestMapping(value = "/api/v1/loans/dashboard-filter")
 public class DashboardFilterController {
     private final DashboardFilterService dashboardFilterService;
