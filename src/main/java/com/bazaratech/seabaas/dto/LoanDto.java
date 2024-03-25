@@ -6,6 +6,7 @@ import com.bazaratech.seabaas.enums.InterestAccrualOptionEnum;
 import com.bazaratech.seabaas.enums.LoanRepaymentFrequency;
 import com.bazaratech.seabaas.enums.LoanRepaymentPattern;
 import com.bazaratech.seabaas.enums.LoanTenorPeriod;
+import com.bazaratech.seabaas.enums.MoratoriumDuration;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
@@ -47,7 +48,7 @@ public class LoanDto{
     private Boolean isMoratoriumReq;
     private Integer moratoriumValue;
     private String moratoriumPeriod;
-    private String moratoriumDuration;
+    private MoratoriumDuration moratoriumDuration;
     private Boolean isGraceReq;
     private Integer graceValue;
     private String gracePeriod;
