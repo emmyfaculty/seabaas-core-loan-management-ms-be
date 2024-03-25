@@ -1,6 +1,7 @@
 package com.bazaratech.seabaas.repository;
 
 import com.bazaratech.seabaas.enums.LoanActivityState;
+import com.bazaratech.seabaas.enums.LoanStatus;
 import com.bazaratech.seabaas.enums.RequestStatusEnum;
 import com.bazaratech.seabaas.model.LoanModel;
 import org.springframework.data.domain.Page;
@@ -35,6 +36,7 @@ public interface LoanRepository extends JpaRepository<LoanModel, UUID> {
     Page<LoanModel> findAllByRequestStatus(Pageable pageable, RequestStatusEnum active);
 
     Page<LoanModel> findAllByApplicationStageIsNotOrderByDateCreated(LoanActivityState loanActivityState, Pageable pageable);
+
     Page<LoanModel> findAllByApproverAndApplicationStageAndStatusOrderByDateCreated(String approver,LoanActivityState loanActivityState, String status,Pageable pageable);
     Page<LoanModel> findAllByApplicationStageAndRequestStatusOrderByDateCreated(LoanActivityState loanActivityState, RequestStatusEnum status, Pageable pageable);
     Page<LoanModel> findAllByLastModifiedDateBetweenAndRequestStatus(Timestamp lastModifiedDate, Timestamp lastModifiedDate2, RequestStatusEnum requestStatus, Pageable pageable);
@@ -44,4 +46,7 @@ public interface LoanRepository extends JpaRepository<LoanModel, UUID> {
     Optional<LoanModel> findByLoanIdAndRequestStatus(UUID loanId, RequestStatusEnum requestStatusEnum);
 
     Page<LoanModel> findAllByApplicationStageAndStatusOrderByDateCreated(LoanActivityState loanActivityState, String s, Pageable pageable);
+
+    List<LoanModel> findAllByStatus(LoanStatus loanStatus);
+    
 }
