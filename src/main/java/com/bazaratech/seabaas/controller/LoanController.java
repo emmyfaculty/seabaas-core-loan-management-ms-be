@@ -12,10 +12,9 @@ import com.bazaratech.seabaas.dto.response.LoanResponseBodyDto;
 import com.bazaratech.seabaas.dto.response.ResponseBodyWrapperDto;
 import com.bazaratech.seabaas.dto.response.ResponseStatusDto;
 import com.bazaratech.seabaas.enums.ApprovalByEnum;
-import com.bazaratech.seabaas.enums.DashboardRetrievalLevelEnum;
 import com.bazaratech.seabaas.enums.InitiatedByEnum;
 import com.bazaratech.seabaas.enums.LoanActivityState;
-import com.bazaratech.seabaas.enums.LoanStatus;
+import com.bazaratech.seabaas.enums.LoanFilterStatus;
 import com.bazaratech.seabaas.exceptions.InternalErrorException;
 import com.bazaratech.seabaas.exceptions.NotFoundException;
 import com.bazaratech.seabaas.exceptions.UnAuthorizedAccess;
@@ -297,7 +296,7 @@ public class LoanController {
             @RequestHeader(value = "accessToken") String token,
             @RequestParam("userId") UUID userId,
             @RequestParam("username") String username,
-            @RequestParam(name = "status", required = false) LoanStatus loanStatus,
+            @RequestParam(name = "status", required = false) LoanFilterStatus loanStatus,
             @RequestParam(name = "branch", required = false) String branch,
             @RequestParam(name = "approvalBy", required = false) ApprovalByEnum approvalBy,
             @RequestParam(name = "approver", required = false) UUID approver,
@@ -318,7 +317,7 @@ public class LoanController {
 
         //
 
-        return ResponseEntity.ok(loanService.getAllLoans(pageable,populateUserDetails(userId,username, null),httpServletRequest));
+        return ResponseEntity.ok(loanService.fetchAllLoansWithFilters(initiator,approver,branch,loanStatus,pageable,populateUserDetails(userId,username, null),httpServletRequest));
     }
 
     @GetMapping(value = "/records/all", produces = MediaType.APPLICATION_JSON_VALUE)

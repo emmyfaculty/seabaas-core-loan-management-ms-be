@@ -46,4 +46,6 @@ public interface LoanRepository extends JpaRepository<LoanModel, UUID> {
 
     Page<LoanModel> findAllByApproverBranchAndRequestStatusOrderByDateCreated(String branch,RequestStatusEnum requestStatusEnum, Pageable pageable);
 
+    Page<LoanModel> findDistinctByCreatedByIdOrApprovedByIdOrApproverBranchOrApplicationStageAndRequestStatusOrderByDateCreated(UUID initiator, UUID approverId, String branch, LoanActivityState activityState, RequestStatusEnum active,Pageable pageable);
+
 }

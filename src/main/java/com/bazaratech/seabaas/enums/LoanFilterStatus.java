@@ -1,6 +1,6 @@
 package com.bazaratech.seabaas.enums;
 
-public enum LoanStatus {
+public enum LoanFilterStatus {
     DRAFT,
     PENDING,
     APPROVED,

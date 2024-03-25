@@ -13,6 +13,7 @@ import com.bazaratech.seabaas.dto.response.ResponseBodyWrapperDto;
 import com.bazaratech.seabaas.dto.response.ResponseStatusDto;
 import com.bazaratech.seabaas.enums.InterestAccrualOptionEnum;
 import com.bazaratech.seabaas.enums.LoanActivityState;
+import com.bazaratech.seabaas.enums.LoanFilterStatus;
 import com.bazaratech.seabaas.enums.LoanTenorPeriod;
 import com.bazaratech.seabaas.enums.RequestStatusEnum;
 import com.bazaratech.seabaas.exceptions.BadRequestException;
@@ -598,6 +599,31 @@ public class LoanService {
         }
         recordSystemsAuditEvent(request, "fetchAllLoanStatus", UUID.randomUUID(),LoanActivityState.RETRIEVE, httpServletRequest);
         return new ResponseBodyWrapperDto<>(createResponseStatusDto(), Arrays.asList(LoanActivityState.values()));
+    }
+
+    public ResponseBodyWrapperDto<Page<LoanResponseBodyDto>> fetchAllLoansWithFilters(UUID initiator, UUID approverId, String branch, LoanFilterStatus activityState, Pageable pageable, RequestBodyWrapperDto request, HttpServletRequest httpServletRequest){
+        UserDto user = request.getPermission().getUser();
+
+        if ((user.getUsername() != null) && (!user.getUsername().isEmpty())){
+            user.setUsername(user.getUsername());
+        }else{
+            user.setUsername(user.getEmail());
+        }
+
+        Page<LoanResponseBodyDto> loans = loanRepository.findDistinctByCreatedByIdOrApprovedByIdOrApproverBranchOrApplicationStageAndRequestStatusOrderByDateCreated(
+                initiator,approverId, branch, LoanActivityState.valueOf(activityState.name()),RequestStatusEnum.ACTIVE,pageable).map(model ->{
+            LoanResponseBodyDto loanResponse = new LoanResponseBodyDto();
+            loanResponse.setLoan(convertModelToDto(model));
+            loanResponse.setLoanAccount(model.getLoanAccount());
+            loanResponse.setLoanId(model.getLoanId());
+            loanResponse.setLoanStatus(model.getApplicationStage());
+            loanResponse.setUpdatedOn(model.getLastModifiedDate());
+            recordSystemsAuditEvent(request, "fetchAllLoanWithFilters", UUID.randomUUID(),LoanActivityState.RETRIEVE, httpServletRequest);
+            return loanResponse;
+                });
+
+        recordSystemsAuditEvent(request, "fetchAllLoanWithFilters", UUID.randomUUID(),LoanActivityState.RETRIEVE, httpServletRequest);
+        return new ResponseBodyWrapperDto<>(createResponseStatusDto(), loans);
     }
 
     private ResponseStatusDto createResponseStatusDto() {
