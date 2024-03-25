@@ -33,11 +33,11 @@ public interface LoanRepository extends JpaRepository<LoanModel, UUID> {
     Page<LoanModel> findByApplicationStageAndRequestStatus(LoanActivityState loanActivityState, RequestStatusEnum active, Pageable pageable);
     Page<LoanModel> findByCreatedByIdAndApplicationStageAndRequestStatusOrderByDateCreated(UUID userId, LoanFilterStatus loanStatus, RequestStatusEnum requestStatus, Pageable pageable);
 
-    Page<LoanModel> findByCreatedByIdAndApplicationStageAndRequestStatusOrderByDateCreatedDesc(UUID userId, LoanFilterStatus loanStatus, RequestStatusEnum requestStatus, Pageable pageable);
+    Page<LoanModel> findByCreatedByIdOrApprovedByIdOrApplicationStageAndRequestStatusOrderByDateCreatedDesc(UUID userId,UUID approverId, LoanActivityState loanStatus, RequestStatusEnum requestStatus, Pageable pageable);
 
     Page<LoanModel> findAllByRequestStatus(Pageable pageable, RequestStatusEnum active);
-    Page<LoanModel> findAllByRequestStatusOrderByDateCreated(RequestStatusEnum active, Pageable pageable);
-    Page<LoanModel> findAllByApproverAndApplicationStageAndStatusOrderByDateCreated(String approver,LoanActivityState loanActivityState, String status,Pageable pageable);
+    Page<LoanModel> findAllByRequestStatusOrApplicationStageAndRequestStatusOrderByDateCreated(RequestStatusEnum active, LoanActivityState activityState,RequestStatusEnum statusEnum, Pageable pageable);
+    Page<LoanModel> findAllByApproverAndApplicationStageAndRequestStatusOrderByDateCreated(String approver,LoanActivityState loanActivityState, RequestStatusEnum status,Pageable pageable);
     Page<LoanModel> findAllByApplicationStageAndRequestStatusOrderByDateCreated(LoanActivityState loanActivityState, RequestStatusEnum status, Pageable pageable);
     Page<LoanModel> findAllByLastModifiedDateBetweenAndRequestStatus(Timestamp lastModifiedDate, Timestamp lastModifiedDate2, RequestStatusEnum requestStatus, Pageable pageable);
 

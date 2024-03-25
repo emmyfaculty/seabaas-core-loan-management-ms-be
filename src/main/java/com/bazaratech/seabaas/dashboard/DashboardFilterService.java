@@ -7,7 +7,6 @@ import com.bazaratech.seabaas.dto.response.LoanResponseBodyDto;
 import com.bazaratech.seabaas.dto.response.ResponseBodyWrapperDto;
 import com.bazaratech.seabaas.dto.response.ResponseStatusDto;
 import com.bazaratech.seabaas.enums.LoanActivityState;
-import com.bazaratech.seabaas.enums.LoanFilterStatus;
 import com.bazaratech.seabaas.enums.RequestStatusEnum;
 import com.bazaratech.seabaas.exceptions.BadRequestException;
 import com.bazaratech.seabaas.exceptions.NotFoundException;
@@ -90,10 +89,10 @@ public class DashboardFilterService {
         return new ResponseBodyWrapperDto<>(createResponseStatusDto(), loanResponseBodyDtos);
     }
 
-    public ResponseBodyWrapperDto<Page<LoanResponseBodyDto>> getAllLoansCreatedByUserAndStage(Pageable pageable, RequestBodyWrapperDto request, UUID initiatorId, LoanFilterStatus loanStatus, HttpServletRequest httpServletRequest){
+    public ResponseBodyWrapperDto<Page<LoanResponseBodyDto>> getAllLoansCreatedByUserAndStage(Pageable pageable, RequestBodyWrapperDto request, UUID initiatorId, LoanActivityState loanStatus, HttpServletRequest httpServletRequest){
         UserDto user = request.getPermission().getUser();
-        Page<LoanResponseBodyDto> loans = loanRepository.findByCreatedByIdAndApplicationStageAndRequestStatusOrderByDateCreatedDesc(
-                user.getId(),loanStatus,RequestStatusEnum.ACTIVE, pageable)
+        Page<LoanResponseBodyDto> loans = loanRepository.findByCreatedByIdOrApprovedByIdOrApplicationStageAndRequestStatusOrderByDateCreatedDesc(
+                user.getId(),user.getId(),loanStatus,RequestStatusEnum.ACTIVE, pageable)
                 .map(model -> {
                     LoanResponseBodyDto loanResponse = new LoanResponseBodyDto();
                     loanResponse.setLoan(convertModelToDto(model));
@@ -114,8 +113,8 @@ public class DashboardFilterService {
         return new ResponseBodyWrapperDto<>(createResponseStatusDto(), loans);
     }
 
-    public ResponseBodyWrapperDto<Page<LoanResponseBodyDto>> getAllLoansCreatedSystemWide(Pageable pageable, RequestBodyWrapperDto request,HttpServletRequest httpServletRequest) {
-        Page<LoanResponseBodyDto> loans = loanRepository.findAllByRequestStatusOrderByDateCreated(RequestStatusEnum.ACTIVE, pageable)
+    public ResponseBodyWrapperDto<Page<LoanResponseBodyDto>> getAllLoansCreatedSystemWide(Pageable pageable, RequestBodyWrapperDto request, LoanActivityState activityState, HttpServletRequest httpServletRequest) {
+        Page<LoanResponseBodyDto> loans = loanRepository.findAllByRequestStatusOrApplicationStageAndRequestStatusOrderByDateCreated(RequestStatusEnum.ACTIVE,activityState, RequestStatusEnum.ACTIVE, pageable)
                 .map(model -> {
                     LoanResponseBodyDto loanResponse = new LoanResponseBodyDto();
                     loanResponse.setLoan(convertModelToDto(model));
@@ -136,7 +135,7 @@ public class DashboardFilterService {
     }
 
     public ResponseBodyWrapperDto<Page<LoanResponseBodyDto>> getAllLoansSentToMe(Pageable pageable, RequestBodyWrapperDto request, UUID approverId, HttpServletRequest httpServletRequest) {
-        Page<LoanResponseBodyDto> loans = loanRepository.findAllByApproverAndApplicationStageAndStatusOrderByDateCreated(request.getPermission().getUser().getUsername(),LoanActivityState.PENDING, String.valueOf(RequestStatusEnum.ACTIVE),pageable)
+        Page<LoanResponseBodyDto> loans = loanRepository.findAllByApproverAndApplicationStageAndRequestStatusOrderByDateCreated(request.getPermission().getUser().getUsername(),LoanActivityState.PENDING, RequestStatusEnum.ACTIVE,pageable)
                 .map(model -> {
                     LoanResponseBodyDto loanResponse = new LoanResponseBodyDto();
                     loanResponse.setLoan(convertModelToDto(model));
