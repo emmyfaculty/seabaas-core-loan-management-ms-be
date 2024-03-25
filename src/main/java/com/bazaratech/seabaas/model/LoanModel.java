@@ -15,7 +15,7 @@ import com.bazaratech.seabaas.enums.LoanRepaymentFrequency;
 import com.bazaratech.seabaas.enums.LoanRepaymentPattern;
 import com.bazaratech.seabaas.enums.LoanStatus;
 import com.bazaratech.seabaas.enums.LoanTenorPeriod;
-
+import com.bazaratech.seabaas.enums.MoratoriumDuration;
 import com.bazaratech.seabaas.enums.RequestStatusEnum;
 import com.fasterxml.jackson.annotation.JsonManagedReference;
 import jakarta.persistence.*;
@@ -92,8 +92,9 @@ public class LoanModel implements Serializable {
     @Column(name = "moratorium_period")
     private String moratoriumPeriod;
 
+    @Enumerated(EnumType.STRING)
     @Column(name = "moratorium_duration")
-    private String moratoriumDuration;
+    private MoratoriumDuration moratoriumDuration;
 
     @Column(name = "is_grace_req")
     private Boolean isGraceReq;
