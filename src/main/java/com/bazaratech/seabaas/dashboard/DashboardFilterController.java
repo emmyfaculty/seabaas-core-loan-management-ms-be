@@ -8,7 +8,9 @@ import com.bazaratech.seabaas.dto.response.LoanResponseBodyDto;
 import com.bazaratech.seabaas.dto.response.ResponseBodyWrapperDto;
 import com.bazaratech.seabaas.enums.ApprovalByEnum;
 import com.bazaratech.seabaas.enums.InitiatedByEnum;
+import com.bazaratech.seabaas.enums.LoanActivityState;
 import com.bazaratech.seabaas.enums.LoanFilterStatus;
+import com.bazaratech.seabaas.exceptions.BadRequestException;
 import com.bazaratech.seabaas.exceptions.InternalErrorException;
 import com.bazaratech.seabaas.exceptions.NotFoundException;
 import com.bazaratech.seabaas.exceptions.UnAuthorizedAccess;
@@ -32,7 +34,9 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 @Tag(name = "Dashboard Filter", description = "Loan Management API")
@@ -66,28 +70,46 @@ public class DashboardFilterController {
             @RequestParam(name = "loanStatus", required = false) LoanFilterStatus loanStatus,
             @RequestParam(name = "branch", required = false) String branch,
             @RequestParam(name = "approvalBy", required = false) ApprovalByEnum approvalBy,
-            @RequestParam(name = "approver", required = false) UUID approver,
             @RequestParam(name = "initiatedBy", required = false) InitiatedByEnum initiatedBy
     ) {
 
         if (authTokenValidatorService.isTokenInvalid(token)){
             throw new UnAuthorizedAccess("Invalid or expired token");
         }
+
+        if ((approvalBy == null && initiatedBy == null)
+                || (approvalBy != null && initiatedBy != null)) {
+            throw new BadRequestException("Either the approvalBy field or the initiatedBy field should have data");
+        }
+
         Pageable pageable;
         if (page == 0 && size == 0) {
             pageable = Pageable.unpaged();
         } else {
             pageable = Pageable.ofSize(size).withPage(page);
         }
+        Map<LoanFilterStatus, LoanActivityState> loanStageStatus = getLoanState();
 
         if (initiatedBy != null && initiatedBy.equals(InitiatedByEnum.ME)){
-            return ResponseEntity.ok(dashboardFilterService.getAllLoansCreatedByUserAndStage(pageable,populateUserDetails(userId,username), userId,loanStatus, httpServletRequest));
+            return ResponseEntity.ok(dashboardFilterService.getAllLoansCreatedByUserAndStage(pageable,populateUserDetails(userId,username), userId,loanStageStatus.getOrDefault(loanStatus,null), httpServletRequest));
+
         }
         else if (initiatedBy != null && initiatedBy.equals(InitiatedByEnum.MY_TEAM)){
 
         }
+        else if (initiatedBy != null && initiatedBy.equals(InitiatedByEnum.SYSTEM_WIDE)){
+            return ResponseEntity.ok(dashboardFilterService.getAllLoansCreatedSystemWide(pageable,populateUserDetails(userId,username),loanStageStatus.getOrDefault(loanStatus,null),httpServletRequest));
 
-       return ResponseEntity.ok(dashboardFilterService.getAllLoansCreatedSystemWide(pageable,populateUserDetails(userId,username),httpServletRequest));
+        }
+        else if (approvalBy != null && approvalBy.equals(ApprovalByEnum.ME)){
+            return ResponseEntity.ok(dashboardFilterService.getAllLoansSentToMe(pageable,populateUserDetails(userId,username), userId,httpServletRequest));
+        }else if (approvalBy != null && approvalBy.equals(ApprovalByEnum.MY_TEAM)){
+
+        }else if (approvalBy != null && approvalBy.equals(ApprovalByEnum.SYSTEM_WIDE)){
+            return ResponseEntity.ok(dashboardFilterService.getAllLoansSentSystemWide(pageable,populateUserDetails(userId,username), httpServletRequest));
+        }
+
+        return ResponseEntity.ok(dashboardFilterService.getAllLoansCreatedSystemWide(pageable,populateUserDetails(userId,username), loanStageStatus.getOrDefault(loanStatus, null), httpServletRequest));
         //return ResponseEntity.ok(loanService.fetchAllLoansWithFilters(initiator,approver,branch,loanStatus,pageable,populateUserDetails(userId,username, null),httpServletRequest));
     }
 
@@ -134,6 +156,8 @@ public class DashboardFilterController {
         } else {
             pageable = Pageable.ofSize(size).withPage(page);
         }
+        Map<LoanFilterStatus, LoanActivityState> loanStageStatus = getLoanState();
+
         return ResponseEntity.ok(dashboardFilterService.getAllApprovedLoans(pageable, populateUserDetails(userId, username),httpServletRequest));
     }
 
@@ -162,7 +186,9 @@ public class DashboardFilterController {
             pageable = Pageable.ofSize(size).withPage(page);
         }
 
-        return ResponseEntity.ok(dashboardFilterService.getAllLoansCreatedByUserAndStage(pageable,populateUserDetails(userId,username), userId,loanStatus, httpServletRequest)).getBody();
+        Map<LoanFilterStatus, LoanActivityState> loanStageStatus = getLoanState();
+
+        return ResponseEntity.ok(dashboardFilterService.getAllLoansCreatedByUserAndStage(pageable,populateUserDetails(userId,username), userId,loanStageStatus.getOrDefault(loanStatus,null), httpServletRequest)).getBody();
     }
 
     @Operation(summary = "Get all loans created system-wide")
@@ -175,6 +201,7 @@ public class DashboardFilterController {
     public ResponseBodyWrapperDto<Page<LoanResponseBodyDto>> getAllCreatedSystemWide(@RequestHeader(value = "accessToken") String token,
                                                                                       @RequestParam("userId") UUID userId,
                                                                                       @RequestParam("username") String username,
+                                                                                      @RequestParam("loanStatus") LoanFilterStatus loanStatus,
                                                                                       @RequestParam(name = "page", defaultValue = "0") int page,
                                                                                       @RequestParam(name = "size", defaultValue = "50") int size) {
 
@@ -187,11 +214,11 @@ public class DashboardFilterController {
         } else {
             pageable = Pageable.ofSize(size).withPage(page);
         }
-
-        return ResponseEntity.ok(dashboardFilterService.getAllLoansCreatedSystemWide(pageable,populateUserDetails(userId,username),httpServletRequest)).getBody();
+        Map<LoanFilterStatus, LoanActivityState> loanStageStatus = getLoanState();
+        return ResponseEntity.ok(dashboardFilterService.getAllLoansCreatedSystemWide(pageable,populateUserDetails(userId,username), loanStageStatus.getOrDefault(loanStatus, null), httpServletRequest)).getBody();
     }
 
-
+    @Deprecated
     @Operation(summary = "Get all loans initiated by a user")
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "Successful operation", content = {
@@ -216,10 +243,12 @@ public class DashboardFilterController {
         } else {
             pageable = Pageable.ofSize(size).withPage(page);
         }
+        Map<LoanFilterStatus, LoanActivityState> loanStageStatus = getLoanState();
 
-        return ResponseEntity.ok(dashboardFilterService.getAllLoansCreatedByUserAndStage(pageable,populateUserDetails(userId,username), userId,loanStatus, httpServletRequest)).getBody();
+        return ResponseEntity.ok(dashboardFilterService.getAllLoansCreatedByUserAndStage(pageable,populateUserDetails(userId,username), userId,loanStageStatus.getOrDefault(loanStatus,null), httpServletRequest)).getBody();
     }
 
+    @Deprecated
     @Operation(summary = "Get all loans initiated system-wide")
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "Successful operation", content = {
@@ -230,6 +259,7 @@ public class DashboardFilterController {
     public ResponseBodyWrapperDto<Page<LoanResponseBodyDto>> getAllInitiatedSystemWide(@RequestHeader(value = "accessToken") String token,
                                                                                    @RequestParam("userId") UUID userId,
                                                                                    @RequestParam("username") String username,
+                                                                                   @RequestParam("loanStatus") LoanFilterStatus loanStatus,
                                                                                    @RequestParam(name = "page", defaultValue = "0") int page,
                                                                                    @RequestParam(name = "size", defaultValue = "50") int size) {
 
@@ -242,10 +272,11 @@ public class DashboardFilterController {
         } else {
             pageable = Pageable.ofSize(size).withPage(page);
         }
-
-        return ResponseEntity.ok(dashboardFilterService.getAllLoansCreatedSystemWide(pageable,populateUserDetails(userId,username),httpServletRequest)).getBody();
+        Map<LoanFilterStatus, LoanActivityState> loanStageStatus = getLoanState();
+        return ResponseEntity.ok(dashboardFilterService.getAllLoansCreatedSystemWide(pageable,populateUserDetails(userId,username), loanStageStatus.getOrDefault(loanStatus, null), httpServletRequest)).getBody();
     }
 
+    @Deprecated
     @Operation(summary = "Get all loans sent to the user")
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "Successful operation", content = {
@@ -273,6 +304,7 @@ public class DashboardFilterController {
         return ResponseEntity.ok(dashboardFilterService.getAllLoansSentToMe(pageable,populateUserDetails(userId,username), approverId,httpServletRequest)).getBody();
     }
 
+    @Deprecated
     @Operation(summary = "Get all loans sent system-wide")
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "Successful operation", content = {
@@ -360,5 +392,16 @@ public class DashboardFilterController {
         permission.setUser(user);
         request.setPermission(permission);
         return request;
+    }
+
+    public Map<LoanFilterStatus, LoanActivityState> getLoanState(){
+        Map<LoanFilterStatus, LoanActivityState> loanStageStatus =  new HashMap<>();
+        loanStageStatus.put(LoanFilterStatus.DRAFT, LoanActivityState.DRAFT);
+        loanStageStatus.put(LoanFilterStatus.PENDING, LoanActivityState.PENDING);
+        loanStageStatus.put(LoanFilterStatus.REJECTED, LoanActivityState.REJECTED);
+        loanStageStatus.put(LoanFilterStatus.PERFORMING, LoanActivityState.PERFORMING);
+        loanStageStatus.put(LoanFilterStatus.NON_PERFORMING, LoanActivityState.NON_PERFORMING);
+
+        return loanStageStatus;
     }
 }
