@@ -11,8 +11,10 @@ import com.bazaratech.seabaas.dto.request.UserDto;
 import com.bazaratech.seabaas.dto.response.LoanResponseBodyDto;
 import com.bazaratech.seabaas.dto.response.ResponseBodyWrapperDto;
 import com.bazaratech.seabaas.dto.response.ResponseStatusDto;
+import com.bazaratech.seabaas.enums.InitiatedByEnum;
 import com.bazaratech.seabaas.enums.InterestAccrualOptionEnum;
 import com.bazaratech.seabaas.enums.LoanActivityState;
+import com.bazaratech.seabaas.enums.LoanFilterStatus;
 import com.bazaratech.seabaas.enums.LoanStatus;
 import com.bazaratech.seabaas.enums.LoanTenorPeriod;
 import com.bazaratech.seabaas.enums.RequestStatusEnum;
@@ -44,6 +46,7 @@ import org.springframework.stereotype.Service;
 import java.math.BigDecimal;
 import java.sql.Timestamp;
 import java.time.LocalDateTime;
+import java.util.Arrays;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Optional;
@@ -77,9 +80,13 @@ public class LoanService {
         if ((user.getUsername() == null) || (user.getUsername().isEmpty())){
             user.setUsername(user.getEmail());
         }
+        ProductResponseDto product;
         //retrieving the product to validate all the product related checks before creating the loan
-        ProductResponseDto product = retrieveProductDetails.retrieveProductDetails(request.getLoan().getProductId(), token);
-
+        try {
+             product = retrieveProductDetails.retrieveProductDetails(request.getLoan().getProductId(), token);
+        }catch (Exception e){
+            throw new InternalErrorException("Oops! Something went wrong. Contact system administrator: "+ e.getLocalizedMessage());
+        }
         //check if the loan amount is within the product minimum and maximum loan principal
         if (isPrincipalAmountWithinProductMinAndMax(request.getLoan(), product.getResponseData())) {
             //check if the loan tenor is within the product minimum and maximum loan tenor
@@ -113,7 +120,7 @@ public class LoanService {
                     if (request.getLoan().getIsMoratoriumReq() && request.getLoan().getMoratoriumValue() <= 0)
                         throw new BadRequestException("The moratorium value must be greater than 0.");
 
-                    if (request.getLoan().getAcctNo().equalsIgnoreCase(request.getLoan().getRepaymentAcct()))
+                    if (!request.getLoan().getAcctNo().equalsIgnoreCase(request.getLoan().getRepaymentAcct()))
                         throw new BadRequestException("Customer account is different from the repayment account");
 
                     loanModel.setRequestStatus(RequestStatusEnum.ACTIVE);
@@ -585,6 +592,43 @@ public class LoanService {
         if (loanBody.isEmpty())
             throw new NotFoundException("No loan record(s) with status: "+loanStatus+ " found");
         return new ResponseBodyWrapperDto<>(createResponseStatusDto(), loanBody);
+    }
+
+    public ResponseBodyWrapperDto<List<LoanActivityState>> fetchAllLoanStatuses(RequestBodyWrapperDto request, HttpServletRequest httpServletRequest){
+        UserDto user = request.getPermission().getUser();
+
+        if ((user.getUsername() != null) && (!user.getUsername().isEmpty())){
+            user.setUsername(user.getUsername());
+        }else{
+            user.setUsername(user.getEmail());
+        }
+        recordSystemsAuditEvent(request, "fetchAllLoanStatus", UUID.randomUUID(),LoanActivityState.RETRIEVE, httpServletRequest);
+        return new ResponseBodyWrapperDto<>(createResponseStatusDto(), Arrays.asList(LoanActivityState.values()));
+    }
+
+    public ResponseBodyWrapperDto<Page<LoanResponseBodyDto>> fetchAllLoansWithFilters(UUID initiator, UUID approverId, String branch, LoanFilterStatus activityState, Pageable pageable, RequestBodyWrapperDto request, HttpServletRequest httpServletRequest){
+        UserDto user = request.getPermission().getUser();
+
+        if ((user.getUsername() != null) && (!user.getUsername().isEmpty())){
+            user.setUsername(user.getUsername());
+        }else{
+            user.setUsername(user.getEmail());
+        }
+
+        Page<LoanResponseBodyDto> loans = loanRepository.findDistinctByCreatedByIdOrApprovedByIdOrApproverBranchOrApplicationStageAndRequestStatusOrderByDateCreated(
+                initiator,approverId, branch, LoanActivityState.valueOf(activityState.name()),RequestStatusEnum.ACTIVE,pageable).map(model ->{
+            LoanResponseBodyDto loanResponse = new LoanResponseBodyDto();
+            loanResponse.setLoan(convertModelToDto(model));
+            loanResponse.setLoanAccount(model.getLoanAccount());
+            loanResponse.setLoanId(model.getLoanId());
+            loanResponse.setLoanStatus(model.getApplicationStage());
+            loanResponse.setUpdatedOn(model.getLastModifiedDate());
+            recordSystemsAuditEvent(request, "fetchAllLoanWithFilters", UUID.randomUUID(),LoanActivityState.RETRIEVE, httpServletRequest);
+            return loanResponse;
+                });
+
+        recordSystemsAuditEvent(request, "fetchAllLoanWithFilters", UUID.randomUUID(),LoanActivityState.RETRIEVE, httpServletRequest);
+        return new ResponseBodyWrapperDto<>(createResponseStatusDto(), loans);
     }
 
     private ResponseStatusDto createResponseStatusDto() {
