@@ -214,7 +214,7 @@ public class LoanModel implements Serializable {
     @Column(name = "repayment_pattern")
     private LoanRepaymentPattern repaymentPattern;
 
-    @NotNull
+    //@NotNull
     @Column(name = "disbursement_account_ledger_id")
     private String disbursementAccountLedgerId;
 
@@ -228,7 +228,7 @@ public class LoanModel implements Serializable {
     @Column(name = "old_data")
     private String oldData;
 
-    @NotNull
+    //@NotNull
     @Basic(optional = false)
     @Column(name = "is_notification_enabled")
     private boolean isNotificationEnabled;
@@ -236,7 +236,7 @@ public class LoanModel implements Serializable {
     @Column(name = "supporting_document")
     private String supportingDocument;
 
-    @NotNull
+    //@NotNull
     @Column(name = "currency")
     private String currency;
 
@@ -251,12 +251,12 @@ public class LoanModel implements Serializable {
     private LoanActivityState applicationStage;
 
     @Enumerated(EnumType.STRING)
-    @NotNull
+    //@NotNull
     @Column(name = "disbursement_account_source")
     private DisbursementAccountSourceEnum disbursementAccountSource;
 
     @Enumerated(EnumType.STRING)
-    @NotNull
+    //@NotNull
     @Column(name = "interest_accrual_option")
     private InterestAccrualOptionEnum interestAccrualOption;
     /*
@@ -270,11 +270,11 @@ public class LoanModel implements Serializable {
     @ManyToOne
 
      */
-    @NotNull
+    //@NotNull
     @Column(name = "product_id")
     private UUID productId;
 
-    @NotNull
+    //@NotNull
     @Column(name = "product_type")
     private UUID productType;
 
@@ -293,17 +293,13 @@ public class LoanModel implements Serializable {
     @Column(name = "product_name")
     private String productName;
 
-    @NotNull
-    @Basic(optional = false)
+
     @Column(name = "is_draft")
     private boolean isLoanDraft;
-    @NotNull
-    @Basic(optional = false)
+
     @Column(name = "is_request")
     private boolean isLoanRequest;
 
-    @NotNull
-    @Basic(optional = false)
     @Column(name = "is_record")
     private boolean isLoanRecord;
 
