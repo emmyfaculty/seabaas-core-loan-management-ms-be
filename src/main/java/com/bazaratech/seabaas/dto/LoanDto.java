@@ -5,6 +5,7 @@ import com.bazaratech.seabaas.enums.DisbursementMethodEnum;
 import com.bazaratech.seabaas.enums.InterestAccrualOptionEnum;
 import com.bazaratech.seabaas.enums.LoanRepaymentFrequency;
 import com.bazaratech.seabaas.enums.LoanRepaymentPattern;
+import com.bazaratech.seabaas.enums.LoanStatus;
 import com.bazaratech.seabaas.enums.LoanTenorPeriod;
 import com.bazaratech.seabaas.enums.MoratoriumDuration;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
@@ -67,7 +68,7 @@ public class LoanDto{
     private String repaymentChannel;
     private String repaymentSource;
     private String repaymentAcct;
-    private String status;
+    private LoanStatus status;
     private String tenantId;
 
     private BigInteger equityContribution;
