@@ -297,6 +297,15 @@ public class LoanModel implements Serializable {
     @Basic(optional = false)
     @Column(name = "is_draft")
     private boolean isLoanDraft;
+    @NotNull
+    @Basic(optional = false)
+    @Column(name = "is_request")
+    private boolean isLoanRequest;
+
+    @NotNull
+    @Basic(optional = false)
+    @Column(name = "is_record")
+    private boolean isLoanRecord;
 
 
     @JsonManagedReference
