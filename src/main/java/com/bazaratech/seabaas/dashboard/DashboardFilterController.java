@@ -77,10 +77,13 @@ public class DashboardFilterController {
             throw new UnAuthorizedAccess("Invalid or expired token");
         }
 
+        /*
         if ((approvalBy == null && initiatedBy == null)
                 || (approvalBy != null && initiatedBy != null)) {
             throw new BadRequestException("Either the approvalBy field or the initiatedBy field should have data");
         }
+
+         */
 
         Pageable pageable;
         if (page == 0 && size == 0) {
