@@ -6,7 +6,10 @@ import com.bazaratech.seabaas.dto.request.UserDto;
 import com.bazaratech.seabaas.dto.response.LoanResponseBodyDto;
 import com.bazaratech.seabaas.dto.response.ResponseBodyWrapperDto;
 import com.bazaratech.seabaas.dto.response.ResponseStatusDto;
+import com.bazaratech.seabaas.enums.ApprovalByEnum;
+import com.bazaratech.seabaas.enums.InitiatedByEnum;
 import com.bazaratech.seabaas.enums.LoanActivityState;
+import com.bazaratech.seabaas.enums.LoanFilterStatus;
 import com.bazaratech.seabaas.enums.RequestStatusEnum;
 import com.bazaratech.seabaas.exceptions.BadRequestException;
 import com.bazaratech.seabaas.exceptions.NotFoundException;
@@ -16,12 +19,14 @@ import com.bazaratech.seabaas.model.SystemEventsAuditModel;
 import com.bazaratech.seabaas.repository.LoanActivityRepository;
 import com.bazaratech.seabaas.repository.LoanRepository;
 import com.bazaratech.seabaas.services.SystemEventsAuditService;
+import com.bazaratech.seabaas.util.LoanSpecifications;
 import com.bazaratech.seabaas.util.ModelMapperUtil;
 import com.google.gson.Gson;
 import jakarta.servlet.http.HttpServletRequest;
 import org.modelmapper.ModelMapper;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.domain.Specification;
 import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Service;
 
@@ -30,6 +35,8 @@ import java.text.ParseException;
 import java.text.SimpleDateFormat;
 import java.time.LocalDateTime;
 import java.util.Date;
+import java.util.HashMap;
+import java.util.Map;
 import java.util.UUID;
 
 @Service
@@ -44,239 +51,23 @@ public class DashboardFilterService {
         this.loanActivityRepository = loanActivityRepository;
     }
 
-    // RECORDS
-    public ResponseBodyWrapperDto<Page<LoanResponseBodyDto>> getAllLoansApprovedByMe(UUID userId, RequestBodyWrapperDto request, HttpServletRequest httpServletRequest, Pageable pageable){
-        Page<LoanResponseBodyDto> loanBodyResponse = loanRepository.findByApprovedByIdAndIsLoanRecordOrderByApprovedDateDesc(userId, true, pageable)
-                .map(loan ->{
-                LoanResponseBodyDto loanResponse = new LoanResponseBodyDto();
-                loanResponse.setLoan(convertModelToDto(loan));
-                loanResponse.setLoanAccount(loan.getLoanAccount());
-                loanResponse.setLoanId(loan.getLoanId());
-                loanResponse.setLoanStatus(loan.getApplicationStage());
-                    loanResponse.setProductName(loan.getProductName());
-                    loanResponse.setUpdatedOn(loan.getLastModifiedDate());
-
-                logLoanActivities(loan, LoanActivityState.RETRIEVE, "getAllLoansApprovedByMe");
-                recordSystemsAuditEvent(request, "getAllLoansApprovedByMe", loan.getLoanId(), LoanActivityState.RETRIEVE, httpServletRequest);
-                return loanResponse;
-        });
-
-        return new ResponseBodyWrapperDto<>(createResponseStatusDto(),loanBodyResponse);
-    }
-    public ResponseBodyWrapperDto<Page<LoanResponseBodyDto>> getAllLoansApprovedByMeWithApplicationStage(UUID userId, RequestBodyWrapperDto request, LoanActivityState loanStatus, HttpServletRequest httpServletRequest, Pageable pageable){
-        Page<LoanResponseBodyDto> loanBodyResponse = loanRepository.findByApprovedByIdAndApplicationStageAndIsLoanRecordOrderByApprovedDateDesc(userId, loanStatus, true, pageable)
-                .map(loan ->{
-                    LoanResponseBodyDto loanResponse = new LoanResponseBodyDto();
-                    loanResponse.setLoan(convertModelToDto(loan));
-                    loanResponse.setLoanAccount(loan.getLoanAccount());
-                    loanResponse.setLoanId(loan.getLoanId());
-                    loanResponse.setLoanStatus(loan.getApplicationStage());
-                    loanResponse.setProductName(loan.getProductName());
-                    loanResponse.setUpdatedOn(loan.getLastModifiedDate());
-
-                    logLoanActivities(loan, LoanActivityState.RETRIEVE, "getAllLoansApprovedByMeWithApplicationStage");
-                    recordSystemsAuditEvent(request, "getAllLoansApprovedByMeWithApplicationStage", loan.getLoanId(), LoanActivityState.RETRIEVE, httpServletRequest);
-                    return loanResponse;
-                });
-
-        return new ResponseBodyWrapperDto<>(createResponseStatusDto(),loanBodyResponse);
+    public static LoanDto fromEntity(LoanModel loanModel) {
+        ModelMapper modelMapper = ModelMapperUtil.getModelMapper();
+        return modelMapper.map(loanModel, LoanDto.class);
     }
 
-    public ResponseBodyWrapperDto<Page<LoanResponseBodyDto>> getAllApprovedLoansSystemWide(Pageable pageable, RequestBodyWrapperDto request, HttpServletRequest httpServletRequest){
-        Page<LoanResponseBodyDto> loanResponseBodyDtos = loanRepository.findByRequestStatusAndIsLoanRecordOrderByApprovedDateDesc(RequestStatusEnum.ACTIVE,true, pageable)
-                .map(model -> {
-
-                    LoanResponseBodyDto loanResponse = new LoanResponseBodyDto();
-                    loanResponse.setLoan(convertModelToDto(model));
-                    loanResponse.setLoanAccount(model.getLoanAccount());
-                    loanResponse.setLoanId(model.getLoanId());
-                    loanResponse.setLoanStatus(model.getApplicationStage());
-                    loanResponse.setProductName(model.getProductName());
-                    loanResponse.setUpdatedOn(model.getLastModifiedDate());
-
-                    logLoanActivities(model, LoanActivityState.RETRIEVE, "getAllApprovedLoans");
-                    recordSystemsAuditEvent(request, "getAllApprovedLoans", model.getLoanId(),LoanActivityState.RETRIEVE, httpServletRequest);
-                    return loanResponse;
-                });
-        return new ResponseBodyWrapperDto<>(createResponseStatusDto(), loanResponseBodyDtos);
+    private static Timestamp convertStringToTimestamp(String dateString) {
+        String format = "yyyy-MM-dd'T'HH:mm:ss.SSS'Z'";
+        SimpleDateFormat dateFormat = new SimpleDateFormat(format);
+        Date parsedDate = null;
+        try {
+            parsedDate = dateFormat.parse(dateString);
+        } catch (ParseException e) {
+            throw new BadRequestException("Invalid dateformat. Accepted format is YYYY-MM-dd HH:mm:ss");
+        }
+        return new Timestamp(parsedDate.getTime());
     }
-
-    public ResponseBodyWrapperDto<Page<LoanResponseBodyDto>> getAllApprovedLoansSystemWideWithApplicationStage(Pageable pageable, RequestBodyWrapperDto request, LoanActivityState loanStatus,HttpServletRequest httpServletRequest){
-        Page<LoanResponseBodyDto> loanResponseBodyDtos = loanRepository.findByApplicationStageAndIsLoanRecordOrderByApprovedDateDesc(loanStatus, pageable, true)
-                .map(model -> {
-
-                    LoanResponseBodyDto loanResponse = new LoanResponseBodyDto();
-                    loanResponse.setLoan(convertModelToDto(model));
-                    loanResponse.setLoanAccount(model.getLoanAccount());
-                    loanResponse.setLoanId(model.getLoanId());
-                    loanResponse.setLoanStatus(model.getApplicationStage());
-                    loanResponse.setProductName(model.getProductName());
-                    loanResponse.setUpdatedOn(model.getLastModifiedDate());
-
-                    logLoanActivities(model, LoanActivityState.RETRIEVE, "getAllApprovedLoans");
-                    recordSystemsAuditEvent(request, "getAllApprovedLoans", model.getLoanId(),LoanActivityState.RETRIEVE, httpServletRequest);
-                    return loanResponse;
-                });
-        return new ResponseBodyWrapperDto<>(createResponseStatusDto(), loanResponseBodyDtos);
-    }
-
-    public ResponseBodyWrapperDto<Page<LoanResponseBodyDto>> getAllLoansInitiatedByUser(Pageable pageable, RequestBodyWrapperDto request, HttpServletRequest httpServletRequest){
-        UserDto user = request.getPermission().getUser();
-        Page<LoanResponseBodyDto> loans = loanRepository.findByCreatedByIdAndRequestStatusAndIsLoanRequestOrderByDateCreatedDesc(
-                user.getId(),RequestStatusEnum.ACTIVE,true, pageable)
-                .map(model -> {
-                    LoanResponseBodyDto loanResponse = new LoanResponseBodyDto();
-                    loanResponse.setLoan(convertModelToDto(model));
-                    loanResponse.setLoanAccount(model.getLoanAccount());
-                    loanResponse.setLoanId(model.getLoanId());
-                    loanResponse.setLoanStatus(model.getApplicationStage());
-                    loanResponse.setProductName(model.getProductName());
-                    loanResponse.setUpdatedOn(model.getLastModifiedDate());
-
-                    logLoanActivities(model, LoanActivityState.RETRIEVE, "getAllLoansCreatedByUserAndOrStage");
-                    recordSystemsAuditEvent(request, "getAllLoansCreatedByUserAndOrStage", model.getLoanId(),LoanActivityState.RETRIEVE, httpServletRequest);
-                    return loanResponse;
-                });
-
-        return new ResponseBodyWrapperDto<>(createResponseStatusDto(), loans);
-    }
-
-
-    public ResponseBodyWrapperDto<Page<LoanResponseBodyDto>> getAllLoansInitiatedByUserWithApplicationStage(Pageable pageable, RequestBodyWrapperDto request, LoanActivityState loanStatus, HttpServletRequest httpServletRequest){
-        UserDto user = request.getPermission().getUser();
-        Page<LoanResponseBodyDto> loans = loanRepository.findByCreatedByIdAndApplicationStageAndRequestStatusAndIsLoanRequestOrderByDateCreatedDesc(
-                        UUID.fromString(user.getId().toString()),loanStatus,RequestStatusEnum.ACTIVE,true, pageable)
-                .map(model -> {
-                    LoanResponseBodyDto loanResponse = new LoanResponseBodyDto();
-                    loanResponse.setLoan(convertModelToDto(model));
-                    loanResponse.setLoanAccount(model.getLoanAccount());
-                    loanResponse.setLoanId(model.getLoanId());
-                    loanResponse.setLoanStatus(model.getApplicationStage());
-                    loanResponse.setProductName(model.getProductName());
-                    loanResponse.setUpdatedOn(model.getLastModifiedDate());
-
-                    logLoanActivities(model, LoanActivityState.RETRIEVE, "getAllLoansInitiatedByUserWithApplicationStage");
-                    recordSystemsAuditEvent(request, "getAllLoansInitiatedByUserWithApplicationStage", model.getLoanId(),LoanActivityState.RETRIEVE, httpServletRequest);
-                    return loanResponse;
-                });
-
-        return new ResponseBodyWrapperDto<>(createResponseStatusDto(), loans);
-    }
-
-    public ResponseBodyWrapperDto<Page<LoanResponseBodyDto>> getAllLoansInitiatedSystemWide(Pageable pageable, RequestBodyWrapperDto request, HttpServletRequest httpServletRequest) {
-        Page<LoanResponseBodyDto> loans = loanRepository.findByRequestStatusAndIsLoanRequestOrderByDateCreated(RequestStatusEnum.ACTIVE,true, pageable)
-                .map(model -> {
-                    LoanResponseBodyDto loanResponse = new LoanResponseBodyDto();
-                    loanResponse.setLoan(convertModelToDto(model));
-                    loanResponse.setLoanAccount(model.getLoanAccount());
-                    loanResponse.setLoanId(model.getLoanId());
-                    loanResponse.setLoanStatus(model.getApplicationStage());
-                    loanResponse.setProductName(model.getProductName());
-                    loanResponse.setUpdatedOn(model.getLastModifiedDate());
-
-                    logLoanActivities(model, LoanActivityState.RETRIEVE, "getAllLoansCreatedSystemWide");
-                    recordSystemsAuditEvent(request, "getAllLoansCreatedSystemWide", model.getLoanId(),LoanActivityState.RETRIEVE, httpServletRequest);
-                    return loanResponse;
-                });
-
-        return new ResponseBodyWrapperDto<>(createResponseStatusDto(), loans);
-    }
-
-    public ResponseBodyWrapperDto<Page<LoanResponseBodyDto>> getAllLoansInitiatedSystemWideWithApplicationStage(Pageable pageable, RequestBodyWrapperDto request, LoanActivityState activityState, HttpServletRequest httpServletRequest) {
-        Page<LoanResponseBodyDto> loans = loanRepository.findAllByRequestStatusAndApplicationStageAndIsLoanRequestOrderByDateCreated(RequestStatusEnum.ACTIVE,activityState,true, pageable)
-                .map(model -> {
-                    LoanResponseBodyDto loanResponse = new LoanResponseBodyDto();
-                    loanResponse.setLoan(convertModelToDto(model));
-                    loanResponse.setLoanAccount(model.getLoanAccount());
-                    loanResponse.setLoanId(model.getLoanId());
-                    loanResponse.setLoanStatus(model.getApplicationStage());
-                    loanResponse.setProductName(model.getProductName());
-                    loanResponse.setUpdatedOn(model.getLastModifiedDate());
-
-                    logLoanActivities(model, LoanActivityState.RETRIEVE, "getAllLoansInitiatedSystemWideWithApplicationStage");
-                    recordSystemsAuditEvent(request, "getAllLoansInitiatedSystemWideWithApplicationStage", model.getLoanId(),LoanActivityState.RETRIEVE, httpServletRequest);
-                    return loanResponse;
-                });
-
-        return new ResponseBodyWrapperDto<>(createResponseStatusDto(), loans);
-    }
-
-    public ResponseBodyWrapperDto<Page<LoanResponseBodyDto>> getAllLoansSentToMe(Pageable pageable, RequestBodyWrapperDto request, HttpServletRequest httpServletRequest) {
-        Page<LoanResponseBodyDto> loans = loanRepository.findAllByApproverAndRequestStatusAndIsLoanRequestOrderByDateCreated(String.valueOf(request.getPermission().getUser().getId()), RequestStatusEnum.ACTIVE,true, pageable)
-                .map(model -> {
-                    LoanResponseBodyDto loanResponse = new LoanResponseBodyDto();
-                    loanResponse.setLoan(convertModelToDto(model));
-                    loanResponse.setLoanAccount(model.getLoanAccount());
-                    loanResponse.setLoanId(model.getLoanId());
-                    loanResponse.setLoanStatus(model.getApplicationStage());
-                    loanResponse.setProductName(model.getProductName());
-                    loanResponse.setUpdatedOn(model.getLastModifiedDate());
-
-                    logLoanActivities(model, LoanActivityState.RETRIEVE, "getAllLoansSentToMe");
-                    recordSystemsAuditEvent(request, "getAllLoansSentToMe", model.getLoanId(),LoanActivityState.RETRIEVE, httpServletRequest);
-                    return loanResponse;
-                });
-
-        return new ResponseBodyWrapperDto<>(createResponseStatusDto(), loans);
-    }
-
-    public ResponseBodyWrapperDto<Page<LoanResponseBodyDto>> getAllLoansSentToMeWithApplicationStage(Pageable pageable, RequestBodyWrapperDto request, LoanActivityState loanState, HttpServletRequest httpServletRequest) {
-        Page<LoanResponseBodyDto> loans = loanRepository.findAllByApproverAndApplicationStageAndRequestStatusAndIsLoanRequestOrderByDateCreated(String.valueOf(request.getPermission().getUser().getId()),loanState, RequestStatusEnum.ACTIVE,true, pageable)
-                .map(model -> {
-                    LoanResponseBodyDto loanResponse = new LoanResponseBodyDto();
-                    loanResponse.setLoan(convertModelToDto(model));
-                    loanResponse.setLoanAccount(model.getLoanAccount());
-                    loanResponse.setLoanId(model.getLoanId());
-                    loanResponse.setLoanStatus(model.getApplicationStage());
-                    loanResponse.setProductName(model.getProductName());
-                    loanResponse.setUpdatedOn(model.getLastModifiedDate());
-
-                    logLoanActivities(model, LoanActivityState.RETRIEVE, "getAllLoansSentToMeWithApplicationStage");
-                    recordSystemsAuditEvent(request, "getAllLoansSentToMeWithApplicationStage", model.getLoanId(),LoanActivityState.RETRIEVE, httpServletRequest);
-                    return loanResponse;
-                });
-
-        return new ResponseBodyWrapperDto<>(createResponseStatusDto(), loans);
-    }
-
-    public ResponseBodyWrapperDto<Page<LoanResponseBodyDto>> getAllLoansSentSystemWide(Pageable pageable, RequestBodyWrapperDto request, HttpServletRequest httpServletRequest) {
-        Page<LoanResponseBodyDto> loans = loanRepository.findAllByRequestStatusAndIsLoanRequestOrderByDateCreated(RequestStatusEnum.ACTIVE, true,pageable)
-                .map(model -> {
-                    LoanResponseBodyDto loanResponse = new LoanResponseBodyDto();
-                    loanResponse.setLoan(convertModelToDto(model));
-                    loanResponse.setLoanAccount(model.getLoanAccount());
-                    loanResponse.setLoanId(model.getLoanId());
-                    loanResponse.setLoanStatus(model.getApplicationStage());
-                    loanResponse.setProductName(model.getProductName());
-                    loanResponse.setUpdatedOn(model.getLastModifiedDate());
-
-                    logLoanActivities(model, LoanActivityState.RETRIEVE, "getAllLoansSentSystemWide");
-                    recordSystemsAuditEvent(request, "getAllLoansSentSystemWide", model.getLoanId(),LoanActivityState.RETRIEVE, httpServletRequest);
-                    return loanResponse;
-                });
-        return new ResponseBodyWrapperDto<>(createResponseStatusDto(), loans);
-    }
-
-    public ResponseBodyWrapperDto<Page<LoanResponseBodyDto>> getAllLoansSentSystemWideWithApplicationStage(Pageable pageable, RequestBodyWrapperDto request, LoanActivityState loanStatus, HttpServletRequest httpServletRequest) {
-        Page<LoanResponseBodyDto> loans = loanRepository.findAllByApplicationStageAndRequestStatusAndIsLoanRequestOrderByDateCreated(loanStatus, RequestStatusEnum.ACTIVE, true,pageable)
-                .map(model -> {
-                    LoanResponseBodyDto loanResponse = new LoanResponseBodyDto();
-                    loanResponse.setLoan(convertModelToDto(model));
-                    loanResponse.setLoanAccount(model.getLoanAccount());
-                    loanResponse.setLoanId(model.getLoanId());
-                    loanResponse.setLoanStatus(model.getApplicationStage());
-                    loanResponse.setProductName(model.getProductName());
-                    loanResponse.setUpdatedOn(model.getLastModifiedDate());
-
-                    logLoanActivities(model, LoanActivityState.RETRIEVE, "getAllLoansSentSystemWideWithApplicationStage");
-                    recordSystemsAuditEvent(request, "getAllLoansSentSystemWideWithApplicationStage", model.getLoanId(),LoanActivityState.RETRIEVE, httpServletRequest);
-                    return loanResponse;
-                });
-
-        return new ResponseBodyWrapperDto<>(createResponseStatusDto(), loans);
-    }
-
-    public ResponseBodyWrapperDto<Page<LoanResponseBodyDto>> getAllLoansByLastUpdatedOn(String startDate, String endDate, Pageable pageable, RequestBodyWrapperDto request,HttpServletRequest httpServletRequest){
+    public ResponseBodyWrapperDto<Page<LoanResponseBodyDto>> getAllLoansByLastUpdatedOn(String startDate, String endDate, Pageable pageable, RequestBodyWrapperDto request, HttpServletRequest httpServletRequest) {
         Timestamp fromDate = convertStringToTimestamp(startDate);
         Timestamp toDate = convertStringToTimestamp(endDate);
         Page<LoanResponseBodyDto> loans = loanRepository.findAllByLastModifiedDateBetweenAndRequestStatus(fromDate, toDate, RequestStatusEnum.ACTIVE, pageable)
@@ -290,7 +81,7 @@ public class DashboardFilterService {
                     loanResponse.setUpdatedOn(model.getLastModifiedDate());
 
                     logLoanActivities(model, LoanActivityState.RETRIEVE, "getAllLoansByLastUpdatedOn");
-                    recordSystemsAuditEvent(request, "getAllLoansByLastUpdatedOn", model.getLoanId(),LoanActivityState.RETRIEVE, httpServletRequest);
+                    recordSystemsAuditEvent(request, "getAllLoansByLastUpdatedOn", model.getLoanId(), LoanActivityState.RETRIEVE, httpServletRequest);
                     return loanResponse;
                 });
         return new ResponseBodyWrapperDto<>(createResponseStatusDto(), loans);
@@ -318,6 +109,7 @@ public class DashboardFilterService {
 
         systemEventsAuditService.createEvent(systemEventsAuditModel);
     }
+
     private Timestamp getCurrentTimestamp() {
         LocalDateTime localDateTime = LocalDateTime.now();
 
@@ -325,7 +117,7 @@ public class DashboardFilterService {
     }
 
     @Async
-    protected void logLoanActivities(LoanModel loan, LoanActivityState state, String method){
+    protected void logLoanActivities(LoanModel loan, LoanActivityState state, String method) {
         LoanActivityModel loanActivityModel = new LoanActivityModel();
         loanActivityModel.setCreatedBy(loan.getCreatedBy());
         loanActivityModel.setLoanId(loan.getLoanId());
@@ -343,31 +135,15 @@ public class DashboardFilterService {
         return fromEntity(loanModel);
     }
 
-    public static LoanDto fromEntity(LoanModel loanModel) {
-        ModelMapper modelMapper = ModelMapperUtil.getModelMapper();
-        return modelMapper.map(loanModel, LoanDto.class);
-    }
-
     // Method to convert LoanDto to LoanModel entity
     public LoanModel toEntity(LoanDto loanDto) {
         ModelMapper modelMapper = ModelMapperUtil.getModelMapper();
         return modelMapper.map(loanDto, LoanModel.class);
     }
-    private static Timestamp convertStringToTimestamp(String dateString) {
-        String format = "yyyy-MM-dd'T'HH:mm:ss.SSS'Z'";
-        SimpleDateFormat dateFormat = new SimpleDateFormat(format);
-        Date parsedDate = null;
-        try {
-            parsedDate = dateFormat.parse(dateString);
-        } catch (ParseException e) {
-            throw new BadRequestException("Invalid dateformat. Accepted format is YYYY-MM-dd HH:mm:ss");
-        }
-        return new Timestamp(parsedDate.getTime());
-    }
 
-    public ResponseBodyWrapperDto<LoanResponseBodyDto> cancelLoan(UUID loanId, RequestBodyWrapperDto request,HttpServletRequest httpServletRequest) {
+    public ResponseBodyWrapperDto<LoanResponseBodyDto> cancelLoan(UUID loanId, RequestBodyWrapperDto request, HttpServletRequest httpServletRequest) {
         LoanModel existingLoan = loanRepository.findByLoanIdAndRequestStatusAndIsLoanRequest(loanId, RequestStatusEnum.ACTIVE, true)
-                .orElseThrow(() -> new NotFoundException("Loan with loan id: "+loanId+" not found"));
+                .orElseThrow(() -> new NotFoundException("Loan with loan id: " + loanId + " not found"));
 
         existingLoan.setRequestStatus(RequestStatusEnum.INACTIVE);
         existingLoan.setDeleteBy(request.getPermission().getUser().getUsername());
@@ -383,106 +159,277 @@ public class DashboardFilterService {
         loanRepository.save(existingLoan);
 
         //log loan activities
-        logLoanActivities(existingLoan, LoanActivityState.CANCELLED,"cancelLoan");
-        recordSystemsAuditEvent(request, "cancelLoan", loanId,LoanActivityState.CANCELLED, httpServletRequest);
+        logLoanActivities(existingLoan, LoanActivityState.CANCELLED, "cancelLoan");
+        recordSystemsAuditEvent(request, "cancelLoan", loanId, LoanActivityState.CANCELLED, httpServletRequest);
 
-        return new ResponseBodyWrapperDto<>(createResponseStatusDto(),loanResponse);
+        return new ResponseBodyWrapperDto<>(createResponseStatusDto(), loanResponse);
     }
 
-    public ResponseBodyWrapperDto<Page<LoanResponseBodyDto>> getAllLoansCreatedBranchWide(String branch,Pageable pageable, RequestBodyWrapperDto request, HttpServletRequest httpServletRequest) {
-        Page<LoanResponseBodyDto> loans = loanRepository.findAllByApproverBranchAndRequestStatusAndIsLoanRequestOrderByDateCreated(branch, RequestStatusEnum.ACTIVE, true, pageable)
-                .map(model -> {
-                    LoanResponseBodyDto loanResponse = new LoanResponseBodyDto();
-                    loanResponse.setLoan(convertModelToDto(model));
-                    loanResponse.setLoanAccount(model.getLoanAccount());
-                    loanResponse.setLoanId(model.getLoanId());
-                    loanResponse.setLoanStatus(model.getApplicationStage());
-                    loanResponse.setProductName(model.getProductName());
-                    loanResponse.setUpdatedOn(model.getLastModifiedDate());
+    //FILTERING LOAN RECORDS
+    public ResponseBodyWrapperDto<Page<LoanResponseBodyDto>> getAllLoansRecordsWithFilters(UUID userId, RequestBodyWrapperDto request, String username,
+                                                                                    LoanFilterStatus loanStatus, String branch,
+                                                                                    ApprovalByEnum sentTo, InitiatedByEnum initiatedBy,
+                                                                                    Pageable pageable, HttpServletRequest httpServletRequest) {
 
-                    recordSystemsAuditEvent(request, "getAllLoansCreatedBranchWide", model.getLoanId(),LoanActivityState.RETRIEVE,httpServletRequest);
-                    return loanResponse;
-                });
-        return new ResponseBodyWrapperDto<>(createResponseStatusDto(), loans);
+        LoanActivityState applicationStage = getLoanState().getOrDefault(loanStatus, null);
+        // Apply filters based on the provided parameters
+        Page<LoanModel> loansPage = applyRecordFilters(userId, username, applicationStage, branch, sentTo, initiatedBy, pageable);
+
+        // Convert entities to DTOs
+        Page<LoanResponseBodyDto> loanDtoPage = loansPage.map(model -> {
+            LoanResponseBodyDto loanResponse = new LoanResponseBodyDto();
+            loanResponse.setLoan(convertModelToDto(model));
+            loanResponse.setLoanAccount(model.getLoanAccount());
+            loanResponse.setLoanId(model.getLoanId());
+            loanResponse.setLoanStatus(model.getApplicationStage());
+            loanResponse.setProductName(model.getProductName());
+            loanResponse.setUpdatedOn(model.getLastModifiedDate());
+
+            logLoanActivities(model, LoanActivityState.RETRIEVE, "getAllLoansRecordsWithFilters");
+            recordSystemsAuditEvent(request, "getAllLoansRecordsWithFilters", model.getLoanId(), LoanActivityState.RETRIEVE, httpServletRequest);
+            return loanResponse;
+        });
+
+        return new ResponseBodyWrapperDto<>(createResponseStatusDto(), loanDtoPage);
     }
 
-    public ResponseBodyWrapperDto<Page<LoanResponseBodyDto>> getAllLoansCreatedSystemWide(Pageable pageable, RequestBodyWrapperDto request, HttpServletRequest httpServletRequest) {
-        Page<LoanResponseBodyDto> loans = loanRepository.findAllByRequestStatusAndIsLoanRecordOrderByDateCreatedDesc(RequestStatusEnum.ACTIVE,true, pageable)
-                .map(model -> {
-                    LoanResponseBodyDto loanResponse = new LoanResponseBodyDto();
-                    loanResponse.setLoan(convertModelToDto(model));
-                    loanResponse.setLoanAccount(model.getLoanAccount());
-                    loanResponse.setLoanId(model.getLoanId());
-                    loanResponse.setLoanStatus(model.getApplicationStage());
-                    loanResponse.setProductName(model.getProductName());
-                    loanResponse.setUpdatedOn(model.getLastModifiedDate());
+    private Page<LoanModel> applyRecordFilters(UUID userId, String username, LoanActivityState loanStatus,
+                                         String branch, ApprovalByEnum sentTo, InitiatedByEnum initiatedBy,
+                                         Pageable pageable) {
+        // Implement filtering logic based on the provided parameters
+        Specification<LoanModel> spec = Specification.where(null);
+        //INITIATED
+        if (initiatedBy != null) {
+            if (initiatedBy.equals(InitiatedByEnum.ME)) {
+                spec = spec.and((root, query, criteriaBuilder) ->
+                        criteriaBuilder.equal(root.get("createdById"), userId)
+                ).and((root, query, criteriaBuilder) ->
+                        criteriaBuilder.equal(root.get("isLoanRecord"), true)
+                ).and((root, query, criteriaBuilder) ->
+                        criteriaBuilder.equal(root.get("requestStatus"), RequestStatusEnum.ACTIVE)
+                );
+                if (loanStatus != null) {
+                    spec = spec.and((root, query, criteriaBuilder) ->
+                            criteriaBuilder.equal(root.get("applicationStage"), loanStatus)
+                    );
+                }
+            }
 
-                    logLoanActivities(model, LoanActivityState.RETRIEVE, "getAllLoansCreatedSystemWide");
-                    recordSystemsAuditEvent(request, "getAllLoansCreatedSystemWide", model.getLoanId(),LoanActivityState.RETRIEVE, httpServletRequest);
-                    return loanResponse;
-                });
+            if (initiatedBy.equals(InitiatedByEnum.MY_TEAM) && branch != null) {
+                spec = spec.and((root, query, criteriaBuilder) ->
+                        criteriaBuilder.equal(root.get("approverBranch"), branch)
+                ).and((root, query, criteriaBuilder) ->
+                        criteriaBuilder.equal(root.get("isLoanRecord"), true)
+                ).and((root, query, criteriaBuilder) ->
+                        criteriaBuilder.equal(root.get("requestStatus"), RequestStatusEnum.ACTIVE)
+                );
+                if (loanStatus != null) {
+                    spec = spec.and((root, query, criteriaBuilder) ->
+                            criteriaBuilder.equal(root.get("applicationStage"), loanStatus)
+                    );
+                }
+            }
 
-        return new ResponseBodyWrapperDto<>(createResponseStatusDto(), loans);
+            if (initiatedBy.equals(InitiatedByEnum.SYSTEM_WIDE)) {
+                spec = spec.and((root, query, criteriaBuilder) ->
+                        criteriaBuilder.equal(root.get("isLoanRecord"), true)
+                ).and((root, query, criteriaBuilder) ->
+                        criteriaBuilder.equal(root.get("requestStatus"), RequestStatusEnum.ACTIVE)
+                );
+                if (loanStatus != null) {
+                    spec = spec.and((root, query, criteriaBuilder) ->
+                            criteriaBuilder.equal(root.get("applicationStage"), loanStatus)
+                    );
+                }
+            }
+        }
+
+        //APPROVED BY
+        if (sentTo != null) {
+            if (sentTo.equals(ApprovalByEnum.ME)) {
+                spec = spec.and((root, query, criteriaBuilder) ->
+                        criteriaBuilder.equal(root.get("approvedById"), userId)
+                ).and((root, query, criteriaBuilder) ->
+                        criteriaBuilder.equal(root.get("isLoanRecord"), true)
+                ).and((root, query, criteriaBuilder) ->
+                        criteriaBuilder.equal(root.get("requestStatus"), RequestStatusEnum.ACTIVE)
+                );
+                if (loanStatus != null) {
+                    spec = spec.and((root, query, criteriaBuilder) ->
+                            criteriaBuilder.equal(root.get("applicationStage"), loanStatus)
+                    );
+                }
+            }
+
+            if (sentTo.equals(ApprovalByEnum.MY_TEAM) && branch != null) {
+                spec = spec.and((root, query, criteriaBuilder) ->
+                        criteriaBuilder.equal(root.get("approverBranch"), branch)
+                ).and((root, query, criteriaBuilder) ->
+                        criteriaBuilder.equal(root.get("isLoanRecord"), true)
+                ).and((root, query, criteriaBuilder) ->
+                        criteriaBuilder.equal(root.get("requestStatus"), RequestStatusEnum.ACTIVE)
+                );
+                if (loanStatus != null) {
+                    spec = spec.and((root, query, criteriaBuilder) ->
+                            criteriaBuilder.equal(root.get("applicationStage"), loanStatus)
+                    );
+                }
+            }
+
+            if (sentTo.equals(ApprovalByEnum.SYSTEM_WIDE)) {
+                spec = spec.and((root, query, criteriaBuilder) ->
+                        criteriaBuilder.equal(root.get("isLoanRecord"), true)
+                ).and((root, query, criteriaBuilder) ->
+                        criteriaBuilder.equal(root.get("requestStatus"), RequestStatusEnum.ACTIVE)
+                );
+                if (loanStatus != null) {
+                    spec = spec.and((root, query, criteriaBuilder) ->
+                            criteriaBuilder.equal(root.get("applicationStage"), loanStatus)
+                    );
+                }
+            }
+        }
+        return loanRepository.findAll(spec, pageable);
     }
 
-    public ResponseBodyWrapperDto<Page<LoanResponseBodyDto>> getAllLoansCreatedSystemWideWithApplicationStage(Pageable pageable, RequestBodyWrapperDto request, LoanActivityState loanStatus, HttpServletRequest httpServletRequest) {
-        Page<LoanResponseBodyDto> loans = loanRepository.findAllByApplicationStageAndRequestStatusAndIsLoanRecordOrderByDateCreatedDesc(loanStatus, RequestStatusEnum.ACTIVE,true, pageable)
-                .map(model -> {
-                    LoanResponseBodyDto loanResponse = new LoanResponseBodyDto();
-                    loanResponse.setLoan(convertModelToDto(model));
-                    loanResponse.setLoanAccount(model.getLoanAccount());
-                    loanResponse.setLoanId(model.getLoanId());
-                    loanResponse.setLoanStatus(model.getApplicationStage());
-                    loanResponse.setProductName(model.getProductName());
-                    loanResponse.setUpdatedOn(model.getLastModifiedDate());
 
-                    logLoanActivities(model, LoanActivityState.RETRIEVE, "getAllLoansCreatedSystemWide");
-                    recordSystemsAuditEvent(request, "getAllLoansCreatedSystemWide", model.getLoanId(),LoanActivityState.RETRIEVE, httpServletRequest);
-                    return loanResponse;
-                });
 
-        return new ResponseBodyWrapperDto<>(createResponseStatusDto(), loans);
+    //FILTERING LOAN REQUESTS
+    public ResponseBodyWrapperDto<Page<LoanResponseBodyDto>> getAllLoanRequestsWithFilters(UUID userId, RequestBodyWrapperDto request, String username,
+                                                                                           LoanFilterStatus loanStatus, String branch,
+                                                                                           ApprovalByEnum sentTo, InitiatedByEnum initiatedBy,
+                                                                                           Pageable pageable, HttpServletRequest httpServletRequest) {
+
+        LoanActivityState applicationStage = getLoanState().getOrDefault(loanStatus, null);
+        // Apply filters based on the provided parameters
+        Page<LoanModel> loansPage = applyFilters(userId, username, applicationStage, branch, sentTo, initiatedBy, pageable);
+
+        // Convert entities to DTOs
+        Page<LoanResponseBodyDto> loanDtoPage = loansPage.map(loanRequest -> {
+            LoanResponseBodyDto loanResponse = new LoanResponseBodyDto();
+            loanResponse.setLoan(convertModelToDto(loanRequest));
+            loanResponse.setLoanAccount(loanRequest.getLoanAccount());
+            loanResponse.setLoanId(loanRequest.getLoanId());
+            loanResponse.setLoanStatus(loanRequest.getApplicationStage());
+            loanResponse.setProductName(loanRequest.getProductName());
+            loanResponse.setUpdatedOn(loanRequest.getLastModifiedDate());
+
+            logLoanActivities(loanRequest, LoanActivityState.RETRIEVE, "getAllLoanRequestsWithFilters");
+            recordSystemsAuditEvent(request, "getAllLoanRequestsWithFilters", loanRequest.getLoanId(), LoanActivityState.RETRIEVE, httpServletRequest);
+            return loanResponse;
+        });
+
+        return new ResponseBodyWrapperDto<>(createResponseStatusDto(), loanDtoPage);
     }
 
-    public ResponseBodyWrapperDto<Page<LoanResponseBodyDto>> getAllLoansCreatedByUserAndApplicationStage(Pageable pageable, RequestBodyWrapperDto request, LoanActivityState loanStatus, HttpServletRequest httpServletRequest) {
-        UserDto user = request.getPermission().getUser();
-        Page<LoanResponseBodyDto> loans = loanRepository.findByCreatedByIdAndApplicationStageAndRequestStatusAndIsLoanRecordOrderByDateCreatedDesc(
-                        user.getId(),loanStatus,RequestStatusEnum.ACTIVE,true, pageable)
-                .map(model -> {
-                    LoanResponseBodyDto loanResponse = new LoanResponseBodyDto();
-                    loanResponse.setLoan(convertModelToDto(model));
-                    loanResponse.setLoanAccount(model.getLoanAccount());
-                    loanResponse.setLoanId(model.getLoanId());
-                    loanResponse.setLoanStatus(model.getApplicationStage());
-                    loanResponse.setProductName(model.getProductName());
-                    loanResponse.setUpdatedOn(model.getLastModifiedDate());
+    private Page<LoanModel> applyFilters(UUID userId, String username, LoanActivityState loanStatus,
+                                         String branch, ApprovalByEnum sentTo, InitiatedByEnum initiatedBy,
+                                         Pageable pageable) {
+        // Implement filtering logic based on the provided parameters
+        Specification<LoanModel> spec = Specification.where(null);
+        //INITIATED
+        if (initiatedBy != null) {
+            if (initiatedBy.equals(InitiatedByEnum.ME)) {
+                spec = spec.and((root, query, criteriaBuilder) ->
+                        criteriaBuilder.equal(root.get("createdById"), userId)
+                ).and((root, query, criteriaBuilder) ->
+                        criteriaBuilder.equal(root.get("isLoanRequest"), true)
+                ).and((root, query, criteriaBuilder) ->
+                        criteriaBuilder.equal(root.get("requestStatus"), RequestStatusEnum.ACTIVE)
+                );
+                if (loanStatus != null) {
+                    spec = spec.and((root, query, criteriaBuilder) ->
+                            criteriaBuilder.equal(root.get("applicationStage"), loanStatus)
+                    );
+                }
+            }
 
-                    logLoanActivities(model, LoanActivityState.RETRIEVE, "getAllLoansCreatedByUserAndStage");
-                    recordSystemsAuditEvent(request, "getAllLoansCreatedByUserAndStage", model.getLoanId(),LoanActivityState.RETRIEVE, httpServletRequest);
-                    return loanResponse;
-                });
+            if (initiatedBy.equals(InitiatedByEnum.MY_TEAM) && branch != null) {
+                spec = spec.and((root, query, criteriaBuilder) ->
+                        criteriaBuilder.equal(root.get("approverBranch"), branch)
+                ).and((root, query, criteriaBuilder) ->
+                        criteriaBuilder.equal(root.get("isLoanRequest"), true)
+                ).and((root, query, criteriaBuilder) ->
+                        criteriaBuilder.equal(root.get("requestStatus"), RequestStatusEnum.ACTIVE)
+                );
+                if (loanStatus != null) {
+                    spec = spec.and((root, query, criteriaBuilder) ->
+                            criteriaBuilder.equal(root.get("applicationStage"), loanStatus)
+                    );
+                }
+            }
 
-        return new ResponseBodyWrapperDto<>(createResponseStatusDto(), loans);
+            if (initiatedBy.equals(InitiatedByEnum.SYSTEM_WIDE)) {
+                spec = spec.and((root, query, criteriaBuilder) ->
+                        criteriaBuilder.equal(root.get("isLoanRequest"), true)
+                ).and((root, query, criteriaBuilder) ->
+                        criteriaBuilder.equal(root.get("requestStatus"), RequestStatusEnum.ACTIVE)
+                );
+                if (loanStatus != null) {
+                    spec = spec.and((root, query, criteriaBuilder) ->
+                            criteriaBuilder.equal(root.get("applicationStage"), loanStatus)
+                    );
+                }
+            }
+        }
+
+        //SENT TO
+        if (sentTo != null) {
+            if (sentTo.equals(ApprovalByEnum.ME)) {
+                spec = spec.and((root, query, criteriaBuilder) ->
+                        criteriaBuilder.equal(root.get("approver"), userId)
+                ).and((root, query, criteriaBuilder) ->
+                        criteriaBuilder.equal(root.get("isLoanRequest"), true)
+                ).and((root, query, criteriaBuilder) ->
+                        criteriaBuilder.equal(root.get("requestStatus"), RequestStatusEnum.ACTIVE)
+                );
+                if (loanStatus != null) {
+                    spec = spec.and((root, query, criteriaBuilder) ->
+                            criteriaBuilder.equal(root.get("applicationStage"), loanStatus)
+                    );
+                }
+            }
+
+            if (sentTo.equals(ApprovalByEnum.MY_TEAM) && branch != null) {
+                spec = spec.and((root, query, criteriaBuilder) ->
+                        criteriaBuilder.equal(root.get("approverBranch"), branch)
+                ).and((root, query, criteriaBuilder) ->
+                        criteriaBuilder.equal(root.get("isLoanRequest"), true)
+                ).and((root, query, criteriaBuilder) ->
+                        criteriaBuilder.equal(root.get("requestStatus"), RequestStatusEnum.ACTIVE)
+                );
+                if (loanStatus != null) {
+                    spec = spec.and((root, query, criteriaBuilder) ->
+                            criteriaBuilder.equal(root.get("applicationStage"), loanStatus)
+                    );
+                }
+            }
+
+            if (sentTo.equals(ApprovalByEnum.SYSTEM_WIDE)) {
+                spec = spec.and((root, query, criteriaBuilder) ->
+                        criteriaBuilder.equal(root.get("isLoanRequest"), true)
+                ).and((root, query, criteriaBuilder) ->
+                        criteriaBuilder.equal(root.get("requestStatus"), RequestStatusEnum.ACTIVE)
+                );
+                if (loanStatus != null) {
+                    spec = spec.and((root, query, criteriaBuilder) ->
+                            criteriaBuilder.equal(root.get("applicationStage"), loanStatus)
+                    );
+                }
+            }
+        }
+
+        return loanRepository.findAll(spec, pageable);
     }
 
-    public ResponseBodyWrapperDto<Page<LoanResponseBodyDto>> getAllLoanRecordsCreatedByUser(Pageable pageable, RequestBodyWrapperDto request, HttpServletRequest httpServletRequest) {
-        UserDto user = request.getPermission().getUser();
-        Page<LoanResponseBodyDto> loans = loanRepository.findByCreatedByIdAndRequestStatusAndIsLoanRecordOrderByDateCreatedDesc(
-                        user.getId(),RequestStatusEnum.ACTIVE,true, pageable)
-                .map(model -> {
-                    LoanResponseBodyDto loanResponse = new LoanResponseBodyDto();
-                    loanResponse.setLoan(convertModelToDto(model));
-                    loanResponse.setLoanAccount(model.getLoanAccount());
-                    loanResponse.setLoanId(model.getLoanId());
-                    loanResponse.setLoanStatus(model.getApplicationStage());
-                    loanResponse.setProductName(model.getProductName());
-                    loanResponse.setUpdatedOn(model.getLastModifiedDate());
+    public Map<LoanFilterStatus, LoanActivityState> getLoanState() {
+        Map<LoanFilterStatus, LoanActivityState> loanStageStatus = new HashMap<>();
+        loanStageStatus.put(LoanFilterStatus.DRAFT, LoanActivityState.DRAFT);
+        loanStageStatus.put(LoanFilterStatus.PENDING, LoanActivityState.PENDING);
+        loanStageStatus.put(LoanFilterStatus.REJECTED, LoanActivityState.REJECTED);
+        loanStageStatus.put(LoanFilterStatus.PERFORMING, LoanActivityState.PERFORMING);
+        loanStageStatus.put(LoanFilterStatus.NON_PERFORMING, LoanActivityState.NON_PERFORMING);
 
-                    logLoanActivities(model, LoanActivityState.RETRIEVE, "getAllLoanRecordsCreatedByUser");
-                    recordSystemsAuditEvent(request, "getAllLoanRecordsCreatedByUser", model.getLoanId(),LoanActivityState.RETRIEVE, httpServletRequest);
-                    return loanResponse;
-                });
-
-        return new ResponseBodyWrapperDto<>(createResponseStatusDto(), loans);
+        return loanStageStatus;
     }
 }
