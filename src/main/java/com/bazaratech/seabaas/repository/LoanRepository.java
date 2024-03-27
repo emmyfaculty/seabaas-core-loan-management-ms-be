@@ -53,7 +53,7 @@ public interface LoanRepository extends JpaRepository<LoanModel, UUID> {
     Page<LoanModel> findAllByApplicationStageAndRequestStatusAndIsLoanRecordOrderByDateCreatedDesc(LoanActivityState loanStatus,RequestStatusEnum active, boolean isLoanRecord, Pageable pageable);
 
 
-    Page<LoanModel> findByCreatedByIdOrApplicationStageAndRequestStatusAndIsLoanRequestOrderByDateCreatedDesc(UUID userId, LoanActivityState loanStatus, RequestStatusEnum requestStatus, boolean isLoanRequest, Pageable pageable);
+    Page<LoanModel> findByCreatedByIdAndRequestStatusAndIsLoanRequestOrderByDateCreatedDesc(UUID userId, RequestStatusEnum requestStatus, boolean isLoanRequest, Pageable pageable);
     Page<LoanModel> findByCreatedByIdAndApplicationStageAndRequestStatusAndIsLoanRequestOrderByDateCreatedDesc(UUID userId, LoanActivityState loanStatus, RequestStatusEnum request, boolean isLoanRequest, Pageable pageable);
 
     Page<LoanModel> findByRequestStatusAndIsLoanRequestOrderByDateCreated(RequestStatusEnum active, boolean isLoanRequest, Pageable pageable);

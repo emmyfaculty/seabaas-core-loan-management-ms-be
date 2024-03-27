@@ -87,7 +87,7 @@ public class DashboardFilterController {
             if (loanStageStatus.getOrDefault(loanStatus,null) != null){
                 return ResponseEntity.ok(dashboardFilterService.getAllLoansInitiatedByUserWithApplicationStage(pageable,populateUserDetails(userId,username), loanStageStatus.getOrDefault(loanStatus,null), httpServletRequest));
             }
-            return ResponseEntity.ok(dashboardFilterService.getAllLoansInitiatedByUserAndStage(pageable,populateUserDetails(userId,username), loanStageStatus.getOrDefault(loanStatus,null), httpServletRequest));
+            return ResponseEntity.ok(dashboardFilterService.getAllLoansInitiatedByUser(pageable,populateUserDetails(userId,username), httpServletRequest));
 
         }
         else if (initiatedBy != null && initiatedBy.equals(InitiatedByEnum.MY_TEAM)){
@@ -272,7 +272,7 @@ public class DashboardFilterController {
 
         Map<LoanFilterStatus, LoanActivityState> loanStageStatus = getLoanState();
 
-        return ResponseEntity.ok(dashboardFilterService.getAllLoansInitiatedByUserAndStage(pageable,populateUserDetails(userId,username), loanStageStatus.getOrDefault(loanStatus,null), httpServletRequest)).getBody();
+        return ResponseEntity.ok(dashboardFilterService.getAllLoansInitiatedByUser(pageable,populateUserDetails(userId,username), httpServletRequest)).getBody();
     }
     @Deprecated
     @Operation(summary = "Get all loans created system-wide")
@@ -329,7 +329,7 @@ public class DashboardFilterController {
         }
         Map<LoanFilterStatus, LoanActivityState> loanStageStatus = getLoanState();
 
-        return ResponseEntity.ok(dashboardFilterService.getAllLoansInitiatedByUserAndStage(pageable,populateUserDetails(userId,username), loanStageStatus.getOrDefault(loanStatus,null), httpServletRequest)).getBody();
+        return ResponseEntity.ok(dashboardFilterService.getAllLoansInitiatedByUser(pageable,populateUserDetails(userId,username), httpServletRequest)).getBody();
     }
 
     @Deprecated
