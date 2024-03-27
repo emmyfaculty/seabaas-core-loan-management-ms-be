@@ -1,13 +1,11 @@
 package com.bazaratech.seabaas.repository;
 
 import com.bazaratech.seabaas.enums.LoanActivityState;
-import com.bazaratech.seabaas.enums.LoanFilterStatus;
 import com.bazaratech.seabaas.enums.LoanStatus;
 import com.bazaratech.seabaas.enums.RequestStatusEnum;
 import com.bazaratech.seabaas.model.LoanModel;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
-import org.springframework.data.domain.Range;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.stereotype.Repository;
 
@@ -29,16 +27,14 @@ public interface LoanRepository extends JpaRepository<LoanModel, UUID> {
     Optional<LoanModel> findByLoanId(UUID loanId);
 
     List<LoanModel> findByIsLoanDraftAndRequestStatus(boolean status, RequestStatusEnum active);
+    Page<LoanModel> findByApprovedByIdAndIsLoanRecordOrderByApprovedDateDesc(UUID userId, boolean isLoanRecord, Pageable pageable);
     Page<LoanModel> findByApprovedByIdAndApplicationStageAndIsLoanRecordOrderByApprovedDateDesc(UUID userId, LoanActivityState loanActivityState, boolean isLoanRecord, Pageable pageable);
+    Page<LoanModel> findByRequestStatusAndIsLoanRecordOrderByApprovedDateDesc(RequestStatusEnum active, boolean isLoanRecord, Pageable pageable);
 
     Page<LoanModel> findByApplicationStageAndRequestStatus(LoanActivityState loanActivityState, RequestStatusEnum active, Pageable pageable);
 
-    Page<LoanModel> findByCreatedByIdOrApplicationStageAndRequestStatusAndIsLoanRequestOrderByDateCreatedDesc(UUID userId, UUID approverId, LoanActivityState loanStatus, RequestStatusEnum requestStatus, boolean isLoanRequest, Pageable pageable);
-
     Page<LoanModel> findAllByRequestStatus(Pageable pageable, RequestStatusEnum active);
-    Page<LoanModel> findAllByRequestStatusOrApplicationStageAndRequestStatusAndIsLoanRequestOrderByDateCreated(RequestStatusEnum active, LoanActivityState activityState, RequestStatusEnum statusEnum,boolean isLoanRequest, Pageable pageable);
-    Page<LoanModel> findAllByApproverAndApplicationStageAndRequestStatusAndIsLoanRequestOrderByDateCreated(String approver, LoanActivityState loanActivityState, RequestStatusEnum status,boolean isLoanRequest, Pageable pageable);
-    Page<LoanModel> findAllByApplicationStageAndRequestStatusAndIsLoanRequestOrderByDateCreated(LoanActivityState loanActivityState, RequestStatusEnum status,boolean isLoanRequest, Pageable pageable);
+
     Page<LoanModel> findAllByLastModifiedDateBetweenAndRequestStatus(Timestamp lastModifiedDate, Timestamp lastModifiedDate2, RequestStatusEnum requestStatus, Pageable pageable);
 
     Optional<LoanModel> findByLoanIdAndApplicationStageAndRequestStatusAndIsLoanRequestOrderByDateCreatedDesc(UUID loanId, LoanActivityState applicationStage, RequestStatusEnum active,boolean isLoanRequest);
@@ -51,7 +47,23 @@ public interface LoanRepository extends JpaRepository<LoanModel, UUID> {
 
     Page<LoanModel> findDistinctByCreatedByIdOrApprovedByIdOrApproverBranchOrApplicationStageAndRequestStatusAndIsLoanRequestOrderByDateCreated(UUID initiator, UUID approverId, String branch, LoanActivityState activityState, RequestStatusEnum active,boolean isLoanRequest, Pageable pageable);
 
-    Page<LoanModel> findByCreatedByIdOrApplicationStageAndRequestStatusAndIsLoanRecordOrderByDateCreatedDesc(UUID userId, LoanActivityState loanStatus, RequestStatusEnum requestStatusEnum, boolean isLoanRecord, Pageable pageable);
+    Page<LoanModel> findByCreatedByIdAndApplicationStageAndRequestStatusAndIsLoanRecordOrderByDateCreatedDesc(UUID userId, LoanActivityState loanStatus, RequestStatusEnum requestStatusEnum, boolean isLoanRecord, Pageable pageable);
 
-    Page<LoanModel> findAllByApplicationStageAndRequestStatusAndIsLoanRecordOrderByDateCreatedDesc(LoanActivityState loanStatus, RequestStatusEnum active, boolean isLoanRecord, Pageable pageable);
+    Page<LoanModel> findAllByRequestStatusAndIsLoanRecordOrderByDateCreatedDesc(RequestStatusEnum active, boolean isLoanRecord, Pageable pageable);
+    Page<LoanModel> findAllByApplicationStageAndRequestStatusAndIsLoanRecordOrderByDateCreatedDesc(LoanActivityState loanStatus,RequestStatusEnum active, boolean isLoanRecord, Pageable pageable);
+
+
+    Page<LoanModel> findByCreatedByIdOrApplicationStageAndRequestStatusAndIsLoanRequestOrderByDateCreatedDesc(UUID userId, LoanActivityState loanStatus, RequestStatusEnum requestStatus, boolean isLoanRequest, Pageable pageable);
+    Page<LoanModel> findByCreatedByIdAndApplicationStageAndRequestStatusAndIsLoanRequestOrderByDateCreatedDesc(UUID userId, LoanActivityState loanStatus, RequestStatusEnum request, boolean isLoanRequest, Pageable pageable);
+
+    Page<LoanModel> findByRequestStatusAndIsLoanRequestOrderByDateCreated(RequestStatusEnum active, boolean isLoanRequest, Pageable pageable);
+    Page<LoanModel> findAllByRequestStatusAndApplicationStageAndIsLoanRequestOrderByDateCreated(RequestStatusEnum active, LoanActivityState activityState, boolean isLoanRequest, Pageable pageable);
+
+    Page<LoanModel> findAllByApproverAndRequestStatusAndIsLoanRequestOrderByDateCreated(String approver, RequestStatusEnum status, boolean isLoanRequest, Pageable pageable);
+    Page<LoanModel> findAllByApproverAndApplicationStageAndRequestStatusAndIsLoanRequestOrderByDateCreated(String approver, LoanActivityState loanState, RequestStatusEnum requestStatusEnum, boolean isLoanRequest, Pageable pageable);
+
+    Page<LoanModel> findAllByRequestStatusAndIsLoanRequestOrderByDateCreated(RequestStatusEnum status,boolean isLoanRequest, Pageable pageable);
+    Page<LoanModel> findAllByApplicationStageAndRequestStatusAndIsLoanRequestOrderByDateCreated(LoanActivityState loanActivityState, RequestStatusEnum status,boolean isLoanRequest, Pageable pageable);
+
+    Page<LoanModel> findByCreatedByIdAndRequestStatusAndIsLoanRecordOrderByDateCreatedDesc(UUID userId, RequestStatusEnum request, boolean isLoanRecord, Pageable pageable);
 }
