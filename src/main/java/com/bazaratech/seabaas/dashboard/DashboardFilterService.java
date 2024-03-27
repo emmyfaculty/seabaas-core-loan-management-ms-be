@@ -60,8 +60,6 @@ public class DashboardFilterService {
                 recordSystemsAuditEvent(request, "getAllLoansApprovedByMe", loan.getLoanId(), LoanActivityState.RETRIEVE, httpServletRequest);
                 return loanResponse;
         });
-        if (loanBodyResponse.isEmpty())
-            throw new NotFoundException("Loan record(s) not found");
 
         return new ResponseBodyWrapperDto<>(createResponseStatusDto(),loanBodyResponse);
     }
@@ -80,8 +78,6 @@ public class DashboardFilterService {
                     recordSystemsAuditEvent(request, "getAllLoansApprovedByMeWithApplicationStage", loan.getLoanId(), LoanActivityState.RETRIEVE, httpServletRequest);
                     return loanResponse;
                 });
-        if (loanBodyResponse.isEmpty())
-            throw new NotFoundException("Loan record(s) not found");
 
         return new ResponseBodyWrapperDto<>(createResponseStatusDto(),loanBodyResponse);
     }
@@ -102,9 +98,6 @@ public class DashboardFilterService {
                     recordSystemsAuditEvent(request, "getAllApprovedLoans", model.getLoanId(),LoanActivityState.RETRIEVE, httpServletRequest);
                     return loanResponse;
                 });
-        if (loanResponseBodyDtos.isEmpty())
-            throw new NotFoundException("Loan record(s) not found");
-
         return new ResponseBodyWrapperDto<>(createResponseStatusDto(), loanResponseBodyDtos);
     }
 
@@ -124,16 +117,13 @@ public class DashboardFilterService {
                     recordSystemsAuditEvent(request, "getAllApprovedLoans", model.getLoanId(),LoanActivityState.RETRIEVE, httpServletRequest);
                     return loanResponse;
                 });
-        if (loanResponseBodyDtos.isEmpty())
-            throw new NotFoundException("Loan record(s) not found");
-
         return new ResponseBodyWrapperDto<>(createResponseStatusDto(), loanResponseBodyDtos);
     }
 
-    public ResponseBodyWrapperDto<Page<LoanResponseBodyDto>> getAllLoansInitiatedByUserAndStage(Pageable pageable, RequestBodyWrapperDto request, LoanActivityState loanStatus, HttpServletRequest httpServletRequest){
+    public ResponseBodyWrapperDto<Page<LoanResponseBodyDto>> getAllLoansInitiatedByUser(Pageable pageable, RequestBodyWrapperDto request, HttpServletRequest httpServletRequest){
         UserDto user = request.getPermission().getUser();
-        Page<LoanResponseBodyDto> loans = loanRepository.findByCreatedByIdOrApplicationStageAndRequestStatusAndIsLoanRequestOrderByDateCreatedDesc(
-                user.getId(),loanStatus,RequestStatusEnum.ACTIVE,true, pageable)
+        Page<LoanResponseBodyDto> loans = loanRepository.findByCreatedByIdAndRequestStatusAndIsLoanRequestOrderByDateCreatedDesc(
+                user.getId(),RequestStatusEnum.ACTIVE,true, pageable)
                 .map(model -> {
                     LoanResponseBodyDto loanResponse = new LoanResponseBodyDto();
                     loanResponse.setLoan(convertModelToDto(model));
@@ -147,9 +137,6 @@ public class DashboardFilterService {
                     recordSystemsAuditEvent(request, "getAllLoansCreatedByUserAndOrStage", model.getLoanId(),LoanActivityState.RETRIEVE, httpServletRequest);
                     return loanResponse;
                 });
-
-        if (loans.isEmpty())
-            throw new NotFoundException("Loan record(s) not found");
 
         return new ResponseBodyWrapperDto<>(createResponseStatusDto(), loans);
     }
@@ -173,9 +160,6 @@ public class DashboardFilterService {
                     return loanResponse;
                 });
 
-        if (loans.isEmpty())
-            throw new NotFoundException("Loan record(s) not found");
-
         return new ResponseBodyWrapperDto<>(createResponseStatusDto(), loans);
     }
 
@@ -194,8 +178,6 @@ public class DashboardFilterService {
                     recordSystemsAuditEvent(request, "getAllLoansCreatedSystemWide", model.getLoanId(),LoanActivityState.RETRIEVE, httpServletRequest);
                     return loanResponse;
                 });
-        if (loans.isEmpty())
-            throw new NotFoundException("Loan record(s) not found!");
 
         return new ResponseBodyWrapperDto<>(createResponseStatusDto(), loans);
     }
@@ -215,8 +197,6 @@ public class DashboardFilterService {
                     recordSystemsAuditEvent(request, "getAllLoansInitiatedSystemWideWithApplicationStage", model.getLoanId(),LoanActivityState.RETRIEVE, httpServletRequest);
                     return loanResponse;
                 });
-        if (loans.isEmpty())
-            throw new NotFoundException("Loan record(s) not found");
 
         return new ResponseBodyWrapperDto<>(createResponseStatusDto(), loans);
     }
@@ -236,8 +216,6 @@ public class DashboardFilterService {
                     recordSystemsAuditEvent(request, "getAllLoansSentToMe", model.getLoanId(),LoanActivityState.RETRIEVE, httpServletRequest);
                     return loanResponse;
                 });
-        if (loans.isEmpty())
-            throw new NotFoundException("Loan record(s) not found");
 
         return new ResponseBodyWrapperDto<>(createResponseStatusDto(), loans);
     }
@@ -257,8 +235,6 @@ public class DashboardFilterService {
                     recordSystemsAuditEvent(request, "getAllLoansSentToMeWithApplicationStage", model.getLoanId(),LoanActivityState.RETRIEVE, httpServletRequest);
                     return loanResponse;
                 });
-        if (loans.isEmpty())
-            throw new NotFoundException("Loan record(s) not found");
 
         return new ResponseBodyWrapperDto<>(createResponseStatusDto(), loans);
     }
@@ -278,9 +254,6 @@ public class DashboardFilterService {
                     recordSystemsAuditEvent(request, "getAllLoansSentSystemWide", model.getLoanId(),LoanActivityState.RETRIEVE, httpServletRequest);
                     return loanResponse;
                 });
-        if (loans.isEmpty())
-            throw new NotFoundException("Loan record(s) not found");
-
         return new ResponseBodyWrapperDto<>(createResponseStatusDto(), loans);
     }
 
@@ -299,8 +272,6 @@ public class DashboardFilterService {
                     recordSystemsAuditEvent(request, "getAllLoansSentSystemWideWithApplicationStage", model.getLoanId(),LoanActivityState.RETRIEVE, httpServletRequest);
                     return loanResponse;
                 });
-        if (loans.isEmpty())
-            throw new NotFoundException("Loan record(s) not found");
 
         return new ResponseBodyWrapperDto<>(createResponseStatusDto(), loans);
     }
@@ -322,9 +293,6 @@ public class DashboardFilterService {
                     recordSystemsAuditEvent(request, "getAllLoansByLastUpdatedOn", model.getLoanId(),LoanActivityState.RETRIEVE, httpServletRequest);
                     return loanResponse;
                 });
-        if (loans.isEmpty())
-            throw new NotFoundException("Loan record(s) not found");
-
         return new ResponseBodyWrapperDto<>(createResponseStatusDto(), loans);
     }
 
@@ -435,9 +403,6 @@ public class DashboardFilterService {
                     recordSystemsAuditEvent(request, "getAllLoansCreatedBranchWide", model.getLoanId(),LoanActivityState.RETRIEVE,httpServletRequest);
                     return loanResponse;
                 });
-        if (loans.isEmpty())
-            throw new NotFoundException("Loan record(s) not found");
-
         return new ResponseBodyWrapperDto<>(createResponseStatusDto(), loans);
     }
 
@@ -457,9 +422,6 @@ public class DashboardFilterService {
                     return loanResponse;
                 });
 
-        if (loans.isEmpty())
-            throw new NotFoundException("Loan record(s) not found");
-
         return new ResponseBodyWrapperDto<>(createResponseStatusDto(), loans);
     }
 
@@ -478,9 +440,6 @@ public class DashboardFilterService {
                     recordSystemsAuditEvent(request, "getAllLoansCreatedSystemWide", model.getLoanId(),LoanActivityState.RETRIEVE, httpServletRequest);
                     return loanResponse;
                 });
-
-        if (loans.isEmpty())
-            throw new NotFoundException("Loan record(s) not found");
 
         return new ResponseBodyWrapperDto<>(createResponseStatusDto(), loans);
     }
@@ -503,9 +462,6 @@ public class DashboardFilterService {
                     return loanResponse;
                 });
 
-        if (loans.isEmpty())
-            throw new NotFoundException("Loan record(s) not found");
-
         return new ResponseBodyWrapperDto<>(createResponseStatusDto(), loans);
     }
 
@@ -526,9 +482,6 @@ public class DashboardFilterService {
                     recordSystemsAuditEvent(request, "getAllLoanRecordsCreatedByUser", model.getLoanId(),LoanActivityState.RETRIEVE, httpServletRequest);
                     return loanResponse;
                 });
-
-        if (loans.isEmpty())
-            throw new NotFoundException("Loan record(s) not found");
 
         return new ResponseBodyWrapperDto<>(createResponseStatusDto(), loans);
     }

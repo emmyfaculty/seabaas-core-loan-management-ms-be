@@ -16,6 +16,7 @@ import com.bazaratech.seabaas.enums.LoanRepaymentPattern;
 import com.bazaratech.seabaas.enums.LoanStatus;
 import com.bazaratech.seabaas.enums.LoanTenorPeriod;
 import com.bazaratech.seabaas.enums.MoratoriumDuration;
+import com.bazaratech.seabaas.enums.RepaymentAccountSourceEnum;
 import com.bazaratech.seabaas.enums.RequestStatusEnum;
 import com.fasterxml.jackson.annotation.JsonManagedReference;
 import jakarta.persistence.*;
@@ -129,8 +130,9 @@ public class LoanModel implements Serializable {
     @Column(name = "repayment_channel")
     private String repaymentChannel;
 
+    @Enumerated(EnumType.STRING)
     @Column(name = "repayment_source")
-    private String repaymentSource;
+    private RepaymentAccountSourceEnum repaymentSource;
 
     @Column(name = "repayment_acct")
     private String repaymentAcct;

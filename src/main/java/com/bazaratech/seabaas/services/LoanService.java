@@ -117,10 +117,12 @@ public class LoanService {
                         throw new BadRequestException("The currency of the selected product does not match the provided currency.");
 
                     if (request.getLoan().getIsMoratoriumReq() && request.getLoan().getMoratoriumValue() <= 0)
-                        throw new BadRequestException("The moratorium value must be greater than 0.");
-
+                        loanModel.setMoratoriumValue(1);
+                    /*
                     if (!request.getLoan().getAcctNo().equalsIgnoreCase(request.getLoan().getRepaymentAcct()))
                         throw new BadRequestException("Customer account is different from the repayment account");
+
+                     */
 
                     loanModel.setRequestStatus(RequestStatusEnum.ACTIVE);
                     LoanModel res = null;
