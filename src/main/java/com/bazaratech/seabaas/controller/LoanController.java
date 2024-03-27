@@ -1,7 +1,6 @@
 package com.bazaratech.seabaas.controller;
 
 import com.bazaratech.seabaas.client.auth.AuthTokenValidatorService;
-import com.bazaratech.seabaas.dashboard.DashboardFilterService;
 import com.bazaratech.seabaas.dto.LoanDto;
 import com.bazaratech.seabaas.dto.request.LoanCheckerRequestDto;
 import com.bazaratech.seabaas.dto.request.PermissionDto;
@@ -46,7 +45,6 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseBody;
 import org.springframework.web.bind.annotation.RestController;
-
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -133,12 +131,12 @@ public class LoanController {
             @ApiResponse(responseCode = "500", content = { @Content(schema = @Schema()) }) })
     @PostMapping(value = "/confirm-approval/{loanId}", produces = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<ResponseBodyWrapperDto<LoanResponseBodyDto>> confirmApproval(@PathVariable UUID loanId,
-                                                                                       @RequestHeader(value = "accessToken") String token,
+                                                                                       @RequestHeader(value = "accessToken") String accessToken,
                                                                                        @RequestBody LoanCheckerRequestDto request){
-        if (authTokenValidatorService.isTokenInvalid(token)){
+        if (authTokenValidatorService.isTokenInvalid(accessToken)){
             throw new UnAuthorizedAccess(INVALID_OR_EXPIRED_TOKEN);
         }
-        return ResponseEntity.ok(loanService.approveLoan(loanId,request, httpServletRequest));
+        return ResponseEntity.ok(loanService.approveLoan(loanId,request, httpServletRequest, accessToken));
     }
 
     @Operation(summary = "Request for loan approval")
@@ -345,7 +343,7 @@ public class LoanController {
             throw new UnAuthorizedAccess(INVALID_OR_EXPIRED_TOKEN);
         }
 
-        Map<String, Object> response = new HashMap<String, Object>();
+        Map<String, Object> response = new HashMap<>();
         response.put("statusCode", "0");
         response.put("statusDesc", "Success");
         response.put("data", loanRepaymentScheduleService.generateLoanRepaymentSchedule(loanId, populateUserDetails(userId,username,loanId), httpServletRequest));
@@ -377,7 +375,7 @@ public class LoanController {
         } else {
             pageable = Pageable.ofSize(size).withPage(page);
         }
-        Map<String, Object> response = new HashMap<String, Object>();
+        Map<String, Object> response = new HashMap<>();
         response.put("statusCode", "0");
         response.put("statusDesc", "Success");
         response.put("data", loanService.filterByLoanStatus(loanStatus, pageable, populateUserDetails(userId,username, null), httpServletRequest));

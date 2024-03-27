@@ -1,5 +1,6 @@
 package com.bazaratech.seabaas.client.product;
 
+import com.bazaratech.seabaas.configs.FeignClientConfig;
 import com.bazaratech.seabaas.dto.ProductResponseDto;
 import org.springframework.cloud.openfeign.FeignClient;
 import org.springframework.http.MediaType;
