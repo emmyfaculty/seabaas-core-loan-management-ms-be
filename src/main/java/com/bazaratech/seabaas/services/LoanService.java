@@ -430,6 +430,7 @@ public class LoanService {
         draftLoan.setLastModifiedById(request.getPermission().getUser().getId());
         draftLoan.setRequestStatus(RequestStatusEnum.ACTIVE);
         draftLoan.setLoanDraft(true);
+        draftLoan.setLoanRequest(true);
 
         LoanResponseBodyDto loanResponse = new LoanResponseBodyDto();
         try {
@@ -446,6 +447,8 @@ public class LoanService {
         }catch (Exception e){
             throw new InternalErrorException("Oops! Something went wrong. Contact system administrator.");
         }
+
+
         return new ResponseBodyWrapperDto<>(createResponseStatusDto(),loanResponse);
     }
 
