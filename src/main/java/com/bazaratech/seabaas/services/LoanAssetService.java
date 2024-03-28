@@ -56,7 +56,7 @@ public class LoanAssetService {
         }
 
         LoanAssetModel loanAssetModel = loanAssetRepository.save(modelMapper.map(assets, LoanAssetModel.class));
-        recordSystemsAuditEvent(request, "saveLoanAssets",loanId, LoanActivityState.PENDING, httpServletRequest);
+        recordSystemsAuditEvent(request, "saveLoanAssets",loanId, LoanActivityState.IN_REVIEW, httpServletRequest);
         return new ResponseBodyWrapperDto<>(createResponseStatus(),convertModelToDto(loanAssetModel));
     }
 
@@ -65,7 +65,7 @@ public class LoanAssetService {
             List<LoanAssetDto> loanAssetDto = loanAssetRepository.findByLoanId(loanId)
                     .stream()
                     .map(model -> {
-                        recordSystemsAuditEvent(request, "getAllLoanAssets", model.getLoanId(), LoanActivityState.PENDING, httpServletRequest);
+                        recordSystemsAuditEvent(request, "getAllLoanAssets", model.getLoanId(), LoanActivityState.IN_REVIEW, httpServletRequest);
                         return convertModelToDto(model);
                     })
                     .toList();

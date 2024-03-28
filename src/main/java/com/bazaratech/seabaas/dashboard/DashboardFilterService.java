@@ -2,14 +2,14 @@ package com.bazaratech.seabaas.dashboard;
 
 import com.bazaratech.seabaas.dto.LoanDto;
 import com.bazaratech.seabaas.dto.request.RequestBodyWrapperDto;
-import com.bazaratech.seabaas.dto.request.UserDto;
 import com.bazaratech.seabaas.dto.response.LoanResponseBodyDto;
 import com.bazaratech.seabaas.dto.response.ResponseBodyWrapperDto;
 import com.bazaratech.seabaas.dto.response.ResponseStatusDto;
 import com.bazaratech.seabaas.enums.ApprovalByEnum;
 import com.bazaratech.seabaas.enums.InitiatedByEnum;
 import com.bazaratech.seabaas.enums.LoanActivityState;
-import com.bazaratech.seabaas.enums.LoanFilterStatus;
+import com.bazaratech.seabaas.enums.LoanFilterRecordStatus;
+import com.bazaratech.seabaas.enums.LoanFilterRequestStatus;
 import com.bazaratech.seabaas.enums.RequestStatusEnum;
 import com.bazaratech.seabaas.exceptions.BadRequestException;
 import com.bazaratech.seabaas.exceptions.NotFoundException;
@@ -19,7 +19,6 @@ import com.bazaratech.seabaas.model.SystemEventsAuditModel;
 import com.bazaratech.seabaas.repository.LoanActivityRepository;
 import com.bazaratech.seabaas.repository.LoanRepository;
 import com.bazaratech.seabaas.services.SystemEventsAuditService;
-import com.bazaratech.seabaas.util.LoanSpecifications;
 import com.bazaratech.seabaas.util.ModelMapperUtil;
 import com.google.gson.Gson;
 import jakarta.servlet.http.HttpServletRequest;
@@ -67,6 +66,7 @@ public class DashboardFilterService {
         }
         return new Timestamp(parsedDate.getTime());
     }
+
     public ResponseBodyWrapperDto<Page<LoanResponseBodyDto>> getAllLoansByLastUpdatedOn(String startDate, String endDate, Pageable pageable, RequestBodyWrapperDto request, HttpServletRequest httpServletRequest) {
         Timestamp fromDate = convertStringToTimestamp(startDate);
         Timestamp toDate = convertStringToTimestamp(endDate);
@@ -167,11 +167,11 @@ public class DashboardFilterService {
 
     //FILTERING LOAN RECORDS
     public ResponseBodyWrapperDto<Page<LoanResponseBodyDto>> getAllLoansRecordsWithFilters(UUID userId, RequestBodyWrapperDto request, String username,
-                                                                                    LoanFilterStatus loanStatus, String branch,
-                                                                                    ApprovalByEnum sentTo, InitiatedByEnum initiatedBy,
-                                                                                    Pageable pageable, HttpServletRequest httpServletRequest) {
+                                                                                           LoanFilterRecordStatus loanStatus, String branch,
+                                                                                           ApprovalByEnum sentTo, InitiatedByEnum initiatedBy,
+                                                                                           Pageable pageable, HttpServletRequest httpServletRequest) {
 
-        LoanActivityState applicationStage = getLoanState().getOrDefault(loanStatus, null);
+        LoanActivityState applicationStage = getLoanRecordStatus().getOrDefault(loanStatus, null);
         // Apply filters based on the provided parameters
         Page<LoanModel> loansPage = applyRecordFilters(userId, username, applicationStage, branch, sentTo, initiatedBy, pageable);
 
@@ -194,113 +194,90 @@ public class DashboardFilterService {
     }
 
     private Page<LoanModel> applyRecordFilters(UUID userId, String username, LoanActivityState loanStatus,
-                                         String branch, ApprovalByEnum sentTo, InitiatedByEnum initiatedBy,
-                                         Pageable pageable) {
-        // Implement filtering logic based on the provided parameters
+                                               String branch, ApprovalByEnum sentTo, InitiatedByEnum initiatedBy,
+                                               Pageable pageable) {
+
         Specification<LoanModel> spec = Specification.where(null);
-        //INITIATED
+
+        // Apply filtering logic based on initiatedBy
         if (initiatedBy != null) {
-            if (initiatedBy.equals(InitiatedByEnum.ME)) {
-                spec = spec.and((root, query, criteriaBuilder) ->
-                        criteriaBuilder.equal(root.get("createdById"), userId)
-                ).and((root, query, criteriaBuilder) ->
-                        criteriaBuilder.equal(root.get("isLoanRecord"), true)
-                ).and((root, query, criteriaBuilder) ->
-                        criteriaBuilder.equal(root.get("requestStatus"), RequestStatusEnum.ACTIVE)
-                );
-                if (loanStatus != null) {
+            switch (initiatedBy) {
+                case ME:
                     spec = spec.and((root, query, criteriaBuilder) ->
-                            criteriaBuilder.equal(root.get("applicationStage"), loanStatus)
+                            criteriaBuilder.equal(root.get("createdById"), userId)
                     );
-                }
+                    break;
+                case MY_TEAM:
+                    if (branch != null) {
+                        spec = spec.and((root, query, criteriaBuilder) ->
+                                criteriaBuilder.equal(root.get("approverBranch"), branch)
+                        );
+                    }
+                    break;
+                case SYSTEM_WIDE:
+                    // No additional criteria for SYSTEM_WIDE
+                    break;
             }
-
-            if (initiatedBy.equals(InitiatedByEnum.MY_TEAM) && branch != null) {
-                spec = spec.and((root, query, criteriaBuilder) ->
-                        criteriaBuilder.equal(root.get("approverBranch"), branch)
-                ).and((root, query, criteriaBuilder) ->
-                        criteriaBuilder.equal(root.get("isLoanRecord"), true)
-                ).and((root, query, criteriaBuilder) ->
-                        criteriaBuilder.equal(root.get("requestStatus"), RequestStatusEnum.ACTIVE)
-                );
-                if (loanStatus != null) {
-                    spec = spec.and((root, query, criteriaBuilder) ->
-                            criteriaBuilder.equal(root.get("applicationStage"), loanStatus)
-                    );
-                }
-            }
-
-            if (initiatedBy.equals(InitiatedByEnum.SYSTEM_WIDE)) {
-                spec = spec.and((root, query, criteriaBuilder) ->
-                        criteriaBuilder.equal(root.get("isLoanRecord"), true)
-                ).and((root, query, criteriaBuilder) ->
-                        criteriaBuilder.equal(root.get("requestStatus"), RequestStatusEnum.ACTIVE)
-                );
-                if (loanStatus != null) {
-                    spec = spec.and((root, query, criteriaBuilder) ->
-                            criteriaBuilder.equal(root.get("applicationStage"), loanStatus)
-                    );
-                }
-            }
+            // Common criteria for all initiatedBy cases
+            spec = spec.and((root, query, criteriaBuilder) ->
+                    criteriaBuilder.equal(root.get("isLoanRecord"), true)
+            ).and((root, query, criteriaBuilder) ->
+                    criteriaBuilder.equal(root.get("requestStatus"), RequestStatusEnum.ACTIVE)
+            );
         }
 
-        //APPROVED BY
+        // Apply filtering logic based on sentTo
         if (sentTo != null) {
-            if (sentTo.equals(ApprovalByEnum.ME)) {
-                spec = spec.and((root, query, criteriaBuilder) ->
-                        criteriaBuilder.equal(root.get("approvedById"), userId)
-                ).and((root, query, criteriaBuilder) ->
-                        criteriaBuilder.equal(root.get("isLoanRecord"), true)
-                ).and((root, query, criteriaBuilder) ->
-                        criteriaBuilder.equal(root.get("requestStatus"), RequestStatusEnum.ACTIVE)
-                );
-                if (loanStatus != null) {
+            switch (sentTo) {
+                case ME:
                     spec = spec.and((root, query, criteriaBuilder) ->
-                            criteriaBuilder.equal(root.get("applicationStage"), loanStatus)
+                            criteriaBuilder.equal(root.get("approvedById"), userId)
                     );
-                }
+                    break;
+                case MY_TEAM:
+                    if (branch != null) {
+                        spec = spec.and((root, query, criteriaBuilder) ->
+                                criteriaBuilder.equal(root.get("approverBranch"), branch)
+                        );
+                    }
+                    break;
+                case SYSTEM_WIDE:
+                    // No additional criteria for SYSTEM_WIDE
+                    break;
             }
-
-            if (sentTo.equals(ApprovalByEnum.MY_TEAM) && branch != null) {
-                spec = spec.and((root, query, criteriaBuilder) ->
-                        criteriaBuilder.equal(root.get("approverBranch"), branch)
-                ).and((root, query, criteriaBuilder) ->
-                        criteriaBuilder.equal(root.get("isLoanRecord"), true)
-                ).and((root, query, criteriaBuilder) ->
-                        criteriaBuilder.equal(root.get("requestStatus"), RequestStatusEnum.ACTIVE)
-                );
-                if (loanStatus != null) {
-                    spec = spec.and((root, query, criteriaBuilder) ->
-                            criteriaBuilder.equal(root.get("applicationStage"), loanStatus)
-                    );
-                }
-            }
-
-            if (sentTo.equals(ApprovalByEnum.SYSTEM_WIDE)) {
-                spec = spec.and((root, query, criteriaBuilder) ->
-                        criteriaBuilder.equal(root.get("isLoanRecord"), true)
-                ).and((root, query, criteriaBuilder) ->
-                        criteriaBuilder.equal(root.get("requestStatus"), RequestStatusEnum.ACTIVE)
-                );
-                if (loanStatus != null) {
-                    spec = spec.and((root, query, criteriaBuilder) ->
-                            criteriaBuilder.equal(root.get("applicationStage"), loanStatus)
-                    );
-                }
-            }
+            // Common criteria for all sentTo cases
+            spec = spec.and((root, query, criteriaBuilder) ->
+                    criteriaBuilder.equal(root.get("isLoanRecord"), true)
+            ).and((root, query, criteriaBuilder) ->
+                    criteriaBuilder.equal(root.get("requestStatus"), RequestStatusEnum.ACTIVE)
+            );
         }
+
+        // Apply filtering logic based on loanStatus
+        if (loanStatus != null) {
+            spec = spec.and((root, query, criteriaBuilder) ->
+                    criteriaBuilder.equal(root.get("applicationStage"), loanStatus)
+            );
+        }
+
+        // Always filter for isLoanRecord = true
+        spec = spec.and((root, query, criteriaBuilder) ->
+                criteriaBuilder.equal(root.get("isLoanRecord"), true)
+        );
+
         return loanRepository.findAll(spec, pageable);
     }
 
 
 
+
     //FILTERING LOAN REQUESTS
     public ResponseBodyWrapperDto<Page<LoanResponseBodyDto>> getAllLoanRequestsWithFilters(UUID userId, RequestBodyWrapperDto request, String username,
-                                                                                           LoanFilterStatus loanStatus, String branch,
+                                                                                           LoanFilterRequestStatus loanStatus, String branch,
                                                                                            ApprovalByEnum sentTo, InitiatedByEnum initiatedBy,
                                                                                            Pageable pageable, HttpServletRequest httpServletRequest) {
 
-        LoanActivityState applicationStage = getLoanState().getOrDefault(loanStatus, null);
+        LoanActivityState applicationStage = getLoanRequestStatus().getOrDefault(loanStatus, null);
         // Apply filters based on the provided parameters
         Page<LoanModel> loansPage = applyFilters(userId, username, applicationStage, branch, sentTo, initiatedBy, pageable);
 
@@ -325,115 +302,91 @@ public class DashboardFilterService {
     private Page<LoanModel> applyFilters(UUID userId, String username, LoanActivityState loanStatus,
                                          String branch, ApprovalByEnum sentTo, InitiatedByEnum initiatedBy,
                                          Pageable pageable) {
-        // Implement filtering logic based on the provided parameters
         Specification<LoanModel> spec = Specification.where(null);
-        //INITIATED
+
+        // Apply filtering logic based on initiatedBy
         if (initiatedBy != null) {
-            if (initiatedBy.equals(InitiatedByEnum.ME)) {
-                spec = spec.and((root, query, criteriaBuilder) ->
-                        criteriaBuilder.equal(root.get("createdById"), userId)
-                ).and((root, query, criteriaBuilder) ->
-                        criteriaBuilder.equal(root.get("isLoanRequest"), true)
-                ).and((root, query, criteriaBuilder) ->
-                        criteriaBuilder.equal(root.get("requestStatus"), RequestStatusEnum.ACTIVE)
-                );
-                if (loanStatus != null) {
+            switch (initiatedBy) {
+                case ME:
                     spec = spec.and((root, query, criteriaBuilder) ->
-                            criteriaBuilder.equal(root.get("applicationStage"), loanStatus)
+                            criteriaBuilder.equal(root.get("createdById"), userId)
                     );
-                }
+                    break;
+                case MY_TEAM:
+                    if (branch != null) {
+                        spec = spec.and((root, query, criteriaBuilder) ->
+                                criteriaBuilder.equal(root.get("approverBranch"), branch)
+                        );
+                    }
+                    break;
+                case SYSTEM_WIDE:
+                    // No additional criteria for SYSTEM_WIDE
+                    break;
             }
-
-            if (initiatedBy.equals(InitiatedByEnum.MY_TEAM) && branch != null) {
-                spec = spec.and((root, query, criteriaBuilder) ->
-                        criteriaBuilder.equal(root.get("approverBranch"), branch)
-                ).and((root, query, criteriaBuilder) ->
-                        criteriaBuilder.equal(root.get("isLoanRequest"), true)
-                ).and((root, query, criteriaBuilder) ->
-                        criteriaBuilder.equal(root.get("requestStatus"), RequestStatusEnum.ACTIVE)
-                );
-                if (loanStatus != null) {
-                    spec = spec.and((root, query, criteriaBuilder) ->
-                            criteriaBuilder.equal(root.get("applicationStage"), loanStatus)
-                    );
-                }
-            }
-
-            if (initiatedBy.equals(InitiatedByEnum.SYSTEM_WIDE)) {
-                spec = spec.and((root, query, criteriaBuilder) ->
-                        criteriaBuilder.equal(root.get("isLoanRequest"), true)
-                ).and((root, query, criteriaBuilder) ->
-                        criteriaBuilder.equal(root.get("requestStatus"), RequestStatusEnum.ACTIVE)
-                );
-                if (loanStatus != null) {
-                    spec = spec.and((root, query, criteriaBuilder) ->
-                            criteriaBuilder.equal(root.get("applicationStage"), loanStatus)
-                    );
-                }
-            }
+            // Common criteria for all initiatedBy cases
+            spec = spec.and((root, query, criteriaBuilder) ->
+                    criteriaBuilder.equal(root.get("isLoanRequest"), true)
+            ).and((root, query, criteriaBuilder) ->
+                    criteriaBuilder.equal(root.get("requestStatus"), RequestStatusEnum.ACTIVE)
+            );
         }
 
-        //SENT TO
+        // Apply filtering logic based on sentTo
         if (sentTo != null) {
-            if (sentTo.equals(ApprovalByEnum.ME)) {
-                spec = spec.and((root, query, criteriaBuilder) ->
-                        criteriaBuilder.equal(root.get("approver"), userId)
-                ).and((root, query, criteriaBuilder) ->
-                        criteriaBuilder.equal(root.get("isLoanRequest"), true)
-                ).and((root, query, criteriaBuilder) ->
-                        criteriaBuilder.equal(root.get("requestStatus"), RequestStatusEnum.ACTIVE)
-                );
-                if (loanStatus != null) {
+            switch (sentTo) {
+                case ME:
                     spec = spec.and((root, query, criteriaBuilder) ->
-                            criteriaBuilder.equal(root.get("applicationStage"), loanStatus)
+                            criteriaBuilder.equal(root.get("approver"), userId)
                     );
-                }
+                    break;
+                case MY_TEAM:
+                    if (branch != null) {
+                        spec = spec.and((root, query, criteriaBuilder) ->
+                                criteriaBuilder.equal(root.get("approverBranch"), branch)
+                        );
+                    }
+                    break;
+                case SYSTEM_WIDE:
+                    // No additional criteria for SYSTEM_WIDE
+                    break;
             }
-
-            if (sentTo.equals(ApprovalByEnum.MY_TEAM) && branch != null) {
-                spec = spec.and((root, query, criteriaBuilder) ->
-                        criteriaBuilder.equal(root.get("approverBranch"), branch)
-                ).and((root, query, criteriaBuilder) ->
-                        criteriaBuilder.equal(root.get("isLoanRequest"), true)
-                ).and((root, query, criteriaBuilder) ->
-                        criteriaBuilder.equal(root.get("requestStatus"), RequestStatusEnum.ACTIVE)
-                );
-                if (loanStatus != null) {
-                    spec = spec.and((root, query, criteriaBuilder) ->
-                            criteriaBuilder.equal(root.get("applicationStage"), loanStatus)
-                    );
-                }
-            }
-
-            if (sentTo.equals(ApprovalByEnum.SYSTEM_WIDE)) {
-                spec = spec.and((root, query, criteriaBuilder) ->
-                        criteriaBuilder.equal(root.get("isLoanRequest"), true)
-                ).and((root, query, criteriaBuilder) ->
-                        criteriaBuilder.equal(root.get("requestStatus"), RequestStatusEnum.ACTIVE)
-                );
-                if (loanStatus != null) {
-                    spec = spec.and((root, query, criteriaBuilder) ->
-                            criteriaBuilder.equal(root.get("applicationStage"), loanStatus)
-                    );
-                }
-            }
+            // Common criteria for all sentTo cases
+            spec = spec.and((root, query, criteriaBuilder) ->
+                    criteriaBuilder.equal(root.get("isLoanRequest"), true)
+            ).and((root, query, criteriaBuilder) ->
+                    criteriaBuilder.equal(root.get("requestStatus"), RequestStatusEnum.ACTIVE)
+            );
         }
-        if (loanStatus != null){
+
+        // Apply filtering logic based on loanStatus
+        if (loanStatus != null) {
             spec = spec.and((root, query, criteriaBuilder) ->
                     criteriaBuilder.equal(root.get("applicationStage"), loanStatus)
             );
         }
+        spec = spec.and((root, query, criteriaBuilder) ->
+                        criteriaBuilder.equal(root.get("isLoanRequest"), true));
 
         return loanRepository.findAll(spec, pageable);
     }
 
-    public Map<LoanFilterStatus, LoanActivityState> getLoanState() {
-        Map<LoanFilterStatus, LoanActivityState> loanStageStatus = new HashMap<>();
-        loanStageStatus.put(LoanFilterStatus.DRAFT, LoanActivityState.DRAFT);
-        loanStageStatus.put(LoanFilterStatus.PENDING, LoanActivityState.PENDING);
-        loanStageStatus.put(LoanFilterStatus.REJECTED, LoanActivityState.REJECTED);
-        loanStageStatus.put(LoanFilterStatus.PERFORMING, LoanActivityState.PERFORMING);
-        loanStageStatus.put(LoanFilterStatus.NON_PERFORMING, LoanActivityState.NON_PERFORMING);
+
+    public Map<LoanFilterRequestStatus, LoanActivityState> getLoanRequestStatus() {
+        Map<LoanFilterRequestStatus, LoanActivityState> loanStageStatus = new HashMap<>();
+
+        loanStageStatus.put(LoanFilterRequestStatus.DRAFT, LoanActivityState.DRAFT);
+        loanStageStatus.put(LoanFilterRequestStatus.APPROVED, LoanActivityState.APPROVED);
+        loanStageStatus.put(LoanFilterRequestStatus.IN_ISSUE, LoanActivityState.IN_ISSUE);
+        loanStageStatus.put(LoanFilterRequestStatus.IN_REVIEW, LoanActivityState.IN_REVIEW);
+
+        return loanStageStatus;
+    }
+
+    public Map<LoanFilterRecordStatus, LoanActivityState> getLoanRecordStatus() {
+        Map<LoanFilterRecordStatus, LoanActivityState> loanStageStatus = new HashMap<>();
+        loanStageStatus.put(LoanFilterRecordStatus.CLOSED, LoanActivityState.CLOSED);
+        loanStageStatus.put(LoanFilterRecordStatus.PERFORMING, LoanActivityState.PERFORMING);
+        loanStageStatus.put(LoanFilterRecordStatus.NON_PERFORMING, LoanActivityState.NON_PERFORMING);
 
         return loanStageStatus;
     }
