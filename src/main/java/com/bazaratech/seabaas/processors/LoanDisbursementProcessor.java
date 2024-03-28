@@ -33,6 +33,14 @@ public class LoanDisbursementProcessor {
         this.customerJournalCreatorClient = customerJournalCreatorClient;
     }
 
+    /**
+     * Invokes /postJournal API provided by peerless team to disburse the loan into provided customer
+     * primary account number
+     * @param loan - the Loan Object
+     * @param accessToken - the approver's accessToken
+     * @param loanApprover - user dto object
+     * @return
+     */
     public boolean disburseLoanToCustomer(final LoanModel loan, final String accessToken,
                                           final UserDto loanApprover) {
 
@@ -76,6 +84,12 @@ public class LoanDisbursementProcessor {
         return true;
     }
 
+    /**
+     * creates journal request object required while posting the journal to /postJournal API
+     * @param loan - the Loan Object
+     * @param approverUsername - the loan approver's username
+     * @return
+     */
     public CustomerJournalDto createCustomerJournalDtoObject(final LoanModel loan, final String approverUsername) {
 
         CustomerJournalDto.CreditEntries creditEntries = CustomerJournalDto.CreditEntries.builder()
@@ -103,6 +117,14 @@ public class LoanDisbursementProcessor {
         return customerJournalDto;
     }
 
+    /**
+     * creates the Loan-Details-Model Object that's required in the invoking method
+     * for persisting into the database
+     * @param loan - the Loan Object
+     * @param loanApproverUsername - the Loan approver's username
+     * @param loanApproverId - the Loan approver's Id
+     * @return
+     */
     public DisburseLoanDetailsModel createDisburseLoanDetailsModelObject(final LoanModel loan, final String loanApproverUsername,
                                                                          final String loanApproverId) {
 
