@@ -8,6 +8,7 @@ import com.bazaratech.seabaas.enums.LoanRepaymentPattern;
 import com.bazaratech.seabaas.enums.LoanStatus;
 import com.bazaratech.seabaas.enums.LoanTenorPeriod;
 import com.bazaratech.seabaas.enums.MoratoriumDuration;
+import com.bazaratech.seabaas.enums.RepaymentAccountSourceEnum;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import lombok.Getter;
 import lombok.Setter;
@@ -52,7 +53,7 @@ public class LoanDraftDto {
     private Boolean isDisburseNotReq;
     private String notificationChannel;
     private String repaymentChannel;
-    private String repaymentSource;
+    private RepaymentAccountSourceEnum repaymentSource;
     private String repaymentAcct;
     private LoanStatus status;
     private String tenantId;

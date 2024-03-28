@@ -59,7 +59,7 @@ public class DashboardFilterController {
             @ApiResponse(responseCode = "401",description = "Unauthorized", content = { @Content(schema = @Schema()) })
     })
     @GetMapping(value = "/requests", produces = MediaType.APPLICATION_JSON_VALUE)
-    public ResponseEntity<ResponseBodyWrapperDto<Page<LoanResponseBodyDto>>> getAllLoanRequests(
+    public ResponseEntity<ResponseBodyWrapperDto<Page<LoanResponseBodyDto>>> loanRequestFilters(
             @RequestParam(name = "page", defaultValue = "0") int page,
             @RequestParam(name = "size", defaultValue = "50") int size,
             @RequestHeader(value = "accessToken") String token,
@@ -81,47 +81,11 @@ public class DashboardFilterController {
         } else {
             pageable = Pageable.ofSize(size).withPage(page);
         }
-        Map<LoanFilterStatus, LoanActivityState> loanStageStatus = getLoanState();
+        return ResponseEntity.ok(dashboardFilterService.getAllLoanRequestsWithFilters(
+                userId, populateUserDetails(userId,username),username, loanStatus, branch, sentTo, initiatedBy, pageable, httpServletRequest));
 
-        if (initiatedBy != null && initiatedBy.equals(InitiatedByEnum.ME)){
-            if (loanStageStatus.getOrDefault(loanStatus,null) != null){
-                return ResponseEntity.ok(dashboardFilterService.getAllLoansInitiatedByUserWithApplicationStage(pageable,populateUserDetails(userId,username), loanStageStatus.getOrDefault(loanStatus,null), httpServletRequest));
-            }
-            return ResponseEntity.ok(dashboardFilterService.getAllLoansInitiatedByUserAndStage(pageable,populateUserDetails(userId,username), loanStageStatus.getOrDefault(loanStatus,null), httpServletRequest));
-
-        }
-        else if (initiatedBy != null && initiatedBy.equals(InitiatedByEnum.MY_TEAM)){
-            if (loanStageStatus.getOrDefault(loanStatus,null) != null){
-                return ResponseEntity.ok(dashboardFilterService.getAllLoansInitiatedByUserWithApplicationStage(pageable,populateUserDetails(userId,username), loanStageStatus.getOrDefault(loanStatus,null), httpServletRequest));
-            }
-        }
-        else if (initiatedBy != null && initiatedBy.equals(InitiatedByEnum.SYSTEM_WIDE)){
-            if (loanStageStatus.getOrDefault(loanStatus,null) != null){
-                return ResponseEntity.ok(dashboardFilterService.getAllLoansInitiatedSystemWideWithApplicationStage(pageable,populateUserDetails(userId,username), loanStageStatus.getOrDefault(loanStatus,null), httpServletRequest));
-            }
-            return ResponseEntity.ok(dashboardFilterService.getAllLoansInitiatedSystemWide(pageable,populateUserDetails(userId,username),httpServletRequest));
-
-        }
-        else if (sentTo != null && sentTo.equals(ApprovalByEnum.ME)){
-            if (loanStageStatus.getOrDefault(loanStatus,null) != null) {
-                return ResponseEntity.ok(dashboardFilterService.getAllLoansSentToMeWithApplicationStage(pageable, populateUserDetails(userId, username), loanStageStatus.getOrDefault(loanStatus,null), httpServletRequest));
-            }
-            return ResponseEntity.ok(dashboardFilterService.getAllLoansSentToMe(pageable, populateUserDetails(userId, username), httpServletRequest));
-
-        }else if (sentTo != null && sentTo.equals(ApprovalByEnum.MY_TEAM)){
-
-        }else if (sentTo != null && sentTo.equals(ApprovalByEnum.SYSTEM_WIDE)) {
-            if (loanStageStatus.getOrDefault(loanStatus, null) != null) {
-                return ResponseEntity.ok(dashboardFilterService.getAllLoansSentSystemWideWithApplicationStage(pageable, populateUserDetails(userId, username),loanStageStatus.getOrDefault(loanStatus, null), httpServletRequest));
-            }
-            return ResponseEntity.ok(dashboardFilterService.getAllLoansSentSystemWide(pageable, populateUserDetails(userId, username), httpServletRequest));
-        }
-        return ResponseEntity.ok(dashboardFilterService.getAllLoansInitiatedSystemWide(pageable,populateUserDetails(userId,username), httpServletRequest));
-        //return ResponseEntity.ok(loanService.fetchAllLoansWithFilters(initiator,approver,branch,loanStatus,pageable,populateUserDetails(userId,username, null),httpServletRequest));
     }
 
-
-//Records
     @Operation(summary = "Get all loan records", description = "Retrieve a paginated list of all loan records")
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "Successful operation", content = {
@@ -129,7 +93,7 @@ public class DashboardFilterController {
             @ApiResponse(responseCode = "401",description = "Unauthorized", content = { @Content(schema = @Schema()) })
     })
     @GetMapping(value = "/records", produces = MediaType.APPLICATION_JSON_VALUE)
-    public ResponseEntity<ResponseBodyWrapperDto<Page<LoanResponseBodyDto>>> getAllLoanRecords(
+    public ResponseEntity<ResponseBodyWrapperDto<Page<LoanResponseBodyDto>>> loanRecordFilters(
             @RequestParam(name = "page", defaultValue = "0") int page,
             @RequestParam(name = "size", defaultValue = "50") int size,
             @RequestHeader(value = "accessToken") String token,
@@ -137,8 +101,8 @@ public class DashboardFilterController {
             @RequestParam("username") String username,
             @RequestParam(name = "loanStatus", required = false) LoanFilterStatus loanStatus,
             @RequestParam(name = "branch", required = false) String branch,
-            @RequestParam(name = "approvedBy", required = false) ApprovalByEnum approvalBy,
-            @RequestParam(name = "createdBy", required = false) InitiatedByEnum createdBy
+            @RequestParam(name = "sentTo", required = false) ApprovalByEnum sentTo,
+            @RequestParam(name = "initiatedBy", required = false) InitiatedByEnum initiatedBy
     ) {
 
         if (authTokenValidatorService.isTokenInvalid(token)){
@@ -151,270 +115,10 @@ public class DashboardFilterController {
         } else {
             pageable = Pageable.ofSize(size).withPage(page);
         }
-        Map<LoanFilterStatus, LoanActivityState> loanStageStatus = getLoanState();
+        return ResponseEntity.ok(dashboardFilterService.getAllLoansRecordsWithFilters(
+                userId, populateUserDetails(userId,username),username, loanStatus, branch, sentTo, initiatedBy, pageable, httpServletRequest));
 
-        if (createdBy != null && createdBy.equals(InitiatedByEnum.ME)){
-            if (loanStageStatus.getOrDefault(loanStatus, null) != null) {
-                return ResponseEntity.ok(dashboardFilterService.getAllLoansCreatedByUserAndApplicationStage(pageable,populateUserDetails(userId,username), loanStageStatus.getOrDefault(loanStatus,null), httpServletRequest));
-            }
-            return ResponseEntity.ok(dashboardFilterService.getAllLoanRecordsCreatedByUser(pageable,populateUserDetails(userId,username), httpServletRequest));
-
-        }
-        else if (createdBy != null && createdBy.equals(InitiatedByEnum.MY_TEAM)){
-
-        }
-        else if (createdBy != null && createdBy.equals(InitiatedByEnum.SYSTEM_WIDE)){
-            if (loanStageStatus.getOrDefault(loanStatus, null) != null) {
-                return ResponseEntity.ok(dashboardFilterService.getAllLoansCreatedSystemWideWithApplicationStage(pageable, populateUserDetails(userId, username), loanStageStatus.getOrDefault(loanStatus, null), httpServletRequest));
-            }
-            return ResponseEntity.ok(dashboardFilterService.getAllLoansCreatedSystemWide(pageable, populateUserDetails(userId, username), httpServletRequest));
-
-        }
-        else if (approvalBy != null && approvalBy.equals(ApprovalByEnum.ME)){
-            if (loanStageStatus.getOrDefault(loanStatus, null) != null) {
-                return ResponseEntity.ok(dashboardFilterService.getAllLoansApprovedByMeWithApplicationStage(userId, populateUserDetails(userId, username), loanStageStatus.getOrDefault(loanStatus, null), httpServletRequest, pageable));
-            }
-            return ResponseEntity.ok(dashboardFilterService.getAllLoansApprovedByMe(userId, populateUserDetails(userId, username), httpServletRequest, pageable));
-        }else if (approvalBy != null && approvalBy.equals(ApprovalByEnum.MY_TEAM)){
-
-        }else if (approvalBy != null && approvalBy.equals(ApprovalByEnum.SYSTEM_WIDE)) {
-            if (loanStageStatus.getOrDefault(loanStatus, null) != null) {
-                return ResponseEntity.ok(dashboardFilterService.getAllApprovedLoansSystemWideWithApplicationStage(pageable, populateUserDetails(userId, username),loanStageStatus.getOrDefault(loanStatus, null),httpServletRequest));
-            }
-            return ResponseEntity.ok(dashboardFilterService.getAllApprovedLoansSystemWide(pageable, populateUserDetails(userId, username), httpServletRequest));
-        }
-
-        return ResponseEntity.ok(dashboardFilterService.getAllLoansCreatedSystemWide(pageable,populateUserDetails(userId,username), httpServletRequest));
     }
-
-
-
-
-    @Deprecated
-    @Operation(summary = "Get all loans approved by me")
-    @ApiResponses({
-            @ApiResponse(responseCode = "200", description = "Successful operation", content = {
-                    @Content(mediaType = "application/json", schema = @Schema(implementation = ResponseBodyWrapperDto.class)) }),
-            @ApiResponse(responseCode = "401", description = "Unauthorized", content = { @Content(schema = @Schema()) })
-    })
-    @GetMapping(value = "/records/approved-by-me/{initiatorId}",produces = MediaType.APPLICATION_JSON_VALUE)
-    public ResponseEntity<ResponseBodyWrapperDto<Page<LoanResponseBodyDto>>> getAllLoansApprovedByMe(
-            @RequestParam(name = "page", defaultValue = "0") int page,
-            @RequestParam(name = "size", defaultValue = "50") int size,
-            @RequestParam("userId") UUID userId,
-                                                                                                     @RequestHeader(value = "accessToken") String token,
-                                                                                                     @RequestParam("username") String username){
-
-        if (authTokenValidatorService.isTokenInvalid(token)){
-            throw new UnAuthorizedAccess("Invalid or expired token");
-        }
-        Pageable pageable;
-        if (page == 0 && size == 0) {
-            pageable = Pageable.unpaged();
-        } else {
-            pageable = Pageable.ofSize(size).withPage(page);
-        }
-        return ResponseEntity.ok(dashboardFilterService.getAllLoansApprovedByMe(userId, populateUserDetails(userId, username),httpServletRequest, pageable));
-    }
-    @Deprecated
-    @Operation(summary = "Get all loans approved system-wide")
-    @ApiResponses({
-            @ApiResponse(responseCode = "200", description = "Successful operation", content = {
-                    @Content(mediaType = "application/json", schema = @Schema(implementation = ResponseBodyWrapperDto.class)) }),
-            @ApiResponse(responseCode = "401", description = "Unauthorized", content = { @Content(schema = @Schema()) })
-    })
-    @GetMapping(value = "/records/approved-system-wide",produces = MediaType.APPLICATION_JSON_VALUE)
-    public ResponseEntity<ResponseBodyWrapperDto<Page<LoanResponseBodyDto>>> getAllLoansApprovedSystemWide(
-            @RequestParam(name = "page", defaultValue = "0") int page,
-            @RequestParam(name = "size", defaultValue = "50") int size,
-            @RequestParam("userId") UUID userId,
-            @RequestHeader(value = "accessToken") String token,
-            @RequestParam("username") String username) {
-
-        if (authTokenValidatorService.isTokenInvalid(token)){
-            throw new UnAuthorizedAccess("Invalid or expired token");
-        }
-        Pageable pageable;
-        if (page == 0 && size == 0) {
-            pageable = Pageable.unpaged();
-        } else {
-            pageable = Pageable.ofSize(size).withPage(page);
-        }
-        Map<LoanFilterStatus, LoanActivityState> loanStageStatus = getLoanState();
-
-        return ResponseEntity.ok(dashboardFilterService.getAllApprovedLoansSystemWide(pageable, populateUserDetails(userId, username),httpServletRequest));
-    }
-    @Deprecated
-    @Operation(summary = "Get all loans created by a specific user")
-    @ApiResponses({
-            @ApiResponse(responseCode = "200", description = "Successful operation", content = {
-                    @Content(mediaType = "application/json", schema = @Schema(implementation = ResponseBodyWrapperDto.class)) }),
-            @ApiResponse(responseCode = "401", description = "Unauthorized", content = { @Content(schema = @Schema()) })
-    })
-    @GetMapping(value = "/records/created-by-me/{initiatorId}", produces = MediaType.APPLICATION_JSON_VALUE)
-    public ResponseBodyWrapperDto<Page<LoanResponseBodyDto>> getAllCreatedByUser(@RequestHeader(value = "accessToken") String token,
-                                                                                      @PathVariable("initiatorId") UUID initiatorId,
-                                                                                      @RequestParam("userId") UUID userId,
-                                                                                      @RequestParam("loanStatus") LoanFilterStatus loanStatus,
-                                                                                      @RequestParam("username") String username,
-                                                                                      @RequestParam(name = "page", defaultValue = "0") int page,
-                                                                                      @RequestParam(name = "size", defaultValue = "50") int size) {
-
-        if (authTokenValidatorService.isTokenInvalid(token)){
-            throw new UnAuthorizedAccess("Invalid or expired token");
-        }
-        Pageable pageable;
-        if (page == 0 && size == 0) {
-            pageable = Pageable.unpaged();
-        } else {
-            pageable = Pageable.ofSize(size).withPage(page);
-        }
-
-        Map<LoanFilterStatus, LoanActivityState> loanStageStatus = getLoanState();
-
-        return ResponseEntity.ok(dashboardFilterService.getAllLoansInitiatedByUserAndStage(pageable,populateUserDetails(userId,username), loanStageStatus.getOrDefault(loanStatus,null), httpServletRequest)).getBody();
-    }
-    @Deprecated
-    @Operation(summary = "Get all loans created system-wide")
-    @ApiResponses({
-            @ApiResponse(responseCode = "200", description = "Successful operation", content = {
-                    @Content(mediaType = "application/json", schema = @Schema(implementation = ResponseBodyWrapperDto.class)) }),
-            @ApiResponse(responseCode = "401", description = "Unauthorized", content = { @Content(schema = @Schema()) })
-    })
-    @GetMapping(value = "/records/created-system-wide", produces = MediaType.APPLICATION_JSON_VALUE)
-    public ResponseBodyWrapperDto<Page<LoanResponseBodyDto>> getAllCreatedSystemWide(@RequestHeader(value = "accessToken") String token,
-                                                                                      @RequestParam("userId") UUID userId,
-                                                                                      @RequestParam("username") String username,
-                                                                                      @RequestParam("loanStatus") LoanFilterStatus loanStatus,
-                                                                                      @RequestParam(name = "page", defaultValue = "0") int page,
-                                                                                      @RequestParam(name = "size", defaultValue = "50") int size) {
-
-        if (authTokenValidatorService.isTokenInvalid(token)){
-            throw new UnAuthorizedAccess("Invalid or expired token");
-        }
-        Pageable pageable;
-        if (page == 0 && size == 0) {
-            pageable = Pageable.unpaged();
-        } else {
-            pageable = Pageable.ofSize(size).withPage(page);
-        }
-        Map<LoanFilterStatus, LoanActivityState> loanStageStatus = getLoanState();
-        return ResponseEntity.ok(dashboardFilterService.getAllLoansInitiatedSystemWide(pageable,populateUserDetails(userId,username), httpServletRequest)).getBody();
-    }
-
-    @Deprecated
-    @Operation(summary = "Get all loans initiated by a user")
-    @ApiResponses({
-            @ApiResponse(responseCode = "200", description = "Successful operation", content = {
-                    @Content(mediaType = "application/json", schema = @Schema(implementation = ResponseBodyWrapperDto.class)) }),
-            @ApiResponse(responseCode = "401", description = "Unauthorized", content = { @Content(schema = @Schema()) })
-    })
-    @GetMapping(value = "/requests/initiated-by-user{initiatorId}", produces = MediaType.APPLICATION_JSON_VALUE)
-    public ResponseBodyWrapperDto<Page<LoanResponseBodyDto>> getAllInitiatedByUser(@RequestHeader(value = "accessToken") String token,
-                                                                                     @PathVariable("initiatorId") UUID initiatorId,
-                                                                                     @RequestParam("userId") UUID userId,
-                                                                                   @RequestParam("loanStatus") LoanFilterStatus loanStatus,
-                                                                                     @RequestParam("username") String username,
-                                                                                     @RequestParam(name = "page", defaultValue = "0") int page,
-                                                                                     @RequestParam(name = "size", defaultValue = "50") int size) {
-
-        if (authTokenValidatorService.isTokenInvalid(token)){
-            throw new UnAuthorizedAccess("Invalid or expired token");
-        }
-        Pageable pageable;
-        if (page == 0 && size == 0) {
-            pageable = Pageable.unpaged();
-        } else {
-            pageable = Pageable.ofSize(size).withPage(page);
-        }
-        Map<LoanFilterStatus, LoanActivityState> loanStageStatus = getLoanState();
-
-        return ResponseEntity.ok(dashboardFilterService.getAllLoansInitiatedByUserAndStage(pageable,populateUserDetails(userId,username), loanStageStatus.getOrDefault(loanStatus,null), httpServletRequest)).getBody();
-    }
-
-    @Deprecated
-    @Operation(summary = "Get all loans initiated system-wide")
-    @ApiResponses({
-            @ApiResponse(responseCode = "200", description = "Successful operation", content = {
-                    @Content(mediaType = "application/json", schema = @Schema(implementation = ResponseBodyWrapperDto.class)) }),
-            @ApiResponse(responseCode = "401", description = "Unauthorized", content = { @Content(schema = @Schema()) })
-    })
-    @GetMapping(value = "/requests/initiated-system-wide", produces = MediaType.APPLICATION_JSON_VALUE)
-    public ResponseBodyWrapperDto<Page<LoanResponseBodyDto>> getAllInitiatedSystemWide(@RequestHeader(value = "accessToken") String token,
-                                                                                   @RequestParam("userId") UUID userId,
-                                                                                   @RequestParam("username") String username,
-                                                                                   @RequestParam("loanStatus") LoanFilterStatus loanStatus,
-                                                                                   @RequestParam(name = "page", defaultValue = "0") int page,
-                                                                                   @RequestParam(name = "size", defaultValue = "50") int size) {
-
-        if (authTokenValidatorService.isTokenInvalid(token)){
-            throw new UnAuthorizedAccess("Invalid or expired token");
-        }
-        Pageable pageable;
-        if (page == 0 && size == 0) {
-            pageable = Pageable.unpaged();
-        } else {
-            pageable = Pageable.ofSize(size).withPage(page);
-        }
-        Map<LoanFilterStatus, LoanActivityState> loanStageStatus = getLoanState();
-        return ResponseEntity.ok(dashboardFilterService.getAllLoansInitiatedSystemWide(pageable,populateUserDetails(userId,username),  httpServletRequest)).getBody();
-    }
-
-    @Deprecated
-    @Operation(summary = "Get all loans sent to the user")
-    @ApiResponses({
-            @ApiResponse(responseCode = "200", description = "Successful operation", content = {
-                    @Content(mediaType = "application/json", schema = @Schema(implementation = ResponseBodyWrapperDto.class)) }),
-            @ApiResponse(responseCode = "401", description = "Unauthorized", content = { @Content(schema = @Schema()) })
-    })
-    @GetMapping(value = "/requests/sent-to-me{approverId}", produces = MediaType.APPLICATION_JSON_VALUE)
-    public ResponseBodyWrapperDto<Page<LoanResponseBodyDto>> getAllSentToMe(@RequestHeader(value = "accessToken") String token,
-                                                                                       @PathVariable("approverId") UUID approverId,
-                                                                                       @RequestParam("userId") UUID userId,
-                                                                                       @RequestParam("username") String username,
-                                                                                       @RequestParam(name = "page", defaultValue = "0") int page,
-                                                                                       @RequestParam(name = "size", defaultValue = "50") int size) {
-
-        if (authTokenValidatorService.isTokenInvalid(token)){
-            throw new UnAuthorizedAccess("Invalid or expired token");
-        }
-        Pageable pageable;
-        if (page == 0 && size == 0) {
-            pageable = Pageable.unpaged();
-        } else {
-            pageable = Pageable.ofSize(size).withPage(page);
-        }
-
-        return ResponseEntity.ok(dashboardFilterService.getAllLoansSentToMe(pageable,populateUserDetails(userId,username),httpServletRequest)).getBody();
-    }
-
-    @Deprecated
-    @Operation(summary = "Get all loans sent system-wide")
-    @ApiResponses({
-            @ApiResponse(responseCode = "200", description = "Successful operation", content = {
-                    @Content(mediaType = "application/json", schema = @Schema(implementation = ResponseBodyWrapperDto.class)) }),
-            @ApiResponse(responseCode = "401", description = "Unauthorized", content = { @Content(schema = @Schema()) })
-    })
-    @GetMapping(value = "/requests/sent-system-wide", produces = MediaType.APPLICATION_JSON_VALUE)
-    public ResponseBodyWrapperDto<Page<LoanResponseBodyDto>> getAllSentSystemWide(@RequestHeader(value = "accessToken") String token,
-                                                                            @RequestParam("userId") UUID userId,
-                                                                            @RequestParam("username") String username,
-                                                                            @RequestParam(name = "page", defaultValue = "0") int page,
-                                                                            @RequestParam(name = "size", defaultValue = "50") int size) {
-
-        if (authTokenValidatorService.isTokenInvalid(token)){
-            throw new UnAuthorizedAccess("Invalid or expired token");
-        }
-        Pageable pageable;
-        if (page == 0 && size == 0) {
-            pageable = Pageable.unpaged();
-        } else {
-            pageable = Pageable.ofSize(size).withPage(page);
-        }
-
-        return ResponseEntity.ok(dashboardFilterService.getAllLoansSentSystemWide(pageable,populateUserDetails(userId,username), httpServletRequest)).getBody();
-    }
-
     @Operation(summary = "Get all loans updated within a specified date range")
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "Successful operation", content = {

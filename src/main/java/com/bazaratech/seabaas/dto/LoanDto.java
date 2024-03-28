@@ -8,6 +8,7 @@ import com.bazaratech.seabaas.enums.LoanRepaymentPattern;
 import com.bazaratech.seabaas.enums.LoanStatus;
 import com.bazaratech.seabaas.enums.LoanTenorPeriod;
 import com.bazaratech.seabaas.enums.MoratoriumDuration;
+import com.bazaratech.seabaas.enums.RepaymentAccountSourceEnum;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
@@ -66,7 +67,7 @@ public class LoanDto{
     private String notificationChannel;
     @NotBlank(message = "Repayment channel cannot be empty")
     private String repaymentChannel;
-    private String repaymentSource;
+    private RepaymentAccountSourceEnum repaymentSource;
     private String repaymentAcct;
     private LoanStatus status;
     private String tenantId;
