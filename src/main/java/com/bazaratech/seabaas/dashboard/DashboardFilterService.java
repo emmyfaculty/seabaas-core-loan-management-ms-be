@@ -418,6 +418,11 @@ public class DashboardFilterService {
                 }
             }
         }
+        if (loanStatus != null){
+            spec = spec.and((root, query, criteriaBuilder) ->
+                    criteriaBuilder.equal(root.get("applicationStage"), loanStatus)
+            );
+        }
 
         return loanRepository.findAll(spec, pageable);
     }
