@@ -13,7 +13,7 @@ import com.bazaratech.seabaas.dto.response.ResponseBodyWrapperDto;
 import com.bazaratech.seabaas.dto.response.ResponseStatusDto;
 import com.bazaratech.seabaas.enums.InterestAccrualOptionEnum;
 import com.bazaratech.seabaas.enums.LoanActivityState;
-import com.bazaratech.seabaas.enums.LoanFilterStatus;
+import com.bazaratech.seabaas.enums.LoanFilterRecordStatus;
 import com.bazaratech.seabaas.enums.LoanStatus;
 import com.bazaratech.seabaas.enums.LoanTenorPeriod;
 import com.bazaratech.seabaas.enums.RequestStatusEnum;
@@ -103,6 +103,8 @@ public class LoanService {
                     loanModel.setLoanAccount(null);
                     loanModel.setLoanDraft(false);
                     loanModel.setStatus(LoanStatus.PENDING_APPROVAL);
+                    loanModel.setLoanRequest(false);
+                    loanModel.setLoanRecord(false);
                     loanModel.setProductName(product.getResponseData().getName());
                     loanModel.setApplicationStage(LoanActivityState.INITIATED);
                     loanModel.setDisbursementAccountSource(request.getLoan().getDisbursementAccountSource());
@@ -160,10 +162,11 @@ public class LoanService {
                     .orElseThrow(() -> new NotFoundException("No loan with loan id: " + loanId + " found"));
 
             if (loanModel.getApplicationStage().equals(LoanActivityState.INITIATED)) {
-                loanModel.setApplicationStage(LoanActivityState.PENDING);
+                loanModel.setApplicationStage(LoanActivityState.IN_REVIEW);
                 loanModel.setLastModifiedBy(request.getPermission().getUser().getUsername());
                 loanModel.setLastModifiedById(request.getPermission().getUser().getId());
                 loanModel.setLastModifiedDate(getCurrentTimestamp());
+                loanModel.setLoanRequest(true);
 
                 LoanModel result = loanRepository.save(loanModel);
                 LoanResponseBodyDto loanResponse = new LoanResponseBodyDto();
@@ -174,8 +177,8 @@ public class LoanService {
                 loanResponse.setProductName(result.getProductName());
                 loanResponse.setUpdatedOn(result.getLastModifiedDate());
 
-                logLoanActivities(result, LoanActivityState.PENDING,"requestLoanApproval");
-                recordSystemsAuditEvent(request, "requestLoanApproval", loanId,LoanActivityState.PENDING, httpServletRequest);
+                logLoanActivities(result, LoanActivityState.IN_REVIEW,"requestLoanApproval");
+                recordSystemsAuditEvent(request, "requestLoanApproval", loanId,LoanActivityState.IN_REVIEW, httpServletRequest);
 
                 return new ResponseBodyWrapperDto<>(createResponseStatusDto(), loanResponse);
             }else {
@@ -240,7 +243,7 @@ public class LoanService {
                         loanResponse.setProductName(updated.getProductName());
                         loanResponse.setUpdatedOn(updated.getLastModifiedDate());
 
-                        logLoanActivities(updated, LoanActivityState.PENDING, "updateLoan");
+                        logLoanActivities(updated, LoanActivityState.IN_REVIEW, "updateLoan");
                         recordSystemsAuditEvent(request, "updateLoan", loanId,LoanActivityState.UPDATED, httpServletRequest);
 
                         return new ResponseBodyWrapperDto<>(createResponseStatusDto(), loanResponse);
@@ -263,10 +266,11 @@ public class LoanService {
         }else{
             user.setUsername(user.getEmail());
         }
-        LoanModel existingLoan = loanRepository.findByLoanIdAndApplicationStageAndRequestStatusAndIsLoanRequestOrderByDateCreatedDesc(loanId,LoanActivityState.PENDING, RequestStatusEnum.ACTIVE, true)
+
+        LoanModel existingLoan = loanRepository.findByLoanIdAndApplicationStageAndRequestStatusAndIsLoanRequestOrderByDateCreatedDesc(loanId,LoanActivityState.IN_REVIEW, RequestStatusEnum.ACTIVE, true)
                 .orElseThrow( ()-> new NotFoundException("Loan with Loan Id:" + loanId+ " not found"));
 
-        if(existingLoan.getApplicationStage().equals(LoanActivityState.PENDING) ) {
+        if(existingLoan.getApplicationStage().equals(LoanActivityState.IN_REVIEW)) {
 
             String loanAccount = LoanAccountNumberGenerator
                     .generateLoanAccountNumber(existingLoan.getDateCreated(),
@@ -461,7 +465,7 @@ public class LoanService {
                     loanResponse.setProductName(loanDraft.getProductName());
                     loanResponse.setUpdatedOn(loanDraft.getLastModifiedDate());
 
-                    recordSystemsAuditEvent(request, "retrieveLoanByLoanId", loanDraft.getLoanId(),LoanActivityState.RETRIEVE, httpServletRequest);
+                    recordSystemsAuditEvent(request, "fetchAllLoanDrafts", loanDraft.getLoanId(),LoanActivityState.RETRIEVE, httpServletRequest);
                     return loanResponse;
                 }).collect(Collectors.toList());
         if (existingLoanDraft.isEmpty())
@@ -558,7 +562,7 @@ public class LoanService {
         }else{
             user.setUsername(user.getEmail());
         }
-        Page<LoanResponseBodyDto> loans = loanRepository.findByApplicationStageAndRequestStatus(LoanActivityState.PENDING,RequestStatusEnum.ACTIVE, pageable)
+        Page<LoanResponseBodyDto> loans = loanRepository.findByApplicationStageAndRequestStatus(LoanActivityState.IN_REVIEW,RequestStatusEnum.ACTIVE, pageable)
                 .map(model -> {
 
                     LoanResponseBodyDto loanResponse = new LoanResponseBodyDto();
@@ -609,31 +613,6 @@ public class LoanService {
         }
         recordSystemsAuditEvent(request, "fetchAllLoanStatus", UUID.randomUUID(),LoanActivityState.RETRIEVE, httpServletRequest);
         return new ResponseBodyWrapperDto<>(createResponseStatusDto(), Arrays.asList(LoanActivityState.values()));
-    }
-
-    public ResponseBodyWrapperDto<Page<LoanResponseBodyDto>> fetchAllLoansWithFilters(UUID initiator, UUID approverId, String branch, LoanFilterStatus activityState, Pageable pageable, RequestBodyWrapperDto request, HttpServletRequest httpServletRequest){
-        UserDto user = request.getPermission().getUser();
-
-        if ((user.getUsername() != null) && (!user.getUsername().isEmpty())){
-            user.setUsername(user.getUsername());
-        }else{
-            user.setUsername(user.getEmail());
-        }
-
-        Page<LoanResponseBodyDto> loans = loanRepository.findDistinctByCreatedByIdOrApprovedByIdOrApproverBranchOrApplicationStageAndRequestStatusAndIsLoanRequestOrderByDateCreated(
-                initiator,approverId, branch, LoanActivityState.valueOf(activityState.name()),RequestStatusEnum.ACTIVE,true,pageable).map(model ->{
-            LoanResponseBodyDto loanResponse = new LoanResponseBodyDto();
-            loanResponse.setLoan(convertModelToDto(model));
-            loanResponse.setLoanAccount(model.getLoanAccount());
-            loanResponse.setLoanId(model.getLoanId());
-            loanResponse.setLoanStatus(model.getApplicationStage());
-            loanResponse.setUpdatedOn(model.getLastModifiedDate());
-            recordSystemsAuditEvent(request, "fetchAllLoanWithFilters", UUID.randomUUID(),LoanActivityState.RETRIEVE, httpServletRequest);
-            return loanResponse;
-                });
-
-        recordSystemsAuditEvent(request, "fetchAllLoanWithFilters", UUID.randomUUID(),LoanActivityState.RETRIEVE, httpServletRequest);
-        return new ResponseBodyWrapperDto<>(createResponseStatusDto(), loans);
     }
 
     private ResponseStatusDto createResponseStatusDto() {
@@ -734,7 +713,8 @@ public class LoanService {
         systemEventsAuditService.createEvent(systemEventsAuditModel);
     }
 
-    private void recordSystemsAuditDraftEvent(RequestBodyWrapperDraftDto request, String eventName, UUID loanId, LoanActivityState eventType, HttpServletRequest httpServletRequest) {
+    @Async
+    protected void recordSystemsAuditDraftEvent(RequestBodyWrapperDraftDto request, String eventName, UUID loanId, LoanActivityState eventType, HttpServletRequest httpServletRequest) {
         SystemEventsAuditModel systemEventsAuditModel = new SystemEventsAuditModel();
         systemEventsAuditModel.setDateCreated(getCurrentTimestamp());
         systemEventsAuditModel.setEventDescription(eventName);

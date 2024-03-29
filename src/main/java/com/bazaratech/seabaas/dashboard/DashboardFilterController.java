@@ -8,8 +8,8 @@ import com.bazaratech.seabaas.dto.response.LoanResponseBodyDto;
 import com.bazaratech.seabaas.dto.response.ResponseBodyWrapperDto;
 import com.bazaratech.seabaas.enums.ApprovalByEnum;
 import com.bazaratech.seabaas.enums.InitiatedByEnum;
-import com.bazaratech.seabaas.enums.LoanActivityState;
-import com.bazaratech.seabaas.enums.LoanFilterStatus;
+import com.bazaratech.seabaas.enums.LoanFilterRecordStatus;
+import com.bazaratech.seabaas.enums.LoanFilterRequestStatus;
 import com.bazaratech.seabaas.exceptions.InternalErrorException;
 import com.bazaratech.seabaas.exceptions.NotFoundException;
 import com.bazaratech.seabaas.exceptions.UnAuthorizedAccess;
@@ -33,8 +33,6 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
-import java.util.HashMap;
-import java.util.Map;
 import java.util.UUID;
 
 @Tag(name = "Dashboard Filter", description = "Loan Management API")
@@ -65,7 +63,7 @@ public class DashboardFilterController {
             @RequestHeader(value = "accessToken") String token,
             @RequestParam("userId") UUID userId,
             @RequestParam("username") String username,
-            @RequestParam(name = "loanStatus", required = false) LoanFilterStatus loanStatus,
+            @RequestParam(name = "loanStatus", required = false) LoanFilterRequestStatus loanStatus,
             @RequestParam(name = "branch", required = false) String branch,
             @RequestParam(name = "sentTo", required = false) ApprovalByEnum sentTo,
             @RequestParam(name = "initiatedBy", required = false) InitiatedByEnum initiatedBy
@@ -99,7 +97,7 @@ public class DashboardFilterController {
             @RequestHeader(value = "accessToken") String token,
             @RequestParam("userId") UUID userId,
             @RequestParam("username") String username,
-            @RequestParam(name = "loanStatus", required = false) LoanFilterStatus loanStatus,
+            @RequestParam(name = "loanStatus", required = false) LoanFilterRecordStatus loanStatus,
             @RequestParam(name = "branch", required = false) String branch,
             @RequestParam(name = "sentTo", required = false) ApprovalByEnum sentTo,
             @RequestParam(name = "initiatedBy", required = false) InitiatedByEnum initiatedBy
@@ -180,16 +178,5 @@ public class DashboardFilterController {
         permission.setUser(user);
         request.setPermission(permission);
         return request;
-    }
-
-    public Map<LoanFilterStatus, LoanActivityState> getLoanState(){
-        Map<LoanFilterStatus, LoanActivityState> loanStageStatus =  new HashMap<>();
-        loanStageStatus.put(LoanFilterStatus.DRAFT, LoanActivityState.DRAFT);
-        loanStageStatus.put(LoanFilterStatus.PENDING, LoanActivityState.PENDING);
-        loanStageStatus.put(LoanFilterStatus.REJECTED, LoanActivityState.REJECTED);
-        loanStageStatus.put(LoanFilterStatus.PERFORMING, LoanActivityState.PERFORMING);
-        loanStageStatus.put(LoanFilterStatus.NON_PERFORMING, LoanActivityState.NON_PERFORMING);
-
-        return loanStageStatus;
     }
 }
