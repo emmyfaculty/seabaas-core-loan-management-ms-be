@@ -103,6 +103,8 @@ public class LoanService {
                     loanModel.setLoanAccount(null);
                     loanModel.setLoanDraft(false);
                     loanModel.setStatus(LoanStatus.PENDING_APPROVAL);
+                    loanModel.setLoanRequest(false);
+                    loanModel.setLoanRecord(false);
                     loanModel.setProductName(product.getResponseData().getName());
                     loanModel.setApplicationStage(LoanActivityState.INITIATED);
                     loanModel.setDisbursementAccountSource(request.getLoan().getDisbursementAccountSource());
@@ -164,6 +166,7 @@ public class LoanService {
                 loanModel.setLastModifiedBy(request.getPermission().getUser().getUsername());
                 loanModel.setLastModifiedById(request.getPermission().getUser().getId());
                 loanModel.setLastModifiedDate(getCurrentTimestamp());
+                loanModel.setLoanRequest(true);
 
                 LoanModel result = loanRepository.save(loanModel);
                 LoanResponseBodyDto loanResponse = new LoanResponseBodyDto();
@@ -710,7 +713,8 @@ public class LoanService {
         systemEventsAuditService.createEvent(systemEventsAuditModel);
     }
 
-    private void recordSystemsAuditDraftEvent(RequestBodyWrapperDraftDto request, String eventName, UUID loanId, LoanActivityState eventType, HttpServletRequest httpServletRequest) {
+    @Async
+    protected void recordSystemsAuditDraftEvent(RequestBodyWrapperDraftDto request, String eventName, UUID loanId, LoanActivityState eventType, HttpServletRequest httpServletRequest) {
         SystemEventsAuditModel systemEventsAuditModel = new SystemEventsAuditModel();
         systemEventsAuditModel.setDateCreated(getCurrentTimestamp());
         systemEventsAuditModel.setEventDescription(eventName);
