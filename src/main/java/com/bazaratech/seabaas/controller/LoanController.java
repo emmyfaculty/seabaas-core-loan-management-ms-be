@@ -335,7 +335,7 @@ public class LoanController {
             @ApiResponse(responseCode = "401",description = "Unauthorized", content = { @Content(schema = @Schema()) })
     })
 
-    @GetMapping(value = "generate_schedule/{loanId}", produces = MediaType.APPLICATION_JSON_VALUE)
+    @GetMapping(value = "generate-schedule/{loanId}", produces = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<Map<String, Object>> generateRepaymentSchedule(@PathVariable("loanId") UUID loanId,
                                                                          @RequestHeader(value = "accessToken") String token,
                                                                          @RequestParam("userId") UUID userId,
@@ -352,6 +352,7 @@ public class LoanController {
 
         return ResponseEntity.ok(response);
     }
+
 
     @Operation(summary = "Filter loans by loan status", description = "Filter loans based on the specified loan status")
     @ApiResponses({
@@ -438,7 +439,7 @@ public class LoanController {
                     @Content(mediaType = "application/json", schema = @Schema(implementation = Map.class)) }),
             @ApiResponse(responseCode = "401", description = "Unauthorized", content = { @Content(schema = @Schema()) })
     })
-    @GetMapping(value = "get_schedule/{loanId}", produces = MediaType.APPLICATION_JSON_VALUE)
+    @GetMapping(value = "get-schedule/{loanId}", produces = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<Map<String, Object>> getRepaymentScheduleList(@PathVariable("loanId") UUID loanId,
                                                                          @RequestHeader(value = "accessToken") String token,
                                                                          @RequestParam("userId") UUID userId,
