@@ -6,6 +6,6 @@ import lombok.Setter;
 @Getter
 @Setter
 public class RepaymentDateDto {
-        private String starDate;
+        private String startDate;
         private int remainTenure;
     }
