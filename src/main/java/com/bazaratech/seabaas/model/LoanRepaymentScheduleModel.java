@@ -8,6 +8,8 @@ import com.fasterxml.jackson.annotation.JsonBackReference;
 import jakarta.persistence.*;
 import lombok.Getter;
 import lombok.Setter;
+
+import org.checkerframework.checker.units.qual.t;
 import org.hibernate.annotations.GenericGenerator;
 
 import com.bazaratech.seabaas.enums.LoanRepaymentStatus;
@@ -32,6 +34,11 @@ public class LoanRepaymentScheduleModel implements Serializable {
     @Basic(optional = false)
     @Column(name = "due_date")
     private LocalDateTime dueDate;
+
+    @Basic(optional = true)
+    @Column(name = "grace_period")
+    private LocalDateTime gracePeriod;
+
 
     @Basic(optional = false)
     @Column(name = "total_amount")
