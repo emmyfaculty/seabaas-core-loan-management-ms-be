@@ -22,6 +22,7 @@ import java.util.ArrayList;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.cglib.core.Local;
 import org.springframework.stereotype.Service;
 
 import java.sql.Date;
@@ -84,6 +85,7 @@ public class LoanRepaymentScheduleService {
                 double outstandingPrincipal = loanPrincipal;
                 periodicRepaymentAmount = outstandingPrincipal * (effectiveInterestRatePerPeriod.getRate() * Math.pow((1 + effectiveInterestRatePerPeriod.getRate()), loanDetails.getTenorValue())) / (Math.pow((1 + effectiveInterestRatePerPeriod.getRate()), loanDetails.getTenorValue()) - 1);
                 int graceperiodAddition = getGracePeriodInDays(loanDetails); // get grace period in days
+                LocalDate repaymentDate = LocalDate.parse(repaymentDateDto.getStartDate());
 
                     for (int i = 0; i < repaymentDateDto.getRemainTenure(); i++) {
 
@@ -91,7 +93,7 @@ public class LoanRepaymentScheduleService {
                         log.info("effectiveInterestRatePerPeriod: {}", effectiveInterestRatePerPeriod.getRate());
                         
                         LoanRepaymentScheduleDto nextLoanSchedule = new LoanRepaymentScheduleDto();
-                        LocalDateTime dueDate = getRepayemntDueDate(loanDetails,i);
+                        LocalDateTime dueDate = getRepayemntDueDate(loanDetails,i,repaymentDate);
 
                         //set opening principal balance before repayment.
                         nextLoanSchedule.setOpeningPrincialBalance(Double.parseDouble(decimalFormat.format(outstandingPrincipal)));
@@ -150,8 +152,8 @@ public class LoanRepaymentScheduleService {
 
                 for (int i = 0; i < repaymentDateDto.getRemainTenure(); i++) {
                     LoanRepaymentScheduleDto nextLoanSchedule = new LoanRepaymentScheduleDto();
-                    LocalDate repaymentDate = LocalDate.parse(repaymentDateDto.getStarDate());
-                    LocalDateTime dueDate = getRepayemntDueDate(loanDetails,i);
+                    LocalDate repaymentDate = LocalDate.parse(repaymentDateDto.getStartDate());
+                    LocalDateTime dueDate = getRepayemntDueDate(loanDetails,i,repaymentDate);
 
                     nextLoanSchedule.setDueDate(dueDate);
                     nextLoanSchedule.setGracePeriod(dueDate.plusDays(graceperiodAddition));
@@ -198,8 +200,8 @@ public class LoanRepaymentScheduleService {
 
                 for (int i = 0; i < repaymentDateDto.getRemainTenure(); i++) {
                     LoanRepaymentScheduleDto nextLoanSchedule = new LoanRepaymentScheduleDto();
-                    LocalDate repaymentDate = LocalDate.parse(repaymentDateDto.getStarDate());
-                    LocalDateTime dueDate = getRepayemntDueDate(loanDetails,i);
+                    LocalDate repaymentDate = LocalDate.parse(repaymentDateDto.getStartDate());
+                    LocalDateTime dueDate = getRepayemntDueDate(loanDetails,i,repaymentDate);
 
                     if(i == repaymentDateDto.getRemainTenure()- 1){
                         periodicRepaymentAmount = periodicRepaymentAmount + loanPrincipal;
@@ -244,11 +246,11 @@ public class LoanRepaymentScheduleService {
     }
 
     private RepaymentDateDto calculateFirstRepaymentDate(LoanModel loanDetails) {
-        String starDate = null;
+        String starDate = LocalDate.now().toString();
         int remainTenure = loanDetails.getTenorValue();
         int moratoriumTenor = loanDetails.getMoratoriumValue();
 
-        if (Boolean.TRUE.equals(loanDetails.getIsMoratoriumReq())) {
+        if (loanDetails.getIsMoratoriumReq()) {
             
             // check if moratorium is included or not include
             if(loanDetails.getMoratoriumDuration().equals(MoratoriumDuration.INCLUDED_IN_LOAN)){
@@ -392,7 +394,7 @@ public class LoanRepaymentScheduleService {
         }
         
         RepaymentDateDto repaymentDateDto = new RepaymentDateDto();
-        repaymentDateDto.setStarDate(starDate);
+        repaymentDateDto.setStartDate(starDate);
         repaymentDateDto.setRemainTenure(remainTenure);
         return repaymentDateDto;
         
@@ -431,6 +433,7 @@ public class LoanRepaymentScheduleService {
 
     public static int getGracePeriodInDays(LoanModel loanDetails) {
         int gracePeriod = 0;
+
         if(loanDetails.getIsGraceReq()){
             if(loanDetails.getGracePeriod().equals(LoanTenorPeriod.DAYS)){
                 gracePeriod = loanDetails.getGraceValue();
@@ -442,6 +445,8 @@ public class LoanRepaymentScheduleService {
                 gracePeriod = loanDetails.getGraceValue() * 365;
             }
         }
+        log.info("gracePeriod: {}", gracePeriod);
+        log.info("gracePeriod: {loan details}", loanDetails.getGracePeriod());
         return gracePeriod;
     }
 
@@ -608,21 +613,21 @@ public class LoanRepaymentScheduleService {
     }
 
 
-    private LocalDateTime getRepayemntDueDate(LoanModel loanDetails, int i){
+    private LocalDateTime getRepayemntDueDate(LoanModel loanDetails, int i, LocalDate repaymentDate){
 
         switch(loanDetails.getRepaymentFrequency().toString()){
             case "DAILY":
-                return Date.valueOf(LocalDate.now().plusDays(i)).toLocalDate().atStartOfDay();
+                return Date.valueOf(repaymentDate.plusDays(i)).toLocalDate().atStartOfDay();
             case "WEEKLY":
-                return Date.valueOf(LocalDate.now().plusWeeks(i)).toLocalDate().atStartOfDay();
+                return Date.valueOf(repaymentDate.plusWeeks(i)).toLocalDate().atStartOfDay();
             case "MONTHLY":
-                return Date.valueOf(LocalDate.now().plusMonths(i)).toLocalDate().atStartOfDay();
+                return Date.valueOf(repaymentDate.plusMonths(i)).toLocalDate().atStartOfDay();
             case "QUARTERLY":
-                return Date.valueOf(LocalDate.now().plusMonths(i * 3L)).toLocalDate().atStartOfDay();
+                return Date.valueOf(repaymentDate.plusMonths(i * 3L)).toLocalDate().atStartOfDay();
             case "BI_ANNUALLY":
-                return Date.valueOf(LocalDate.now().plusMonths(i * 6L)).toLocalDate().atStartOfDay();
+                return Date.valueOf(repaymentDate.plusMonths(i * 6L)).toLocalDate().atStartOfDay();
             case "ANNUALLY":
-               return Date.valueOf(LocalDate.now().plusYears(i)).toLocalDate().atStartOfDay();
+               return Date.valueOf(repaymentDate.plusYears(i)).toLocalDate().atStartOfDay();
         }
 
         return null;

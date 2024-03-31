@@ -103,8 +103,9 @@ public class LoanModel implements Serializable {
     @Column(name = "grace_value")
     private Integer graceValue;
 
+    @Enumerated(EnumType.STRING)
     @Column(name = "grace_period")
-    private String gracePeriod;
+    private LoanTenorPeriod gracePeriod;
 
     @Enumerated(EnumType.STRING)
     @Basic(optional = false)
