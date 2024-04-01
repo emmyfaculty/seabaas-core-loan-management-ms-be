@@ -389,3 +389,6 @@ dkms.conf
 .gradle
 *.lock
 .gradle/8.5/checksums/checksums.lock
+
+# Developer's local application-default.yml configuration file
+application-default.yml
