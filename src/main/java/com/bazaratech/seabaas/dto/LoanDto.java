@@ -105,6 +105,7 @@ public class LoanDto{
     private String customerBranch;
     private String approverBranch;
     private String approver;
+    private UUID relationshipOfficer;
     //private boolean isLoanDraft = false;
 
     /*

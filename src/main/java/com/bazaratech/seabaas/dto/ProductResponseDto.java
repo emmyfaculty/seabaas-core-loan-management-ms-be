@@ -1,8 +1,10 @@
 package com.bazaratech.seabaas.dto;
 
+import com.bazaratech.seabaas.enums.LoanTenorPeriod;
 import lombok.Getter;
 import lombok.Setter;
 
+import java.time.LocalDateTime;
 import java.util.UUID;
 
 /**
@@ -24,24 +26,28 @@ public class ProductResponseDto {
     @Getter
     @Setter
     public static class ProductDataDto {
-        private String id;
+        private UUID id;
         private String name;
         private String description;
         private String code;
         private String currency;
-        private String currencyId;
+        private UUID currencyId;
         private int maxLoanTenure;
         private int minLoanTenure;
-        private String repaymentFrequency;
-        private int minLoanPrincipal;
-        private int maxLoanPrincipal;
+        private LoanTenorPeriod maxLoanTenurePeriod;
+        private LoanTenorPeriod minLoanTenurePeriod;
+        private double minLoanPrincipal;
+        private double maxLoanPrincipal;
         private boolean isInterestRequired;
         private boolean hasPenalty;
-        private int minInterestRate;
-        private int maxInterestRate;
+        private double minInterestRate;
+        private double maxInterestRate;
         private boolean allowMultipleReq;
         private boolean isDraft;
         private boolean isActive;
+        private LocalDateTime dateCreated;
+        private LocalDateTime lastModifiedDate;
+        private boolean isDeleted;
         private UUID productCategoryId;
     }
 }
