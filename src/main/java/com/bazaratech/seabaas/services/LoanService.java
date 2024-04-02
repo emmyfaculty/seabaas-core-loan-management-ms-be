@@ -43,7 +43,9 @@ import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Service;
 
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.sql.Timestamp;
+import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.Arrays;
 import java.util.HashSet;
@@ -645,9 +647,33 @@ public class LoanService {
 
             loanActivityRepository.save(loanActivityModel);
         }
-
-
     }
+
+    public BigDecimal convertToWeeks(BigDecimal value, LoanTenorPeriod duration) {
+        Duration durationObj;
+        switch (duration) {
+            case HOURS:
+                durationObj = Duration.ofHours(value.longValue());
+                break;
+            case DAYS:
+                durationObj = Duration.ofDays(value.longValue());
+                break;
+            case WEEKS:
+                return BigDecimal.valueOf(value.longValue());
+            case MONTHS:
+                durationObj = Duration.ofDays(value.longValue() * 30);
+                break;
+            case YEARS:
+                durationObj = Duration.ofDays(value.longValue() * 365);
+                break;
+            default:
+                throw new BadRequestException("Invalid duration: " + duration);
+        }
+
+        return BigDecimal.valueOf(durationObj.toDays())
+                .divide(BigDecimal.valueOf(7), 2, RoundingMode.HALF_UP);
+    }
+
     private Timestamp getCurrentTimestamp() {
         LocalDateTime localDateTime = LocalDateTime.now();
 
@@ -656,8 +682,9 @@ public class LoanService {
     private boolean isBetween(BigDecimal value, BigDecimal minValue, BigDecimal maxValue) {
         return value.compareTo(minValue) >= 0 && value.compareTo(maxValue) <= 0;
     }
+
     private boolean isLoanTenorWithinProductMinAndMax(LoanDto loan, ProductResponseDto.ProductDataDto product) {
-        return isBetween(BigDecimal.valueOf(loan.getTenorValue()), BigDecimal.valueOf(product.getMinLoanTenure()), BigDecimal.valueOf(product.getMaxLoanTenure()));
+        return isBetween(convertToWeeks(BigDecimal.valueOf(loan.getTenorValue()),loan.getTenorPeriod()), convertToWeeks(BigDecimal.valueOf(product.getMinLoanTenure()),product.getMinLoanTenurePeriod()), convertToWeeks(BigDecimal.valueOf(product.getMaxLoanTenure()),product.getMaxLoanTenurePeriod()));
     }
     private boolean isPrincipalAmountWithinProductMinAndMax(LoanDto updatedLoan, ProductResponseDto.ProductDataDto productModel) {
         return isBetween(updatedLoan.getPrincipal(), BigDecimal.valueOf(productModel.getMinLoanPrincipal()), BigDecimal.valueOf(productModel.getMaxLoanPrincipal()));
