@@ -66,7 +66,9 @@ public class DashboardFilterController {
             @RequestParam(name = "loanStatus", required = false) LoanFilterRequestStatus loanStatus,
             @RequestParam(name = "branch", required = false) String branch,
             @RequestParam(name = "sentTo", required = false) ApprovalByEnum sentTo,
-            @RequestParam(name = "initiatedBy", required = false) InitiatedByEnum initiatedBy
+            @RequestParam(name = "initiatedBy", required = false) InitiatedByEnum initiatedBy,
+            @RequestParam(value = "fromDate", required = false) String startDate,
+            @RequestParam(value = "toDate", required = false) String endDate
     ) {
 
         if (authTokenValidatorService.isTokenInvalid(token)){
@@ -80,7 +82,7 @@ public class DashboardFilterController {
             pageable = Pageable.ofSize(size).withPage(page);
         }
         return ResponseEntity.ok(dashboardFilterService.getAllLoanRequestsWithFilters(
-                userId, populateUserDetails(userId,username),username, loanStatus, branch, sentTo, initiatedBy, pageable, httpServletRequest));
+                userId, populateUserDetails(userId,username),username, loanStatus, branch, sentTo, initiatedBy,startDate,endDate, pageable, httpServletRequest));
 
     }
 
@@ -100,7 +102,9 @@ public class DashboardFilterController {
             @RequestParam(name = "loanStatus", required = false) LoanFilterRecordStatus loanStatus,
             @RequestParam(name = "branch", required = false) String branch,
             @RequestParam(name = "sentTo", required = false) ApprovalByEnum sentTo,
-            @RequestParam(name = "initiatedBy", required = false) InitiatedByEnum initiatedBy
+            @RequestParam(name = "initiatedBy", required = false) InitiatedByEnum initiatedBy,
+            @RequestParam(value = "fromDate", required = false) String startDate,
+            @RequestParam(value = "toDate", required = false) String endDate
     ) {
 
         if (authTokenValidatorService.isTokenInvalid(token)){
@@ -114,7 +118,7 @@ public class DashboardFilterController {
             pageable = Pageable.ofSize(size).withPage(page);
         }
         return ResponseEntity.ok(dashboardFilterService.getAllLoansRecordsWithFilters(
-                userId, populateUserDetails(userId,username),username, loanStatus, branch, sentTo, initiatedBy, pageable, httpServletRequest));
+                userId, populateUserDetails(userId,username),username, loanStatus, branch, sentTo, initiatedBy,startDate,endDate, pageable, httpServletRequest));
 
     }
     @Operation(summary = "Get all loans updated within a specified date range")
