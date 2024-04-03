@@ -21,6 +21,7 @@ import com.bazaratech.seabaas.repository.LoanRepository;
 import com.bazaratech.seabaas.services.SystemEventsAuditService;
 import com.bazaratech.seabaas.util.ModelMapperUtil;
 import com.google.gson.Gson;
+import jakarta.persistence.criteria.Predicate;
 import jakarta.servlet.http.HttpServletRequest;
 import org.modelmapper.ModelMapper;
 import org.springframework.data.domain.Page;
@@ -62,7 +63,7 @@ public class DashboardFilterService {
         try {
             parsedDate = dateFormat.parse(dateString);
         } catch (ParseException e) {
-            throw new BadRequestException("Invalid dateformat. Accepted format is YYYY-MM-dd HH:mm:ss");
+            throw new BadRequestException("Invalid dateformat. Accepted format is yyyy-MM-dd'T'HH:mm:ss.SSS'Z'");
         }
         return new Timestamp(parsedDate.getTime());
     }
@@ -169,11 +170,12 @@ public class DashboardFilterService {
     public ResponseBodyWrapperDto<Page<LoanResponseBodyDto>> getAllLoansRecordsWithFilters(UUID userId, RequestBodyWrapperDto request, String username,
                                                                                            LoanFilterRecordStatus loanStatus, String branch,
                                                                                            ApprovalByEnum sentTo, InitiatedByEnum initiatedBy,
+                                                                                           String startDate, String endDate,
                                                                                            Pageable pageable, HttpServletRequest httpServletRequest) {
 
         LoanActivityState applicationStage = getLoanRecordStatus().getOrDefault(loanStatus, null);
         // Apply filters based on the provided parameters
-        Page<LoanModel> loansPage = applyRecordFilters(userId, username, applicationStage, branch, sentTo, initiatedBy, pageable);
+        Page<LoanModel> loansPage = applyRecordFilters(userId, username, applicationStage, branch, sentTo, initiatedBy,startDate,endDate, pageable);
 
         // Convert entities to DTOs
         Page<LoanResponseBodyDto> loanDtoPage = loansPage.map(model -> {
@@ -195,10 +197,17 @@ public class DashboardFilterService {
 
     private Page<LoanModel> applyRecordFilters(UUID userId, String username, LoanActivityState loanStatus,
                                                String branch, ApprovalByEnum sentTo, InitiatedByEnum initiatedBy,
+                                               String startDate, String endDate,
                                                Pageable pageable) {
 
         Specification<LoanModel> spec = Specification.where(null);
 
+        Timestamp fromDate = null;
+        Timestamp toDate = null;
+        if (startDate != null && endDate != null){
+            fromDate = convertStringToTimestamp(startDate);
+            toDate = convertStringToTimestamp(endDate);
+        }
         // Apply filtering logic based on initiatedBy
         if (initiatedBy != null) {
             switch (initiatedBy) {
@@ -275,11 +284,12 @@ public class DashboardFilterService {
     public ResponseBodyWrapperDto<Page<LoanResponseBodyDto>> getAllLoanRequestsWithFilters(UUID userId, RequestBodyWrapperDto request, String username,
                                                                                            LoanFilterRequestStatus loanStatus, String branch,
                                                                                            ApprovalByEnum sentTo, InitiatedByEnum initiatedBy,
+                                                                                           String startDate, String endDate,
                                                                                            Pageable pageable, HttpServletRequest httpServletRequest) {
 
         LoanActivityState applicationStage = getLoanRequestStatus().getOrDefault(loanStatus, null);
         // Apply filters based on the provided parameters
-        Page<LoanModel> loansPage = applyFilters(userId, username, applicationStage, branch, sentTo, initiatedBy, pageable);
+        Page<LoanModel> loansPage = applyFilters(userId, username, applicationStage, branch, sentTo, initiatedBy,startDate,endDate, pageable);
 
         // Convert entities to DTOs
         Page<LoanResponseBodyDto> loanDtoPage = loansPage.map(loanRequest -> {
@@ -301,8 +311,19 @@ public class DashboardFilterService {
 
     private Page<LoanModel> applyFilters(UUID userId, String username, LoanActivityState loanStatus,
                                          String branch, ApprovalByEnum sentTo, InitiatedByEnum initiatedBy,
+                                         String startDate, String endDate,
                                          Pageable pageable) {
         Specification<LoanModel> spec = Specification.where(null);
+        Timestamp fromDate;
+        Timestamp toDate;
+        if (startDate != null && endDate != null){
+            fromDate = convertStringToTimestamp(startDate);
+            toDate = convertStringToTimestamp(endDate);
+        } else {
+            toDate = null;
+            fromDate = null;
+        }
+
 
         // Apply filtering logic based on initiatedBy
         if (initiatedBy != null) {
@@ -336,7 +357,7 @@ public class DashboardFilterService {
             switch (sentTo) {
                 case ME:
                     spec = spec.and((root, query, criteriaBuilder) ->
-                            criteriaBuilder.equal(root.get("approver"), userId)
+                            criteriaBuilder.equal(root.get("approvedById"), userId)
                     );
                     break;
                 case MY_TEAM:
@@ -358,6 +379,13 @@ public class DashboardFilterService {
             );
         }
 
+        if (fromDate != null && toDate != null){
+            spec = spec.and((root, query, criteriaBuilder) -> {
+                Predicate fromDatePredicate = criteriaBuilder.greaterThanOrEqualTo(root.get("lastModifiedDate"), fromDate);
+                Predicate toDatePredicate = criteriaBuilder.lessThanOrEqualTo(root.get("lastModifiedDate"), toDate);
+                return criteriaBuilder.and(fromDatePredicate, toDatePredicate);
+            });
+        }
         // Apply filtering logic based on loanStatus
         if (loanStatus != null) {
             spec = spec.and((root, query, criteriaBuilder) ->
