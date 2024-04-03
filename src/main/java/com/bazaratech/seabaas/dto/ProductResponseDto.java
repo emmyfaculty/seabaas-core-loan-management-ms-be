@@ -3,6 +3,7 @@ package com.bazaratech.seabaas.dto;
 import lombok.Getter;
 import lombok.Setter;
 
+import java.util.List;
 import java.util.UUID;
 
 /**
@@ -43,5 +44,6 @@ public class ProductResponseDto {
         private boolean isDraft;
         private boolean isActive;
         private UUID productCategoryId;
+        private List<AccountingEntryDto> accountingEntries;
     }
 }
