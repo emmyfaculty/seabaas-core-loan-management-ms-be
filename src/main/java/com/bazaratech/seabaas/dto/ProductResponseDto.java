@@ -3,8 +3,8 @@ package com.bazaratech.seabaas.dto;
 import com.bazaratech.seabaas.enums.LoanTenorPeriod;
 import lombok.Getter;
 import lombok.Setter;
-
 import java.time.LocalDateTime;
+import java.util.List;
 import java.util.UUID;
 
 /**
@@ -49,5 +49,6 @@ public class ProductResponseDto {
         private LocalDateTime lastModifiedDate;
         private boolean isDeleted;
         private UUID productCategoryId;
+        private List<AccountingEntryDto> accountingEntries;
     }
 }

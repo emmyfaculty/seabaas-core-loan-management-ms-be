@@ -34,8 +34,8 @@ public class DisburseLoanDetailsModel implements Serializable {
     @Column(name = "disbursement_method")
     private String disbursementMethod;
     @Lob
-    @Column(name = "jourrnal_posting_response")
-    private String jourrnalPostingResponse;
+    @Column(name = "journal_posting_response")
+    private String journalPostingResponse;
     @Column(name = "disburse_date")
     @Temporal(TemporalType.TIMESTAMP)
     private LocalDateTime disburseDate;

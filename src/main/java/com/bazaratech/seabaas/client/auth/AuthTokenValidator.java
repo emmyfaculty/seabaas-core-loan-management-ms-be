@@ -1,6 +1,6 @@
 package com.bazaratech.seabaas.client.auth;
 
-import com.bazaratech.seabaas.client.product.FeignClientConfig;
+import com.bazaratech.seabaas.configs.FeignClientConfig;
 import org.springframework.cloud.openfeign.FeignClient;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
