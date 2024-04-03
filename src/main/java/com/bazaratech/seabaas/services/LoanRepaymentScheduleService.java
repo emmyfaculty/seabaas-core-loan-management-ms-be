@@ -1,6 +1,7 @@
 package com.bazaratech.seabaas.services;
 
 import com.bazaratech.seabaas.dto.EffectiveLoanDetailsDto;
+import com.bazaratech.seabaas.dto.LoanRepaymentScheduleDto;
 import com.bazaratech.seabaas.dto.RepaymentDateDto;
 import com.bazaratech.seabaas.dto.request.RequestBodyWrapperDto;
 import com.bazaratech.seabaas.enums.LoanRepaymentFrequency;
@@ -16,9 +17,12 @@ import com.bazaratech.seabaas.repository.LoanRepaymentScheduleRepository;
 import com.bazaratech.seabaas.repository.LoanRepository;
 
 import jakarta.servlet.http.HttpServletRequest;
+
+import java.util.ArrayList;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.cglib.core.Local;
 import org.springframework.stereotype.Service;
 
 import java.sql.Date;
@@ -41,7 +45,7 @@ public class LoanRepaymentScheduleService {
         this.loanRepaymentScheduleRepository = loanRepaymentScheduleRepository;
     }
 
-    public LoanRepaymentScheduleModel[] generateLoanRepaymentSchedule(UUID loanId, RequestBodyWrapperDto request, HttpServletRequest httpServletRequest) {
+    public LoanRepaymentScheduleDto[] generateLoanRepaymentSchedule(UUID loanId, RequestBodyWrapperDto request, HttpServletRequest httpServletRequest) {
 
         Optional<LoanModel> loanOptional = Optional.of(loanRepository.findById(loanId))
                 .orElseThrow(() -> new BadRequestException("Loan not found"));
@@ -59,7 +63,7 @@ public class LoanRepaymentScheduleService {
             double periodicRepaymentAmount = 0.0;
             double loanPrincipal = 0.0;
             RepaymentDateDto repaymentDateDto =  calculateFirstRepaymentDate(loanDetails);
-            LoanRepaymentScheduleModel[] finalLoanSchedule = new LoanRepaymentScheduleModel[loanDetails.getTenorValue()];
+            LoanRepaymentScheduleDto[] finalLoanSchedule = new LoanRepaymentScheduleDto[loanDetails.getTenorValue()];
             DecimalFormat decimalFormat = new DecimalFormat("##.00");
             EffectiveLoanDetailsDto effectiveInterestRatePerPeriod = getEffectiveLoanDetails(loanDetails);
 
@@ -80,44 +84,35 @@ public class LoanRepaymentScheduleService {
                 double installmentPrincipal = 0.0;
                 double outstandingPrincipal = loanPrincipal;
                 periodicRepaymentAmount = outstandingPrincipal * (effectiveInterestRatePerPeriod.getRate() * Math.pow((1 + effectiveInterestRatePerPeriod.getRate()), loanDetails.getTenorValue())) / (Math.pow((1 + effectiveInterestRatePerPeriod.getRate()), loanDetails.getTenorValue()) - 1);
-                    
+                int graceperiodAddition = getGracePeriodInDays(loanDetails); // get grace period in days
+                LocalDate repaymentDate = LocalDate.parse(repaymentDateDto.getStartDate());
+
                     for (int i = 0; i < repaymentDateDto.getRemainTenure(); i++) {
 
                         log.info("outstandingPrincipal: {}", outstandingPrincipal);
                         log.info("effectiveInterestRatePerPeriod: {}", effectiveInterestRatePerPeriod.getRate());
                         
+                        LoanRepaymentScheduleDto nextLoanSchedule = new LoanRepaymentScheduleDto();
+                        LocalDateTime dueDate = getRepayemntDueDate(loanDetails,i,repaymentDate);
 
+                        //set opening principal balance before repayment.
+                        nextLoanSchedule.setOpeningPrincialBalance(Double.parseDouble(decimalFormat.format(outstandingPrincipal)));
 
                         installmentInterest = outstandingPrincipal * effectiveInterestRatePerPeriod.getRate();
                         installmentPrincipal = periodicRepaymentAmount - installmentInterest;
                         outstandingPrincipal = outstandingPrincipal - installmentPrincipal;
 
+                        //set balance principal after repayment.
+                        nextLoanSchedule.setOutstandingPrincialBalance(Double.parseDouble(decimalFormat.format(outstandingPrincipal)));
+
+
                         log.info("periodicRepaymentAmount: {}", periodicRepaymentAmount);
                         log.info("installmentInterest: {}", installmentInterest);
 
-                        LoanRepaymentScheduleModel nextLoanSchedule = new LoanRepaymentScheduleModel();
 
-                        switch(loanDetails.getRepaymentFrequency().toString()){
-                            case "DAILY":
-                                nextLoanSchedule.setDueDate(Date.valueOf(LocalDate.now().plusDays(i)).toLocalDate().atStartOfDay());
-                                break;
-                            case "WEEKLY":
-                                nextLoanSchedule.setDueDate(Date.valueOf(LocalDate.now().plusWeeks(i)).toLocalDate().atStartOfDay());
-                                break;
-                            case "MONTHLY":
-                                nextLoanSchedule.setDueDate(Date.valueOf(LocalDate.now().plusMonths(i)).toLocalDate().atStartOfDay());
-                                break;
-                            case "QUARTERLY":
-                                nextLoanSchedule.setDueDate(Date.valueOf(LocalDate.now().plusMonths(i * 3L)).toLocalDate().atStartOfDay());
-                                break;
-                            case "BI_ANNUALLY":
-                                nextLoanSchedule.setDueDate(Date.valueOf(LocalDate.now().plusMonths(i * 6L)).toLocalDate().atStartOfDay());
-                                break;
-                            case "ANNUALLY":
-                                nextLoanSchedule.setDueDate(Date.valueOf(LocalDate.now().plusYears(i)).toLocalDate().atStartOfDay());
-                                break;
-                        }
-
+                        nextLoanSchedule.setDueDate(dueDate);
+                        nextLoanSchedule.setGracePeriod(dueDate.plusDays(graceperiodAddition));
+                        
                         nextLoanSchedule.setTotalAmount(Double.parseDouble(decimalFormat.format(periodicRepaymentAmount)));
                         nextLoanSchedule.setPrincipal(Double.parseDouble(decimalFormat.format(installmentPrincipal)));
                         nextLoanSchedule.setInterest(Double.parseDouble(decimalFormat.format(installmentInterest)));
@@ -133,6 +128,7 @@ public class LoanRepaymentScheduleService {
                         nextLoanSchedule.setCurrency(loanOptional.get().getCurrency());
                         nextLoanSchedule.setTenantId("tenant-id");
 
+
                         finalLoanSchedule[i] = nextLoanSchedule;            
                     }
 
@@ -146,37 +142,25 @@ public class LoanRepaymentScheduleService {
                 log.info("totalInterestOnLoan: {}", totalInterestOnLoan);
                 
                 periodicRepaymentAmount = (loanPrincipal + totalInterestOnLoan) / repaymentDateDto.getRemainTenure();
+                Double outstandingPrincipal = loanPrincipal;
+                Double installmentPrincipal = loanPrincipal/loanDetails.getTenorValue();
+                Double installmentInterest = totalInterestOnLoan/loanDetails.getTenorValue();
+                int graceperiodAddition = getGracePeriodInDays(loanDetails); // get grace period in days
+
 
                 log.info("periodicRepaymentAmount: {}", periodicRepaymentAmount);
 
                 for (int i = 0; i < repaymentDateDto.getRemainTenure(); i++) {
-                    LoanRepaymentScheduleModel nextLoanSchedule = new LoanRepaymentScheduleModel();
-                    LocalDate repaymentDate = LocalDate.parse(repaymentDateDto.getStarDate());
+                    LoanRepaymentScheduleDto nextLoanSchedule = new LoanRepaymentScheduleDto();
+                    LocalDate repaymentDate = LocalDate.parse(repaymentDateDto.getStartDate());
+                    LocalDateTime dueDate = getRepayemntDueDate(loanDetails,i,repaymentDate);
 
-                    switch(loanDetails.getRepaymentFrequency().toString()){
-                        case "DAILY":
-                            nextLoanSchedule.setDueDate(Date.valueOf(repaymentDate.plusDays(i)).toLocalDate().atStartOfDay());
-                            break;
-                        case "WEEKLY":
-                            nextLoanSchedule.setDueDate(Date.valueOf(repaymentDate.plusWeeks(i)).toLocalDate().atStartOfDay());
-                            break;
-                        case "MONTHLY":
-                            nextLoanSchedule.setDueDate(Date.valueOf(repaymentDate.plusMonths(i)).toLocalDate().atStartOfDay());
-                            break;
-                        case "QUARTERLY":
-                            nextLoanSchedule.setDueDate(Date.valueOf(repaymentDate.plusMonths(i * 3L)).toLocalDate().atStartOfDay());
-                            break;
-                        case "BI_ANNUALLY":
-                            nextLoanSchedule.setDueDate(Date.valueOf(repaymentDate.plusMonths(i * 6L)).toLocalDate().atStartOfDay());
-                            break;
-                        case "ANNUALLY":
-                            nextLoanSchedule.setDueDate(Date.valueOf(repaymentDate.plusYears(i)).toLocalDate().atStartOfDay());
-                            break;
-                    }
+                    nextLoanSchedule.setDueDate(dueDate);
+                    nextLoanSchedule.setGracePeriod(dueDate.plusDays(graceperiodAddition));
 
                     nextLoanSchedule.setTotalAmount(Double.parseDouble(decimalFormat.format(periodicRepaymentAmount)));
-                    nextLoanSchedule.setPrincipal(Double.parseDouble(decimalFormat.format(loanPrincipal/loanDetails.getTenorValue())));
-                    nextLoanSchedule.setInterest(Double.parseDouble(decimalFormat.format(totalInterestOnLoan/loanDetails.getTenorValue())));
+                    nextLoanSchedule.setPrincipal(Double.parseDouble(decimalFormat.format(installmentPrincipal)));
+                    nextLoanSchedule.setInterest(Double.parseDouble(decimalFormat.format(installmentInterest)));
                     nextLoanSchedule.setPaymentStatus(LoanRepaymentStatus.NOT_DUE);
                     nextLoanSchedule.setCreatedBy(request.getPermission().getUser().getUsername());
                     nextLoanSchedule.setCreatedById(request.getPermission().getUser().getId());
@@ -187,6 +171,15 @@ public class LoanRepaymentScheduleService {
                     nextLoanSchedule.setLoanId(loanId);
                     nextLoanSchedule.setCurrency(loanOptional.get().getCurrency());
                     nextLoanSchedule.setTenantId("tenant-id");
+
+                    
+                    //set opening principal balance before repayment.
+                    nextLoanSchedule.setOpeningPrincialBalance(Double.parseDouble(decimalFormat.format(outstandingPrincipal)));
+
+                    outstandingPrincipal = outstandingPrincipal - installmentPrincipal;
+                        
+                    //set balance principal after repayment.
+                    nextLoanSchedule.setOutstandingPrincialBalance(Double.parseDouble(decimalFormat.format(outstandingPrincipal)));
 
                     finalLoanSchedule[i] = nextLoanSchedule;
                 }
@@ -201,37 +194,26 @@ public class LoanRepaymentScheduleService {
                 log.info("totalInterestOnLoan: {}", totalInterestOnLoan);
                 
                 Double princpalPerSchedule = 0.0; // no principal is paid until the end of the loan tenor for bullet repayment
+                Double outstandingPrincipal = loanPrincipal;
                 periodicRepaymentAmount = totalInterestOnLoan / repaymentDateDto.getRemainTenure();
+                int graceperiodAddition = getGracePeriodInDays(loanDetails); // get grace period in days
 
                 for (int i = 0; i < repaymentDateDto.getRemainTenure(); i++) {
-                    LoanRepaymentScheduleModel nextLoanSchedule = new LoanRepaymentScheduleModel();
-                    LocalDate repaymentDate = LocalDate.parse(repaymentDateDto.getStarDate());
+                    LoanRepaymentScheduleDto nextLoanSchedule = new LoanRepaymentScheduleDto();
+                    LocalDate repaymentDate = LocalDate.parse(repaymentDateDto.getStartDate());
+                    LocalDateTime dueDate = getRepayemntDueDate(loanDetails,i,repaymentDate);
 
                     if(i == repaymentDateDto.getRemainTenure()- 1){
                         periodicRepaymentAmount = periodicRepaymentAmount + loanPrincipal;
                         princpalPerSchedule = loanPrincipal;
+                        outstandingPrincipal = 0.0;
                     }
 
-                    switch(loanDetails.getRepaymentFrequency().toString()){
-                        case "DAILY":
-                            nextLoanSchedule.setDueDate(Date.valueOf(repaymentDate.plusDays(i)).toLocalDate().atStartOfDay());
-                            break;
-                        case "WEEKLY":
-                            nextLoanSchedule.setDueDate(Date.valueOf(repaymentDate.plusWeeks(i)).toLocalDate().atStartOfDay());
-                            break;
-                        case "MONTHLY":
-                            nextLoanSchedule.setDueDate(Date.valueOf(repaymentDate.plusMonths(i)).toLocalDate().atStartOfDay());
-                            break;
-                        case "QUARTERLY":
-                            nextLoanSchedule.setDueDate(Date.valueOf(repaymentDate.plusMonths(i * 3L)).toLocalDate().atStartOfDay());
-                            break;
-                        case "BI_ANNUALLY":
-                            nextLoanSchedule.setDueDate(Date.valueOf(repaymentDate.plusMonths(i * 6L)).toLocalDate().atStartOfDay());
-                            break;
-                        case "ANNUALLY":
-                            nextLoanSchedule.setDueDate(Date.valueOf(repaymentDate.plusYears(i)).toLocalDate().atStartOfDay());
-                            break;
-                    }
+                    nextLoanSchedule.setOpeningPrincialBalance(Double.parseDouble(decimalFormat.format(princpalPerSchedule)));
+                    nextLoanSchedule.setOutstandingPrincialBalance(Double.parseDouble(decimalFormat.format(outstandingPrincipal)));
+
+                    nextLoanSchedule.setDueDate(dueDate);
+                    nextLoanSchedule.setGracePeriod(dueDate.plusDays(graceperiodAddition));
 
                     nextLoanSchedule.setTotalAmount(Double.parseDouble(decimalFormat.format(periodicRepaymentAmount)));
                     nextLoanSchedule.setPrincipal(Double.parseDouble(decimalFormat.format(princpalPerSchedule)));
@@ -264,11 +246,11 @@ public class LoanRepaymentScheduleService {
     }
 
     private RepaymentDateDto calculateFirstRepaymentDate(LoanModel loanDetails) {
-        String starDate = null;
+        String starDate = LocalDate.now().toString();
         int remainTenure = loanDetails.getTenorValue();
         int moratoriumTenor = loanDetails.getMoratoriumValue();
 
-        if (Boolean.TRUE.equals(loanDetails.getIsMoratoriumReq())) {
+        if (loanDetails.getIsMoratoriumReq()) {
             
             // check if moratorium is included or not include
             if(loanDetails.getMoratoriumDuration().equals(MoratoriumDuration.INCLUDED_IN_LOAN)){
@@ -412,7 +394,7 @@ public class LoanRepaymentScheduleService {
         }
         
         RepaymentDateDto repaymentDateDto = new RepaymentDateDto();
-        repaymentDateDto.setStarDate(starDate);
+        repaymentDateDto.setStartDate(starDate);
         repaymentDateDto.setRemainTenure(remainTenure);
         return repaymentDateDto;
         
@@ -446,6 +428,26 @@ public class LoanRepaymentScheduleService {
         effectiveLoanDetails.setRate(rate);
         effectiveLoanDetails.setTenor(tenor);
         return effectiveLoanDetails;
+    }
+
+
+    public static int getGracePeriodInDays(LoanModel loanDetails) {
+        int gracePeriod = 0;
+
+        if(loanDetails.getIsGraceReq()){
+            if(loanDetails.getGracePeriod().equals(LoanTenorPeriod.DAYS)){
+                gracePeriod = loanDetails.getGraceValue();
+            } else if(loanDetails.getGracePeriod().equals(LoanTenorPeriod.WEEKS)){
+                gracePeriod = loanDetails.getGraceValue() * 7;
+            } else if(loanDetails.getGracePeriod().equals(LoanTenorPeriod.MONTHS)){
+                gracePeriod = loanDetails.getGraceValue() * 30;
+            } else if(loanDetails.getGracePeriod().equals(LoanTenorPeriod.YEARS)){
+                gracePeriod = loanDetails.getGraceValue() * 365;
+            }
+        }
+        log.info("gracePeriod: {}", gracePeriod);
+        log.info("gracePeriod: {loan details}", loanDetails.getGracePeriod());
+        return gracePeriod;
     }
 
     private static double getEffectiveLoanTenorPerRepaymentFrequency(LoanRepaymentFrequency loanRepaymentFrequency, String loanTenorPeriod, double tenorValue) {
@@ -539,7 +541,7 @@ public class LoanRepaymentScheduleService {
     }
 
 
-    private void updateLoanRepaymentSchedule(UUID loanId, LoanRepaymentScheduleModel[] loanRepaymentSchedule) {
+    private void updateLoanRepaymentSchedule(UUID loanId, LoanRepaymentScheduleDto[] loanRepaymentSchedule) {
 
         List<LoanRepaymentScheduleModel> loanSchedule = this.loanRepaymentScheduleRepository.findByLoanId(loanId);
 
@@ -550,21 +552,85 @@ public class LoanRepaymentScheduleService {
             }
         }
 
-        for (LoanRepaymentScheduleModel loanRepaymentScheduleModel : loanRepaymentSchedule) {
+        for (LoanRepaymentScheduleDto LoanRepaymentScheduleDto : loanRepaymentSchedule) {
+
+            LoanRepaymentScheduleModel loanRepaymentScheduleModel = new LoanRepaymentScheduleModel();
+            loanRepaymentScheduleModel.setDueDate(LoanRepaymentScheduleDto.getDueDate());
+            loanRepaymentScheduleModel.setTotalAmount(LoanRepaymentScheduleDto.getTotalAmount());
+            loanRepaymentScheduleModel.setPrincipal(LoanRepaymentScheduleDto.getPrincipal());
+            loanRepaymentScheduleModel.setInterest(LoanRepaymentScheduleDto.getInterest());
+            loanRepaymentScheduleModel.setPaymentStatus(LoanRepaymentScheduleDto.getPaymentStatus());
+            loanRepaymentScheduleModel.setCreatedBy(LoanRepaymentScheduleDto.getCreatedBy());
+            loanRepaymentScheduleModel.setCreatedById(LoanRepaymentScheduleDto.getCreatedById());
+            loanRepaymentScheduleModel.setDateCreated(LoanRepaymentScheduleDto.getDateCreated());
+            loanRepaymentScheduleModel.setLastModifiedBy(LoanRepaymentScheduleDto.getLastModifiedBy());
+            loanRepaymentScheduleModel.setLastModifiedById(LoanRepaymentScheduleDto.getLastModifiedById());
+            loanRepaymentScheduleModel.setLastModifiedDate(LoanRepaymentScheduleDto.getLastModifiedDate());
+            loanRepaymentScheduleModel.setLoanId(LoanRepaymentScheduleDto.getLoanId());
+            loanRepaymentScheduleModel.setCurrency(LoanRepaymentScheduleDto.getCurrency());
+            loanRepaymentScheduleModel.setTenantId(LoanRepaymentScheduleDto.getTenantId());
+
+
             this.loanRepaymentScheduleRepository.save(loanRepaymentScheduleModel);
         }
         
     }
 
-    public List<LoanRepaymentScheduleModel> getLoanRepaymentScheduleList(UUID loanId, RequestBodyWrapperDto populateUserDetails, HttpServletRequest httpServletRequest) {
+    public List<LoanRepaymentScheduleDto> getLoanRepaymentScheduleList(UUID loanId, RequestBodyWrapperDto populateUserDetails, HttpServletRequest httpServletRequest) {
         LoanModel loan = loanRepository.findById(loanId)
                 .orElseThrow(() -> new NotFoundException("Loan for loanId: " + loanId + " not found"));
 
-        return loanRepaymentScheduleRepository.findByLoanId(loanId).stream().map(loanSchedule ->{
-            loanSchedule.setCurrency(loan.getCurrency());
+        List<LoanRepaymentScheduleModel> rawLoanSchedule = loanRepaymentScheduleRepository.findByLoanId(loanId);
+        List<LoanRepaymentScheduleDto> loanRepaymentScheduleDtoList =  new ArrayList<LoanRepaymentScheduleDto>();
+        Double openingPrincialBalance = loan.getPrincipal().doubleValue();
 
-            return loanSchedule;
-        }).toList();
+        for (LoanRepaymentScheduleModel loanRepaymentScheduleModel : rawLoanSchedule) {
+            LoanRepaymentScheduleDto loanRepaymentScheduleDto = new LoanRepaymentScheduleDto();
+            loanRepaymentScheduleDto.setDueDate(loanRepaymentScheduleModel.getDueDate());
+            loanRepaymentScheduleDto.setTotalAmount(loanRepaymentScheduleModel.getTotalAmount());
+            loanRepaymentScheduleDto.setPrincipal(loanRepaymentScheduleModel.getPrincipal());
+            loanRepaymentScheduleDto.setInterest(loanRepaymentScheduleModel.getInterest());
+            loanRepaymentScheduleDto.setPaymentStatus(loanRepaymentScheduleModel.getPaymentStatus());
+            loanRepaymentScheduleDto.setCreatedBy(loanRepaymentScheduleModel.getCreatedBy());   
+            loanRepaymentScheduleDto.setCreatedById(loanRepaymentScheduleModel.getCreatedById());  
+            loanRepaymentScheduleDto.setDateCreated(loanRepaymentScheduleModel.getDateCreated());
+            loanRepaymentScheduleDto.setLastModifiedBy(loanRepaymentScheduleModel.getLastModifiedBy());
+            loanRepaymentScheduleDto.setLastModifiedById(loanRepaymentScheduleModel.getLastModifiedById());
+            loanRepaymentScheduleDto.setLastModifiedDate(loanRepaymentScheduleModel.getLastModifiedDate());
+            loanRepaymentScheduleDto.setLoanId(loanRepaymentScheduleModel.getLoanId());
+            loanRepaymentScheduleDto.setCurrency(loanRepaymentScheduleModel.getCurrency());
+            loanRepaymentScheduleDto.setTenantId(loanRepaymentScheduleModel.getTenantId()); 
+            loanRepaymentScheduleDto.setGracePeriod(loanRepaymentScheduleModel.getGracePeriod());    
+
+            loanRepaymentScheduleDto.setOpeningPrincialBalance(openingPrincialBalance);
+            openingPrincialBalance = openingPrincialBalance - loanRepaymentScheduleModel.getPrincipal() - loanRepaymentScheduleModel.getPenaltyPaid();
+            loanRepaymentScheduleDto.setOutstandingPrincialBalance(openingPrincialBalance);
+
+            loanRepaymentScheduleDtoList.add(loanRepaymentScheduleDto);
+        }
+
+        return loanRepaymentScheduleDtoList;
+    }
+
+
+    private LocalDateTime getRepayemntDueDate(LoanModel loanDetails, int i, LocalDate repaymentDate){
+
+        switch(loanDetails.getRepaymentFrequency().toString()){
+            case "DAILY":
+                return Date.valueOf(repaymentDate.plusDays(i)).toLocalDate().atStartOfDay();
+            case "WEEKLY":
+                return Date.valueOf(repaymentDate.plusWeeks(i)).toLocalDate().atStartOfDay();
+            case "MONTHLY":
+                return Date.valueOf(repaymentDate.plusMonths(i)).toLocalDate().atStartOfDay();
+            case "QUARTERLY":
+                return Date.valueOf(repaymentDate.plusMonths(i * 3L)).toLocalDate().atStartOfDay();
+            case "BI_ANNUALLY":
+                return Date.valueOf(repaymentDate.plusMonths(i * 6L)).toLocalDate().atStartOfDay();
+            case "ANNUALLY":
+               return Date.valueOf(repaymentDate.plusYears(i)).toLocalDate().atStartOfDay();
+        }
+
+        return null;
     }
 
 }

@@ -1,16 +1,25 @@
 package com.bazaratech.seabaas.model;
 
-import java.io.Serializable;
-import java.time.LocalDateTime;
-import java.util.UUID;
-
-import com.fasterxml.jackson.annotation.JsonBackReference;
-import jakarta.persistence.*;
+import com.bazaratech.seabaas.enums.LoanRepaymentStatus;
+import jakarta.persistence.Basic;
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
+import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.Id;
+import jakarta.persistence.Lob;
+import jakarta.persistence.Table;
+import jakarta.persistence.Temporal;
+import jakarta.persistence.TemporalType;
+import jakarta.persistence.Transient;
 import lombok.Getter;
 import lombok.Setter;
 import org.hibernate.annotations.GenericGenerator;
 
-import com.bazaratech.seabaas.enums.LoanRepaymentStatus;
+import java.io.Serializable;
+import java.time.LocalDateTime;
+import java.util.UUID;
 
 /**
  *
@@ -32,6 +41,11 @@ public class LoanRepaymentScheduleModel implements Serializable {
     @Basic(optional = false)
     @Column(name = "due_date")
     private LocalDateTime dueDate;
+
+    @Basic(optional = true)
+    @Column(name = "grace_period")
+    private LocalDateTime gracePeriod;
+
 
     @Basic(optional = false)
     @Column(name = "total_amount")

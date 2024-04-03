@@ -53,7 +53,7 @@ public class LoanDto{
     private MoratoriumDuration moratoriumDuration;
     private Boolean isGraceReq;
     private Integer graceValue;
-    private String gracePeriod;
+    private LoanTenorPeriod gracePeriod;
 
     @NotNull(message = "Disbursement method cannot be null")
     private DisbursementMethodEnum disburseMethod;
@@ -105,6 +105,7 @@ public class LoanDto{
     private String customerBranch;
     private String approverBranch;
     private String approver;
+    private UUID relationshipOfficer;
     //private boolean isLoanDraft = false;
 
     /*

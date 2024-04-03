@@ -43,7 +43,7 @@ public class LoanDraftDto {
     private MoratoriumDuration moratoriumDuration;
     private Boolean isGraceReq;
     private Integer graceValue;
-    private String gracePeriod;
+    private LoanTenorPeriod gracePeriod;
 
     private DisbursementMethodEnum disburseMethod;
 
@@ -80,4 +80,5 @@ public class LoanDraftDto {
     private String customerBranch;
     private String approverBranch;
     private String approver;
+    private UUID relationshipOfficer;
 }

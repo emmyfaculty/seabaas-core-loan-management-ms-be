@@ -7,6 +7,10 @@ import java.io.Serializable;
 import java.time.LocalDateTime;
 import java.util.UUID;
 
+import org.springframework.cglib.core.Local;
+
+import com.bazaratech.seabaas.enums.LoanRepaymentStatus;
+
 @Getter
 @Setter
 public class LoanRepaymentScheduleDto implements Serializable {
@@ -15,18 +19,27 @@ public class LoanRepaymentScheduleDto implements Serializable {
     private UUID id;
     private String scheduleData;
     private LocalDateTime deletedDate;
-    private String deletedById;
+    private UUID deletedById;
     private String deleteBy;
-    private String createdById;
+    private UUID createdById;
     private String createdBy;
     private LocalDateTime dateCreated;
-    private String lastModifiedById;
+    private UUID lastModifiedById;
     private String lastModifiedBy;
     private LocalDateTime lastModifiedDate;
     private String tenantId;
-
-    // Reference to LoanModel
     private UUID loanId;
+    private double totalAmount;
+    private double principal;
+    private double interest;
+    private LoanRepaymentStatus paymentStatus;
+    private LocalDateTime dueDate;
+    private String currency;
+    private double outstandingPrincialBalance;
+    private double openingPrincialBalance;
+    private LocalDateTime gracePeriod;
+
+
 
 }
 
