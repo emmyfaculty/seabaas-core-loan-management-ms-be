@@ -282,7 +282,7 @@ public class LoanService {
 
         if(existingLoan.getApplicationStage().equals(LoanActivityState.IN_REVIEW)) {
 
-            String loanAccount = LoanAccountNumberGenerator
+            String loanAccountNumber = LoanAccountNumberGenerator
                     .generateLoanAccountNumber(existingLoan.getDateCreated(),
                             existingLoan.getCustomerId(),
                             existingLoan.getPrincipal(),
