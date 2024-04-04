@@ -71,7 +71,15 @@ public class LoanRepaymentScheduleModel implements Serializable {
     @Column(name = "principal_paid")
     private Double principalPaid;
 
-    @Basic(optional = false)
+    @Column(name = "interest_accrued")
+    private Double interestAccrued;
+
+    @Column(name = "fees_accrued")
+    private Double feesAccrued;
+
+    @Column(name = "penalty_accrued")
+    private Double penaltyAccrued;
+
     @Column(name = "interest_paid")
     private Double interestPaid;
 

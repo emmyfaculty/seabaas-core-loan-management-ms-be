@@ -11,6 +11,7 @@ import com.bazaratech.seabaas.dto.request.UserDto;
 import com.bazaratech.seabaas.dto.response.JournalResponseBodyDto;
 import com.bazaratech.seabaas.enums.AccountEventEnum;
 import com.bazaratech.seabaas.enums.LoanActivityState;
+import com.bazaratech.seabaas.enums.LoanStatus;
 import com.bazaratech.seabaas.exceptions.BadRequestException;
 import com.bazaratech.seabaas.exceptions.InternalErrorException;
 import com.bazaratech.seabaas.exceptions.NotFoundException;
@@ -106,6 +107,7 @@ public class LoanDisbursementProcessor {
         loan.setDisburseLoanDetailsCollection(disburseLoanDetailsModels);
         loan.setLoanRecord(true);
         loan.setLoanRequest(false);
+        loan.setStatus(LoanStatus.DISBURSED);
         loanRepository.save(loan);
 
         return customerJournalResponse;
