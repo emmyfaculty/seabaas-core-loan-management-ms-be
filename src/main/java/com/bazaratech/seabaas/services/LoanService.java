@@ -24,9 +24,11 @@ import com.bazaratech.seabaas.exceptions.InternalErrorException;
 import com.bazaratech.seabaas.exceptions.NotFoundException;
 import com.bazaratech.seabaas.model.LoanActivityModel;
 import com.bazaratech.seabaas.model.LoanModel;
+import com.bazaratech.seabaas.model.LoanRepaymentScheduleModel;
 import com.bazaratech.seabaas.model.SystemEventsAuditModel;
 import com.bazaratech.seabaas.processors.LoanDisbursementProcessor;
 import com.bazaratech.seabaas.repository.LoanActivityRepository;
+import com.bazaratech.seabaas.repository.LoanRepaymentScheduleRepository;
 import com.bazaratech.seabaas.repository.LoanRepository;
 import com.bazaratech.seabaas.repository.SystemEventsAuditRepository;
 import com.bazaratech.seabaas.util.LoanAccountNumberGenerator;
@@ -67,6 +69,7 @@ public class LoanService {
     private final ModelMapper modelMapper;
     private final DisbursementMethodService disbursementMethodService;
     private final SystemEventsAuditService systemEventsAuditService;
+    private final LoanRepaymentScheduleRepository loanRepaymentScheduleRepository;
     private final RetrieveProductDetails retrieveProductDetails;
     private final LoanDisbursementProcessor loanDisbursementProcessor;
 
@@ -74,7 +77,7 @@ public class LoanService {
     public LoanService(LoanRepository loanRepository,
                        LoanActivityRepository loanActivityRepository,
                        ModelMapper modelMapper, DisbursementMethodService disbursementMethodService, SystemEventsAuditService systemEventsAuditService, SystemEventsAuditRepository systemEventsAuditRepository,
-                       RetrieveProductDetails retrieveProductDetails, LoanDisbursementProcessor loanDisbursementProcessor) {
+                       RetrieveProductDetails retrieveProductDetails, LoanDisbursementProcessor loanDisbursementProcessor, LoanRepaymentScheduleRepository loanRepaymentScheduleRepository) {
         this.loanRepository = loanRepository;
         this.loanActivityRepository = loanActivityRepository;
         this.modelMapper = modelMapper;
@@ -82,6 +85,7 @@ public class LoanService {
         this.systemEventsAuditService = systemEventsAuditService;
         this.retrieveProductDetails = retrieveProductDetails;
         this.loanDisbursementProcessor = loanDisbursementProcessor;
+        this.loanRepaymentScheduleRepository = loanRepaymentScheduleRepository;
     }
 
     public ResponseBodyWrapperDto<LoanResponseBodyDto> createLoan(RequestBodyWrapperDto request, String token, HttpServletRequest httpServletRequest) {
@@ -327,6 +331,12 @@ public class LoanService {
             }
 
             //initiateInterestAccrual(updatedLoan);
+            List<LoanRepaymentScheduleModel> loanRepaymentSchedule = loanRepaymentScheduleRepository.findByLoanId(updatedLoan.getLoanId());
+            loanRepaymentSchedule.forEach(schedule -> {
+                schedule.setInterestAccrued(schedule.getInterest());
+                loanRepaymentScheduleRepository.save(schedule);
+            });
+        
 
             return new ResponseBodyWrapperDto<>(createResponseStatusDto(), loanResponse);
         } else {
@@ -771,18 +781,19 @@ public class LoanService {
     }
 
 
-    @Async
-    protected void initiateInterestAccrual(LoanModel loan) {
-        //check if interest accrual is on approval
-        if (InterestAccrualOptionEnum.SCHEDULED_DATE.equals(loan.getInterestAccrualOption())) {
-            //scheduled date
-        } else {
-            //on approval
-        }
-    }
+    // @Async
+    // protected void initiateInterestAccrual(LoanModel loan) {
+    //     //check if interest accrual is on approval
+    //     if (InterestAccrualOptionEnum.SCHEDULED_DATE.equals(loan.getInterestAccrualOption())) {
+    //         //scheduled date
+    //     } else { 
+    //         //on approval - Accrue interest on approval
+    //         EODService eodService = new EODService();
+    //         eodService.calculateInterestAccured(loan);
+    //     }
+    // }
 
     protected void scheduleLoanForDisbursementOnSpecificDate(LoanModel loan) {
-
         loan.setDisburseDate(Timestamp.valueOf(loan.getDisburseDate().toString()));
         loanRepository.save(loan);
     }

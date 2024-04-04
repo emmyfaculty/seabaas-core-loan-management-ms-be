@@ -1,6 +1,7 @@
 package com.bazaratech.seabaas.services;
 
 import com.bazaratech.seabaas.dto.EffectiveLoanDetailsDto;
+import com.bazaratech.seabaas.enums.DisbursementMethodEnum;
 import com.bazaratech.seabaas.enums.InterestAccrualOptionEnum;
 import com.bazaratech.seabaas.enums.LoanRepaymentStatus;
 import com.bazaratech.seabaas.enums.LoanStatus;
@@ -55,6 +56,21 @@ public class EODService {
 
         log.info("EodActivitiesService | UPDATED SCHEDULES PAYMENT STATUS");
 
+        // get all loan that need to be disbursed today and disburse
+        loanRepository.findAllByStatusAndDisburseMethod(LoanStatus.APPROVED, DisbursementMethodEnum.SCHEDULED_DISBURSEMENT_DATE).forEach(loan -> {  
+            if (loan.getDisburseDate().equals(LocalDateTime.now())) {
+            //     // disburse loan
+            //     // disburseLoanToCustomer(loan, accessToken, loanApprover);
+                loan.setStatus(LoanStatus.DISBURSED);
+                loanRepository.save(loan);
+            }
+
+        });
+
+        
+        log.info("EodActivitiesService | DISBURSED LOANS");
+
+        
         // get all loans that are disbursed
         loanRepository.findAllByStatus(LoanStatus.DISBURSED).forEach(loan -> {
 
@@ -64,6 +80,7 @@ public class EODService {
                 log.info("EodActivitiesService | skipped : {} | EOD already run for today", loan.getLoanId());
                 return;
             }
+
 
             // process repayment
 
@@ -100,16 +117,6 @@ public class EODService {
         // calculate interest accured for the day 
         EffectiveLoanDetailsDto effiectiveRates = LoanRepaymentScheduleService.getEffectiveLoanDetails(loan);
 
-        if(loan.getInterestAccrualOption() == InterestAccrualOptionEnum.ON_REQUEST_APPROVAL){ 
-            // all interest is accrued on disbursement 
-            List<LoanRepaymentScheduleModel> loanRepaymentSchedule = loanRepaymentScheduleRepository.findByLoanId(loan.getLoanId());
-            loanRepaymentSchedule.forEach(schedule -> {
-                schedule.setInterestAccrued(schedule.getInterest());
-                loanRepaymentScheduleRepository.save(schedule);
-            });
-        } else {
-
-            // calculate interest accrued for the day
             List<LoanRepaymentScheduleModel> loanRepaymentSchedule = loanRepaymentScheduleRepository.findByLoanId(loan.getLoanId());
             loanRepaymentSchedule.forEach(schedule -> {
                 Double interestAccrued = schedule.getInterestAccrued();
@@ -125,7 +132,7 @@ public class EODService {
                     }
                 }
             });
-        }
+        
     }
 
 }
