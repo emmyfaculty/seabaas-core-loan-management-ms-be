@@ -69,6 +69,7 @@ public class LoanDto {
     private String approverBranch;
     private String approver;
     private String relationshipOfficer;
+    private String approverComment;
         /*
         @JsonManagedReference
         private Collection<DisburseLoanDetailsDTO> disburseLoanDetailsCollection;

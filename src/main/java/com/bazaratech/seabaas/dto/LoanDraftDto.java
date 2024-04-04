@@ -81,4 +81,5 @@ public class LoanDraftDto {
     private String approverBranch;
     private String approver;
     private String relationshipOfficer;
+    private String approverComment;
 }

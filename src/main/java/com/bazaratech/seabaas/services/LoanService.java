@@ -1,7 +1,5 @@
 package com.bazaratech.seabaas.services;
 
-import static com.bazaratech.seabaas.util.DateTimeUtil.getCurrentTimestamp;
-
 import com.bazaratech.seabaas.client.product.RetrieveProductDetails;
 import com.bazaratech.seabaas.dto.LoanDraftDto;
 import com.bazaratech.seabaas.dto.LoanDto;
@@ -9,13 +7,13 @@ import com.bazaratech.seabaas.dto.ProductResponseDto;
 import com.bazaratech.seabaas.dto.request.LoanCheckerRequestDto;
 import com.bazaratech.seabaas.dto.request.RequestBodyWrapperDraftDto;
 import com.bazaratech.seabaas.dto.request.RequestBodyWrapperDto;
+import com.bazaratech.seabaas.dto.request.RequestBodyWrapperLoanRoutingDto;
 import com.bazaratech.seabaas.dto.request.UserDto;
 import com.bazaratech.seabaas.dto.response.LoanResponseBodyDto;
 import com.bazaratech.seabaas.dto.response.ResponseBodyWrapperDto;
 import com.bazaratech.seabaas.dto.response.ResponseStatusDto;
 import com.bazaratech.seabaas.enums.InterestAccrualOptionEnum;
 import com.bazaratech.seabaas.enums.LoanActivityState;
-import com.bazaratech.seabaas.enums.LoanFilterRecordStatus;
 import com.bazaratech.seabaas.enums.LoanStatus;
 import com.bazaratech.seabaas.enums.LoanTenorPeriod;
 import com.bazaratech.seabaas.enums.RequestStatusEnum;
@@ -33,7 +31,6 @@ import com.bazaratech.seabaas.util.LoanAccountNumberGenerator;
 import com.bazaratech.seabaas.util.ModelMapperUtil;
 import com.google.gson.Gson;
 import jakarta.servlet.http.HttpServletRequest;
-import jakarta.transaction.Transactional;
 import org.modelmapper.ModelMapper;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -635,6 +632,51 @@ public class LoanService {
         return new ResponseBodyWrapperDto<>(createResponseStatusDto(), Arrays.asList(LoanActivityState.values()));
     }
 
+
+    public ResponseBodyWrapperDto<LoanResponseBodyDto> routingLoans(UUID loanId, RequestBodyWrapperLoanRoutingDto request, HttpServletRequest httpServletRequest){
+        UserDto user = request.getPermission().getUser();
+
+        if ((user.getUsername() != null) && (!user.getUsername().isEmpty())) {
+            user.setUsername(user.getUsername());
+        } else {
+            user.setUsername(user.getEmail());
+        }
+
+        LoanModel existingLoan = loanRepository.findById(loanId).orElseThrow(
+                () -> new NotFoundException("Loan with loan id: " + loanId + " not found"));
+
+        String username = request.getRoutingDetails().getUsername();
+
+        if ( username == null)
+            username = request.getRoutingDetails().getEmailAddress();
+
+        existingLoan.setLoanRequest(true);
+        existingLoan.setApproverBranch(request.getRoutingDetails().getBranchCode());
+        existingLoan.setCustomerBranch(request.getRoutingDetails().getBranchCode());
+        existingLoan.setCreatedById(request.getRoutingDetails().getUserId());
+        existingLoan.setCreatedBy(username);
+        existingLoan.setApprovedDate(getCurrentTimestamp());
+        existingLoan.setApproverComment(request.getRoutingDetails().getRoutingComment());
+        existingLoan.setLastModifiedById(user.getId());
+        existingLoan.setLastModifiedBy(user.getUsername());
+        existingLoan.setLastModifiedDate(getCurrentTimestamp());
+
+        existingLoan.setApplicationStage(request.getApprovalCode());
+
+        LoanModel reroutedLoan = loanRepository.save(existingLoan);
+
+        LoanResponseBodyDto loanResponse = new LoanResponseBodyDto();
+        loanResponse.setLoan(convertModelToDto(reroutedLoan));
+        loanResponse.setLoanAccount(reroutedLoan.getLoanAccount());
+        loanResponse.setLoanId(reroutedLoan.getLoanId());
+        loanResponse.setLoanStatus(reroutedLoan.getApplicationStage());
+        loanResponse.setUpdatedOn(reroutedLoan.getLastModifiedDate());
+
+        routingLoanSystemsAuditEvent(request, loanId, httpServletRequest);
+
+        return new ResponseBodyWrapperDto<>(createResponseStatusDto(), loanResponse);
+    }
+
     private ResponseStatusDto createResponseStatusDto() {
         ResponseStatusDto status = new ResponseStatusDto();
         status.setStatusDesc("Success");
@@ -752,6 +794,23 @@ public class LoanService {
         systemEventsAuditModel.setDateCreated(getCurrentTimestamp());
         systemEventsAuditModel.setEventDescription(eventName);
         systemEventsAuditModel.setEventType(eventType);
+        systemEventsAuditModel.setLoanId(loanId);
+        systemEventsAuditModel.setDetails(new Gson().toJson(request));
+        systemEventsAuditModel.setActorId(request.getPermission().getUser().getId());
+        systemEventsAuditModel.setActorUsername(request.getPermission().getUser().getUsername());
+        systemEventsAuditModel.setCreatedBy(request.getPermission().getUser().getUsername());
+        systemEventsAuditModel.setAccessIpAddress(httpServletRequest.getRemoteAddr());
+        systemEventsAuditModel.setUserAgent(httpServletRequest.getHeader("User-Agent"));
+
+        systemEventsAuditService.createEvent(systemEventsAuditModel);
+    }
+
+    @Async
+    protected void routingLoanSystemsAuditEvent(RequestBodyWrapperLoanRoutingDto request, UUID loanId, HttpServletRequest httpServletRequest) {
+        SystemEventsAuditModel systemEventsAuditModel = new SystemEventsAuditModel();
+        systemEventsAuditModel.setDateCreated(getCurrentTimestamp());
+        systemEventsAuditModel.setEventDescription("routingLoans");
+        systemEventsAuditModel.setEventType(LoanActivityState.UPDATED);
         systemEventsAuditModel.setLoanId(loanId);
         systemEventsAuditModel.setDetails(new Gson().toJson(request));
         systemEventsAuditModel.setActorId(request.getPermission().getUser().getId());
