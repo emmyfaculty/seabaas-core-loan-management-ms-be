@@ -11,6 +11,10 @@ logging:
                 web: DEBUG
 server:
     port: 8082
+    error:
+        include-message: always
+        include-binding-errors: always
+        include-stacktrace: always
 spring:
     datasource:
         driver-class-name: org.postgresql.Driver
