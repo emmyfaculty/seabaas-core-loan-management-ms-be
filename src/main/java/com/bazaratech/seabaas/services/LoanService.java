@@ -377,7 +377,7 @@ public class LoanService {
             user.setUsername(user.getEmail());
         }
         LoanModel existingLoan = loanRepository.findById(loanId).orElseThrow(
-                () -> new NotFoundException("Loan with loan id: "+loanId+" not found"));
+                () -> new NotFoundException("Loan with loan id: "+loanId.toString()+" not found"));
 
         LoanResponseBodyDto loanResponse = new LoanResponseBodyDto();
         loanResponse.setLoan(convertModelToDto(existingLoan));
