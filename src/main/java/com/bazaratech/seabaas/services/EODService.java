@@ -4,6 +4,7 @@ import com.bazaratech.seabaas.enums.LoanStatus;
 import com.bazaratech.seabaas.repository.EODRecordRepository;
 import com.bazaratech.seabaas.repository.LoanRepaymentScheduleRepository;
 import com.bazaratech.seabaas.repository.LoanRepository;
+import com.fasterxml.jackson.core.JsonProcessingException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.scheduling.annotation.Async;
@@ -38,7 +39,12 @@ public class EODService {
         loanRepository.findAllByStatus(LoanStatus.APPROVED)
                         .stream().filter(loan ->
                         loan.getDisburseDate().compareTo(Timestamp.valueOf(LocalDateTime.now())) <= 0).forEach(loan -> {
-                            loanDisbursementService.disburseLoanToCustomer(loan, "");
+                            try {
+                                log.info("Processing Loan disbursement for Loan ID [" + loan.getLoanId()+"]");
+                                loanDisbursementService.disburseLoanToCustomer(loan, "");
+                            } catch (JsonProcessingException ex) {
+                                log.error("JSON processing exception occurred while converting journal request and response object to json objects: " + ex.getMessage());
+                            }
                 });
         
         /* loanRepository.findAllByStatus(LoanStatus.DISBURSED).forEach(loan -> {

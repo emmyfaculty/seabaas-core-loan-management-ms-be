@@ -17,6 +17,8 @@ import com.bazaratech.seabaas.model.DisburseLoanDetailsModel;
 import com.bazaratech.seabaas.model.LoanModel;
 import com.bazaratech.seabaas.repository.LoanRepository;
 import com.bazaratech.seabaas.util.CommonUtil;
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.ResponseEntity;
@@ -24,20 +26,22 @@ import org.springframework.stereotype.Service;
 import java.time.LocalDateTime;
 import java.util.*;
 
-@Slf4j
 @Service
+@Slf4j
 public class LoanDisbursementService {
 
     private final LoanRepository loanRepository;
     private final RetrieveProductDetails productDetails;
     private final CustomerJournalCreatorClient customerJournalCreatorClient;
+    private final ObjectMapper objectMapper;
 
     @Autowired
     public LoanDisbursementService(final LoanRepository loanRepository, final RetrieveProductDetails productDetails,
-                                   final CustomerJournalCreatorClient customerJournalCreatorClient) {
+                                     final CustomerJournalCreatorClient customerJournalCreatorClient, final ObjectMapper objectMapper) {
         this.loanRepository = loanRepository;
         this.productDetails = productDetails;
         this.customerJournalCreatorClient = customerJournalCreatorClient;
+        this.objectMapper = objectMapper;
     }
 
     /**
@@ -48,15 +52,15 @@ public class LoanDisbursementService {
      * @param accessToken  - the approver's accessToken
      * @return
      */
-    public JournalResponseBodyDto disburseLoanToCustomer(final LoanModel loan, final String accessToken) {
+    public JournalResponseBodyDto disburseLoanToCustomer(final LoanModel loan, final String accessToken) throws JsonProcessingException {
 
+        log.info("disburseLoanToCustomer invoked. ProductId "+ loan.getProductId());
 
-        // step2: api request to fetch accounting entries from product endpoint:
-        // get -> accountingEntry.
         ProductResponseDto productResponseDto = productDetails.retrieveProductDetails(loan.getProductId(), accessToken);
 
-        Optional<AccountingEntryDto> accountingEntry = CommonUtil.findAccountingEntryByEventName(productResponseDto.getResponseData().getAccountingEntries(),
+        Optional<AccountingEntryDto> accountingEntry = CommonUtil.findAccountingEntryByEventName(productResponseDto.getResponseData().getAccountingEntry(),
                 AccountEventEnum.Disbursement);
+        log.info("Retrieved Accounting Entry as" + accountingEntry.get().getAccountEvent());
 
         if (!accountingEntry.isPresent()) {
             throw new BadRequestException("Account Event 'Disbursement' is missing in the " +
@@ -66,12 +70,12 @@ public class LoanDisbursementService {
                     " accountingEntry for the loan product with Product ID [" + loan.getProductId() + "]");
         }
 
-        // step4: api request to /postjournal endpoint to post customer journal
         String approverUsername = loan.getApprover();
-        CustomerJournalDto customerJournalDto = createCustomerJournalDtoObject(loan, accountingEntry.get().getDebitLedger().getGl(), approverUsername);
+
+        CustomerJournalDto customerJournalDto = createCustomerJournalDtoObject(loan, accountingEntry.get().getDebitLedger().getAccountNumber(), approverUsername);
 
         ResponseEntity<JournalResponseBodyDto> customerJournalDtoResponse =
-                customerJournalCreatorClient.createCustomerJournalEntry(customerJournalDto, accessToken);
+                customerJournalCreatorClient.createCustomerJournalEntry(customerJournalDto);
 
         if (!customerJournalDtoResponse.getStatusCode().is2xxSuccessful()) {
             throw new InternalErrorException("An error occurred while trying post journal for " +
@@ -84,14 +88,18 @@ public class LoanDisbursementService {
                     "loan account[ " + loan.getLoanAccount() + "]. Error message: " + customerJournalResponse.getErrorMessage());
         }
 
-        /* Post Execution steps */
-        // Step1: update customer's loan : Fields (disbursement_account_ledger_id: {debitLedgerId},
-        // applicationStage: {Approved/Performing}, approver/approvingbranch, approving date)
-
+        String customerJournalJsonString = "";
+        String customerJournalResponseJsonString = "";
+        try {
+            customerJournalJsonString = objectMapper.writeValueAsString(customerJournalDto);
+            customerJournalResponseJsonString = objectMapper.writeValueAsString(customerJournalDtoResponse.getBody());
+        } catch (JsonProcessingException ex) {
+            log.error("JSON processing exception occurred while converting journal request and response object to json objects: " + ex.getMessage());
+        }
         DisburseLoanDetailsModel disburseLoanDetailsModel = createDisburseLoanDetailsModelObject(
-                loan, approverUsername, loan.getApprovedById().toString());
-        disburseLoanDetailsModel.setJournalPostingRequest(customerJournalDto.toString());
-        disburseLoanDetailsModel.setJournalPostingResponse(customerJournalDtoResponse.toString());
+                loan, approverUsername);
+        disburseLoanDetailsModel.setJournalPostingRequest(customerJournalJsonString);
+        disburseLoanDetailsModel.setJournalPostingResponse(customerJournalResponseJsonString);
 
         Collection<DisburseLoanDetailsModel> disburseLoanDetailsModels = new HashSet<>();
         disburseLoanDetailsModels.add(disburseLoanDetailsModel);
@@ -105,7 +113,6 @@ public class LoanDisbursementService {
         loan.setLoanRequest(false);
         loanRepository.save(loan);
 
-        log.info("Loan Disbursed successfully to customer [id=" + loan.getCustomerId()+"]");
         return customerJournalResponse;
     }
 
@@ -121,13 +128,15 @@ public class LoanDisbursementService {
         // We are creating a credit entry for the customer's account
         CustomerJournalDto.CreditEntries creditEntries = CustomerJournalDto.CreditEntries.builder()
                 .creditAmount(loan.getPrincipal())
-                .creditAccountNumber(loan.getLoanAccount())
+                .creditAccountNumber(loan.getDisburseAcct())
+                .creditNarration("")
                 .build();
 
         // We are creating a debit entry for the lender
         CustomerJournalDto.DebitEntries debitEntries = CustomerJournalDto.DebitEntries.builder()
                 .debitAmount(loan.getPrincipal())
                 .debitAccountNumber(debitAccountNumber)
+                .debitNarration("Disbursing loan to customer -" + loan.getCustomerName()+"")
                 .build();
 
         CustomerJournalDto customerJournalDto = CustomerJournalDto.builder()
@@ -135,11 +144,20 @@ public class LoanDisbursementService {
                 .initiatedBy(approverUsername)
                 .approvedBy(approverUsername)
                 .postedBy(approverUsername)
+                .transactionCategory(0)
+                .transactionSource(2)
+                .transactionSubSource(1)
+                .initiatedByBranchCode(loan.getApproverBranch()) // need to change this
+                .approvedByBranchCode(loan.getApproverBranch()) // need to change this
+                .postedByBranchCode(loan.getApproverBranch()) // need to change this
+                .thirdPartySource("WithinBankTransfer")
                 .currencyCode(loan.getCurrency())
-                .approvedDate(LocalDateTime.now())
-                .initiatedDate(LocalDateTime.now())
-                .creditEntries(creditEntries)
-                .debitEntries(debitEntries)
+                .approvedDate(loan.getApprovedDate().toLocalDateTime())
+                .initiatedDate(loan.getApprovedDate().toLocalDateTime())
+                .valueDate(LocalDateTime.now())
+                .postedDate(LocalDateTime.now())
+                .creditEntries(List.of(creditEntries))
+                .debitEntries(List.of(debitEntries))
                 .build();
 
         return customerJournalDto;
@@ -151,22 +169,21 @@ public class LoanDisbursementService {
      *
      * @param loan                 - the Loan Object
      * @param loanApproverUsername - the Loan approver's username
-     * @param loanApproverId       - the Loan approver's Id
      * @return
      */
-    public DisburseLoanDetailsModel createDisburseLoanDetailsModelObject(final LoanModel loan, final String loanApproverUsername,
-                                                                         final String loanApproverId) {
+    public DisburseLoanDetailsModel createDisburseLoanDetailsModelObject(final LoanModel loan, final String loanApproverUsername) {
 
         DisburseLoanDetailsModel disburseLoanDetailsModel = new DisburseLoanDetailsModel();
         disburseLoanDetailsModel.setLoanId(loan);
         disburseLoanDetailsModel.setApprovedBy(loanApproverUsername);
         disburseLoanDetailsModel.setDisbursementMethod(loan.getDisburseMethod().name());
-        disburseLoanDetailsModel.setJournalPostingRequest("");
-        disburseLoanDetailsModel.setJournalPostingResponse("");
-        disburseLoanDetailsModel.setApprovedById(loanApproverUsername);
-        disburseLoanDetailsModel.setCreatedBy(loanApproverUsername);
-        disburseLoanDetailsModel.setCreatedById(loanApproverId);
+        disburseLoanDetailsModel.setApprovedById(loan.getApprovedById());
+        disburseLoanDetailsModel.setCreatedBy(loan.getCreatedBy());
+        disburseLoanDetailsModel.setCreatedById(loan.getCreatedById());
         disburseLoanDetailsModel.setDateCreated(LocalDateTime.now());
+        disburseLoanDetailsModel.setApprovedDate(loan.getApprovedDate().toLocalDateTime());
+        disburseLoanDetailsModel.setTenantId(loan.getTenantId());
+
         Collection<DisburseLoanDetailsModel> disburseLoanDetailsModels = new HashSet<>();
         disburseLoanDetailsModels.add(disburseLoanDetailsModel);
 

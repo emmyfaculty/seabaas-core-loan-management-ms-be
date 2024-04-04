@@ -1,7 +1,11 @@
 package com.bazaratech.seabaas.dto.request;
 
 import java.math.BigDecimal;
+import java.time.Instant;
 import java.time.LocalDateTime;
+import java.util.List;
+
+import com.fasterxml.jackson.annotation.JsonProperty;
 import lombok.Builder;
 import lombok.Data;
 
@@ -28,8 +32,10 @@ public class CustomerJournalDto {
     private int transactionSource;
     private int transactionSubSource;
     private String thirdPartySource;
-    private DebitEntries debitEntries;
-    private CreditEntries creditEntries;
+    @JsonProperty("debitEntries")
+    private List<DebitEntries> debitEntries;
+    @JsonProperty("creditEntries")
+    private List<CreditEntries> creditEntries;
 
     @Data
     @Builder

@@ -27,6 +27,7 @@ import com.bazaratech.seabaas.repository.LoanRepository;
 import com.bazaratech.seabaas.repository.SystemEventsAuditRepository;
 import com.bazaratech.seabaas.util.LoanAccountNumberGenerator;
 import com.bazaratech.seabaas.util.ModelMapperUtil;
+import com.fasterxml.jackson.core.JsonProcessingException;
 import com.google.gson.Gson;
 import jakarta.servlet.http.HttpServletRequest;
 import org.modelmapper.ModelMapper;
@@ -265,7 +266,7 @@ public class LoanService {
     }
 
     public ResponseBodyWrapperDto<LoanResponseBodyDto> approveLoan(UUID loanId, LoanCheckerRequestDto request,
-                                                                   HttpServletRequest httpServletRequest, final String accessToken) {
+                                                                   HttpServletRequest httpServletRequest, final String accessToken) throws JsonProcessingException {
         UserDto user = request.getPermission().getUser();
 
         if ((user.getUsername() == null) || (user.getUsername().isEmpty())) {
@@ -312,7 +313,7 @@ public class LoanService {
             logLoanActivities(updatedLoan, LoanActivityState.APPROVED, "approveLoan");
             recordSystemsAuditEvent(requestBodyWrapperDto, "approveLoan", loanId, LoanActivityState.APPROVED, httpServletRequest);
             //check if disbursement is upon approval
-            /*if (disbursementMethodService.isDisbursementDateRequired(updatedLoan.getDisburseMethod()) &&
+            if (disbursementMethodService.isDisbursementDateRequired(updatedLoan.getDisburseMethod()) &&
                     (updatedLoan.getDisburseDate()).compareTo(Timestamp.valueOf(LocalDateTime.now())) > 0) {
                 //schedule disbursement on a given date
                 scheduleLoanForDisbursementOnSpecificDate(updatedLoan);
@@ -321,7 +322,6 @@ public class LoanService {
                 loanDisbursementProcessor.disburseLoanToCustomer(updatedLoan, accessToken);
             }
 
-             */
             //initiateInterestAccrual(updatedLoan);
 
             return new ResponseBodyWrapperDto<>(createResponseStatusDto(), loanResponse);

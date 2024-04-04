@@ -3,7 +3,6 @@ package com.bazaratech.seabaas.model;
 import java.io.Serializable;
 import java.time.LocalDateTime;
 import java.util.UUID;
-
 import com.fasterxml.jackson.annotation.JsonBackReference;
 import jakarta.persistence.*;
 import lombok.Getter;
@@ -28,13 +27,13 @@ public class DisburseLoanDetailsModel implements Serializable {
     @Column(name = "id", columnDefinition = "BINARY(16)")
     private UUID id;
     @Lob
-    @Column(name = "journal_posting_request")
+    @Column(name = "journal_posting_request", columnDefinition = "jsonb")
     private String journalPostingRequest;
     @Basic(optional = false)
     @Column(name = "disbursement_method")
     private String disbursementMethod;
     @Lob
-    @Column(name = "jourrnal_posting_response")
+    @Column(name = "journal_posting_response", columnDefinition = "jsonb")
     private String journalPostingResponse;
     @Column(name = "disburse_date")
     @Temporal(TemporalType.TIMESTAMP)
@@ -42,7 +41,7 @@ public class DisburseLoanDetailsModel implements Serializable {
     @Basic(optional = false)
     @Lob
     @Column(name = "created_by_id")
-    private String createdById;
+    private UUID createdById;
     @Basic(optional = false)
     @Column(name = "created_by")
     private String createdBy;
@@ -52,7 +51,7 @@ public class DisburseLoanDetailsModel implements Serializable {
     private LocalDateTime dateCreated;
     @Lob
     @Column(name = "last_modified_by_id")
-    private String lastModifiedById;
+    private UUID lastModifiedById;
     @Column(name = "last_modified_by")
     private String lastModifiedBy;
     @Column(name = "last_modified_date")
@@ -62,7 +61,7 @@ public class DisburseLoanDetailsModel implements Serializable {
     private String approvedBy;
     @Lob
     @Column(name = "approved_by_id")
-    private String approvedById;
+    private UUID approvedById;
     @Column(name = "approved_date")
     @Temporal(TemporalType.TIMESTAMP)
     private LocalDateTime approvedDate;
@@ -74,7 +73,7 @@ public class DisburseLoanDetailsModel implements Serializable {
     private LocalDateTime deletedDate;
     @Lob
     @Column(name = "deleted_by_id")
-    private String deletedById;
+    private UUID deletedById;
     @Column(name = "delete_by")
     private String deleteBy;
 

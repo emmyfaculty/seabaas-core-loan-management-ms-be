@@ -1,6 +1,8 @@
 package com.bazaratech.seabaas.dto;
 
 import com.bazaratech.seabaas.enums.LoanTenorPeriod;
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+import com.fasterxml.jackson.annotation.JsonProperty;
 import lombok.Getter;
 import lombok.Setter;
 import java.time.LocalDateTime;
@@ -25,6 +27,7 @@ public class ProductResponseDto {
 
     @Getter
     @Setter
+    @JsonIgnoreProperties(ignoreUnknown = true)
     public static class ProductDataDto {
         private UUID id;
         private String name;
@@ -49,6 +52,7 @@ public class ProductResponseDto {
         private LocalDateTime lastModifiedDate;
         private boolean isDeleted;
         private UUID productCategoryId;
-        private List<AccountingEntryDto> accountingEntries;
+        @JsonProperty("accountingEntry")
+        private List<AccountingEntryDto> accountingEntry;
     }
 }
