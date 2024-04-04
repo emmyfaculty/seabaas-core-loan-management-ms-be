@@ -306,7 +306,7 @@ public class LoanModel implements Serializable {
     @Column(name = "is_record")
     private boolean isLoanRecord;
     @Column(name = "relationship_officer")
-    private UUID relationshipOfficer;
+    private String relationshipOfficer;
 
 
     @JsonManagedReference
