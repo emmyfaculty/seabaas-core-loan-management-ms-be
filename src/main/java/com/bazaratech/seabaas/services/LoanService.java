@@ -321,24 +321,25 @@ public class LoanService {
             logLoanActivities(updatedLoan, LoanActivityState.APPROVED, "approveLoan");
             recordSystemsAuditEvent(requestBodyWrapperDto, "approveLoan", loanId, LoanActivityState.APPROVED, httpServletRequest);
             //check if disbursement is upon approval
-            if (disbursementMethodService.isDisbursementDateRequired(updatedLoan.getDisburseMethod()) &&
-                    (updatedLoan.getDisburseDate()).compareTo(Timestamp.valueOf(LocalDateTime.now())) > 0) {
-                //schedule disbursement on a given date
-                scheduleLoanForDisbursementOnSpecificDate(updatedLoan);
-            } else {
-                //disburse upon approval
-                loanDisbursementProcessor.disburseLoanToCustomer(updatedLoan, accessToken, user);
-            }
+            // if (disbursementMethodService.isDisbursementDateRequired(updatedLoan.getDisburseMethod()) &&
+            //         (updatedLoan.getDisburseDate()).compareTo(Timestamp.valueOf(LocalDateTime.now())) > 0) {
+            //     //schedule disbursement on a given date
+            //     scheduleLoanForDisbursementOnSpecificDate(updatedLoan);
+            // } else {
+            //     //disburse upon approval
+            //     loanDisbursementProcessor.disburseLoanToCustomer(updatedLoan, accessToken, user);
+            // }
 
-            //initiateInterestAccrual(updatedLoan);
-            List<LoanRepaymentScheduleModel> loanRepaymentSchedule = loanRepaymentScheduleRepository.findByLoanId(updatedLoan.getLoanId());
-            loanRepaymentSchedule.forEach(schedule -> {
-                schedule.setInterestAccrued(schedule.getInterest());
-                loanRepaymentScheduleRepository.save(schedule);
-                // TODO: call journal service for interest accural  
-            });
-            
-        
+            if(updatedLoan.getInterestAccrualOption().equals(InterestAccrualOptionEnum.ON_REQUEST_APPROVAL)){
+                //initiateInterestAccrual(updatedLoan);
+                List<LoanRepaymentScheduleModel> loanRepaymentSchedule = loanRepaymentScheduleRepository.findByLoanId(updatedLoan.getLoanId());
+                loanRepaymentSchedule.forEach(schedule -> {
+                    schedule.setInterestAccrued(schedule.getInterest());
+                    loanRepaymentScheduleRepository.save(schedule);
+                    // TODO: call journal service for interest accural  
+                });
+
+            }
 
             return new ResponseBodyWrapperDto<>(createResponseStatusDto(), loanResponse);
         } else {
