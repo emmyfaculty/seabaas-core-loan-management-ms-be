@@ -335,7 +335,9 @@ public class LoanService {
             loanRepaymentSchedule.forEach(schedule -> {
                 schedule.setInterestAccrued(schedule.getInterest());
                 loanRepaymentScheduleRepository.save(schedule);
+                // TODO: call journal service for interest accural  
             });
+            
         
 
             return new ResponseBodyWrapperDto<>(createResponseStatusDto(), loanResponse);
