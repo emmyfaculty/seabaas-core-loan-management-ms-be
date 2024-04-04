@@ -280,7 +280,7 @@ public class LoanService {
         LoanModel existingLoan = loanRepository.findByLoanIdAndApplicationStageAndRequestStatusAndIsLoanRequestOrderByDateCreatedDesc(loanId,LoanActivityState.IN_REVIEW, RequestStatusEnum.ACTIVE, true)
                 .orElseThrow( ()-> new NotFoundException("Loan with Loan Id:" + loanId+ " not found"));
 
-        if(existingLoan.getApplicationStage().equals(LoanActivityState.IN_REVIEW)) {
+        //if(existingLoan.getApplicationStage().equals(LoanActivityState.IN_REVIEW)) {
 
             String loanAccountNumber = LoanAccountNumberGenerator
                     .generateLoanAccountNumber(existingLoan.getDateCreated(),
@@ -317,7 +317,7 @@ public class LoanService {
             logLoanActivities(updatedLoan, LoanActivityState.APPROVED, "approveLoan");
             recordSystemsAuditEvent(requestBodyWrapperDto, "approveLoan", loanId, LoanActivityState.APPROVED, httpServletRequest);
             //check if disbursement is upon approval
-            if (disbursementMethodService.isDisbursementDateRequired(updatedLoan.getDisburseMethod()) &&
+            /*if (disbursementMethodService.isDisbursementDateRequired(updatedLoan.getDisburseMethod()) &&
                     (updatedLoan.getDisburseDate()).compareTo(Timestamp.valueOf(LocalDateTime.now())) > 0) {
                 //schedule disbursement on a given date
                 scheduleLoanForDisbursementOnSpecificDate(updatedLoan);
@@ -326,12 +326,15 @@ public class LoanService {
                 loanDisbursementProcessor.disburseLoanToCustomer(updatedLoan, accessToken, user);
             }
 
+             */
             //initiateInterestAccrual(updatedLoan);
 
             return new ResponseBodyWrapperDto<>(createResponseStatusDto(), loanResponse);
-        } else {
+        /*} else {
             throw new NotFoundException("No Loan with Loan Id:" + loanId + " in pending state");
         }
+
+         */
     }
 
     public ResponseBodyWrapperDto<LoanResponseBodyDto> deleteLoan(UUID loanId, RequestBodyWrapperDto request, HttpServletRequest httpServletRequest) {
