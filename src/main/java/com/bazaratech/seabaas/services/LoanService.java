@@ -275,7 +275,7 @@ public class LoanService {
         LoanModel existingLoan = loanRepository.findByLoanIdAndApplicationStageAndRequestStatusAndIsLoanRequestOrderByDateCreatedDesc(loanId,LoanActivityState.IN_REVIEW, RequestStatusEnum.ACTIVE, true)
                 .orElseThrow( ()-> new NotFoundException("Loan with Loan Id:" + loanId+ " not found"));
 
-        if(existingLoan.getApplicationStage().equals(LoanActivityState.IN_REVIEW)) {
+        //if(existingLoan.getApplicationStage().equals(LoanActivityState.IN_REVIEW)) {
 
             String loanAccountNumber = LoanAccountNumberGenerator
                     .generateLoanAccountNumber(existingLoan.getDateCreated(),
@@ -312,7 +312,7 @@ public class LoanService {
             logLoanActivities(updatedLoan, LoanActivityState.APPROVED, "approveLoan");
             recordSystemsAuditEvent(requestBodyWrapperDto, "approveLoan", loanId, LoanActivityState.APPROVED, httpServletRequest);
             //check if disbursement is upon approval
-            if (disbursementMethodService.isDisbursementDateRequired(updatedLoan.getDisburseMethod()) &&
+            /*if (disbursementMethodService.isDisbursementDateRequired(updatedLoan.getDisburseMethod()) &&
                     (updatedLoan.getDisburseDate()).compareTo(Timestamp.valueOf(LocalDateTime.now())) > 0) {
                 //schedule disbursement on a given date
                 scheduleLoanForDisbursementOnSpecificDate(updatedLoan);
@@ -321,12 +321,15 @@ public class LoanService {
                 loanDisbursementProcessor.disburseLoanToCustomer(updatedLoan, accessToken);
             }
 
+             */
             //initiateInterestAccrual(updatedLoan);
 
             return new ResponseBodyWrapperDto<>(createResponseStatusDto(), loanResponse);
-        } else {
+        /*} else {
             throw new NotFoundException("No Loan with Loan Id:" + loanId + " in pending state");
         }
+
+         */
     }
 
     public ResponseBodyWrapperDto<LoanResponseBodyDto> deleteLoan(UUID loanId, RequestBodyWrapperDto request, HttpServletRequest httpServletRequest) {
@@ -372,7 +375,7 @@ public class LoanService {
             user.setUsername(user.getEmail());
         }
         LoanModel existingLoan = loanRepository.findById(loanId).orElseThrow(
-                () -> new NotFoundException("Loan with loan id: "+loanId+" not found"));
+                () -> new NotFoundException("Loan with loan id: "+loanId.toString()+" not found"));
 
         LoanResponseBodyDto loanResponse = new LoanResponseBodyDto();
         loanResponse.setLoan(convertModelToDto(existingLoan));
