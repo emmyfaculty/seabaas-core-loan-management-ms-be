@@ -143,7 +143,7 @@ public class DashboardFilterService {
     }
 
     public ResponseBodyWrapperDto<LoanResponseBodyDto> cancelLoan(UUID loanId, RequestBodyWrapperDto request, HttpServletRequest httpServletRequest) {
-        LoanModel existingLoan = loanRepository.findByLoanIdAndRequestStatusAndIsLoanRequest(loanId, RequestStatusEnum.ACTIVE, true)
+        LoanModel existingLoan = loanRepository.findByLoanIdAndRequestStatusAndIsLoanRequestAndIsLoanRecord(loanId, RequestStatusEnum.ACTIVE, false, false)
                 .orElseThrow(() -> new NotFoundException("Loan with loan id: " + loanId + " not found"));
 
         existingLoan.setRequestStatus(RequestStatusEnum.INACTIVE);
