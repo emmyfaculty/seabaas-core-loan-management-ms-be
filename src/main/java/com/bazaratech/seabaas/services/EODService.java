@@ -1,10 +1,6 @@
 package com.bazaratech.seabaas.services;
 
-import com.bazaratech.seabaas.dto.EffectiveLoanDetailsDto;
 import com.bazaratech.seabaas.enums.LoanStatus;
-import com.bazaratech.seabaas.model.EODRecordModel;
-import com.bazaratech.seabaas.model.LoanModel;
-import com.bazaratech.seabaas.model.LoanRepaymentScheduleModel;
 import com.bazaratech.seabaas.repository.EODRecordRepository;
 import com.bazaratech.seabaas.repository.LoanRepaymentScheduleRepository;
 import com.bazaratech.seabaas.repository.LoanRepository;
@@ -13,10 +9,8 @@ import org.slf4j.LoggerFactory;
 import org.springframework.scheduling.annotation.Async;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
-
+import java.sql.Timestamp;
 import java.time.LocalDateTime;
-import java.util.List;
-import java.util.Optional;
 
 @Service
 public class EODService {
@@ -24,21 +18,30 @@ public class EODService {
     private final Logger log = LoggerFactory.getLogger(this.getClass());
     private LoanRepaymentScheduleRepository loanRepaymentScheduleRepository;
     private EODRecordRepository eodRecordRepository;
+    private LoanDisbursementService loanDisbursementService;
 
-    public EODService(LoanRepository loanRepository, LoanRepaymentScheduleRepository loanRepaymentScheduleRepository, EODRecordRepository eodRecordRepository) {
+    public EODService(LoanRepository loanRepository, LoanRepaymentScheduleRepository loanRepaymentScheduleRepository,
+                      EODRecordRepository eodRecordRepository, LoanDisbursementService loanDisbursementService) {
         this.loanRepository = loanRepository;
         this.loanRepaymentScheduleRepository = loanRepaymentScheduleRepository;
         this.eodRecordRepository = eodRecordRepository;
+        this.loanDisbursementService = loanDisbursementService;
     }
 
 
     @Async
-    //@Scheduled(cron = "0 0 0 * * *") // run midnight every day
+    @Scheduled(cron = "${job.schedules.loan-disbursement-cron}") // run midnight every day
     public void runEODService() {
 
         log.info("EodActivitiesService | STARTED");
+
+        loanRepository.findAllByStatus(LoanStatus.APPROVED)
+                        .stream().filter(loan ->
+                        loan.getDisburseDate().compareTo(Timestamp.valueOf(LocalDateTime.now())) <= 0).forEach(loan -> {
+                            loanDisbursementService.disburseLoanToCustomer(loan, "");
+                });
         
-        loanRepository.findAllByStatus(LoanStatus.DISBURSED).forEach(loan -> {
+        /* loanRepository.findAllByStatus(LoanStatus.DISBURSED).forEach(loan -> {
 
             // ensure EOD hasn't run for current loan
             Optional<EODRecordModel> eodRecordOptional = eodRecordRepository.findByLoanIdAndRunDate(loan.getLoanId(), LocalDateTime.now().toLocalDate());
@@ -69,8 +72,7 @@ public class EODService {
 
             eodRecordRepository.save(eodRecord); 
         });
-
-
+         */
     }
 
 }

@@ -1,7 +1,5 @@
 package com.bazaratech.seabaas.services;
 
-import static com.bazaratech.seabaas.util.DateTimeUtil.getCurrentTimestamp;
-
 import com.bazaratech.seabaas.client.product.RetrieveProductDetails;
 import com.bazaratech.seabaas.dto.LoanDraftDto;
 import com.bazaratech.seabaas.dto.LoanDto;
@@ -15,7 +13,6 @@ import com.bazaratech.seabaas.dto.response.ResponseBodyWrapperDto;
 import com.bazaratech.seabaas.dto.response.ResponseStatusDto;
 import com.bazaratech.seabaas.enums.InterestAccrualOptionEnum;
 import com.bazaratech.seabaas.enums.LoanActivityState;
-import com.bazaratech.seabaas.enums.LoanFilterRecordStatus;
 import com.bazaratech.seabaas.enums.LoanStatus;
 import com.bazaratech.seabaas.enums.LoanTenorPeriod;
 import com.bazaratech.seabaas.enums.RequestStatusEnum;
@@ -25,7 +22,6 @@ import com.bazaratech.seabaas.exceptions.NotFoundException;
 import com.bazaratech.seabaas.model.LoanActivityModel;
 import com.bazaratech.seabaas.model.LoanModel;
 import com.bazaratech.seabaas.model.SystemEventsAuditModel;
-import com.bazaratech.seabaas.processors.LoanDisbursementProcessor;
 import com.bazaratech.seabaas.repository.LoanActivityRepository;
 import com.bazaratech.seabaas.repository.LoanRepository;
 import com.bazaratech.seabaas.repository.SystemEventsAuditRepository;
@@ -33,7 +29,6 @@ import com.bazaratech.seabaas.util.LoanAccountNumberGenerator;
 import com.bazaratech.seabaas.util.ModelMapperUtil;
 import com.google.gson.Gson;
 import jakarta.servlet.http.HttpServletRequest;
-import jakarta.transaction.Transactional;
 import org.modelmapper.ModelMapper;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -68,13 +63,13 @@ public class LoanService {
     private final DisbursementMethodService disbursementMethodService;
     private final SystemEventsAuditService systemEventsAuditService;
     private final RetrieveProductDetails retrieveProductDetails;
-    private final LoanDisbursementProcessor loanDisbursementProcessor;
+    private final LoanDisbursementService loanDisbursementProcessor;
 
     @Autowired
     public LoanService(LoanRepository loanRepository,
                        LoanActivityRepository loanActivityRepository,
                        ModelMapper modelMapper, DisbursementMethodService disbursementMethodService, SystemEventsAuditService systemEventsAuditService, SystemEventsAuditRepository systemEventsAuditRepository,
-                       RetrieveProductDetails retrieveProductDetails, LoanDisbursementProcessor loanDisbursementProcessor) {
+                       RetrieveProductDetails retrieveProductDetails, LoanDisbursementService loanDisbursementProcessor) {
         this.loanRepository = loanRepository;
         this.loanActivityRepository = loanActivityRepository;
         this.modelMapper = modelMapper;
@@ -323,7 +318,7 @@ public class LoanService {
                 scheduleLoanForDisbursementOnSpecificDate(updatedLoan);
             } else {
                 //disburse upon approval
-                loanDisbursementProcessor.disburseLoanToCustomer(updatedLoan, accessToken, user);
+                loanDisbursementProcessor.disburseLoanToCustomer(updatedLoan, accessToken);
             }
 
             //initiateInterestAccrual(updatedLoan);

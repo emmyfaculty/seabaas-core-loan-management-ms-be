@@ -1,4 +1,4 @@
-package com.bazaratech.seabaas.processors;
+package com.bazaratech.seabaas.services;
 
 import static com.bazaratech.seabaas.util.DateTimeUtil.getCurrentTimestamp;
 
@@ -13,29 +13,28 @@ import com.bazaratech.seabaas.enums.AccountEventEnum;
 import com.bazaratech.seabaas.enums.LoanActivityState;
 import com.bazaratech.seabaas.exceptions.BadRequestException;
 import com.bazaratech.seabaas.exceptions.InternalErrorException;
-import com.bazaratech.seabaas.exceptions.NotFoundException;
 import com.bazaratech.seabaas.model.DisburseLoanDetailsModel;
 import com.bazaratech.seabaas.model.LoanModel;
 import com.bazaratech.seabaas.repository.LoanRepository;
 import com.bazaratech.seabaas.util.CommonUtil;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Service;
-
-import javax.swing.text.html.Option;
 import java.time.LocalDateTime;
 import java.util.*;
 
+@Slf4j
 @Service
-public class LoanDisbursementProcessor {
+public class LoanDisbursementService {
 
     private final LoanRepository loanRepository;
     private final RetrieveProductDetails productDetails;
     private final CustomerJournalCreatorClient customerJournalCreatorClient;
 
     @Autowired
-    public LoanDisbursementProcessor(final LoanRepository loanRepository, final RetrieveProductDetails productDetails,
-                                     final CustomerJournalCreatorClient customerJournalCreatorClient) {
+    public LoanDisbursementService(final LoanRepository loanRepository, final RetrieveProductDetails productDetails,
+                                   final CustomerJournalCreatorClient customerJournalCreatorClient) {
         this.loanRepository = loanRepository;
         this.productDetails = productDetails;
         this.customerJournalCreatorClient = customerJournalCreatorClient;
@@ -47,11 +46,9 @@ public class LoanDisbursementProcessor {
      *
      * @param loan         - the Loan Object
      * @param accessToken  - the approver's accessToken
-     * @param loanApprover - user dto object
      * @return
      */
-    public JournalResponseBodyDto disburseLoanToCustomer(final LoanModel loan, final String accessToken,
-                                          final UserDto loanApprover) {
+    public JournalResponseBodyDto disburseLoanToCustomer(final LoanModel loan, final String accessToken) {
 
 
         // step2: api request to fetch accounting entries from product endpoint:
@@ -70,7 +67,7 @@ public class LoanDisbursementProcessor {
         }
 
         // step4: api request to /postjournal endpoint to post customer journal
-        String approverUsername = loanApprover.getUsername();
+        String approverUsername = loan.getApprover();
         CustomerJournalDto customerJournalDto = createCustomerJournalDtoObject(loan, accountingEntry.get().getDebitLedger().getGl(), approverUsername);
 
         ResponseEntity<JournalResponseBodyDto> customerJournalDtoResponse =
@@ -92,7 +89,7 @@ public class LoanDisbursementProcessor {
         // applicationStage: {Approved/Performing}, approver/approvingbranch, approving date)
 
         DisburseLoanDetailsModel disburseLoanDetailsModel = createDisburseLoanDetailsModelObject(
-                loan, approverUsername, loanApprover.getId().toString());
+                loan, approverUsername, loan.getApprovedById().toString());
         disburseLoanDetailsModel.setJournalPostingRequest(customerJournalDto.toString());
         disburseLoanDetailsModel.setJournalPostingResponse(customerJournalDtoResponse.toString());
 
@@ -108,6 +105,7 @@ public class LoanDisbursementProcessor {
         loan.setLoanRequest(false);
         loanRepository.save(loan);
 
+        log.info("Loan Disbursed successfully to customer [id=" + loan.getCustomerId()+"]");
         return customerJournalResponse;
     }
 
