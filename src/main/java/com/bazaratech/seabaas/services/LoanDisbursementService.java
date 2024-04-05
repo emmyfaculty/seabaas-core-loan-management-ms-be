@@ -99,13 +99,12 @@ public class LoanDisbursementService {
         loanRepository.save(loan);
     }
 
-    public JournalResponseBodyDto postJournalEntry(CustomerJournalDto customerJournalDto) {
     /**
      * Creates a journal entry on /postJournal API endpoint
      * @param customerJournalDto - the journal object to be sent as payload
      * @return @{@link JournalResponseBodyDto}
      */
-    private JournalResponseBodyDto postJournalEntry(CustomerJournalDto customerJournalDto) {
+    public JournalResponseBodyDto postJournalEntry(CustomerJournalDto customerJournalDto) {
         ResponseEntity<JournalResponseBodyDto> customerJournalDtoResponse =
                 customerJournalCreatorClient.createCustomerJournalEntry(customerJournalDto);
         JournalResponseBodyDto customerJournalResponse = customerJournalDtoResponse.getBody();
