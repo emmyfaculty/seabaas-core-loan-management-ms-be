@@ -2,10 +2,12 @@ package com.bazaratech.seabaas.controller;
 
 import com.bazaratech.seabaas.client.auth.AuthTokenValidatorService;
 import com.bazaratech.seabaas.dto.LoanDto;
+import com.bazaratech.seabaas.dto.LoanRoutingDto;
 import com.bazaratech.seabaas.dto.request.LoanCheckerRequestDto;
 import com.bazaratech.seabaas.dto.request.PermissionDto;
 import com.bazaratech.seabaas.dto.request.RequestBodyWrapperDraftDto;
 import com.bazaratech.seabaas.dto.request.RequestBodyWrapperDto;
+import com.bazaratech.seabaas.dto.request.RequestBodyWrapperLoanRoutingDto;
 import com.bazaratech.seabaas.dto.request.UserDto;
 import com.bazaratech.seabaas.dto.response.LoanResponseBodyDto;
 import com.bazaratech.seabaas.dto.response.ResponseBodyWrapperDto;
@@ -432,6 +434,9 @@ public class LoanController {
         return ResponseEntity.ok(response);
     }
 
+
+
+
     @Operation(summary = "Get repayment schedule list", description = "Retrieve the repayment schedule list for the loan with the specified ID")
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "Successful operation", content = {
@@ -456,6 +461,29 @@ public class LoanController {
         return ResponseEntity.ok(response);
     }
 
+
+
+    @Operation(summary = "Reroute Loans", description = "Reroute Loan API")
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "Successful operation", content = {
+                    @Content(mediaType = "application/json", schema = @Schema(implementation = Map.class)) }),
+            @ApiResponse(responseCode = "401", description = "Unauthorized", content = { @Content(schema = @Schema()) })
+    })
+    @PostMapping(value = "reroute/{loanId}", produces = MediaType.APPLICATION_JSON_VALUE)
+    public ResponseEntity<ResponseBodyWrapperDto<LoanResponseBodyDto>> rerouteLoans(@PathVariable("loanId") UUID loanId,
+                                                                        @RequestHeader(value = "accessToken") String token,
+                                                                        @RequestParam("userId") UUID userId,
+                                                                        @RequestParam("username") String username, @RequestBody RequestBodyWrapperLoanRoutingDto request){
+
+        if (authTokenValidatorService.isTokenInvalid(token)){
+            throw new UnAuthorizedAccess(INVALID_OR_EXPIRED_TOKEN);
+        }
+
+        return ResponseEntity.ok(loanService.routingLoans(loanId, populateDetails(userId,username, request), httpServletRequest));
+    }
+
+
+
     private RequestBodyWrapperDto populateUserDetails(UUID id, String username, UUID loanId){
         RequestBodyWrapperDto request = new RequestBodyWrapperDto();
         PermissionDto permission = new PermissionDto();
@@ -467,6 +495,17 @@ public class LoanController {
         request.setLoan(loan);
         request.setPermission(permission);
         return request;
+    }
+
+    private RequestBodyWrapperLoanRoutingDto populateDetails(UUID id, String username, RequestBodyWrapperLoanRoutingDto requestPayload){
+        PermissionDto permission = new PermissionDto();
+        UserDto user = new UserDto();
+
+        user.setId(id);
+        user.setUsername(username);
+        permission.setUser(user);
+        requestPayload.setPermission(permission);
+        return requestPayload;
     }
 
 }
