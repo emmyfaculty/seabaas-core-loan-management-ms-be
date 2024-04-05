@@ -89,7 +89,6 @@ public class LoanService {
 
     public ResponseBodyWrapperDto<LoanResponseBodyDto> createLoan(RequestBodyWrapperDto request, String token, HttpServletRequest httpServletRequest) {
         UserDto user = request.getPermission().getUser();
-
         if (user.getUsername() == null && user.getEmail() != null)
             user.setUsername(user.getEmail());
 
@@ -146,7 +145,6 @@ public class LoanService {
                         res = loanRepository.save(loanModel);
 
                         //log loan activities
-                        //logLoanActivities(res, LoanActivityState.INITIATED, "createLoan");
                         recordSystemsAuditEvent(request, "createLoan", res.getLoanId(), LoanActivityState.INITIATED, httpServletRequest);
                     } catch (Exception e) {
                         throw new InternalErrorException("Oops! Something went wrong. Contact system administrator: " + e.getLocalizedMessage());
@@ -184,7 +182,7 @@ public class LoanService {
             LoanModel result = loanRepository.save(loanModel);
             LoanResponseBodyDto loanResponse = getLoanResponseBodyDto(result);
 
-            logLoanActivities(request,loanId, LoanActivityState.IN_REVIEW, "Individual loan booking initiated by "+user.getUsername());
+            logLoanActivities(request,loanId, LoanActivityState.IN_REVIEW, "Individual loan booking initiated by "+request.getPermission().getUser().getUsername());
             recordSystemsAuditEvent(request, "requestLoanApproval", loanId, LoanActivityState.IN_REVIEW, httpServletRequest);
 
             return new ResponseBodyWrapperDto<>(createResponseStatusDto(), loanResponse);
@@ -241,7 +239,7 @@ public class LoanService {
 
                     LoanResponseBodyDto loanResponse = getLoanResponseBodyDto(updated);
 
-                    logLoanActivities(request, loanId, LoanActivityState.IN_REVIEW, "Individual loan booking updated by "+user.getUsername());
+                    logLoanActivities(request, loanId, LoanActivityState.IN_REVIEW, "Individual loan booking updated by "+request.getPermission().getUser().getUsername());
                     recordSystemsAuditEvent(request, "updateLoan", loanId, LoanActivityState.UPDATED, httpServletRequest);
 
                     return new ResponseBodyWrapperDto<>(createResponseStatusDto(), loanResponse);
@@ -286,7 +284,7 @@ public class LoanService {
 
         }
 
-        logLoanActivities(requestBodyWrapperDto, loanId, LoanActivityState.APPROVED, "Individual loan booking approved by "+user.getUsername());
+        logLoanActivities(requestBodyWrapperDto, loanId, LoanActivityState.APPROVED, "Individual loan booking approved by "+request.getPermission().getUser().getUsername());
         recordSystemsAuditEvent(requestBodyWrapperDto, "approveLoan", loanId, LoanActivityState.APPROVED, httpServletRequest);
 
         if (updatedLoan.getInterestAccrualOption().equals(InterestAccrualOptionEnum.ON_REQUEST_APPROVAL)) {
@@ -353,7 +351,7 @@ public class LoanService {
         loanRepository.save(existingLoan);
 
         //log loan activities
-        logLoanActivities(request, loanId, LoanActivityState.CANCELLED, "Individual loan booking deleted by "+user.getUsername());
+        logLoanActivities(request, loanId, LoanActivityState.CANCELLED, "Individual loan booking deleted by "+request.getPermission().getUser().getUsername());
         recordSystemsAuditEvent(request, "deleteLoan", loanId, LoanActivityState.DELETED, httpServletRequest);
 
         return new ResponseBodyWrapperDto<>(createResponseStatusDto(), new LoanResponseBodyDto());
@@ -605,13 +603,20 @@ public class LoanService {
 
 
     @Async
-    protected void logLoanRoutingActivities(RequestBodyWrapperLoanRoutingDto loan, UUID loanId, String method) {
+    protected void logLoanRoutingActivities(RequestBodyWrapperLoanRoutingDto request, UUID loanId, String method) {
+        UserDto user = request.getPermission().getUser();
+        if (user.getUsername() == null && user.getEmail() != null)
+            user.setUsername(user.getEmail());
+
         LoanActivityModel loanActivityModel = new LoanActivityModel();
-        loanActivityModel.setCreatedBy(loan.getPermission().getUser().getUsername());
+        loanActivityModel.setCreatedBy(request.getPermission().getUser().getUsername());
         loanActivityModel.setLoanId(loanId);
         loanActivityModel.setDateCreated(getCurrentTimestamp());
         loanActivityModel.setAction(LoanActivityState.IN_ISSUE);
-        loanActivityModel.setCreatedById(loan.getPermission().getUser().getId());
+        loanActivityModel.setCreatedById(user.getId());
+        //loanActivityModel.setLastModifiedBy(user.getId());
+        //loanActivityModel.setLastModifiedById(user.getId());
+        loanActivityModel.setLastModifiedDate(getCurrentTimestamp());
         loanActivityModel.setCommentText(method);
         loanActivityModel.setTenantId("tenant_id");
 
@@ -619,21 +624,20 @@ public class LoanService {
     }
 
     @Async
-    protected void logLoanActivities(RequestBodyWrapperDto loan, UUID loanId, LoanActivityState state, String method) {
-        /*
-        List<LoanActivityModel> activityModels = loanActivityRepository.findAllByLoanId(loanId).stream()
-                .peek(loanModel -> {
-                    loanModel.setAction(state);
-                    loanActivityRepository.save(loanModel);
-                }).toList();*/
+    protected void logLoanActivities(RequestBodyWrapperDto request, UUID loanId, LoanActivityState state, String method) {
+        UserDto user = request.getPermission().getUser();
+        if (user.getUsername() == null && user.getEmail() != null)
+            user.setUsername(user.getEmail());
 
-        //if (activityModels.isEmpty()) {
             LoanActivityModel loanActivityModel = new LoanActivityModel();
-            loanActivityModel.setCreatedBy(loan.getPermission().getUser().getUsername());
+            loanActivityModel.setCreatedBy(request.getPermission().getUser().getUsername());
             loanActivityModel.setLoanId(loanId);
             loanActivityModel.setDateCreated(getCurrentTimestamp());
             loanActivityModel.setAction(state);
-            loanActivityModel.setCreatedById(loan.getPermission().getUser().getId());
+            loanActivityModel.setCreatedById(user.getId());
+            //loanActivityModel.setLastModifiedBy(user.getId());
+            //loanActivityModel.setLastModifiedById(user.getId());
+            loanActivityModel.setLastModifiedDate(getCurrentTimestamp());
             loanActivityModel.setCommentText(method);
             loanActivityModel.setTenantId("tenant_id");
 
