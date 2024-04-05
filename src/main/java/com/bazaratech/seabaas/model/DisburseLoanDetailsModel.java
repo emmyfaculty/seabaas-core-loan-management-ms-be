@@ -26,15 +26,9 @@ public class DisburseLoanDetailsModel implements Serializable {
     @GenericGenerator(name = "uuid2", strategy = "uuid2")
     @Column(name = "id", columnDefinition = "BINARY(16)")
     private UUID id;
-    @Lob
-    @Column(name = "journal_posting_request", columnDefinition = "jsonb")
-    private String journalPostingRequest;
     @Basic(optional = false)
     @Column(name = "disbursement_method")
     private String disbursementMethod;
-    @Lob
-    @Column(name = "journal_posting_response", columnDefinition = "jsonb")
-    private String journalPostingResponse;
     @Column(name = "disburse_date")
     @Temporal(TemporalType.TIMESTAMP)
     private LocalDateTime disburseDate;

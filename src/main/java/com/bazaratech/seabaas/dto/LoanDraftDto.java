@@ -80,5 +80,5 @@ public class LoanDraftDto {
     private String customerBranch;
     private String approverBranch;
     private String approver;
-    private UUID relationshipOfficer;
+    private String relationshipOfficer;
 }
