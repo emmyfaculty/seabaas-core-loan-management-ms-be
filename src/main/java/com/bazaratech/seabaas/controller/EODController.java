@@ -1,6 +1,10 @@
 package com.bazaratech.seabaas.controller;
 
 import com.bazaratech.seabaas.client.auth.AuthTokenValidatorService;
+import com.bazaratech.seabaas.dto.LoanDto;
+import com.bazaratech.seabaas.dto.request.PermissionDto;
+import com.bazaratech.seabaas.dto.request.RequestBodyWrapperDto;
+import com.bazaratech.seabaas.dto.request.UserDto;
 import com.bazaratech.seabaas.dto.response.ResponseBodyWrapperDto;
 import com.bazaratech.seabaas.exceptions.UnAuthorizedAccess;
 import com.bazaratech.seabaas.model.LoanActivityModel;
@@ -42,16 +46,31 @@ public class EODController {
     }
 
     @GetMapping(value = "/run",produces = MediaType.APPLICATION_JSON_VALUE)
-    public ResponseEntity<ResponseBodyWrapperDto<List<LoanActivityModel>>> getLoanActivityByLoanId(
+    public ResponseEntity<ResponseBodyWrapperDto<String>> getLoanActivityByLoanId(
             @RequestHeader(value = "accessToken") String token,
             @RequestParam("userId") UUID userId,
             @RequestParam("username") String username) {
         if (authTokenValidatorService.isTokenInvalid(token)) {
             throw new UnAuthorizedAccess("Invalid or expired token");
         }
-        eodService.runEODService();
+        eodService.runEODService(populateUserDetails(userId,username, null), httpServletRequest);
         
         return ResponseEntity.ok().build();
+    }
+
+
+
+    private RequestBodyWrapperDto populateUserDetails(UUID id, String username, UUID loanId){
+        RequestBodyWrapperDto request = new RequestBodyWrapperDto();
+        PermissionDto permission = new PermissionDto();
+        UserDto user = new UserDto();
+        LoanDto loan = new LoanDto();
+        user.setId(id);
+        user.setUsername(username);
+        permission.setUser(user);
+        request.setLoan(loan);
+        request.setPermission(permission);
+        return request;
     }
 
 }

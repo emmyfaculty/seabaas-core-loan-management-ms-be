@@ -1,14 +1,32 @@
 package com.bazaratech.seabaas.services;
 
+import com.bazaratech.seabaas.client.product.RetrieveProductDetails;
+import com.bazaratech.seabaas.dto.AccountingEntryDto;
 import com.bazaratech.seabaas.dto.EffectiveLoanDetailsDto;
+import com.bazaratech.seabaas.dto.ProductResponseDto;
+import com.bazaratech.seabaas.dto.request.CustomerJournalDto;
+import com.bazaratech.seabaas.dto.request.RequestBodyWrapperDto;
+import com.bazaratech.seabaas.dto.request.CustomerJournalDto.CreditEntries;
+import com.bazaratech.seabaas.dto.request.CustomerJournalDto.DebitEntries;
+import com.bazaratech.seabaas.enums.AccountEventEnum;
 import com.bazaratech.seabaas.enums.DisbursementMethodEnum;
+import com.bazaratech.seabaas.enums.InterestAccrualOptionEnum;
 import com.bazaratech.seabaas.enums.LoanRepaymentStatus;
 import com.bazaratech.seabaas.enums.LoanStatus;
+import com.bazaratech.seabaas.model.EODRecordModel;
 import com.bazaratech.seabaas.model.LoanModel;
 import com.bazaratech.seabaas.model.LoanRepaymentScheduleModel;
 import com.bazaratech.seabaas.repository.EODRecordRepository;
 import com.bazaratech.seabaas.repository.LoanRepaymentScheduleRepository;
 import com.bazaratech.seabaas.repository.LoanRepository;
+import com.bazaratech.seabaas.util.CommonUtil;
+import com.fasterxml.jackson.annotation.JsonProperty;
+
+import jakarta.servlet.http.HttpServletRequest;
+import lombok.Builder;
+import lombok.Data;
+
+
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.scheduling.annotation.Async;
@@ -16,7 +34,7 @@ import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 import java.sql.Timestamp;
 import java.time.LocalDateTime;
-import java.util.List;
+import java.util.*;
 
 @Service
 public class EODService {
@@ -25,6 +43,7 @@ public class EODService {
     private LoanRepaymentScheduleRepository loanRepaymentScheduleRepository;
     private EODRecordRepository eodRecordRepository;
     private LoanDisbursementService loanDisbursementService;
+    private final RetrieveProductDetails productDetails;
 
     public EODService(LoanRepository loanRepository, LoanRepaymentScheduleRepository loanRepaymentScheduleRepository,
                       EODRecordRepository eodRecordRepository, LoanDisbursementService loanDisbursementService) {
@@ -32,19 +51,17 @@ public class EODService {
         this.loanRepaymentScheduleRepository = loanRepaymentScheduleRepository;
         this.eodRecordRepository = eodRecordRepository;
         this.loanDisbursementService = loanDisbursementService;
+        this.productDetails = null;
     }
 
 
     @Async
-    @Scheduled(cron = "${job.schedules.loan-disbursement-cron}") // run midnight every day
-    public void runEODService() {
+    //@Scheduled(cron = "${job.schedules.loan-disbursement-cron}") // run midnight every day
+    public void runEODService(RequestBodyWrapperDto request, HttpServletRequest httpServletRequest) {
 
         log.info("EodActivitiesService | STARTED");
-
         // get all loan scheduled that is not due and check if it should be due.
         loanRepaymentScheduleRepository.findAllByPaymentStatusAndDueDateBefore(LoanRepaymentStatus.NOT_DUE, LocalDateTime.now()).forEach(schedule -> {
-            // update schedule to due
-
             if (schedule.getGracePeriod() != null && schedule.getGracePeriod().isAfter(LocalDateTime.now())) {
                 schedule.setPaymentStatus(LoanRepaymentStatus.LATE);
             } else {
@@ -52,17 +69,21 @@ public class EODService {
             }
             loanRepaymentScheduleRepository.save(schedule);
         });
+        log.info("EodActivitiesService | LOAN SCHEDULED PAYMENT STATUS UPDATED");
 
-        log.info("EodActivitiesService | LOAN DISBURSEMENT");
+
+
         loanRepository.findAllByStatusAndDisburseMethod(LoanStatus.APPROVED, DisbursementMethodEnum.SCHEDULED_DISBURSEMENT_DATE)
                 .stream().filter(loan -> loan.getDisburseDate().compareTo(Timestamp.valueOf(LocalDateTime.now())) <= 0).forEach(loan -> {
                     log.info("Processing Loan disbursement for Loan ID [" + loan.getLoanId() + "]");
-                    loanDisbursementService.disburseLoanToCustomer(loan, "");
+                    loanDisbursementService.disburseLoanToCustomer(loan, httpServletRequest.getHeaders("accessToken").nextElement());
                 });
+
+        log.info("EodActivitiesService | SCHEDULED LOANS DISBURSEMENT");
 
 
         // get all loans that are disbursed
-        /* loanRepository.findAllByStatus(LoanStatus.DISBURSED).forEach(loan -> {
+        loanRepository.findAllByStatus(LoanStatus.DISBURSED).forEach(loan -> {
 
             // ensure EOD hasn't run for current loan
             Optional<EODRecordModel> eodRecordOptional = eodRecordRepository.findByLoanIdAndRunDate(loan.getLoanId(), LocalDateTime.now().toLocalDate());
@@ -73,22 +94,23 @@ public class EODService {
 
 
             // process repayment
+            // check customer account balance 
 
-
-            // process interest accrual
-            if (loan.getInterestAccrualOption() != InterestAccrualOptionEnum.ON_REQUEST_APPROVAL){
-                calculateInterestAccured(loan);
-
-            }
-
-            // process penalties
-
+            
             List<LoanRepaymentScheduleModel> loanRepaymentSchedule = loanRepaymentScheduleRepository.findByLoanId(loan.getLoanId());
             loanRepaymentSchedule.forEach(schedule -> {
                 // process penalties
                 // process repayment interest
                 // process repayment principal
             });
+
+            // process interest accrual
+            if (loan.getInterestAccrualOption() != InterestAccrualOptionEnum.ON_REQUEST_APPROVAL){
+                calculateInterestAccured(loan,httpServletRequest);
+            }
+
+            // process penalties
+
 
             EODRecordModel eodRecord = new EODRecordModel();
             eodRecord.setLoanId (loan.getLoanId()); 
@@ -98,12 +120,56 @@ public class EODService {
             eodRecord.setApprovedById(null);
 
             eodRecordRepository.save(eodRecord); 
-        }); */
+        }); 
 
 
     }
 
-    public void calculateInterestAccured(LoanModel loan) {
+    public void interestAccrualOnDisbursment(LoanModel loan, HttpServletRequest httpServletRequest) {
+        List<LoanRepaymentScheduleModel> loanRepaymentSchedule = loanRepaymentScheduleRepository.findByLoanId(loan.getLoanId());
+        loanRepaymentSchedule.forEach(schedule -> {
+            schedule.setInterestAccrued(schedule.getInterest());
+            loanRepaymentScheduleRepository.save(schedule);
+
+            // get loan product accounting entry details
+            ProductResponseDto productResponseDto = productDetails.retrieveProductDetails(loan.getProductId(), httpServletRequest.getHeaders("accessToken").nextElement());
+            Optional<AccountingEntryDto> accountingEntry = CommonUtil.findAccountingEntryByEventName(productResponseDto.getResponseData().getAccountingEntry(),
+                    AccountEventEnum.InterestAccrual);
+
+                    CreditEntries creditEntries = CreditEntries.builder()
+                        .creditAccountNumber(accountingEntry.get().getCreditLedger().getAccountNumber())
+                        .creditNarration("Interest Accrued")
+                        .creditAmount(schedule.getInterest())
+                        .build();
+
+                    CustomerJournalDto customerJournalDto = CustomerJournalDto.builder()
+                        .requestId(UUID.randomUUID().toString())
+                        .initiatedBy(loan.getApprover())
+                        .approvedBy(loan.getApprover())
+                        .postedBy(loan.getApprover())
+                        .transactionCategory(0)
+                        .transactionSource(2)
+                        .transactionSubSource(1)
+                        .initiatedByBranchCode(loan.getApproverBranch()) // need to change this
+                        .approvedByBranchCode(loan.getApproverBranch()) // need to change this
+                        .postedByBranchCode(loan.getApproverBranch()) // need to change this
+                        .thirdPartySource("SYSTEM")
+                        .currencyCode(loan.getCurrency())
+                        .approvedDate(loan.getApprovedDate().toLocalDateTime())
+                        .initiatedDate(loan.getApprovedDate().toLocalDateTime())
+                        .valueDate(LocalDateTime.now())
+                        .postedDate(LocalDateTime.now())
+                        .creditEntries(List.of(creditEntries))
+                        .debitEntries(null)
+                        .build();
+
+
+            //Post Journal accrued to customer account
+            loanDisbursementService.postJournalEntry(customerJournalDto);
+        });
+    }
+
+    public void calculateInterestAccured(LoanModel loan, HttpServletRequest httpServletRequest) {
         // calculate interest accured for the day
         EffectiveLoanDetailsDto effiectiveRates = LoanRepaymentScheduleService.getEffectiveLoanDetails(loan);
 
@@ -119,6 +185,43 @@ public class EODService {
                 } else {
                     schedule.setInterestAccrued(interestAccrued + (effiectiveRates.getRate() * schedule.getPrincipal()));
                     loanRepaymentScheduleRepository.save(schedule);
+
+                    // get loan product accounting entry details
+                    ProductResponseDto productResponseDto = productDetails.retrieveProductDetails(loan.getProductId(), httpServletRequest.getHeaders("accessToken").nextElement());
+                    Optional<AccountingEntryDto> accountingEntry = CommonUtil.findAccountingEntryByEventName(productResponseDto.getResponseData().getAccountingEntry(),
+                            AccountEventEnum.InterestAccrual);
+
+                            CreditEntries creditEntries = CreditEntries.builder()
+                                .creditAccountNumber(accountingEntry.get().getCreditLedger().getAccountNumber())
+                                .creditNarration("Interest Accrued")
+                                .creditAmount(schedule.getInterestAccrued())
+                                .build();
+
+                            CustomerJournalDto customerJournalDto = CustomerJournalDto.builder()
+                                .requestId(UUID.randomUUID().toString())
+                                .initiatedBy(loan.getApprover())
+                                .approvedBy(loan.getApprover())
+                                .postedBy(loan.getApprover())
+                                .transactionCategory(0)
+                                .transactionSource(2)
+                                .transactionSubSource(1)
+                                .initiatedByBranchCode(loan.getApproverBranch()) // need to change this
+                                .approvedByBranchCode(loan.getApproverBranch()) // need to change this
+                                .postedByBranchCode(loan.getApproverBranch()) // need to change this
+                                .thirdPartySource("SYSTEM")
+                                .currencyCode(loan.getCurrency())
+                                .approvedDate(loan.getApprovedDate().toLocalDateTime())
+                                .initiatedDate(loan.getApprovedDate().toLocalDateTime())
+                                .valueDate(LocalDateTime.now())
+                                .postedDate(LocalDateTime.now())
+                                .creditEntries(List.of(creditEntries))
+                                .debitEntries(null)
+                                .build();
+
+
+                    //Post Journal accrued to customer account
+                    loanDisbursementService.postJournalEntry(customerJournalDto);
+
                 }
             }
         });

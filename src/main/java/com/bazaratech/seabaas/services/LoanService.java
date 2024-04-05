@@ -69,13 +69,14 @@ public class LoanService {
     private final LoanRepaymentScheduleRepository loanRepaymentScheduleRepository;
     private final RetrieveProductDetails retrieveProductDetails;
     private final LoanDisbursementService loanDisbursementService;
+    private final EODService eodService;
 
     @Autowired
     public LoanService(LoanRepository loanRepository,
                        LoanActivityRepository loanActivityRepository,
                        ModelMapper modelMapper, DisbursementMethodService disbursementMethodService, SystemEventsAuditService systemEventsAuditService, SystemEventsAuditRepository systemEventsAuditRepository,
                        RetrieveProductDetails retrieveProductDetails, LoanDisbursementService loanDisbursementProcessor,
-                       LoanRepaymentScheduleRepository loanRepaymentScheduleRepository) {
+                       LoanRepaymentScheduleRepository loanRepaymentScheduleRepository, EODService eodService) {
         this.loanRepository = loanRepository;
         this.loanActivityRepository = loanActivityRepository;
         this.modelMapper = modelMapper;
@@ -84,6 +85,7 @@ public class LoanService {
         this.retrieveProductDetails = retrieveProductDetails;
         this.loanDisbursementService = loanDisbursementProcessor;
         this.loanRepaymentScheduleRepository = loanRepaymentScheduleRepository;
+        this.eodService = eodService;
     }
 
     public ResponseBodyWrapperDto<LoanResponseBodyDto> createLoan(RequestBodyWrapperDto request, String token, HttpServletRequest httpServletRequest) {
@@ -330,13 +332,7 @@ public class LoanService {
             }
 
             if(updatedLoan.getInterestAccrualOption().equals(InterestAccrualOptionEnum.ON_REQUEST_APPROVAL)){
-                //initiateInterestAccrual(updatedLoan);
-                List<LoanRepaymentScheduleModel> loanRepaymentSchedule = loanRepaymentScheduleRepository.findByLoanId(updatedLoan.getLoanId());
-                loanRepaymentSchedule.forEach(schedule -> {
-                    schedule.setInterestAccrued(schedule.getInterest());
-                    loanRepaymentScheduleRepository.save(schedule);
-                    // TODO: call journal service for interest accural
-                });
+                eodService.interestAccrualOnDisbursment(updatedLoan,httpServletRequest);
 
             }
 
