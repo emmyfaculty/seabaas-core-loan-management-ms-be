@@ -69,13 +69,14 @@ public class LoanService {
     private final LoanRepaymentScheduleRepository loanRepaymentScheduleRepository;
     private final RetrieveProductDetails retrieveProductDetails;
     private final LoanDisbursementService loanDisbursementService;
+    private final EODService eodService;
 
     @Autowired
     public LoanService(LoanRepository loanRepository,
                        LoanActivityRepository loanActivityRepository,
                        ModelMapper modelMapper, DisbursementMethodService disbursementMethodService, SystemEventsAuditService systemEventsAuditService, SystemEventsAuditRepository systemEventsAuditRepository,
                        RetrieveProductDetails retrieveProductDetails, LoanDisbursementService loanDisbursementProcessor,
-                       LoanRepaymentScheduleRepository loanRepaymentScheduleRepository) {
+                       LoanRepaymentScheduleRepository loanRepaymentScheduleRepository, EODService eodService) {
         this.loanRepository = loanRepository;
         this.loanActivityRepository = loanActivityRepository;
         this.modelMapper = modelMapper;
@@ -84,6 +85,7 @@ public class LoanService {
         this.retrieveProductDetails = retrieveProductDetails;
         this.loanDisbursementService = loanDisbursementProcessor;
         this.loanRepaymentScheduleRepository = loanRepaymentScheduleRepository;
+        this.eodService = eodService;
     }
 
     public ResponseBodyWrapperDto<LoanResponseBodyDto> createLoan(RequestBodyWrapperDto request, String token, HttpServletRequest httpServletRequest) {
@@ -267,6 +269,11 @@ public class LoanService {
         LoanResponseBodyDto loanResponse = getLoanResponseBodyDto(updatedLoan);
         RequestBodyWrapperDto requestBodyWrapperDto = new RequestBodyWrapperDto();
         requestBodyWrapperDto.setPermission(request.getPermission());
+
+        if(updatedLoan.getInterestAccrualOption().equals(InterestAccrualOptionEnum.ON_REQUEST_APPROVAL)){
+            eodService.interestAccrualOnDisbursment(updatedLoan,httpServletRequest);
+
+        }
 
         logLoanActivities(updatedLoan, LoanActivityState.APPROVED, "approveLoan");
         recordSystemsAuditEvent(requestBodyWrapperDto, "approveLoan", loanId, LoanActivityState.APPROVED, httpServletRequest);

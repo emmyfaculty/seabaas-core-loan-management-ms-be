@@ -99,6 +99,7 @@ public class LoanDisbursementService {
         loanRepository.save(loan);
     }
 
+    public JournalResponseBodyDto postJournalEntry(CustomerJournalDto customerJournalDto) {
     /**
      * Creates a journal entry on /postJournal API endpoint
      * @param customerJournalDto - the journal object to be sent as payload
@@ -125,14 +126,14 @@ public class LoanDisbursementService {
 
         // We are creating a credit entry for the customer's account
         CustomerJournalDto.CreditEntries creditEntries = CustomerJournalDto.CreditEntries.builder()
-                .creditAmount(loan.getPrincipal())
+                .creditAmount(loan.getPrincipal().doubleValue())
                 .creditAccountNumber(loan.getDisburseAcct())
-                .creditNarration("")
+                .creditNarration("Loan Disbursed -" + loan.getLoanId())
                 .build();
 
         // We are creating a debit entry for the lender
         CustomerJournalDto.DebitEntries debitEntries = CustomerJournalDto.DebitEntries.builder()
-                .debitAmount(loan.getPrincipal())
+                .debitAmount(loan.getPrincipal().doubleValue())
                 .debitAccountNumber(debitAccountNumber)
                 .debitNarration("Disbursing loan to customer -" + loan.getCustomerName()+"")
                 .build();
