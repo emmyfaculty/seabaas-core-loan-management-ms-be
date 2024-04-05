@@ -80,7 +80,6 @@ public class LoanDisbursementService {
         return customerJournalResponse;
     }
 
-    @Async
     @Transactional
     private void saveLoanDisbursementDetails(LoanModel loan, Optional<AccountingEntryDto> accountingEntry, final String requestId) {
         DisburseLoanDetailsModel disburseLoanDetailsModel = createDisburseLoanDetailsModelObject(
@@ -100,6 +99,11 @@ public class LoanDisbursementService {
         loanRepository.save(loan);
     }
 
+    /**
+     * Creates a journal entry on /postJournal API endpoint
+     * @param customerJournalDto - the journal object to be sent as payload
+     * @return @{@link JournalResponseBodyDto}
+     */
     private JournalResponseBodyDto postJournalEntry(CustomerJournalDto customerJournalDto) {
         ResponseEntity<JournalResponseBodyDto> customerJournalDtoResponse =
                 customerJournalCreatorClient.createCustomerJournalEntry(customerJournalDto);
@@ -114,8 +118,8 @@ public class LoanDisbursementService {
     /**
      * creates journal request object required while posting the journal to /postJournal API
      *
-     * @param loan             - the Loan Object
-     * @return
+     * @param loan  - the Loan Object
+     * @return @{@link CustomerJournalDto}
      */
     public CustomerJournalDto createCustomerJournalDtoObject(final LoanModel loan, final String debitAccountNumber) {
 
