@@ -40,7 +40,7 @@ public class CustomerJournalDto {
     public static class CreditEntries {
         private String creditAccountNumber;
         private String creditNarration;
-        private BigDecimal creditAmount;
+        private Double creditAmount;
     }
 
     @Data
@@ -49,6 +49,6 @@ public class CustomerJournalDto {
 
         private String debitAccountNumber;
         private String debitNarration;
-        private BigDecimal debitAmount;
+        private Double debitAmount;
     }
 }

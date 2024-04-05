@@ -1,6 +1,7 @@
 package com.bazaratech.seabaas.repository;
 
 import com.bazaratech.seabaas.model.EODRecordModel;
+import com.bazaratech.seabaas.model.LoanModel;
 import com.bazaratech.seabaas.model.SystemEventsAuditModel;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.stereotype.Repository;

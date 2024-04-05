@@ -100,7 +100,7 @@ public class LoanDisbursementService {
         loanRepository.save(loan);
     }
 
-    private JournalResponseBodyDto postJournalEntry(CustomerJournalDto customerJournalDto) {
+    public JournalResponseBodyDto postJournalEntry(CustomerJournalDto customerJournalDto) {
         ResponseEntity<JournalResponseBodyDto> customerJournalDtoResponse =
                 customerJournalCreatorClient.createCustomerJournalEntry(customerJournalDto);
         JournalResponseBodyDto customerJournalResponse = customerJournalDtoResponse.getBody();
@@ -121,14 +121,14 @@ public class LoanDisbursementService {
 
         // We are creating a credit entry for the customer's account
         CustomerJournalDto.CreditEntries creditEntries = CustomerJournalDto.CreditEntries.builder()
-                .creditAmount(loan.getPrincipal())
+                .creditAmount(loan.getPrincipal().doubleValue())
                 .creditAccountNumber(loan.getDisburseAcct())
-                .creditNarration("")
+                .creditNarration("Loan Disbursed -" + loan.getLoanId())
                 .build();
 
         // We are creating a debit entry for the lender
         CustomerJournalDto.DebitEntries debitEntries = CustomerJournalDto.DebitEntries.builder()
-                .debitAmount(loan.getPrincipal())
+                .debitAmount(loan.getPrincipal().doubleValue())
                 .debitAccountNumber(debitAccountNumber)
                 .debitNarration("Disbursing loan to customer -" + loan.getCustomerName()+"")
                 .build();
