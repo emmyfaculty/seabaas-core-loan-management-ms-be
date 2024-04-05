@@ -15,7 +15,7 @@ spring:
     datasource:
         driver-class-name: org.postgresql.Driver
         password: ${DB_PASSWORD:postgres}
-        url: jdbc:postgresql://${DB_HOST:localhost}:${DB_PORT:5490}/${DB_NAME:seaDev}
+        url: jdbc:postgresql://${DB_HOST:localhost}:${DB_PORT:5432}/${DB_NAME:seaDev}
         username: ${DB_USER:postgres}
     h2:
         console:
@@ -49,4 +49,4 @@ client:
         token-validator-uri: ${TOKEN_VALIDATOR_URI:/auth/token/verify/}
 job:
     schedules:
-        loan-disbursement-cron: "* */30 * * * *"
+        loan-disbursement-cron: "* */5 * * * *"
