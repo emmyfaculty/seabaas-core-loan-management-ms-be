@@ -11,7 +11,7 @@ public class CommonUtil {
     public static Optional<AccountingEntryDto> findAccountingEntryByEventName(List<AccountingEntryDto> accountingEntries, final AccountEventEnum accountEvent) {
         return accountingEntries.stream()
                 .filter(accountingEntry ->
-                        accountingEntry.getAccountEvent().name().equals(accountEvent))
+                        accountingEntry.getAccountEvent().name().equalsIgnoreCase(accountEvent.name()))
                 .findFirst();
     }
 }

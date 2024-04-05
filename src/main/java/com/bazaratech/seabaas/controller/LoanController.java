@@ -18,6 +18,7 @@ import com.bazaratech.seabaas.exceptions.NotFoundException;
 import com.bazaratech.seabaas.exceptions.UnAuthorizedAccess;
 import com.bazaratech.seabaas.services.LoanRepaymentScheduleService;
 import com.bazaratech.seabaas.services.LoanService;
+import com.fasterxml.jackson.core.JsonProcessingException;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.Schema;
@@ -134,7 +135,7 @@ public class LoanController {
     @PostMapping(value = "/confirm-approval/{loanId}", produces = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<ResponseBodyWrapperDto<LoanResponseBodyDto>> confirmApproval(@PathVariable UUID loanId,
                                                                                        @RequestHeader(value = "accessToken") String accessToken,
-                                                                                       @RequestBody LoanCheckerRequestDto request){
+                                                                                       @RequestBody LoanCheckerRequestDto request) throws JsonProcessingException {
         if (authTokenValidatorService.isTokenInvalid(accessToken)){
             throw new UnAuthorizedAccess(INVALID_OR_EXPIRED_TOKEN);
         }

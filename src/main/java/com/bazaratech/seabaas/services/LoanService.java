@@ -24,13 +24,13 @@ import com.bazaratech.seabaas.model.LoanActivityModel;
 import com.bazaratech.seabaas.model.LoanModel;
 import com.bazaratech.seabaas.model.LoanRepaymentScheduleModel;
 import com.bazaratech.seabaas.model.SystemEventsAuditModel;
-import com.bazaratech.seabaas.processors.LoanDisbursementProcessor;
 import com.bazaratech.seabaas.repository.LoanActivityRepository;
 import com.bazaratech.seabaas.repository.LoanRepaymentScheduleRepository;
 import com.bazaratech.seabaas.repository.LoanRepository;
 import com.bazaratech.seabaas.repository.SystemEventsAuditRepository;
 import com.bazaratech.seabaas.util.LoanAccountNumberGenerator;
 import com.bazaratech.seabaas.util.ModelMapperUtil;
+import com.fasterxml.jackson.core.JsonProcessingException;
 import com.google.gson.Gson;
 import jakarta.servlet.http.HttpServletRequest;
 import org.modelmapper.ModelMapper;
@@ -68,20 +68,21 @@ public class LoanService {
     private final SystemEventsAuditService systemEventsAuditService;
     private final LoanRepaymentScheduleRepository loanRepaymentScheduleRepository;
     private final RetrieveProductDetails retrieveProductDetails;
-    private final LoanDisbursementProcessor loanDisbursementProcessor;
+    private final LoanDisbursementService loanDisbursementService;
 
     @Autowired
     public LoanService(LoanRepository loanRepository,
                        LoanActivityRepository loanActivityRepository,
                        ModelMapper modelMapper, DisbursementMethodService disbursementMethodService, SystemEventsAuditService systemEventsAuditService, SystemEventsAuditRepository systemEventsAuditRepository,
-                       RetrieveProductDetails retrieveProductDetails, LoanDisbursementProcessor loanDisbursementProcessor, LoanRepaymentScheduleRepository loanRepaymentScheduleRepository) {
+                       RetrieveProductDetails retrieveProductDetails, LoanDisbursementService loanDisbursementProcessor,
+                       LoanRepaymentScheduleRepository loanRepaymentScheduleRepository) {
         this.loanRepository = loanRepository;
         this.loanActivityRepository = loanActivityRepository;
         this.modelMapper = modelMapper;
         this.disbursementMethodService = disbursementMethodService;
         this.systemEventsAuditService = systemEventsAuditService;
         this.retrieveProductDetails = retrieveProductDetails;
-        this.loanDisbursementProcessor = loanDisbursementProcessor;
+        this.loanDisbursementService = loanDisbursementProcessor;
         this.loanRepaymentScheduleRepository = loanRepaymentScheduleRepository;
     }
 
@@ -271,7 +272,7 @@ public class LoanService {
     }
 
     public ResponseBodyWrapperDto<LoanResponseBodyDto> approveLoan(UUID loanId, LoanCheckerRequestDto request,
-                                                                   HttpServletRequest httpServletRequest, final String accessToken) {
+                                                                   HttpServletRequest httpServletRequest, final String accessToken) throws JsonProcessingException {
         UserDto user = request.getPermission().getUser();
 
         if ((user.getUsername() == null) || (user.getUsername().isEmpty())) {
@@ -300,7 +301,8 @@ public class LoanService {
             existingLoan.setLastModifiedBy(user.getUsername());
             existingLoan.setLastModifiedById(user.getId());
             existingLoan.setLastModifiedDate(getCurrentTimestamp());
-            existingLoan.setApplicationStage(request.getApprovalStatus());
+            existingLoan.setApplicationStage(LoanActivityState.APPROVED);
+            existingLoan.setStatus(LoanStatus.APPROVED);
 
             LoanModel updatedLoan = loanRepository.save(existingLoan);
 
@@ -318,14 +320,14 @@ public class LoanService {
             logLoanActivities(updatedLoan, LoanActivityState.APPROVED, "approveLoan");
             recordSystemsAuditEvent(requestBodyWrapperDto, "approveLoan", loanId, LoanActivityState.APPROVED, httpServletRequest);
             //check if disbursement is upon approval
-            // if (disbursementMethodService.isDisbursementDateRequired(updatedLoan.getDisburseMethod()) &&
-            //         (updatedLoan.getDisburseDate()).compareTo(Timestamp.valueOf(LocalDateTime.now())) > 0) {
-            //     //schedule disbursement on a given date
-            //     scheduleLoanForDisbursementOnSpecificDate(updatedLoan);
-            // } else {
-            //     //disburse upon approval
-            //     loanDisbursementProcessor.disburseLoanToCustomer(updatedLoan, accessToken, user);
-            // }
+            if (disbursementMethodService.isDisbursementDateRequired(updatedLoan.getDisburseMethod()) &&
+                    (updatedLoan.getDisburseDate()).compareTo(Timestamp.valueOf(LocalDateTime.now())) > 0) {
+                //schedule disbursement on a given date
+                scheduleLoanForDisbursementOnSpecificDate(updatedLoan);
+            } else {
+                //disburse upon approval
+                loanDisbursementService.disburseLoanToCustomer(updatedLoan, accessToken);
+            }
 
             if(updatedLoan.getInterestAccrualOption().equals(InterestAccrualOptionEnum.ON_REQUEST_APPROVAL)){
                 //initiateInterestAccrual(updatedLoan);
@@ -333,7 +335,7 @@ public class LoanService {
                 loanRepaymentSchedule.forEach(schedule -> {
                     schedule.setInterestAccrued(schedule.getInterest());
                     loanRepaymentScheduleRepository.save(schedule);
-                    // TODO: call journal service for interest accural  
+                    // TODO: call journal service for interest accural
                 });
 
             }
@@ -848,7 +850,7 @@ public class LoanService {
     //     //check if interest accrual is on approval
     //     if (InterestAccrualOptionEnum.SCHEDULED_DATE.equals(loan.getInterestAccrualOption())) {
     //         //scheduled date
-    //     } else { 
+    //     } else {
     //         //on approval - Accrue interest on approval
     //         EODService eodService = new EODService();
     //         eodService.calculateInterestAccured(loan);

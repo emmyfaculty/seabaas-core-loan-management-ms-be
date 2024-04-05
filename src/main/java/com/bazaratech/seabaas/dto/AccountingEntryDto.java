@@ -25,20 +25,24 @@ public class AccountingEntryDto implements Serializable {
 
     @Setter
     @Getter
+    @JsonIgnoreProperties(ignoreUnknown = true)
     public static class DebitLedger {
         private UUID id;
         private String gl;
         private String ledgerName;
         private String type;
+        private String accountNumber;
     }
 
     @Setter
     @Getter
+    @JsonIgnoreProperties(ignoreUnknown = true)
     public static class CreditLedger {
         private UUID id;
         private String gl;
         private String ledgerName;
         private String type;
+        private String accountNumber;
     }
 }
 

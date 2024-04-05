@@ -14,5 +14,5 @@ import org.springframework.web.bind.annotation.RequestHeader;
 public interface CustomerJournalCreatorClient {
 
     @PostMapping(value = "${client.integrations.customer-journal-entry-creation-uri}", consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
-    ResponseEntity<JournalResponseBodyDto> createCustomerJournalEntry(@RequestBody CustomerJournalDto customerJournalDto, @RequestHeader("accessToken") String accessToken);
+    ResponseEntity<JournalResponseBodyDto> createCustomerJournalEntry(@RequestBody CustomerJournalDto customerJournalDto);
 }

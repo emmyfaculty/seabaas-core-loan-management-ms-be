@@ -14,9 +14,7 @@ public class DisburseLoanDetailsDto implements Serializable {
     private static final long serialVersionUID = 1L;
 
     private UUID id;
-    private String journalPostingRequest;
     private String disbursementMethod;
-    private String jourrnalPostingResponse;
     private LocalDateTime disburseDate;
     private String createdById;
     private String createdBy;
