@@ -22,13 +22,9 @@ import com.bazaratech.seabaas.repository.EODRecordRepository;
 import com.bazaratech.seabaas.repository.LoanRepaymentScheduleRepository;
 import com.bazaratech.seabaas.repository.LoanRepository;
 import com.bazaratech.seabaas.util.CommonUtil;
-import com.fasterxml.jackson.annotation.JsonProperty;
 
 import jakarta.servlet.http.HttpServletRequest;
-import lombok.Builder;
-import lombok.Data;
 
-import org.checkerframework.checker.units.qual.A;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.ResponseEntity;
@@ -128,7 +124,7 @@ public class EODService {
                                     // pay interest first 
                                     if(schedule.getInterest() > amountPayable){
 
-                                        postInterestPaymentJournal();
+                                        postInterestPaymentJournal(loan, amountPayable, httpServletRequest);
 
                                         schedule.setTotalAmountPaid(amountPayable);
                                         schedule.setInterestPaid(amountPayable);
@@ -137,8 +133,8 @@ public class EODService {
                                     } else {
                                         amountPayable = amountPayable - schedule.getInterest();
 
-                                        postInterestPaymentJournal();
-                                        postPrincialPaymentJournal();
+                                        postInterestPaymentJournal(loan, schedule.getInterest(), httpServletRequest);
+                                        postPrincialPaymentJournal(loan, amountPayable, httpServletRequest);
 
                                         schedule.setTotalAmountPaid(schedule.getInterest());
                                         schedule.setInterestPaid(schedule.getInterest());
@@ -149,8 +145,8 @@ public class EODService {
                                 }
                             } else {
 
-                                postInterestPaymentJournal();
-                                postPrincialPaymentJournal();
+                                postInterestPaymentJournal(loan, schedule.getInterest(), httpServletRequest);
+                                postPrincialPaymentJournal(loan, schedule.getPrincipal(), httpServletRequest);
 
                                 schedule.setTotalAmountPaid(schedule.getTotalAmountPaid());
                                 schedule.setInterestPaid(schedule.getInterest());
@@ -184,10 +180,89 @@ public class EODService {
     }
 
 
-    private void postInterestPaymentJournal(){}
+    private void postInterestPaymentJournal(LoanModel loan, Double amountPaid,  HttpServletRequest httpServletRequest){
+        List<LoanRepaymentScheduleModel> loanRepaymentSchedule = loanRepaymentScheduleRepository.findByLoanId(loan.getLoanId());
+   
+                // get loan product accounting entry details
+                ProductResponseDto productResponseDto = productDetails.retrieveProductDetails(loan.getProductId(), httpServletRequest.getHeaders("accessToken").nextElement());
+                Optional<AccountingEntryDto> accountingEntry = CommonUtil.findAccountingEntryByEventName(productResponseDto.getResponseData().getAccountingEntry(),
+                        AccountEventEnum.InterestRepayment);
 
-    private void postPrincialPaymentJournal(){}
+                        DebitEntries debitEntries = DebitEntries.builder()
+                            .debitAccountNumber(accountingEntry.get().getDebitLedger().getAccountNumber())
+                            .debitNarration("Interest Payment")
+                            .debitAmount(amountPaid)
+                            .build();
 
+                        CreditEntries creditEntries = CreditEntries.builder()
+                            .creditAccountNumber(accountingEntry.get().getCreditLedger().getAccountNumber())
+                            .creditNarration("Interest Payment")
+                            .creditAmount(amountPaid)
+                            .build();
+
+                        CustomerJournalDto customerJournalDto = CustomerJournalDto.builder()
+                            .requestId(UUID.randomUUID().toString())
+                            .initiatedBy(loan.getApprover())
+                            .approvedBy(loan.getApprover())
+                            .postedBy(loan.getApprover())
+                            .transactionCategory(0)
+                            .transactionSource(2)
+                            .transactionSubSource(1)
+                            .initiatedByBranchCode(loan.getApproverBranch()) 
+                            .approvedByBranchCode(loan.getApproverBranch()) 
+                            .postedByBranchCode(loan.getApproverBranch()) 
+                            .thirdPartySource("SYSTEM")
+                            .currencyCode(loan.getCurrency())
+                            .approvedDate(loan.getApprovedDate().toLocalDateTime())
+                            .initiatedDate(loan.getApprovedDate().toLocalDateTime())
+                            .valueDate(LocalDateTime.now())
+                            .postedDate(LocalDateTime.now())
+                            .creditEntries(null)
+                            .debitEntries(List.of(debitEntries))
+                            .build();
+    }
+
+    private void postPrincialPaymentJournal(LoanModel loan, Double amountPaid, HttpServletRequest httpServletRequest){
+        List<LoanRepaymentScheduleModel> loanRepaymentSchedule = loanRepaymentScheduleRepository.findByLoanId(loan.getLoanId());
+   
+                // get loan product accounting entry details
+                ProductResponseDto productResponseDto = productDetails.retrieveProductDetails(loan.getProductId(), httpServletRequest.getHeaders("accessToken").nextElement());
+                Optional<AccountingEntryDto> accountingEntry = CommonUtil.findAccountingEntryByEventName(productResponseDto.getResponseData().getAccountingEntry(),
+                        AccountEventEnum.PrincipalRepayment);
+
+                        DebitEntries debitEntries = DebitEntries.builder()
+                            .debitAccountNumber(accountingEntry.get().getDebitLedger().getAccountNumber())
+                            .debitNarration("Principal Payment")
+                            .debitAmount(amountPaid)
+                            .build();
+
+                        CreditEntries creditEntries = CreditEntries.builder()
+                            .creditAccountNumber(accountingEntry.get().getCreditLedger().getAccountNumber())
+                            .creditNarration("Principal Payment")
+                            .creditAmount(amountPaid)
+                            .build();
+
+                        CustomerJournalDto customerJournalDto = CustomerJournalDto.builder()
+                            .requestId(UUID.randomUUID().toString())
+                            .initiatedBy(loan.getApprover())
+                            .approvedBy(loan.getApprover())
+                            .postedBy(loan.getApprover())
+                            .transactionCategory(0)
+                            .transactionSource(2)
+                            .transactionSubSource(1)
+                            .initiatedByBranchCode(loan.getApproverBranch()) 
+                            .approvedByBranchCode(loan.getApproverBranch()) 
+                            .postedByBranchCode(loan.getApproverBranch()) 
+                            .thirdPartySource("SYSTEM")
+                            .currencyCode(loan.getCurrency())
+                            .approvedDate(loan.getApprovedDate().toLocalDateTime())
+                            .initiatedDate(loan.getApprovedDate().toLocalDateTime())
+                            .valueDate(LocalDateTime.now())
+                            .postedDate(LocalDateTime.now())
+                            .creditEntries(null)
+                            .debitEntries(List.of(debitEntries))
+                            .build();
+    }
 
     public void interestAccrualOnDisbursment(LoanModel loan, HttpServletRequest httpServletRequest) {
         List<LoanRepaymentScheduleModel> loanRepaymentSchedule = loanRepaymentScheduleRepository.findByLoanId(loan.getLoanId());
