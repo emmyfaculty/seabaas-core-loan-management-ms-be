@@ -52,6 +52,7 @@ client:
         token-validator-endpoint: ${TOKEN_VALIDATOR_ENDPOINT:https://retailcore-auth-api.dev.bepeerless.co/api/v1}
         token-validator-uri: ${TOKEN_VALIDATOR_URI:/auth/token/verify/}
         customer-account-endpoint: ${CUSTOMER_ACCOUNT_ENDPOINT:https://peerless-seabaas-accountenquiries.dev.bepeerless.co}
+        customer-account-uri: ${CUSTOMER_ACCOUNT_URL:/Accounts/DoBalanceEnquiryByAccountNo}
 job:
     schedules:
         loan-disbursement-cron: "* */5 * * * *"
