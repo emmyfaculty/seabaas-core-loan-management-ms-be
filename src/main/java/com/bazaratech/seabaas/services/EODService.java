@@ -124,35 +124,53 @@ public class EODService {
                                     // pay interest first 
                                     if(schedule.getInterest() > amountPayable){
 
-                                        postInterestPaymentJournal(loan, amountPayable, httpServletRequest);
+                                        try {
+                                            postInterestPaymentJournal(loan, amountPayable, httpServletRequest);
 
-                                        schedule.setTotalAmountPaid(amountPayable);
-                                        schedule.setInterestPaid(amountPayable);
-                                        schedule.setPaymentStatus(LoanRepaymentStatus.PARTIALLY_PAID);
-                                        loanRepaymentScheduleRepository.save(schedule);
+                                            schedule.setTotalAmountPaid(amountPayable);
+                                            schedule.setInterestPaid(amountPayable);
+                                            schedule.setPaymentStatus(LoanRepaymentStatus.PARTIALLY_PAID);
+                                            loanRepaymentScheduleRepository.save(schedule);
+                                        } catch (Exception e) {
+                                            log.error("EodActivitiesService | Error paying interest for loan ID [" + loan.getLoanId() + "]", e);
+                                            return;
+                                        }
+
                                     } else {
                                         amountPayable = amountPayable - schedule.getInterest();
 
-                                        postInterestPaymentJournal(loan, schedule.getInterest(), httpServletRequest);
-                                        postPrincialPaymentJournal(loan, amountPayable, httpServletRequest);
+                                        try {
 
-                                        schedule.setTotalAmountPaid(schedule.getInterest());
-                                        schedule.setInterestPaid(schedule.getInterest());
-                                        schedule.setPrincipalPaid(amountPayable);
-                                        schedule.setPaymentStatus(LoanRepaymentStatus.PARTIALLY_PAID);
-                                        loanRepaymentScheduleRepository.save(schedule);
+                                            postInterestPaymentJournal(loan, schedule.getInterest(), httpServletRequest);
+                                            postPrincialPaymentJournal(loan, amountPayable, httpServletRequest);
+
+                                            schedule.setTotalAmountPaid(schedule.getInterest());
+                                            schedule.setInterestPaid(schedule.getInterest());
+                                            schedule.setPrincipalPaid(amountPayable);
+                                            schedule.setPaymentStatus(LoanRepaymentStatus.PARTIALLY_PAID);
+                                            loanRepaymentScheduleRepository.save(schedule);
+
+                                        } catch (Exception e) {
+                                            log.error("EodActivitiesService | Error paying interest and principal for loan ID [" + loan.getLoanId() + "]", e);
+                                            return;
+                                        }
                                     }
                                 }
                             } else {
 
-                                postInterestPaymentJournal(loan, schedule.getInterest(), httpServletRequest);
-                                postPrincialPaymentJournal(loan, schedule.getPrincipal(), httpServletRequest);
+                                try {
+                                    postInterestPaymentJournal(loan, schedule.getInterest(), httpServletRequest);
+                                    postPrincialPaymentJournal(loan, schedule.getPrincipal(), httpServletRequest);
 
-                                schedule.setTotalAmountPaid(schedule.getTotalAmountPaid());
-                                schedule.setInterestPaid(schedule.getInterest());
-                                schedule.setPrincipalPaid(schedule.getPrincipal());
-                                schedule.setPaymentStatus(LoanRepaymentStatus.PAID);
-                                loanRepaymentScheduleRepository.save(schedule);
+                                    schedule.setTotalAmountPaid(schedule.getTotalAmountPaid());
+                                    schedule.setInterestPaid(schedule.getInterest());
+                                    schedule.setPrincipalPaid(schedule.getPrincipal());
+                                    schedule.setPaymentStatus(LoanRepaymentStatus.PAID);
+                                    loanRepaymentScheduleRepository.save(schedule);
+                                } catch (Exception e) {
+                                    log.error("EodActivitiesService | Error paying interest and principal for loan ID [" + loan.getLoanId() + "]", e);
+                                    return;
+                                }
                             }
 
                         }
@@ -181,8 +199,7 @@ public class EODService {
 
 
     private void postInterestPaymentJournal(LoanModel loan, Double amountPaid,  HttpServletRequest httpServletRequest){
-        List<LoanRepaymentScheduleModel> loanRepaymentSchedule = loanRepaymentScheduleRepository.findByLoanId(loan.getLoanId());
-   
+
                 // get loan product accounting entry details
                 ProductResponseDto productResponseDto = productDetails.retrieveProductDetails(loan.getProductId(), httpServletRequest.getHeaders("accessToken").nextElement());
                 Optional<AccountingEntryDto> accountingEntry = CommonUtil.findAccountingEntryByEventName(productResponseDto.getResponseData().getAccountingEntry(),
@@ -217,13 +234,14 @@ public class EODService {
                             .initiatedDate(loan.getApprovedDate().toLocalDateTime())
                             .valueDate(LocalDateTime.now())
                             .postedDate(LocalDateTime.now())
-                            .creditEntries(null)
+                            .creditEntries(List.of(creditEntries))
                             .debitEntries(List.of(debitEntries))
                             .build();
+
+                            loanDisbursementService.postJournalEntry(customerJournalDto);
     }
 
     private void postPrincialPaymentJournal(LoanModel loan, Double amountPaid, HttpServletRequest httpServletRequest){
-        List<LoanRepaymentScheduleModel> loanRepaymentSchedule = loanRepaymentScheduleRepository.findByLoanId(loan.getLoanId());
    
                 // get loan product accounting entry details
                 ProductResponseDto productResponseDto = productDetails.retrieveProductDetails(loan.getProductId(), httpServletRequest.getHeaders("accessToken").nextElement());
@@ -259,9 +277,11 @@ public class EODService {
                             .initiatedDate(loan.getApprovedDate().toLocalDateTime())
                             .valueDate(LocalDateTime.now())
                             .postedDate(LocalDateTime.now())
-                            .creditEntries(null)
+                            .creditEntries(List.of(creditEntries))
                             .debitEntries(List.of(debitEntries))
                             .build();
+
+                            loanDisbursementService.postJournalEntry(customerJournalDto);
     }
 
     public void interestAccrualOnDisbursment(LoanModel loan, HttpServletRequest httpServletRequest) {
