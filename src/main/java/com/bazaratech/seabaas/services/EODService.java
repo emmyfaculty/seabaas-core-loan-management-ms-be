@@ -1,5 +1,7 @@
 package com.bazaratech.seabaas.services;
 
+import com.bazaratech.seabaas.client.account.AccountResponseDto;
+import com.bazaratech.seabaas.client.account.AccountRetrieverClient;
 import com.bazaratech.seabaas.client.product.RetrieveProductDetails;
 import com.bazaratech.seabaas.dto.AccountingEntryDto;
 import com.bazaratech.seabaas.dto.EffectiveLoanDetailsDto;
@@ -20,15 +22,12 @@ import com.bazaratech.seabaas.repository.EODRecordRepository;
 import com.bazaratech.seabaas.repository.LoanRepaymentScheduleRepository;
 import com.bazaratech.seabaas.repository.LoanRepository;
 import com.bazaratech.seabaas.util.CommonUtil;
-import com.fasterxml.jackson.annotation.JsonProperty;
 
 import jakarta.servlet.http.HttpServletRequest;
-import lombok.Builder;
-import lombok.Data;
-
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.http.ResponseEntity;
 import org.springframework.scheduling.annotation.Async;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
@@ -44,14 +43,16 @@ public class EODService {
     private EODRecordRepository eodRecordRepository;
     private LoanDisbursementService loanDisbursementService;
     private final RetrieveProductDetails productDetails;
+    private AccountRetrieverClient accountRetrieverClient;
 
     public EODService(LoanRepository loanRepository, LoanRepaymentScheduleRepository loanRepaymentScheduleRepository,
-                      EODRecordRepository eodRecordRepository, LoanDisbursementService loanDisbursementService) {
+                      EODRecordRepository eodRecordRepository, LoanDisbursementService loanDisbursementService, AccountRetrieverClient accountRetrieverClient) {
         this.loanRepository = loanRepository;
         this.loanRepaymentScheduleRepository = loanRepaymentScheduleRepository;
         this.eodRecordRepository = eodRecordRepository;
         this.loanDisbursementService = loanDisbursementService;
         this.productDetails = null;
+        this.accountRetrieverClient = accountRetrieverClient;
     }
 
 
@@ -72,7 +73,7 @@ public class EODService {
         log.info("EodActivitiesService | LOAN SCHEDULED PAYMENT STATUS UPDATED");
 
 
-
+        //********** start process scheduled disbursment ************/ 
         loanRepository.findAllByStatusAndDisburseMethod(LoanStatus.APPROVED, DisbursementMethodEnum.SCHEDULED_DISBURSEMENT_DATE)
                 .stream().filter(loan -> loan.getDisburseDate().compareTo(Timestamp.valueOf(LocalDateTime.now())) <= 0).forEach(loan -> {
                     log.info("Processing Loan disbursement for Loan ID [" + loan.getLoanId() + "]");
@@ -80,6 +81,7 @@ public class EODService {
                 });
 
         log.info("EodActivitiesService | SCHEDULED LOANS DISBURSEMENT");
+        //********** end process scheduled disbursment ************/ 
 
 
         // get all loans that are disbursed
@@ -92,25 +94,77 @@ public class EODService {
                 return;
             }
 
+            //********** process interest accural ************/ 
+            if (loan.getInterestAccrualOption() != InterestAccrualOptionEnum.ON_REQUEST_APPROVAL){
+                    calculateInterestAccured(loan,httpServletRequest);
+            }
+            //********** end process interest accural ************/ 
 
-            // process repayment
-            // check customer account balance 
+            //********** start process repayment ************/ 
 
-            
             List<LoanRepaymentScheduleModel> loanRepaymentSchedule = loanRepaymentScheduleRepository.findByLoanId(loan.getLoanId());
             loanRepaymentSchedule.forEach(schedule -> {
-                // process penalties
-                // process repayment interest
-                // process repayment principal
+
+                if(schedule.getPaymentStatus() == LoanRepaymentStatus.PAID){
+                    return;
+                } else {
+                    if(schedule.getDueDate().isAfter(LocalDateTime.now())){
+                        ResponseEntity<AccountResponseDto> accountdetails =  accountRetrieverClient.fetchAccountDetails(loan.getRepaymentAcct());
+
+                        if(accountdetails.getBody().getTotalBalance() == null){
+                            log.info("EodActivitiesService | skipped : {} | Insufficient balance in customer account", loan.getLoanId());
+                            return;
+                        } else {
+                            if (accountdetails.getBody().getTotalBalance() < schedule.getTotalAmount()){
+                                Double amountPayable = accountdetails.getBody().getTotalBalance() - accountdetails.getBody().getValue().getMinBalance();
+                                if(amountPayable < 0){
+                                    log.info("EodActivitiesService | skipped : {} | Insufficient balance in customer account", loan.getLoanId());
+                                    return; 
+                                } else {
+                                    // pay interest first 
+                                    if(schedule.getInterest() > amountPayable){
+
+                                        postInterestPaymentJournal(loan, amountPayable, httpServletRequest);
+
+                                        schedule.setTotalAmountPaid(amountPayable);
+                                        schedule.setInterestPaid(amountPayable);
+                                        schedule.setPaymentStatus(LoanRepaymentStatus.PARTIALLY_PAID);
+                                        loanRepaymentScheduleRepository.save(schedule);
+                                    } else {
+                                        amountPayable = amountPayable - schedule.getInterest();
+
+                                        postInterestPaymentJournal(loan, schedule.getInterest(), httpServletRequest);
+                                        postPrincialPaymentJournal(loan, amountPayable, httpServletRequest);
+
+                                        schedule.setTotalAmountPaid(schedule.getInterest());
+                                        schedule.setInterestPaid(schedule.getInterest());
+                                        schedule.setPrincipalPaid(amountPayable);
+                                        schedule.setPaymentStatus(LoanRepaymentStatus.PARTIALLY_PAID);
+                                        loanRepaymentScheduleRepository.save(schedule);
+                                    }
+                                }
+                            } else {
+
+                                postInterestPaymentJournal(loan, schedule.getInterest(), httpServletRequest);
+                                postPrincialPaymentJournal(loan, schedule.getPrincipal(), httpServletRequest);
+
+                                schedule.setTotalAmountPaid(schedule.getTotalAmountPaid());
+                                schedule.setInterestPaid(schedule.getInterest());
+                                schedule.setPrincipalPaid(schedule.getPrincipal());
+                                schedule.setPaymentStatus(LoanRepaymentStatus.PAID);
+                                loanRepaymentScheduleRepository.save(schedule);
+                            }
+
+                        }
+            
+                    } else {
+                        return;
+                    }
+                }
+
             });
 
-            // process interest accrual
-            if (loan.getInterestAccrualOption() != InterestAccrualOptionEnum.ON_REQUEST_APPROVAL){
-                calculateInterestAccured(loan,httpServletRequest);
-            }
-
-            // process penalties
-
+            //********** end process repayment ************/ 
 
             EODRecordModel eodRecord = new EODRecordModel();
             eodRecord.setLoanId (loan.getLoanId()); 
@@ -123,6 +177,91 @@ public class EODService {
         }); 
 
 
+    }
+
+
+    private void postInterestPaymentJournal(LoanModel loan, Double amountPaid,  HttpServletRequest httpServletRequest){
+        List<LoanRepaymentScheduleModel> loanRepaymentSchedule = loanRepaymentScheduleRepository.findByLoanId(loan.getLoanId());
+   
+                // get loan product accounting entry details
+                ProductResponseDto productResponseDto = productDetails.retrieveProductDetails(loan.getProductId(), httpServletRequest.getHeaders("accessToken").nextElement());
+                Optional<AccountingEntryDto> accountingEntry = CommonUtil.findAccountingEntryByEventName(productResponseDto.getResponseData().getAccountingEntry(),
+                        AccountEventEnum.InterestRepayment);
+
+                        DebitEntries debitEntries = DebitEntries.builder()
+                            .debitAccountNumber(accountingEntry.get().getDebitLedger().getAccountNumber())
+                            .debitNarration("Interest Payment")
+                            .debitAmount(amountPaid)
+                            .build();
+
+                        CreditEntries creditEntries = CreditEntries.builder()
+                            .creditAccountNumber(accountingEntry.get().getCreditLedger().getAccountNumber())
+                            .creditNarration("Interest Payment")
+                            .creditAmount(amountPaid)
+                            .build();
+
+                        CustomerJournalDto customerJournalDto = CustomerJournalDto.builder()
+                            .requestId(UUID.randomUUID().toString())
+                            .initiatedBy(loan.getApprover())
+                            .approvedBy(loan.getApprover())
+                            .postedBy(loan.getApprover())
+                            .transactionCategory(0)
+                            .transactionSource(2)
+                            .transactionSubSource(1)
+                            .initiatedByBranchCode(loan.getApproverBranch()) 
+                            .approvedByBranchCode(loan.getApproverBranch()) 
+                            .postedByBranchCode(loan.getApproverBranch()) 
+                            .thirdPartySource("SYSTEM")
+                            .currencyCode(loan.getCurrency())
+                            .approvedDate(loan.getApprovedDate().toLocalDateTime())
+                            .initiatedDate(loan.getApprovedDate().toLocalDateTime())
+                            .valueDate(LocalDateTime.now())
+                            .postedDate(LocalDateTime.now())
+                            .creditEntries(null)
+                            .debitEntries(List.of(debitEntries))
+                            .build();
+    }
+
+    private void postPrincialPaymentJournal(LoanModel loan, Double amountPaid, HttpServletRequest httpServletRequest){
+        List<LoanRepaymentScheduleModel> loanRepaymentSchedule = loanRepaymentScheduleRepository.findByLoanId(loan.getLoanId());
+   
+                // get loan product accounting entry details
+                ProductResponseDto productResponseDto = productDetails.retrieveProductDetails(loan.getProductId(), httpServletRequest.getHeaders("accessToken").nextElement());
+                Optional<AccountingEntryDto> accountingEntry = CommonUtil.findAccountingEntryByEventName(productResponseDto.getResponseData().getAccountingEntry(),
+                        AccountEventEnum.PrincipalRepayment);
+
+                        DebitEntries debitEntries = DebitEntries.builder()
+                            .debitAccountNumber(accountingEntry.get().getDebitLedger().getAccountNumber())
+                            .debitNarration("Principal Payment")
+                            .debitAmount(amountPaid)
+                            .build();
+
+                        CreditEntries creditEntries = CreditEntries.builder()
+                            .creditAccountNumber(accountingEntry.get().getCreditLedger().getAccountNumber())
+                            .creditNarration("Principal Payment")
+                            .creditAmount(amountPaid)
+                            .build();
+
+                        CustomerJournalDto customerJournalDto = CustomerJournalDto.builder()
+                            .requestId(UUID.randomUUID().toString())
+                            .initiatedBy(loan.getApprover())
+                            .approvedBy(loan.getApprover())
+                            .postedBy(loan.getApprover())
+                            .transactionCategory(0)
+                            .transactionSource(2)
+                            .transactionSubSource(1)
+                            .initiatedByBranchCode(loan.getApproverBranch()) 
+                            .approvedByBranchCode(loan.getApproverBranch()) 
+                            .postedByBranchCode(loan.getApproverBranch()) 
+                            .thirdPartySource("SYSTEM")
+                            .currencyCode(loan.getCurrency())
+                            .approvedDate(loan.getApprovedDate().toLocalDateTime())
+                            .initiatedDate(loan.getApprovedDate().toLocalDateTime())
+                            .valueDate(LocalDateTime.now())
+                            .postedDate(LocalDateTime.now())
+                            .creditEntries(null)
+                            .debitEntries(List.of(debitEntries))
+                            .build();
     }
 
     public void interestAccrualOnDisbursment(LoanModel loan, HttpServletRequest httpServletRequest) {
