@@ -9,6 +9,7 @@ import com.bazaratech.seabaas.dto.response.ResponseBodyWrapperDto;
 import com.bazaratech.seabaas.exceptions.UnAuthorizedAccess;
 import com.bazaratech.seabaas.model.LoanActivityModel;
 import com.bazaratech.seabaas.services.EODService;
+import com.bazaratech.seabaas.util.CommonUtil;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.beans.propertyeditors.UUIDEditor;
@@ -50,9 +51,9 @@ public class EODController {
             @RequestHeader(value = "accessToken") String token,
             @RequestParam("userId") UUID userId,
             @RequestParam("username") String username) {
-        if (authTokenValidatorService.isTokenInvalid(token)) {
-            throw new UnAuthorizedAccess("Invalid or expired token");
-        }
+
+        CommonUtil.validateToken(authTokenValidatorService,token);
+
         eodService.runEODService(populateUserDetails(userId,username, null), httpServletRequest);
         
         return ResponseEntity.ok().build();

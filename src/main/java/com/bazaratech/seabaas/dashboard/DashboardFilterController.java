@@ -12,7 +12,7 @@ import com.bazaratech.seabaas.enums.LoanFilterRecordStatus;
 import com.bazaratech.seabaas.enums.LoanFilterRequestStatus;
 import com.bazaratech.seabaas.exceptions.InternalErrorException;
 import com.bazaratech.seabaas.exceptions.NotFoundException;
-import com.bazaratech.seabaas.exceptions.UnAuthorizedAccess;
+import com.bazaratech.seabaas.util.CommonUtil;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.Schema;
@@ -21,7 +21,6 @@ import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.data.domain.Page;
-import org.springframework.data.domain.Pageable;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.CrossOrigin;
@@ -71,18 +70,10 @@ public class DashboardFilterController {
             @RequestParam(value = "toDate", required = false) String endDate
     ) {
 
-        if (authTokenValidatorService.isTokenInvalid(token)){
-            throw new UnAuthorizedAccess("Invalid or expired token");
-        }
+        CommonUtil.validateToken(authTokenValidatorService,token);
 
-        Pageable pageable;
-        if (page == 0 && size == 0) {
-            pageable = Pageable.unpaged();
-        } else {
-            pageable = Pageable.ofSize(size).withPage(page);
-        }
         return ResponseEntity.ok(dashboardFilterService.getAllLoanRequestsWithFilters(
-                userId, populateUserDetails(userId,username),username, loanStatus, branch, sentTo, initiatedBy,startDate,endDate, pageable, httpServletRequest));
+                userId, populateUserDetails(userId,username),username, loanStatus, branch, sentTo, initiatedBy,startDate,endDate, CommonUtil.pageable(page, size), httpServletRequest));
 
     }
 
@@ -107,18 +98,10 @@ public class DashboardFilterController {
             @RequestParam(value = "toDate", required = false) String endDate
     ) {
 
-        if (authTokenValidatorService.isTokenInvalid(token)){
-            throw new UnAuthorizedAccess("Invalid or expired token");
-        }
+        CommonUtil.validateToken(authTokenValidatorService,token);
 
-        Pageable pageable;
-        if (page == 0 && size == 0) {
-            pageable = Pageable.unpaged();
-        } else {
-            pageable = Pageable.ofSize(size).withPage(page);
-        }
         return ResponseEntity.ok(dashboardFilterService.getAllLoansRecordsWithFilters(
-                userId, populateUserDetails(userId,username),username, loanStatus, branch, sentTo, initiatedBy,startDate,endDate, pageable, httpServletRequest));
+                userId, populateUserDetails(userId,username),username, loanStatus, branch, sentTo, initiatedBy,startDate,endDate, CommonUtil.pageable(page, size), httpServletRequest));
 
     }
     @Operation(summary = "Get all loans updated within a specified date range")
@@ -137,17 +120,9 @@ public class DashboardFilterController {
                                                                                   @RequestParam(name = "page", defaultValue = "0") int page,
                                                                                   @RequestParam(name = "size", defaultValue = "50") int size) {
 
-        if (authTokenValidatorService.isTokenInvalid(token)){
-            throw new UnAuthorizedAccess("Invalid or expired token");
-        }
-        Pageable pageable;
-        if (page == 0 && size == 0) {
-            pageable = Pageable.unpaged();
-        } else {
-            pageable = Pageable.ofSize(size).withPage(page);
-        }
+        CommonUtil.validateToken(authTokenValidatorService,token);
 
-        return ResponseEntity.ok(dashboardFilterService.getAllLoansByLastUpdatedOn(startDate, endDate,pageable,populateUserDetails(userId,username),httpServletRequest)).getBody();
+        return ResponseEntity.ok(dashboardFilterService.getAllLoansByLastUpdatedOn(startDate, endDate,CommonUtil.pageable(page, size),populateUserDetails(userId,username),httpServletRequest)).getBody();
     }
 
     @Operation(summary = "Cancel a Loan", description = "This endpoint cancels a loan by its ID")
@@ -162,9 +137,7 @@ public class DashboardFilterController {
     public ResponseEntity<ResponseBodyWrapperDto<LoanResponseBodyDto>> cancelLoan(@PathVariable("loanId") UUID loanId, @RequestHeader(value = "accessToken") String token,
                                                                                   @RequestParam("userId") UUID userId,
                                                                                   @RequestParam("username") String username) {
-        if (authTokenValidatorService.isTokenInvalid(token)){
-            throw new UnAuthorizedAccess("Invalid or expired token");
-        }
+        CommonUtil.validateToken(authTokenValidatorService,token);
         try {
             return ResponseEntity.ok(dashboardFilterService.cancelLoan(loanId, populateUserDetails(userId,username),httpServletRequest));
         } catch (NotFoundException e) {
