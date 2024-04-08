@@ -308,7 +308,7 @@ public class DashboardFilterService {
             loanResponse.setProductName(loanRequest.getProductName());
             loanResponse.setUpdatedOn(loanRequest.getLastModifiedDate());
 
-            logLoanActivities(loanRequest, LoanActivityState.RETRIEVE, "getAllLoanRequestsWithFilters");
+            //logLoanActivities(loanRequest, LoanActivityState.RETRIEVE, "getAllLoanRequestsWithFilters");
             recordSystemsAuditEvent(request, "getAllLoanRequestsWithFilters", loanRequest.getLoanId(), LoanActivityState.RETRIEVE, httpServletRequest);
             return loanResponse;
         });
