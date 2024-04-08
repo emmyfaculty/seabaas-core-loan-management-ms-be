@@ -12,7 +12,6 @@ import com.bazaratech.seabaas.enums.LoanActivityState;
 import com.bazaratech.seabaas.enums.LoanFilterRecordStatus;
 import com.bazaratech.seabaas.enums.LoanFilterRequestStatus;
 import com.bazaratech.seabaas.enums.RequestStatusEnum;
-import com.bazaratech.seabaas.exceptions.BadRequestException;
 import com.bazaratech.seabaas.exceptions.NotFoundException;
 import com.bazaratech.seabaas.model.LoanActivityModel;
 import com.bazaratech.seabaas.model.LoanModel;
@@ -32,10 +31,11 @@ import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Service;
 
 import java.sql.Timestamp;
-import java.text.ParseException;
-import java.text.SimpleDateFormat;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
-import java.util.Date;
+import java.time.LocalTime;
+import java.time.OffsetDateTime;
+import java.time.format.DateTimeFormatter;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
@@ -45,6 +45,8 @@ public class DashboardFilterService {
     private final LoanRepository loanRepository;
     private final SystemEventsAuditService systemEventsAuditService;
     private final LoanActivityRepository loanActivityRepository;
+    private final static String START_OF_DAY_DATE_FORMAT= "yyyy-MM-dd 00:00:00.0000";
+    private final static String END_OF_DAY_DATE_FORMAT= "yyyy-MM-dd HH:mm:ss.SSSS";
 
     public DashboardFilterService(LoanRepository loanRepository, SystemEventsAuditService systemEventsAuditService, LoanActivityRepository loanActivityRepository) {
         this.loanRepository = loanRepository;
@@ -57,21 +59,22 @@ public class DashboardFilterService {
         return modelMapper.map(loanModel, LoanDto.class);
     }
 
-    private static Timestamp convertStringToTimestamp(String dateString) {
-        String format = "yyyy-MM-dd'T'HH:mm:ss.SSS'Z'";
-        SimpleDateFormat dateFormat = new SimpleDateFormat(format);
-        Date parsedDate = null;
-        try {
-            parsedDate = dateFormat.parse(dateString);
-        } catch (ParseException e) {
-            throw new BadRequestException("Invalid dateformat. Accepted format is yyyy-MM-dd'T'HH:mm:ss.SSS'Z'");
-        }
-        return new Timestamp(parsedDate.getTime());
+    /**
+     * Extracts the date part from the date String input provided
+     * @param dateString
+     * @return
+     */
+    private static LocalDate extractDatePartFromString(String dateString) {
+
+        OffsetDateTime offsetDateTime = OffsetDateTime.parse(dateString);
+        return offsetDateTime.toLocalDate();
     }
 
     public ResponseBodyWrapperDto<Page<LoanResponseBodyDto>> getAllLoansByLastUpdatedOn(String startDate, String endDate, Pageable pageable, RequestBodyWrapperDto request, HttpServletRequest httpServletRequest) {
-        Timestamp fromDate = convertStringToTimestamp(startDate);
-        Timestamp toDate = convertStringToTimestamp(endDate);
+        Timestamp fromDate = getFormattedDate(extractDatePartFromString(startDate).atStartOfDay(), START_OF_DAY_DATE_FORMAT);
+        LocalDateTime endDateLocalDateTime = LocalDateTime.of(extractDatePartFromString(endDate), LocalTime.MAX); // This formats the date to 2024-04-08 23:59:0000 (sets it to midnight)
+        Timestamp toDate = getFormattedDate(endDateLocalDateTime, END_OF_DAY_DATE_FORMAT);
+
         Page<LoanResponseBodyDto> loans = loanRepository.findAllByLastModifiedDateBetweenAndRequestStatus(fromDate, toDate, RequestStatusEnum.ACTIVE, pageable)
                 .map(model -> {
                     LoanResponseBodyDto loanResponse = new LoanResponseBodyDto();
@@ -208,8 +211,9 @@ public class DashboardFilterService {
         Timestamp fromDate;
         Timestamp toDate;
         if (startDate != null && endDate != null){
-            fromDate = convertStringToTimestamp(startDate);
-            toDate = convertStringToTimestamp(endDate);
+            fromDate = getFormattedDate(extractDatePartFromString(startDate).atStartOfDay(), START_OF_DAY_DATE_FORMAT);
+            LocalDateTime endDateLocalDateTime = LocalDateTime.of(extractDatePartFromString(endDate), LocalTime.MAX); // This formats the date to 2024-04-08 23:59:0000 (sets it to midnight)
+            toDate = getFormattedDate(endDateLocalDateTime, END_OF_DAY_DATE_FORMAT);
         } else {
             toDate = null;
             fromDate = null;
@@ -324,13 +328,14 @@ public class DashboardFilterService {
         Timestamp fromDate;
         Timestamp toDate;
         if (startDate != null && endDate != null){
-            fromDate = convertStringToTimestamp(startDate);
-            toDate = convertStringToTimestamp(endDate);
+            fromDate = getFormattedDate(extractDatePartFromString(startDate).atStartOfDay(), START_OF_DAY_DATE_FORMAT);
+
+            LocalDateTime endDateLocalDateTime = LocalDateTime.of(extractDatePartFromString(endDate), LocalTime.MAX); // This formats the date to 2024-04-08 23:59:0000 (sets it to midnight)
+            toDate = getFormattedDate(endDateLocalDateTime, END_OF_DAY_DATE_FORMAT);
         } else {
             toDate = null;
             fromDate = null;
         }
-
 
         // Apply filtering logic based on initiatedBy
         if (initiatedBy != null) {
@@ -403,6 +408,13 @@ public class DashboardFilterService {
                         criteriaBuilder.equal(root.get("isLoanRequest"), true));
 
         return loanRepository.findAll(spec, pageable);
+    }
+
+    private Timestamp getFormattedDate(LocalDateTime startDate, String pattern) {
+        Timestamp fromDate;
+        String formattedFromDate = startDate.format(DateTimeFormatter.ofPattern(pattern));
+        fromDate = Timestamp.valueOf(formattedFromDate);
+        return fromDate;
     }
 
 
