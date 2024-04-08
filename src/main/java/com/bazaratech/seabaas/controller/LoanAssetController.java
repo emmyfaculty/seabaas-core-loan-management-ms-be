@@ -7,8 +7,8 @@ import com.bazaratech.seabaas.dto.request.RequestBodyWrapperDto;
 import com.bazaratech.seabaas.dto.request.UserDto;
 import com.bazaratech.seabaas.dto.response.ResponseBodyWrapperDto;
 import com.bazaratech.seabaas.exceptions.InternalErrorException;
-import com.bazaratech.seabaas.exceptions.UnAuthorizedAccess;
 import com.bazaratech.seabaas.services.LoanAssetService;
+import com.bazaratech.seabaas.util.CommonUtil;
 import com.google.gson.Gson;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.media.Content;
@@ -62,9 +62,8 @@ public class LoanAssetController {
                                                                                @RequestHeader(value = "accessToken") String token,
                                                                                @RequestParam("userId") UUID userId,
                                                                                @RequestParam("username") String username) {
-        if (authTokenValidatorService.isTokenInvalid(token)){
-            throw new UnAuthorizedAccess("Invalid or expired token");
-        }
+        CommonUtil.validateToken(authTokenValidatorService,token);
+
         try {
             LoanAssetDto request = new Gson().fromJson(assetDetails,LoanAssetDto.class);
             return ResponseEntity.ok(loanAssetService.saveLoanAssets(loanId, request, files, populateUserDetails(userId, username, loanId), httpServletRequest));
@@ -86,9 +85,8 @@ public class LoanAssetController {
                                                                                        @RequestParam("username") String username) {
 
 
-        if (authTokenValidatorService.isTokenInvalid(token)){
-            throw new UnAuthorizedAccess("Invalid or expired token");
-        }
+        CommonUtil.validateToken(authTokenValidatorService,token);
+
         return ResponseEntity.ok(loanAssetService.getAllLoanAssets(loanId, populateUserDetails(userId, username, loanId),httpServletRequest));
     }
 

@@ -6,9 +6,9 @@ import com.bazaratech.seabaas.dto.request.PermissionDto;
 import com.bazaratech.seabaas.dto.request.RequestBodyWrapperDto;
 import com.bazaratech.seabaas.dto.request.UserDto;
 import com.bazaratech.seabaas.dto.response.ResponseBodyWrapperDto;
-import com.bazaratech.seabaas.exceptions.UnAuthorizedAccess;
 import com.bazaratech.seabaas.model.LoanActivityModel;
 import com.bazaratech.seabaas.services.LoanActivityService;
+import com.bazaratech.seabaas.util.CommonUtil;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.beans.propertyeditors.UUIDEditor;
@@ -53,9 +53,9 @@ public class LoanActivityLogController {
             @PathVariable("loanId") UUID loanId,
             @RequestParam("userId") UUID userId,
             @RequestParam("username") String username) {
-        if (authTokenValidatorService.isTokenInvalid(token)) {
-            throw new UnAuthorizedAccess("Invalid or expired token");
-        }
+
+        CommonUtil.validateToken(authTokenValidatorService,token);
+
         return ResponseEntity.ok(loanActivityService.getLoanActivityByLoanId(loanId, populateUserDetails(userId, username), httpServletRequest));
     }
     private RequestBodyWrapperDto populateUserDetails(UUID id, String username){
