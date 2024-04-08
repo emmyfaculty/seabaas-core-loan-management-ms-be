@@ -2,6 +2,7 @@ package com.bazaratech.seabaas.dashboard;
 
 import com.bazaratech.seabaas.dto.LoanDto;
 import com.bazaratech.seabaas.dto.request.RequestBodyWrapperDto;
+import com.bazaratech.seabaas.dto.request.UserDto;
 import com.bazaratech.seabaas.dto.response.LoanResponseBodyDto;
 import com.bazaratech.seabaas.dto.response.ResponseBodyWrapperDto;
 import com.bazaratech.seabaas.dto.response.ResponseStatusDto;
@@ -81,7 +82,6 @@ public class DashboardFilterService {
                     loanResponse.setProductName(model.getProductName());
                     loanResponse.setUpdatedOn(model.getLastModifiedDate());
 
-                    logLoanActivities(model, LoanActivityState.RETRIEVE, "getAllLoansByLastUpdatedOn");
                     recordSystemsAuditEvent(request, "getAllLoansByLastUpdatedOn", model.getLoanId(), LoanActivityState.RETRIEVE, httpServletRequest);
                     return loanResponse;
                 });
@@ -146,6 +146,10 @@ public class DashboardFilterService {
         LoanModel existingLoan = loanRepository.findByLoanIdAndRequestStatusAndIsLoanRequestAndIsLoanRecord(loanId, RequestStatusEnum.ACTIVE, false, false)
                 .orElseThrow(() -> new NotFoundException("Loan with loan id: " + loanId + " not found"));
 
+        UserDto user = new UserDto();
+        if (user.getUsername() == null && user.getEmail() != null)
+            user.setUsername(user.getEmail());
+
         existingLoan.setRequestStatus(RequestStatusEnum.INACTIVE);
         existingLoan.setDeleteBy(request.getPermission().getUser().getUsername());
         existingLoan.setDeletedById(request.getPermission().getUser().getId());
@@ -160,7 +164,7 @@ public class DashboardFilterService {
         loanRepository.save(existingLoan);
 
         //log loan activities
-        logLoanActivities(existingLoan, LoanActivityState.CANCELLED, "cancelLoan");
+        logLoanActivities(existingLoan, LoanActivityState.CANCELLED, "Individual loan booking cancelled by +"+user.getUsername());
         recordSystemsAuditEvent(request, "cancelLoan", loanId, LoanActivityState.CANCELLED, httpServletRequest);
 
         return new ResponseBodyWrapperDto<>(createResponseStatusDto(), loanResponse);
@@ -187,7 +191,6 @@ public class DashboardFilterService {
             loanResponse.setProductName(model.getProductName());
             loanResponse.setUpdatedOn(model.getLastModifiedDate());
 
-            logLoanActivities(model, LoanActivityState.RETRIEVE, "getAllLoansRecordsWithFilters");
             recordSystemsAuditEvent(request, "getAllLoansRecordsWithFilters", model.getLoanId(), LoanActivityState.RETRIEVE, httpServletRequest);
             return loanResponse;
         });
@@ -202,11 +205,14 @@ public class DashboardFilterService {
 
         Specification<LoanModel> spec = Specification.where(null);
 
-        Timestamp fromDate = null;
-        Timestamp toDate = null;
+        Timestamp fromDate;
+        Timestamp toDate;
         if (startDate != null && endDate != null){
             fromDate = convertStringToTimestamp(startDate);
             toDate = convertStringToTimestamp(endDate);
+        } else {
+            toDate = null;
+            fromDate = null;
         }
         // Apply filtering logic based on initiatedBy
         if (initiatedBy != null) {
@@ -224,10 +230,8 @@ public class DashboardFilterService {
                     }
                     break;
                 case SYSTEM_WIDE:
-                    // No additional criteria for SYSTEM_WIDE
                     break;
             }
-            // Common criteria for all initiatedBy cases
             spec = spec.and((root, query, criteriaBuilder) ->
                     criteriaBuilder.equal(root.get("isLoanRecord"), true)
             ).and((root, query, criteriaBuilder) ->
@@ -235,7 +239,6 @@ public class DashboardFilterService {
             );
         }
 
-        // Apply filtering logic based on sentTo
         if (sentTo != null) {
             switch (sentTo) {
                 case ME:
@@ -251,7 +254,6 @@ public class DashboardFilterService {
                     }
                     break;
                 case SYSTEM_WIDE:
-                    // No additional criteria for SYSTEM_WIDE
                     break;
             }
             // Common criteria for all sentTo cases
@@ -260,6 +262,14 @@ public class DashboardFilterService {
             ).and((root, query, criteriaBuilder) ->
                     criteriaBuilder.equal(root.get("requestStatus"), RequestStatusEnum.ACTIVE)
             );
+        }
+
+        if (fromDate != null && toDate != null){
+            spec = spec.and((root, query, criteriaBuilder) -> {
+                Predicate fromDatePredicate = criteriaBuilder.greaterThanOrEqualTo(root.get("lastModifiedDate"), fromDate);
+                Predicate toDatePredicate = criteriaBuilder.lessThanOrEqualTo(root.get("lastModifiedDate"), toDate);
+                return criteriaBuilder.and(fromDatePredicate, toDatePredicate);
+            });
         }
 
         // Apply filtering logic based on loanStatus
@@ -276,9 +286,6 @@ public class DashboardFilterService {
 
         return loanRepository.findAll(spec, pageable);
     }
-
-
-
 
     //FILTERING LOAN REQUESTS
     public ResponseBodyWrapperDto<Page<LoanResponseBodyDto>> getAllLoanRequestsWithFilters(UUID userId, RequestBodyWrapperDto request, String username,
@@ -301,7 +308,7 @@ public class DashboardFilterService {
             loanResponse.setProductName(loanRequest.getProductName());
             loanResponse.setUpdatedOn(loanRequest.getLastModifiedDate());
 
-            logLoanActivities(loanRequest, LoanActivityState.RETRIEVE, "getAllLoanRequestsWithFilters");
+            //logLoanActivities(loanRequest, LoanActivityState.RETRIEVE, "getAllLoanRequestsWithFilters");
             recordSystemsAuditEvent(request, "getAllLoanRequestsWithFilters", loanRequest.getLoanId(), LoanActivityState.RETRIEVE, httpServletRequest);
             return loanResponse;
         });
