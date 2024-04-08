@@ -123,18 +123,18 @@ public class LoanDisbursementService {
      */
     public CustomerJournalDto createCustomerJournalDtoObject(final LoanModel loan, final String debitAccountNumber) {
 
-        // We are creating a credit entry for the customer's account
+        // We are crediting the bank's account
         CustomerJournalDto.CreditEntries creditEntries = CustomerJournalDto.CreditEntries.builder()
                 .creditAmount(loan.getPrincipal().doubleValue())
-                .creditAccountNumber(loan.getDisburseAcct())
-                .creditNarration("Loan Disbursed -" + loan.getLoanId())
+                .creditAccountNumber(debitAccountNumber)
+                .creditNarration("Disbursing loan amount of "+loan.getPrincipal().doubleValue()+" to customer -" + loan.getCustomerName()+"")
                 .build();
 
-        // We are creating a debit entry for the lender
+        // We are debiting the customer's account
         CustomerJournalDto.DebitEntries debitEntries = CustomerJournalDto.DebitEntries.builder()
                 .debitAmount(loan.getPrincipal().doubleValue())
-                .debitAccountNumber(debitAccountNumber)
-                .debitNarration("Disbursing loan to customer -" + loan.getCustomerName()+"")
+                .debitAccountNumber(loan.getDisburseAcct())
+                .debitNarration("Receiving loan amount of " + loan.getPrincipal().doubleValue())
                 .build();
 
         CustomerJournalDto customerJournalDto = CustomerJournalDto.builder()
