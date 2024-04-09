@@ -279,6 +279,7 @@ public class LoanService {
         RequestBodyWrapperDto requestBodyWrapperDto = new RequestBodyWrapperDto();
         requestBodyWrapperDto.setPermission(request.getPermission());
 
+        //check if interest accrual is set to ON_REQUEST_APPROVAL
         if(updatedLoan.getInterestAccrualOption().equals(InterestAccrualOptionEnum.ON_REQUEST_APPROVAL)){
             eodService.interestAccrualOnDisbursment(updatedLoan,httpServletRequest);
 
@@ -286,18 +287,6 @@ public class LoanService {
 
         logLoanActivities(requestBodyWrapperDto, loanId, LoanActivityState.APPROVED, "Individual loan booking approved by "+request.getPermission().getUser().getUsername());
         recordSystemsAuditEvent(requestBodyWrapperDto, "approveLoan", loanId, LoanActivityState.APPROVED, httpServletRequest);
-
-        if (updatedLoan.getInterestAccrualOption().equals(InterestAccrualOptionEnum.ON_REQUEST_APPROVAL)) {
-            //initiateInterestAccrual(updatedLoan);
-            List<LoanRepaymentScheduleModel> loanRepaymentSchedule = loanRepaymentScheduleRepository.findByLoanId(updatedLoan.getLoanId());
-            loanRepaymentSchedule.forEach(schedule -> {
-                schedule.setInterestAccrued(schedule.getInterest());
-                loanRepaymentScheduleRepository.save(schedule);
-                // TODO: call journal service for interest accural
-            });
-
-        }
-
         return new ResponseBodyWrapperDto<>(createResponseStatusDto(), loanResponse);
 
     }
