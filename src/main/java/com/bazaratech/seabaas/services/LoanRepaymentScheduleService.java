@@ -93,7 +93,7 @@ public class LoanRepaymentScheduleService {
                         log.info("effectiveInterestRatePerPeriod: {}", effectiveInterestRatePerPeriod.getRate());
                         
                         LoanRepaymentScheduleDto nextLoanSchedule = new LoanRepaymentScheduleDto();
-                        LocalDateTime dueDate = getRepayemntDueDate(loanDetails,i,repaymentDate);
+                        LocalDateTime dueDate = getRepayemntDueDate(loanDetails,i+1,repaymentDate);
 
                         //set opening principal balance before repayment.
                         nextLoanSchedule.setOpeningPrincialBalance(Double.parseDouble(decimalFormat.format(outstandingPrincipal)));
@@ -153,7 +153,7 @@ public class LoanRepaymentScheduleService {
                 for (int i = 0; i < repaymentDateDto.getRemainTenure(); i++) {
                     LoanRepaymentScheduleDto nextLoanSchedule = new LoanRepaymentScheduleDto();
                     LocalDate repaymentDate = LocalDate.parse(repaymentDateDto.getStartDate());
-                    LocalDateTime dueDate = getRepayemntDueDate(loanDetails,i,repaymentDate);
+                    LocalDateTime dueDate = getRepayemntDueDate(loanDetails,i+1,repaymentDate);
 
                     nextLoanSchedule.setDueDate(dueDate);
                     nextLoanSchedule.setGracePeriod(dueDate.plusDays(graceperiodAddition));
@@ -201,7 +201,7 @@ public class LoanRepaymentScheduleService {
                 for (int i = 0; i < repaymentDateDto.getRemainTenure(); i++) {
                     LoanRepaymentScheduleDto nextLoanSchedule = new LoanRepaymentScheduleDto();
                     LocalDate repaymentDate = LocalDate.parse(repaymentDateDto.getStartDate());
-                    LocalDateTime dueDate = getRepayemntDueDate(loanDetails,i,repaymentDate);
+                    LocalDateTime dueDate = getRepayemntDueDate(loanDetails,i+1,repaymentDate);
 
                     if(i == repaymentDateDto.getRemainTenure()- 1){
                         periodicRepaymentAmount = periodicRepaymentAmount + loanPrincipal;
@@ -627,7 +627,7 @@ public class LoanRepaymentScheduleService {
                return Date.valueOf(repaymentDate.plusYears(i)).toLocalDate().atStartOfDay();
         }
 
-        return null;
+         return null;
     }
 
 }
