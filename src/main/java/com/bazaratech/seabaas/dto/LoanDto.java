@@ -50,9 +50,6 @@ public class LoanDto {
     private String tenantId;
     private BigInteger equityContribution;
     private LoanRepaymentFrequency repaymentFrequency;
-    private String repaymentFrequencyPeriod;
-    private String repaymentFrequencyStartDate;
-    private String repaymentFrequencyValue;
     private LoanRepaymentPattern repaymentPattern;
     private String disbursementAccountLedgerId;
     private String customerCategory;
