@@ -271,8 +271,13 @@ public class LoanService {
             updatedLoan = changeLoanToApprovedAndSave(request, user, existingLoan);
         } else {
             //disburse upon approval
+            existingLoan.setApprovedBy(user.getUsername());
+            existingLoan.setApprovedById(user.getId());
+            existingLoan.setApprovedDate(getCurrentTimestamp());
+            existingLoan.setApprover(user.getUsername());
+            existingLoan.setApproverBranch(request.getBranch());
+            loanDisbursementService.disburseLoanToCustomer(existingLoan, accessToken);
             updatedLoan = changeLoanToApprovedAndSave(request, user, existingLoan);
-            loanDisbursementService.disburseLoanToCustomer(updatedLoan, accessToken);
         }
 
         LoanResponseBodyDto loanResponse = getLoanResponseBodyDto(updatedLoan);
