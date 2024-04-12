@@ -75,7 +75,7 @@ public class DashboardFilterService {
         LocalDateTime endDateLocalDateTime = LocalDateTime.of(extractDatePartFromString(endDate), LocalTime.MAX); // This formats the date to 2024-04-08 23:59:0000 (sets it to midnight)
         Timestamp toDate = getFormattedDate(endDateLocalDateTime, END_OF_DAY_DATE_FORMAT);
 
-        Page<LoanResponseBodyDto> loans = loanRepository.findAllByLastModifiedDateBetweenAndRequestStatus(fromDate, toDate, RequestStatusEnum.ACTIVE, pageable)
+        Page<LoanResponseBodyDto> loans = loanRepository.findAllByLastModifiedDateBetweenAndRequestStatusOrderByDateCreatedDesc(fromDate, toDate, RequestStatusEnum.ACTIVE, pageable)
                 .map(model -> {
                     LoanResponseBodyDto loanResponse = new LoanResponseBodyDto();
                     loanResponse.setLoan(convertModelToDto(model));
@@ -146,7 +146,7 @@ public class DashboardFilterService {
     }
 
     public ResponseBodyWrapperDto<LoanResponseBodyDto> cancelLoan(UUID loanId, RequestBodyWrapperDto request, HttpServletRequest httpServletRequest) {
-        LoanModel existingLoan = loanRepository.findByLoanIdAndRequestStatusAndIsLoanRequestAndIsLoanRecord(loanId, RequestStatusEnum.ACTIVE, false, false)
+        LoanModel existingLoan = loanRepository.findByLoanIdAndRequestStatusAndIsLoanRequestAndIsLoanRecordOrderByDateCreatedDesc(loanId, RequestStatusEnum.ACTIVE, false, false)
                 .orElseThrow(() -> new NotFoundException("Loan with loan id: " + loanId + " not found"));
 
         UserDto user = new UserDto();
