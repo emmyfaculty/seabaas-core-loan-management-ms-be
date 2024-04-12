@@ -141,13 +141,13 @@ public class LoanDisbursementService {
                 .initiatedBy(loan.getApprover())
                 .approvedBy(loan.getApprover())
                 .postedBy(loan.getApprover())
-                .transactionCategory(0)
+                .transactionCategory(0) // 0 - means it's bank induced transaction
                 .transactionSource(2)
                 .transactionSubSource(1)
-                .initiatedByBranchCode(loan.getApproverBranch()) // need to change this
+                .initiatedByBranchCode(loan.getApproverBranch())
                 .approvedByBranchCode(loan.getApproverBranch()) // need to change this
-                .postedByBranchCode(loan.getApproverBranch()) // need to change this
-                .thirdPartySource("WithinBankTransfer")
+                .postedByBranchCode("Loan Management System") // need to change this
+                .thirdPartySource("Loan Management System")
                 .currencyCode(loan.getCurrency())
                 .approvedDate(loan.getApprovedDate().toLocalDateTime())
                 .initiatedDate(loan.getApprovedDate().toLocalDateTime())

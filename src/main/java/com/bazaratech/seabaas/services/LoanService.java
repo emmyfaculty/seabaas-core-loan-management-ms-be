@@ -22,7 +22,6 @@ import com.bazaratech.seabaas.exceptions.InternalErrorException;
 import com.bazaratech.seabaas.exceptions.NotFoundException;
 import com.bazaratech.seabaas.model.LoanActivityModel;
 import com.bazaratech.seabaas.model.LoanModel;
-import com.bazaratech.seabaas.model.LoanRepaymentScheduleModel;
 import com.bazaratech.seabaas.model.SystemEventsAuditModel;
 import com.bazaratech.seabaas.repository.LoanActivityRepository;
 import com.bazaratech.seabaas.repository.LoanRepaymentScheduleRepository;
@@ -271,8 +270,13 @@ public class LoanService {
             updatedLoan = changeLoanToApprovedAndSave(request, user, existingLoan);
         } else {
             //disburse upon approval
+            existingLoan.setApprovedBy(user.getUsername());
+            existingLoan.setApprovedById(user.getId());
+            existingLoan.setApprovedDate(getCurrentTimestamp());
+            existingLoan.setApprover(user.getUsername());
+            existingLoan.setApproverBranch(request.getBranch());
+            loanDisbursementService.disburseLoanToCustomer(existingLoan, accessToken);
             updatedLoan = changeLoanToApprovedAndSave(request, user, existingLoan);
-            loanDisbursementService.disburseLoanToCustomer(updatedLoan, accessToken);
         }
 
         LoanResponseBodyDto loanResponse = getLoanResponseBodyDto(updatedLoan);
@@ -483,7 +487,7 @@ public class LoanService {
         if (user.getUsername() == null && user.getEmail() != null)
             user.setUsername(user.getEmail());
 
-        List<LoanResponseBodyDto> loans = loanRepository.findByCreatedByIdAndApplicationStageAndRequestStatus(userId, LoanActivityState.DRAFT, RequestStatusEnum.ACTIVE)
+        List<LoanResponseBodyDto> loans = loanRepository.findByCreatedByIdAndApplicationStageAndRequestStatusOrderByDateCreatedDesc(userId, LoanActivityState.DRAFT, RequestStatusEnum.ACTIVE)
                 .stream().map(model -> {
                     LoanResponseBodyDto loanResponse = new LoanResponseBodyDto();
                     loanResponse = getLoanResponseBodyDto(model);
@@ -502,7 +506,7 @@ public class LoanService {
             user.setUsername(user.getEmail());
 
 
-        Page<LoanResponseBodyDto> loans = loanRepository.findByApplicationStageAndRequestStatus(LoanActivityState.IN_REVIEW, RequestStatusEnum.ACTIVE, pageable)
+        Page<LoanResponseBodyDto> loans = loanRepository.findByApplicationStageAndRequestStatusOrderByDateCreatedDesc(LoanActivityState.IN_REVIEW, RequestStatusEnum.ACTIVE, pageable)
                 .map(model -> {
 
                     LoanResponseBodyDto loanResponse = new LoanResponseBodyDto();
