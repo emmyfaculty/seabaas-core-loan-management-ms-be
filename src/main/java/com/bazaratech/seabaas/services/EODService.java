@@ -323,8 +323,12 @@ public class EODService {
                         .build();
 
 
+                        log.info("journal payload" + customerJournalDto.toString());
+
             //Post Journal accrued to customer account
             loanDisbursementService.postJournalEntry(customerJournalDto);
+
+
         });
     }
 
