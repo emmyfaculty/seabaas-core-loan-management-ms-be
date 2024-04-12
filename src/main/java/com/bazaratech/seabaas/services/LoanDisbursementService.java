@@ -1,5 +1,6 @@
 package com.bazaratech.seabaas.services;
 
+import static com.bazaratech.seabaas.constants.FieldConstants.*;
 import static com.bazaratech.seabaas.util.DateTimeUtil.getCurrentTimestamp;
 
 import com.bazaratech.seabaas.client.journal.CustomerJournalCreatorClient;
@@ -141,13 +142,13 @@ public class LoanDisbursementService {
                 .initiatedBy(loan.getApprover())
                 .approvedBy(loan.getApprover())
                 .postedBy(loan.getApprover())
-                .transactionCategory(0) // 0 - means it's bank induced transaction
-                .transactionSource(2)
-                .transactionSubSource(1)
+                .transactionCategory(TRANSACTION_CATEGORY) // 0 - means it's bank induced transaction
+                .transactionSource(TRANSACTION_SOURCE)
+                .transactionSubSource(TRANSACTION_SUBSOURCE)
                 .initiatedByBranchCode(loan.getApproverBranch())
                 .approvedByBranchCode(loan.getApproverBranch()) // need to change this
-                .postedByBranchCode("Loan Management System") // need to change this
-                .thirdPartySource("Loan Management System")
+                .postedByBranchCode("") // need to change this
+                .thirdPartySource(SYSTEM_NAME)
                 .currencyCode(loan.getCurrency())
                 .approvedDate(loan.getApprovedDate().toLocalDateTime())
                 .initiatedDate(loan.getApprovedDate().toLocalDateTime())
