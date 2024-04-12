@@ -61,12 +61,14 @@ public class LoanRepaymentScheduleService {
             // calculate interest on the loan
             double totalInterestOnLoan = 0.0;
             double periodicRepaymentAmount = 0.0;
-            double loanPrincipal = 0.0;
-            RepaymentDateDto repaymentDateDto =  calculateFirstRepaymentDate(loanDetails);
-            LoanRepaymentScheduleDto[] finalLoanSchedule = new LoanRepaymentScheduleDto[loanDetails.getTenorValue()];
-            DecimalFormat decimalFormat = new DecimalFormat("##.00");
-            EffectiveLoanDetailsDto effectiveInterestRatePerPeriod = getEffectiveLoanDetails(loanDetails);
+            double loanPrincipal = 0.0; //loan principal declared here 
 
+            EffectiveLoanDetailsDto effectiveInterestRatePerPeriod = getEffectiveLoanDetails(loanDetails);
+            RepaymentDateDto repaymentDateDto =  calculateFirstRepaymentDate(loanDetails,effectiveInterestRatePerPeriod.getTenor());
+            LoanRepaymentScheduleDto[] finalLoanSchedule = new LoanRepaymentScheduleDto[repaymentDateDto.getRemainTenure()];
+            DecimalFormat decimalFormat = new DecimalFormat("##.00");
+
+            // calculate loan principal by factoring in equity contribution
             if (loanDetails.getEquityContribution() != null) {
                 loanPrincipal = loanDetails.getPrincipal().doubleValue() - ( loanDetails.getPrincipal().doubleValue() * (loanDetails.getEquityContribution().doubleValue() / 100));
             } else {
@@ -83,7 +85,7 @@ public class LoanRepaymentScheduleService {
                 double installmentInterest = 0.0;
                 double installmentPrincipal = 0.0;
                 double outstandingPrincipal = loanPrincipal;
-                periodicRepaymentAmount = outstandingPrincipal * (effectiveInterestRatePerPeriod.getRate() * Math.pow((1 + effectiveInterestRatePerPeriod.getRate()), loanDetails.getTenorValue())) / (Math.pow((1 + effectiveInterestRatePerPeriod.getRate()), loanDetails.getTenorValue()) - 1);
+                periodicRepaymentAmount = outstandingPrincipal * (effectiveInterestRatePerPeriod.getRate() * Math.pow((1 + effectiveInterestRatePerPeriod.getRate()), repaymentDateDto.getRemainTenure())) / (Math.pow((1 + effectiveInterestRatePerPeriod.getRate()), repaymentDateDto.getRemainTenure()) - 1);
                 int graceperiodAddition = getGracePeriodInDays(loanDetails); // get grace period in days
                 LocalDate repaymentDate = LocalDate.parse(repaymentDateDto.getStartDate());
 
@@ -128,12 +130,13 @@ public class LoanRepaymentScheduleService {
                         nextLoanSchedule.setCurrency(loanOptional.get().getCurrency());
                         nextLoanSchedule.setTenantId("tenant-id");
 
-
+                        log.info("array count: {}", i);
                         finalLoanSchedule[i] = nextLoanSchedule;            
                     }
 
 
             } else if (loanDetails.getRepaymentPattern().equals(LoanRepaymentPattern.FIXED)) {
+
                 totalInterestOnLoan = effectiveInterestRatePerPeriod.getRate() * loanPrincipal * effectiveInterestRatePerPeriod.getTenor();
 
                 log.info("outstandingPrincipal: {}", loanPrincipal);
@@ -143,8 +146,8 @@ public class LoanRepaymentScheduleService {
                 
                 periodicRepaymentAmount = (loanPrincipal + totalInterestOnLoan) / repaymentDateDto.getRemainTenure();
                 Double outstandingPrincipal = loanPrincipal;
-                Double installmentPrincipal = loanPrincipal/loanDetails.getTenorValue();
-                Double installmentInterest = totalInterestOnLoan/loanDetails.getTenorValue();
+                Double installmentPrincipal = loanPrincipal/repaymentDateDto.getRemainTenure();
+                Double installmentInterest = totalInterestOnLoan/repaymentDateDto.getRemainTenure();
                 int graceperiodAddition = getGracePeriodInDays(loanDetails); // get grace period in days
 
 
@@ -245,9 +248,9 @@ public class LoanRepaymentScheduleService {
         }
     }
 
-    private RepaymentDateDto calculateFirstRepaymentDate(LoanModel loanDetails) {
+    private RepaymentDateDto calculateFirstRepaymentDate(LoanModel loanDetails, int effectiveTenor) {
         String starDate = LocalDate.now().toString();
-        int remainTenure = loanDetails.getTenorValue();
+        int remainTenure = effectiveTenor;
         int moratoriumTenor = loanDetails.getMoratoriumValue();
 
         if (loanDetails.getIsMoratoriumReq()) {
@@ -386,13 +389,17 @@ public class LoanRepaymentScheduleService {
                             moratoriumTenor = moratoriumTenor ;
                     }
 
-                starDate = Date.valueOf(LocalDate.now()).toString();
-            }
+                    starDate = Date.valueOf(LocalDate.now()).toString();
+                }
     
             }
         
         }
         
+        remainTenure = remainTenure - moratoriumTenor;
+
+        log.info("remainTenure: {}", remainTenure);
+
         RepaymentDateDto repaymentDateDto = new RepaymentDateDto();
         repaymentDateDto.setStartDate(starDate);
         repaymentDateDto.setRemainTenure(remainTenure);
@@ -402,7 +409,7 @@ public class LoanRepaymentScheduleService {
 
     public static EffectiveLoanDetailsDto getEffectiveLoanDetails(LoanModel loanDetails) {
         double rate = 0.0; 
-        double tenor = 0.0;
+        int tenor = 0;
 
         if(loanDetails.getRepaymentFrequency().equals(LoanRepaymentFrequency.DAILY)){ 
             rate = (double) loanDetails.getInterestRate() / (100 * 365); 
@@ -485,13 +492,13 @@ public class LoanRepaymentScheduleService {
         return loanRepaymentScheduleDtoList;
     }
 
-    private static double getEffectiveLoanTenorPerRepaymentFrequency(LoanRepaymentFrequency loanRepaymentFrequency, String loanTenorPeriod, double tenorValue) {
+    private static int getEffectiveLoanTenorPerRepaymentFrequency(LoanRepaymentFrequency loanRepaymentFrequency, String loanTenorPeriod, int tenorValue) {
         // Calculate effective interest rate
         log.info("loanRepaymentFrequency: {}", loanRepaymentFrequency);
         log.info("loanTenorPeriod: {}", loanTenorPeriod);
         log.info("tenorValue: {}", tenorValue);
 
-        double tenor = 0.0;
+        int tenor = 0;
         if(loanTenorPeriod.equals("HOURS")){ 
             log.info("here hours");
             if(loanRepaymentFrequency.equals(LoanRepaymentFrequency.DAILY)){
@@ -556,7 +563,7 @@ public class LoanRepaymentScheduleService {
             }
             
         } else if(loanTenorPeriod.equals("YEARS")){
-            log.info("here days");
+            log.info("here years");
             if(loanRepaymentFrequency.equals(LoanRepaymentFrequency.DAILY)){
                 tenor = tenorValue * 365; 
             } else if(loanRepaymentFrequency.equals(LoanRepaymentFrequency.WEEKLY)){
@@ -572,6 +579,7 @@ public class LoanRepaymentScheduleService {
             }
         }
 
+        log.info("final tenor: {}", tenor);
         return tenor;
     }
 
