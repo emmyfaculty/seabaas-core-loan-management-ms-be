@@ -284,10 +284,9 @@ public class LoanService {
         requestBodyWrapperDto.setPermission(request.getPermission());
 
         //check if interest accrual is set to ON_REQUEST_APPROVAL
-        if(updatedLoan.getInterestAccrualOption().equals(InterestAccrualOptionEnum.ON_REQUEST_APPROVAL)){
-            eodService.interestAccrualOnDisbursment(updatedLoan,httpServletRequest);
-
-        }
+        // if(updatedLoan.getInterestAccrualOption().equals(InterestAccrualOptionEnum.ON_REQUEST_APPROVAL)){
+        //     eodService.interestAccrualOnDisbursment(updatedLoan,httpServletRequest);
+        // }
 
         logLoanActivities(requestBodyWrapperDto, loanId, LoanActivityState.APPROVED, "Individual loan booking approved by "+request.getPermission().getUser().getUsername());
         recordSystemsAuditEvent(requestBodyWrapperDto, "approveLoan", loanId, LoanActivityState.APPROVED, httpServletRequest);
