@@ -308,6 +308,12 @@ public class LoanModel implements Serializable {
     @Column(name = "relationship_officer")
     private String relationshipOfficer;
 
+    @Column(name = "is_super_user")
+    private boolean isSuperUser;
+
+    @Column(name = "is_staff")
+    private boolean isStaff;
+
 
     @JsonManagedReference
     @OneToMany(fetch = FetchType.EAGER,cascade= CascadeType.ALL, mappedBy = "loanId")
