@@ -12,17 +12,12 @@ import com.bazaratech.seabaas.dto.request.UserDto;
 import com.bazaratech.seabaas.dto.response.LoanResponseBodyDto;
 import com.bazaratech.seabaas.dto.response.ResponseBodyWrapperDto;
 import com.bazaratech.seabaas.dto.response.ResponseStatusDto;
-import com.bazaratech.seabaas.enums.InterestAccrualOptionEnum;
-import com.bazaratech.seabaas.enums.LoanActivityState;
-import com.bazaratech.seabaas.enums.LoanStatus;
-import com.bazaratech.seabaas.enums.LoanTenorPeriod;
-import com.bazaratech.seabaas.enums.RequestStatusEnum;
+import com.bazaratech.seabaas.enums.*;
 import com.bazaratech.seabaas.exceptions.BadRequestException;
 import com.bazaratech.seabaas.exceptions.InternalErrorException;
 import com.bazaratech.seabaas.exceptions.NotFoundException;
 import com.bazaratech.seabaas.model.LoanActivityModel;
 import com.bazaratech.seabaas.model.LoanModel;
-import com.bazaratech.seabaas.model.LoanRepaymentScheduleModel;
 import com.bazaratech.seabaas.model.SystemEventsAuditModel;
 import com.bazaratech.seabaas.repository.LoanActivityRepository;
 import com.bazaratech.seabaas.repository.LoanRepaymentScheduleRepository;
@@ -264,25 +259,36 @@ public class LoanService {
                 .orElseThrow(() -> new NotFoundException("Loan request with Application State[IN_REVIEW] and Loan Id:" + loanId + " not found"));
 
         LoanModel updatedLoan = null;
+        LoanActivityState newLoanState = LoanActivityState.APPROVED;
+        existingLoan.setApprovedBy(user.getUsername());
+        existingLoan.setApprovedById(user.getId());
+        existingLoan.setApprovedDate(getCurrentTimestamp());
+        existingLoan.setApprover(user.getUsername());
+        existingLoan.setApproverBranch(request.getBranch());
+        LoanResponseBodyDto loanResponse = null;
         // check if loan disbursement is set to disbursed on SCHEDULED_DISBURSEMENT_DATE or upon approval
         if (disbursementMethodService.isDisbursementDateRequired(existingLoan.getDisburseMethod()) &&
                 (existingLoan.getDisburseDate()).compareTo(Timestamp.valueOf(LocalDateTime.now())) > 0) {
             existingLoan.setDisburseDate(Timestamp.valueOf(existingLoan.getDisburseDate().toString()));
             updatedLoan = changeLoanToApprovedAndSave(request, user, existingLoan);
+
+            loanResponse = getLoanResponseBodyDto(updatedLoan);
+            RequestBodyWrapperDto requestBodyWrapperDto = new RequestBodyWrapperDto();
+            requestBodyWrapperDto.setPermission(request.getPermission());
+            logLoanActivities(requestBodyWrapperDto, loanId, LoanActivityState.APPROVED, "Individual loan booking approved by "+request.getPermission().getUser().getUsername());
+            recordSystemsAuditEvent(requestBodyWrapperDto, "approveLoan", loanId, LoanActivityState.APPROVED, httpServletRequest);
+
         } else {
             //disburse upon approval
-            existingLoan.setApprovedBy(user.getUsername());
-            existingLoan.setApprovedById(user.getId());
-            existingLoan.setApprovedDate(getCurrentTimestamp());
-            existingLoan.setApprover(user.getUsername());
-            existingLoan.setApproverBranch(request.getBranch());
-            loanDisbursementService.disburseLoanToCustomer(existingLoan, accessToken);
             updatedLoan = changeLoanToApprovedAndSave(request, user, existingLoan);
-        }
+            loanDisbursementService.disburseLoanToCustomer(updatedLoan, accessToken);
 
-        LoanResponseBodyDto loanResponse = getLoanResponseBodyDto(updatedLoan);
-        RequestBodyWrapperDto requestBodyWrapperDto = new RequestBodyWrapperDto();
-        requestBodyWrapperDto.setPermission(request.getPermission());
+            loanResponse = getLoanResponseBodyDto(updatedLoan);
+            RequestBodyWrapperDto requestBodyWrapperDto = new RequestBodyWrapperDto();
+            requestBodyWrapperDto.setPermission(request.getPermission());
+            logLoanActivities(requestBodyWrapperDto, loanId, LoanActivityState.PERFORMING, "Individual loan approved and disbursed by "+request.getPermission().getUser().getUsername());
+            recordSystemsAuditEvent(requestBodyWrapperDto, "disburseLoan", loanId, LoanActivityState.PERFORMING, httpServletRequest);
+        }
 
         //check if interest accrual is set to ON_REQUEST_APPROVAL
         if(updatedLoan.getInterestAccrualOption().equals(InterestAccrualOptionEnum.ON_REQUEST_APPROVAL)){
@@ -290,8 +296,6 @@ public class LoanService {
 
         }
 
-        logLoanActivities(requestBodyWrapperDto, loanId, LoanActivityState.APPROVED, "Individual loan booking approved by "+request.getPermission().getUser().getUsername());
-        recordSystemsAuditEvent(requestBodyWrapperDto, "approveLoan", loanId, LoanActivityState.APPROVED, httpServletRequest);
         return new ResponseBodyWrapperDto<>(createResponseStatusDto(), loanResponse);
 
     }
