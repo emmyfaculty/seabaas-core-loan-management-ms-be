@@ -129,17 +129,19 @@ public class LoanDisbursementService {
                     "reading journal response . Exception details: " + exception.getMessage());
         }
 
+        String isSuccessLabel = journalResponseNode.has("IsSuccess") ? "IsSuccess" : "isSuccess";
+
+        if (!journalResponseNode.get(isSuccessLabel).asBoolean()) {
+            log.error("An error occurred while trying to post the journal. Exception Details:" + journalResponseNode.get("ErrorMessage").asText());
+            throw new InternalErrorException("An error occurred while trying to post the journal. Exception Details:" +
+                    journalResponseNode.get("ErrorMessage").asText());
+        }
+
         String journalResponseJsonString = "";
         try {
             journalResponseJsonString = objectMapper.writeValueAsString(journalResponseNode);
         } catch (JsonProcessingException exception) {
             log.error("Exception occurred while converting customerJournalResponseDto Object to a json string" + exception.getMessage());
-        }
-
-        if (!journalResponseNode.get("isSuccess").asBoolean()) {
-            log.error("An error occurred while trying to post the journal. Exception Details:" + journalResponseNode.get("ErrorMessage").asText());
-            throw new InternalErrorException("An error occurred while trying to post the journal. Exception Details:" +
-                    journalResponseNode.get("ErrorMessage").asText());
         }
         return journalResponseJsonString;
     }
@@ -204,7 +206,8 @@ public class LoanDisbursementService {
         ObjectMapper objectMapper = new ObjectMapper();
         try {
             journalResponseNode = objectMapper.readTree(customerJournalResponse);
-            isDisbursementSuccess = journalResponseNode.get("isSuccess").asBoolean();
+            String isSuccessLabel = journalResponseNode.has("IsSuccess") ? "IsSuccess" : "isSuccess";
+            isDisbursementSuccess = journalResponseNode.get(isSuccessLabel).asBoolean();
         } catch (Exception exception) {
             throw new UnProcessableEntityException("An error occurred while " +
                     "reading journal response . Exception details: " + exception.getMessage());
