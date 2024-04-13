@@ -301,6 +301,12 @@ public class EODService {
                         .creditAmount(schedule.getInterest())
                         .build();
 
+                    DebitEntries debitEntries = DebitEntries.builder()
+                        .debitAccountNumber(accountingEntry.get().getDebitLedger().getAccountNumber())
+                        .debitNarration("Interest Accrued")
+                        .debitAmount(schedule.getInterestAccrued())
+                        .build();
+
                     CustomerJournalDto customerJournalDto = CustomerJournalDto.builder()
                         .requestId(UUID.randomUUID().toString())
                         .initiatedBy(loan.getApprover())
@@ -319,7 +325,7 @@ public class EODService {
                         .valueDate(LocalDateTime.now())
                         .postedDate(LocalDateTime.now())
                         .creditEntries(List.of(creditEntries))
-                        .debitEntries(null)
+                        .debitEntries(List.of(debitEntries))
                         .build();
 
 
@@ -360,6 +366,13 @@ public class EODService {
                                 .creditAmount(schedule.getInterestAccrued())
                                 .build();
 
+
+                            DebitEntries debitEntries = DebitEntries.builder()
+                                .debitAccountNumber(accountingEntry.get().getDebitLedger().getAccountNumber())
+                                .debitNarration("Interest Accrued")
+                                .debitAmount(schedule.getInterestAccrued())
+                                .build();
+
                             CustomerJournalDto customerJournalDto = CustomerJournalDto.builder()
                                 .requestId(UUID.randomUUID().toString())
                                 .initiatedBy(loan.getApprover())
@@ -378,7 +391,7 @@ public class EODService {
                                 .valueDate(LocalDateTime.now())
                                 .postedDate(LocalDateTime.now())
                                 .creditEntries(List.of(creditEntries))
-                                .debitEntries(null)
+                                .debitEntries(List.of(debitEntries))
                                 .build();
 
 
