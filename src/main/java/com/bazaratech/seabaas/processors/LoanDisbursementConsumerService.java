@@ -10,17 +10,17 @@ public class LoanDisbursementConsumerService implements Runnable {
 
     private final Logger log = LoggerFactory.getLogger(this.getClass());
 
-    private final LinkedBlockingQueue<LoanModel> postingQ;
+    private final LinkedBlockingQueue<LoanModel> disbursementQ;
 
-    public LoanDisbursementConsumerService(LinkedBlockingQueue<LoanModel> postingQ) {
-        this.postingQ = postingQ;
+    public LoanDisbursementConsumerService(LinkedBlockingQueue<LoanModel> disbursementQ) {
+        this.disbursementQ = disbursementQ;
     }
 
     @Override
     public void run() {
         try {
             while (true) {
-                processRequest(postingQ.take());
+                processRequest(disbursementQ.take());
             }
         } catch (Exception e) {
             log.error("LoanDisbursementConsumerService | Exception:{} ", e.getLocalizedMessage());

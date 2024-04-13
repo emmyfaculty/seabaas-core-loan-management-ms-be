@@ -20,12 +20,12 @@ public class LoanDisbursementProducerService extends Thread{
     private final Logger log = LoggerFactory.getLogger(this.getClass());
 
     private final LoanRepository loanRepository;
-    LinkedBlockingQueue<LoanModel> postingQ;
+    LinkedBlockingQueue<LoanModel> disbursementQ;
 
-    public LoanDisbursementProducerService(Configurations configurations, LinkedBlockingQueue<LoanModel> postingQ, LoanRepository loanRepository) {
+    public LoanDisbursementProducerService(Configurations configurations, LinkedBlockingQueue<LoanModel> disbursementQ, LoanRepository loanRepository) {
         this.configurations = configurations;
         this.loanRepository = loanRepository;
-        this.postingQ = postingQ;
+        this.disbursementQ = disbursementQ;
     }
 
     @Override
@@ -33,17 +33,17 @@ public class LoanDisbursementProducerService extends Thread{
         log.info("LoanDisbursementProducerService | Retrieving records");
         while(true) {
             //fetch records for processing
-            retrievePendingRecords(postingQ);
+            retrievePendingRecords(disbursementQ);
         }
     }
 
-    private void retrievePendingRecords(LinkedBlockingQueue<LoanModel> postingQ) {
+    private void retrievePendingRecords(LinkedBlockingQueue<LoanModel> disbursementQ) {
         long nextRetryTime = System.currentTimeMillis();
         List<LoanModel> transactions = loanRepository.findTop1000ByDisbursedAndPickedAndRetryCountLessThanEqualAndNextRetryTimeLessThanEqualAndIsLoanRequestAndApplicationStage(configurations.getDisbursedStatus(), configurations.getPickedStatus(), configurations.retryCount,nextRetryTime, true, LoanActivityState.APPROVED);
         if (!transactions.isEmpty()) {
             transactions.forEach(loanRecord -> {
                 try {
-                    postingQ.put(loanRecord);
+                    disbursementQ.put(loanRecord);
                     log.info("LoanDisbursementProducerService | retrievePendingRecords | Picked for processing | Record: {}", loanRecord);
                     // update entry to picked
                     loanRecord.setPicked("Y");

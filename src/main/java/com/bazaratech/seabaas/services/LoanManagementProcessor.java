@@ -39,7 +39,7 @@ public class LoanManagementProcessor {
     }
 
     // Initialize defaults to prevent null pointer on some JVMs
-    LinkedBlockingQueue<LoanModel> postingQ = new LinkedBlockingQueue<>(10);
+    LinkedBlockingQueue<LoanModel> disbursementQ = new LinkedBlockingQueue<>(10);
     ExecutorService disbursementExecutor = Executors.newFixedThreadPool(5);
     LoanDisbursementConsumerService disbursementService = new LoanDisbursementConsumerService(new LinkedBlockingQueue<>(10));
 
@@ -49,8 +49,8 @@ public class LoanManagementProcessor {
         log.info("***************************** SEABAAS LOAN MANAGEMENT MICROSERVICE STARTED *****************************");
 
         // Initialize executors and queues
-        log.info("Initializing PostingService Logging Queue to size: " + qSize);
-        postingQ = new LinkedBlockingQueue<>(qSize);
+        log.info("Initializing DisbursementService Logging Queue to size: " + qSize);
+        disbursementQ = new LinkedBlockingQueue<>(qSize);
         log.info("Threading enabled: " + threadingEnabled);
 
         log.info("Initializing DisbursementService Executor to a thread-pool of: " + threads);
@@ -63,7 +63,7 @@ public class LoanManagementProcessor {
         //initialize processing threads
         if (threadingEnabled.equalsIgnoreCase("YES")) {
             log.info("Initializing thread pools...");
-            disbursementService = new LoanDisbursementConsumerService(postingQ);
+            disbursementService = new LoanDisbursementConsumerService(disbursementQ);
             // Start Thread pools
             for (int i = 0; i < threads; i++) {
                 disbursementExecutor.execute(disbursementService);
@@ -71,7 +71,7 @@ public class LoanManagementProcessor {
         } else {
             disbursementExecutor.execute(disbursementService);
         }
-        LoanDisbursementProducerService transactionsRetriever = new LoanDisbursementProducerService(configurations, postingQ, loanRepository);
+        LoanDisbursementProducerService transactionsRetriever = new LoanDisbursementProducerService(configurations, disbursementQ, loanRepository);
         transactionsRetriever.start();
     }
 
