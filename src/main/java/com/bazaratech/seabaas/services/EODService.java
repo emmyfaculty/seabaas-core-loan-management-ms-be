@@ -44,15 +44,16 @@ public class EODService {
     private LoanRepaymentScheduleRepository loanRepaymentScheduleRepository;
     private EODRecordRepository eodRecordRepository;
     private LoanDisbursementService loanDisbursementService;
+    private RetrieveProductDetails productDetails;
     private AccountRetrieverClient accountRetrieverClient;
 
     public EODService(LoanRepository loanRepository, LoanRepaymentScheduleRepository loanRepaymentScheduleRepository,
-                      EODRecordRepository eodRecordRepository, LoanDisbursementService loanDisbursementService, AccountRetrieverClient accountRetrieverClient) {
+                      EODRecordRepository eodRecordRepository, LoanDisbursementService loanDisbursementService, AccountRetrieverClient accountRetrieverClient, RetrieveProductDetails productDetails) {
         this.loanRepository = loanRepository;
         this.loanRepaymentScheduleRepository = loanRepaymentScheduleRepository;
         this.eodRecordRepository = eodRecordRepository;
         this.loanDisbursementService = loanDisbursementService;
-        this.productDetails = null;
+        this.productDetails = productDetails;
         this.accountRetrieverClient = accountRetrieverClient;
     }
 
@@ -96,8 +97,8 @@ public class EODService {
             }
 
             //********** process interest accural ************/ 
-            if (loan.getInterestAccrualOption() != InterestAccrualOptionEnum.ON_REQUEST_APPROVAL) {
-                calculateInterestAccured(loan, httpServletRequest);
+            if (loan.getInterestAccrualOption() != InterestAccrualOptionEnum.ON_REQUEST_APPROVAL){
+                    calculateInterestAccured(loan,httpServletRequest);
             }
             //********** end process interest accural ************/ 
 
@@ -106,24 +107,24 @@ public class EODService {
             List<LoanRepaymentScheduleModel> loanRepaymentSchedule = loanRepaymentScheduleRepository.findByLoanId(loan.getLoanId());
             loanRepaymentSchedule.forEach(schedule -> {
 
-                if (schedule.getPaymentStatus() == LoanRepaymentStatus.PAID) {
+                if(schedule.getPaymentStatus() == LoanRepaymentStatus.PAID){
                     return;
                 } else {
-                    if (schedule.getDueDate().isAfter(LocalDateTime.now())) {
-                        ResponseEntity<AccountResponseDto> accountdetails = accountRetrieverClient.fetchAccountDetails(loan.getRepaymentAcct());
+                    if(schedule.getDueDate().isAfter(LocalDateTime.now())){
+                        ResponseEntity<AccountResponseDto> accountdetails =  accountRetrieverClient.fetchAccountDetails(loan.getRepaymentAcct());
 
-                        if (accountdetails.getBody().getTotalBalance() == null) {
+                        if(accountdetails.getBody().getTotalBalance() == null){
                             log.info("EodActivitiesService | skipped : {} | Insufficient balance in customer account", loan.getLoanId());
                             return;
                         } else {
-                            if (accountdetails.getBody().getTotalBalance() < schedule.getTotalAmount()) {
+                            if (accountdetails.getBody().getTotalBalance() < schedule.getTotalAmount()){
                                 Double amountPayable = accountdetails.getBody().getTotalBalance() - accountdetails.getBody().getValue().getMinBalance();
-                                if (amountPayable < 0) {
+                                if(amountPayable < 0){
                                     log.info("EodActivitiesService | skipped : {} | Insufficient balance in customer account", loan.getLoanId());
-                                    return;
+                                    return; 
                                 } else {
                                     // pay interest first 
-                                    if (schedule.getInterest() > amountPayable) {
+                                    if(schedule.getInterest() > amountPayable){
 
                                         try {
                                             postInterestPaymentJournal(loan, amountPayable, httpServletRequest);
@@ -175,7 +176,7 @@ public class EODService {
                             }
 
                         }
-
+            
                     } else {
                         return;
                     }
@@ -186,31 +187,31 @@ public class EODService {
             //********** end process repayment ************/ 
 
             EODRecordModel eodRecord = new EODRecordModel();
-            eodRecord.setLoanId(loan.getLoanId());
+            eodRecord.setLoanId (loan.getLoanId()); 
             eodRecord.setRunDate(LocalDateTime.now().toLocalDate());
             eodRecord.setCreatedAt(LocalDateTime.now());
             eodRecord.setApprovedBy("SYSTEM");
             eodRecord.setApprovedById(null);
 
-            eodRecordRepository.save(eodRecord);
-        });
+            eodRecordRepository.save(eodRecord); 
+        }); 
 
 
     }
 
 
-    private void postInterestPaymentJournal(LoanModel loan, Double amountPaid, HttpServletRequest httpServletRequest) {
+    private void postInterestPaymentJournal(LoanModel loan, Double amountPaid,  HttpServletRequest httpServletRequest){
 
-        // get loan product accounting entry details
-        ProductResponseDto productResponseDto = productDetails.retrieveProductDetails(loan.getProductId(), httpServletRequest.getHeaders("accessToken").nextElement());
-        Optional<AccountingEntryDto> accountingEntry = CommonUtil.findAccountingEntryByEventName(productResponseDto.getResponseData().getAccountingEntry(),
-                AccountEventEnum.InterestRepayment);
+                // get loan product accounting entry details
+                ProductResponseDto productResponseDto = productDetails.retrieveProductDetails(loan.getProductId(), httpServletRequest.getHeaders("accessToken").nextElement());
+                Optional<AccountingEntryDto> accountingEntry = CommonUtil.findAccountingEntryByEventName(productResponseDto.getResponseData().getAccountingEntry(),
+                        AccountEventEnum.InterestRepayment);
 
-        DebitEntries debitEntries = DebitEntries.builder()
-                .debitAccountNumber(accountingEntry.get().getDebitLedger().getAccountNumber())
-                .debitNarration("Interest Payment")
-                .debitAmount(amountPaid)
-                .build();
+                        DebitEntries debitEntries = DebitEntries.builder()
+                            .debitAccountNumber(accountingEntry.get().getDebitLedger().getAccountNumber())
+                            .debitNarration("Interest Payment")
+                            .debitAmount(amountPaid)
+                            .build();
 
         CreditEntries creditEntries = CreditEntries.builder()
                 .creditAccountNumber(accountingEntry.get().getCreditLedger().getAccountNumber())
@@ -315,8 +316,12 @@ public class EODService {
                     .build();
 
 
+                        log.info("journal payload" + customerJournalDto.toString());
+
             //Post Journal accrued to customer account
             loanDisbursementService.postJournalEntry(customerJournalDto);
+
+
         });
     }
 

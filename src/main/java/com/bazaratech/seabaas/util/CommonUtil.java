@@ -4,7 +4,9 @@ import com.bazaratech.seabaas.client.auth.AuthTokenValidatorService;
 import com.bazaratech.seabaas.dto.AccountingEntryDto;
 import com.bazaratech.seabaas.enums.AccountEventEnum;
 import com.bazaratech.seabaas.exceptions.UnAuthorizedAccess;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 
 import java.util.List;
 import java.util.Optional;
@@ -28,13 +30,14 @@ public class CommonUtil {
     }
 
     public static Pageable pageable(int page, int size){
+
+        Sort sort = Sort.by("dateCreated").descending(); // Sort by DateCreated in descending order
         Pageable pageable;
         if (page == 0 && size == 0) {
-            pageable = Pageable.unpaged();
+            pageable = Pageable.unpaged(sort);
         } else {
-            pageable = Pageable.ofSize(size).withPage(page);
+            pageable = PageRequest.of(page,size, sort);
         }
-
         return pageable;
     }
 }

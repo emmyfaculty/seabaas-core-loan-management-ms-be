@@ -96,7 +96,7 @@ class LoanControllerTest {
 
         when(tokenValidationService.isTokenInvalid(anyString())).thenReturn(false);
 
-        ResponseEntity<ResponseBodyWrapperDto<Page<LoanResponseBodyDto>>> responseEntity = loanController.getAllLoans(0, 50, accessToken, userId, username);
+        ResponseEntity<ResponseBodyWrapperDto<Page<LoanResponseBodyDto>>> responseEntity = loanController.getAllLoans(0, 0, accessToken, userId, username);
 
         assertEquals(HttpStatus.OK, responseEntity.getStatusCode());
 
