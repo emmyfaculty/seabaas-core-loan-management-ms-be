@@ -33,7 +33,6 @@ public class LoanDisbursementService {
     private final LoanRepository loanRepository;
     private final RetrieveProductDetails productDetails;
     private final CustomerJournalCreatorClient customerJournalCreatorClient;
-    private final ObjectMapper objectMapper;
 
     @Autowired
     public LoanDisbursementService(final LoanRepository loanRepository, final RetrieveProductDetails productDetails,
@@ -41,7 +40,6 @@ public class LoanDisbursementService {
         this.loanRepository = loanRepository;
         this.productDetails = productDetails;
         this.customerJournalCreatorClient = customerJournalCreatorClient;
-        this.objectMapper = objectMapper;
     }
 
     /**
@@ -62,7 +60,7 @@ public class LoanDisbursementService {
         Optional<AccountingEntryDto> accountingEntry = CommonUtil.findAccountingEntryByEventName(productResponseDto.getResponseData().getAccountingEntry(),
                 AccountEventEnum.Disbursement);
 
-        if (!accountingEntry.isPresent()) {
+        if (accountingEntry.isEmpty()) {
             throw new BadRequestException("Account Event 'Disbursement' is missing in the " +
                     " accountingEntry for the loan product with Product ID [" + loan.getProductId() + "]");
         } else if (accountingEntry.get().getDebitLedger() == null || accountingEntry.get().getDebitLedger().getGl() == null){
@@ -80,7 +78,7 @@ public class LoanDisbursementService {
     }
 
     @Transactional
-    private void saveLoanDisbursementDetails(LoanModel loan, Optional<AccountingEntryDto> accountingEntry, final String requestId) {
+    public void saveLoanDisbursementDetails(LoanModel loan, Optional<AccountingEntryDto> accountingEntry, final String requestId) {
         DisburseLoanDetailsModel disburseLoanDetailsModel = createDisburseLoanDetailsModelObject(
                 loan);
 
