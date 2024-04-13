@@ -40,7 +40,6 @@ import java.util.*;
 public class EODService {
     private final LoanRepository loanRepository;
     private final Logger log = LoggerFactory.getLogger(this.getClass());
-    private final RetrieveProductDetails productDetails;
     private LoanRepaymentScheduleRepository loanRepaymentScheduleRepository;
     private EODRecordRepository eodRecordRepository;
     private LoanDisbursementService loanDisbursementService;

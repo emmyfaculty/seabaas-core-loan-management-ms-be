@@ -38,12 +38,15 @@ public class LoanDisbursementService {
     private final LoanRepository loanRepository;
     private final RetrieveProductDetails productDetails;
     private final CustomerJournalCreatorClient customerJournalCreatorClient;
+    private ObjectMapper objectMapper;
 
     @Autowired
     public LoanDisbursementService(final LoanRepository loanRepository, final RetrieveProductDetails productDetails,
-                                   final CustomerJournalCreatorClient customerJournalCreatorClient, final ObjectMapper objectMapper) {
+                                   final CustomerJournalCreatorClient customerJournalCreatorClient,
+                                   final ObjectMapper objectMapper) {
         this.loanRepository = loanRepository;
         this.productDetails = productDetails;
+        this.objectMapper = objectMapper;
         this.customerJournalCreatorClient = customerJournalCreatorClient;
     }
 
