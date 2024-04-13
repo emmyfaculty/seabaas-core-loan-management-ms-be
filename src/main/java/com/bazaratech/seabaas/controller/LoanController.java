@@ -129,13 +129,13 @@ public class LoanController {
                     @Content(schema = @Schema(implementation = RequestBodyWrapperDto.class), mediaType = "application/json") }),
             @ApiResponse(responseCode = "401",description = "Unauthorized", content = { @Content(schema = @Schema()) }),
             @ApiResponse(responseCode = "500", content = { @Content(schema = @Schema()) }) })
-    @PostMapping(value = "/confirm-approval/{loanId}", produces = MediaType.APPLICATION_JSON_VALUE)
-    public ResponseEntity<ResponseBodyWrapperDto<LoanResponseBodyDto>> confirmApproval(@PathVariable UUID loanId,
-                                                                                       @RequestHeader(value = "accessToken") String accessToken,
-                                                                                       @RequestBody LoanCheckerRequestDto request) throws JsonProcessingException {
+    @PostMapping(value = "/confirm-action/{loanId}", produces = MediaType.APPLICATION_JSON_VALUE)
+    public ResponseEntity<ResponseBodyWrapperDto<LoanResponseBodyDto>> confirmAction(@PathVariable UUID loanId,
+                                                                                     @RequestHeader(value = "accessToken") String accessToken,
+                                                                                     @RequestBody LoanCheckerRequestDto request) throws JsonProcessingException {
         CommonUtil.validateToken(authTokenValidatorService,accessToken);
 
-        return ResponseEntity.ok(loanService.approveLoan(loanId,request, httpServletRequest, accessToken));
+        return ResponseEntity.ok(loanService.confirmLoanAction(loanId,request, httpServletRequest, accessToken));
     }
 
     @Operation(summary = "Request for loan approval")
