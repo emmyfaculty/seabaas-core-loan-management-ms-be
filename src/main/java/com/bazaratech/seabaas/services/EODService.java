@@ -72,12 +72,14 @@ public class EODService {
                 .forEach(schedule -> {
                     if (schedule.getGracePeriod() != null && schedule.getGracePeriod().isAfter(LocalDateTime.now())) {
                         schedule.setPaymentStatus(LoanRepaymentStatus.LATE);
+                        log.info("EodActivitiesService | SCHEDULE SET TO LATE | LOAN ID [" + schedule.getLoanId() + "]" + " | SCHEDULE ID [" + schedule.getId() + "]");
                     } else {
                         schedule.setPaymentStatus(LoanRepaymentStatus.DUE);
+                        log.info("EodActivitiesService | SCHEDULE SET TO DUE | LOAN ID [" + schedule.getLoanId() + "]" + " | SCHEDULE ID [" + schedule.getId() + "]");
                     }
                     loanRepaymentScheduleRepository.save(schedule);
                 });
-        log.info("EodActivitiesService | LOAN SCHEDULED PAYMENT STATUS UPDATED");
+        log.info("EodActivitiesService | LOAN SCHEDULED PAYMENT STATUS UPDATED ");
 
         // ********** start process scheduled disbursment ************/
         loanRepository
@@ -86,7 +88,7 @@ public class EODService {
                 .stream().filter(loan -> loan.getDisburseDate().compareTo(Timestamp.valueOf(LocalDateTime.now())) <= 0)
                 .forEach(loan -> {
                     log.info("Processing Loan disbursement for Loan ID [" + loan.getLoanId() + "]");
-                    
+
                     try {
                         loanDisbursementService.disburseLoanToCustomer(loan, httpServletRequest.getHeaders("accessToken").nextElement());
                     } catch (Exception e) {
@@ -106,6 +108,7 @@ public class EODService {
             // ensure EOD hasn't run for current loan
             Optional<EODRecordModel> eodRecordOptional = eodRecordRepository.findByLoanIdAndRunDate(loan.getLoanId(),
                     LocalDateTime.now().toLocalDate());
+
             if (eodRecordOptional.isPresent()) {
                 log.info("EodActivitiesService | skipped : {} | EOD already run for today", loan.getLoanId());
                 return;
@@ -272,7 +275,8 @@ public class EODService {
                     .debitEntries(List.of(debitEntries))
                     .build();
 
-            loanDisbursementService.postJournalEntry(customerJournalDto);
+            String response = loanDisbursementService.postJournalEntry(customerJournalDto);
+            log.info("EodActivitiesService | Interest payment journal posted | ", response);
         } catch (Exception e) {
             log.error("Error fetching product details", e);
         }
@@ -318,7 +322,8 @@ public class EODService {
                     .debitEntries(List.of(debitEntries))
                     .build();
 
-            loanDisbursementService.postJournalEntry(customerJournalDto);
+            String response = loanDisbursementService.postJournalEntry(customerJournalDto);
+            log.info("EodActivitiesService | Interest principal payment journal posted | ", response);
         } catch (Exception e) {
             log.error("Error fetching product details", e);
         }
@@ -373,7 +378,8 @@ public class EODService {
                         .build();
 
                 // Post Journal accrued to customer account
-                loanDisbursementService.postJournalEntry(customerJournalDto);
+                String response = loanDisbursementService.postJournalEntry(customerJournalDto);
+                log.info("EodActivitiesService | Interest accured on disbusment journal posted | ", response);
             } catch (Exception e) {
                 log.error("Error fetching product details", e);
                 return;
@@ -383,6 +389,8 @@ public class EODService {
 
     public void calculateInterestAccured(LoanModel loan, HttpServletRequest httpServletRequest) {
         // calculate interest accured for the day
+
+        log.info("EodActivitiesService | calculating Interest accured for loan | ", loan.getLoanId());
         EffectiveLoanDetailsDto effiectiveRates = LoanRepaymentScheduleService.getEffectiveLoanDetails(loan);
 
         List<LoanRepaymentScheduleModel> loanRepaymentSchedule = loanRepaymentScheduleRepository
@@ -399,6 +407,7 @@ public class EODService {
                     schedule.setInterestAccrued(
                             interestAccrued + (effiectiveRates.getRate() * schedule.getPrincipal()));
                     loanRepaymentScheduleRepository.save(schedule);
+                    log.info("EodActivitiesService | calculated Interest accured for loan | ", loan.getLoanId() + " | Interest [" + (effiectiveRates.getRate() * schedule.getPrincipal()) + "]");
 
                     try {
                         // get loan product accounting entry details
@@ -441,7 +450,9 @@ public class EODService {
                                 .build();
 
                         // Post Journal accrued to customer account
-                        loanDisbursementService.postJournalEntry(customerJournalDto);
+                        String response = loanDisbursementService.postJournalEntry(customerJournalDto);
+                        log.info("EodActivitiesService | Interest accured journal posted | ", response);
+                        
                     } catch (Exception e) {
                         log.error("Error fetching product details", e);
                         return;
