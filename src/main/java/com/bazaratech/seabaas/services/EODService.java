@@ -59,7 +59,9 @@ public class EODService {
     }
 
     @Async
-    @Scheduled(cron = "${job.schedules.loan-disbursement-cron}") // run midnight every day
+    //@Scheduled(cron = "${job.schedules.loan-disbursement-cron}") // run midnight every day
+    //TODO: the EOD service need a specific user to run it 
+    
     public void runEODService(RequestBodyWrapperDto request, HttpServletRequest httpServletRequest) {
 
         log.info("EodActivitiesService | STARTED");
