@@ -1,5 +1,8 @@
 package com.bazaratech.seabaas.services;
 
+import static com.bazaratech.seabaas.constants.Constants.*;
+import static com.bazaratech.seabaas.util.DateTimeUtil.getUTCDateTimeStamp;
+
 import com.bazaratech.seabaas.client.account.AccountResponseDto;
 import com.bazaratech.seabaas.client.account.AccountRetrieverClient;
 import com.bazaratech.seabaas.client.product.RetrieveProductDetails;
@@ -22,15 +25,13 @@ import com.bazaratech.seabaas.repository.EODRecordRepository;
 import com.bazaratech.seabaas.repository.LoanRepaymentScheduleRepository;
 import com.bazaratech.seabaas.repository.LoanRepository;
 import com.bazaratech.seabaas.util.CommonUtil;
-
 import jakarta.servlet.http.HttpServletRequest;
-
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.ResponseEntity;
 import org.springframework.scheduling.annotation.Async;
-import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
+
 import java.sql.Timestamp;
 import java.time.LocalDateTime;
 import java.util.*;
@@ -211,77 +212,71 @@ public class EODService {
                             .debitAmount(amountPaid)
                             .build();
 
-                        CreditEntries creditEntries = CreditEntries.builder()
-                            .creditAccountNumber(accountingEntry.get().getCreditLedger().getAccountNumber())
-                            .creditNarration("Interest Payment")
-                            .creditAmount(amountPaid)
-                            .build();
+        CreditEntries creditEntries = CreditEntries.builder()
+                .creditAccountNumber(accountingEntry.get().getCreditLedger().getAccountNumber())
+                .creditNarration("Interest Payment")
+                .creditAmount(amountPaid)
+                .build();
 
-                        CustomerJournalDto customerJournalDto = CustomerJournalDto.builder()
-                            .requestId(UUID.randomUUID().toString())
-                            .initiatedBy(loan.getApprover())
-                            .approvedBy(loan.getApprover())
-                            .postedBy(loan.getApprover())
-                            .transactionCategory(0)
-                            .transactionSource(2)
-                            .transactionSubSource(1)
-                            .initiatedByBranchCode(loan.getApproverBranch()) 
-                            .approvedByBranchCode(loan.getApproverBranch()) 
-                            .postedByBranchCode(loan.getApproverBranch()) 
-                            .thirdPartySource("SYSTEM")
-                            .currencyCode(loan.getCurrency())
-                            .approvedDate(loan.getApprovedDate().toLocalDateTime())
-                            .initiatedDate(loan.getApprovedDate().toLocalDateTime())
-                            .valueDate(LocalDateTime.now())
-                            .postedDate(LocalDateTime.now())
-                            .creditEntries(List.of(creditEntries))
-                            .debitEntries(List.of(debitEntries))
-                            .build();
+        CustomerJournalDto customerJournalDto = CustomerJournalDto.builder()
+                .requestId(UUID.randomUUID().toString())
+                .initiatedBy(loan.getApprover())
+                .approvedBy(loan.getApprover())
+                .transactionCategory(TRANSACTION_CATEGORY)
+                .transactionSource(TRANSACTION_SOURCE)
+                .transactionSubSource(TRANSACTION_SUBSOURCE)
+                .initiatedByBranchCode(loan.getApproverBranch())
+                .approvedByBranchCode(loan.getApproverBranch())
+                .thirdPartySource(SYSTEM_NAME)
+                .currencyCode(loan.getCurrency())
+                .approvedDate(getUTCDateTimeStamp())
+                .initiatedDate(getUTCDateTimeStamp())
+                .valueDate(getUTCDateTimeStamp())
+                .creditEntries(List.of(creditEntries))
+                .debitEntries(List.of(debitEntries))
+                .build();
 
-                            loanDisbursementService.postJournalEntry(customerJournalDto);
+        loanDisbursementService.postJournalEntry(customerJournalDto);
     }
 
-    private void postPrincialPaymentJournal(LoanModel loan, Double amountPaid, HttpServletRequest httpServletRequest){
-   
-                // get loan product accounting entry details
-                ProductResponseDto productResponseDto = productDetails.retrieveProductDetails(loan.getProductId(), httpServletRequest.getHeaders("accessToken").nextElement());
-                Optional<AccountingEntryDto> accountingEntry = CommonUtil.findAccountingEntryByEventName(productResponseDto.getResponseData().getAccountingEntry(),
-                        AccountEventEnum.PrincipalRepayment);
+    private void postPrincialPaymentJournal(LoanModel loan, Double amountPaid, HttpServletRequest httpServletRequest) {
 
-                        DebitEntries debitEntries = DebitEntries.builder()
-                            .debitAccountNumber(accountingEntry.get().getDebitLedger().getAccountNumber())
-                            .debitNarration("Principal Payment")
-                            .debitAmount(amountPaid)
-                            .build();
+        // get loan product accounting entry details
+        ProductResponseDto productResponseDto = productDetails.retrieveProductDetails(loan.getProductId(), httpServletRequest.getHeaders("accessToken").nextElement());
+        Optional<AccountingEntryDto> accountingEntry = CommonUtil.findAccountingEntryByEventName(productResponseDto.getResponseData().getAccountingEntry(),
+                AccountEventEnum.PrincipalRepayment);
 
-                        CreditEntries creditEntries = CreditEntries.builder()
-                            .creditAccountNumber(accountingEntry.get().getCreditLedger().getAccountNumber())
-                            .creditNarration("Principal Payment")
-                            .creditAmount(amountPaid)
-                            .build();
+        DebitEntries debitEntries = DebitEntries.builder()
+                .debitAccountNumber(accountingEntry.get().getDebitLedger().getAccountNumber())
+                .debitNarration("Principal Payment")
+                .debitAmount(amountPaid)
+                .build();
 
-                        CustomerJournalDto customerJournalDto = CustomerJournalDto.builder()
-                            .requestId(UUID.randomUUID().toString())
-                            .initiatedBy(loan.getApprover())
-                            .approvedBy(loan.getApprover())
-                            .postedBy(loan.getApprover())
-                            .transactionCategory(0)
-                            .transactionSource(2)
-                            .transactionSubSource(1)
-                            .initiatedByBranchCode(loan.getApproverBranch()) 
-                            .approvedByBranchCode(loan.getApproverBranch()) 
-                            .postedByBranchCode(loan.getApproverBranch()) 
-                            .thirdPartySource("SYSTEM")
-                            .currencyCode(loan.getCurrency())
-                            .approvedDate(loan.getApprovedDate().toLocalDateTime())
-                            .initiatedDate(loan.getApprovedDate().toLocalDateTime())
-                            .valueDate(LocalDateTime.now())
-                            .postedDate(LocalDateTime.now())
-                            .creditEntries(List.of(creditEntries))
-                            .debitEntries(List.of(debitEntries))
-                            .build();
+        CreditEntries creditEntries = CreditEntries.builder()
+                .creditAccountNumber(accountingEntry.get().getCreditLedger().getAccountNumber())
+                .creditNarration("Principal Payment")
+                .creditAmount(amountPaid)
+                .build();
 
-                            loanDisbursementService.postJournalEntry(customerJournalDto);
+        CustomerJournalDto customerJournalDto = CustomerJournalDto.builder()
+                .requestId(UUID.randomUUID().toString())
+                .initiatedBy(loan.getApprover())
+                .approvedBy(loan.getApprover())
+                .transactionCategory(TRANSACTION_CATEGORY)
+                .transactionSource(TRANSACTION_SOURCE)
+                .transactionSubSource(TRANSACTION_SUBSOURCE)
+                .initiatedByBranchCode(loan.getApproverBranch())
+                .approvedByBranchCode(loan.getApproverBranch())
+                .thirdPartySource(SYSTEM_NAME)
+                .currencyCode(loan.getCurrency())
+                .approvedDate(getUTCDateTimeStamp())
+                .initiatedDate(getUTCDateTimeStamp())
+                .valueDate(getUTCDateTimeStamp())
+                .creditEntries(List.of(creditEntries))
+                .debitEntries(List.of(debitEntries))
+                .build();
+
+        loanDisbursementService.postJournalEntry(customerJournalDto);
     }
 
     public void interestAccrualOnDisbursment(LoanModel loan, HttpServletRequest httpServletRequest) {
@@ -295,11 +290,11 @@ public class EODService {
             Optional<AccountingEntryDto> accountingEntry = CommonUtil.findAccountingEntryByEventName(productResponseDto.getResponseData().getAccountingEntry(),
                     AccountEventEnum.InterestAccrual);
 
-                    CreditEntries creditEntries = CreditEntries.builder()
-                        .creditAccountNumber(accountingEntry.get().getCreditLedger().getAccountNumber())
-                        .creditNarration("Interest Accrued")
-                        .creditAmount(schedule.getInterest())
-                        .build();
+            CreditEntries creditEntries = CreditEntries.builder()
+                    .creditAccountNumber(accountingEntry.get().getCreditLedger().getAccountNumber())
+                    .creditNarration("Interest Accrued")
+                    .creditAmount(schedule.getInterest())
+                    .build();
 
                     DebitEntries debitEntries = DebitEntries.builder()
                         .debitAccountNumber(accountingEntry.get().getDebitLedger().getAccountNumber())
@@ -360,11 +355,11 @@ public class EODService {
                     Optional<AccountingEntryDto> accountingEntry = CommonUtil.findAccountingEntryByEventName(productResponseDto.getResponseData().getAccountingEntry(),
                             AccountEventEnum.InterestAccrual);
 
-                            CreditEntries creditEntries = CreditEntries.builder()
-                                .creditAccountNumber(accountingEntry.get().getCreditLedger().getAccountNumber())
-                                .creditNarration("Interest Accrued")
-                                .creditAmount(schedule.getInterestAccrued())
-                                .build();
+                    CreditEntries creditEntries = CreditEntries.builder()
+                            .creditAccountNumber(accountingEntry.get().getCreditLedger().getAccountNumber())
+                            .creditNarration("Interest Accrued")
+                            .creditAmount(schedule.getInterestAccrued())
+                            .build();
 
 
                             DebitEntries debitEntries = DebitEntries.builder()

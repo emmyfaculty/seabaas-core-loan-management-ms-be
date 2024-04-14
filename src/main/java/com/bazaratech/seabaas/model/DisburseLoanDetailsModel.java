@@ -8,6 +8,8 @@ import jakarta.persistence.*;
 import lombok.Getter;
 import lombok.Setter;
 import org.hibernate.annotations.GenericGenerator;
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
 
 /**
  *
@@ -70,7 +72,16 @@ public class DisburseLoanDetailsModel implements Serializable {
     private UUID deletedById;
     @Column(name = "delete_by")
     private String deleteBy;
-
+    @Lob
+    @JdbcTypeCode(SqlTypes.JSON)
+    @Column(name = "journal_request_body", columnDefinition = "jsonb")
+    private String journal_request_body;
+    @Lob
+    @JdbcTypeCode(SqlTypes.JSON)
+    @Column(name = "journal_response_body", columnDefinition = "jsonb")
+    private String journal_response_body;
+    @Column(name = "is_disbursement_success")
+    private boolean isDisbursementSuccess;
     @JsonBackReference
     @JoinColumn(name = "loan_id", referencedColumnName = "id")
     @ManyToOne(optional = false)
