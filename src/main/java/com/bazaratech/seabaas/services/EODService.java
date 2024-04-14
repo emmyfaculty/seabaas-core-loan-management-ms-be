@@ -86,8 +86,15 @@ public class EODService {
                 .stream().filter(loan -> loan.getDisburseDate().compareTo(Timestamp.valueOf(LocalDateTime.now())) <= 0)
                 .forEach(loan -> {
                     log.info("Processing Loan disbursement for Loan ID [" + loan.getLoanId() + "]");
-                    loanDisbursementService.disburseLoanToCustomer(loan,
-                            httpServletRequest.getHeaders("accessToken").nextElement());
+                    
+                    try {
+                        loanDisbursementService.disburseLoanToCustomer(loan, httpServletRequest.getHeaders("accessToken").nextElement());
+                    } catch (Exception e) {
+                        log.error("EodActivitiesService | Error calculating interest for loan ID [" + loan.getLoanId() + "]",
+                                e);
+                        return;
+                    }
+                    
                 });
 
         log.info("EodActivitiesService | SCHEDULED LOANS DISBURSEMENT");
