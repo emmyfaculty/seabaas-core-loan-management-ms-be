@@ -1,7 +1,5 @@
 package com.bazaratech.seabaas.dto.request;
 
-import java.math.BigDecimal;
-import java.time.LocalDateTime;
 import java.util.List;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import lombok.Builder;
@@ -15,15 +13,16 @@ public class CustomerJournalDto {
     private String currencyCode;
     private String initiatedBy;
     private String approvedBy;
-    private String postedBy;
+    private String fcyCurrency;
+    private int fcyAmount;
+    private int lcyAmount;
+    private int exchangeRate;
     private String initiatedByBranchCode;
     private String approvedByBranchCode;
-    private String postedByBranchCode;
-    private LocalDateTime approvedDate;
-    private LocalDateTime initiatedDate;
-    private LocalDateTime postedDate;
+    private String approvedDate;
+    private String initiatedDate;
     private int multipleDebit;
-    private LocalDateTime valueDate;
+    private String valueDate;
     private String reconciliationRemarks;
     private boolean isFuture;
     private int transactionCategory;

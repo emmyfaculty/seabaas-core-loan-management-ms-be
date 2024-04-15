@@ -123,6 +123,29 @@ public class LoanController {
         return ResponseEntity.ok(loanService.createLoanDraft(request, token, httpServletRequest));
     }
 
+
+    @Operation(summary = "Update loan draft")
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "Successful operation", content = {
+                    @Content(mediaType = "application/json", schema = @Schema(implementation = ResponseBodyWrapperDto.class)) }),
+            @ApiResponse(responseCode = "401",description = "Unauthorized", content = { @Content(schema = @Schema()) })
+    })
+    @PutMapping(value = "loan-drafts/{loanId}",consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
+    public ResponseEntity<ResponseBodyWrapperDto<LoanResponseBodyDto>> updateLoanDraft(@PathVariable UUID loanId, @RequestHeader(value = "accessToken") String token,
+                                                                              @RequestBody RequestBodyWrapperDraftDto request, BindingResult result){
+
+        CommonUtil.validateToken(authTokenValidatorService,token);
+
+        if (result !=null && result.hasErrors()) {
+            // Handle validation errors
+            ResponseStatusDto statusDto = new ResponseStatusDto();
+            statusDto.setStatusDesc(String.valueOf(result.getAllErrors().get(0).getDefaultMessage()));
+            statusDto.setStatusCode("1");
+            return ResponseEntity.badRequest().body(new ResponseBodyWrapperDto<>(statusDto,null));
+        }
+        return ResponseEntity.ok(loanService.updateLoanDraft(loanId, request, token, httpServletRequest));
+    }
+
     @Operation(summary = "Request for loan approval")
     @ApiResponses({
             @ApiResponse(responseCode = "200", content = {
