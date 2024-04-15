@@ -17,7 +17,6 @@ import com.bazaratech.seabaas.exceptions.BadRequestException;
 import com.bazaratech.seabaas.exceptions.InternalErrorException;
 import com.bazaratech.seabaas.exceptions.NotFoundException;
 import com.bazaratech.seabaas.model.LoanActivityModel;
-import com.bazaratech.seabaas.model.LoanActorModel;
 import com.bazaratech.seabaas.model.LoanModel;
 import com.bazaratech.seabaas.model.SystemEventsAuditModel;
 import com.bazaratech.seabaas.repository.LoanActivityRepository;
@@ -276,7 +275,7 @@ public class LoanService {
         existingLoan.setApproverBranch(request.getBranch());
         LoanResponseBodyDto loanResponse = null;
 
-        loanActorsRepository.save(populateLoanActorObject(user,LoanActorTypeEnum.APPROVER,loanId));
+        loanActorsRepository.save(populateLoanActorObject(user,LoanActorTypeEnum.REVIEWER,loanId));
 
         // check if loan disbursement is set to disbursed on SCHEDULED_DISBURSEMENT_DATE or upon approval
         if (disbursementMethodService.isDisbursementDateRequired(existingLoan.getDisburseMethod()) &&
