@@ -17,9 +17,11 @@ import com.bazaratech.seabaas.exceptions.BadRequestException;
 import com.bazaratech.seabaas.exceptions.InternalErrorException;
 import com.bazaratech.seabaas.exceptions.NotFoundException;
 import com.bazaratech.seabaas.model.LoanActivityModel;
+import com.bazaratech.seabaas.model.LoanActorModel;
 import com.bazaratech.seabaas.model.LoanModel;
 import com.bazaratech.seabaas.model.SystemEventsAuditModel;
 import com.bazaratech.seabaas.repository.LoanActivityRepository;
+import com.bazaratech.seabaas.repository.LoanActorsRepository;
 import com.bazaratech.seabaas.repository.LoanRepaymentScheduleRepository;
 import com.bazaratech.seabaas.repository.LoanRepository;
 import com.bazaratech.seabaas.repository.SystemEventsAuditRepository;
@@ -52,6 +54,8 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
 
+import static com.bazaratech.seabaas.util.CommonLoanActorsRecorder.populateLoanActorObject;
+
 @Service
 public class LoanService {
     private final LoanRepository loanRepository;
@@ -64,13 +68,14 @@ public class LoanService {
     private final RetrieveProductDetails retrieveProductDetails;
     private final LoanDisbursementService loanDisbursementService;
     private final EODService eodService;
+    private final LoanActorsRepository loanActorsRepository;
 
     @Autowired
     public LoanService(LoanRepository loanRepository,
                        LoanActivityRepository loanActivityRepository,
                        ModelMapper modelMapper, DisbursementMethodService disbursementMethodService, SystemEventsAuditService systemEventsAuditService, SystemEventsAuditRepository systemEventsAuditRepository,
                        RetrieveProductDetails retrieveProductDetails, LoanDisbursementService loanDisbursementProcessor,
-                       LoanRepaymentScheduleRepository loanRepaymentScheduleRepository, EODService eodService) {
+                       LoanRepaymentScheduleRepository loanRepaymentScheduleRepository, EODService eodService, LoanActorsRepository loanActorsRepository) {
         this.loanRepository = loanRepository;
         this.loanActivityRepository = loanActivityRepository;
         this.modelMapper = modelMapper;
@@ -80,6 +85,7 @@ public class LoanService {
         this.loanDisbursementService = loanDisbursementProcessor;
         this.loanRepaymentScheduleRepository = loanRepaymentScheduleRepository;
         this.eodService = eodService;
+        this.loanActorsRepository = loanActorsRepository;
     }
 
     public ResponseBodyWrapperDto<LoanResponseBodyDto> createLoan(RequestBodyWrapperDto request, String token, HttpServletRequest httpServletRequest) {
@@ -138,6 +144,9 @@ public class LoanService {
                     LoanModel res = null;
                     try {
                         res = loanRepository.save(loanModel);
+
+                        //persist loan actors
+                        loanActorsRepository.save(populateLoanActorObject(user,LoanActorTypeEnum.INITIATOR,res.getLoanId()));
 
                         //log loan activities
                         recordSystemsAuditEvent(request, "createLoan", res.getLoanId(), LoanActivityState.INITIATED, httpServletRequest);
@@ -266,6 +275,9 @@ public class LoanService {
         existingLoan.setApprover(user.getUsername());
         existingLoan.setApproverBranch(request.getBranch());
         LoanResponseBodyDto loanResponse = null;
+
+        loanActorsRepository.save(populateLoanActorObject(user,LoanActorTypeEnum.APPROVER,loanId));
+
         // check if loan disbursement is set to disbursed on SCHEDULED_DISBURSEMENT_DATE or upon approval
         if (disbursementMethodService.isDisbursementDateRequired(existingLoan.getDisburseMethod()) &&
                 (existingLoan.getDisburseDate()).compareTo(Timestamp.valueOf(LocalDateTime.now())) > 0) {
@@ -275,6 +287,7 @@ public class LoanService {
             loanResponse = getLoanResponseBodyDto(updatedLoan);
             RequestBodyWrapperDto requestBodyWrapperDto = new RequestBodyWrapperDto();
             requestBodyWrapperDto.setPermission(request.getPermission());
+
             logLoanActivities(requestBodyWrapperDto, loanId, LoanActivityState.APPROVED, "Individual loan booking approved by "+request.getPermission().getUser().getUsername());
             recordSystemsAuditEvent(requestBodyWrapperDto, "approveLoan", loanId, LoanActivityState.APPROVED, httpServletRequest);
 
@@ -427,6 +440,9 @@ public class LoanService {
 
             LoanModel draft = loanRepository.save(draftLoan);
             loanResponse = getLoanResponseBodyDto(draft);
+
+            loanActorsRepository.save(populateLoanActorObject(user,LoanActorTypeEnum.INITIATOR,draft.getLoanId()));
+
             recordSystemsAuditDraftEvent(request, "createLoanDraft", draft.getLoanId(), LoanActivityState.DRAFT, httpServletRequest);
         } catch (Exception e) {
             throw new InternalErrorException("Oops! Something went wrong. Contact system administrator.");
@@ -472,7 +488,8 @@ public class LoanService {
             loanResponse = getLoanResponseBodyDto(draft);
             recordSystemsAuditDraftEvent(request, "updateLoanDraft", draft.getLoanId(), LoanActivityState.DRAFT, httpServletRequest);
         } catch (Exception e) {
-            throw new InternalErrorException("Oops! Something went wrong. Please contact the system administrator.");
+            log.info("LoanService | updateLoanDraft | Exception: " + e.getMessage());
+            throw new InternalErrorException("Oops! Something went wrong. Please contact the system administrator: "+e.getLocalizedMessage());
         }
 
 
@@ -817,7 +834,13 @@ public class LoanService {
 
         systemEventsAuditService.createEvent(systemEventsAuditModel);
     }
+    /*
+    public void persistLoanActor(LoanActorModel loanActor){
+        loanActorsRepository.save(loanActor);
+    }
 
+
+     */
 
     // @Async
     // protected void initiateInterestAccrual(LoanModel loan) {
