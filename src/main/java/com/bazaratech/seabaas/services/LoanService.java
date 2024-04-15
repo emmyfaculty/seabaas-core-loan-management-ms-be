@@ -406,6 +406,8 @@ public class LoanService {
         if (user.getUsername() == null && user.getEmail() != null)
             user.setUsername(user.getEmail());
 
+        ProductResponseDto product = retrieveProductDetails.retrieveProductDetails(request.getLoan().getProductId(), token);
+
         LoanModel draftLoan = toDraftEntity(request.getLoan());
         draftLoan.setApplicationStage(LoanActivityState.DRAFT);
         draftLoan.setDateCreated(getCurrentTimestamp());
@@ -418,12 +420,57 @@ public class LoanService {
         draftLoan.setLoanDraft(true);
         draftLoan.setLoanRequest(true);
 
-        LoanResponseBodyDto loanResponse = new LoanResponseBodyDto();
+        LoanResponseBodyDto loanResponse;
         try {
-            LoanModel draft = loanRepository.save(draftLoan);
+            draftLoan.setLoanAccount(null);
+            draftLoan.setProductName(product.getResponseData().getName());
 
+            LoanModel draft = loanRepository.save(draftLoan);
             loanResponse = getLoanResponseBodyDto(draft);
             recordSystemsAuditDraftEvent(request, "createLoanDraft", draft.getLoanId(), LoanActivityState.DRAFT, httpServletRequest);
+        } catch (Exception e) {
+            throw new InternalErrorException("Oops! Something went wrong. Contact system administrator.");
+        }
+
+
+        return new ResponseBodyWrapperDto<>(createResponseStatusDto(), loanResponse);
+    }
+
+    public ResponseBodyWrapperDto<LoanResponseBodyDto> updateLoanDraft(UUID loanId,RequestBodyWrapperDraftDto request, String token, HttpServletRequest httpServletRequest) {
+        UserDto user = request.getPermission().getUser();
+        if (user.getUsername() == null && user.getEmail() != null)
+            user.setUsername(user.getEmail());
+
+        ProductResponseDto product = retrieveProductDetails.retrieveProductDetails(request.getLoan().getProductId(), token);
+        Optional<LoanModel> existingLoanOptional = loanRepository.findByLoanId(loanId);
+
+        if (existingLoanOptional.isEmpty())
+            throw new NotFoundException("Loan draft with Loan Id:" + loanId + " not found");
+
+        LoanModel existingLoan = existingLoanOptional.get();
+        // Copy non-null properties from updatedLoan to existingLoan
+        BeanUtils.copyProperties(existingLoan, existingLoan, getNullPropertyNames(existingLoan));
+
+        LoanModel draftLoan = toDraftEntity(request.getLoan());
+        draftLoan.setApplicationStage(LoanActivityState.DRAFT);
+        draftLoan.setDateCreated(getCurrentTimestamp());
+        draftLoan.setCreatedBy(request.getPermission().getUser().getUsername());
+        draftLoan.setCreatedById(request.getPermission().getUser().getId());
+        draftLoan.setLastModifiedDate(getCurrentTimestamp());
+        draftLoan.setLastModifiedBy(request.getPermission().getUser().getUsername());
+        draftLoan.setLastModifiedById(request.getPermission().getUser().getId());
+        draftLoan.setRequestStatus(RequestStatusEnum.ACTIVE);
+        draftLoan.setLoanDraft(true);
+        draftLoan.setLoanRequest(true);
+
+        LoanResponseBodyDto loanResponse;
+        try {
+            draftLoan.setLoanAccount(null);
+            draftLoan.setProductName(product.getResponseData().getName());
+
+            LoanModel draft = loanRepository.save(draftLoan);
+            loanResponse = getLoanResponseBodyDto(draft);
+            recordSystemsAuditDraftEvent(request, "updateLoanDraft", draft.getLoanId(), LoanActivityState.DRAFT, httpServletRequest);
         } catch (Exception e) {
             throw new InternalErrorException("Oops! Something went wrong. Contact system administrator.");
         }

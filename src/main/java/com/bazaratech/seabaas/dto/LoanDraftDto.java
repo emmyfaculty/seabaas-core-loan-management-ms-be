@@ -78,6 +78,7 @@ public class LoanDraftDto {
     private String approverBranch;
     private String approver;
     private String relationshipOfficer;
+    private String relationshipOfficerName;
     private String approverComment;
     private boolean isSuperUser;
     private boolean isStaff;
