@@ -308,6 +308,9 @@ public class LoanModel implements Serializable {
     @Column(name = "relationship_officer")
     private String relationshipOfficer;
 
+    @Column(name = "relationship_officer_name")
+    private String relationshipOfficerName;
+
     @Column(name = "is_super_user")
     private boolean isSuperUser;
 
