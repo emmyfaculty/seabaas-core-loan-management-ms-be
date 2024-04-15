@@ -472,7 +472,7 @@ public class LoanService {
             loanResponse = getLoanResponseBodyDto(draft);
             recordSystemsAuditDraftEvent(request, "updateLoanDraft", draft.getLoanId(), LoanActivityState.DRAFT, httpServletRequest);
         } catch (Exception e) {
-            throw new InternalErrorException("Oops! Something went wrong. Contact system administrator.");
+            throw new InternalErrorException("Oops! Something went wrong. Please contact the system administrator.");
         }
 
 
