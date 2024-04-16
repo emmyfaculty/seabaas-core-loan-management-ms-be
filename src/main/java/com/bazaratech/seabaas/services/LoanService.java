@@ -108,7 +108,7 @@ public class LoanService {
             //check if the loan tenor is within the product minimum and maximum loan tenor
             if (isLoanTenorWithinProductMinAndMax(request.getLoan(), product.getResponseData())) {
                 //check if the loan interest rate is within the product minimum and maximum loan interest rate
-                if (isInterestRateWithinProductMinAndMax(request.getLoan(), product.getResponseData())) {
+                //if (isInterestRateWithinProductMinAndMax(request.getLoan(), product.getResponseData())) {
                     LoanModel loanModel = modelMapper.map(request.getLoan(), LoanModel.class);
                     loanModel.setTenorPeriod(LoanTenorPeriod.valueOf(String.valueOf(request.getLoan().getTenorPeriod())));
                     loanModel.setCreatedById(request.getPermission().getUser().getId());
@@ -165,9 +165,11 @@ public class LoanService {
             } else {
                 throw new BadRequestException("Loan tenor is outside the range of the product minimum and the product maximum");
             }
-        } else {
+        /*} else {
             throw new BadRequestException("Loan amount is outside the range of the product minimum and the product maximum");
         }
+
+         */
     }
 
     public ResponseBodyWrapperDto<LoanResponseBodyDto> requestLoanApproval(UUID loanId, RequestBodyWrapperDto request, HttpServletRequest httpServletRequest) {
@@ -323,14 +325,17 @@ public class LoanService {
     }
 
     private LoanModel changeLoanToApprovedAndSave(LoanCheckerRequestDto request, UserDto user, LoanModel existingLoan) {
-        String loanAccountNumber = LoanAccountNumberGenerator
-                .generateLoanAccountNumber(existingLoan.getDateCreated(),
-                        existingLoan.getCustomerId(),
-                        existingLoan.getPrincipal(),
-                        existingLoan.getCurrency(),
-                        existingLoan.getProductId(), existingLoan.getLoanId());
+        if (request.getApprovalStatus().equals(LoanActivityState.APPROVED)) {
+            String loanAccountNumber = LoanAccountNumberGenerator
+                    .generateLoanAccountNumber(existingLoan.getDateCreated(),
+                            existingLoan.getCustomerId(),
+                            existingLoan.getPrincipal(),
+                            existingLoan.getCurrency(),
+                            existingLoan.getProductId(), existingLoan.getLoanId());
 
-        existingLoan.setLoanAccount(loanAccountNumber);
+            existingLoan.setLoanAccount(loanAccountNumber);
+        }
+
         existingLoan.setApprovedBy(user.getUsername());
         existingLoan.setApprovedById(user.getId());
         existingLoan.setApprovedDate(getCurrentTimestamp());
@@ -340,7 +345,7 @@ public class LoanService {
         existingLoan.setLastModifiedBy(user.getUsername());
         existingLoan.setLastModifiedById(user.getId());
         existingLoan.setLastModifiedDate(getCurrentTimestamp());
-        existingLoan.setApplicationStage(LoanActivityState.APPROVED);
+        existingLoan.setApplicationStage(request.getApprovalStatus());
         existingLoan.setStatus(LoanStatus.APPROVED);
 
         return loanRepository.save(existingLoan);
