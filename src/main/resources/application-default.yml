@@ -56,3 +56,13 @@ client:
 job:
     schedules:
         loan-disbursement-cron: "* */5 * * * *"
+proc:
+    threads: ${THREAD_SIZE:10}
+    queue-size: ${QUEUE_SIZE:10}
+    consumer-delay: ${CONSUMER_DELAY:10000}
+    threading-enabled: ${PROC_THREADING:YES}
+    retry-count: ${MAX_RETRY_COUNT:5}
+    retry-duration: ${RETRY_DURATION_IN_MINUTES:5}
+    pickedStatus: N
+    disbursedStatus: N
+    requestTimeoutsInSeconds: 180

@@ -23,7 +23,6 @@ import jakarta.persistence.*;
 import jakarta.validation.constraints.NotNull;
 import lombok.Data;
 import lombok.Setter;
-import lombok.Builder.Default;
 
 import org.hibernate.annotations.GenericGenerator;
 
@@ -282,7 +281,7 @@ public class LoanModel implements Serializable {
     private UUID productType;
 
     @Column(name = "customer_branch")
-    private String customerBranch;
+    private String initiatorBranch;
 
     @Column(name = "approver_branch")
     private String approverBranch;
@@ -307,6 +306,32 @@ public class LoanModel implements Serializable {
     private boolean isLoanRecord;
     @Column(name = "relationship_officer")
     private String relationshipOfficer;
+
+    @Column(name = "relationship_officer_name")
+    private String relationshipOfficerName;
+
+    @Column(name = "is_super_user")
+    private boolean isSuperUser;
+
+    @Column(name = "is_staff")
+    private boolean isStaff;
+
+    @Column(name = "picked")
+    private String picked;
+
+    @Column(name = "picked_date_time")
+    private String pickedDateTime;
+
+    @Column(name = "disbursed")
+    private String disbursed;
+    @Column(name = "retry_count")
+    private Long retryCount;
+
+    @Column(name = "next_retry_time")
+    private Long nextRetryTime;
+
+
+
 
 
     @JsonManagedReference
