@@ -43,7 +43,6 @@ public class EODService {
     private LoanRepaymentScheduleRepository loanRepaymentScheduleRepository;
     private EODRecordRepository eodRecordRepository;
     private LoanDisbursementService loanDisbursementService;
-    private final RetrieveProductDetails productDetails;
     private AccountRetrieverClient accountRetrieverClient;
 
     public EODService(LoanRepository loanRepository, LoanRepaymentScheduleRepository loanRepaymentScheduleRepository,

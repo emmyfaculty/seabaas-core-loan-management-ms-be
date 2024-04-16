@@ -2,15 +2,11 @@ package com.bazaratech.seabaas.model;
 
 
 import jakarta.persistence.*;
-
-import lombok.Builder;
-import lombok.Data;
-import lombok.Getter;
-import lombok.Setter;
+import lombok.*;
 import org.hibernate.annotations.GenericGenerator;
-
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
 import java.io.Serializable;
-import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.UUID;
 
@@ -18,12 +14,11 @@ import java.util.UUID;
  *
  * @author sakawabob
  */
-@Data
+@Setter
+@Getter
+@NoArgsConstructor
 @Entity
 @Table(name = "charge_and_tax")
-@Getter
-@Setter
-@Builder
 public class ChargeAndTaxModel implements Serializable {
     private static final long serialVersionUID = 1L;
     @Id
@@ -72,8 +67,6 @@ public class ChargeAndTaxModel implements Serializable {
     @Lob
     @Column(name = "ledger")
     private String ledger;
-    @Column(name = "is_journal_posted")
-    private boolean isJournalPosted;
     @Lob
     @Column(name = "charge_tax_json")
     private String chargeTaxJson;
@@ -98,6 +91,17 @@ public class ChargeAndTaxModel implements Serializable {
     private LocalDateTime lastModifiedDate;
     @Column(name = "approved_by")
     private String approvedBy;
+
+    @Column(name = "is_journal_posted")
+    private boolean isJournalPosted;
+    @Lob
+    @Column(name = "charge_tax_request_json", columnDefinition = "jsonb")
+    @JdbcTypeCode(SqlTypes.JSON)
+    private String chargeTaxRequestJson;
+    @Lob
+    @Column(name = "charge_tax_response_json", columnDefinition = "jsonb")
+    @JdbcTypeCode(SqlTypes.JSON)
+    private String chargeTaxResponseJson;
     @Lob
     @Column(name = "approved_by_id")
     private String approvedById;
@@ -114,6 +118,10 @@ public class ChargeAndTaxModel implements Serializable {
     private String deletedById;
     @Column(name = "delete_by")
     private String deleteBy;
+    @JoinColumn(name = "charge_tax_penalty_id", referencedColumnName = "id")
+    @ManyToOne(optional = true)
+    private ChargesTaxesPenaltyModel chargeTaxPenaltyId;
+
     @JoinColumn(name = "loan_id", referencedColumnName = "id")
     @ManyToOne(optional = false)
     private LoanModel loanId;

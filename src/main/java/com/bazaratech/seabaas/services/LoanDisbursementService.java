@@ -1,8 +1,7 @@
 package com.bazaratech.seabaas.services;
 
 import static com.bazaratech.seabaas.constants.Constants.*;
-import static com.bazaratech.seabaas.constants.FieldConstants.*;
-import static com.bazaratech.seabaas.enums.TaxType.*;
+import static com.bazaratech.seabaas.constants.Constants.TRANSACTION_SOURCE;
 import static com.bazaratech.seabaas.util.DateTimeUtil.getCurrentTimestamp;
 import static com.bazaratech.seabaas.util.DateTimeUtil.getUTCDateTimeStamp;
 
@@ -11,11 +10,11 @@ import com.bazaratech.seabaas.client.journal.CustomerJournalCreatorClient;
 import com.bazaratech.seabaas.client.product.RetrieveProductDetails;
 import com.bazaratech.seabaas.client.tax.TaxDetailRetriever;
 import com.bazaratech.seabaas.dto.AccountingEntryDto;
+import com.bazaratech.seabaas.dto.ChargesTaxesPenaltyDto;
 import com.bazaratech.seabaas.dto.ProductResponseDto;
 import com.bazaratech.seabaas.dto.request.CustomerJournalDto;
 import com.bazaratech.seabaas.dto.response.ChargeResponseBodyDto;
 import com.bazaratech.seabaas.dto.response.ProductChargeAndTaxResponseBodyDto;
-import com.bazaratech.seabaas.dto.response.JournalResponseBodyDto;
 import com.bazaratech.seabaas.dto.response.TaxResponseBodyDto;
 import com.bazaratech.seabaas.enums.*;
 import com.bazaratech.seabaas.enums.AccountEventEnum;
@@ -27,6 +26,7 @@ import com.bazaratech.seabaas.exceptions.UnProcessableEntityException;
 import com.bazaratech.seabaas.model.ChargeAndTaxModel;
 import com.bazaratech.seabaas.model.DisburseLoanDetailsModel;
 import com.bazaratech.seabaas.model.LoanModel;
+import com.bazaratech.seabaas.repository.ChargesAndTaxesRepository;
 import com.bazaratech.seabaas.repository.LoanRepository;
 import com.bazaratech.seabaas.util.CommonUtil;
 import com.fasterxml.jackson.core.JsonProcessingException;
@@ -37,9 +37,6 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Service;
-
-
-import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.*;
 import java.util.stream.IntStream;
@@ -54,36 +51,37 @@ public class LoanDisbursementService {
     private final ObjectMapper objectMapper;
     private final ChargeDetailRetriever chargeDetailsRetriever;
     private final TaxDetailRetriever taxDetailRetriever;
-    private ObjectMapper objectMapper;
+    private final ChargesAndTaxesRepository chargesAndTaxesRepository;
+
+    List<CustomerJournalDto.CreditEntries> creditEntries = new ArrayList<>();
+    List<CustomerJournalDto.DebitEntries> debitEntries = new ArrayList<>();
+    Set<ChargeAndTaxModel> chargeAndTaxModels = new HashSet<>();
 
     @Autowired
-    public LoanDisbursementService(final LoanRepository loanRepository, final RetrieveProductDetails productDetails,
-                                   final CustomerJournalCreatorClient customerJournalCreatorClient,
-                                   final ObjectMapper objectMapper) {
     public LoanDisbursementService(final LoanRepository loanRepository, final RetrieveProductDetails productDetails, final ChargeDetailRetriever chargeDetailsRetriever,
                                    final CustomerJournalCreatorClient customerJournalCreatorClient, final ObjectMapper objectMapper,
-                                   final TaxDetailRetriever taxDetailRetriever) {
+                                   final TaxDetailRetriever taxDetailRetriever, final ChargesAndTaxesRepository chargesAndTaxesRepository) {
         this.loanRepository = loanRepository;
         this.productDetails = productDetails;
         this.objectMapper = objectMapper;
         this.chargeDetailsRetriever = chargeDetailsRetriever;
         this.taxDetailRetriever = taxDetailRetriever;
         this.customerJournalCreatorClient = customerJournalCreatorClient;
+        this.chargesAndTaxesRepository = chargesAndTaxesRepository;
     }
 
     /**
      * Invokes /postJournal API provided by peerless team to disburse the loan into provided customer
      * primary account number
      *
-     * @param loan         - the Loan Object
-     * @param accessToken  - accessToken
+     * @param loan        - the Loan Object
+     * @param accessToken - accessToken
      * @return
      */
     @Transactional
     public String disburseLoanToCustomer(final LoanModel loan, final String accessToken) {
 
         log.info("disburseLoanToCustomer invoked. ");
-
         ProductResponseDto productResponseDto = productDetails.retrieveProductDetails(loan.getProductId(), accessToken);
 
         Optional<AccountingEntryDto> accountingEntry = CommonUtil.findAccountingEntryByEventName(productResponseDto.getResponseData().getAccountingEntry(),
@@ -98,26 +96,20 @@ public class LoanDisbursementService {
         }
 
         CustomerJournalDto customerJournalRequestDto = createCustomerJournalDtoObject(loan, accountingEntry.get().getDebitLedger().getAccountNumber());
-        String customerJournalRequestString = "";
-        try {
-            customerJournalRequestString = objectMapper.writeValueAsString(customerJournalRequestDto);
-        } catch (JsonProcessingException exception) {
-            log.error("Exception occurred while converting customerJournalDto Object to a json string" + exception.getMessage());
-        }
+        String customerJournalRequestString = getCustomerJournalString(customerJournalRequestDto);
         String customerJournalResponse = postJournalEntry(customerJournalRequestDto);
-
+        // save disbursed loan transaction in Database
         saveLoanDisbursementDetails(loan, accountingEntry, customerJournalRequestString, customerJournalResponse);
 
+        // calculate and apply upfront charge deductions on loan
+        applyUpfrontChargeDeductionsOnLoanDisbursed(loan, productResponseDto, accessToken);
+        // calculate and apply upfront tax deductions on loan
+        applyUpfrontTaxDeductionsOnLoanDisbursed(loan, productResponseDto, accessToken);
         return customerJournalResponse;
     }
 
     @Transactional
-    public JournalResponseBodyDto chargesOnLoanDisbursedToCustomer(final LoanModel loan, final String accessToken) {
-
-        ProductResponseDto productResponseDto = productDetails.retrieveProductDetails(loan.getProductId(), accessToken);
-        List<CustomerJournalDto.CreditEntries> creditEntries = new ArrayList<>();
-        List<CustomerJournalDto.DebitEntries> debitEntries = new ArrayList<>();
-        Set<ChargeAndTaxModel> chargeAndTaxModels = new HashSet<>();
+    public void applyUpfrontChargeDeductionsOnLoanDisbursed(final LoanModel loan, final ProductResponseDto productResponseDto, final String accessToken) {
 
         if (productResponseDto.getResponseData().getChargeAndTaxResponse() != null) {
             ProductChargeAndTaxResponseBodyDto chargeAndTaxResponseDto = productResponseDto.getResponseData().getChargeAndTaxResponse();
@@ -126,8 +118,9 @@ public class LoanDisbursementService {
                 chargeAndTaxResponseDto.getChargesTaxesPenalties().stream()
                         .filter((entry) -> entry.getApplicableType().equals(ChargeAndTaxApplicableType.Charges))
                         .forEach((charge) -> {
-                            ChargeResponseBodyDto chargeResponseBodyDto = chargeDetailsRetriever.retrieveChargeDetails(charge.getChargeId(), accessToken);
+                            ChargeResponseBodyDto chargeResponseBodyDto = chargeDetailsRetriever.retrieveChargeDetails(charge.getChargeAndTaxId(), accessToken);
                             Double totalPayableCharge = calculateTotalPayableChargesOnLoan(chargeResponseBodyDto.getCharge_value(), loan.getPrincipal().doubleValue());
+                            // create credit entry - that will later be posted to the journal
                             CustomerJournalDto.CreditEntries chargeCreditEntry = CustomerJournalDto.CreditEntries.builder()
                                     .creditAmount(totalPayableCharge)
                                     .creditNarration("Upfront charges for :" + charge.getChargeName()
@@ -136,6 +129,7 @@ public class LoanDisbursementService {
                                     .build();
                             creditEntries.add(chargeCreditEntry);
 
+                            // create debit entry - that will later be posted to the journal
                             CustomerJournalDto.DebitEntries chargeDebitEntry = CustomerJournalDto.DebitEntries.builder()
                                     .debitAmount(totalPayableCharge)
                                     .debitNarration("Upfront charge deduction for :" + charge.getChargeName()
@@ -143,22 +137,7 @@ public class LoanDisbursementService {
                                     .debitAccountNumber(loan.getDisburseAcct())
                                     .build();
                             debitEntries.add(chargeDebitEntry);
-
-                            // create a charge model object for insertion into the DB.
-                            ChargeAndTaxModel chargeAndTaxModel = ChargeAndTaxModel.builder()
-                                    .chargeType(charge.getChargeType().name())
-                                    .chargeAmountType(charge.getChargeType().name())
-                                    .charge(totalPayableCharge)
-                                    .percentCharge(charge.getCurrency())
-                                    .ledger(chargeResponseBodyDto.getCharge_impacted_ledgers().get(0).getLedger_code())
-                                    .approvedDate(LocalDateTime.now())
-                                    .description("Upfront charges for :" + charge.getChargeName()
-                                            + "on loan disbursement of " + charge.getCurrency() + ". " + loan.getPrincipal())
-                                    .initiateChargeDeduction(true)
-                                    .approvedDate(LocalDateTime.now())
-                                    .isJournalPosted(false)
-                                    .build();
-                            chargeAndTaxModels.add(chargeAndTaxModel);
+                            createChargeObjectAppendToCollections(loan, charge, chargeResponseBodyDto, totalPayableCharge);
 
                             chargeResponseBodyDto.getCharge_applicable_taxes().stream()
                                     .forEach((applicableTax) -> {
@@ -182,20 +161,19 @@ public class LoanDisbursementService {
                                         debitEntries.add(taxDebitEntry);
 
                                         // create a charge model object for insertion into the DB.
-                                        ChargeAndTaxModel taxChargeModel = ChargeAndTaxModel.builder()
-                                                .chargeType(charge.getChargeType().name())
-                                                .chargeAmountType(charge.getChargeType().name())
-                                                .charge(totalPayableCharge)
-                                                .percentCharge(charge.getCurrency())
-                                                .ledger(chargeResponseBodyDto.getCharge_impacted_ledgers().get(0).getLedger_code())
-                                                .approvedDate(LocalDateTime.now())
-                                                .description("Tax charges for :" + charge.getChargeName()
-                                                        + "on loan disbursement of " + charge.getCurrency() + ". " + loan.getPrincipal())
-                                                .initiateChargeDeduction(true)
-                                                .approvedDate(LocalDateTime.now())
-                                                .isJournalPosted(false)
-                                                .build();
-                                        chargeAndTaxModels.add(taxChargeModel);
+                                        ChargeAndTaxModel taxModel = new ChargeAndTaxModel();
+                                        taxModel.setChargeType(charge.getChargeType().name());
+                                        taxModel.setChargeAmountType(charge.getChargeType().name());
+                                        taxModel.setCharge(totalPayableCharge);
+                                        taxModel.setPercentCharge(charge.getCurrency());
+                                        taxModel.setLedger(chargeResponseBodyDto.getCharge_impacted_ledgers().get(0).getLedger_code());
+                                        taxModel.setApprovedDate(LocalDateTime.now());
+                                        taxModel.setDescription("Tax charges for :" + charge.getChargeName()
+                                                + "on loan disbursement of " + charge.getCurrency() + ". " + loan.getPrincipal());
+                                        taxModel.setInitiateChargeDeduction(true);
+                                        taxModel.setApprovedDate(LocalDateTime.now());
+                                        taxModel.setJournalPosted(false);
+                                        chargeAndTaxModels.add(taxModel);
                                     });
                         });
 
@@ -205,47 +183,141 @@ public class LoanDisbursementService {
                         .requestId(UUID.randomUUID().toString())
                         .initiatedBy(loan.getApprover())
                         .approvedBy(loan.getApprover())
-                        .postedBy(loan.getApprover())
                         .transactionCategory(TRANSACTION_CATEGORY) // 0 - means it's bank induced transaction
                         .transactionSource(TRANSACTION_SOURCE)
                         .transactionSubSource(TRANSACTION_SUBSOURCE)
                         .initiatedByBranchCode(loan.getApproverBranch())
                         .approvedByBranchCode(loan.getApproverBranch()) // need to change this
-                        .postedByBranchCode("") // need to change this
                         .thirdPartySource(SYSTEM_NAME)
                         .currencyCode(loan.getCurrency())
-                        .approvedDate(loan.getApprovedDate().toLocalDateTime())
-                        .initiatedDate(loan.getApprovedDate().toLocalDateTime())
-                        .valueDate(LocalDateTime.now())
-                        .postedDate(LocalDateTime.now())
+                        .approvedDate(loan.getApprovedDate().toLocalDateTime().toString())
+                        .initiatedDate(loan.getApprovedDate().toLocalDateTime().toString())
+                        .valueDate(LocalDateTime.now().toString())
                         .creditEntries(creditEntries)
                         .debitEntries(debitEntries)
                         .build();
-                JournalResponseBodyDto journalResponseBodyDto = postJournalEntry(customerJournalDto);
+
+                String customerJournalResponse = postJournalEntry(customerJournalDto);
+                saveChargesAndTaxesAfterPostingJournal(loan, chargeAndTaxModels, getCustomerJournalString(customerJournalDto), customerJournalResponse);
             }
         }
     }
 
     @Transactional
-    public JournalResponseBodyDto taxesOnLoanDisbursedToCustomer(final LoanModel loan, final String accessToken) {
+    public void applyUpfrontTaxDeductionsOnLoanDisbursed(final LoanModel loan, final ProductResponseDto productResponseDto, final String accessToken) {
 
-        //step 1 // TODO: Fetch the product & extract charges arrays & Taxes array.
-        //step 2 // TODO: Loop through the charges arrays -> Get the charge details including the charge_id
-        // TODO: Then Call the /charge/{id}/entities and the chargeId and fetch the charge response and map to chargeResponseDto
-        // TODO: Fetch charges[] and loop through each. Check for; the charge_type ("variable charge", "fixed" etc)
-        // A. If Variable -> Compare the charge range to see if it below the principle amount. If yes,
-        // get the difference and apply the rate (%, amount) = then add result to totalTax.
-        // B. If Fixed - > Apply the rate (% or amount), check if perIntervalOf is set. If yes, charge per interval, and add to totalTax
-        // C. If Compare Charge -> Check if "smallestOf or Largest of" calculate the % of principle and compare withspecified value.. Then assign result
-        // Todo: Fetch ledger details from array response, account number to deposit. Create a Credit and Debit Entries and Add to CreditList and DebitList
-        // Todo: Fetch Applicable taxes "charge_applicable_tax" array, and loop through it. Foreach -> Fetch tax-id, and call the /tax endpoint, fetch tax, calculate and
-        // create a debitEntry and credit entries, and add to respective arrays.
-        // create ChargeAndTax Object for every charge or tax event and add to ChargeTaxArrayList
+        if (productResponseDto.getResponseData().getChargeAndTaxResponse() != null) {
+            ProductChargeAndTaxResponseBodyDto chargeAndTaxResponseDto = productResponseDto.getResponseData().getChargeAndTaxResponse();
+            if (!chargeAndTaxResponseDto.getChargesTaxesPenalties().isEmpty()) {
+                //  Filter taxes
+                chargeAndTaxResponseDto.getChargesTaxesPenalties().stream()
+                        .filter((entry) -> entry.getApplicableType().equals(ChargeAndTaxApplicableType.Taxes))
+                        .forEach((tax) -> {
+                            TaxResponseBodyDto taxResponseBodyDto = taxDetailRetriever.retrieveTaxDetails(tax.getChargeAndTaxId(), accessToken);
+                            Double totalPayableTax = calculateTotalPayableTaxChargeOnLoan(taxResponseBodyDto.getTax_values(), loan.getPrincipal().doubleValue());
 
+                            CustomerJournalDto.CreditEntries taxCreditEntry = CustomerJournalDto.CreditEntries.builder()
+                                    .creditAmount(totalPayableTax)
+                                    .creditNarration("Tax Payable for charge:" + tax.getChargeName()
+                                            + "on loan disbursement of " + tax.getCurrency() + ". " + loan.getPrincipal())
+                                    .creditAccountNumber(taxResponseBodyDto.getTax_impacted_ledgers().get(0).getLedger_code())
+                                    .build();
+                            creditEntries.add(taxCreditEntry);
 
-        // Todo: Once loop ends -> Create a bulk journaldto(add credits and debits) and call the API endpoint.
-        // If API response is success -> Insert chargeAndTax Objects into DB
+                            CustomerJournalDto.DebitEntries taxDebitEntry = CustomerJournalDto.DebitEntries.builder()
+                                    .debitAmount(totalPayableTax)
+                                    .debitNarration("Upfront tax charges for :" + tax.getChargeName()
+                                            + "on loan disbursed of " + tax.getCurrency() + ". " + loan.getPrincipal())
+                                    .debitAccountNumber(loan.getDisburseAcct())
+                                    .build();
+                            debitEntries.add(taxDebitEntry);
 
+                            // create a charge model object for insertion into the DB.
+                            ChargeAndTaxModel taxModel = new ChargeAndTaxModel();
+                            taxModel.setChargeType(tax.getChargeType().name());
+                            taxModel.setChargeAmountType(tax.getChargeType().name());
+                            taxModel.setCharge(totalPayableTax);
+                            taxModel.setPercentCharge(tax.getCurrency());
+                            taxModel.setLedger(taxResponseBodyDto.getTax_impacted_ledgers().get(0).getLedger_code());
+                            taxModel.setApprovedDate(LocalDateTime.now());
+                            taxModel.setDescription("Tax charges for :" + tax.getChargeName()
+                                    + "on loan disbursement of " + tax.getCurrency() + ". " + loan.getPrincipal());
+                            taxModel.setInitiateChargeDeduction(true);
+                            taxModel.setApprovedDate(LocalDateTime.now());
+                            taxModel.setJournalPosted(false);
+                            chargeAndTaxModels.add(taxModel);
+                        });
+
+                // Todo: Once loop ends -> Create a bulk journaldto(add credits and debits) and call the API endpoint.
+
+                CustomerJournalDto customerJournalDto = CustomerJournalDto.builder()
+                        .requestId(UUID.randomUUID().toString())
+                        .initiatedBy(loan.getApprover())
+                        .approvedBy(loan.getApprover())
+                        .transactionCategory(TRANSACTION_CATEGORY) // 0 - means it's bank induced transaction
+                        .transactionSource(TRANSACTION_SOURCE)
+                        .transactionSubSource(TRANSACTION_SUBSOURCE)
+                        .initiatedByBranchCode(loan.getApproverBranch())
+                        .approvedByBranchCode(loan.getApproverBranch()) // need to change this
+                        .thirdPartySource(SYSTEM_NAME)
+                        .currencyCode(loan.getCurrency())
+                        .approvedDate(loan.getApprovedDate().toLocalDateTime().toString())
+                        .initiatedDate(loan.getApprovedDate().toLocalDateTime().toString())
+                        .valueDate(LocalDateTime.now().toString())
+                        .creditEntries(creditEntries)
+                        .debitEntries(debitEntries)
+                        .build();
+
+                String customerJournalResponse = postJournalEntry(customerJournalDto);
+                saveChargesAndTaxesAfterPostingJournal(loan, chargeAndTaxModels, getCustomerJournalString(customerJournalDto), customerJournalResponse);
+            }
+        }
+    }
+
+    private void createChargeObjectAppendToCollections(LoanModel loan, ChargesTaxesPenaltyDto charge, ChargeResponseBodyDto chargeResponseBodyDto, Double totalPayableCharge) {
+
+        // create a chargeAndTax object representing the transaction that will later be saved in database
+        ChargeAndTaxModel chargeModel = new ChargeAndTaxModel();
+        chargeModel.setChargeType(charge.getChargeType().name());
+        chargeModel.setChargeAmountType(charge.getChargeType().name());
+        chargeModel.setCharge(totalPayableCharge);
+        chargeModel.setPercentCharge(charge.getCurrency());
+        chargeModel.setLedger(chargeResponseBodyDto.getCharge_impacted_ledgers().get(0).getLedger_code());
+        chargeModel.setApprovedDate(LocalDateTime.now());
+        chargeModel.setDescription("Upfront charges for :" + charge.getChargeName()
+                        + "on loan disbursement of " + charge.getCurrency() + ". " + loan.getPrincipal());
+        chargeModel.setInitiateChargeDeduction(true);
+        chargeModel.setApprovedDate(LocalDateTime.now());
+        chargeModel.setJournalPosted(false);
+
+        chargeAndTaxModels.add(chargeModel);
+    }
+
+    @Transactional
+    private void saveChargesAndTaxesAfterPostingJournal(LoanModel loan, Collection<ChargeAndTaxModel> chargeAndTaxModels,
+                                                        final String customerJournalRequest, final String customerJournalResponse) {
+
+        JsonNode journalResponseNode = null;
+        boolean isDisbursementSuccess;
+        ObjectMapper objectMapper = new ObjectMapper();
+        try {
+            journalResponseNode = objectMapper.readTree(customerJournalResponse);
+            String isSuccessLabel = journalResponseNode.has("IsSuccess") ? "IsSuccess" : "isSuccess";
+            isDisbursementSuccess = journalResponseNode.get(isSuccessLabel).asBoolean();
+        } catch (Exception exception) {
+            throw new UnProcessableEntityException("An error occurred while " +
+                    "reading journal response . Exception details: " + exception.getMessage());
+        }
+
+        chargeAndTaxModels.stream()
+                .forEach((chargeAndTaxModel) -> {
+                    chargeAndTaxModel.setJournalPosted(isDisbursementSuccess);
+                    chargeAndTaxModel.setChargeTaxRequestJson(customerJournalRequest);
+                    chargeAndTaxModel.setChargeTaxResponseJson(customerJournalResponse);
+                    chargeAndTaxModel.setJournalPosted(isDisbursementSuccess);
+                    chargeAndTaxModel.setLoanId(loan);
+                    chargesAndTaxesRepository.save(chargeAndTaxModel);
+                });
     }
 
     public Double calculateTotalPayableChargesOnLoan(Collection<ChargeResponseBodyDto.ChargeValue> chargeValues, Double principleAmount) {
@@ -443,13 +515,7 @@ public class LoanDisbursementService {
                 customerJournalCreatorClient.createCustomerJournalEntry(customerJournalDto);
 
         JsonNode journalResponseNode = null;
-        ObjectMapper objectMapper = new ObjectMapper();
-        try {
-            journalResponseNode = objectMapper.readTree(customerJournalDtoResponse.getBody());
-        } catch (Exception exception) {
-            throw new UnProcessableEntityException("An error occurred while " +
-                    "reading journal response . Exception details: " + exception.getMessage());
-        }
+        journalResponseNode = getJsonNode(customerJournalDtoResponse);
 
         String isSuccessLabel = journalResponseNode.has("IsSuccess") ? "IsSuccess" : "isSuccess";
 
@@ -460,6 +526,12 @@ public class LoanDisbursementService {
         }
 
         String journalResponseJsonString = "";
+        journalResponseJsonString = getConvertedString(journalResponseNode);
+        return journalResponseJsonString;
+    }
+
+    private String getConvertedString(JsonNode journalResponseNode) {
+        String journalResponseJsonString = "";
         try {
             journalResponseJsonString = objectMapper.writeValueAsString(journalResponseNode);
         } catch (JsonProcessingException exception) {
@@ -468,10 +540,31 @@ public class LoanDisbursementService {
         return journalResponseJsonString;
     }
 
+    private JsonNode getJsonNode(ResponseEntity<String> customerJournalDtoResponse) {
+        JsonNode journalResponseNode;
+        try {
+            journalResponseNode = objectMapper.readTree(customerJournalDtoResponse.getBody());
+        } catch (Exception exception) {
+            throw new UnProcessableEntityException("An error occurred while " +
+                    "reading journal response . Exception details: " + exception.getMessage());
+        }
+        return journalResponseNode;
+    }
+
+    private String getCustomerJournalString(CustomerJournalDto customerJournal) {
+        String customerJournalRequestString = "";
+        try {
+            customerJournalRequestString = objectMapper.writeValueAsString(customerJournal);
+        } catch (JsonProcessingException exception) {
+            log.error("Exception occurred while converting customerJournalDto Object to a json string" + exception.getMessage());
+        }
+        return customerJournalRequestString;
+    }
+
     /**
      * creates journal request object required while posting the journal to /postJournal API
      *
-     * @param loan  - the Loan Object
+     * @param loan - the Loan Object
      * @return @{@link CustomerJournalDto}
      */
     public CustomerJournalDto createCustomerJournalDtoObject(final LoanModel loan, final String debitAccountNumber) {
