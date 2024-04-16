@@ -12,7 +12,10 @@ import com.bazaratech.seabaas.dto.request.UserDto;
 import com.bazaratech.seabaas.dto.response.LoanResponseBodyDto;
 import com.bazaratech.seabaas.dto.response.ResponseBodyWrapperDto;
 import com.bazaratech.seabaas.dto.response.ResponseStatusDto;
-import com.bazaratech.seabaas.enums.*;
+import com.bazaratech.seabaas.enums.LoanActivityState;
+import com.bazaratech.seabaas.enums.LoanStatus;
+import com.bazaratech.seabaas.enums.LoanTenorPeriod;
+import com.bazaratech.seabaas.enums.RequestStatusEnum;
 import com.bazaratech.seabaas.exceptions.BadRequestException;
 import com.bazaratech.seabaas.exceptions.InternalErrorException;
 import com.bazaratech.seabaas.exceptions.NotFoundException;
@@ -180,7 +183,15 @@ public class LoanService {
             loanModel.setLastModifiedBy(request.getPermission().getUser().getUsername());
             loanModel.setLastModifiedById(request.getPermission().getUser().getId());
             loanModel.setLastModifiedDate(getCurrentTimestamp());
+            loanModel.setInitiatorBranch(request.getLoan().getInitiatorBranch());
             loanModel.setLoanRequest(true);
+            if (loanModel.isSuperUser()){
+                loanModel.setApplicationStage(LoanActivityState.APPROVED);
+                loanModel.setApprovedDate(getCurrentTimestamp());
+                loanModel.setApprovedBy(request.getPermission().getUser().getUsername());
+                loanModel.setApprovedById(request.getPermission().getUser().getId());
+                loanModel.setApproverBranch(request.getLoan().getApproverBranch());
+            }
 
             LoanModel result = loanRepository.save(loanModel);
             LoanResponseBodyDto loanResponse = getLoanResponseBodyDto(result);
@@ -257,8 +268,8 @@ public class LoanService {
         }
     }
 
-    public ResponseBodyWrapperDto<LoanResponseBodyDto> approveLoan(UUID loanId, LoanCheckerRequestDto request,
-                                                                   HttpServletRequest httpServletRequest, final String accessToken) {
+    public ResponseBodyWrapperDto<LoanResponseBodyDto> confirmLoanAction(UUID loanId, LoanCheckerRequestDto request,
+                                                                         HttpServletRequest httpServletRequest, final String accessToken) {
         UserDto user = request.getPermission().getUser();
         if (user.getUsername() == null && user.getEmail() != null)
             user.setUsername(user.getEmail());
@@ -291,7 +302,6 @@ public class LoanService {
             recordSystemsAuditEvent(requestBodyWrapperDto, "approveLoan", loanId, LoanActivityState.APPROVED, httpServletRequest);
 
         } else {
-            //disburse upon approval
             updatedLoan = changeLoanToApprovedAndSave(request, user, existingLoan);
             loanDisbursementService.disburseLoanToCustomer(updatedLoan, accessToken);
 
@@ -628,7 +638,7 @@ public class LoanService {
 
         existingLoan.setLoanRequest(true);
         existingLoan.setApproverBranch(request.getRoutingDetails().getBranchCode());
-        existingLoan.setCustomerBranch(request.getRoutingDetails().getBranchCode());
+        existingLoan.setInitiatorBranch(request.getRoutingDetails().getBranchCode());
         existingLoan.setCreatedById(request.getRoutingDetails().getUserId());
         existingLoan.setCreatedBy(username);
         existingLoan.setApprovedDate(getCurrentTimestamp());
