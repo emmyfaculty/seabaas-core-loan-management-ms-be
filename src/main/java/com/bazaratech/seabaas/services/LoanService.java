@@ -13,6 +13,7 @@ import com.bazaratech.seabaas.dto.response.LoanResponseBodyDto;
 import com.bazaratech.seabaas.dto.response.ResponseBodyWrapperDto;
 import com.bazaratech.seabaas.dto.response.ResponseStatusDto;
 import com.bazaratech.seabaas.enums.LoanActivityState;
+import com.bazaratech.seabaas.enums.LoanActorTypeEnum;
 import com.bazaratech.seabaas.enums.LoanStatus;
 import com.bazaratech.seabaas.enums.LoanTenorPeriod;
 import com.bazaratech.seabaas.enums.RequestStatusEnum;
@@ -148,7 +149,7 @@ public class LoanService {
                         res = loanRepository.save(loanModel);
 
                         //persist loan actors
-                        loanActorsRepository.save(populateLoanActorObject(user,LoanActorTypeEnum.INITIATOR,res.getLoanId()));
+                        loanActorsRepository.save(populateLoanActorObject(user, LoanActorTypeEnum.INITIATOR,res.getLoanId()));
 
                         //log loan activities
                         recordSystemsAuditEvent(request, "createLoan", res.getLoanId(), LoanActivityState.INITIATED, httpServletRequest);
