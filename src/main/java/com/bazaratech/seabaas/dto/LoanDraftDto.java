@@ -74,10 +74,11 @@ public class LoanDraftDto {
     private UUID productId;
 
     private UUID productType;
-    private String customerBranch;
+    private String initiatorBranch;
     private String approverBranch;
     private String approver;
     private String relationshipOfficer;
+    private String relationshipOfficerName;
     private String approverComment;
     private boolean isSuperUser;
     private boolean isStaff;
