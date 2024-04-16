@@ -49,6 +49,10 @@ client:
         token-validator-uri: ${TOKEN_VALIDATOR_URI:/auth/token/verify/}
         customer-account-endpoint: ${CUSTOMER_ACCOUNT_ENDPOINT:https://peerless-seabaas-accountenquiries.dev.bepeerless.co}
         customer-account-uri: ${CUSTOMER_ACCOUNT_URL:/Accounts/DoBalanceEnquiryByAccountNo}
+        fetch-chargeAndTaxes-endpoint: ${FETCH_CHARGEANDTAXES_ENDPOINT:https://product-mgt-api.dev.bepeerless.co/v1}
+        fetch-charge-uri: ${FETCH_CHARGE_URI:/v1/charges/}
+        fetch-tax-uri: ${FETCH_CHARGE_URI:/v1/tax/}
+
 job:
     schedules:
         loan-disbursement-cron: "* */5 * * * *"

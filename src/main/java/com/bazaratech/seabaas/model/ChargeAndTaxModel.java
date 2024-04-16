@@ -3,12 +3,14 @@ package com.bazaratech.seabaas.model;
 
 import jakarta.persistence.*;
 
+import lombok.Builder;
 import lombok.Data;
 import lombok.Getter;
 import lombok.Setter;
 import org.hibernate.annotations.GenericGenerator;
 
 import java.io.Serializable;
+import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.UUID;
 
@@ -21,6 +23,7 @@ import java.util.UUID;
 @Table(name = "charge_and_tax")
 @Getter
 @Setter
+@Builder
 public class ChargeAndTaxModel implements Serializable {
     private static final long serialVersionUID = 1L;
     @Id
@@ -34,7 +37,7 @@ public class ChargeAndTaxModel implements Serializable {
     private String chargeType;
     @Basic(optional = false)
     @Column(name = "charge")
-    private int charge;
+    private Double charge;
     @Column(name = "unit")
     private String unit;
     @Column(name = "apply")
@@ -69,6 +72,8 @@ public class ChargeAndTaxModel implements Serializable {
     @Lob
     @Column(name = "ledger")
     private String ledger;
+    @Column(name = "is_journal_posted")
+    private boolean isJournalPosted;
     @Lob
     @Column(name = "charge_tax_json")
     private String chargeTaxJson;
@@ -109,7 +114,7 @@ public class ChargeAndTaxModel implements Serializable {
     private String deletedById;
     @Column(name = "delete_by")
     private String deleteBy;
-    @JoinColumn(name = "charge_tax_penalty_id", referencedColumnName = "id")
+    @JoinColumn(name = "loan_id", referencedColumnName = "id")
     @ManyToOne(optional = false)
-    private ChargesTaxesPenaltyModel chargeTaxPenaltyId;
+    private LoanModel loanId;
 }
