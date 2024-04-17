@@ -1,0 +1,54 @@
+lm:
+    openapi:
+        dev-url: http://localhost:8082
+        prod-url: https://loan-management-ms-be.dev.bepeerless.co
+logging:
+    file:
+        name: LOGS/loanManagement.log
+    level:
+        org:
+            springframework:
+                web: DEBUG
+server:
+    port: 8082
+spring:
+    datasource:
+        driver-class-name: org.postgresql.Driver
+        password: ${DB_PASSWORD:postgres}
+        url: jdbc:postgresql://${DB_HOST:localhost}:${DB_PORT:5432}/${DB_NAME:seaDev}
+        username: ${DB_USER:postgres}
+    h2:
+        console:
+            enabled: true
+    jpa:
+        hibernate:
+            ddl-auto: none
+    mvc:
+        pathmatch:
+            matching-strategy: ANT_PATH_MATCHER
+    servlet:
+        multipart:
+            enabled: true
+            max-file-size: 5MB
+            max-request-size: 10MB
+springdoc:
+    api-docs:
+        path: /loan-management-api-docs
+    swagger-ui:
+        filter: true
+        path: /loan-management-documentation
+        tryItOutEnabled: true
+
+client:
+    integrations:
+        fetch-product-endpoint: ${FETCH_PRODUCT_ENDPOINT:https://loan-credit-factory-msa-be.dev.bepeerless.co}
+        fetch-product-uri: ${FETCH_PRODUCT_URI:/api/products/getproductbyid}
+        customer-journal-entry-creation-endpoint: ${CUSTOMER_JOURNAL_ENTRY_CREATION_ENDPOINT:https://peerless-seabaas-centraljournalposting.dev.bepeerless.co}
+        customer-journal-entry-creation-uri: ${CUSTOMER_JOURNAL_ENTRY_CREATION_URI:/postjournal/internal}
+        token-validator-endpoint: ${TOKEN_VALIDATOR_ENDPOINT:https://retailcore-auth-api.dev.bepeerless.co/api/v1}
+        token-validator-uri: ${TOKEN_VALIDATOR_URI:/auth/token/verify/}
+        customer-account-endpoint: ${CUSTOMER_ACCOUNT_ENDPOINT:https://peerless-seabaas-accountenquiries.dev.bepeerless.co}
+        customer-account-uri: ${CUSTOMER_ACCOUNT_URL:/Accounts/DoBalanceEnquiryByAccountNo}
+job:
+    schedules:
+        loan-disbursement-cron: "* */5 * * * *"

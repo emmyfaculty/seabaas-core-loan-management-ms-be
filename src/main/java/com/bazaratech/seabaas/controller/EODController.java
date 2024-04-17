@@ -6,12 +6,18 @@ import com.bazaratech.seabaas.dto.request.PermissionDto;
 import com.bazaratech.seabaas.dto.request.RequestBodyWrapperDto;
 import com.bazaratech.seabaas.dto.request.UserDto;
 import com.bazaratech.seabaas.dto.response.ResponseBodyWrapperDto;
+import com.bazaratech.seabaas.enums.LoanRepaymentStatus;
 import com.bazaratech.seabaas.exceptions.UnAuthorizedAccess;
 import com.bazaratech.seabaas.model.LoanActivityModel;
+import com.bazaratech.seabaas.repository.LoanRepaymentScheduleRepository;
 import com.bazaratech.seabaas.services.EODService;
 import com.bazaratech.seabaas.util.CommonUtil;
+
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.servlet.http.HttpServletRequest;
+
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.propertyeditors.UUIDEditor;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -25,6 +31,8 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import java.util.List;
 import java.util.UUID;
+import java.sql.Timestamp;
+import java.time.LocalDateTime;
 
 @Tag(name = "EOD", description = "End of day services API")
 @CrossOrigin
@@ -34,11 +42,14 @@ public class EODController {
     private final EODService eodService;
     private final AuthTokenValidatorService authTokenValidatorService;
     private final HttpServletRequest httpServletRequest;
+    private final LoanRepaymentScheduleRepository loanRepaymentScheduleRepository;
+    private final Logger log = LoggerFactory.getLogger(this.getClass());
 
-    public EODController(EODService eodService, AuthTokenValidatorService authTokenValidatorService, HttpServletRequest httpServletRequest) {
+    public EODController(EODService eodService, AuthTokenValidatorService authTokenValidatorService, HttpServletRequest httpServletRequest, LoanRepaymentScheduleRepository loanRepaymentScheduleRepository) {
         this.eodService = eodService;
         this.authTokenValidatorService = authTokenValidatorService;
         this.httpServletRequest = httpServletRequest;
+        this.loanRepaymentScheduleRepository = loanRepaymentScheduleRepository;
     }
 
     @InitBinder

@@ -14,5 +14,5 @@ import java.util.UUID;
 @Repository
 public interface EODRecordRepository extends JpaRepository<EODRecordModel, UUID> {
     
-    Optional<EODRecordModel> findByLoanIdAndRunDate(UUID loanId, LocalDate localDate);
+    Optional<EODRecordModel> findByLoanIdAndRunDateAndStatus(UUID loanId, LocalDate localDate, String status);
 }
