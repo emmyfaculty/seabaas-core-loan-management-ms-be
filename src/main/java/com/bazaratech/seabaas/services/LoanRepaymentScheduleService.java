@@ -440,8 +440,8 @@ public class LoanRepaymentScheduleService {
             loanRepaymentScheduleDto.setGracePeriod(loanRepaymentScheduleModel.getGracePeriod());
 
             loanRepaymentScheduleDto.setOpeningPrincialBalance(openingPrincialBalance);
-            openingPrincialBalance = openingPrincialBalance - loanRepaymentScheduleModel.getPrincipal()
-                    - loanRepaymentScheduleModel.getPenaltyPaid();
+            openingPrincialBalance = openingPrincialBalance - loanRepaymentScheduleModel.getPrincipal();
+            //        - loanRepaymentScheduleModel.getPenaltyPaid();
             loanRepaymentScheduleDto.setOutstandingPrincialBalance(openingPrincialBalance);
 
             loanRepaymentScheduleDtoList.add(loanRepaymentScheduleDto);

@@ -4,6 +4,10 @@ import jakarta.persistence.*;
 import lombok.Getter;
 import lombok.Setter;
 import org.hibernate.annotations.GenericGenerator;
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
+
+import com.fasterxml.jackson.annotation.JsonSubTypes.Type;
 
 import java.io.Serializable;
 import java.time.LocalDate;
@@ -34,6 +38,16 @@ public class EODRecordModel implements Serializable {
     @Column(name = "run_date")
     @Temporal(TemporalType.DATE)
     private LocalDate runDate;
+
+    @Column(name = "status")
+    private String status;
+
+    @Column(name = "message")
+    private String message;
+
+    @Lob
+    @Column(name = "data_dump", columnDefinition = "TEXT")
+    private String dataDump;
 
     @Column(name = "run_by")
     private String approvedBy;
