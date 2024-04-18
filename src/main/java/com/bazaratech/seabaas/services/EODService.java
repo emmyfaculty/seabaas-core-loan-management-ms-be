@@ -164,7 +164,7 @@ public class EODService {
         eodRecord.setApprovedBy("SYSTEM");
         eodRecord.setApprovedById(null);
 
-            eodRecordRepository.save(eodRecord);
+        eodRecordRepository.save(eodRecord);
     }
 
     private void processRepayment(LoanModel loan, HttpServletRequest httpServletRequest) {
@@ -189,20 +189,21 @@ public class EODService {
                 ResponseEntity<AccountResponseDto> accountdetails = accountRetrieverClient
                         .fetchAccountDetails(loan.getRepaymentAcct());
 
-                if (accountdetails.getBody().getTotalBalance() == null
-                        || accountdetails.getBody().getTotalBalance() < 1) {
+                if (accountdetails.getBody().getValue().getClearedBalance() == null
+                        || accountdetails.getBody().getValue().getClearedBalance() < 1) {
+
                     log.info("EodActivitiesService | skipped : {} | Insufficient balance in customer account",
-                            loan.getLoanId());
+                            loan.getRepaymentAcct());
 
                     EodStatus = "FAILED";
-                    EodMessage = "Insufficient balance in customer account | balance "
-                            + accountdetails.getBody().getTotalBalance();
-                    EodDumoData = accountdetails.getBody().toString();
+                    EodMessage = "Insufficient balance in customer account " + loan.getRepaymentAcct() + " | balance "
+                            + accountdetails.getBody().getValue().getClearedBalance();
+                    EodDumoData = accountdetails.getBody().toString() ;
 
                     return;
                 } else {
 
-                    Double amountPayable = accountdetails.getBody().getTotalBalance()
+                    Double amountPayable = accountdetails.getBody().getValue().getClearedBalance()
                             - accountdetails.getBody().getValue().getMinBalance();
 
                     if (schedule.getInterest() > amountPayable) {
