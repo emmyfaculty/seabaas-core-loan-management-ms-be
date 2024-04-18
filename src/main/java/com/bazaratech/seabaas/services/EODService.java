@@ -341,7 +341,7 @@ public class EODService {
             String response = loanDisbursementService.postJournalEntry(customerJournalDto);
             log.info("EodActivitiesService | Interest payment journal posted | ", response);
         } catch (Exception e) {
-            log.error("Error fetching product details", e);
+            log.error("EodActivitiesService | Error processing interest payment | " + amountPaid + " ", e);
             throw e;
         }
 
@@ -389,7 +389,7 @@ public class EODService {
             String response = loanDisbursementService.postJournalEntry(customerJournalDto);
             log.info("EodActivitiesService | Interest principal payment journal posted | ", response);
         } catch (Exception e) {
-            log.error("Error fetching product details", e);
+            log.error("EodActivitiesService | Error processing principal payment | " + amountPaid + " ", e);
             throw e;
         }
 
