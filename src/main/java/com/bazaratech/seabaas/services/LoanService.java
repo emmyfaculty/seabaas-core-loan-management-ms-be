@@ -159,17 +159,17 @@ public class LoanService {
                     LoanResponseBodyDto loanResponse = getLoanResponseBodyDto(res);
 
                     return new ResponseBodyWrapperDto<>(createResponseStatusDto(), loanResponse);
-                } else {
+                /*} else {
                     throw new BadRequestException("Loan interest rate is outside the range of the product minimum and the product maximum");
                 }
+
+                 */
             } else {
                 throw new BadRequestException("Loan tenor is outside the range of the product minimum and the product maximum");
             }
-        /*} else {
+        } else {
             throw new BadRequestException("Loan amount is outside the range of the product minimum and the product maximum");
         }
-
-         */
     }
 
     public ResponseBodyWrapperDto<LoanResponseBodyDto> requestLoanApproval(UUID loanId, RequestBodyWrapperDto request, HttpServletRequest httpServletRequest) {
@@ -229,7 +229,7 @@ public class LoanService {
             //check if the loan tenor is within the product minimum and maximum loan tenor
             if (isLoanTenorWithinProductMinAndMax(updatedLoan, product.getResponseData())) {
                 //check if the loan interest rate is within the product minimum and maximum loan interest rate
-                if (isInterestRateWithinProductMinAndMax(updatedLoan, product.getResponseData())) {
+                //if (isInterestRateWithinProductMinAndMax(updatedLoan, product.getResponseData())) {
 
                     //validate disbursement details
                     boolean disbursementStatus = disbursementMethodService.isDisbursementDateRequired(updatedLoan.getDisburseMethod());
@@ -260,9 +260,11 @@ public class LoanService {
                     recordSystemsAuditEvent(request, "updateLoan", loanId, LoanActivityState.UPDATED, httpServletRequest);
 
                     return new ResponseBodyWrapperDto<>(createResponseStatusDto(), loanResponse);
-                } else {
+                /*} else {
                     throw new BadRequestException("Loan interest rate is outside the range of the product minimum and the product maximum");
                 }
+
+                 */
             } else {
                 throw new BadRequestException("Loan tenor is outside the range of the product minimum and the product maximum");
             }
@@ -281,7 +283,6 @@ public class LoanService {
                 .orElseThrow(() -> new NotFoundException("Loan request with Application State[IN_REVIEW] and Loan Id:" + loanId + " not found"));
 
         LoanModel updatedLoan = null;
-        LoanActivityState newLoanState = LoanActivityState.APPROVED;
         existingLoan.setApprovedBy(user.getUsername());
         existingLoan.setApprovedById(user.getId());
         existingLoan.setApprovedDate(getCurrentTimestamp());
@@ -301,12 +302,12 @@ public class LoanService {
             RequestBodyWrapperDto requestBodyWrapperDto = new RequestBodyWrapperDto();
             requestBodyWrapperDto.setPermission(request.getPermission());
 
-            logLoanActivities(requestBodyWrapperDto, loanId, LoanActivityState.APPROVED, "Individual loan booking approved by "+request.getPermission().getUser().getUsername());
-            recordSystemsAuditEvent(requestBodyWrapperDto, "approveLoan", loanId, LoanActivityState.APPROVED, httpServletRequest);
+            logLoanActivities(requestBodyWrapperDto, loanId, request.getApprovalStatus(), "Individual loan booking reviewed by "+request.getPermission().getUser().getUsername());
+            recordSystemsAuditEvent(requestBodyWrapperDto, "confirmAction", loanId, request.getApprovalStatus(), httpServletRequest);
 
         } else {
+            loanDisbursementService.disburseLoanToCustomer(existingLoan, accessToken);
             updatedLoan = changeLoanToApprovedAndSave(request, user, existingLoan);
-            loanDisbursementService.disburseLoanToCustomer(updatedLoan, accessToken);
 
             loanResponse = getLoanResponseBodyDto(updatedLoan);
             RequestBodyWrapperDto requestBodyWrapperDto = new RequestBodyWrapperDto();
@@ -434,7 +435,7 @@ public class LoanService {
         if (user.getUsername() == null && user.getEmail() != null)
             user.setUsername(user.getEmail());
 
-        ProductResponseDto product = retrieveProductDetails.retrieveProductDetails(request.getLoan().getProductId(), token);
+        //ProductResponseDto product = retrieveProductDetails.retrieveProductDetails(request.getLoan().getProductId(), token);
 
         LoanModel draftLoan = toDraftEntity(request.getLoan());
         draftLoan.setApplicationStage(LoanActivityState.DRAFT);
@@ -451,7 +452,7 @@ public class LoanService {
         LoanResponseBodyDto loanResponse;
         try {
             draftLoan.setLoanAccount(null);
-            draftLoan.setProductName(product.getResponseData().getName());
+            draftLoan.setProductName("");
 
             LoanModel draft = loanRepository.save(draftLoan);
             loanResponse = getLoanResponseBodyDto(draft);
