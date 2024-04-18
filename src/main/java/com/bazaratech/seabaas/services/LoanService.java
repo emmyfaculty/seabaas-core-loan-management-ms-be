@@ -435,7 +435,7 @@ public class LoanService {
         if (user.getUsername() == null && user.getEmail() != null)
             user.setUsername(user.getEmail());
 
-        ProductResponseDto product = retrieveProductDetails.retrieveProductDetails(request.getLoan().getProductId(), token);
+        //ProductResponseDto product = retrieveProductDetails.retrieveProductDetails(request.getLoan().getProductId(), token);
 
         LoanModel draftLoan = toDraftEntity(request.getLoan());
         draftLoan.setApplicationStage(LoanActivityState.DRAFT);
@@ -452,7 +452,7 @@ public class LoanService {
         LoanResponseBodyDto loanResponse;
         try {
             draftLoan.setLoanAccount(null);
-            draftLoan.setProductName(product.getResponseData().getName());
+            draftLoan.setProductName("");
 
             LoanModel draft = loanRepository.save(draftLoan);
             loanResponse = getLoanResponseBodyDto(draft);
