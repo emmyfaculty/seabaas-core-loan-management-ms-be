@@ -270,7 +270,7 @@ public class EODService {
                     AccountEventEnum.InterestRepayment);
 
             DebitEntries debitEntries = DebitEntries.builder()
-                    .debitAccountNumber(accountingEntry.get().getDebitLedger().getAccountNumber())
+                    .debitAccountNumber(loan.getRepaymentAcct())
                     .debitNarration("Interest Payment")
                     .debitAmount(amountPaid)
                     .build();
@@ -318,7 +318,7 @@ public class EODService {
                     AccountEventEnum.PrincipalRepayment);
 
             DebitEntries debitEntries = DebitEntries.builder()
-                    .debitAccountNumber(accountingEntry.get().getDebitLedger().getAccountNumber())
+                    .debitAccountNumber(loan.getRepaymentAcct())
                     .debitNarration("Principal Payment")
                     .debitAmount(amountPaid)
                     .build();
