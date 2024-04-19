@@ -30,6 +30,7 @@ import com.bazaratech.seabaas.repository.LoanRepository;
 import com.bazaratech.seabaas.repository.SystemEventsAuditRepository;
 import com.bazaratech.seabaas.util.LoanAccountNumberGenerator;
 import com.bazaratech.seabaas.util.ModelMapperUtil;
+import com.fasterxml.jackson.core.JsonProcessingException;
 import com.google.gson.Gson;
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.extern.slf4j.Slf4j;
@@ -269,7 +270,7 @@ public class LoanService {
     }
 
     public ResponseBodyWrapperDto<LoanResponseBodyDto> confirmLoanAction(UUID loanId, LoanCheckerRequestDto request,
-                                                                         HttpServletRequest httpServletRequest, final String accessToken) {
+                                                                         HttpServletRequest httpServletRequest, final String accessToken) throws JsonProcessingException {
         UserDto user = request.getPermission().getUser();
         if (user.getUsername() == null && user.getEmail() != null)
             user.setUsername(user.getEmail());
@@ -292,7 +293,7 @@ public class LoanService {
         if (disbursementMethodService.isDisbursementDateRequired(existingLoan.getDisburseMethod()) &&
                 (existingLoan.getDisburseDate()).compareTo(Timestamp.valueOf(LocalDateTime.now())) > 0) {
             existingLoan.setDisburseDate(Timestamp.valueOf(existingLoan.getDisburseDate().toString()));
-            updatedLoan = changeLoanToApprovedAndSave(request, user, existingLoan);
+            updatedLoan = changeLoanObjectStatusToApproved(request, user, existingLoan);
 
             loanResponse = getLoanResponseBodyDto(updatedLoan);
             RequestBodyWrapperDto requestBodyWrapperDto = new RequestBodyWrapperDto();
@@ -302,7 +303,7 @@ public class LoanService {
             recordSystemsAuditEvent(requestBodyWrapperDto, "approveLoan", loanId, LoanActivityState.APPROVED, httpServletRequest);
 
         } else {
-            updatedLoan = changeLoanToApprovedAndSave(request, user, existingLoan);
+            updatedLoan = changeLoanObjectStatusToApproved(request, user, existingLoan);
             loanDisbursementService.disburseLoanToCustomer(updatedLoan, accessToken);
 
             loanResponse = getLoanResponseBodyDto(updatedLoan);
@@ -321,7 +322,7 @@ public class LoanService {
 
     }
 
-    private LoanModel changeLoanToApprovedAndSave(LoanCheckerRequestDto request, UserDto user, LoanModel existingLoan) {
+    private LoanModel changeLoanObjectStatusToApproved(LoanCheckerRequestDto request, UserDto user, LoanModel existingLoan) {
         if (request.getApprovalStatus().equals(LoanActivityState.APPROVED)) {
             String loanAccountNumber = LoanAccountNumberGenerator
                     .generateLoanAccountNumber(existingLoan.getDateCreated(),
@@ -344,8 +345,7 @@ public class LoanService {
         existingLoan.setLastModifiedDate(getCurrentTimestamp());
         existingLoan.setApplicationStage(request.getApprovalStatus());
         existingLoan.setStatus(LoanStatus.APPROVED);
-
-        return loanRepository.save(existingLoan);
+        return existingLoan;
     }
 
     public ResponseBodyWrapperDto<LoanResponseBodyDto> deleteLoan(UUID loanId, RequestBodyWrapperDto request, HttpServletRequest httpServletRequest) {
@@ -625,6 +625,10 @@ public class LoanService {
         return new ResponseBodyWrapperDto<>(createResponseStatusDto(), Arrays.asList(LoanActivityState.values()));
     }
 
+    public Optional<LoanModel> getLoanByLoanIdIfPresent(UUID loanId) {
+        return loanRepository.findByLoanId(loanId);
+    }
+
 
     public ResponseBodyWrapperDto<LoanResponseBodyDto> routingLoans(UUID loanId, RequestBodyWrapperLoanRoutingDto request, HttpServletRequest httpServletRequest) {
         UserDto user = request.getPermission().getUser();
@@ -663,7 +667,7 @@ public class LoanService {
     }
 
 
-    private ResponseStatusDto createResponseStatusDto() {
+    public ResponseStatusDto createResponseStatusDto() {
         ResponseStatusDto status = new ResponseStatusDto();
         status.setStatusDesc("Success");
         status.setStatusCode("0");
@@ -797,7 +801,7 @@ public class LoanService {
     }
 
     @Async
-    protected void recordSystemsAuditEvent(RequestBodyWrapperDto request, String eventName, UUID loanId, LoanActivityState eventType, HttpServletRequest httpServletRequest) {
+    public void recordSystemsAuditEvent(RequestBodyWrapperDto request, String eventName, UUID loanId, LoanActivityState eventType, HttpServletRequest httpServletRequest) {
         SystemEventsAuditModel systemEventsAuditModel = new SystemEventsAuditModel();
         systemEventsAuditModel.setDateCreated(getCurrentTimestamp());
         systemEventsAuditModel.setEventDescription(eventName);

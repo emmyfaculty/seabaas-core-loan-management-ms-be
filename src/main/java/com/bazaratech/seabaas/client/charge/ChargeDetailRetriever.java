@@ -23,7 +23,7 @@ public class ChargeDetailRetriever {
         ResponseEntity<ChargeResponseBodyDto> response = chargeFeignClient.fetchChargeDetails(chargeId, token);
 
         if (response.getStatusCode().is2xxSuccessful()) {
-            if (!response.getBody().getCharge_value().isEmpty()) {
+            if (!response.getBody().getData().getCharge_value().isEmpty()) {
                 return response.getBody();
             } else {
                 log.error("Charges are not configured for this charge [id={}]. Please configure this charge properly and try again", chargeId);

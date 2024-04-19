@@ -1,8 +1,6 @@
 package com.bazaratech.seabaas.dto.response;
 
-import com.bazaratech.seabaas.enums.ChargeComparisonParameter;
 import com.bazaratech.seabaas.enums.ChargeType;
-import com.bazaratech.seabaas.enums.ApplicableAmountType;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import lombok.Getter;
@@ -15,6 +13,13 @@ import java.util.List;
 @JsonIgnoreProperties(ignoreUnknown = true)
 public class ChargeResponseBodyDto {
 
+    @JsonProperty("data")
+    private ResponseData data;
+
+    @Setter
+    @Getter
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    public static class ResponseData {
         private String name;
         private String currency;
         @JsonProperty("charge_value")
@@ -30,12 +35,12 @@ public class ChargeResponseBodyDto {
         public static class ChargeValue {
 
             private String charge_value_id;
-            private ChargeType charge_type;
+            private String charge_type;
             private String charge_amount;
             private boolean charge_interval;
             private String charge_interval_value;
-            private ApplicableAmountType applicableAmountType;
-            private ChargeComparisonParameter chargeComparisonParameter;
+            private ChargeType charge_amount_type;
+            private String compare_charge_parameter;
             private String minimum_transaction_value;
             private String maximum_transaction_value;
             private String compare_charge_percentage_value;
@@ -66,4 +71,5 @@ public class ChargeResponseBodyDto {
             private String ledger_name;
             private String ledger_code;
         }
+    }
 }

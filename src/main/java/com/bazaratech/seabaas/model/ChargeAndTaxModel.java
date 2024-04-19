@@ -67,13 +67,10 @@ public class ChargeAndTaxModel implements Serializable {
     @Lob
     @Column(name = "ledger")
     private String ledger;
-    @Lob
-    @Column(name = "charge_tax_json")
-    private String chargeTaxJson;
     @Basic(optional = false)
     @Lob
     @Column(name = "created_by_id")
-    private String createdById;
+    private UUID createdById;
     @Basic(optional = false)
     @Column(name = "created_by")
     private String createdBy;
@@ -83,7 +80,7 @@ public class ChargeAndTaxModel implements Serializable {
     private LocalDateTime dateCreated;
     @Lob
     @Column(name = "last_modified_by_id")
-    private String lastModifiedById;
+    private UUID lastModifiedById;
     @Column(name = "last_modified_by")
     private String lastModifiedBy;
     @Column(name = "last_modified_date")
@@ -91,9 +88,14 @@ public class ChargeAndTaxModel implements Serializable {
     private LocalDateTime lastModifiedDate;
     @Column(name = "approved_by")
     private String approvedBy;
-
     @Column(name = "is_journal_posted")
     private boolean isJournalPosted;
+    @Column(name = "is_transaction_reversed")
+    private boolean transactionReversed;
+    @Lob
+    @JdbcTypeCode(SqlTypes.JSON)
+    @Column(name = "transaction_response_body")
+    private String transactionResponseBody;
     @Lob
     @Column(name = "charge_tax_request_json", columnDefinition = "jsonb")
     @JdbcTypeCode(SqlTypes.JSON)
@@ -104,7 +106,7 @@ public class ChargeAndTaxModel implements Serializable {
     private String chargeTaxResponseJson;
     @Lob
     @Column(name = "approved_by_id")
-    private String approvedById;
+    private UUID approvedById;
     @Column(name = "approved_date")
     @Temporal(TemporalType.TIMESTAMP)
     private LocalDateTime approvedDate;
@@ -115,13 +117,9 @@ public class ChargeAndTaxModel implements Serializable {
     private LocalDateTime deletedDate;
     @Lob
     @Column(name = "deleted_by_id")
-    private String deletedById;
+    private UUID deletedById;
     @Column(name = "delete_by")
     private String deleteBy;
-    @JoinColumn(name = "charge_tax_penalty_id", referencedColumnName = "id")
-    @ManyToOne(optional = true)
-    private ChargesTaxesPenaltyModel chargeTaxPenaltyId;
-
     @JoinColumn(name = "loan_id", referencedColumnName = "id")
     @ManyToOne(optional = false)
     private LoanModel loanId;

@@ -65,7 +65,7 @@ public class EODService {
 
         log.info("EodActivitiesService | STARTED");
         // get all loan scheduled that is not due and check if it should be due.
-        loanRepaymentScheduleRepository
+         loanRepaymentScheduleRepository
                 .findAllByPaymentStatusAndDueDateBefore(LoanRepaymentStatus.NOT_DUE, LocalDateTime.now())
                 .forEach(schedule -> {
                     if (schedule.getGracePeriod() != null && schedule.getGracePeriod().isAfter(LocalDateTime.now())) {
@@ -99,7 +99,7 @@ public class EODService {
         // ********** end process scheduled disbursment ************/
 
         // get all loans that are disbursed
-        loanRepository.findAllByStatus(LoanStatus.DISBURSED).forEach(loan -> {
+         loanRepository.findAllByStatus(LoanStatus.DISBURSED).forEach(loan -> {
 
             // ensure EOD hasn't run for current loan
             Optional<EODRecordModel> eodRecordOptional = eodRecordRepository.findByLoanIdAndRunDate(loan.getLoanId(),
@@ -124,7 +124,7 @@ public class EODService {
 
             // ********** start process repayment ************/
 
-            List<LoanRepaymentScheduleModel> loanRepaymentSchedule = loanRepaymentScheduleRepository
+             List<LoanRepaymentScheduleModel> loanRepaymentSchedule = loanRepaymentScheduleRepository
                     .findByLoanId(loan.getLoanId());
             loanRepaymentSchedule.forEach(schedule -> {
 

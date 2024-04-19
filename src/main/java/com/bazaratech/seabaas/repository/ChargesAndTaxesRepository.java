@@ -1,10 +1,14 @@
 package com.bazaratech.seabaas.repository;
 
 import com.bazaratech.seabaas.model.ChargeAndTaxModel;
+import com.bazaratech.seabaas.model.LoanModel;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.stereotype.Repository;
+import java.util.List;
 import java.util.UUID;
 
 @Repository
 public interface ChargesAndTaxesRepository extends JpaRepository<ChargeAndTaxModel, UUID> {
+
+    List<ChargeAndTaxModel> findByLoanId(LoanModel loanId);
 }

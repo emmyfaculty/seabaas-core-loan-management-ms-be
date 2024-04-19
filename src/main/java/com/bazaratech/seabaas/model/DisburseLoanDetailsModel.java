@@ -80,8 +80,17 @@ public class DisburseLoanDetailsModel implements Serializable {
     @JdbcTypeCode(SqlTypes.JSON)
     @Column(name = "journal_response_body", columnDefinition = "jsonb")
     private String journal_response_body;
+    @Lob
+    @JdbcTypeCode(SqlTypes.JSON)
+    @Column(name = "transaction_reversal_body", columnDefinition = "jsonb")
+    private String transactionReversalBody;
+    @Column(name = "is_transaction_reversed")
+    private boolean isTransactionReversed;
     @Column(name = "is_disbursement_success")
     private boolean isDisbursementSuccess;
+    //@Lob
+    //@Column(name = "disbursement_error")
+   //private String disbursement_error;
     @JsonBackReference
     @JoinColumn(name = "loan_id", referencedColumnName = "id")
     @ManyToOne(optional = false)

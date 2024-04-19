@@ -45,10 +45,17 @@ client:
         fetch-product-uri: ${FETCH_PRODUCT_URI:/api/products/getproductbyid}
         customer-journal-entry-creation-endpoint: ${CUSTOMER_JOURNAL_ENTRY_CREATION_ENDPOINT:https://peerless-seabaas-centraljournalposting.dev.bepeerless.co}
         customer-journal-entry-creation-uri: ${CUSTOMER_JOURNAL_ENTRY_CREATION_URI:/postjournal/internal}
+        customer-bulk-journal-creation-uri: ${CUSTOMER_JOURNAL_ENTRY_CREATION_URI:/postjournalBulk}
         token-validator-endpoint: ${TOKEN_VALIDATOR_ENDPOINT:https://retailcore-auth-api.dev.bepeerless.co/api/v1}
         token-validator-uri: ${TOKEN_VALIDATOR_URI:/auth/token/verify/}
         customer-account-endpoint: ${CUSTOMER_ACCOUNT_ENDPOINT:https://peerless-seabaas-accountenquiries.dev.bepeerless.co}
         customer-account-uri: ${CUSTOMER_ACCOUNT_URL:/Accounts/DoBalanceEnquiryByAccountNo}
+        fetch-chargeAndTaxes-endpoint: ${FETCH_CHARGEANDTAXES_ENDPOINT:https://product-mgt-api.dev.bepeerless.co/v1}
+        fetch-charge-uri: ${FETCH_CHARGE_URI:/charges}
+        fetch-tax-uri: ${FETCH_TAX_URI:/tax}
+        journal-reversal-uri: ${JOURNAL_REVERSAL_URI:/postjournal/reversal}
+
+
 job:
     schedules:
         loan-disbursement-cron: "* */5 * * * *"

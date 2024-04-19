@@ -12,5 +12,5 @@ import org.springframework.web.bind.annotation.RequestHeader;
 @FeignClient(name = "tax-api", url = "${client.integrations.fetch-chargeAndTaxes-endpoint}", configuration = FeignClientConfig.class)
 public interface TaxFeignClient {
     @GetMapping(value = "${client.integrations.fetch-tax-uri}/{taxId}",produces = MediaType.APPLICATION_JSON_VALUE)
-    ResponseEntity<TaxResponseBodyDto> fetchTaxDetails(@PathVariable("taxId") String taxId, @RequestHeader("accessToken") String accessToken);
+    ResponseEntity<TaxResponseBodyDto> fetchTaxDetails(@PathVariable("taxId") String taxId, @RequestHeader("Authorization") String accessToken);
 }
