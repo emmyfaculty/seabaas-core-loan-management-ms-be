@@ -14,5 +14,5 @@ import java.util.UUID;
 @FeignClient(name = "product-api", url = "${client.integrations.fetch-product-endpoint}", configuration = FeignClientConfig.class)
 public interface ProductRetrieverClient {
     @GetMapping(value = "${client.integrations.fetch-product-uri}/{productId}",produces = MediaType.APPLICATION_JSON_VALUE)
-    ResponseEntity<ProductResponseDto> fetchProductDetails(@PathVariable("productId") UUID productId, @RequestHeader("accessToken") String accessToken);
+    ResponseEntity<ProductResponseDto> fetchProductDetails(@PathVariable("productId") UUID productId);
 }

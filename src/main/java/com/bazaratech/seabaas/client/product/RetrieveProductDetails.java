@@ -19,7 +19,7 @@ public class RetrieveProductDetails {
     }
 
     public ProductResponseDto retrieveProductDetails(UUID productId, String token) {
-        ResponseEntity<ProductResponseDto> response = productRetrieverClient.fetchProductDetails(productId, token);
+        ResponseEntity<ProductResponseDto> response = productRetrieverClient.fetchProductDetails(productId);
 
         if (response.getStatusCode().is2xxSuccessful())
             if (!response.getBody().getResponseData().getAccountingEntry().isEmpty()) {

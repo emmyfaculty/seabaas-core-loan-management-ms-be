@@ -19,6 +19,7 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.CrossOrigin;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -34,6 +35,7 @@ import java.util.List;
 import java.util.UUID;
 
 @Tag(name = "Loan-Collateral", description = "Loan Collateral Management APIs")
+@CrossOrigin
 @RestController
 @RequestMapping("/api/v1/loans/loan-assets")
 public class LoanAssetController {

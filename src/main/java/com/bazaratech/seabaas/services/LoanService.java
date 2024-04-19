@@ -50,6 +50,7 @@ import java.sql.Timestamp;
 import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.Arrays;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Optional;
@@ -72,6 +73,7 @@ public class LoanService {
     private final EODService eodService;
     private final LoanActorsRepository loanActorsRepository;
     private final LoanAssetRepository loanAssetRepository;
+    public static HashMap<String, String> tokenMap = new HashMap<>();
 
     @Autowired
     public LoanService(LoanRepository loanRepository,
@@ -98,6 +100,7 @@ public class LoanService {
             user.setUsername(user.getEmail());
 
         ProductResponseDto product;
+        tokenMap.put("ACCESS_TOKEN", token);
         //retrieving the product to validate all the product related checks before creating the loan
         try {
             product = retrieveProductDetails.retrieveProductDetails(request.getLoan().getProductId(), token);
@@ -225,7 +228,7 @@ public class LoanService {
         UserDto user = request.getPermission().getUser();
         if (user.getUsername() == null && user.getEmail() != null)
             user.setUsername(user.getEmail());
-
+        tokenMap.put("ACCESS_TOKEN", token);
         LoanDto updatedLoan = request.getLoan();
         ProductResponseDto product = retrieveProductDetails.retrieveProductDetails(request.getLoan().getProductId(), token);
 
