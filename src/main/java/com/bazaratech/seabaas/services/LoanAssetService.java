@@ -26,6 +26,7 @@ import java.sql.Timestamp;
 import java.time.LocalDateTime;
 import java.util.Base64;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 import java.util.stream.Collectors;
 
@@ -45,18 +46,14 @@ public class LoanAssetService {
 }
 
 
-    public ResponseBodyWrapperDto<LoanAssetDto> saveLoanAssets(UUID loanId, LoanAssetDto assets, List<MultipartFile> files, RequestBodyWrapperDto request, HttpServletRequest httpServletRequest){
-        loanRepository.findById(loanId).orElseThrow(
-                () ->  new NotFoundException("Loan with loan id: "+loanId+ " not found"));
+    public ResponseBodyWrapperDto<LoanAssetDto> saveLoanAssets(LoanAssetDto assets, List<MultipartFile> files, RequestBodyWrapperDto request, HttpServletRequest httpServletRequest){
 
-        //LoanAssetDto assets = new Gson().fromJson(loanAssets,LoanAssetDto.class);
-        assets.setLoanId(loanId);
         if (!files.isEmpty()) {
             assets.setDocumentContent(convertFilesToBase64(files));
         }
 
         LoanAssetModel loanAssetModel = loanAssetRepository.save(modelMapper.map(assets, LoanAssetModel.class));
-        recordSystemsAuditEvent(request, "saveLoanAssets",loanId, LoanActivityState.IN_REVIEW, httpServletRequest);
+        recordSystemsAuditEvent(request, "saveLoanAssets",null, LoanActivityState.IN_REVIEW, httpServletRequest);
         return new ResponseBodyWrapperDto<>(createResponseStatus(),convertModelToDto(loanAssetModel));
     }
 
@@ -77,6 +74,21 @@ public class LoanAssetService {
             throw new InternalErrorException("Oops! Something went wrong. Contact system administrator: "+e.getMessage());
         }
     }
+
+    public ResponseBodyWrapperDto<List<LoanAssetDto>> cancelLoanAsset(UUID assetId, RequestBodyWrapperDto request, HttpServletRequest httpServletRequest){
+        try {
+            LoanAssetModel loanAsset = loanAssetRepository.findById(assetId).orElseThrow(
+                    () -> new NotFoundException("Loan asset with asset id: " + assetId + " not found"));
+
+            loanAssetRepository.deleteById(loanAsset.getId());
+
+            recordSystemsAuditEvent(request, "cancelLoanAsset", null, LoanActivityState.DELETED, httpServletRequest);
+        }catch (Exception e){
+            throw new InternalErrorException("Oops! Something went wrong. Contact system administrator: "+e.getMessage());
+        }
+        return new ResponseBodyWrapperDto<>(createResponseStatus(),null);
+    }
+
 
     private ResponseStatusDto createResponseStatus() {
         ResponseStatusDto responseStatusDto = new ResponseStatusDto();

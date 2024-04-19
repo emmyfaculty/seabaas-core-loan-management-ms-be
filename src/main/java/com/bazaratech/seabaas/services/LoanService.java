@@ -21,10 +21,12 @@ import com.bazaratech.seabaas.exceptions.BadRequestException;
 import com.bazaratech.seabaas.exceptions.InternalErrorException;
 import com.bazaratech.seabaas.exceptions.NotFoundException;
 import com.bazaratech.seabaas.model.LoanActivityModel;
+import com.bazaratech.seabaas.model.LoanAssetModel;
 import com.bazaratech.seabaas.model.LoanModel;
 import com.bazaratech.seabaas.model.SystemEventsAuditModel;
 import com.bazaratech.seabaas.repository.LoanActivityRepository;
 import com.bazaratech.seabaas.repository.LoanActorsRepository;
+import com.bazaratech.seabaas.repository.LoanAssetRepository;
 import com.bazaratech.seabaas.repository.LoanRepaymentScheduleRepository;
 import com.bazaratech.seabaas.repository.LoanRepository;
 import com.bazaratech.seabaas.repository.SystemEventsAuditRepository;
@@ -72,13 +74,14 @@ public class LoanService {
     private final LoanDisbursementService loanDisbursementService;
     private final EODService eodService;
     private final LoanActorsRepository loanActorsRepository;
+    private final LoanAssetRepository loanAssetRepository;
 
     @Autowired
     public LoanService(LoanRepository loanRepository,
                        LoanActivityRepository loanActivityRepository,
                        ModelMapper modelMapper, DisbursementMethodService disbursementMethodService, SystemEventsAuditService systemEventsAuditService, SystemEventsAuditRepository systemEventsAuditRepository,
                        RetrieveProductDetails retrieveProductDetails, LoanDisbursementService loanDisbursementProcessor,
-                       LoanRepaymentScheduleRepository loanRepaymentScheduleRepository, EODService eodService, LoanActorsRepository loanActorsRepository) {
+                       LoanRepaymentScheduleRepository loanRepaymentScheduleRepository, EODService eodService, LoanActorsRepository loanActorsRepository, LoanAssetRepository loanAssetRepository) {
         this.loanRepository = loanRepository;
         this.loanActivityRepository = loanActivityRepository;
         this.modelMapper = modelMapper;
@@ -89,6 +92,7 @@ public class LoanService {
         this.loanRepaymentScheduleRepository = loanRepaymentScheduleRepository;
         this.eodService = eodService;
         this.loanActorsRepository = loanActorsRepository;
+        this.loanAssetRepository = loanAssetRepository;
     }
 
     public ResponseBodyWrapperDto<LoanResponseBodyDto> createLoan(RequestBodyWrapperDto request, String token, HttpServletRequest httpServletRequest) {
@@ -150,7 +154,7 @@ public class LoanService {
 
                         //persist loan actors
                         loanActorsRepository.save(populateLoanActorObject(user, LoanActorTypeEnum.INITIATOR,res.getLoanId()));
-
+                        associateCollateralsWithLoan(request, res);
                         //log loan activities
                         recordSystemsAuditEvent(request, "createLoan", res.getLoanId(), LoanActivityState.INITIATED, httpServletRequest);
                     } catch (Exception e) {
@@ -170,6 +174,16 @@ public class LoanService {
         } else {
             throw new BadRequestException("Loan amount is outside the range of the product minimum and the product maximum");
         }
+    }
+
+    private void associateCollateralsWithLoan(RequestBodyWrapperDto request, LoanModel res) {
+        request.getCollateral().forEach(collateralId -> {
+            loanAssetRepository.findByCollateralId(collateralId)
+                    .forEach(singleAsset -> {
+                        singleAsset.setLoanId(res.getLoanId());
+                        loanAssetRepository.save(singleAsset);
+                    });
+        });
     }
 
     public ResponseBodyWrapperDto<LoanResponseBodyDto> requestLoanApproval(UUID loanId, RequestBodyWrapperDto request, HttpServletRequest httpServletRequest) {
