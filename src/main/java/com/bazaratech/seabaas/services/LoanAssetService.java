@@ -75,18 +75,19 @@ public class LoanAssetService {
         }
     }
 
-    public ResponseBodyWrapperDto<List<LoanAssetDto>> cancelLoanAsset(UUID assetId, RequestBodyWrapperDto request, HttpServletRequest httpServletRequest){
+    public ResponseBodyWrapperDto<List<LoanAssetDto>> cancelLoanAsset(UUID collateralId, RequestBodyWrapperDto request, HttpServletRequest httpServletRequest) {
         try {
-            LoanAssetModel loanAsset = loanAssetRepository.findById(assetId).orElseThrow(
-                    () -> new NotFoundException("Loan asset with asset id: " + assetId + " not found"));
+            List<LoanAssetModel> loanAssets = loanAssetRepository.findByCollateralId(collateralId);
 
-            loanAssetRepository.deleteById(loanAsset.getId());
+            if (!loanAssets.isEmpty()) {
+                loanAssetRepository.deleteAll(loanAssets);
+            }
 
             recordSystemsAuditEvent(request, "cancelLoanAsset", null, LoanActivityState.DELETED, httpServletRequest);
-        }catch (Exception e){
-            throw new InternalErrorException("Oops! Something went wrong. Contact system administrator: "+e.getMessage());
+        } catch (Exception e) {
+            throw new InternalErrorException("Oops! Something went wrong. Contact system administrator: " + e.getMessage());
         }
-        return new ResponseBodyWrapperDto<>(createResponseStatus(),null);
+        return new ResponseBodyWrapperDto<>(createResponseStatus(), null);
     }
 
 
