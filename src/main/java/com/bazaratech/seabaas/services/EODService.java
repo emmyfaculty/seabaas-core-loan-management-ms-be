@@ -13,6 +13,7 @@ import com.bazaratech.seabaas.dto.request.CustomerJournalDto;
 import com.bazaratech.seabaas.dto.request.RequestBodyWrapperDto;
 import com.bazaratech.seabaas.dto.request.CustomerJournalDto.CreditEntries;
 import com.bazaratech.seabaas.dto.request.CustomerJournalDto.DebitEntries;
+import com.bazaratech.seabaas.dto.response.JournalResponseStatus;
 import com.bazaratech.seabaas.enums.AccountEventEnum;
 import com.bazaratech.seabaas.enums.DisbursementMethodEnum;
 import com.bazaratech.seabaas.enums.InterestAccrualOptionEnum;
@@ -50,6 +51,7 @@ public class EODService {
     private String EodMessage = "";
     private String EodDumoData = "";
     private UUID CurrentLoanId = null;
+    private JournalResponseStatus journalResponseStatus;
 
     public EODService(LoanRepository loanRepository, LoanRepaymentScheduleRepository loanRepaymentScheduleRepository,
             EODRecordRepository eodRecordRepository, LoanDisbursementService loanDisbursementService,
@@ -338,8 +340,8 @@ public class EODService {
                     .debitEntries(List.of(debitEntries))
                     .build();
 
-            String response = loanDisbursementService.postJournalEntry(customerJournalDto);
-            log.info("EodActivitiesService | Interest payment journal posted | ", response);
+            journalResponseStatus = loanDisbursementService.postJournalEntry(customerJournalDto);
+            log.info("EodActivitiesService | Interest payment journal posted | ", journalResponseStatus.getJournal_response_body());
         } catch (Exception e) {
             log.error("EodActivitiesService | Error processing interest payment | " + amountPaid + " ", e);
             throw e;
@@ -386,8 +388,8 @@ public class EODService {
                     .debitEntries(List.of(debitEntries))
                     .build();
 
-            String response = loanDisbursementService.postJournalEntry(customerJournalDto);
-            log.info("EodActivitiesService | Interest principal payment journal posted | ", response);
+            journalResponseStatus = loanDisbursementService.postJournalEntry(customerJournalDto);
+            log.info("EodActivitiesService | Interest principal payment journal posted | ", journalResponseStatus.getJournal_response_body());
         } catch (Exception e) {
             log.error("EodActivitiesService | Error processing principal payment | " + amountPaid + " ", e);
             throw e;
@@ -443,8 +445,8 @@ public class EODService {
                         .build();
 
                 // Post Journal accrued to customer account
-                String response = loanDisbursementService.postJournalEntry(customerJournalDto);
-                log.info("EodActivitiesService | Interest accured on disbusment journal posted | ", response);
+                journalResponseStatus = loanDisbursementService.postJournalEntry(customerJournalDto);
+                log.info("EodActivitiesService | Interest accured on disbusment journal posted | ", journalResponseStatus.getJournal_response_body());
             } catch (Exception e) {
                 log.error("Error fetching product details", e);
                 return;
@@ -525,8 +527,8 @@ public class EODService {
                                 .build();
 
                         // Post Journal accrued to customer account
-                        String response = loanDisbursementService.postJournalEntry(customerJournalDto);
-                        log.info("EodActivitiesService | Interest accured journal posted | {}", response);
+                        journalResponseStatus = loanDisbursementService.postJournalEntry(customerJournalDto);
+                        log.info("EodActivitiesService | Interest accured journal posted | {}", journalResponseStatus.getJournal_response_body());
 
                     } catch (Exception e) {
                         log.error("Error fetching product details", e);
