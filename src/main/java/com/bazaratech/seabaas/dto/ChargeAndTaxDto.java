@@ -1,57 +1,39 @@
 package com.bazaratech.seabaas.dto;
 
-import com.fasterxml.jackson.annotation.JsonBackReference;
+import lombok.Builder;
 import lombok.Getter;
 import lombok.Setter;
-
 import java.io.Serializable;
 import java.time.LocalDateTime;
 import java.util.UUID;
 
 @Getter
 @Setter
+@Builder
 public class ChargeAndTaxDto implements Serializable {
     private static final long serialVersionUID = 1L;
 
     private UUID id;
+    private String loanId;
     private String chargeType;
-    private int charge;
+    private Double charge;
     private String unit;
-    private String apply;
-    private boolean initiateChargeDeduction;
     private String chargeAmountType;
-    private int initiateChargeAfter;
     private String percentCharge;
-    private String deductionPattern;
-    private String period;
-    private int periodNum;
-    private String postingFrequency;
     private String name;
     private String description;
-    private String code;
-    private String type;
     private String ledger;
-    private String chargeTaxJson;
-    private String createdById;
+    private UUID createdById;
     private String createdBy;
     private LocalDateTime dateCreated;
-    private String lastModifiedById;
+    private UUID lastModifiedById;
     private String lastModifiedBy;
     private LocalDateTime lastModifiedDate;
     private String approvedBy;
-    private String approvedById;
-    private LocalDateTime approvedDate;
-    private String tenantId;
-    private LocalDateTime deletedDate;
-    private String deletedById;
-    private String deleteBy;
-
-    // Reference to ChargesTaxesPenaltyModel
-    @JsonBackReference
-    private UUID chargeTaxPenaltyId;
-
-    // Other properties as needed...
-
-    // Constructors, getters, setters, and other methods can be added here
+    private boolean isJournalPosted;
+    private boolean transactionReversed;
+    private String transactionResponseBody;
+    private String chargeTaxRequestJson;
+    private String chargeTaxResponseJson;
 }
 

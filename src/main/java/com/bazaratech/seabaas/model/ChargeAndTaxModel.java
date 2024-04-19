@@ -2,12 +2,10 @@ package com.bazaratech.seabaas.model;
 
 
 import jakarta.persistence.*;
-
-import lombok.Data;
-import lombok.Getter;
-import lombok.Setter;
+import lombok.*;
 import org.hibernate.annotations.GenericGenerator;
-
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
 import java.io.Serializable;
 import java.time.LocalDateTime;
 import java.util.UUID;
@@ -16,11 +14,11 @@ import java.util.UUID;
  *
  * @author sakawabob
  */
-@Data
+@Setter
+@Getter
+@NoArgsConstructor
 @Entity
 @Table(name = "charge_and_tax")
-@Getter
-@Setter
 public class ChargeAndTaxModel implements Serializable {
     private static final long serialVersionUID = 1L;
     @Id
@@ -34,7 +32,7 @@ public class ChargeAndTaxModel implements Serializable {
     private String chargeType;
     @Basic(optional = false)
     @Column(name = "charge")
-    private int charge;
+    private Double charge;
     @Column(name = "unit")
     private String unit;
     @Column(name = "apply")
@@ -69,13 +67,10 @@ public class ChargeAndTaxModel implements Serializable {
     @Lob
     @Column(name = "ledger")
     private String ledger;
-    @Lob
-    @Column(name = "charge_tax_json")
-    private String chargeTaxJson;
     @Basic(optional = false)
     @Lob
     @Column(name = "created_by_id")
-    private String createdById;
+    private UUID createdById;
     @Basic(optional = false)
     @Column(name = "created_by")
     private String createdBy;
@@ -85,7 +80,7 @@ public class ChargeAndTaxModel implements Serializable {
     private LocalDateTime dateCreated;
     @Lob
     @Column(name = "last_modified_by_id")
-    private String lastModifiedById;
+    private UUID lastModifiedById;
     @Column(name = "last_modified_by")
     private String lastModifiedBy;
     @Column(name = "last_modified_date")
@@ -93,9 +88,25 @@ public class ChargeAndTaxModel implements Serializable {
     private LocalDateTime lastModifiedDate;
     @Column(name = "approved_by")
     private String approvedBy;
+    @Column(name = "is_journal_posted")
+    private boolean isJournalPosted;
+    @Column(name = "is_transaction_reversed")
+    private boolean transactionReversed;
+    @Lob
+    @JdbcTypeCode(SqlTypes.JSON)
+    @Column(name = "transaction_response_body")
+    private String transactionResponseBody;
+    @Lob
+    @Column(name = "charge_tax_request_json", columnDefinition = "jsonb")
+    @JdbcTypeCode(SqlTypes.JSON)
+    private String chargeTaxRequestJson;
+    @Lob
+    @Column(name = "charge_tax_response_json", columnDefinition = "jsonb")
+    @JdbcTypeCode(SqlTypes.JSON)
+    private String chargeTaxResponseJson;
     @Lob
     @Column(name = "approved_by_id")
-    private String approvedById;
+    private UUID approvedById;
     @Column(name = "approved_date")
     @Temporal(TemporalType.TIMESTAMP)
     private LocalDateTime approvedDate;
@@ -106,10 +117,10 @@ public class ChargeAndTaxModel implements Serializable {
     private LocalDateTime deletedDate;
     @Lob
     @Column(name = "deleted_by_id")
-    private String deletedById;
+    private UUID deletedById;
     @Column(name = "delete_by")
     private String deleteBy;
-    @JoinColumn(name = "charge_tax_penalty_id", referencedColumnName = "id")
+    @JoinColumn(name = "loan_id", referencedColumnName = "id")
     @ManyToOne(optional = false)
-    private ChargesTaxesPenaltyModel chargeTaxPenaltyId;
+    private LoanModel loanId;
 }

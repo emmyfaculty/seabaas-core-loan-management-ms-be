@@ -1,5 +1,6 @@
 package com.bazaratech.seabaas.dto;
 
+import com.bazaratech.seabaas.dto.response.ProductChargeAndTaxResponseBodyDto;
 import com.bazaratech.seabaas.enums.LoanTenorPeriod;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.annotation.JsonProperty;
@@ -54,5 +55,7 @@ public class ProductResponseDto {
         private UUID productCategoryId;
         @JsonProperty("accountingEntry")
         private List<AccountingEntryDto> accountingEntry;
+        @JsonProperty("chargeAndTaxResponse")
+        private ProductChargeAndTaxResponseBodyDto chargeAndTaxResponse;
     }
 }

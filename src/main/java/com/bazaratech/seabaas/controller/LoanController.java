@@ -16,6 +16,7 @@ import com.bazaratech.seabaas.exceptions.InternalErrorException;
 import com.bazaratech.seabaas.exceptions.NotFoundException;
 import com.bazaratech.seabaas.services.LoanRepaymentScheduleService;
 import com.bazaratech.seabaas.services.LoanService;
+import com.bazaratech.seabaas.services.TaxesAndChargesService;
 import com.bazaratech.seabaas.util.CommonUtil;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import io.swagger.v3.oas.annotations.Operation;
@@ -46,7 +47,6 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseBody;
 import org.springframework.web.bind.annotation.RestController;
-
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -59,6 +59,7 @@ import java.util.UUID;
 public class LoanController {
 
     private final LoanService loanService;
+    private final TaxesAndChargesService taxesAndChargesService;
     private final LoanRepaymentScheduleService loanRepaymentScheduleService;
     private final AuthTokenValidatorService authTokenValidatorService;
     private final HttpServletRequest httpServletRequest;
@@ -68,11 +69,14 @@ public class LoanController {
         binder.registerCustomEditor(UUID.class, new UUIDEditor());
     }
     @Autowired
-    public LoanController(LoanService loanService, LoanRepaymentScheduleService loanRepaymentScheduleService, AuthTokenValidatorService authTokenValidatorService, HttpServletRequest httpServletRequest) {
+    public LoanController(LoanService loanService, LoanRepaymentScheduleService loanRepaymentScheduleService,
+                          final TaxesAndChargesService taxesAndChargesService,
+                          AuthTokenValidatorService authTokenValidatorService, HttpServletRequest httpServletRequest) {
         this.loanService = loanService;
         this.loanRepaymentScheduleService = loanRepaymentScheduleService;
         this.authTokenValidatorService = authTokenValidatorService;
         this.httpServletRequest = httpServletRequest;
+        this.taxesAndChargesService = taxesAndChargesService;
     }
 
     @Operation(summary = "Create a new Loan")
@@ -393,6 +397,28 @@ public class LoanController {
         response.put("statusCode", "0");
         response.put("statusDesc", "Success");
         response.put("data", loanService.retrieveLoanByProductId(productId, populateUserDetails(userId,username, null), httpServletRequest));
+
+        return ResponseEntity.ok(response);
+    }
+
+    @Operation(summary = "Fetch taxes and charge", description = "Fetch taxes and charges for a specific disbursement by loan ID")
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "Successful operation", content = {
+                    @Content(mediaType = "application/json", schema = @Schema(implementation = Map.class)) }),
+            @ApiResponse(responseCode = "401", description = "Unauthorized", content = { @Content(schema = @Schema()) })
+    })
+    @GetMapping(value = "/charges-taxes/{loanId}", produces = MediaType.APPLICATION_JSON_VALUE)
+    public ResponseEntity<Map<String, Object>> fetchTaxesAndChargesByLoanId(@PathVariable("loanId") UUID loanId,
+                                                                  @RequestHeader(value = "accessToken") String token,
+                                                                  @RequestParam("userId") UUID userId,
+                                                                  @RequestParam("username") String username){
+
+        CommonUtil.validateToken(authTokenValidatorService,token);
+
+        Map<String, Object> response = new HashMap<>();
+        response.put("statusCode", "0");
+        response.put("statusDesc", "Success");
+        response.put("data", taxesAndChargesService.retrieveChargesAndTaxesByLoanId(loanId, populateUserDetails(userId,username, loanId), httpServletRequest));
 
         return ResponseEntity.ok(response);
     }
