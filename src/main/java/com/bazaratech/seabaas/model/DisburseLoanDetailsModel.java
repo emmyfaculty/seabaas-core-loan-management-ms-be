@@ -5,6 +5,7 @@ import java.time.LocalDateTime;
 import java.util.UUID;
 import com.fasterxml.jackson.annotation.JsonBackReference;
 import jakarta.persistence.*;
+import lombok.Builder;
 import lombok.Getter;
 import lombok.Setter;
 import org.hibernate.annotations.GenericGenerator;
@@ -85,9 +86,11 @@ public class DisburseLoanDetailsModel implements Serializable {
     @Column(name = "transaction_reversal_body", columnDefinition = "jsonb")
     private String transactionReversalBody;
     @Column(name = "is_transaction_reversed")
-    private boolean isTransactionReversed;
+    @Builder.Default
+    private boolean isTransactionReversed = false;
     @Column(name = "is_disbursement_success")
-    private boolean isDisbursementSuccess;
+    @Builder.Default
+    private boolean isDisbursementSuccess = false;
     //@Lob
     //@Column(name = "disbursement_error")
    //private String disbursement_error;
