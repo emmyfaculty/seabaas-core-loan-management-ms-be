@@ -151,7 +151,9 @@ public class LoanService {
 
                         //persist loan actors
                         loanActorsRepository.save(populateLoanActorObject(user, LoanActorTypeEnum.INITIATOR,res.getLoanId()));
-                        associateCollateralsWithLoan(request, res);
+                        if (!request.getCollateral().isEmpty()) {
+                            associateCollateralsWithLoan(request, res);
+                        }
                         //log loan activities
                         recordSystemsAuditEvent(request, "createLoan", res.getLoanId(), LoanActivityState.INITIATED, httpServletRequest);
                     } catch (Exception e) {
