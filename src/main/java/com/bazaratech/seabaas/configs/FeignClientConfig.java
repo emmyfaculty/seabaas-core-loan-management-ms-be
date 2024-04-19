@@ -8,10 +8,10 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
+import static com.bazaratech.seabaas.services.LoanService.tokenMap;
+
 @Configuration
 public class FeignClientConfig {
-
-    //private static final String BEARER_TOKEN = "YourBearerTokenHere";
 
     @Bean
     public ErrorDecoder errorDecoder() {
@@ -21,7 +21,7 @@ public class FeignClientConfig {
     @Bean
     public RequestInterceptor bearerTokenInterceptor() {
         return requestTemplate -> {
-            requestTemplate.header("Authorization", "Bearer " + LoanService.tokenMap.get("ACCESS_TOKEN") );
+            requestTemplate.header("Authorization", "Bearer " + tokenMap.getOrDefault("ACCESS_TOKEN","token") );
         };
     }
 

@@ -7,6 +7,7 @@ import com.bazaratech.seabaas.exceptions.UnProcessableEntityException;
 import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Service;
 
+import java.util.Objects;
 import java.util.UUID;
 
 @Service
@@ -22,7 +23,7 @@ public class RetrieveProductDetails {
         ResponseEntity<ProductResponseDto> response = productRetrieverClient.fetchProductDetails(productId);
 
         if (response.getStatusCode().is2xxSuccessful())
-            if (!response.getBody().getResponseData().getAccountingEntry().isEmpty()) {
+            if (!Objects.requireNonNull(response.getBody()).getResponseData().getAccountingEntry().isEmpty()) {
                 return response.getBody();
             } else {
                 throw new UnProcessableEntityException("Accounting Entries are not configured on the Product [id=" + productId + "]." +
