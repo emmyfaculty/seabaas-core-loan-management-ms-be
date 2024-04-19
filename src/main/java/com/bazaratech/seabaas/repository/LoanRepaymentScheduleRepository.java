@@ -17,5 +17,7 @@ public interface LoanRepaymentScheduleRepository extends JpaRepository<LoanRepay
 
     Iterable<LoanRepaymentScheduleModel> findAllByPaymentStatusAndDueDateBefore(LoanRepaymentStatus notDue, LocalDateTime now);
 
+    List<LoanRepaymentScheduleModel> findByLoanIdAndDueDateBefore(UUID loanId, LocalDateTime now);
+
 
 }

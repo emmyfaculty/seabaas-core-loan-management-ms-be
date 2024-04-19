@@ -20,5 +20,6 @@ public class LoanAssetDto {
     private String fileName;
     private String fileUrl;
     private UUID loanId;
+    private UUID collateralId;
     private String documentContent;
 }

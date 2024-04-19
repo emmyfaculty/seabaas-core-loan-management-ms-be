@@ -21,10 +21,12 @@ import com.bazaratech.seabaas.exceptions.BadRequestException;
 import com.bazaratech.seabaas.exceptions.InternalErrorException;
 import com.bazaratech.seabaas.exceptions.NotFoundException;
 import com.bazaratech.seabaas.model.LoanActivityModel;
+import com.bazaratech.seabaas.model.LoanAssetModel;
 import com.bazaratech.seabaas.model.LoanModel;
 import com.bazaratech.seabaas.model.SystemEventsAuditModel;
 import com.bazaratech.seabaas.repository.LoanActivityRepository;
 import com.bazaratech.seabaas.repository.LoanActorsRepository;
+import com.bazaratech.seabaas.repository.LoanAssetRepository;
 import com.bazaratech.seabaas.repository.LoanRepaymentScheduleRepository;
 import com.bazaratech.seabaas.repository.LoanRepository;
 import com.bazaratech.seabaas.repository.SystemEventsAuditRepository;
@@ -70,13 +72,14 @@ public class LoanService {
     private final LoanDisbursementService loanDisbursementService;
     private final EODService eodService;
     private final LoanActorsRepository loanActorsRepository;
+    private final LoanAssetRepository loanAssetRepository;
 
     @Autowired
     public LoanService(LoanRepository loanRepository,
                        LoanActivityRepository loanActivityRepository,
                        ModelMapper modelMapper, DisbursementMethodService disbursementMethodService, SystemEventsAuditService systemEventsAuditService, SystemEventsAuditRepository systemEventsAuditRepository,
                        RetrieveProductDetails retrieveProductDetails, LoanDisbursementService loanDisbursementProcessor,
-                       LoanRepaymentScheduleRepository loanRepaymentScheduleRepository, EODService eodService, LoanActorsRepository loanActorsRepository) {
+                       LoanRepaymentScheduleRepository loanRepaymentScheduleRepository, EODService eodService, LoanActorsRepository loanActorsRepository, LoanAssetRepository loanAssetRepository) {
         this.loanRepository = loanRepository;
         this.loanActivityRepository = loanActivityRepository;
         this.modelMapper = modelMapper;
@@ -87,6 +90,7 @@ public class LoanService {
         this.loanRepaymentScheduleRepository = loanRepaymentScheduleRepository;
         this.eodService = eodService;
         this.loanActorsRepository = loanActorsRepository;
+        this.loanAssetRepository = loanAssetRepository;
     }
 
     public ResponseBodyWrapperDto<LoanResponseBodyDto> createLoan(RequestBodyWrapperDto request, String token, HttpServletRequest httpServletRequest) {
@@ -148,7 +152,7 @@ public class LoanService {
 
                         //persist loan actors
                         loanActorsRepository.save(populateLoanActorObject(user, LoanActorTypeEnum.INITIATOR,res.getLoanId()));
-
+                        associateCollateralsWithLoan(request, res);
                         //log loan activities
                         recordSystemsAuditEvent(request, "createLoan", res.getLoanId(), LoanActivityState.INITIATED, httpServletRequest);
                     } catch (Exception e) {
@@ -157,17 +161,27 @@ public class LoanService {
                     LoanResponseBodyDto loanResponse = getLoanResponseBodyDto(res);
 
                     return new ResponseBodyWrapperDto<>(createResponseStatusDto(), loanResponse);
-                } else {
+                /*} else {
                     throw new BadRequestException("Loan interest rate is outside the range of the product minimum and the product maximum");
                 }
+
+                 */
             } else {
                 throw new BadRequestException("Loan tenor is outside the range of the product minimum and the product maximum");
             }
-        /*} else {
+        } else {
             throw new BadRequestException("Loan amount is outside the range of the product minimum and the product maximum");
         }
+    }
 
-         */
+    private void associateCollateralsWithLoan(RequestBodyWrapperDto request, LoanModel res) {
+        request.getCollateral().forEach(collateralId -> {
+            loanAssetRepository.findByCollateralId(collateralId)
+                    .forEach(singleAsset -> {
+                        singleAsset.setLoanId(res.getLoanId());
+                        loanAssetRepository.save(singleAsset);
+                    });
+        });
     }
 
     public ResponseBodyWrapperDto<LoanResponseBodyDto> requestLoanApproval(UUID loanId, RequestBodyWrapperDto request, HttpServletRequest httpServletRequest) {
@@ -227,7 +241,7 @@ public class LoanService {
             //check if the loan tenor is within the product minimum and maximum loan tenor
             if (isLoanTenorWithinProductMinAndMax(updatedLoan, product.getResponseData())) {
                 //check if the loan interest rate is within the product minimum and maximum loan interest rate
-                if (isInterestRateWithinProductMinAndMax(updatedLoan, product.getResponseData())) {
+                //if (isInterestRateWithinProductMinAndMax(updatedLoan, product.getResponseData())) {
 
                     //validate disbursement details
                     boolean disbursementStatus = disbursementMethodService.isDisbursementDateRequired(updatedLoan.getDisburseMethod());
@@ -258,9 +272,11 @@ public class LoanService {
                     recordSystemsAuditEvent(request, "updateLoan", loanId, LoanActivityState.UPDATED, httpServletRequest);
 
                     return new ResponseBodyWrapperDto<>(createResponseStatusDto(), loanResponse);
-                } else {
+                /*} else {
                     throw new BadRequestException("Loan interest rate is outside the range of the product minimum and the product maximum");
                 }
+
+                 */
             } else {
                 throw new BadRequestException("Loan tenor is outside the range of the product minimum and the product maximum");
             }
@@ -279,7 +295,6 @@ public class LoanService {
                 .orElseThrow(() -> new NotFoundException("Loan request with Application State[IN_REVIEW] and Loan Id:" + loanId + " not found"));
 
         LoanModel updatedLoan = null;
-        LoanActivityState newLoanState = LoanActivityState.APPROVED;
         existingLoan.setApprovedBy(user.getUsername());
         existingLoan.setApprovedById(user.getId());
         existingLoan.setApprovedDate(getCurrentTimestamp());
@@ -299,8 +314,8 @@ public class LoanService {
             RequestBodyWrapperDto requestBodyWrapperDto = new RequestBodyWrapperDto();
             requestBodyWrapperDto.setPermission(request.getPermission());
 
-            logLoanActivities(requestBodyWrapperDto, loanId, LoanActivityState.APPROVED, "Individual loan booking approved by "+request.getPermission().getUser().getUsername());
-            recordSystemsAuditEvent(requestBodyWrapperDto, "approveLoan", loanId, LoanActivityState.APPROVED, httpServletRequest);
+            logLoanActivities(requestBodyWrapperDto, loanId, request.getApprovalStatus(), "Individual loan booking reviewed by "+request.getPermission().getUser().getUsername());
+            recordSystemsAuditEvent(requestBodyWrapperDto, "confirmAction", loanId, request.getApprovalStatus(), httpServletRequest);
 
         } else {
             updatedLoan = changeLoanObjectStatusToApproved(request, user, existingLoan);
@@ -431,7 +446,7 @@ public class LoanService {
         if (user.getUsername() == null && user.getEmail() != null)
             user.setUsername(user.getEmail());
 
-        ProductResponseDto product = retrieveProductDetails.retrieveProductDetails(request.getLoan().getProductId(), token);
+        //ProductResponseDto product = retrieveProductDetails.retrieveProductDetails(request.getLoan().getProductId(), token);
 
         LoanModel draftLoan = toDraftEntity(request.getLoan());
         draftLoan.setApplicationStage(LoanActivityState.DRAFT);
@@ -448,7 +463,7 @@ public class LoanService {
         LoanResponseBodyDto loanResponse;
         try {
             draftLoan.setLoanAccount(null);
-            draftLoan.setProductName(product.getResponseData().getName());
+            draftLoan.setProductName("");
 
             LoanModel draft = loanRepository.save(draftLoan);
             loanResponse = getLoanResponseBodyDto(draft);
