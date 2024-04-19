@@ -86,10 +86,8 @@ public class DisburseLoanDetailsModel implements Serializable {
     @Column(name = "transaction_reversal_body", columnDefinition = "jsonb")
     private String transactionReversalBody;
     @Column(name = "is_transaction_reversed")
-    @Builder.Default
     private boolean isTransactionReversed = false;
     @Column(name = "is_disbursement_success")
-    @Builder.Default
     private boolean isDisbursementSuccess = false;
     //@Lob
     //@Column(name = "disbursement_error")

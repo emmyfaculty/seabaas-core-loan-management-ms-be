@@ -89,10 +89,8 @@ public class ChargeAndTaxModel implements Serializable {
     @Column(name = "approved_by")
     private String approvedBy;
     @Column(name = "is_journal_posted")
-    @Builder.Default
     private boolean isJournalPosted = false;
     @Column(name = "is_transaction_reversed")
-    @Builder.Default
     private boolean transactionReversed = false;
     @Lob
     @JdbcTypeCode(SqlTypes.JSON)
