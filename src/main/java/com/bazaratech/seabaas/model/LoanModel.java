@@ -196,8 +196,14 @@ public class LoanModel implements Serializable {
     @Column(name = "request_status")
     private RequestStatusEnum requestStatus;
 
-    @Column(name = "equity_contribution")
-    private BigInteger equityContribution;
+    @Column(name = "equity_contribution_percent")
+    private BigDecimal equityContributionPercent;
+
+    @Column(name = "equity_contribution_amount")
+    private BigDecimal equityContributionAmount;
+
+    @Column(name = "is_equity_req")
+    private boolean isEquityContributionRequired = false;
 
     @Enumerated(EnumType.STRING)
     @Column(name = "repayment_frequency")

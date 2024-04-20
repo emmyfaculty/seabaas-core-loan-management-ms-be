@@ -55,6 +55,8 @@ public class ProductResponseDto {
         private UUID productCategoryId;
         @JsonProperty("accountingEntry")
         private List<AccountingEntryDto> accountingEntry;
+        @JsonProperty("productEligibilityCriteria")
+        private ProductEligibilityCriteriaDto productEligibilityCriteria;
         @JsonProperty("chargeAndTaxResponse")
         private ProductChargeAndTaxResponseBodyDto chargeAndTaxResponse;
     }
