@@ -45,6 +45,7 @@ import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Service;
 
 import java.math.BigDecimal;
+import java.math.BigInteger;
 import java.math.RoundingMode;
 import java.sql.Timestamp;
 import java.time.Duration;
@@ -140,27 +141,30 @@ public class LoanService {
                 loanModel.setDisbursementAccountSource(request.getLoan().getDisbursementAccountSource());
 
                 // validate the equity requirements on loan product
-                if (product.getResponseData().getProductEligibilityCriteria() != null && product.getResponseData().getProductEligibilityCriteria().isHasEligibility()) {
-                    ProductEligibilityCriteriaDto eligibilityCriteriaDto = product.getResponseData().getProductEligibilityCriteria();
-                    double equityAmount = 0.00;
-                    String equityType = eligibilityCriteriaDto.getEquityContribType();
-                    BigDecimal equityContributionPercent = request.getLoan().getEquityContribution();
-                    if ((equityType.equalsIgnoreCase(FIXED_EQUITY_CONTRIBUTION)) && (equityType.equalsIgnoreCase(RANGE_EQUITY_CONTRIBUTION))) {
+                // if (product.getResponseData().getProductEligibilityCriteria() != null && product.getResponseData().getProductEligibilityCriteria().isHasEligibility()) {
+                //     ProductEligibilityCriteriaDto eligibilityCriteriaDto = product.getResponseData().getProductEligibilityCriteria();
+                //     double equityAmount = 0.00;
+                //     String equityType = eligibilityCriteriaDto.getEquityContribType();
+                //     BigInteger equityContributionPercent = request.getLoan().getEquityContribution();
+                //     if ((equityType.equalsIgnoreCase(FIXED_EQUITY_CONTRIBUTION)) && (equityType.equalsIgnoreCase(RANGE_EQUITY_CONTRIBUTION))) {
 
-                        if ((equityType.equalsIgnoreCase(FIXED_EQUITY_CONTRIBUTION)) &&
-                                (equityContributionPercent != eligibilityCriteriaDto.getContributionValueFrom())) {
-                                throw new BadRequestException("Equity contribution percentage specified must meet the Loan product equity contribution requirements.");
-                        } else if ((equityType.equalsIgnoreCase(RANGE_EQUITY_CONTRIBUTION)) &&
-                                !isBetween(equityContributionPercent, eligibilityCriteriaDto.getContributionValueFrom(), eligibilityCriteriaDto.getContributionValueTo())) {
-                                throw new BadRequestException("Equity contribution percentage specified is outside the loan product's equity contribution range");
-                        }
+                //         if ((equityType.equalsIgnoreCase(FIXED_EQUITY_CONTRIBUTION)) &&
+                //                 (equityContributionPercent != eligibilityCriteriaDto.getContributionValueFrom())) {
+                //                 throw new BadRequestException("Equity contribution percentage specified must meet the Loan product equity contribution requirements.");
+                //         } else if ((equityType.equalsIgnoreCase(RANGE_EQUITY_CONTRIBUTION)) &&
+                //                 !isBetween(equityContributionPercent, eligibilityCriteriaDto.getContributionValueFrom(), eligibilityCriteriaDto.getContributionValueTo())) {
+                //                 throw new BadRequestException("Equity contribution percentage specified is outside the loan product's equity contribution range");
+                //         }
 
-                        loanModel.setEquityContributionPercent(equityContributionPercent);
-                        equityAmount = ((equityContributionPercent.intValue()) / 100) * request.getLoan().getPrincipal().doubleValue();
-                        loanModel.setEquityContributionAmount(BigDecimal.valueOf(equityAmount));
-                        loanModel.setEquityContributionRequired(true);
-                    }
-                }
+                //         loanModel.setEquityContribution(equityContributionPercent);
+                //         equityAmount = ((equityContributionPercent.intValue()) / 100) * request.getLoan().getPrincipal().doubleValue();
+                //         loanModel.setEquityContributionAmount(BigDecimal.valueOf(equityAmount));
+                //         loanModel.setEquityContributionRequired(true);
+                //     }
+
+                // }
+
+                 /********** Harrison:  Equity contribution will always be a percentage, the range is a validation on the percentage that will happen on the front end and on loan creation just the same way intrest range is validated and only the interest rate is saved in the db *******/
 
                 //validate disbursement details
 
