@@ -48,7 +48,7 @@ public class LoanDto {
     private String repaymentAcct;
     private LoanStatus status;
     private String tenantId;
-    private BigInteger equityContribution;
+    private BigDecimal equityContribution;
     private LoanRepaymentFrequency repaymentFrequency;
     private LoanRepaymentPattern repaymentPattern;
     private String disbursementAccountLedgerId;
