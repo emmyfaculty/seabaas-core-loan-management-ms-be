@@ -105,6 +105,7 @@ public class LoanService {
         try {
             product = retrieveProductDetails.retrieveProductDetails(request.getLoan().getProductId(), token);
         } catch (Exception e) {
+            log.info("LoanService | createLoan | Exception: ", e);
             throw new InternalErrorException("Oops! Something went wrong. Contact system administrator: " + e.getLocalizedMessage());
         }
         //check if the loan amount is within the product minimum and maximum loan principal
@@ -154,9 +155,11 @@ public class LoanService {
 
                         //persist loan actors
                         loanActorsRepository.save(populateLoanActorObject(user, LoanActorTypeEnum.INITIATOR,res.getLoanId()));
-                        if (!request.getCollateral().isEmpty()) {
+
+                        if (request.getCollateral() != null && !request.getCollateral().isEmpty()) {
                             associateCollateralsWithLoan(request, res);
                         }
+
                         //log loan activities
                         recordSystemsAuditEvent(request, "createLoan", res.getLoanId(), LoanActivityState.INITIATED, httpServletRequest);
                     } catch (Exception e) {
