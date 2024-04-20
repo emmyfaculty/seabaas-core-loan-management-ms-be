@@ -65,7 +65,7 @@ public class EODController {
 
         CommonUtil.validateToken(authTokenValidatorService,token);
 
-        eodService.runEODService(populateUserDetails(userId,username, null), httpServletRequest);
+        eodService.runEODService(populateUserDetails(userId,username, null), httpServletRequest, token);
         
         return ResponseEntity.ok().build();
     }

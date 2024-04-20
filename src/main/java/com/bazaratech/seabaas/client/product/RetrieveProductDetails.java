@@ -7,6 +7,9 @@ import com.bazaratech.seabaas.exceptions.UnProcessableEntityException;
 import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Service;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
 import java.util.Objects;
 import java.util.UUID;
 
@@ -14,13 +17,16 @@ import java.util.UUID;
 public class RetrieveProductDetails {
 
     private final ProductRetrieverClient productRetrieverClient;
+    private final Logger log = LoggerFactory.getLogger(this.getClass());
 
     public RetrieveProductDetails(ProductRetrieverClient productRetrieverClient) {
         this.productRetrieverClient = productRetrieverClient;
     }
 
     public ProductResponseDto retrieveProductDetails(UUID productId, String token) {
-        ResponseEntity<ProductResponseDto> response = productRetrieverClient.fetchProductDetails(productId);
+        token = "Bearer " + token;
+        log.info("access token: {}", token);
+        ResponseEntity<ProductResponseDto> response = productRetrieverClient.fetchProductDetails(productId, token);
 
         if (response.getStatusCode().is2xxSuccessful())
             if (!Objects.requireNonNull(response.getBody()).getResponseData().getAccountingEntry().isEmpty()) {
