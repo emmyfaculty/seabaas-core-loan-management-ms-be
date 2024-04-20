@@ -1,9 +1,8 @@
 package com.bazaratech.seabaas.services;
 
 import com.bazaratech.seabaas.client.product.RetrieveProductDetails;
-import com.bazaratech.seabaas.dto.LoanDraftDto;
-import com.bazaratech.seabaas.dto.LoanDto;
-import com.bazaratech.seabaas.dto.ProductResponseDto;
+import com.bazaratech.seabaas.constants.Constants;
+import com.bazaratech.seabaas.dto.*;
 import com.bazaratech.seabaas.dto.request.LoanCheckerRequestDto;
 import com.bazaratech.seabaas.dto.request.RequestBodyWrapperDraftDto;
 import com.bazaratech.seabaas.dto.request.RequestBodyWrapperDto;
@@ -44,6 +43,7 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Service;
+
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.sql.Timestamp;
@@ -57,11 +57,15 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
+
+import static com.bazaratech.seabaas.constants.Constants.FIXED_EQUITY_CONTRIBUTION;
+import static com.bazaratech.seabaas.constants.Constants.RANGE_EQUITY_CONTRIBUTION;
 import static com.bazaratech.seabaas.util.CommonLoanActorsRecorder.populateLoanActorObject;
 
 @Service
 @Slf4j
 public class LoanService {
+    public static HashMap<String, String> tokenMap = new HashMap<>();
     private final LoanRepository loanRepository;
     private final LoanActivityRepository loanActivityRepository;
     private final ModelMapper modelMapper;
@@ -73,7 +77,6 @@ public class LoanService {
     private final EODService eodService;
     private final LoanActorsRepository loanActorsRepository;
     private final LoanAssetRepository loanAssetRepository;
-    public static HashMap<String, String> tokenMap = new HashMap<>();
 
     @Autowired
     public LoanService(LoanRepository loanRepository,
@@ -92,6 +95,11 @@ public class LoanService {
         this.eodService = eodService;
         this.loanActorsRepository = loanActorsRepository;
         this.loanAssetRepository = loanAssetRepository;
+    }
+
+    public static LoanDto fromEntity(LoanModel loanModel) {
+        ModelMapper modelMapper = ModelMapperUtil.getModelMapper();
+        return modelMapper.map(loanModel, LoanDto.class);
     }
 
     public ResponseBodyWrapperDto<LoanResponseBodyDto> createLoan(RequestBodyWrapperDto request, String token, HttpServletRequest httpServletRequest) {
@@ -114,60 +122,85 @@ public class LoanService {
             if (isLoanTenorWithinProductMinAndMax(request.getLoan(), product.getResponseData())) {
                 //check if the loan interest rate is within the product minimum and maximum loan interest rate
                 //if (isInterestRateWithinProductMinAndMax(request.getLoan(), product.getResponseData())) {
-                    LoanModel loanModel = modelMapper.map(request.getLoan(), LoanModel.class);
-                    loanModel.setTenorPeriod(LoanTenorPeriod.valueOf(String.valueOf(request.getLoan().getTenorPeriod())));
-                    loanModel.setCreatedById(request.getPermission().getUser().getId());
-                    loanModel.setCreatedBy(request.getPermission().getUser().getUsername());
-                    loanModel.setLastModifiedBy(request.getPermission().getUser().getUsername());
-                    loanModel.setLastModifiedById(request.getPermission().getUser().getId());
-                    loanModel.setLastModifiedDate(getCurrentTimestamp());
-                    loanModel.setDateCreated(getCurrentTimestamp());
-                    loanModel.setLoanAccount(null);
-                    loanModel.setLoanDraft(false);
-                    loanModel.setStatus(LoanStatus.PENDING_APPROVAL);
-                    loanModel.setLoanRequest(false);
-                    loanModel.setLoanRecord(false);
-                    loanModel.setProductName(product.getResponseData().getName());
-                    loanModel.setApplicationStage(LoanActivityState.INITIATED);
-                    loanModel.setDisbursementAccountSource(request.getLoan().getDisbursementAccountSource());
-                    //validate disbursement details
-                    boolean disbursementStatus = disbursementMethodService.isDisbursementDateRequired(request.getLoan().getDisburseMethod());
+                LoanModel loanModel = modelMapper.map(request.getLoan(), LoanModel.class);
+                loanModel.setTenorPeriod(LoanTenorPeriod.valueOf(String.valueOf(request.getLoan().getTenorPeriod())));
+                loanModel.setCreatedById(request.getPermission().getUser().getId());
+                loanModel.setCreatedBy(request.getPermission().getUser().getUsername());
+                loanModel.setLastModifiedBy(request.getPermission().getUser().getUsername());
+                loanModel.setLastModifiedById(request.getPermission().getUser().getId());
+                loanModel.setLastModifiedDate(getCurrentTimestamp());
+                loanModel.setDateCreated(getCurrentTimestamp());
+                loanModel.setLoanAccount(null);
+                loanModel.setLoanDraft(false);
+                loanModel.setStatus(LoanStatus.PENDING_APPROVAL);
+                loanModel.setLoanRequest(false);
+                loanModel.setLoanRecord(false);
+                loanModel.setProductName(product.getResponseData().getName());
+                loanModel.setApplicationStage(LoanActivityState.INITIATED);
+                loanModel.setDisbursementAccountSource(request.getLoan().getDisbursementAccountSource());
 
-                    if ((request.getLoan().getDisburseDate() == null || request.getLoan().getDisburseDate().toString().isEmpty()) && disbursementStatus) {
-                        throw new BadRequestException("Disbursement option selected requires disbursement date which is not provided!");
+                // validate the equity requirements on loan product
+                if (product.getResponseData().getProductEligibilityCriteria() != null && product.getResponseData().getProductEligibilityCriteria().isHasEligibility()) {
+                    ProductEligibilityCriteriaDto eligibilityCriteriaDto = product.getResponseData().getProductEligibilityCriteria();
+                    double equityAmount = 0.00;
+                    String equityType = eligibilityCriteriaDto.getEquityContribType();
+                    BigDecimal equityContributionPercent = request.getLoan().getEquityContribution();
+                    if ((equityType.equalsIgnoreCase(FIXED_EQUITY_CONTRIBUTION)) && (equityType.equalsIgnoreCase(RANGE_EQUITY_CONTRIBUTION))) {
+
+                        if ((equityType.equalsIgnoreCase(FIXED_EQUITY_CONTRIBUTION)) &&
+                                (equityContributionPercent != eligibilityCriteriaDto.getContributionValueFrom())) {
+                                throw new BadRequestException("Equity contribution percentage specified must meet the Loan product equity contribution requirements.");
+                        } else if ((equityType.equalsIgnoreCase(RANGE_EQUITY_CONTRIBUTION)) &&
+                                !isBetween(equityContributionPercent, eligibilityCriteriaDto.getContributionValueFrom(), eligibilityCriteriaDto.getContributionValueTo())) {
+                                throw new BadRequestException("Equity contribution percentage specified is outside the loan product's equity contribution range");
+                        }
+
+                        loanModel.setEquityContributionPercent(equityContributionPercent);
+                        equityAmount = ((equityContributionPercent.intValue()) / 100) * request.getLoan().getPrincipal().doubleValue();
+                        loanModel.setEquityContributionAmount(BigDecimal.valueOf(equityAmount));
+                        loanModel.setEquityContributionRequired(true);
                     }
+                }
 
-                    if (!product.getResponseData().getCurrency().equalsIgnoreCase(request.getLoan().getCurrency()))
-                        throw new BadRequestException("The currency of the selected product does not match the provided currency.");
+                //validate disbursement details
 
-                    if (request.getLoan().getIsMoratoriumReq() && request.getLoan().getMoratoriumValue() <= 0)
-                        loanModel.setMoratoriumValue(1);
+                boolean disbursementStatus = disbursementMethodService.isDisbursementDateRequired(request.getLoan().getDisburseMethod());
+
+                if ((request.getLoan().getDisburseDate() == null || request.getLoan().getDisburseDate().toString().isEmpty()) && disbursementStatus) {
+                    throw new BadRequestException("Disbursement option selected requires disbursement date which is not provided!");
+                }
+
+                if (!product.getResponseData().getCurrency().equalsIgnoreCase(request.getLoan().getCurrency()))
+                    throw new BadRequestException("The currency of the selected product does not match the provided currency.");
+
+                if (request.getLoan().getIsMoratoriumReq() && request.getLoan().getMoratoriumValue() <= 0)
+                    loanModel.setMoratoriumValue(1);
                     /*
                     if (!request.getLoan().getAcctNo().equalsIgnoreCase(request.getLoan().getRepaymentAcct()))
                         throw new BadRequestException("Customer account is different from the repayment account");
 
                      */
 
-                    loanModel.setRequestStatus(RequestStatusEnum.ACTIVE);
-                    LoanModel res = null;
-                    try {
-                        res = loanRepository.save(loanModel);
+                loanModel.setRequestStatus(RequestStatusEnum.ACTIVE);
+                LoanModel res = null;
+                try {
+                    res = loanRepository.save(loanModel);
 
-                        //persist loan actors
-                        loanActorsRepository.save(populateLoanActorObject(user, LoanActorTypeEnum.INITIATOR,res.getLoanId()));
+                    //persist loan actors
+                    loanActorsRepository.save(populateLoanActorObject(user, LoanActorTypeEnum.INITIATOR, res.getLoanId()));
 
-                        if (request.getCollateral() != null && !request.getCollateral().isEmpty()) {
-                            associateCollateralsWithLoan(request, res);
-                        }
-
-                        //log loan activities
-                        recordSystemsAuditEvent(request, "createLoan", res.getLoanId(), LoanActivityState.INITIATED, httpServletRequest);
-                    } catch (Exception e) {
-                        throw new InternalErrorException("Oops! Something went wrong. Contact system administrator: " + e.getLocalizedMessage());
+                    if (request.getCollateral() != null && !request.getCollateral().isEmpty()) {
+                        associateCollateralsWithLoan(request, res);
                     }
-                    LoanResponseBodyDto loanResponse = getLoanResponseBodyDto(res);
 
-                    return new ResponseBodyWrapperDto<>(createResponseStatusDto(), loanResponse);
+                    //log loan activities
+                    recordSystemsAuditEvent(request, "createLoan", res.getLoanId(), LoanActivityState.INITIATED, httpServletRequest);
+                } catch (Exception e) {
+                    throw new InternalErrorException("Oops! Something went wrong. Contact system administrator: " + e.getLocalizedMessage());
+                }
+                LoanResponseBodyDto loanResponse = getLoanResponseBodyDto(res);
+
+                return new ResponseBodyWrapperDto<>(createResponseStatusDto(), loanResponse);
                 /*} else {
                     throw new BadRequestException("Loan interest rate is outside the range of the product minimum and the product maximum");
                 }
@@ -207,7 +240,7 @@ public class LoanService {
             loanModel.setLastModifiedDate(getCurrentTimestamp());
             loanModel.setInitiatorBranch(request.getLoan().getInitiatorBranch());
             loanModel.setLoanRequest(true);
-            if (loanModel.isSuperUser()){
+            if (loanModel.isSuperUser()) {
                 loanModel.setApplicationStage(LoanActivityState.APPROVED);
                 loanModel.setApprovedDate(getCurrentTimestamp());
                 loanModel.setApprovedBy(request.getPermission().getUser().getUsername());
@@ -218,7 +251,7 @@ public class LoanService {
             LoanModel result = loanRepository.save(loanModel);
             LoanResponseBodyDto loanResponse = getLoanResponseBodyDto(result);
 
-            logLoanActivities(request,loanId, LoanActivityState.IN_REVIEW, "Individual loan booking initiated by "+request.getPermission().getUser().getUsername());
+            logLoanActivities(request, loanId, LoanActivityState.IN_REVIEW, "Individual loan booking initiated by " + request.getPermission().getUser().getUsername());
             recordSystemsAuditEvent(request, "requestLoanApproval", loanId, LoanActivityState.IN_REVIEW, httpServletRequest);
 
             return new ResponseBodyWrapperDto<>(createResponseStatusDto(), loanResponse);
@@ -250,35 +283,35 @@ public class LoanService {
                 //check if the loan interest rate is within the product minimum and maximum loan interest rate
                 //if (isInterestRateWithinProductMinAndMax(updatedLoan, product.getResponseData())) {
 
-                    //validate disbursement details
-                    boolean disbursementStatus = disbursementMethodService.isDisbursementDateRequired(updatedLoan.getDisburseMethod());
+                //validate disbursement details
+                boolean disbursementStatus = disbursementMethodService.isDisbursementDateRequired(updatedLoan.getDisburseMethod());
 
-                    if ((updatedLoan.getDisburseDate() == null || request.getLoan().getDisburseDate().toString().isEmpty()) && disbursementStatus) {
-                        throw new BadRequestException("Disbursement option selected requires disbursement date which is not provided!");
-                    }
+                if ((updatedLoan.getDisburseDate() == null || request.getLoan().getDisburseDate().toString().isEmpty()) && disbursementStatus) {
+                    throw new BadRequestException("Disbursement option selected requires disbursement date which is not provided!");
+                }
 
-                    if (!product.getResponseData().getCurrency().equalsIgnoreCase(request.getLoan().getCurrency()))
-                        throw new BadRequestException("The currency of the selected product does not match the provided currency.");
+                if (!product.getResponseData().getCurrency().equalsIgnoreCase(request.getLoan().getCurrency()))
+                    throw new BadRequestException("The currency of the selected product does not match the provided currency.");
 
-                    if (request.getLoan().getIsMoratoriumReq() && request.getLoan().getMoratoriumValue() <= 0)
-                        throw new BadRequestException("The moratorium value must be greater than 0.");
+                if (request.getLoan().getIsMoratoriumReq() && request.getLoan().getMoratoriumValue() <= 0)
+                    throw new BadRequestException("The moratorium value must be greater than 0.");
 
-                    existingLoan.setLastModifiedBy(request.getPermission().getUser().getUsername());
-                    existingLoan.setLastModifiedById(request.getPermission().getUser().getId());
-                    existingLoan.setLastModifiedDate(getCurrentTimestamp());
-                    existingLoan.setLoanAccount(null);
-                    existingLoan.setLoanDraft(false);
-                    existingLoan.setProductName(product.getResponseData().getName());
+                existingLoan.setLastModifiedBy(request.getPermission().getUser().getUsername());
+                existingLoan.setLastModifiedById(request.getPermission().getUser().getId());
+                existingLoan.setLastModifiedDate(getCurrentTimestamp());
+                existingLoan.setLoanAccount(null);
+                existingLoan.setLoanDraft(false);
+                existingLoan.setProductName(product.getResponseData().getName());
 
 
-                    LoanModel updated = loanRepository.save(existingLoan);
+                LoanModel updated = loanRepository.save(existingLoan);
 
-                    LoanResponseBodyDto loanResponse = getLoanResponseBodyDto(updated);
+                LoanResponseBodyDto loanResponse = getLoanResponseBodyDto(updated);
 
-                    logLoanActivities(request, loanId, LoanActivityState.IN_REVIEW, "Individual loan booking updated by "+request.getPermission().getUser().getUsername());
-                    recordSystemsAuditEvent(request, "updateLoan", loanId, LoanActivityState.UPDATED, httpServletRequest);
+                logLoanActivities(request, loanId, LoanActivityState.IN_REVIEW, "Individual loan booking updated by " + request.getPermission().getUser().getUsername());
+                recordSystemsAuditEvent(request, "updateLoan", loanId, LoanActivityState.UPDATED, httpServletRequest);
 
-                    return new ResponseBodyWrapperDto<>(createResponseStatusDto(), loanResponse);
+                return new ResponseBodyWrapperDto<>(createResponseStatusDto(), loanResponse);
                 /*} else {
                     throw new BadRequestException("Loan interest rate is outside the range of the product minimum and the product maximum");
                 }
@@ -309,7 +342,7 @@ public class LoanService {
         existingLoan.setApproverBranch(request.getBranch());
         LoanResponseBodyDto loanResponse = null;
 
-        loanActorsRepository.save(populateLoanActorObject(user,LoanActorTypeEnum.REVIEWER,loanId));
+        loanActorsRepository.save(populateLoanActorObject(user, LoanActorTypeEnum.REVIEWER, loanId));
 
         // check if loan disbursement is set to disbursed on SCHEDULED_DISBURSEMENT_DATE or upon approval
         if (disbursementMethodService.isDisbursementDateRequired(existingLoan.getDisburseMethod()) &&
@@ -322,7 +355,7 @@ public class LoanService {
             RequestBodyWrapperDto requestBodyWrapperDto = new RequestBodyWrapperDto();
             requestBodyWrapperDto.setPermission(request.getPermission());
 
-            logLoanActivities(requestBodyWrapperDto, loanId, request.getApprovalStatus(), "Individual loan booking reviewed by "+request.getPermission().getUser().getUsername());
+            logLoanActivities(requestBodyWrapperDto, loanId, request.getApprovalStatus(), "Individual loan booking reviewed by " + request.getPermission().getUser().getUsername());
             recordSystemsAuditEvent(requestBodyWrapperDto, "confirmAction", loanId, request.getApprovalStatus(), httpServletRequest);
 
         } else {
@@ -332,7 +365,7 @@ public class LoanService {
             loanResponse = getLoanResponseBodyDto(updatedLoan);
             RequestBodyWrapperDto requestBodyWrapperDto = new RequestBodyWrapperDto();
             requestBodyWrapperDto.setPermission(request.getPermission());
-            logLoanActivities(requestBodyWrapperDto, loanId, LoanActivityState.PERFORMING, "Individual loan approved and disbursed by "+request.getPermission().getUser().getUsername());
+            logLoanActivities(requestBodyWrapperDto, loanId, LoanActivityState.PERFORMING, "Individual loan approved and disbursed by " + request.getPermission().getUser().getUsername());
             recordSystemsAuditEvent(requestBodyWrapperDto, "disburseLoan", loanId, LoanActivityState.PERFORMING, httpServletRequest);
         }
 
@@ -396,7 +429,7 @@ public class LoanService {
         loanRepository.save(existingLoan);
 
         //log loan activities
-        logLoanActivities(request, loanId, LoanActivityState.CANCELLED, "Individual loan booking deleted by "+request.getPermission().getUser().getUsername());
+        logLoanActivities(request, loanId, LoanActivityState.CANCELLED, "Individual loan booking deleted by " + request.getPermission().getUser().getUsername());
         recordSystemsAuditEvent(request, "deleteLoan", loanId, LoanActivityState.DELETED, httpServletRequest);
 
         return new ResponseBodyWrapperDto<>(createResponseStatusDto(), new LoanResponseBodyDto());
@@ -476,7 +509,7 @@ public class LoanService {
             LoanModel draft = loanRepository.save(draftLoan);
             loanResponse = getLoanResponseBodyDto(draft);
 
-            loanActorsRepository.save(populateLoanActorObject(user,LoanActorTypeEnum.INITIATOR,draft.getLoanId()));
+            loanActorsRepository.save(populateLoanActorObject(user, LoanActorTypeEnum.INITIATOR, draft.getLoanId()));
 
             recordSystemsAuditDraftEvent(request, "createLoanDraft", draft.getLoanId(), LoanActivityState.DRAFT, httpServletRequest);
         } catch (Exception e) {
@@ -487,7 +520,7 @@ public class LoanService {
         return new ResponseBodyWrapperDto<>(createResponseStatusDto(), loanResponse);
     }
 
-    public ResponseBodyWrapperDto<LoanResponseBodyDto> updateLoanDraft(UUID loanId,RequestBodyWrapperDraftDto request, String token, HttpServletRequest httpServletRequest) {
+    public ResponseBodyWrapperDto<LoanResponseBodyDto> updateLoanDraft(UUID loanId, RequestBodyWrapperDraftDto request, String token, HttpServletRequest httpServletRequest) {
         UserDto user = request.getPermission().getUser();
         if (user.getUsername() == null && user.getEmail() != null)
             user.setUsername(user.getEmail());
@@ -524,7 +557,7 @@ public class LoanService {
             recordSystemsAuditDraftEvent(request, "updateLoanDraft", draft.getLoanId(), LoanActivityState.DRAFT, httpServletRequest);
         } catch (Exception e) {
             log.info("LoanService | updateLoanDraft | Exception: " + e.getMessage());
-            throw new InternalErrorException("Oops! Something went wrong. Please contact the system administrator: "+e.getLocalizedMessage());
+            throw new InternalErrorException("Oops! Something went wrong. Please contact the system administrator: " + e.getLocalizedMessage());
         }
 
 
@@ -652,7 +685,6 @@ public class LoanService {
         return loanRepository.findByLoanId(loanId);
     }
 
-
     public ResponseBodyWrapperDto<LoanResponseBodyDto> routingLoans(UUID loanId, RequestBodyWrapperLoanRoutingDto request, HttpServletRequest httpServletRequest) {
         UserDto user = request.getPermission().getUser();
         if (user.getUsername() == null && user.getEmail() != null)
@@ -683,12 +715,11 @@ public class LoanService {
 
         LoanResponseBodyDto loanResponse = getLoanResponseBodyDto(reroutedLoan);
 
-        logLoanRoutingActivities(request, loanId, "Individual loan booking rejected by "+user.getUsername());
+        logLoanRoutingActivities(request, loanId, "Individual loan booking rejected by " + user.getUsername());
         routingLoanSystemsAuditEvent(request, loanId, httpServletRequest);
 
         return new ResponseBodyWrapperDto<>(createResponseStatusDto(), loanResponse);
     }
-
 
     public ResponseStatusDto createResponseStatusDto() {
         ResponseStatusDto status = new ResponseStatusDto();
@@ -700,7 +731,6 @@ public class LoanService {
     public LoanDto convertModelToDto(LoanModel loanModel) {
         return fromEntity(loanModel);
     }
-
 
     @Async
     protected void logLoanRoutingActivities(RequestBodyWrapperLoanRoutingDto request, UUID loanId, String method) {
@@ -729,19 +759,19 @@ public class LoanService {
         if (user.getUsername() == null && user.getEmail() != null)
             user.setUsername(user.getEmail());
 
-            LoanActivityModel loanActivityModel = new LoanActivityModel();
-            loanActivityModel.setCreatedBy(request.getPermission().getUser().getUsername());
-            loanActivityModel.setLoanId(loanId);
-            loanActivityModel.setDateCreated(getCurrentTimestamp());
-            loanActivityModel.setAction(state);
-            loanActivityModel.setCreatedById(user.getId());
-            //loanActivityModel.setLastModifiedBy(user.getId());
-            //loanActivityModel.setLastModifiedById(user.getId());
-            loanActivityModel.setLastModifiedDate(getCurrentTimestamp());
-            loanActivityModel.setCommentText(method);
-            loanActivityModel.setTenantId("tenant_id");
+        LoanActivityModel loanActivityModel = new LoanActivityModel();
+        loanActivityModel.setCreatedBy(request.getPermission().getUser().getUsername());
+        loanActivityModel.setLoanId(loanId);
+        loanActivityModel.setDateCreated(getCurrentTimestamp());
+        loanActivityModel.setAction(state);
+        loanActivityModel.setCreatedById(user.getId());
+        //loanActivityModel.setLastModifiedBy(user.getId());
+        //loanActivityModel.setLastModifiedById(user.getId());
+        loanActivityModel.setLastModifiedDate(getCurrentTimestamp());
+        loanActivityModel.setCommentText(method);
+        loanActivityModel.setTenantId("tenant_id");
 
-            loanActivityRepository.save(loanActivityModel);
+        loanActivityRepository.save(loanActivityModel);
         //}
     }
 
@@ -805,11 +835,6 @@ public class LoanService {
 
         String[] result = new String[emptyNames.size()];
         return emptyNames.toArray(result);
-    }
-
-    public static LoanDto fromEntity(LoanModel loanModel) {
-        ModelMapper modelMapper = ModelMapperUtil.getModelMapper();
-        return modelMapper.map(loanModel, LoanDto.class);
     }
 
     // Method to convert LoanDto to LoanModel entity

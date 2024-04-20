@@ -15,4 +15,6 @@ public class Constants {
     public static final String FIXED_TAX_TYPE = "fixed tax";
     public static final String VARIABLE_TAX_TYPE = "variable tax";
     public static final String COMPARE_TAX_TYPE = "compare tax";
+    public static final String RANGE_EQUITY_CONTRIBUTION = "range";
+    public static final String FIXED_EQUITY_CONTRIBUTION = "fixed";
 }
