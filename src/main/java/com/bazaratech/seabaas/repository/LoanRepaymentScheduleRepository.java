@@ -8,6 +8,7 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.stereotype.Repository;
 
 import com.bazaratech.seabaas.enums.LoanRepaymentStatus;
+import com.bazaratech.seabaas.model.LoanModel;
 import com.bazaratech.seabaas.model.LoanRepaymentScheduleModel;
 
 @Repository
@@ -15,9 +16,11 @@ public interface LoanRepaymentScheduleRepository extends JpaRepository<LoanRepay
     
     List<LoanRepaymentScheduleModel> findByLoanId(UUID loanId);
 
-    Iterable<LoanRepaymentScheduleModel> findAllByPaymentStatusAndDueDateBefore(LoanRepaymentStatus notDue, LocalDateTime now);
+    Iterable<LoanRepaymentScheduleModel> findAllByPaymentStatusAndDueDateBefore(LoanRepaymentStatus status, LocalDateTime date);
 
     List<LoanRepaymentScheduleModel> findByLoanIdAndDueDateBefore(UUID loanId, LocalDateTime now);
+
+    Iterable<LoanModel> findAllByPaymentStatus(LoanRepaymentStatus status);
 
 
 }

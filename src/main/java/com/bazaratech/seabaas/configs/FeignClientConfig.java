@@ -18,12 +18,13 @@ public class FeignClientConfig {
         return new CustomErrorDecoder();
     }
 
-    @Bean
-    public RequestInterceptor bearerTokenInterceptor() {
-        return requestTemplate -> {
-            requestTemplate.header("Authorization", "Bearer " + tokenMap.getOrDefault("ACCESS_TOKEN","token") );
-        };
-    }
+    // taking this out cos it might cause issues later on
+    // @Bean
+    // public RequestInterceptor bearerTokenInterceptor() {
+    //     return requestTemplate -> {
+    //         requestTemplate.header("Authorization", "Bearer " + tokenMap.getOrDefault("ACCESS_TOKEN","token") );
+    //     };
+    // }
 
 }
 

@@ -73,8 +73,10 @@ public class LoanRepaymentScheduleService {
             DecimalFormat decimalFormat = new DecimalFormat("##.00");
 
             // calculate loan principal by factoring in equity contribution
-            if (loanDetails.getEquityContributionAmount() != null) {
-                loanPrincipal = loanDetails.getPrincipal().doubleValue() - loanDetails.getEquityContributionAmount().doubleValue();
+            // TODO: refactor this to a method to use the isEquityContribution flag once done from frontend 
+            if (loanDetails.getEquityContribution() != null) {
+                loanPrincipal = loanDetails.getPrincipal().doubleValue() - (loanDetails.getPrincipal().doubleValue()
+                        * (loanDetails.getEquityContribution().doubleValue() / 100));
             } else {
                 loanPrincipal = loanDetails.getPrincipal().doubleValue();
             }
