@@ -1,5 +1,6 @@
 package com.bazaratech.seabaas.client.user;
 
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import lombok.Getter;
 import lombok.Setter;
 
@@ -9,6 +10,7 @@ import java.util.UUID;
 
 @Getter
 @Setter
+@JsonIgnoreProperties(ignoreUnknown = true)
 public class UserProfileDto {
     private UUID id;
     private String username;
@@ -19,14 +21,14 @@ public class UserProfileDto {
     private String phone;
     private String external_reference;
     private int failed_password_attempts;
-    private LocalDateTime last_password_change_date;
+    private String last_password_change_date;
     private boolean is_staff;
     private boolean is_active;
     private boolean is_superuser;
-    private LocalDateTime prev_last_login;
-    private LocalDateTime last_login;
-    private LocalDateTime created_at;
-    private LocalDateTime updated_at;
+    private String prev_last_login;
+    private String last_login;
+    private String created_at;
+    private String updated_at;
     private boolean verified;
     private boolean is_admin;
     private boolean is_locked;

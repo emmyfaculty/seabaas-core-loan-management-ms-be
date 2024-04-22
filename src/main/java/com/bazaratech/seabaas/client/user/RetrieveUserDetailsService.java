@@ -9,19 +9,19 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Service;
 
 @Service
-public class RetrieveTokenDetails {
+public class RetrieveUserDetailsService {
 
     private final TokenDecoderRetrieverClient tokenDecoderRetrieverClient;
     private final Logger log = LoggerFactory.getLogger(this.getClass());
 
-    public RetrieveTokenDetails(TokenDecoderRetrieverClient tokenRetrieverClient) {
+    public RetrieveUserDetailsService(TokenDecoderRetrieverClient tokenRetrieverClient) {
         this.tokenDecoderRetrieverClient = tokenRetrieverClient;
     }
 
-    public UserProfileDto decodeUserToken(DecodeDto decodeDto, String token) {
+    public UserProfileDto decodeTokenToUserDetails(DecodeDto decodeDto, String token) {
         token = "Bearer " + token;
         log.info("access token: {}", token);
-        ResponseEntity<UserProfileDto> response = tokenDecoderRetrieverClient.decodeLoginToken(decodeDto);
+        ResponseEntity<UserProfileDto> response = tokenDecoderRetrieverClient.decodeLoginToken(decodeDto, token);
 
         if (response.getStatusCode().is2xxSuccessful())
             if (response.getBody() != null) {

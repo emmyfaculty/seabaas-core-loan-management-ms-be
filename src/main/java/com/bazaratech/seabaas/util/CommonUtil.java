@@ -1,6 +1,8 @@
 package com.bazaratech.seabaas.util;
 
 import com.bazaratech.seabaas.client.auth.AuthTokenValidatorService;
+import com.bazaratech.seabaas.client.user.DecodeDto;
+import com.bazaratech.seabaas.client.user.RetrieveUserDetailsService;
 import com.bazaratech.seabaas.client.user.UserProfileDto;
 import com.bazaratech.seabaas.dto.AccountingEntryDto;
 import com.bazaratech.seabaas.enums.AccountEventEnum;
@@ -56,5 +58,12 @@ public class CommonUtil {
         loanModel.setInitiatorBranch(userProfile.getBranch_code().get(0));
 
         return loanModel;
+    }
+
+    public static UserProfileDto getUserDetails(RetrieveUserDetailsService retrieveUserDetailsService, String token){
+        DecodeDto decode = new DecodeDto();
+        decode.setToken(token);
+
+        return retrieveUserDetailsService.decodeTokenToUserDetails(decode,token);
     }
 }
