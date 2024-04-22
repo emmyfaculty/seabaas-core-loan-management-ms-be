@@ -102,7 +102,7 @@ public class EODService {
     private void processScheduledDisbursement(String accessToken) {
         loanRepository
                 .findAllByStatusAndDisburseMethod(LoanStatus.APPROVED,
-                        DisbursementMethodEnum.SCHEDULED_DISBURSEMENT_DATE)
+                        DisbursementMethodEnum.ON_APPROVAL)
                 .stream().filter(loan -> loan.getDisburseDate().compareTo(Timestamp.valueOf(LocalDateTime.now())) <= 0)
                 .forEach(loan -> {
                     log.info("Processing Loan disbursement for Loan ID [" + loan.getLoanId() + "]");
@@ -132,7 +132,9 @@ public class EODService {
                 return;
             }
 
-            if (loan.getInterestAccrualOption() != InterestAccrualOptionEnum.ON_REQUEST_APPROVAL) {
+            // if (loan.getInterestAccrualOption() == InterestAccrualOptionEnum.ON_REQUEST_APPROVAL && loan.getStatus() == LoanStatus.APPROVED ||
+            //     loan.getInterestAccrualOption() == InterestAccrualOptionEnum.SCHEDULED_DATE && loan.getStatus() == LoanStatus.DISBURSED) {
+
                 try {
                     calculateInterestAccured(loan, accessToken);
                 } catch (Exception e) {
@@ -160,7 +162,7 @@ public class EODService {
 
                     return;
                 }
-            }
+            // }
 
             try {
                 processRepayment(loan, accessToken);
@@ -562,28 +564,33 @@ public class EODService {
         List<LoanRepaymentScheduleModel> loanRepaymentSchedule = loanRepaymentScheduleRepository
                 .findByLoanId(loan.getLoanId());
 
-                
-        loanRepaymentSchedule.forEach(schedule -> {
-            Double interestAccrued = 0.0;
 
-            if (schedule.getInterestAccrued() != null ){
-                interestAccrued = schedule.getInterestAccrued();
+        int i = 0;
+        while (i < loanRepaymentSchedule.size()) {
+
+            i++; // increment i
+
+            Double interestAccrued = 0.0;
+            
+            if (loanRepaymentSchedule.get(i).getInterestAccrued() != null ){
+                interestAccrued = loanRepaymentSchedule.get(i).getInterestAccrued();
             }
 
             // calculate interest accrued for the day
-            if (schedule.getPaymentStatus() == LoanRepaymentStatus.PAID) {
+            if (loanRepaymentSchedule.get(i).getPaymentStatus() == LoanRepaymentStatus.PAID) {
+
                 return;
             } else {
-                if (interestAccrued.equals(schedule.getInterest())) {
+                if (interestAccrued.equals(loanRepaymentSchedule.get(i).getInterest())) {
                     return;
                 } else {
-                    schedule.setInterestAccrued(
-                            interestAccrued + (effiectiveRates.getRate() * schedule.getPrincipal()));
-                    loanRepaymentScheduleRepository.save(schedule);
+                    loanRepaymentSchedule.get(i).setInterestAccrued(
+                            interestAccrued + (effiectiveRates.getRate() * loanRepaymentSchedule.get(i).getPrincipal()));
+                    loanRepaymentScheduleRepository.save(loanRepaymentSchedule.get(i));
 
                     log.info(
                             "EodActivitiesService | calculated Interest accured for loan | Loan ID: {} | Interest [{}]",
-                            loan.getLoanId(), (effiectiveRates.getRate() * schedule.getPrincipal()));
+                            loan.getLoanId(), (effiectiveRates.getRate() * loanRepaymentSchedule.get(i).getPrincipal()));
 
                     try {
                         // get loan product accounting entry details
@@ -596,14 +603,14 @@ public class EODService {
 
                         CreditEntries creditEntries = CreditEntries.builder()
                                 .creditAccountNumber(accountingEntry.get().getCreditLedger().getAccountNumber())
-                                .creditNarration("Interest Accrued")
-                                .creditAmount(schedule.getInterestAccrued())
+                                .creditNarration("Interest Accrued | Loan ID [" + loan.getLoanId() + "]")
+                                .creditAmount((effiectiveRates.getRate() * loanRepaymentSchedule.get(i).getPrincipal()))
                                 .build();
 
                         DebitEntries debitEntries = DebitEntries.builder()
                                 .debitAccountNumber(accountingEntry.get().getDebitLedger().getAccountNumber())
-                                .debitNarration("Interest Accrued")
-                                .debitAmount(schedule.getInterestAccrued())
+                                .debitNarration("Interest Accrued | Loan ID [" + loan.getLoanId() + "]")
+                                .debitAmount((effiectiveRates.getRate() * loanRepaymentSchedule.get(i).getPrincipal()))
                                 .build();
 
                         CustomerJournalDto customerJournalDto = CustomerJournalDto.builder()
@@ -628,14 +635,17 @@ public class EODService {
                         journalResponseStatus = loanDisbursementService.postJournalEntry(customerJournalDto);
                         log.info("EodActivitiesService | Interest accured journal posted | {}", journalResponseStatus.getJournal_response_body());
 
+                        break;
+
                     } catch (Exception e) {
-                        log.error("Error fetching product details", e);
+                        log.error("Error accruing loans", e);
                         throw e;
                     }
 
                 }
             }
-        });
+            
+        }
 
     }
 
