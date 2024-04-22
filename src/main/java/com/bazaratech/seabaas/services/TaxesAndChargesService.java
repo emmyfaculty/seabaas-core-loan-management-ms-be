@@ -30,7 +30,7 @@ public class TaxesAndChargesService {
     }
 
     @Transactional
-    public ResponseBodyWrapperDto<List<ChargeAndTaxDto>> retrieveChargesAndTaxesByLoanId(UUID loanId, RequestBodyWrapperDto request, HttpServletRequest httpServletRequest) {
+    public ResponseBodyWrapperDto<List<ChargeAndTaxDto>> retrieveChargesAndTaxesByLoanId(UUID loanId, String token, RequestBodyWrapperDto request, HttpServletRequest httpServletRequest) {
         UserDto user = request.getPermission().getUser();
         if (user.getUsername() == null && user.getEmail() != null)
             user.setUsername(user.getEmail());

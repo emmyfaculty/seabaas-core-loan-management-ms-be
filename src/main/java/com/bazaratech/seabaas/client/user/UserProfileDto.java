@@ -1,0 +1,53 @@
+package com.bazaratech.seabaas.client.user;
+
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+import lombok.Getter;
+import lombok.Setter;
+
+import java.time.LocalDateTime;
+import java.util.List;
+import java.util.UUID;
+
+@Getter
+@Setter
+@JsonIgnoreProperties(ignoreUnknown = true)
+public class UserProfileDto {
+    private UUID id;
+    private String username;
+    private String email;
+    private String firstname;
+    private String lastname;
+    private String image;
+    private String phone;
+    private String external_reference;
+    private int failed_password_attempts;
+    private String last_password_change_date;
+    private boolean is_staff;
+    private boolean is_active;
+    private boolean is_superuser;
+    private String prev_last_login;
+    private String last_login;
+    private String created_at;
+    private String updated_at;
+    private boolean verified;
+    private boolean is_admin;
+    private boolean is_locked;
+    private boolean force_change_password;
+    private List<String> branch_code;
+    private String branch;
+    private String team;
+    private String status;
+    private String deactivation_reason;
+    private String group_id;
+    private String username_format;
+    private String dao_code;
+    private String department;
+    private String tenant;
+    private String initiator;
+    private String approved_by;
+    private List<String> groups;
+    private List<String> user_permissions;
+    private List<String> roles;
+    private String tenant_id;
+    private List<String> permissions;
+}

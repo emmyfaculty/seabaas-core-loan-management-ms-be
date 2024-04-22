@@ -1,6 +1,6 @@
 package com.bazaratech.seabaas.util;
 
-import com.bazaratech.seabaas.dto.request.UserDto;
+import com.bazaratech.seabaas.client.user.UserProfileDto;
 import com.bazaratech.seabaas.enums.LoanActorTypeEnum;
 import com.bazaratech.seabaas.model.LoanActorModel;
 
@@ -8,7 +8,7 @@ import java.util.UUID;
 
 public class CommonLoanActorsRecorder {
 
-    public static LoanActorModel populateLoanActorObject(UserDto user, LoanActorTypeEnum loanActorType, UUID loanId){
+    public static LoanActorModel populateLoanActorObject(UserProfileDto user, LoanActorTypeEnum loanActorType, UUID loanId){
         LoanActorModel loanActor = new LoanActorModel();
         loanActor.setUserId(user.getId());
         loanActor.setEmail(user.getEmail());
