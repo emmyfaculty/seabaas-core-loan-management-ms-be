@@ -177,7 +177,7 @@ public class LoanController {
                                                                            @RequestParam("username") String username){
         CommonUtil.validateToken(authTokenValidatorService,token);
 
-        return ResponseEntity.ok(loanService.requestLoanApproval(loanId, populateUserDetails(userId,username,loanId), httpServletRequest));
+        return ResponseEntity.ok(loanService.requestLoanApproval(loanId, token, populateUserDetails(userId,username,loanId), httpServletRequest));
     }
 
     @Operation(summary = "Update loan")
@@ -218,7 +218,7 @@ public class LoanController {
         CommonUtil.validateToken(authTokenValidatorService,token);
 
         try {
-            return ResponseEntity.ok(loanService.deleteLoan(loanId, populateUserDetails(userId,username,loanId),httpServletRequest));
+            return ResponseEntity.ok(loanService.deleteLoan(loanId,token, populateUserDetails(userId,username,loanId),httpServletRequest));
         } catch (NotFoundException e) {
             throw new NotFoundException("Loan with loan id: "+loanId+" not found");
         } catch (Exception e) {
@@ -248,7 +248,7 @@ public class LoanController {
             statusDto.setStatusDesc("Both loanId and productId cannot be empty");
             return ResponseEntity.badRequest().body(new ResponseBodyWrapperDto<>(statusDto, null));
         }
-        return ResponseEntity.ok(loanService.filterLoans(loanId, productId, populateUserDetails(userId,username,loanId), httpServletRequest));
+        return ResponseEntity.ok(loanService.filterLoans(loanId,token, productId, populateUserDetails(userId,username,loanId), httpServletRequest));
     }
 
 
@@ -267,7 +267,7 @@ public class LoanController {
 
         CommonUtil.validateToken(authTokenValidatorService,token);
 
-        return ResponseEntity.ok(loanService.fetchAllLoanDrafts(populateUserDetails(userId,username,null), httpServletRequest));
+        return ResponseEntity.ok(loanService.fetchAllLoanDrafts(populateUserDetails(userId,username,null), token, httpServletRequest));
     }
 
     @Operation(summary = "Get loan drafts by creator", description = "Get loan drafts created by a specific user")
@@ -281,7 +281,7 @@ public class LoanController {
                                                                         @RequestHeader(value = "accessToken") String token) {
         CommonUtil.validateToken(authTokenValidatorService,token);
 
-        return loanService.findLoanDraftByUserId(userId, populateUserDetails(userId,username,null),httpServletRequest);
+        return loanService.findLoanDraftByUserId(userId, token, populateUserDetails(userId,username,null),httpServletRequest);
     }
 
     @Operation(summary = "Retrieve loan by loan ID", description = "Retrieve loan details by loan ID")
@@ -297,7 +297,7 @@ public class LoanController {
                                                            @RequestParam("username") String username) {
         CommonUtil.validateToken(authTokenValidatorService,token);
 
-        return loanService.retrieveLoanByLoanId(loanId,populateUserDetails(userId,username, loanId),httpServletRequest);
+        return loanService.retrieveLoanByLoanId(loanId, token, populateUserDetails(userId,username, loanId),httpServletRequest);
     }
 
     @GetMapping(value = "/all", produces = MediaType.APPLICATION_JSON_VALUE)
@@ -310,7 +310,7 @@ public class LoanController {
 
         CommonUtil.validateToken(authTokenValidatorService,token);
 
-        return ResponseEntity.ok(loanService.getAllLoans(CommonUtil.pageable(page, size),populateUserDetails(userId,username, null),httpServletRequest));
+        return ResponseEntity.ok(loanService.getAllLoans(CommonUtil.pageable(page, size),token, populateUserDetails(userId,username, null),httpServletRequest));
     }
 
     @Operation(summary = "Get all pending loans", description = "Retrieve a paginated list of all pending loans")
@@ -328,7 +328,7 @@ public class LoanController {
 
         CommonUtil.validateToken(authTokenValidatorService,token);
 
-        return ResponseEntity.ok(loanService.listAllPendingLoans(CommonUtil.pageable(page, size),populateUserDetails(userId,username,null), httpServletRequest)).getBody();
+        return ResponseEntity.ok(loanService.listAllPendingLoans(CommonUtil.pageable(page, size),token,populateUserDetails(userId,username,null), httpServletRequest)).getBody();
     }
 
     
@@ -350,7 +350,7 @@ public class LoanController {
         Map<String, Object> response = new HashMap<>();
         response.put("statusCode", "0");
         response.put("statusDesc", "Success");
-        response.put("data", loanRepaymentScheduleService.generateLoanRepaymentSchedule(loanId, populateUserDetails(userId,username,loanId), httpServletRequest));
+        response.put("data", loanRepaymentScheduleService.generateLoanRepaymentSchedule(loanId, token, populateUserDetails(userId,username,loanId), httpServletRequest));
 
         return ResponseEntity.ok(response);
     }
@@ -374,7 +374,7 @@ public class LoanController {
         Map<String, Object> response = new HashMap<>();
         response.put("statusCode", "0");
         response.put("statusDesc", "Success");
-        response.put("data", loanService.filterByLoanStatus(loanStatus, CommonUtil.pageable(page, size), populateUserDetails(userId,username, null), httpServletRequest));
+        response.put("data", loanService.filterByLoanStatus(loanStatus, CommonUtil.pageable(page, size), token, populateUserDetails(userId,username, null), httpServletRequest));
 
         return ResponseEntity.ok(response);
     }
@@ -396,7 +396,7 @@ public class LoanController {
         Map<String, Object> response = new HashMap<>();
         response.put("statusCode", "0");
         response.put("statusDesc", "Success");
-        response.put("data", loanService.retrieveLoanByProductId(productId, populateUserDetails(userId,username, null), httpServletRequest));
+        response.put("data", loanService.retrieveLoanByProductId(productId, populateUserDetails(userId,username, null),token, httpServletRequest));
 
         return ResponseEntity.ok(response);
     }
@@ -418,7 +418,7 @@ public class LoanController {
         Map<String, Object> response = new HashMap<>();
         response.put("statusCode", "0");
         response.put("statusDesc", "Success");
-        response.put("data", taxesAndChargesService.retrieveChargesAndTaxesByLoanId(loanId, populateUserDetails(userId,username, loanId), httpServletRequest));
+        response.put("data", taxesAndChargesService.retrieveChargesAndTaxesByLoanId(loanId, token, populateUserDetails(userId,username, loanId), httpServletRequest));
 
         return ResponseEntity.ok(response);
     }
@@ -441,7 +441,7 @@ public class LoanController {
         Map<String, Object> response = new HashMap<>();
         response.put("statusCode", "0");
         response.put("statusDesc", "Success");
-        response.put("data", loanService.fetchAllLoanStatuses(populateUserDetails(userId,username, null), httpServletRequest));
+        response.put("data", loanService.fetchAllLoanStatuses(populateUserDetails(userId,username, null), token, httpServletRequest));
 
         return ResponseEntity.ok(response);
     }
@@ -466,7 +466,7 @@ public class LoanController {
         Map<String, Object> response = new HashMap<>();
         response.put("statusCode", "0");
         response.put("statusDesc", "Success");
-        response.put("data", loanRepaymentScheduleService.getLoanRepaymentScheduleList(loanId, populateUserDetails(userId,username,loanId), httpServletRequest));
+        response.put("data", loanRepaymentScheduleService.getLoanRepaymentScheduleList(loanId,token, populateUserDetails(userId,username,loanId), httpServletRequest));
 
         return ResponseEntity.ok(response);
     }
@@ -487,7 +487,7 @@ public class LoanController {
 
         CommonUtil.validateToken(authTokenValidatorService,token);
 
-        return ResponseEntity.ok(loanService.routingLoans(loanId, populateDetails(userId,username, request), httpServletRequest));
+        return ResponseEntity.ok(loanService.routingLoans(loanId, token, populateDetails(userId,username, request), httpServletRequest));
     }
 
 
