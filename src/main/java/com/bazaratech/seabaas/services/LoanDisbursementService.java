@@ -161,11 +161,11 @@ public class LoanDisbursementService {
         if ((loan.getEquityContribution() != null && loan.getEquityContribution().intValue() > 0) && isDisbursementToOtherCustomerAccount(loan)) {
             ResponseEntity<AccountResponseDto> accountdetails = accountRetrieverClient.fetchAccountDetails(loan.getRepaymentAcct());
 
-            if (accountdetails.getBody() == null || accountdetails.getBody().getValue() == null) {
+            if (accountdetails.getBody() == null || accountdetails.getBody().getValue() == null ||
+                    accountdetails.getBody().getValue().getClearedBalance() == null) {
                 throw new UnProcessableEntityException("Exception occurred while processing the account balance. Account response is missing account balance attribute");
             }
-            if (accountdetails.getBody().getValue().getClearedBalance() == null
-                    || accountdetails.getBody().getValue().getClearedBalance() < 1) {
+            if (accountdetails.getBody().getValue().getClearedBalance() < 1) {
                 //String msg = String.format("Insufficient balance in customer's repayment account: %s. Equity contribution amount of %s must be available in the account", loan.getEquityContributionAmount(), loan.getRepaymentAcct());
                 String msg = String.format("Insufficient balance in customer's repayment account: %s. Equity contribution amount of %s must be available in the account", loan.getRepaymentAcct());
                 log.info(msg);
