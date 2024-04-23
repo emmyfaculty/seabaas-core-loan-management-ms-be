@@ -1,10 +1,14 @@
 package com.bazaratech.seabaas.util;
 
+import org.apache.commons.lang3.StringUtils;
+
 import java.math.BigDecimal;
 import java.sql.Timestamp;
 import java.text.SimpleDateFormat;
 import java.util.Date;
 import java.util.UUID;
+import java.util.zip.CRC32;
+import java.util.zip.Checksum;
 
 public class LoanAccountNumberGenerator {
     public static String generateLoanAccountNumber(Timestamp loanCreationDate, String customerNumber, BigDecimal loanPrincipal, String currency, UUID productId, UUID loanId) {
@@ -13,17 +17,18 @@ public class LoanAccountNumberGenerator {
     public static String generateChecksum(UUID productId, String customerNumber, BigDecimal loanAmount, String currency, Timestamp createdDate, UUID loanId) {
             String concatenatedData = productId.toString() + customerNumber + loanAmount.toString() + currency + formatDate(createdDate) + loanId.toString();
 
-            long checksum = 0;
-            for (char character : concatenatedData.toCharArray()) {
-                checksum += character;
-            }
+            return "LM"+ StringUtils.leftPad(computeCheckSum(concatenatedData).toString(),10, '0');
+    }
 
-        return "LM"+String.format("%08d", checksum % 100000000L);
+    public static Long computeCheckSum(String content){
+        byte[] bytes = content.getBytes();
+        Checksum crc32 = new CRC32();
+        crc32.update(bytes, 0, bytes.length);
+        return crc32.getValue();
     }
 
     private static String formatDate(Date date) {
-        // Format the date as "yyyyMMdd"
-        return new SimpleDateFormat("yyyyMMddmmSS").format(date);
+        return System.currentTimeMillis() + date.toInstant().toEpochMilli()+"";
     }
 }
 

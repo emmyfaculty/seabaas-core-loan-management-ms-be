@@ -68,8 +68,8 @@ public class LoanDto {
     private String relationshipOfficer;
     private String relationshipOfficerName;
     private String approverComment;
-    private boolean isSuperUser;
-    private boolean isStaff;
+    //private boolean isSuperUser;
+    //private boolean isStaff;
         /*
         @JsonManagedReference
         private Collection<DisburseLoanDetailsDTO> disburseLoanDetailsCollection;

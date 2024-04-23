@@ -14,13 +14,13 @@ public class CommonLoanActorsRecorder {
         loanActor.setEmail(user.getEmail());
         loanActor.setLoanActorType(loanActorType);
         loanActor.setImage(user.getImage());
-        loanActor.setActive(user.is_active());
+        loanActor.setActive(user.getIs_active());
         loanActor.setFirstname(user.getFirstname());
         loanActor.setLastname(user.getLastname());
         loanActor.setLoanId(loanId);
         loanActor.setUsername(user.getUsername());
         loanActor.setPhone(user.getPhone());
-        loanActor.setVerified(user.isVerified());
+        loanActor.setVerified(user.getVerified());
 
         return loanActor;
     }

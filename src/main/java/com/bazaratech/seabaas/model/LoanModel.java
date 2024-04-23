@@ -22,6 +22,7 @@ import com.fasterxml.jackson.annotation.JsonManagedReference;
 import jakarta.persistence.*;
 import jakarta.validation.constraints.NotNull;
 import lombok.Data;
+import lombok.Getter;
 import lombok.Setter;
 
 import org.hibernate.annotations.GenericGenerator;
@@ -34,6 +35,7 @@ import org.hibernate.annotations.GenericGenerator;
 @Entity
 @Table(name = "Loan")
 @Setter
+@Getter
 public class LoanModel implements Serializable {
     private static final long serialVersionUID = 1L;
     @Id
@@ -178,7 +180,7 @@ public class LoanModel implements Serializable {
     private UUID approvedById;
 
     @Column(name = "approved_date")
-    @Temporal(TemporalType.TIMESTAMP)
+    //@Temporal(TemporalType.TIMESTAMP)
     private Timestamp approvedDate;
 
     @Column(name = "deleted_date")
@@ -314,10 +316,10 @@ public class LoanModel implements Serializable {
     private String relationshipOfficerName;
 
     @Column(name = "is_super_user")
-    private boolean isSuperUser;
+    private boolean superUser;
 
     @Column(name = "is_staff")
-    private boolean isStaff;
+    private boolean staff;
 
     @Column(name = "picked")
     private String picked;
