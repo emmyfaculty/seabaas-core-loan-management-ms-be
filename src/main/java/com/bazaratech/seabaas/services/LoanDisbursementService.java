@@ -40,7 +40,6 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Service;
-
 import java.sql.Timestamp;
 import java.time.LocalDateTime;
 import java.util.*;
@@ -158,7 +157,7 @@ public class LoanDisbursementService {
     private void transferEquityContributionAmount(LoanModel loan, ProductResponseDto productResponseDto) {
         log.info("transferEquityContributionAmount() started");
         JournalResponseStatus journalResponse;
-        if (loan.getEquityContribution() != null && loan.getEquityContribution().intValue() > 0) {
+        if ((loan.getEquityContribution() != null && loan.getEquityContribution().intValue() > 0) && isDisbursementToOtherCustomerAccount(loan)) {
             ResponseEntity<AccountResponseDto> accountdetails = accountRetrieverClient.fetchAccountDetails(loan.getRepaymentAcct());
 
             if (accountdetails.getBody().getValue().getClearedBalance() == null
@@ -175,7 +174,7 @@ public class LoanDisbursementService {
                 CustomerJournalDto.CreditEntries creditEntry = CustomerJournalDto.CreditEntries.builder()
                         .creditAmount(equityAmount)
                         .creditNarration("Received as equity contribution amount for loan applied by to customer account : " + loan.getDisburseAcct())
-                        .creditAccountNumber(loan.getDisburseAcct())
+                        .creditAccountNumber(loan.getOtherAcctNo())
                         .build();
 
                 // create debit entry - with amount to be deducted from customer's repayment account.
@@ -217,6 +216,10 @@ public class LoanDisbursementService {
                 log.info("Equity contribution of amount:{} deducted successfully from customer's repayment account " + equityAmount);
             }
         }
+    }
+
+    private boolean isDisbursementToOtherCustomerAccount(LoanModel loan) {
+        return loan.getOtherAcctNo() != null && loan.getDisbursementAccountSource().equals(DisbursementAccountSourceEnum.ACCOUNT_INFORMATION_OF_ANY_OTHER_CUSTOMER);
     }
 
     @Transactional
@@ -713,9 +716,10 @@ public class LoanDisbursementService {
         }
 
         // We are crediting the customer's bank account
+        String receipientAccountNumber = isDisbursementToOtherCustomerAccount(loan) ? loan.getOtherAcctNo() : loan.getDisburseAcct();
         CustomerJournalDto.CreditEntries creditEntries = CustomerJournalDto.CreditEntries.builder()
                 .creditAmount(principleAmount)
-                .creditAccountNumber(loan.getDisburseAcct())
+                .creditAccountNumber(receipientAccountNumber)
                 .creditNarration("Receiving loan amount of " + loan.getCurrency() + ". " + principleAmount + " " +
                         " for loan applied")
                 .build();
@@ -725,7 +729,7 @@ public class LoanDisbursementService {
                 .debitAmount(principleAmount)
                 .debitAccountNumber(debitAccountNumber)
                 .debitNarration("Loan disbursement of amount " + loan.getCurrency() + ". " + principleAmount + " to customer " +
-                        "-Name:" + loan.getCustomerName() + " accountNumber: " + loan.getDisburseAcct())
+                        "-Name:" + (isDisbursementToOtherCustomerAccount(loan) ? loan.getDisbursementAccountSource().name() : loan.getCustomerName()) + " accountNumber: " + receipientAccountNumber)
                 .build();
 
         CustomerJournalDto customerJournalDto = CustomerJournalDto.builder()
