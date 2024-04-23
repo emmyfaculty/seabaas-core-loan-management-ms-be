@@ -162,7 +162,7 @@ public class LoanDisbursementService {
             ResponseEntity<AccountResponseDto> accountdetails = accountRetrieverClient.fetchAccountDetails(loan.getRepaymentAcct());
 
             if (accountdetails.getBody() == null || accountdetails.getBody().getValue() == null) {
-                throw new UnProcessableEntityException("Exception occurred while processing the account balance. Account response is missing account balance attribute")
+                throw new UnProcessableEntityException("Exception occurred while processing the account balance. Account response is missing account balance attribute");
             }
             if (accountdetails.getBody().getValue().getClearedBalance() == null
                     || accountdetails.getBody().getValue().getClearedBalance() < 1) {
