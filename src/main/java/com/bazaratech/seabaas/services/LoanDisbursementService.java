@@ -93,7 +93,7 @@ public class LoanDisbursementService {
      * @return
      */
     @Transactional
-    public boolean disburseLoanToCustomer(final LoanModel loan, final String accessToken){
+    public boolean disburseLoanToCustomer(final LoanModel loan, final String accessToken) {
 
         boolean isDisbursementSuccess = false;
         JournalResponseStatus journalResponse = null;
@@ -158,11 +158,14 @@ public class LoanDisbursementService {
     private void transferEquityContributionAmount(LoanModel loan, ProductResponseDto productResponseDto) {
         log.info("transferEquityContributionAmount() started");
         JournalResponseStatus journalResponse;
-        if (loan.getEquityContribution() != null && loan.getEquityContribution().intValue() > 0) {
+        if ((loan.getEquityContribution() != null && loan.getEquityContribution().intValue() > 0) && isDisbursementToOtherCustomerAccount(loan)) {
             ResponseEntity<AccountResponseDto> accountdetails = accountRetrieverClient.fetchAccountDetails(loan.getRepaymentAcct());
 
-            if (accountdetails.getBody().getValue().getClearedBalance() == null
-                    || accountdetails.getBody().getValue().getClearedBalance() < 1) {
+            if (accountdetails.getBody() == null || accountdetails.getBody().getValue() == null ||
+                    accountdetails.getBody().getValue().getClearedBalance() == null) {
+                throw new UnProcessableEntityException("Exception occurred while processing the account balance. Account response is missing account balance attribute");
+            }
+            if (accountdetails.getBody().getValue().getClearedBalance() < 1) {
                 //String msg = String.format("Insufficient balance in customer's repayment account: %s. Equity contribution amount of %s must be available in the account", loan.getEquityContributionAmount(), loan.getRepaymentAcct());
                 String msg = String.format("Insufficient balance in customer's repayment account: %s. Equity contribution amount of %s must be available in the account", loan.getRepaymentAcct());
                 log.info(msg);
@@ -175,7 +178,7 @@ public class LoanDisbursementService {
                 CustomerJournalDto.CreditEntries creditEntry = CustomerJournalDto.CreditEntries.builder()
                         .creditAmount(equityAmount)
                         .creditNarration("Received as equity contribution amount for loan applied by to customer account : " + loan.getDisburseAcct())
-                        .creditAccountNumber(loan.getDisburseAcct())
+                        .creditAccountNumber(loan.getOtherAcctNo())
                         .build();
 
                 // create debit entry - with amount to be deducted from customer's repayment account.
@@ -217,6 +220,10 @@ public class LoanDisbursementService {
                 log.info("Equity contribution of amount:{} deducted successfully from customer's repayment account " + equityAmount);
             }
         }
+    }
+
+    private boolean isDisbursementToOtherCustomerAccount(LoanModel loan) {
+        return loan.getOtherAcctNo() != null && loan.getDisbursementAccountSource().equals(DisbursementAccountSourceEnum.ACCOUNT_INFORMATION_OF_ANY_OTHER_CUSTOMER);
     }
 
     @Transactional
@@ -706,16 +713,17 @@ public class LoanDisbursementService {
      */
     public CustomerJournalDto createCustomerLoanDisbursementJournalDtoObject(final LoanModel loan, final String debitAccountNumber) {
 
-         // minus equity contribution if the loan requires equity contribution
+        // minus equity contribution if the loan requires equity contribution
         double principleAmount = loan.getPrincipal().doubleValue();
         if (loan.getEquityContribution() != null && loan.getEquityContribution().intValue() > 0) {
             principleAmount = loan.getPrincipal().doubleValue() - ((loan.getEquityContribution().doubleValue() / 100.00) * loan.getPrincipal().doubleValue());
         }
 
         // We are crediting the customer's bank account
+        String receipientAccountNumber = isDisbursementToOtherCustomerAccount(loan) ? loan.getOtherAcctNo() : loan.getDisburseAcct();
         CustomerJournalDto.CreditEntries creditEntries = CustomerJournalDto.CreditEntries.builder()
                 .creditAmount(principleAmount)
-                .creditAccountNumber(loan.getDisburseAcct())
+                .creditAccountNumber(receipientAccountNumber)
                 .creditNarration("Receiving loan amount of " + loan.getCurrency() + ". " + principleAmount + " " +
                         " for loan applied")
                 .build();
@@ -725,7 +733,7 @@ public class LoanDisbursementService {
                 .debitAmount(principleAmount)
                 .debitAccountNumber(debitAccountNumber)
                 .debitNarration("Loan disbursement of amount " + loan.getCurrency() + ". " + principleAmount + " to customer " +
-                        "-Name:" + loan.getCustomerName() + " accountNumber: " + loan.getDisburseAcct())
+                        "-Name:" + (isDisbursementToOtherCustomerAccount(loan) ? loan.getDisbursementAccountSource().name() : loan.getCustomerName()) + " accountNumber: " + receipientAccountNumber)
                 .build();
 
         String approvedDate = getUTCDateTimeStamp();
