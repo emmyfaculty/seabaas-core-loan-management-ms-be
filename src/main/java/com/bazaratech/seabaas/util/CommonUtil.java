@@ -48,14 +48,21 @@ public class CommonUtil {
     }
 
     public static LoanModel updateGateKeeperFields(UserProfileDto userProfile, LoanModel loanModel){
+        String branch = "";
+        String username = userProfile.getUsername() == null ? userProfile.getEmail() : userProfile.getUsername();
+
+        if (!userProfile.getBranch_code().isEmpty()){
+            branch = userProfile.getBranch_code().get(0);
+        }
+
         loanModel.setCreatedById(userProfile.getId());
-        loanModel.setCreatedBy(userProfile.getUsername());
-        loanModel.setLastModifiedBy(userProfile.getUsername());
+        loanModel.setCreatedBy(username);
+        loanModel.setLastModifiedBy(username);
         loanModel.setLastModifiedById(userProfile.getId());
         loanModel.setLastModifiedDate(getCurrentTimestamp());
         loanModel.setDateCreated(getCurrentTimestamp());
         loanModel.setTenantId(userProfile.getTenant_id());
-        loanModel.setInitiatorBranch(userProfile.getBranch_code().get(0));
+        loanModel.setInitiatorBranch(branch);
 
         return loanModel;
     }

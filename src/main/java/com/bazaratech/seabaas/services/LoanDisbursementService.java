@@ -93,7 +93,7 @@ public class LoanDisbursementService {
      * @return
      */
     @Transactional
-    public boolean disburseLoanToCustomer(final LoanModel loan, final String accessToken) throws JsonProcessingException {
+    public boolean disburseLoanToCustomer(final LoanModel loan, final String accessToken){
 
         boolean isDisbursementSuccess = false;
         JournalResponseStatus journalResponse = null;
@@ -600,8 +600,8 @@ public class LoanDisbursementService {
      * @param customerJournalRequest
      */
     @Transactional
-    private LoanModel saveLoanDisbursementDetails(LoanModel loan, Optional<AccountingEntryDto> accountingEntry,
-                                                  final String customerJournalRequest) {
+    public LoanModel saveLoanDisbursementDetails(LoanModel loan, Optional<AccountingEntryDto> accountingEntry,
+                                                 final String customerJournalRequest) {
         DisburseLoanDetailsModel disburseLoanDetailsModel = createDisburseLoanDetailsModelObject(loan,
                 customerJournalRequest);
 
@@ -728,6 +728,7 @@ public class LoanDisbursementService {
                         "-Name:" + loan.getCustomerName() + " accountNumber: " + loan.getDisburseAcct())
                 .build();
 
+        String approvedDate = getUTCDateTimeStamp();
         CustomerJournalDto customerJournalDto = CustomerJournalDto.builder()
                 .requestId(UUID.randomUUID().toString())
                 .initiatedBy(loan.getApprover())
@@ -805,7 +806,7 @@ public class LoanDisbursementService {
         disburseLoanDetailsModel.setCreatedBy(loan.getCreatedBy());
         disburseLoanDetailsModel.setCreatedById(loan.getCreatedById());
         disburseLoanDetailsModel.setDateCreated(LocalDateTime.now());
-        disburseLoanDetailsModel.setApprovedDate(loan.getApprovedDate().toLocalDateTime() != null ? loan.getApprovedDate().toLocalDateTime() : null);
+        disburseLoanDetailsModel.setApprovedDate(loan.getApprovedDate() != null && loan.getApprovedDate().toLocalDateTime() != null ? loan.getApprovedDate().toLocalDateTime() : null);
         disburseLoanDetailsModel.setTenantId(loan.getTenantId());
         disburseLoanDetailsModel.setDisbursementSuccess(false); // since the actual journal posting is yet to happen
         disburseLoanDetailsModel.setJournal_request_body(customerJournalRequest);
