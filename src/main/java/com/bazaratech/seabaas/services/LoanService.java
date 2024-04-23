@@ -851,10 +851,6 @@ public class LoanService {
         return isBetween(updatedLoan.getPrincipal(), BigDecimal.valueOf(productModel.getMinLoanPrincipal()), BigDecimal.valueOf(productModel.getMaxLoanPrincipal()));
     }
 
-    private boolean isInterestRateWithinProductMinAndMax(LoanDto updatedLoan, ProductResponseDto.ProductDataDto product) {
-        return isBetween(BigDecimal.valueOf(updatedLoan.getInterestRate()), BigDecimal.valueOf(product.getMinInterestRate()), BigDecimal.valueOf(product.getMaxInterestRate()));
-    }
-
     // Helper method to get null property names
     private String[] getNullPropertyNames(Object source) {
         final BeanWrapper src = new BeanWrapperImpl(source);

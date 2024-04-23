@@ -74,7 +74,7 @@ public class LoanModel implements Serializable {
     @Column(name = "principal")
     private BigDecimal principal;
 
-    @NotNull
+    //@NotNull
     @Column(name = "interest_rate")
     private Integer interestRate;
 
