@@ -40,6 +40,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Service;
+
 import java.sql.Timestamp;
 import java.time.LocalDateTime;
 import java.util.*;
@@ -92,7 +93,7 @@ public class LoanDisbursementService {
      * @return
      */
     @Transactional
-    public boolean disburseLoanToCustomer(final LoanModel loan, final String accessToken){
+    public boolean disburseLoanToCustomer(final LoanModel loan, final String accessToken) {
 
         boolean isDisbursementSuccess = false;
         JournalResponseStatus journalResponse = null;
@@ -160,6 +161,9 @@ public class LoanDisbursementService {
         if ((loan.getEquityContribution() != null && loan.getEquityContribution().intValue() > 0) && isDisbursementToOtherCustomerAccount(loan)) {
             ResponseEntity<AccountResponseDto> accountdetails = accountRetrieverClient.fetchAccountDetails(loan.getRepaymentAcct());
 
+            if (accountdetails.getBody() == null || accountdetails.getBody().getValue() == null) {
+                throw new UnProcessableEntityException("Exception occurred while processing the account balance. Account response is missing account balance attribute")
+            }
             if (accountdetails.getBody().getValue().getClearedBalance() == null
                     || accountdetails.getBody().getValue().getClearedBalance() < 1) {
                 //String msg = String.format("Insufficient balance in customer's repayment account: %s. Equity contribution amount of %s must be available in the account", loan.getEquityContributionAmount(), loan.getRepaymentAcct());
@@ -709,7 +713,7 @@ public class LoanDisbursementService {
      */
     public CustomerJournalDto createCustomerLoanDisbursementJournalDtoObject(final LoanModel loan, final String debitAccountNumber) {
 
-         // minus equity contribution if the loan requires equity contribution
+        // minus equity contribution if the loan requires equity contribution
         double principleAmount = loan.getPrincipal().doubleValue();
         if (loan.getEquityContribution() != null && loan.getEquityContribution().intValue() > 0) {
             principleAmount = loan.getPrincipal().doubleValue() - ((loan.getEquityContribution().doubleValue() / 100.00) * loan.getPrincipal().doubleValue());
