@@ -41,7 +41,6 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Service;
 
-import java.math.BigDecimal;
 import java.sql.Timestamp;
 import java.time.LocalDateTime;
 import java.util.*;
@@ -117,7 +116,8 @@ public class LoanDisbursementService {
             // deduct equity contributions from customer's repayment account if the loan requires borrower to pay equity
             transferEquityContributionAmount(loan, productResponseDto);
 
-            CustomerJournalDto customerJournalRequestDto = createCustomerJournalDtoObject(loan, accountingEntry.get().getDebitLedger().getAccountNumber());
+
+            CustomerJournalDto customerJournalRequestDto = createCustomerLoanDisbursementJournalDtoObject(loan, accountingEntry.get().getDebitLedger().getAccountNumber());
             String customerJournalRequestString = getCustomerJournalString(customerJournalRequestDto);
 
             // logs the loan disbursement details into the disburse_loan_details table and sets the is_disbursed_successful to 'false'
@@ -156,8 +156,9 @@ public class LoanDisbursementService {
     }
 
     private void transferEquityContributionAmount(LoanModel loan, ProductResponseDto productResponseDto) {
+        log.info("transferEquityContributionAmount() started");
         JournalResponseStatus journalResponse;
-        if (loan.isEquityContributionRequired()) {
+        if (loan.getEquityContribution() != null && loan.getEquityContribution().intValue() > 0) {
             ResponseEntity<AccountResponseDto> accountdetails = accountRetrieverClient.fetchAccountDetails(loan.getRepaymentAcct());
 
             if (accountdetails.getBody().getValue().getClearedBalance() == null
@@ -167,37 +168,19 @@ public class LoanDisbursementService {
                 log.info(msg);
                 throw new NotFoundException(msg);
             } else {
-                Optional<AccountingEntryDto> repaymentAccountEntry = CommonUtil.findAccountingEntryByEventName(productResponseDto.getResponseData().getAccountingEntry(),
-                        AccountEventEnum.PrincipalRepayment);
 
-                if (repaymentAccountEntry.isEmpty()) {
-                    throw new BadRequestException("Account Event 'PrincipalRepayment' is missing in the " +
-                            " accountingEntries for the loan product ID [" + loan.getProductId() + "]");
-                } else if (repaymentAccountEntry.get().getCreditLedger() == null || repaymentAccountEntry.get().getCreditLedger().getAccountNumber() == null) {
-                    throw new BadRequestException("Credit AccountNumber for PrincipalRepayment Ledger is missing in the " +
-                            " accountingEntries for the loan product ID [" + loan.getProductId() + "]");
-                }
+                Double equityAmount;
 
-                // calculate loan principal by factoring in equity contribution
-                // TODO: refactor this to a method to use the isEquityContribution flag once done from frontend 
-                Double loanPrincipal;
-
-                if (loan.getEquityContribution() != null) {
-                    loanPrincipal = loan.getPrincipal().doubleValue() - (loan.getPrincipal().doubleValue()
-                            * (loan.getEquityContribution().doubleValue() / 100));
-                } else {
-                    loanPrincipal = loan.getPrincipal().doubleValue();
-                }
-
+                equityAmount = (loan.getPrincipal().doubleValue() * (loan.getEquityContribution().doubleValue() / 100));
                 CustomerJournalDto.CreditEntries creditEntry = CustomerJournalDto.CreditEntries.builder()
-                        .creditAmount(loanPrincipal)
+                        .creditAmount(equityAmount)
                         .creditNarration("Received as equity contribution amount for loan applied by to customer account : " + loan.getDisburseAcct())
-                        .creditAccountNumber(repaymentAccountEntry.get().getCreditLedger().getAccountNumber())
+                        .creditAccountNumber(loan.getDisburseAcct())
                         .build();
 
                 // create debit entry - with amount to be deducted from customer's repayment account.
                 CustomerJournalDto.DebitEntries debitEntry = CustomerJournalDto.DebitEntries.builder()
-                        .debitAmount(loanPrincipal)
+                        .debitAmount(equityAmount)
                         .debitNarration("Equity contribution payment amount for loan product: " + loan.getProductName())
                         .debitAccountNumber(loan.getRepaymentAcct())
                         .build();
@@ -231,6 +214,7 @@ public class LoanDisbursementService {
                 equityContributionModel.setTransactionReversed(false);
                 EquityContributionModel updatedModel = equityContributionRepository.save(equityContributionModel);
                 journalTransactionsMap.put(updatedModel.getId(), journalResponse.getTransactionId());
+                log.info("Equity contribution of amount:{} deducted successfully from customer's repayment account " + equityAmount);
             }
         }
     }
@@ -710,6 +694,7 @@ public class LoanDisbursementService {
                     equityContributionRepository.save(equityContributionModel);
                 }
             }
+            journalTransactionsMap.remove(transaction.getKey()); // removes entry from the map upon successful reversal
         }
     }
 
@@ -719,21 +704,27 @@ public class LoanDisbursementService {
      * @param loan - the Loan Object
      * @return @{@link CustomerJournalDto}
      */
-    public CustomerJournalDto createCustomerJournalDtoObject(final LoanModel loan, final String debitAccountNumber) {
+    public CustomerJournalDto createCustomerLoanDisbursementJournalDtoObject(final LoanModel loan, final String debitAccountNumber) {
+
+         // minus equity contribution if the loan requires equity contribution
+        double principleAmount = loan.getPrincipal().doubleValue();
+        if (loan.getEquityContribution() != null && loan.getEquityContribution().intValue() > 0) {
+            principleAmount = loan.getPrincipal().doubleValue() - ((loan.getEquityContribution().doubleValue() / 100.00) * loan.getPrincipal().doubleValue());
+        }
 
         // We are crediting the customer's bank account
         CustomerJournalDto.CreditEntries creditEntries = CustomerJournalDto.CreditEntries.builder()
-                .creditAmount(loan.getPrincipal().doubleValue())
+                .creditAmount(principleAmount)
                 .creditAccountNumber(loan.getDisburseAcct())
-                .creditNarration("Receiving loan amount of " + loan.getCurrency() + ". " + loan.getPrincipal().doubleValue() + " " +
+                .creditNarration("Receiving loan amount of " + loan.getCurrency() + ". " + principleAmount + " " +
                         " for loan applied")
                 .build();
 
         // We are debiting the bank's account
         CustomerJournalDto.DebitEntries debitEntries = CustomerJournalDto.DebitEntries.builder()
-                .debitAmount(loan.getPrincipal().doubleValue())
+                .debitAmount(principleAmount)
                 .debitAccountNumber(debitAccountNumber)
-                .debitNarration("Loan disbursement of amount " + loan.getCurrency() + ". " + loan.getPrincipal().doubleValue() + " to customer " +
+                .debitNarration("Loan disbursement of amount " + loan.getCurrency() + ". " + principleAmount + " to customer " +
                         "-Name:" + loan.getCustomerName() + " accountNumber: " + loan.getDisburseAcct())
                 .build();
 
