@@ -127,9 +127,8 @@ public class LoanService {
                 LoanModel loanModel = modelMapper.map(request.getLoan(), LoanModel.class);
                 loanModel.setTenorPeriod(LoanTenorPeriod.valueOf(String.valueOf(request.getLoan().getTenorPeriod())));
 
-                updateGateKeeperFields(userProfile, loanModel);
-
-                loanModel.setSuperUser(userProfile.is_superuser());
+                log.info("LoanService | Create | Decode Token: {}",new Gson().toJson(userProfile));
+                loanModel.setSuperUser(userProfile.getIs_superuser());
                 loanModel.setLoanAccount(null);
                 loanModel.setLoanDraft(false);
                 loanModel.setStatus(LoanStatus.PENDING_APPROVAL);
@@ -138,6 +137,7 @@ public class LoanService {
                 loanModel.setProductName(product.getResponseData().getName());
                 loanModel.setApplicationStage(LoanActivityState.INITIATED);
                 loanModel.setDisbursementAccountSource(request.getLoan().getDisbursementAccountSource());
+                updateGateKeeperFields(userProfile, loanModel);
 
                 // validate the equity requirements on loan product
                 // if (product.getResponseData().getProductEligibilityCriteria() != null && product.getResponseData().getProductEligibilityCriteria().isHasEligibility()) {
@@ -199,7 +199,7 @@ public class LoanService {
                     }
 
                     //log loan activities
-                    recordSystemsAuditEvent(request, "createLoan", res.getLoanId(), LoanActivityState.INITIATED, httpServletRequest);
+                    recordSystemsAuditEvent(request, userProfile, "createLoan", res.getLoanId(), LoanActivityState.INITIATED, httpServletRequest);
                 } catch (Exception e) {
                     log.info("LoanService | createLoan | Exception: ", e);
                     throw new InternalErrorException("Oops! Something went wrong. Contact system administrator: " + e.getLocalizedMessage());
@@ -237,6 +237,7 @@ public class LoanService {
                 .orElseThrow(() -> new NotFoundException("No loan with loan id: " + loanId + " found"));
 
         UserProfileDto userProfile = getUserDetails(retrieveUserDetailsService, token);
+        LoanResponseBodyDto loanResponse;
 
         if (loanModel.getApplicationStage().equals(LoanActivityState.INITIATED)) {
             loanModel.setApplicationStage(LoanActivityState.IN_REVIEW);
@@ -246,18 +247,20 @@ public class LoanService {
 
             loanModel.setLoanRequest(true);
             if (loanModel.isSuperUser()) {
-                loanModel.setApplicationStage(LoanActivityState.APPROVED);
-                loanModel.setApprovedDate(getCurrentTimestamp());
-                loanModel.setApprovedBy(userProfile.getUsername());
-                loanModel.setApprovedById(userProfile.getId());
-                loanModel.setApproverBranch(request.getLoan().getApproverBranch());
+                LoanCheckerRequestDto checkerRequestDto = new LoanCheckerRequestDto();
+                checkerRequestDto.setApprovalStatus(LoanActivityState.APPROVED);
+                checkerRequestDto.setApproverComment("Superuser approval");
+
+                loanResponse = initiateDisbursementAndApproval(loanModel, userProfile,checkerRequestDto,httpServletRequest,token);
+
+                return new ResponseBodyWrapperDto<>(createResponseStatusDto(), loanResponse);
             }
 
             LoanModel result = loanRepository.save(loanModel);
-            LoanResponseBodyDto loanResponse = getLoanResponseBodyDto(result);
+            loanResponse = getLoanResponseBodyDto(result);
 
             logLoanActivities(request, loanId, LoanActivityState.IN_REVIEW, "Individual loan booking initiated by " + userProfile.getFirstname(), userProfile);
-            recordSystemsAuditEvent(request, "requestLoanApproval", loanId, LoanActivityState.IN_REVIEW, httpServletRequest);
+            recordSystemsAuditEvent(request, userProfile, "requestLoanApproval", loanId, LoanActivityState.IN_REVIEW, httpServletRequest);
 
             return new ResponseBodyWrapperDto<>(createResponseStatusDto(), loanResponse);
         } else {
@@ -320,7 +323,7 @@ public class LoanService {
                 LoanResponseBodyDto loanResponse = getLoanResponseBodyDto(updated);
 
                 logLoanActivities(request, loanId, LoanActivityState.IN_REVIEW, "Individual loan booking updated by " + userProfile.getFirstname(), userProfile);
-                recordSystemsAuditEvent(request, "updateLoan", loanId, LoanActivityState.UPDATED, httpServletRequest);
+                recordSystemsAuditEvent(request, userProfile, "updateLoan", loanId, LoanActivityState.UPDATED, httpServletRequest);
 
                 return new ResponseBodyWrapperDto<>(createResponseStatusDto(), loanResponse);
                 /*} else {
@@ -346,7 +349,6 @@ public class LoanService {
 
         UserProfileDto userProfile = getUserDetails(retrieveUserDetailsService, accessToken);
 
-        LoanModel updatedLoan;
         existingLoan.setApprovedBy(userProfile.getUsername());
         existingLoan.setApprovedById(userProfile.getId());
         existingLoan.setApprovedDate(getCurrentTimestamp());
@@ -354,32 +356,7 @@ public class LoanService {
         existingLoan.setApproverBranch(request.getBranch());
         LoanResponseBodyDto loanResponse;
 
-        loanActorsRepository.save(populateLoanActorObject(userProfile, LoanActorTypeEnum.REVIEWER, loanId));
-
-        // check if loan disbursement is set to disbursed on SCHEDULED_DISBURSEMENT_DATE or upon approval
-        if (disbursementMethodService.isDisbursementDateRequired(existingLoan.getDisburseMethod()) &&
-                (existingLoan.getDisburseDate()).compareTo(Timestamp.valueOf(LocalDateTime.now())) > 0) {
-            existingLoan.setDisburseDate(Timestamp.valueOf(existingLoan.getDisburseDate().toString()));
-            updatedLoan = changeLoanObjectStatusToApproved(request, userProfile, existingLoan);
-            loanRepository.save(updatedLoan);
-
-            loanResponse = getLoanResponseBodyDto(updatedLoan);
-            RequestBodyWrapperDto requestBodyWrapperDto = new RequestBodyWrapperDto();
-            requestBodyWrapperDto.setPermission(request.getPermission());
-
-            logLoanActivities(requestBodyWrapperDto, loanId, request.getApprovalStatus(), "Individual loan booking reviewed by " + userProfile.getFirstname(), userProfile);
-            recordSystemsAuditEvent(requestBodyWrapperDto, "confirmAction", loanId, request.getApprovalStatus(), httpServletRequest);
-
-        } else {
-            updatedLoan = changeLoanObjectStatusToApproved(request, userProfile, existingLoan);
-            loanDisbursementService.disburseLoanToCustomer(updatedLoan, accessToken);
-
-            loanResponse = getLoanResponseBodyDto(updatedLoan);
-            RequestBodyWrapperDto requestBodyWrapperDto = new RequestBodyWrapperDto();
-            requestBodyWrapperDto.setPermission(request.getPermission());
-            logLoanActivities(requestBodyWrapperDto, loanId, LoanActivityState.PERFORMING, "Individual loan approved and disbursed by " + userProfile.getFirstname(), userProfile);
-            recordSystemsAuditEvent(requestBodyWrapperDto, "disburseLoan", loanId, LoanActivityState.PERFORMING, httpServletRequest);
-        }
+        loanResponse = initiateDisbursementAndApproval(existingLoan, userProfile,request,httpServletRequest,accessToken);
 
         //check if interest accrual is set to ON_REQUEST_APPROVAL
         // if(updatedLoan.getInterestAccrualOption().equals(InterestAccrualOptionEnum.ON_REQUEST_APPROVAL)){
@@ -390,8 +367,48 @@ public class LoanService {
 
     }
 
-    private LoanModel changeLoanObjectStatusToApproved(LoanCheckerRequestDto request, UserProfileDto user, LoanModel existingLoan) {
-        if (request.getApprovalStatus().equals(LoanActivityState.APPROVED)) {
+    private LoanResponseBodyDto initiateDisbursementAndApproval(LoanModel existingLoan, UserProfileDto userProfile, LoanCheckerRequestDto request, HttpServletRequest httpServletRequest, String accessToken){
+        UUID loanId = existingLoan.getLoanId();
+        loanActorsRepository.save(populateLoanActorObject(userProfile, LoanActorTypeEnum.REVIEWER, loanId));
+        LoanResponseBodyDto loanResponse;
+        LoanModel updatedLoan;
+        // check if loan disbursement is set to disbursed on SCHEDULED_DISBURSEMENT_DATE or upon approval
+        if (disbursementMethodService.isDisbursementDateRequired(existingLoan.getDisburseMethod()) &&
+                (existingLoan.getDisburseDate()).compareTo(Timestamp.valueOf(LocalDateTime.now())) > 0) {
+            existingLoan.setDisburseDate(Timestamp.valueOf(existingLoan.getDisburseDate().toString()));
+            updatedLoan = changeLoanObjectStatusToApproved(request.getApprovalStatus(), request.getApproverComment(), userProfile, existingLoan);
+            loanRepository.save(updatedLoan);
+
+            loanResponse = getLoanResponseBodyDto(updatedLoan);
+            RequestBodyWrapperDto requestBodyWrapperDto = new RequestBodyWrapperDto();
+            requestBodyWrapperDto.setPermission(request.getPermission());
+
+            logLoanActivities(requestBodyWrapperDto, loanId, request.getApprovalStatus(), "Individual loan booking reviewed by " + userProfile.getFirstname(), userProfile);
+            recordSystemsAuditEvent(requestBodyWrapperDto, userProfile, "confirmAction", loanId, request.getApprovalStatus(), httpServletRequest);
+
+        } else {
+            //disburse then approve
+            loanDisbursementService.disburseLoanToCustomer(existingLoan, accessToken);
+            updatedLoan = changeLoanObjectStatusToApproved(request.getApprovalStatus(), request.getApproverComment(), userProfile, existingLoan);
+
+            loanResponse = getLoanResponseBodyDto(updatedLoan);
+            RequestBodyWrapperDto requestBodyWrapperDto = new RequestBodyWrapperDto();
+            requestBodyWrapperDto.setPermission(request.getPermission());
+            logLoanActivities(requestBodyWrapperDto, loanId, LoanActivityState.PERFORMING, "Individual loan approved and disbursed by " + userProfile.getFirstname(), userProfile);
+            recordSystemsAuditEvent(requestBodyWrapperDto, userProfile,"disburseLoan", loanId, LoanActivityState.PERFORMING, httpServletRequest);
+        }
+        return loanResponse;
+    }
+
+    private LoanModel changeLoanObjectStatusToApproved(LoanActivityState loanActivityState, String comment, UserProfileDto user, LoanModel existingLoan) {
+        String branch = "";
+        String username = user.getUsername() == null ? user.getEmail() : user.getUsername();
+
+        if (!user.getBranch_code().isEmpty()){
+            branch = user.getBranch_code().get(0);
+        }
+
+        if (loanActivityState.equals(LoanActivityState.APPROVED)) {
             String loanAccountNumber = LoanAccountNumberGenerator
                     .generateLoanAccountNumber(existingLoan.getDateCreated(),
                             existingLoan.getCustomerId(),
@@ -402,16 +419,16 @@ public class LoanService {
             existingLoan.setLoanAccount(loanAccountNumber);
         }
 
-        existingLoan.setApprovedBy(user.getUsername());
+        existingLoan.setApprovedBy(username);
         existingLoan.setApprovedById(user.getId());
         existingLoan.setApprovedDate(getCurrentTimestamp());
         existingLoan.setApprover(user.getUsername());
-        existingLoan.setApproverBranch(request.getBranch());
-        existingLoan.setApproverComment(request.getApproverComment());
-        existingLoan.setLastModifiedBy(user.getUsername());
+        existingLoan.setApproverBranch(branch);
+        existingLoan.setApproverComment(comment);
+        existingLoan.setLastModifiedBy(username);
         existingLoan.setLastModifiedById(user.getId());
         existingLoan.setLastModifiedDate(getCurrentTimestamp());
-        existingLoan.setApplicationStage(request.getApprovalStatus());
+        existingLoan.setApplicationStage(loanActivityState);
         existingLoan.setStatus(LoanStatus.APPROVED);
         return existingLoan;
     }
@@ -435,7 +452,7 @@ public class LoanService {
 
         //log loan activities
         logLoanActivities(request, loanId, LoanActivityState.CANCELLED, "Individual loan booking deleted by " + userProfile.getFirstname(), userProfile);
-        recordSystemsAuditEvent(request, "deleteLoan", loanId, LoanActivityState.DELETED, httpServletRequest);
+        recordSystemsAuditEvent(request, userProfile, "deleteLoan", loanId, LoanActivityState.DELETED, httpServletRequest);
 
         return new ResponseBodyWrapperDto<>(createResponseStatusDto(), new LoanResponseBodyDto());
     }
@@ -452,7 +469,7 @@ public class LoanService {
 
         LoanResponseBodyDto loanResponse = getLoanResponseBodyDto(existingLoan);
 
-        recordSystemsAuditEvent(request, "retrieveLoanByLoanId", loanId, LoanActivityState.RETRIEVE, httpServletRequest);
+        recordSystemsAuditEvent(request, userProfile, "retrieveLoanByLoanId", loanId, LoanActivityState.RETRIEVE, httpServletRequest);
 
         return new ResponseBodyWrapperDto<>(createResponseStatusDto(), loanResponse);
     }
@@ -478,7 +495,7 @@ public class LoanService {
         List<LoanResponseBodyDto> existingLoan = loanRepository.findByProductIdAndRequestStatusOrderByDateCreatedDesc(productId, RequestStatusEnum.ACTIVE)
                 .stream().map(model -> {
                     LoanResponseBodyDto loanResponse = getLoanResponseBodyDto(model);
-                    recordSystemsAuditEvent(request, "retrieveLoanByProductId", model.getLoanId(), LoanActivityState.RETRIEVE, httpServletRequest);
+                    recordSystemsAuditEvent(request, userProfile,"retrieveLoanByProductId", model.getLoanId(), LoanActivityState.RETRIEVE, httpServletRequest);
 
                     return loanResponse;
                 }).toList();
@@ -517,7 +534,7 @@ public class LoanService {
 
             loanActorsRepository.save(populateLoanActorObject(userProfile, LoanActorTypeEnum.INITIATOR, draft.getLoanId()));
 
-            recordSystemsAuditDraftEvent(request, "createLoanDraft", draft.getLoanId(), LoanActivityState.DRAFT, httpServletRequest);
+            recordSystemsAuditDraftEvent(request, userProfile, "createLoanDraft", draft.getLoanId(), LoanActivityState.DRAFT, httpServletRequest);
         } catch (Exception e) {
             throw new InternalErrorException("Oops! Something went wrong. Contact system administrator. Error: " + e.getMessage());
         }
@@ -561,7 +578,7 @@ public class LoanService {
 
             LoanModel draft = loanRepository.save(draftLoan);
             loanResponse = getLoanResponseBodyDto(draft);
-            recordSystemsAuditDraftEvent(request, "updateLoanDraft", draft.getLoanId(), LoanActivityState.DRAFT, httpServletRequest);
+            recordSystemsAuditDraftEvent(request, userProfile,"updateLoanDraft", draft.getLoanId(), LoanActivityState.DRAFT, httpServletRequest);
         } catch (Exception e) {
             log.info("LoanService | updateLoanDraft | Exception: " + e.getMessage());
             throw new InternalErrorException("Oops! Something went wrong. Please contact the system administrator: " + e.getLocalizedMessage());
@@ -582,7 +599,7 @@ public class LoanService {
                 .map(loanDraft -> {
                     LoanResponseBodyDto loanResponse = getLoanResponseBodyDto(loanDraft);
 
-                    recordSystemsAuditEvent(request, "fetchAllLoanDrafts", loanDraft.getLoanId(), LoanActivityState.RETRIEVE, httpServletRequest);
+                    recordSystemsAuditEvent(request, userProfile,"fetchAllLoanDrafts", loanDraft.getLoanId(), LoanActivityState.RETRIEVE, httpServletRequest);
                     return loanResponse;
                 }).collect(Collectors.toList());
         if (existingLoanDraft.isEmpty())
@@ -603,7 +620,7 @@ public class LoanService {
                 .map(model -> {
 
                     LoanResponseBodyDto loanResponse = getLoanResponseBodyDto(model);
-                    recordSystemsAuditEvent(request, "filterLoans", loanId, LoanActivityState.RETRIEVE, httpServletRequest);
+                    recordSystemsAuditEvent(request, userProfile,"filterLoans", loanId, LoanActivityState.RETRIEVE, httpServletRequest);
                     return loanResponse;
                 })
                 .toList();
@@ -625,7 +642,7 @@ public class LoanService {
 
                     LoanResponseBodyDto loanResponse = getLoanResponseBodyDto(model);
 
-                    recordSystemsAuditEvent(request, "getAllLoans", model.getLoanId(), LoanActivityState.RETRIEVE, httpServletRequest);
+                    recordSystemsAuditEvent(request, userProfile,"getAllLoans", model.getLoanId(), LoanActivityState.RETRIEVE, httpServletRequest);
                     return loanResponse;
                 });
         return new ResponseBodyWrapperDto<>(createResponseStatusDto(), loanBody);
@@ -641,7 +658,7 @@ public class LoanService {
         List<LoanResponseBodyDto> loans = loanRepository.findByCreatedByIdAndApplicationStageAndRequestStatusOrderByDateCreatedDesc(userId, LoanActivityState.DRAFT, RequestStatusEnum.ACTIVE)
                 .stream().map(model -> {
                     LoanResponseBodyDto loanResponse = getLoanResponseBodyDto(model);
-                    recordSystemsAuditEvent(request, "findLoanDraftByUserId", model.getLoanId(), LoanActivityState.RETRIEVE, httpServletRequest);
+                    recordSystemsAuditEvent(request, userProfile, "findLoanDraftByUserId", model.getLoanId(), LoanActivityState.RETRIEVE, httpServletRequest);
                     return loanResponse;
                 }).toList();
         if (loans.isEmpty())
@@ -662,7 +679,7 @@ public class LoanService {
 
                     LoanResponseBodyDto loanResponse = getLoanResponseBodyDto(model);
 
-                    recordSystemsAuditEvent(request, "listAllPendingLoans", model.getLoanId(), LoanActivityState.RETRIEVE, httpServletRequest);
+                    recordSystemsAuditEvent(request, userProfile,"listAllPendingLoans", model.getLoanId(), LoanActivityState.RETRIEVE, httpServletRequest);
                     return loanResponse;
                 });
         return new ResponseBodyWrapperDto<>(createResponseStatusDto(), loans);
@@ -679,7 +696,7 @@ public class LoanService {
                 .map(model -> {
                     LoanResponseBodyDto loanResponse = getLoanResponseBodyDto(model);
 
-                    recordSystemsAuditEvent(request, "filterByLoanStatus", model.getLoanId(), LoanActivityState.RETRIEVE, httpServletRequest);
+                    recordSystemsAuditEvent(request, userProfile,"filterByLoanStatus", model.getLoanId(), LoanActivityState.RETRIEVE, httpServletRequest);
                     return loanResponse;
                 });
         if (loanBody.isEmpty())
@@ -694,7 +711,7 @@ public class LoanService {
         request.getPermission().getUser().setUsername(userProfile.getUsername());
         request.getPermission().getUser().setId(userProfile.getId());
 
-        recordSystemsAuditEvent(request, "fetchAllLoanStatus", UUID.randomUUID(), LoanActivityState.RETRIEVE, httpServletRequest);
+        recordSystemsAuditEvent(request, userProfile, "fetchAllLoanStatus", UUID.randomUUID(), LoanActivityState.RETRIEVE, httpServletRequest);
         return new ResponseBodyWrapperDto<>(createResponseStatusDto(), Arrays.asList(LoanActivityState.values()));
     }
 
@@ -733,7 +750,7 @@ public class LoanService {
         LoanResponseBodyDto loanResponse = getLoanResponseBodyDto(reroutedLoan);
 
         logLoanRoutingActivities(request, loanId, "Individual loan booking rejected by " + userProfile.getUsername(), userProfile);
-        routingLoanSystemsAuditEvent(request, loanId, httpServletRequest);
+        routingLoanSystemsAuditEvent(request, userProfile,loanId, httpServletRequest);
 
         return new ResponseBodyWrapperDto<>(createResponseStatusDto(), loanResponse);
     }
@@ -767,8 +784,16 @@ public class LoanService {
 
     @Async
     protected void logLoanActivities(RequestBodyWrapperDto request, UUID loanId, LoanActivityState state, String method, UserProfileDto user) {
+
+        String branch = "";
+        String username = user.getUsername() == null ? user.getEmail() : user.getUsername();
+
+        if (!user.getBranch_code().isEmpty()){
+            branch = user.getBranch_code().get(0);
+        }
+
         LoanActivityModel loanActivityModel = new LoanActivityModel();
-        loanActivityModel.setCreatedBy(user.getUsername());
+        loanActivityModel.setCreatedBy(username);
         loanActivityModel.setLoanId(loanId);
         loanActivityModel.setDateCreated(getCurrentTimestamp());
         loanActivityModel.setAction(state);
@@ -857,16 +882,22 @@ public class LoanService {
     }
 
     @Async
-    public void recordSystemsAuditEvent(RequestBodyWrapperDto request, String eventName, UUID loanId, LoanActivityState eventType, HttpServletRequest httpServletRequest) {
+    public void recordSystemsAuditEvent(RequestBodyWrapperDto request,UserProfileDto user, String eventName, UUID loanId, LoanActivityState eventType, HttpServletRequest httpServletRequest) {
+        String branch = "";
+        String username = user.getUsername() == null ? user.getEmail() : user.getUsername();
+
+        if (!user.getBranch_code().isEmpty()){
+            branch = user.getBranch_code().get(0);
+        }
         SystemEventsAuditModel systemEventsAuditModel = new SystemEventsAuditModel();
         systemEventsAuditModel.setDateCreated(getCurrentTimestamp());
         systemEventsAuditModel.setEventDescription(eventName);
         systemEventsAuditModel.setEventType(eventType);
         systemEventsAuditModel.setLoanId(loanId);
         systemEventsAuditModel.setDetails(new Gson().toJson(request));
-        systemEventsAuditModel.setActorId(request.getPermission().getUser().getId());
-        systemEventsAuditModel.setActorUsername(request.getPermission().getUser().getUsername());
-        systemEventsAuditModel.setCreatedBy(request.getPermission().getUser().getUsername());
+        systemEventsAuditModel.setActorId(user.getId());
+        systemEventsAuditModel.setActorUsername(username);
+        systemEventsAuditModel.setCreatedBy(username);
         systemEventsAuditModel.setAccessIpAddress(httpServletRequest.getRemoteAddr());
         systemEventsAuditModel.setUserAgent(httpServletRequest.getHeader("User-Agent"));
 
@@ -874,16 +905,23 @@ public class LoanService {
     }
 
     @Async
-    protected void routingLoanSystemsAuditEvent(RequestBodyWrapperLoanRoutingDto request, UUID loanId, HttpServletRequest httpServletRequest) {
+    protected void routingLoanSystemsAuditEvent(RequestBodyWrapperLoanRoutingDto request,UserProfileDto user, UUID loanId, HttpServletRequest httpServletRequest) {
+        String branch = "";
+        String username = user.getUsername() == null ? user.getEmail() : user.getUsername();
+
+        if (!user.getBranch_code().isEmpty()){
+            branch = user.getBranch_code().get(0);
+        }
+
         SystemEventsAuditModel systemEventsAuditModel = new SystemEventsAuditModel();
         systemEventsAuditModel.setDateCreated(getCurrentTimestamp());
         systemEventsAuditModel.setEventDescription("routingLoans");
         systemEventsAuditModel.setEventType(LoanActivityState.UPDATED);
         systemEventsAuditModel.setLoanId(loanId);
         systemEventsAuditModel.setDetails(new Gson().toJson(request));
-        systemEventsAuditModel.setActorId(request.getPermission().getUser().getId());
-        systemEventsAuditModel.setActorUsername(request.getPermission().getUser().getUsername());
-        systemEventsAuditModel.setCreatedBy(request.getPermission().getUser().getUsername());
+        systemEventsAuditModel.setActorId(user.getId());
+        systemEventsAuditModel.setActorUsername(username);
+        systemEventsAuditModel.setCreatedBy(username);
         systemEventsAuditModel.setAccessIpAddress(httpServletRequest.getRemoteAddr());
         systemEventsAuditModel.setUserAgent(httpServletRequest.getHeader("User-Agent"));
 
@@ -891,39 +929,27 @@ public class LoanService {
     }
 
     @Async
-    protected void recordSystemsAuditDraftEvent(RequestBodyWrapperDraftDto request, String eventName, UUID loanId, LoanActivityState eventType, HttpServletRequest httpServletRequest) {
+    protected void recordSystemsAuditDraftEvent(RequestBodyWrapperDraftDto request, UserProfileDto user, String eventName, UUID loanId, LoanActivityState eventType, HttpServletRequest httpServletRequest) {
+        String branch = "";
+        String username = user.getUsername() == null ? user.getEmail() : user.getUsername();
+
+        if (!user.getBranch_code().isEmpty()){
+            branch = user.getBranch_code().get(0);
+        }
+
         SystemEventsAuditModel systemEventsAuditModel = new SystemEventsAuditModel();
         systemEventsAuditModel.setDateCreated(getCurrentTimestamp());
         systemEventsAuditModel.setEventDescription(eventName);
         systemEventsAuditModel.setEventType(eventType);
         systemEventsAuditModel.setLoanId(loanId);
         systemEventsAuditModel.setDetails(new Gson().toJson(request));
-        systemEventsAuditModel.setActorId(request.getPermission().getUser().getId());
-        systemEventsAuditModel.setActorUsername(request.getPermission().getUser().getUsername());
-        systemEventsAuditModel.setCreatedBy(request.getPermission().getUser().getUsername());
+        systemEventsAuditModel.setActorId(user.getId());
+        systemEventsAuditModel.setActorUsername(username);
+        systemEventsAuditModel.setCreatedBy(username);
         systemEventsAuditModel.setAccessIpAddress(httpServletRequest.getRemoteAddr());
         systemEventsAuditModel.setUserAgent(httpServletRequest.getHeader("User-Agent"));
 
         systemEventsAuditService.createEvent(systemEventsAuditModel);
     }
-    /*
-    public void persistLoanActor(LoanActorModel loanActor){
-        loanActorsRepository.save(loanActor);
-    }
-
-
-     */
-
-    // @Async
-    // protected void initiateInterestAccrual(LoanModel loan) {
-    //     //check if interest accrual is on approval
-    //     if (InterestAccrualOptionEnum.SCHEDULED_DATE.equals(loan.getInterestAccrualOption())) {
-    //         //scheduled date
-    //     } else {
-    //         //on approval - Accrue interest on approval
-    //         EODService eodService = new EODService();
-    //         eodService.calculateInterestAccured(loan);
-    //     }
-    // }
 
 }
