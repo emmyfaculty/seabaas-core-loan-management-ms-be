@@ -25,6 +25,8 @@ public class EquityContributionModel implements Serializable {
     @GenericGenerator(name = "uuid2", strategy = "uuid2")
     @Column(name = "id", columnDefinition = "BINARY(16)")
     private UUID id;
+    @Column(name = "created_by_id")
+    private UUID createdById;
     @Basic(optional = false)
     @Column(name = "created_by")
     private String createdBy;
@@ -49,16 +51,16 @@ public class EquityContributionModel implements Serializable {
     @Column(name = "delete_by")
     private String deleteBy;
     @Lob
-    @JdbcTypeCode(SqlTypes.JSON)
     @Column(name = "journal_request_body", columnDefinition = "jsonb")
+    @JdbcTypeCode(SqlTypes.JSON)
     private String journal_request_body;
     @Lob
-    @JdbcTypeCode(SqlTypes.JSON)
     @Column(name = "journal_response_body", columnDefinition = "jsonb")
+    @JdbcTypeCode(SqlTypes.JSON)
     private String journal_response_body;
     @Lob
-    @JdbcTypeCode(SqlTypes.JSON)
     @Column(name = "transaction_reversal_body", columnDefinition = "jsonb")
+    @JdbcTypeCode(SqlTypes.JSON)
     private String transactionReversalBody;
     @Column(name = "is_transaction_reversed")
     private boolean isTransactionReversed = false;

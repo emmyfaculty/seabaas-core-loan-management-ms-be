@@ -23,7 +23,7 @@ public class TaxDetailRetriever {
         ResponseEntity<TaxResponseBodyDto> response = taxFeignClient.fetchTaxDetails(taxId, token);
 
         if (response.getStatusCode().is2xxSuccessful()) {
-            if (!response.getBody().getData().getTax_values().isEmpty()) {
+            if (!response.getBody().getData().getTax_values().isEmpty() || !response.getBody().getData().getTax_impacted_ledgers().isEmpty()) {
                 return response.getBody();
             } else {
                 log.error("Taxes are not configured for this tax [id={}]. Please configure this tax properly and try again", taxId);
