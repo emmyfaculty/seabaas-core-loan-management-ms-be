@@ -6,12 +6,7 @@ import com.bazaratech.seabaas.dto.request.UserDto;
 import com.bazaratech.seabaas.dto.response.LoanResponseBodyDto;
 import com.bazaratech.seabaas.dto.response.ResponseBodyWrapperDto;
 import com.bazaratech.seabaas.dto.response.ResponseStatusDto;
-import com.bazaratech.seabaas.enums.ApprovalByEnum;
-import com.bazaratech.seabaas.enums.InitiatedByEnum;
-import com.bazaratech.seabaas.enums.LoanActivityState;
-import com.bazaratech.seabaas.enums.LoanFilterRecordStatus;
-import com.bazaratech.seabaas.enums.LoanFilterRequestStatus;
-import com.bazaratech.seabaas.enums.RequestStatusEnum;
+import com.bazaratech.seabaas.enums.*;
 import com.bazaratech.seabaas.exceptions.NotFoundException;
 import com.bazaratech.seabaas.model.LoanActivityModel;
 import com.bazaratech.seabaas.model.LoanModel;
@@ -198,6 +193,29 @@ public class DashboardFilterService {
             return loanResponse;
         });
 
+        return new ResponseBodyWrapperDto<>(createResponseStatusDto(), loanDtoPage);
+    }
+
+
+    public ResponseBodyWrapperDto<Page<LoanResponseBodyDto>> fetchLoansByAccountNumber(String accountNumber, LoanStatus status,
+                                                                                       RequestStatusEnum requestStatus, Pageable pageable,
+                                                                                       RequestBodyWrapperDto request,
+                                                                                       HttpServletRequest httpServletRequest) {
+
+        Page<LoanModel> loanModels = loanRepository.findAllByAcctNoAndStatusAndRequestStatus(accountNumber, status, requestStatus, pageable);
+
+        Page<LoanResponseBodyDto> loanDtoPage = loanModels.map(model -> {
+            LoanResponseBodyDto loanResponse = new LoanResponseBodyDto();
+            loanResponse.setLoan(convertModelToDto(model));
+            loanResponse.setLoanAccount(model.getLoanAccount());
+            loanResponse.setLoanId(model.getLoanId());
+            loanResponse.setLoanStatus(model.getApplicationStage());
+            loanResponse.setProductName(model.getProductName());
+            loanResponse.setUpdatedOn(model.getLastModifiedDate());
+
+            recordSystemsAuditEvent(request, "fetchLoansByAccountNumber", model.getLoanId(), LoanActivityState.RETRIEVE, httpServletRequest);
+            return loanResponse;
+        });
         return new ResponseBodyWrapperDto<>(createResponseStatusDto(), loanDtoPage);
     }
 
