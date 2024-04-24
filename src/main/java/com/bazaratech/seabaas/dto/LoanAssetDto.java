@@ -1,5 +1,6 @@
 package com.bazaratech.seabaas.dto;
 
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import jakarta.persistence.Lob;
 import lombok.Getter;
 import lombok.Setter;
@@ -11,6 +12,7 @@ import java.util.UUID;
 
 @Getter
 @Setter
+@JsonIgnoreProperties(ignoreUnknown = true)
 public class LoanAssetDto {
     private UUID id;
     private UUID assetId;
@@ -22,4 +24,5 @@ public class LoanAssetDto {
     private UUID loanId;
     private UUID collateralId;
     private String documentContent;
+    private String collateralType;
 }
