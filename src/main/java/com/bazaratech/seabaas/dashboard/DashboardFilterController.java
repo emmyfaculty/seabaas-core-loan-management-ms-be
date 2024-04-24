@@ -105,6 +105,12 @@ public class DashboardFilterController {
 
     }
 
+    @Operation(summary = "Get all loan record by account number", description = "Retrieve a paginated list of all loan records attached to an account number")
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "Successful operation", content = {
+                    @Content(mediaType = "application/json", schema = @Schema(implementation = ResponseBodyWrapperDto.class)) }),
+            @ApiResponse(responseCode = "401",description = "Unauthorized", content = { @Content(schema = @Schema()) })
+    })
     @GetMapping(value = "/search", produces = MediaType.APPLICATION_JSON_VALUE)
     public ResponseBodyWrapperDto<Page<LoanResponseBodyDto>> fetchLoansByAccountNumber(@RequestHeader(value = "accessToken") String token,
                                                                                       @RequestParam("userId") UUID userId,
