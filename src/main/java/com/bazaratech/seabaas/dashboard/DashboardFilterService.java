@@ -197,28 +197,6 @@ public class DashboardFilterService {
     }
 
 
-    public ResponseBodyWrapperDto<Page<LoanResponseBodyDto>> fetchLoansByAccountNumber(String accountNumber, LoanStatus status,
-                                                                                       RequestStatusEnum requestStatus, Pageable pageable,
-                                                                                       RequestBodyWrapperDto request,
-                                                                                       HttpServletRequest httpServletRequest) {
-
-        Page<LoanModel> loanModels = loanRepository.findAllByAcctNoAndStatusAndRequestStatus(accountNumber, status, requestStatus, pageable);
-
-        Page<LoanResponseBodyDto> loanDtoPage = loanModels.map(model -> {
-            LoanResponseBodyDto loanResponse = new LoanResponseBodyDto();
-            loanResponse.setLoan(convertModelToDto(model));
-            loanResponse.setLoanAccount(model.getLoanAccount());
-            loanResponse.setLoanId(model.getLoanId());
-            loanResponse.setLoanStatus(model.getApplicationStage());
-            loanResponse.setProductName(model.getProductName());
-            loanResponse.setUpdatedOn(model.getLastModifiedDate());
-
-            recordSystemsAuditEvent(request, "fetchLoansByAccountNumber", model.getLoanId(), LoanActivityState.RETRIEVE, httpServletRequest);
-            return loanResponse;
-        });
-        return new ResponseBodyWrapperDto<>(createResponseStatusDto(), loanDtoPage);
-    }
-
     private Page<LoanModel> applyRecordFilters(UUID userId, String username, LoanActivityState loanStatus,
                                                String branch, ApprovalByEnum sentTo, InitiatedByEnum initiatedBy,
                                                String startDate, String endDate,

@@ -105,27 +105,6 @@ public class DashboardFilterController {
 
     }
 
-    @Operation(summary = "Get all loan record by account number", description = "Retrieve a paginated list of all loan records attached to an account number")
-    @ApiResponses({
-            @ApiResponse(responseCode = "200", description = "Successful operation", content = {
-                    @Content(mediaType = "application/json", schema = @Schema(implementation = ResponseBodyWrapperDto.class)) }),
-            @ApiResponse(responseCode = "401",description = "Unauthorized", content = { @Content(schema = @Schema()) })
-    })
-    @GetMapping(value = "/search", produces = MediaType.APPLICATION_JSON_VALUE)
-    public ResponseBodyWrapperDto<Page<LoanResponseBodyDto>> fetchLoansByAccountNumber(@RequestHeader(value = "accessToken") String token,
-                                                                                      @RequestParam("userId") UUID userId,
-                                                                                      @RequestParam("username") String username,
-                                                                                      @RequestParam(value = "accountNumber") @Pattern(regexp = "^\\d{10}$", message = "NUBAN account number must be 10 digits") String accountNumber,
-                                                                                      @RequestParam(value = "loanStatus", required = false, defaultValue = "APPROVED") LoanStatus loanStatus,
-                                                                                      @RequestParam(value = "requestStatus", required = false, defaultValue = "ACTIVE")RequestStatusEnum requestStatus,
-                                                                                      @RequestParam(name = "page", defaultValue = "0") int page,
-                                                                                      @RequestParam(name = "size", defaultValue = "50") int size) {
-
-
-        CommonUtil.validateToken(authTokenValidatorService,token);
-
-        return ResponseEntity.ok(dashboardFilterService.fetchLoansByAccountNumber(accountNumber, loanStatus, requestStatus, CommonUtil.pageable(page, size),populateUserDetails(userId,username),httpServletRequest)).getBody();
-    }
 
     @Operation(summary = "Get all loans updated within a specified date range")
     @ApiResponses({
