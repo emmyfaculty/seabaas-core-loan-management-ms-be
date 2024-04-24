@@ -22,6 +22,7 @@ import com.bazaratech.seabaas.exceptions.BadRequestException;
 import com.bazaratech.seabaas.exceptions.InternalErrorException;
 import com.bazaratech.seabaas.exceptions.NotFoundException;
 import com.bazaratech.seabaas.model.LoanActivityModel;
+import com.bazaratech.seabaas.model.LoanAssetModel;
 import com.bazaratech.seabaas.model.LoanModel;
 import com.bazaratech.seabaas.model.SystemEventsAuditModel;
 import com.bazaratech.seabaas.repository.LoanActivityRepository;
@@ -48,7 +49,6 @@ import org.springframework.stereotype.Service;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
-import java.sql.Array;
 import java.sql.Timestamp;
 import java.time.Duration;
 import java.time.LocalDateTime;
@@ -196,7 +196,7 @@ public class LoanService {
                     loanActorsRepository.save(populateLoanActorObject(userProfile, LoanActorTypeEnum.INITIATOR, res.getLoanId()));
 
                     if (request.getCollateral() != null && !request.getCollateral().isEmpty()) {
-                        associateCollateralsWithLoan(request, res);
+                        associateCollateralsWithLoan(request, res.getLoanId());
                     }
 
                     //log loan activities
@@ -223,14 +223,13 @@ public class LoanService {
         }
     }
 
-    private void associateCollateralsWithLoan(RequestBodyWrapperDto request, LoanModel res) {
-        request.getCollateral().forEach(collateralId -> {
-            loanAssetRepository.findByCollateralId(collateralId)
-                    .forEach(singleAsset -> {
-                        singleAsset.setLoanId(res.getLoanId());
-                        loanAssetRepository.save(singleAsset);
-                    });
-        });
+    private void associateCollateralsWithLoan(RequestBodyWrapperDto request, UUID loanId) {
+
+        request.getCollateral().forEach(collateralId -> loanAssetRepository.findByCollateralId(collateralId)
+                .ifPresent(asset -> {
+                    asset.setLoanId(loanId);
+                    loanAssetRepository.save(asset);
+                }));
     }
 
     public ResponseBodyWrapperDto<LoanResponseBodyDto> requestLoanApproval(UUID loanId, String token, RequestBodyWrapperDto request, HttpServletRequest httpServletRequest) {
