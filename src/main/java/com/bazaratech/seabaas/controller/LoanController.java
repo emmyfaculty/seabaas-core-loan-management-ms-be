@@ -394,7 +394,7 @@ public class LoanController {
     public ResponseBodyWrapperDto<Page<LoanResponseBodyDto>> fetchApprovedLoansByAccountNumber(@RequestHeader(value = "accessToken") String token,
                                                                                        @RequestParam("userId") UUID userId,
                                                                                        @RequestParam("username") String username,
-                                                                                       @RequestParam(value = "accountNumber") @Pattern(regexp = "^\\d{10}$", message = "NUBAN account number must be 10 digits") String accountNumber,
+                                                                                       @PathVariable(value = "accountNumber") @Pattern(regexp = "^\\d{10}$", message = "NUBAN account number must be 10 digits") String accountNumber,
                                                                                        @RequestParam(name = "page", defaultValue = "0") int page,
                                                                                        @RequestParam(name = "size", defaultValue = "50") int size) {
 
