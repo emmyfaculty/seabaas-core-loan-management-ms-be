@@ -11,7 +11,7 @@ public class CustomErrorDecoder implements ErrorDecoder {
     public Exception decode(String methodKey, Response response) {
         if (response.status() == HttpStatus.NOT_FOUND.value()) {
             // Handle the 404 response here
-            return new NotFoundException("Product not found");
+            return new NotFoundException("Not found");
         }
         // For other status codes, let Feign handle the error
         return new ErrorDecoder.Default().decode(methodKey, response);

@@ -1,8 +1,9 @@
 package com.bazaratech.seabaas.services;
 
+import com.bazaratech.seabaas.client.user.RetrieveUserDetailsService;
+import com.bazaratech.seabaas.client.user.UserProfileDto;
 import com.bazaratech.seabaas.dto.ChargeAndTaxDto;
 import com.bazaratech.seabaas.dto.request.RequestBodyWrapperDto;
-import com.bazaratech.seabaas.dto.request.UserDto;
 import com.bazaratech.seabaas.dto.response.ResponseBodyWrapperDto;
 import com.bazaratech.seabaas.enums.LoanActivityState;
 import com.bazaratech.seabaas.exceptions.NotFoundException;
@@ -15,30 +16,32 @@ import org.springframework.stereotype.Service;
 import java.util.List;
 import java.util.UUID;
 
+import static com.bazaratech.seabaas.util.CommonUtil.getUserDetails;
+
 @Service
 @Slf4j
 public class TaxesAndChargesService {
 
     private final ChargesAndTaxesRepository chargesAndTaxesRepository;
     private final LoanService loanService;
+    private final RetrieveUserDetailsService retrieveUserDetailsService;
 
     @Autowired
     public TaxesAndChargesService(final ChargesAndTaxesRepository chargesAndTaxesRepository,
-                                  final LoanService loanService) {
+                                  final LoanService loanService, RetrieveUserDetailsService retrieveUserDetailsService) {
         this.chargesAndTaxesRepository = chargesAndTaxesRepository;
         this.loanService = loanService;
+        this.retrieveUserDetailsService = retrieveUserDetailsService;
     }
 
     @Transactional
-    public ResponseBodyWrapperDto<List<ChargeAndTaxDto>> retrieveChargesAndTaxesByLoanId(UUID loanId, RequestBodyWrapperDto request, HttpServletRequest httpServletRequest) {
-        UserDto user = request.getPermission().getUser();
-        if (user.getUsername() == null && user.getEmail() != null)
-            user.setUsername(user.getEmail());
+    public ResponseBodyWrapperDto<List<ChargeAndTaxDto>> retrieveChargesAndTaxesByLoanId(UUID loanId, String token, RequestBodyWrapperDto request, HttpServletRequest httpServletRequest) {
+        UserProfileDto userProfile = getUserDetails(retrieveUserDetailsService, token);
 
         if (loanService.getLoanByLoanIdIfPresent(loanId).isPresent()) {
             List<ChargeAndTaxDto> existingLoan = chargesAndTaxesRepository.findByLoanId(loanService.getLoanByLoanIdIfPresent(loanId).get())
                     .stream().map(model -> {
-                        loanService.recordSystemsAuditEvent(request, "retrieveChargesAndTaxesByLoanId", model.getId(), LoanActivityState.RETRIEVE, httpServletRequest);
+                        loanService.recordSystemsAuditEvent(request, userProfile,"retrieveChargesAndTaxesByLoanId", model.getId(), LoanActivityState.RETRIEVE, httpServletRequest);
 
                         return ChargeAndTaxDto.builder()
                                 .id(model.getId())

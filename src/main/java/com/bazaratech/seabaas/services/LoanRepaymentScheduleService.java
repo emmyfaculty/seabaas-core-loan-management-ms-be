@@ -22,7 +22,6 @@ import java.util.ArrayList;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.cglib.core.Local;
 import org.springframework.stereotype.Service;
 
 import java.sql.Date;
@@ -46,8 +45,8 @@ public class LoanRepaymentScheduleService {
         this.loanRepaymentScheduleRepository = loanRepaymentScheduleRepository;
     }
 
-    public LoanRepaymentScheduleDto[] generateLoanRepaymentSchedule(UUID loanId, RequestBodyWrapperDto request,
-            HttpServletRequest httpServletRequest) {
+    public LoanRepaymentScheduleDto[] generateLoanRepaymentSchedule(UUID loanId, String token, RequestBodyWrapperDto request,
+                                                                    HttpServletRequest httpServletRequest) {
 
         Optional<LoanModel> loanOptional = Optional.of(loanRepository.findById(loanId))
                 .orElseThrow(() -> new BadRequestException("Loan not found"));
@@ -447,7 +446,7 @@ public class LoanRepaymentScheduleService {
     }
 
     public List<LoanRepaymentScheduleDto> getLoanRepaymentScheduleList(UUID loanId,
-            RequestBodyWrapperDto populateUserDetails, HttpServletRequest httpServletRequest) {
+                                                                       String token, RequestBodyWrapperDto populateUserDetails, HttpServletRequest httpServletRequest) {
         LoanModel loan = loanRepository.findById(loanId)
                 .orElseThrow(() -> new NotFoundException("Loan for loanId: " + loanId + " not found"));
 
