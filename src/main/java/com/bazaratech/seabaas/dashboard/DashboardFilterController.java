@@ -6,10 +6,7 @@ import com.bazaratech.seabaas.dto.request.RequestBodyWrapperDto;
 import com.bazaratech.seabaas.dto.request.UserDto;
 import com.bazaratech.seabaas.dto.response.LoanResponseBodyDto;
 import com.bazaratech.seabaas.dto.response.ResponseBodyWrapperDto;
-import com.bazaratech.seabaas.enums.ApprovalByEnum;
-import com.bazaratech.seabaas.enums.InitiatedByEnum;
-import com.bazaratech.seabaas.enums.LoanFilterRecordStatus;
-import com.bazaratech.seabaas.enums.LoanFilterRequestStatus;
+import com.bazaratech.seabaas.enums.*;
 import com.bazaratech.seabaas.exceptions.InternalErrorException;
 import com.bazaratech.seabaas.exceptions.NotFoundException;
 import com.bazaratech.seabaas.util.CommonUtil;
@@ -23,6 +20,7 @@ import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.data.domain.Page;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
+import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.CrossOrigin;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -38,6 +36,7 @@ import java.util.UUID;
 @RestController
 @CrossOrigin
 @RequestMapping(value = "/api/v1/loans/dashboard-filter")
+@Validated
 public class DashboardFilterController {
     private final DashboardFilterService dashboardFilterService;
     private final AuthTokenValidatorService authTokenValidatorService;
@@ -104,6 +103,8 @@ public class DashboardFilterController {
                 userId, populateUserDetails(userId,username),username, loanStatus, branch, sentTo, initiatedBy,startDate,endDate, CommonUtil.pageable(page, size), httpServletRequest));
 
     }
+
+
     @Operation(summary = "Get all loans updated within a specified date range")
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "Successful operation", content = {

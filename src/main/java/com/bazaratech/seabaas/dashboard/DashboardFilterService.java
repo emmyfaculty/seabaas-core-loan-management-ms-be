@@ -6,12 +6,7 @@ import com.bazaratech.seabaas.dto.request.UserDto;
 import com.bazaratech.seabaas.dto.response.LoanResponseBodyDto;
 import com.bazaratech.seabaas.dto.response.ResponseBodyWrapperDto;
 import com.bazaratech.seabaas.dto.response.ResponseStatusDto;
-import com.bazaratech.seabaas.enums.ApprovalByEnum;
-import com.bazaratech.seabaas.enums.InitiatedByEnum;
-import com.bazaratech.seabaas.enums.LoanActivityState;
-import com.bazaratech.seabaas.enums.LoanFilterRecordStatus;
-import com.bazaratech.seabaas.enums.LoanFilterRequestStatus;
-import com.bazaratech.seabaas.enums.RequestStatusEnum;
+import com.bazaratech.seabaas.enums.*;
 import com.bazaratech.seabaas.exceptions.NotFoundException;
 import com.bazaratech.seabaas.model.LoanActivityModel;
 import com.bazaratech.seabaas.model.LoanModel;
@@ -200,6 +195,7 @@ public class DashboardFilterService {
 
         return new ResponseBodyWrapperDto<>(createResponseStatusDto(), loanDtoPage);
     }
+
 
     private Page<LoanModel> applyRecordFilters(UUID userId, String username, LoanActivityState loanStatus,
                                                String branch, ApprovalByEnum sentTo, InitiatedByEnum initiatedBy,

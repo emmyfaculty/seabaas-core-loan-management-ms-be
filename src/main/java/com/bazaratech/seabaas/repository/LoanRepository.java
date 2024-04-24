@@ -49,6 +49,8 @@ public interface LoanRepository extends JpaRepository<LoanModel, UUID> {
 
     List<LoanModel> findAllByStatusAndDisburseMethod(LoanStatus status,DisbursementMethodEnum disbursementMethod);
 
+    Page<LoanModel> findAllByAcctNoAndStatusAndRequestStatus(String acctNo, LoanStatus status, RequestStatusEnum requestStatus, Pageable pageable);
+
     @Transactional
     @Modifying
     @Query(value = "update \"loan\" set picked=:pickedStatus, disbursed=:disbursedStatus where picked='Y' and disbursed='N'", nativeQuery = true)
