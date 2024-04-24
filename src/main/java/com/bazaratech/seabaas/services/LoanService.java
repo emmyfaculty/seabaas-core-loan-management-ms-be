@@ -195,7 +195,6 @@ public class LoanService {
                     //persist loan actors
                     loanActorsRepository.save(populateLoanActorObject(userProfile, LoanActorTypeEnum.INITIATOR, res.getLoanId()));
 
-                    log.info("LoanService | Create | Collaterals: {}", request.getCollateral().stream().toList());
                     if (request.getCollateral() != null && !request.getCollateral().isEmpty()) {
                         associateCollateralsWithLoan(request, res);
                     }
