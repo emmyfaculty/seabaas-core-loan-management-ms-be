@@ -77,10 +77,10 @@ public class LoanAssetService {
 
     public ResponseBodyWrapperDto<List<LoanAssetDto>> cancelLoanAsset(UUID collateralId, RequestBodyWrapperDto request, HttpServletRequest httpServletRequest) {
         try {
-            List<LoanAssetModel> loanAssets = loanAssetRepository.findByCollateralId(collateralId);
+            Optional<LoanAssetModel> loanAssets = loanAssetRepository.findByCollateralId(collateralId);
 
-            if (!loanAssets.isEmpty()) {
-                loanAssetRepository.deleteAll(loanAssets);
+            if (loanAssets.isPresent()) {
+                loanAssetRepository.deleteById(collateralId);
             }
 
             recordSystemsAuditEvent(request, "cancelLoanAsset", null, LoanActivityState.DELETED, httpServletRequest);
