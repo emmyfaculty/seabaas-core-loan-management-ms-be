@@ -230,8 +230,8 @@ public class LoanDisbursementService {
     }
 
     private boolean isDisbursementToOtherCustomerAccount(LoanModel loan) {
-        return loan.getOtherAcctNo() != null && loan.getDisbursementAccountSource().equals(DisbursementAccountSourceEnum.ACCOUNT_INFORMATION_OF_ANY_OTHER_CUSTOMER);
-    }
+        return (loan.getOtherAcctNo() != null && (loan.getDisburseAcct() != loan.getOtherAcctNo() || loan.getRepaymentAcct() != loan.getOtherAcctNo()) &&
+                loan.getDisbursementAccountSource().equals(DisbursementAccountSourceEnum.ACCOUNT_INFORMATION_OF_ANY_OTHER_CUSTOMER));    }
 
     /**
      * Calculates Internal Bank charges(or any other charges) and taxes associated with these charges for any accountEvent passed (event type {@link AccountEventEnum})
