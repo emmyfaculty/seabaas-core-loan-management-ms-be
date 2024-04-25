@@ -22,7 +22,6 @@ import com.bazaratech.seabaas.exceptions.BadRequestException;
 import com.bazaratech.seabaas.exceptions.InternalErrorException;
 import com.bazaratech.seabaas.exceptions.NotFoundException;
 import com.bazaratech.seabaas.model.LoanActivityModel;
-import com.bazaratech.seabaas.model.LoanAssetModel;
 import com.bazaratech.seabaas.model.LoanModel;
 import com.bazaratech.seabaas.model.SystemEventsAuditModel;
 import com.bazaratech.seabaas.repository.LoanActivityRepository;
@@ -340,7 +339,7 @@ public class LoanService {
             throw new BadRequestException("Loan amount is outside the range of the product minimum and the product maximum");
         }
     }
-
+    
     public ResponseBodyWrapperDto<LoanResponseBodyDto> confirmLoanAction(UUID loanId, LoanCheckerRequestDto request,
                                                                          HttpServletRequest httpServletRequest, final String accessToken) throws JsonProcessingException {
 
@@ -349,11 +348,11 @@ public class LoanService {
 
         UserProfileDto userProfile = getUserDetails(retrieveUserDetailsService, accessToken);
 
-        existingLoan.setApprovedBy(userProfile.getUsername());
-        existingLoan.setApprovedById(userProfile.getId());
-        existingLoan.setApprovedDate(getCurrentTimestamp());
-        existingLoan.setApprover(userProfile.getFirstname() + userProfile.getLastname());
-        existingLoan.setApproverBranch(request.getBranch());
+        existingLoan.setReviewedBy(userProfile.getUsername());
+        existingLoan.setReviewedById(userProfile.getId());
+        existingLoan.setReviewedDate(getCurrentTimestamp());
+        existingLoan.setReviewer(userProfile.getFirstname() + userProfile.getLastname());
+        existingLoan.setReviewerBranch(request.getBranch());
         LoanResponseBodyDto loanResponse;
 
         loanResponse = initiateDisbursementAndApproval(existingLoan, userProfile,request,httpServletRequest,accessToken);
@@ -419,12 +418,12 @@ public class LoanService {
             existingLoan.setLoanAccount(loanAccountNumber);
         }
 
-        existingLoan.setApprovedBy(username);
-        existingLoan.setApprovedById(user.getId());
-        existingLoan.setApprovedDate(getCurrentTimestamp());
-        existingLoan.setApprover(user.getUsername());
-        existingLoan.setApproverBranch(branch);
-        existingLoan.setApproverComment(comment);
+        existingLoan.setReviewedBy(username);
+        existingLoan.setReviewedById(user.getId());
+        existingLoan.setReviewedDate(getCurrentTimestamp());
+        existingLoan.setReviewer(user.getUsername());
+        existingLoan.setReviewerBranch(branch);
+        existingLoan.setReviewerComment(comment);
         existingLoan.setLastModifiedBy(username);
         existingLoan.setLastModifiedById(user.getId());
         existingLoan.setLastModifiedDate(getCurrentTimestamp());
@@ -760,10 +759,10 @@ public class LoanService {
             username = request.getRoutingDetails().getEmailAddress();
 
         existingLoan.setLoanRequest(true);
-        existingLoan.setApproverBranch(request.getRoutingDetails().getBranchCode());
+        existingLoan.setReviewerBranch(request.getRoutingDetails().getBranchCode());
         existingLoan.setCreatedBy(username);
-        existingLoan.setApprovedDate(getCurrentTimestamp());
-        existingLoan.setApproverComment(request.getRoutingDetails().getRoutingComment());
+        existingLoan.setReviewedDate(getCurrentTimestamp());
+        existingLoan.setReviewerComment(request.getRoutingDetails().getRoutingComment());
         existingLoan.setLastModifiedById(userProfile.getId());
         existingLoan.setLastModifiedBy(userProfile.getUsername());
         existingLoan.setLastModifiedDate(getCurrentTimestamp());
