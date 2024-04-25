@@ -454,6 +454,8 @@ public class LoanService {
         existingLoan.setLastModifiedBy(userProfile.getUsername());
         existingLoan.setLastModifiedById(userProfile.getId());
         existingLoan.setLastModifiedDate(getCurrentTimestamp());
+        existingLoan.setLoanRequest(false);
+        existingLoan.setLoanRecord(false);
 
         loanRepository.save(existingLoan);
 
