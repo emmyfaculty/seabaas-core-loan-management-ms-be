@@ -47,8 +47,6 @@ public class ChargesTaxesPenaltyModel implements Serializable {
     private String deletedById;
     @Column(name = "DeleteBy")
     private String deleteBy;
-    @OneToMany(cascade = CascadeType.ALL, mappedBy = "chargeTaxPenaltyId")
-    private Collection<ChargeAndTaxModel> chargeAndTaxCollection;
     @Column(name = "ProductId")
     private UUID productId;
 }

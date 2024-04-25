@@ -7,8 +7,8 @@ import com.bazaratech.seabaas.dto.request.RequestBodyWrapperDto;
 import com.bazaratech.seabaas.dto.request.UserDto;
 import com.bazaratech.seabaas.dto.response.ResponseBodyWrapperDto;
 import com.bazaratech.seabaas.exceptions.InternalErrorException;
-import com.bazaratech.seabaas.exceptions.UnAuthorizedAccess;
 import com.bazaratech.seabaas.services.LoanAssetService;
+import com.bazaratech.seabaas.util.CommonUtil;
 import com.google.gson.Gson;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.media.Content;
@@ -19,6 +19,8 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.CrossOrigin;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -33,6 +35,7 @@ import java.util.List;
 import java.util.UUID;
 
 @Tag(name = "Loan-Collateral", description = "Loan Collateral Management APIs")
+@CrossOrigin
 @RestController
 @RequestMapping("/api/v1/loans/loan-assets")
 public class LoanAssetController {
@@ -55,19 +58,18 @@ public class LoanAssetController {
             }),
             @ApiResponse(responseCode = "401",description = "Unauthorized", content = { @Content(schema = @Schema()) })
     })
-    @PostMapping(value = "/{loanId}",consumes = {MediaType.APPLICATION_JSON_VALUE, MediaType.MULTIPART_FORM_DATA_VALUE}, produces = {MediaType.APPLICATION_JSON_VALUE})
-    public ResponseEntity<ResponseBodyWrapperDto<LoanAssetDto>> saveLoanAssets(@PathVariable("loanId") UUID loanId,
+    @PostMapping(consumes = {MediaType.APPLICATION_JSON_VALUE, MediaType.MULTIPART_FORM_DATA_VALUE}, produces = {MediaType.APPLICATION_JSON_VALUE})
+    public ResponseEntity<ResponseBodyWrapperDto<LoanAssetDto>> saveLoanAssets(
                                                                                @RequestPart("assetDetails") String assetDetails,
                                                                                @RequestPart("files") List<MultipartFile> files,
                                                                                @RequestHeader(value = "accessToken") String token,
                                                                                @RequestParam("userId") UUID userId,
                                                                                @RequestParam("username") String username) {
-        if (authTokenValidatorService.isTokenInvalid(token)){
-            throw new UnAuthorizedAccess("Invalid or expired token");
-        }
+        CommonUtil.validateToken(authTokenValidatorService,token);
+
         try {
             LoanAssetDto request = new Gson().fromJson(assetDetails,LoanAssetDto.class);
-            return ResponseEntity.ok(loanAssetService.saveLoanAssets(loanId, request, files, populateUserDetails(userId, username, loanId), httpServletRequest));
+            return ResponseEntity.ok(loanAssetService.saveLoanAssets(request, files, populateUserDetails(userId, username), httpServletRequest));
         }catch (Exception e){
             throw new InternalErrorException("Oops! Something went wrong. Contact system administrator: "+e.getMessage());
         }
@@ -80,27 +82,42 @@ public class LoanAssetController {
             @ApiResponse(responseCode = "401",description = "Unauthorized", content = { @Content(schema = @Schema()) })
     })
     @GetMapping(produces = MediaType.APPLICATION_JSON_VALUE)
-    public ResponseEntity<ResponseBodyWrapperDto<List<LoanAssetDto>>> getAllLoanAssets(@RequestParam(name = "loanId") UUID loanId,
+    public ResponseEntity<ResponseBodyWrapperDto<List<LoanAssetDto>>> loanAssets(@RequestParam(name = "loanId") UUID loanId,
                                                                                        @RequestHeader(value = "accessToken") String token,
                                                                                        @RequestParam("userId") UUID userId,
                                                                                        @RequestParam("username") String username) {
 
 
-        if (authTokenValidatorService.isTokenInvalid(token)){
-            throw new UnAuthorizedAccess("Invalid or expired token");
-        }
-        return ResponseEntity.ok(loanAssetService.getAllLoanAssets(loanId, populateUserDetails(userId, username, loanId),httpServletRequest));
+        CommonUtil.validateToken(authTokenValidatorService,token);
+
+        return ResponseEntity.ok(loanAssetService.getAllLoanAssets(loanId, populateUserDetails(userId, username),httpServletRequest));
     }
 
-    private RequestBodyWrapperDto populateUserDetails(UUID id, String username, UUID loanId) {
+    @Operation(summary = "Delete loan assets by Id", description = "Delete asset by id")
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "Successful operation", content = {
+                    @Content(mediaType = "application/json", schema = @Schema(implementation = ResponseBodyWrapperDto.class))}),
+            @ApiResponse(responseCode = "401",description = "Unauthorized", content = { @Content(schema = @Schema()) })
+    })
+    @DeleteMapping(value = "/{collateralId}", produces = MediaType.APPLICATION_JSON_VALUE)
+    public ResponseEntity<ResponseBodyWrapperDto<List<LoanAssetDto>>> deleteLoanAssets(@PathVariable(name = "collateralId") UUID collateralId,
+                                                                                       @RequestHeader(value = "accessToken") String token,
+                                                                                       @RequestParam("userId") UUID userId,
+                                                                                       @RequestParam("username") String username) {
+
+
+        CommonUtil.validateToken(authTokenValidatorService,token);
+
+        return ResponseEntity.ok(loanAssetService.cancelLoanAsset(collateralId, populateUserDetails(userId, username),httpServletRequest));
+    }
+
+    private RequestBodyWrapperDto populateUserDetails(UUID id, String username) {
         RequestBodyWrapperDto request = new RequestBodyWrapperDto();
         PermissionDto permission = new PermissionDto();
         UserDto user = new UserDto();
-        //LoanDto loan = new LoanDto();
         user.setId(id);
         user.setUsername(username);
         permission.setUser(user);
-        //request.setLoan(loan);
         request.setPermission(permission);
         return request;
     }

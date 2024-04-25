@@ -13,14 +13,18 @@ import com.bazaratech.seabaas.enums.InterestAccrualOptionEnum;
 import com.bazaratech.seabaas.enums.LoanActivityState;
 import com.bazaratech.seabaas.enums.LoanRepaymentFrequency;
 import com.bazaratech.seabaas.enums.LoanRepaymentPattern;
+import com.bazaratech.seabaas.enums.LoanStatus;
 import com.bazaratech.seabaas.enums.LoanTenorPeriod;
-
+import com.bazaratech.seabaas.enums.MoratoriumDuration;
+import com.bazaratech.seabaas.enums.RepaymentAccountSourceEnum;
 import com.bazaratech.seabaas.enums.RequestStatusEnum;
 import com.fasterxml.jackson.annotation.JsonManagedReference;
 import jakarta.persistence.*;
 import jakarta.validation.constraints.NotNull;
 import lombok.Data;
+import lombok.Getter;
 import lombok.Setter;
+
 import org.hibernate.annotations.GenericGenerator;
 
 /**
@@ -31,6 +35,7 @@ import org.hibernate.annotations.GenericGenerator;
 @Entity
 @Table(name = "Loan")
 @Setter
+@Getter
 public class LoanModel implements Serializable {
     private static final long serialVersionUID = 1L;
     @Id
@@ -69,7 +74,7 @@ public class LoanModel implements Serializable {
     @Column(name = "principal")
     private BigDecimal principal;
 
-    @NotNull
+    //@NotNull
     @Column(name = "interest_rate")
     private Integer interestRate;
 
@@ -89,8 +94,9 @@ public class LoanModel implements Serializable {
     @Column(name = "moratorium_period")
     private String moratoriumPeriod;
 
+    @Enumerated(EnumType.STRING)
     @Column(name = "moratorium_duration")
-    private String moratoriumDuration;
+    private MoratoriumDuration moratoriumDuration;
 
     @Column(name = "is_grace_req")
     private Boolean isGraceReq;
@@ -98,8 +104,9 @@ public class LoanModel implements Serializable {
     @Column(name = "grace_value")
     private Integer graceValue;
 
+    @Enumerated(EnumType.STRING)
     @Column(name = "grace_period")
-    private String gracePeriod;
+    private LoanTenorPeriod gracePeriod;
 
     @Enumerated(EnumType.STRING)
     @Basic(optional = false)
@@ -125,14 +132,17 @@ public class LoanModel implements Serializable {
     @Column(name = "repayment_channel")
     private String repaymentChannel;
 
+    @Enumerated(EnumType.STRING)
     @Column(name = "repayment_source")
-    private String repaymentSource;
+    private RepaymentAccountSourceEnum repaymentSource;
 
     @Column(name = "repayment_acct")
     private String repaymentAcct;
 
+    @Enumerated(EnumType.STRING)
     @Column(name = "status")
-    private String status;
+    @NotNull
+    private LoanStatus status;
 
     @Column(name = "tenant_id")
     private String tenantId;
@@ -170,7 +180,7 @@ public class LoanModel implements Serializable {
     private UUID approvedById;
 
     @Column(name = "approved_date")
-    @Temporal(TemporalType.TIMESTAMP)
+    //@Temporal(TemporalType.TIMESTAMP)
     private Timestamp approvedDate;
 
     @Column(name = "deleted_date")
@@ -191,6 +201,9 @@ public class LoanModel implements Serializable {
     @Column(name = "equity_contribution")
     private BigInteger equityContribution;
 
+    @Column(name = "is_equity_req")
+    private boolean isEquityContributionRequired = false;
+
     @Enumerated(EnumType.STRING)
     @Column(name = "repayment_frequency")
     private LoanRepaymentFrequency repaymentFrequency;
@@ -208,7 +221,7 @@ public class LoanModel implements Serializable {
     @Column(name = "repayment_pattern")
     private LoanRepaymentPattern repaymentPattern;
 
-    @NotNull
+    //@NotNull
     @Column(name = "disbursement_account_ledger_id")
     private String disbursementAccountLedgerId;
 
@@ -222,7 +235,7 @@ public class LoanModel implements Serializable {
     @Column(name = "old_data")
     private String oldData;
 
-    @NotNull
+    //@NotNull
     @Basic(optional = false)
     @Column(name = "is_notification_enabled")
     private boolean isNotificationEnabled;
@@ -230,7 +243,7 @@ public class LoanModel implements Serializable {
     @Column(name = "supporting_document")
     private String supportingDocument;
 
-    @NotNull
+    //@NotNull
     @Column(name = "currency")
     private String currency;
 
@@ -245,12 +258,12 @@ public class LoanModel implements Serializable {
     private LoanActivityState applicationStage;
 
     @Enumerated(EnumType.STRING)
-    @NotNull
+    //@NotNull
     @Column(name = "disbursement_account_source")
     private DisbursementAccountSourceEnum disbursementAccountSource;
 
     @Enumerated(EnumType.STRING)
-    @NotNull
+    //@NotNull
     @Column(name = "interest_accrual_option")
     private InterestAccrualOptionEnum interestAccrualOption;
     /*
@@ -264,16 +277,16 @@ public class LoanModel implements Serializable {
     @ManyToOne
 
      */
-    @NotNull
+    //@NotNull
     @Column(name = "product_id")
     private UUID productId;
 
-    @NotNull
+    //@NotNull
     @Column(name = "product_type")
     private UUID productType;
 
     @Column(name = "customer_branch")
-    private String customerBranch;
+    private String initiatorBranch;
 
     @Column(name = "approver_branch")
     private String approverBranch;
@@ -284,10 +297,46 @@ public class LoanModel implements Serializable {
     @Column(name = "approver_comment")
     private String approverComment;
 
-    @NotNull
-    @Basic(optional = false)
+    @Column(name = "product_name")
+    private String productName;
+
+
     @Column(name = "is_draft")
     private boolean isLoanDraft;
+
+    @Column(name = "is_request")
+    private boolean isLoanRequest;
+
+    @Column(name = "is_record")
+    private boolean isLoanRecord;
+    @Column(name = "relationship_officer")
+    private String relationshipOfficer;
+
+    @Column(name = "relationship_officer_name")
+    private String relationshipOfficerName;
+
+    @Column(name = "is_super_user")
+    private boolean superUser;
+
+    @Column(name = "is_staff")
+    private boolean staff;
+
+    @Column(name = "picked")
+    private String picked;
+
+    @Column(name = "picked_date_time")
+    private String pickedDateTime;
+
+    @Column(name = "disbursed")
+    private String disbursed;
+    @Column(name = "retry_count")
+    private Long retryCount;
+
+    @Column(name = "next_retry_time")
+    private Long nextRetryTime;
+
+
+
 
 
     @JsonManagedReference
@@ -302,10 +351,12 @@ public class LoanModel implements Serializable {
     @OneToMany(fetch = FetchType.EAGER,cascade= CascadeType.ALL, mappedBy = "loanId")
     private Collection<LoanRepaymentActivityModel> loanRepaymentActivityCollection;
 
-
+/*
     @JsonManagedReference
     @OneToMany(fetch = FetchType.EAGER,cascade= CascadeType.ALL, mappedBy = "loanId")
     private Collection<LoanActivityModel> loanActivityCollection;
+
+ */
 
     @JsonManagedReference
     @OneToMany(fetch = FetchType.EAGER,cascade= CascadeType.ALL, mappedBy = "loanId")

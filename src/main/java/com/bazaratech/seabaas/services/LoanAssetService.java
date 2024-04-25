@@ -26,6 +26,7 @@ import java.sql.Timestamp;
 import java.time.LocalDateTime;
 import java.util.Base64;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 import java.util.stream.Collectors;
 
@@ -45,18 +46,14 @@ public class LoanAssetService {
 }
 
 
-    public ResponseBodyWrapperDto<LoanAssetDto> saveLoanAssets(UUID loanId, LoanAssetDto assets, List<MultipartFile> files, RequestBodyWrapperDto request, HttpServletRequest httpServletRequest){
-        loanRepository.findById(loanId).orElseThrow(
-                () ->  new NotFoundException("Loan with loan id: "+loanId+ " not found"));
+    public ResponseBodyWrapperDto<LoanAssetDto> saveLoanAssets(LoanAssetDto assets, List<MultipartFile> files, RequestBodyWrapperDto request, HttpServletRequest httpServletRequest){
 
-        //LoanAssetDto assets = new Gson().fromJson(loanAssets,LoanAssetDto.class);
-        assets.setLoanId(loanId);
         if (!files.isEmpty()) {
             assets.setDocumentContent(convertFilesToBase64(files));
         }
 
         LoanAssetModel loanAssetModel = loanAssetRepository.save(modelMapper.map(assets, LoanAssetModel.class));
-        recordSystemsAuditEvent(request, "saveLoanAssets",loanId, LoanActivityState.PENDING, httpServletRequest);
+        recordSystemsAuditEvent(request, "saveLoanAssets",null, LoanActivityState.IN_REVIEW, httpServletRequest);
         return new ResponseBodyWrapperDto<>(createResponseStatus(),convertModelToDto(loanAssetModel));
     }
 
@@ -65,7 +62,7 @@ public class LoanAssetService {
             List<LoanAssetDto> loanAssetDto = loanAssetRepository.findByLoanId(loanId)
                     .stream()
                     .map(model -> {
-                        recordSystemsAuditEvent(request, "getAllLoanAssets", model.getLoanId(), LoanActivityState.PENDING, httpServletRequest);
+                        recordSystemsAuditEvent(request, "getAllLoanAssets", model.getLoanId(), LoanActivityState.IN_REVIEW, httpServletRequest);
                         return convertModelToDto(model);
                     })
                     .toList();
@@ -77,6 +74,22 @@ public class LoanAssetService {
             throw new InternalErrorException("Oops! Something went wrong. Contact system administrator: "+e.getMessage());
         }
     }
+
+    public ResponseBodyWrapperDto<List<LoanAssetDto>> cancelLoanAsset(UUID collateralId, RequestBodyWrapperDto request, HttpServletRequest httpServletRequest) {
+        try {
+            Optional<LoanAssetModel> loanAssets = loanAssetRepository.findByCollateralId(collateralId);
+
+            if (loanAssets.isPresent()) {
+                loanAssetRepository.deleteById(collateralId);
+            }
+
+            recordSystemsAuditEvent(request, "cancelLoanAsset", null, LoanActivityState.DELETED, httpServletRequest);
+        } catch (Exception e) {
+            throw new InternalErrorException("Oops! Something went wrong. Contact system administrator: " + e.getMessage());
+        }
+        return new ResponseBodyWrapperDto<>(createResponseStatus(), null);
+    }
+
 
     private ResponseStatusDto createResponseStatus() {
         ResponseStatusDto responseStatusDto = new ResponseStatusDto();

@@ -1,12 +1,19 @@
 package com.bazaratech.seabaas.repository;
 
+import com.bazaratech.seabaas.enums.DisbursementMethodEnum;
 import com.bazaratech.seabaas.enums.LoanActivityState;
+import com.bazaratech.seabaas.enums.LoanStatus;
 import com.bazaratech.seabaas.enums.RequestStatusEnum;
 import com.bazaratech.seabaas.model.LoanModel;
+
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.domain.Specification;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
+import org.springframework.data.jpa.repository.Query;
 import org.springframework.stereotype.Repository;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.sql.Timestamp;
 import java.util.List;
@@ -17,27 +24,37 @@ import java.util.UUID;
 public interface LoanRepository extends JpaRepository<LoanModel, UUID> {
     List<LoanModel> findByProductIdOrLoanIdAndRequestStatusOrderByDateCreatedDesc(UUID product, UUID id, RequestStatusEnum requestStatus);
 
-    List<LoanModel> findByCreatedByIdAndApplicationStageAndRequestStatus(UUID userId, LoanActivityState loanActivityState, RequestStatusEnum requestStatus);
+    List<LoanModel> findByProductIdAndRequestStatusOrderByDateCreatedDesc(UUID product,RequestStatusEnum requestStatus);
 
-    Page<LoanModel> findByApplicationStageOrderByApprovedDateDesc(LoanActivityState state, Pageable pageable);
+    List<LoanModel> findByCreatedByIdAndApplicationStageAndRequestStatusOrderByDateCreatedDesc(UUID userId, LoanActivityState loanActivityState, RequestStatusEnum requestStatus);
 
     Optional<LoanModel> findByLoanId(UUID loanId);
 
     List<LoanModel> findByIsLoanDraftAndRequestStatus(boolean status, RequestStatusEnum active);
-    List<LoanModel> findByApprovedByIdAndApplicationStageOrderByApprovedDateDesc(UUID userId, LoanActivityState loanActivityState);
-
-    Page<LoanModel> findByApplicationStageAndRequestStatus(LoanActivityState loanActivityState, RequestStatusEnum active, Pageable pageable);
-    Page<LoanModel> findByCreatedByIdAndRequestStatusOrderByDateCreated(UUID userId, RequestStatusEnum requestStatus, Pageable pageable);
+    Page<LoanModel> findByApplicationStageAndRequestStatusOrderByDateCreatedDesc(LoanActivityState loanActivityState, RequestStatusEnum active, Pageable pageable);
 
     Page<LoanModel> findAllByRequestStatus(Pageable pageable, RequestStatusEnum active);
 
-    Page<LoanModel> findAllByApplicationStageIsNotOrderByDateCreated(LoanActivityState loanActivityState, Pageable pageable);
-    Page<LoanModel> findAllByApproverAndApplicationStageAndStatusOrderByDateCreated(String approver,LoanActivityState loanActivityState, String status,Pageable pageable);
-    Page<LoanModel> findAllByApplicationStageAndStatusOrderByDateCreated(LoanActivityState loanActivityState, String status, Pageable pageable);
-    Page<LoanModel> findAllByLastModifiedDateBetweenAndRequestStatus(Timestamp lastModifiedDate, Timestamp lastModifiedDate2, RequestStatusEnum requestStatus, Pageable pageable);
+    Page<LoanModel> findAllByLastModifiedDateBetweenAndRequestStatusOrderByDateCreatedDesc(Timestamp lastModifiedDate, Timestamp lastModifiedDate2, RequestStatusEnum requestStatus, Pageable pageable);
 
-    Optional<LoanModel> findByLoanIdAndApplicationStageAndRequestStatus(UUID loanId, LoanActivityState applicationStage, RequestStatusEnum active);
+    Optional<LoanModel> findByLoanIdAndApplicationStageAndRequestStatusAndIsLoanRequestOrderByDateCreatedDesc(UUID loanId, LoanActivityState applicationStage, RequestStatusEnum active,boolean isLoanRequest);
 
-    Optional<LoanModel> findByLoanIdAndRequestStatus(UUID loanId, RequestStatusEnum requestStatusEnum);
+    Optional<LoanModel> findByLoanIdAndRequestStatusAndIsLoanRequestAndIsLoanRecordOrderByDateCreatedDesc(UUID loanId, RequestStatusEnum requestStatusEnum, boolean isLoanRequest, boolean isLoanRecord);
 
+    List<LoanModel> findAllByStatus(LoanStatus loanStatus);
+
+    Page<LoanModel> findAllByApplicationStageAndRequestStatusAndIsLoanRequestOrderByDateCreated(LoanActivityState loanActivityState, RequestStatusEnum status,boolean isLoanRequest, Pageable pageable);
+
+    Page<LoanModel> findAll(Specification<LoanModel> spec, Pageable pageable);
+
+    List<LoanModel> findAllByStatusAndDisburseMethod(LoanStatus status,DisbursementMethodEnum disbursementMethod);
+
+    Page<LoanModel> findAllByAcctNoAndStatusAndRequestStatus(String acctNo, LoanStatus status, RequestStatusEnum requestStatus, Pageable pageable);
+
+    @Transactional
+    @Modifying
+    @Query(value = "update \"loan\" set picked=:pickedStatus, disbursed=:disbursedStatus where picked='Y' and disbursed='N'", nativeQuery = true)
+    void requeueUndisbursedLoans(String pickedStatus, String disbursedStatus);
+
+    List<LoanModel> findTop1000ByDisbursedAndPickedAndRetryCountLessThanEqualAndNextRetryTimeLessThanEqualAndIsLoanRequestAndApplicationStage(String disbursedStatus, String pickedStatus, long retryCount, long nextRetryTime, boolean isLoanRequest, LoanActivityState approved);
 }

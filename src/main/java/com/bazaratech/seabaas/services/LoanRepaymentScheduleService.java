@@ -1,18 +1,24 @@
 package com.bazaratech.seabaas.services;
 
 import com.bazaratech.seabaas.dto.EffectiveLoanDetailsDto;
+import com.bazaratech.seabaas.dto.LoanRepaymentScheduleDto;
+import com.bazaratech.seabaas.dto.RepaymentDateDto;
 import com.bazaratech.seabaas.dto.request.RequestBodyWrapperDto;
 import com.bazaratech.seabaas.enums.LoanRepaymentFrequency;
 import com.bazaratech.seabaas.enums.LoanRepaymentPattern;
 import com.bazaratech.seabaas.enums.LoanRepaymentStatus;
 import com.bazaratech.seabaas.enums.LoanTenorPeriod;
+import com.bazaratech.seabaas.enums.MoratoriumDuration;
 import com.bazaratech.seabaas.exceptions.BadRequestException;
+import com.bazaratech.seabaas.exceptions.NotFoundException;
 import com.bazaratech.seabaas.model.LoanModel;
 import com.bazaratech.seabaas.model.LoanRepaymentScheduleModel;
 import com.bazaratech.seabaas.repository.LoanRepaymentScheduleRepository;
 import com.bazaratech.seabaas.repository.LoanRepository;
 
 import jakarta.servlet.http.HttpServletRequest;
+
+import java.util.ArrayList;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -28,150 +34,111 @@ import java.util.UUID;
 
 @Service
 public class LoanRepaymentScheduleService {
-    private final Logger log = LoggerFactory.getLogger(this.getClass());
+    private final static Logger log = LoggerFactory.getLogger(LoanRepaymentScheduleService.class);
     private final LoanRepository loanRepository;
     private final LoanRepaymentScheduleRepository loanRepaymentScheduleRepository;
 
     @Autowired
-    public LoanRepaymentScheduleService(LoanRepository loanRepository, LoanRepaymentScheduleRepository loanRepaymentScheduleRepository) {
+    public LoanRepaymentScheduleService(LoanRepository loanRepository,
+            LoanRepaymentScheduleRepository loanRepaymentScheduleRepository) {
         this.loanRepository = loanRepository;
         this.loanRepaymentScheduleRepository = loanRepaymentScheduleRepository;
     }
 
-    public LoanRepaymentScheduleModel[] generateLoanRepaymentSchedule(UUID loanId, RequestBodyWrapperDto request, HttpServletRequest httpServletRequest) {
+    public LoanRepaymentScheduleDto[] generateLoanRepaymentSchedule(UUID loanId, String token, RequestBodyWrapperDto request,
+                                                                    HttpServletRequest httpServletRequest) {
 
         Optional<LoanModel> loanOptional = Optional.of(loanRepository.findById(loanId))
                 .orElseThrow(() -> new BadRequestException("Loan not found"));
-                
-        
+
         if (loanOptional.isPresent()) {
             LoanModel loanDetails = loanOptional.get();
 
-            if (loanDetails.getRepaymentPattern() == null || loanDetails.getRepaymentFrequency() == null || loanDetails.getTenorValue() == 0 || loanDetails.getTenorPeriod() == null) {
+            if (loanDetails.getRepaymentPattern() == null || loanDetails.getRepaymentFrequency() == null
+                    || loanDetails.getTenorValue() == 0 || loanDetails.getTenorPeriod() == null) {
                 throw new BadRequestException("Invalid loan repayment pattern, frequency, tenor or tenor value");
             }
 
             // calculate interest on the loan
             double totalInterestOnLoan = 0.0;
             double periodicRepaymentAmount = 0.0;
-            double loanPrincipal = 0.0;
-            String firstRepaymentDate = calculateFirstRepaymentDate(loanDetails);
-            LoanRepaymentScheduleModel[] finalLoanSchedule = new LoanRepaymentScheduleModel[loanDetails.getTenorValue()];
+            double loanPrincipal = 0.0; // loan principal declared here
+
+            EffectiveLoanDetailsDto effectiveInterestRatePerPeriod = getEffectiveLoanDetails(loanDetails);
+            RepaymentDateDto repaymentDateDto = calculateFirstRepaymentDate(loanDetails,
+                    effectiveInterestRatePerPeriod.getTenor());
+            LoanRepaymentScheduleDto[] finalLoanSchedule = new LoanRepaymentScheduleDto[repaymentDateDto
+                    .getRemainTenure()];
             DecimalFormat decimalFormat = new DecimalFormat("##.00");
 
+            // calculate loan principal by factoring in equity contribution
+            // TODO: refactor this to a method to use the isEquityContribution flag once done from frontend 
             if (loanDetails.getEquityContribution() != null) {
-                loanPrincipal = loanDetails.getPrincipal().doubleValue() - ( loanDetails.getPrincipal().doubleValue() * (loanDetails.getEquityContribution().doubleValue() / 100));
+                loanPrincipal = loanDetails.getPrincipal().doubleValue() - (loanDetails.getPrincipal().doubleValue()
+                        * (loanDetails.getEquityContribution().doubleValue() / 100));
             } else {
                 loanPrincipal = loanDetails.getPrincipal().doubleValue();
             }
 
-            if(loanPrincipal <= 0){
+            if (loanPrincipal <= 0) {
                 throw new BadRequestException("Invalid loan principal: Principal cannot be less than or equal to 0.0");
             }
-
-            EffectiveLoanDetailsDto effectiveInterestRatePerPeriod = getEffectiveLoanDetails(loanDetails);
 
             if (loanDetails.getRepaymentPattern().equals(LoanRepaymentPattern.REDUCING_BALANCE)) {
 
                 double installmentInterest = 0.0;
                 double installmentPrincipal = 0.0;
                 double outstandingPrincipal = loanPrincipal;
-                periodicRepaymentAmount = outstandingPrincipal * (effectiveInterestRatePerPeriod.getRate() * Math.pow((1 + effectiveInterestRatePerPeriod.getRate()), loanDetails.getTenorValue())) / (Math.pow((1 + effectiveInterestRatePerPeriod.getRate()), loanDetails.getTenorValue()) - 1);
-                    
-                    for (int i = 0; i < loanDetails.getTenorValue(); i++) {
 
-                        log.info("outstandingPrincipal: {}", outstandingPrincipal);
-                        log.info("effectiveInterestRatePerPeriod: {}", effectiveInterestRatePerPeriod.getRate());
-                        
+                if(effectiveInterestRatePerPeriod.getRate()==0.0 ){
+                    periodicRepaymentAmount = outstandingPrincipal / repaymentDateDto.getRemainTenure();
+                } else {
+                    periodicRepaymentAmount = outstandingPrincipal
+                        * (effectiveInterestRatePerPeriod.getRate() * Math.pow(
+                                (1 + effectiveInterestRatePerPeriod.getRate()), repaymentDateDto.getRemainTenure()))
+                        / (Math.pow((1 + effectiveInterestRatePerPeriod.getRate()), repaymentDateDto.getRemainTenure())
+                                - 1);
+                }
+                
+                int graceperiodAddition = getGracePeriodInDays(loanDetails); // get grace period in days
+                LocalDate repaymentDate = LocalDate.parse(repaymentDateDto.getStartDate());
 
+                for (int i = 0; i < repaymentDateDto.getRemainTenure(); i++) {
 
+                    log.info("outstandingPrincipal: {}", outstandingPrincipal);
+                    log.info("effectiveInterestRatePerPeriod: {}", effectiveInterestRatePerPeriod.getRate());
+
+                    LoanRepaymentScheduleDto nextLoanSchedule = new LoanRepaymentScheduleDto();
+                    LocalDateTime dueDate = getRepayemntDueDate(loanDetails, i + 1, repaymentDate);
+
+                    // set opening principal balance before repayment.
+                    nextLoanSchedule
+                            .setOpeningPrincialBalance(Double.parseDouble(decimalFormat.format(outstandingPrincipal)));
+
+                    if(effectiveInterestRatePerPeriod.getRate()==0.0 ){
+                        installmentInterest = 0.0;
+                        installmentPrincipal = periodicRepaymentAmount;
+                        outstandingPrincipal = outstandingPrincipal - installmentPrincipal;
+                    } else {
                         installmentInterest = outstandingPrincipal * effectiveInterestRatePerPeriod.getRate();
                         installmentPrincipal = periodicRepaymentAmount - installmentInterest;
                         outstandingPrincipal = outstandingPrincipal - installmentPrincipal;
-
-                        log.info("periodicRepaymentAmount: {}", periodicRepaymentAmount);
-                        log.info("installmentInterest: {}", installmentInterest);
-
-                        LoanRepaymentScheduleModel nextLoanSchedule = new LoanRepaymentScheduleModel();
-
-                        switch(loanDetails.getRepaymentFrequency().toString()){
-                            case "DAILY":
-                                nextLoanSchedule.setDueDate(Date.valueOf(LocalDate.now().plusDays(i)).toLocalDate().atStartOfDay());
-                                break;
-                            case "WEEKLY":
-                                nextLoanSchedule.setDueDate(Date.valueOf(LocalDate.now().plusWeeks(i)).toLocalDate().atStartOfDay());
-                                break;
-                            case "MONTHLY":
-                                nextLoanSchedule.setDueDate(Date.valueOf(LocalDate.now().plusMonths(i)).toLocalDate().atStartOfDay());
-                                break;
-                            case "QUARTERLY":
-                                nextLoanSchedule.setDueDate(Date.valueOf(LocalDate.now().plusMonths(i * 3L)).toLocalDate().atStartOfDay());
-                                break;
-                            case "BI_ANNUALLY":
-                                nextLoanSchedule.setDueDate(Date.valueOf(LocalDate.now().plusMonths(i * 6L)).toLocalDate().atStartOfDay());
-                                break;
-                            case "ANNUALLY":
-                                nextLoanSchedule.setDueDate(Date.valueOf(LocalDate.now().plusYears(i)).toLocalDate().atStartOfDay());
-                                break;
-                        }
-
-                        nextLoanSchedule.setTotalAmount(Double.parseDouble(decimalFormat.format(periodicRepaymentAmount)));
-                        nextLoanSchedule.setPrincipal(Double.parseDouble(decimalFormat.format(installmentPrincipal)));
-                        nextLoanSchedule.setInterest(Double.parseDouble(decimalFormat.format(installmentInterest)));
-                        nextLoanSchedule.setPaymentStatus(LoanRepaymentStatus.NOT_DUE);
-                        nextLoanSchedule.setCreatedBy(request.getPermission().getUser().getUsername());
-                        nextLoanSchedule.setCreatedById(request.getPermission().getUser().getId());
-                        nextLoanSchedule.setDateCreated(LocalDateTime.now());
-                        nextLoanSchedule.setLastModifiedBy(request.getPermission().getUser().getUsername());
-                        nextLoanSchedule.setLastModifiedById(request.getPermission().getUser().getId());
-                        nextLoanSchedule.setLastModifiedDate(LocalDateTime.now());
-                        nextLoanSchedule.setLoanId(loanId);
-                        nextLoanSchedule.setTenantId("test-tenant-id");
-
-                        finalLoanSchedule[i] = nextLoanSchedule;            
                     }
 
+                    // set balance principal after repayment.
+                    nextLoanSchedule.setOutstandingPrincialBalance(
+                            Double.parseDouble(decimalFormat.format(outstandingPrincipal)));
 
-            } else if (loanDetails.getRepaymentPattern().equals(LoanRepaymentPattern.FIXED)) {
-                totalInterestOnLoan = effectiveInterestRatePerPeriod.getRate() * loanPrincipal * effectiveInterestRatePerPeriod.getTenor();
+                    log.info("periodicRepaymentAmount: {}", periodicRepaymentAmount);
+                    log.info("installmentInterest: {}", installmentInterest);
 
-                log.info("outstandingPrincipal: {}", loanPrincipal);
-                log.info("effectiveInterestRatePerPeriod: {}", effectiveInterestRatePerPeriod.getRate());
-                log.info("effectiveTenure: {}", effectiveInterestRatePerPeriod.getTenor());
-                log.info("totalInterestOnLoan: {}", totalInterestOnLoan);
-                
-                periodicRepaymentAmount = (loanPrincipal + totalInterestOnLoan) / loanDetails.getTenorValue();
-
-                log.info("periodicRepaymentAmount: {}", periodicRepaymentAmount);
-
-                for (int i = 0; i < loanDetails.getTenorValue(); i++) {
-                    LoanRepaymentScheduleModel nextLoanSchedule = new LoanRepaymentScheduleModel();
-                    LocalDate repaymentDate = LocalDate.parse(firstRepaymentDate);
-
-                    switch(loanDetails.getRepaymentFrequency().toString()){
-                        case "DAILY":
-                            nextLoanSchedule.setDueDate(Date.valueOf(repaymentDate.plusDays(i)).toLocalDate().atStartOfDay());
-                            break;
-                        case "WEEKLY":
-                            nextLoanSchedule.setDueDate(Date.valueOf(repaymentDate.plusWeeks(i)).toLocalDate().atStartOfDay());
-                            break;
-                        case "MONTHLY":
-                            nextLoanSchedule.setDueDate(Date.valueOf(repaymentDate.plusMonths(i)).toLocalDate().atStartOfDay());
-                            break;
-                        case "QUARTERLY":
-                            nextLoanSchedule.setDueDate(Date.valueOf(repaymentDate.plusMonths(i * 3L)).toLocalDate().atStartOfDay());
-                            break;
-                        case "BI_ANNUALLY":
-                            nextLoanSchedule.setDueDate(Date.valueOf(repaymentDate.plusMonths(i * 6L)).toLocalDate().atStartOfDay());
-                            break;
-                        case "ANNUALLY":
-                            nextLoanSchedule.setDueDate(Date.valueOf(repaymentDate.plusYears(i)).toLocalDate().atStartOfDay());
-                            break;
-                    }
+                    nextLoanSchedule.setDueDate(dueDate);
+                    nextLoanSchedule.setGracePeriod(dueDate.plusDays(graceperiodAddition));
 
                     nextLoanSchedule.setTotalAmount(Double.parseDouble(decimalFormat.format(periodicRepaymentAmount)));
-                    nextLoanSchedule.setPrincipal(Double.parseDouble(decimalFormat.format(loanPrincipal/loanDetails.getTenorValue())));
-                    nextLoanSchedule.setInterest(Double.parseDouble(decimalFormat.format(totalInterestOnLoan/loanDetails.getTenorValue())));
+                    nextLoanSchedule.setPrincipal(Double.parseDouble(decimalFormat.format(installmentPrincipal)));
+                    nextLoanSchedule.setInterest(Double.parseDouble(decimalFormat.format(installmentInterest)));
+
                     nextLoanSchedule.setPaymentStatus(LoanRepaymentStatus.NOT_DUE);
                     nextLoanSchedule.setCreatedBy(request.getPermission().getUser().getUsername());
                     nextLoanSchedule.setCreatedById(request.getPermission().getUser().getId());
@@ -180,56 +147,119 @@ public class LoanRepaymentScheduleService {
                     nextLoanSchedule.setLastModifiedById(request.getPermission().getUser().getId());
                     nextLoanSchedule.setLastModifiedDate(LocalDateTime.now());
                     nextLoanSchedule.setLoanId(loanId);
-                    nextLoanSchedule.setTenantId("test-tenant-id");
+                    nextLoanSchedule.setCurrency(loanOptional.get().getCurrency());
+                    nextLoanSchedule.setTenantId("tenant-id");
+
+                    log.info("array count: {}", i);
+                    finalLoanSchedule[i] = nextLoanSchedule;
+                }
+
+            } else if (loanDetails.getRepaymentPattern().equals(LoanRepaymentPattern.FIXED)) {
+
+
+                if(effectiveInterestRatePerPeriod.getRate()==0.0 ){
+                    totalInterestOnLoan = 0.0;
+                } else {
+                    totalInterestOnLoan = effectiveInterestRatePerPeriod.getRate() * loanPrincipal
+                            * effectiveInterestRatePerPeriod.getTenor();
+                }
+
+                log.info("outstandingPrincipal: {}", loanPrincipal);
+                log.info("effectiveInterestRatePerPeriod: {}", effectiveInterestRatePerPeriod.getRate());
+                log.info("effectiveTenure: {}", effectiveInterestRatePerPeriod.getTenor());
+                log.info("totalInterestOnLoan: {}", totalInterestOnLoan);
+
+                periodicRepaymentAmount = (loanPrincipal + totalInterestOnLoan) / repaymentDateDto.getRemainTenure();
+                Double outstandingPrincipal = loanPrincipal;
+                Double installmentPrincipal = loanPrincipal / repaymentDateDto.getRemainTenure();
+                Double installmentInterest = totalInterestOnLoan / repaymentDateDto.getRemainTenure();
+                int graceperiodAddition = getGracePeriodInDays(loanDetails); // get grace period in days
+
+                log.info("periodicRepaymentAmount: {}", periodicRepaymentAmount);
+
+                for (int i = 0; i < repaymentDateDto.getRemainTenure(); i++) {
+                    LoanRepaymentScheduleDto nextLoanSchedule = new LoanRepaymentScheduleDto();
+                    LocalDate repaymentDate = LocalDate.parse(repaymentDateDto.getStartDate());
+                    LocalDateTime dueDate = getRepayemntDueDate(loanDetails, i + 1, repaymentDate);
+
+                    nextLoanSchedule.setDueDate(dueDate);
+                    nextLoanSchedule.setGracePeriod(dueDate.plusDays(graceperiodAddition));
+
+                    nextLoanSchedule.setTotalAmount(Double.parseDouble(decimalFormat.format(periodicRepaymentAmount)));
+                    nextLoanSchedule.setPrincipal(Double.parseDouble(decimalFormat.format(installmentPrincipal)));
+                    nextLoanSchedule.setInterest(Double.parseDouble(decimalFormat.format(installmentInterest)));
+                    nextLoanSchedule.setPaymentStatus(LoanRepaymentStatus.NOT_DUE);
+                    nextLoanSchedule.setCreatedBy(request.getPermission().getUser().getUsername());
+                    nextLoanSchedule.setCreatedById(request.getPermission().getUser().getId());
+                    nextLoanSchedule.setDateCreated(LocalDateTime.now());
+                    nextLoanSchedule.setLastModifiedBy(request.getPermission().getUser().getUsername());
+                    nextLoanSchedule.setLastModifiedById(request.getPermission().getUser().getId());
+                    nextLoanSchedule.setLastModifiedDate(LocalDateTime.now());
+                    nextLoanSchedule.setLoanId(loanId);
+                    nextLoanSchedule.setCurrency(loanOptional.get().getCurrency());
+                    nextLoanSchedule.setTenantId("tenant-id");
+
+                    // set opening principal balance before repayment.
+                    nextLoanSchedule
+                            .setOpeningPrincialBalance(Double.parseDouble(decimalFormat.format(outstandingPrincipal)));
+
+                    outstandingPrincipal = outstandingPrincipal - installmentPrincipal;
+
+                    // set balance principal after repayment.
+                    nextLoanSchedule.setOutstandingPrincialBalance(
+                            Double.parseDouble(decimalFormat.format(outstandingPrincipal)));
 
                     finalLoanSchedule[i] = nextLoanSchedule;
                 }
 
             } else if (loanDetails.getRepaymentPattern().equals(LoanRepaymentPattern.BULLET)) {
 
-                totalInterestOnLoan = effectiveInterestRatePerPeriod.getRate() * loanPrincipal * effectiveInterestRatePerPeriod.getTenor();
+                totalInterestOnLoan = effectiveInterestRatePerPeriod.getRate() * loanPrincipal
+                        * effectiveInterestRatePerPeriod.getTenor();
+
+                
+                if(effectiveInterestRatePerPeriod.getRate()==0.0 ){
+                    totalInterestOnLoan = 0.0;
+                } else {
+                    totalInterestOnLoan = effectiveInterestRatePerPeriod.getRate() * loanPrincipal
+                                    * effectiveInterestRatePerPeriod.getTenor();
+                }
+                
 
                 log.info("outstandingPrincipal: {}", loanPrincipal);
                 log.info("effectiveInterestRatePerPeriod: {}", effectiveInterestRatePerPeriod.getRate());
                 log.info("effectiveTenure: {}", effectiveInterestRatePerPeriod.getTenor());
                 log.info("totalInterestOnLoan: {}", totalInterestOnLoan);
-                
-                Double princpalPerSchedule = 0.0; // no principal is paid until the end of the loan tenor for bullet repayment
-                periodicRepaymentAmount = totalInterestOnLoan / loanDetails.getTenorValue();
 
-                for (int i = 0; i < loanDetails.getTenorValue(); i++) {
-                    LoanRepaymentScheduleModel nextLoanSchedule = new LoanRepaymentScheduleModel();
-                    LocalDate repaymentDate = LocalDate.parse(firstRepaymentDate);
+                Double princpalPerSchedule = 0.0; // no principal is paid until the end of the loan tenor for bullet
+                                                  // repayment
+                Double outstandingPrincipal = loanPrincipal;
+                periodicRepaymentAmount = totalInterestOnLoan / repaymentDateDto.getRemainTenure();
+                int graceperiodAddition = getGracePeriodInDays(loanDetails); // get grace period in days
 
-                    if(i == loanDetails.getTenorValue() - 1){
+                for (int i = 0; i < repaymentDateDto.getRemainTenure(); i++) {
+                    LoanRepaymentScheduleDto nextLoanSchedule = new LoanRepaymentScheduleDto();
+                    LocalDate repaymentDate = LocalDate.parse(repaymentDateDto.getStartDate());
+                    LocalDateTime dueDate = getRepayemntDueDate(loanDetails, i + 1, repaymentDate);
+
+                    if (i == repaymentDateDto.getRemainTenure() - 1) {
                         periodicRepaymentAmount = periodicRepaymentAmount + loanPrincipal;
                         princpalPerSchedule = loanPrincipal;
+                        outstandingPrincipal = 0.0;
                     }
 
-                    switch(loanDetails.getRepaymentFrequency().toString()){
-                        case "DAILY":
-                            nextLoanSchedule.setDueDate(Date.valueOf(repaymentDate.plusDays(i)).toLocalDate().atStartOfDay());
-                            break;
-                        case "WEEKLY":
-                            nextLoanSchedule.setDueDate(Date.valueOf(repaymentDate.plusWeeks(i)).toLocalDate().atStartOfDay());
-                            break;
-                        case "MONTHLY":
-                            nextLoanSchedule.setDueDate(Date.valueOf(repaymentDate.plusMonths(i)).toLocalDate().atStartOfDay());
-                            break;
-                        case "QUARTERLY":
-                            nextLoanSchedule.setDueDate(Date.valueOf(repaymentDate.plusMonths(i * 3L)).toLocalDate().atStartOfDay());
-                            break;
-                        case "BI_ANNUALLY":
-                            nextLoanSchedule.setDueDate(Date.valueOf(repaymentDate.plusMonths(i * 6L)).toLocalDate().atStartOfDay());
-                            break;
-                        case "ANNUALLY":
-                            nextLoanSchedule.setDueDate(Date.valueOf(repaymentDate.plusYears(i)).toLocalDate().atStartOfDay());
-                            break;
-                    }
+                    nextLoanSchedule
+                            .setOpeningPrincialBalance(Double.parseDouble(decimalFormat.format(princpalPerSchedule)));
+                    nextLoanSchedule.setOutstandingPrincialBalance(
+                            Double.parseDouble(decimalFormat.format(outstandingPrincipal)));
+
+                    nextLoanSchedule.setDueDate(dueDate);
+                    nextLoanSchedule.setGracePeriod(dueDate.plusDays(graceperiodAddition));
 
                     nextLoanSchedule.setTotalAmount(Double.parseDouble(decimalFormat.format(periodicRepaymentAmount)));
                     nextLoanSchedule.setPrincipal(Double.parseDouble(decimalFormat.format(princpalPerSchedule)));
-                    nextLoanSchedule.setInterest(Double.parseDouble(decimalFormat.format(totalInterestOnLoan/loanDetails.getTenorValue())));
+                    nextLoanSchedule.setInterest(Double.parseDouble(
+                            decimalFormat.format(totalInterestOnLoan / repaymentDateDto.getRemainTenure())));
                     nextLoanSchedule.setPaymentStatus(LoanRepaymentStatus.NOT_DUE);
                     nextLoanSchedule.setCreatedBy(request.getPermission().getUser().getUsername());
                     nextLoanSchedule.setCreatedById(request.getPermission().getUser().getId());
@@ -238,13 +268,12 @@ public class LoanRepaymentScheduleService {
                     nextLoanSchedule.setLastModifiedById(request.getPermission().getUser().getId());
                     nextLoanSchedule.setLastModifiedDate(LocalDateTime.now());
                     nextLoanSchedule.setLoanId(loanId);
-                    nextLoanSchedule.setTenantId("test-tenant-id");
-
-
+                    nextLoanSchedule.setCurrency(loanOptional.get().getCurrency());
+                    nextLoanSchedule.setTenantId("tenant-id");
 
                     finalLoanSchedule[i] = nextLoanSchedule;
                 }
-        } else {
+            } else {
                 throw new BadRequestException("Invalid loan repayment pattern");
             }
 
@@ -256,175 +285,348 @@ public class LoanRepaymentScheduleService {
         }
     }
 
-    private String calculateFirstRepaymentDate(LoanModel loanDetails) {
-        String starDate = null;
+    private RepaymentDateDto calculateFirstRepaymentDate(LoanModel loanDetails, int effectiveTenor) {
+        String starDate = LocalDate.now().toString();
+        int remainTenure = effectiveTenor;
+        int moratoriumTenor = loanDetails.getMoratoriumValue();
 
-        if (Boolean.TRUE.equals(loanDetails.getIsMoratoriumReq())) {
-            // check if moratorium is included or not include
+        if (loanDetails.getIsMoratoriumReq()) {
+
             if (loanDetails.getMoratoriumValue() > 0) {
-                if(loanDetails.getMoratoriumPeriod().equals(LoanTenorPeriod.DAYS)){
-                    starDate = Date.valueOf(LocalDate.now().plusDays(Integer.parseInt(loanDetails.getMoratoriumPeriod()))).toString();
-                } else if(loanDetails.getMoratoriumPeriod().equals(LoanTenorPeriod.WEEKS)){
-                    starDate = Date.valueOf(LocalDate.now().plusWeeks(Integer.parseInt(loanDetails.getMoratoriumPeriod()))).toString();
-                } else if(loanDetails.getMoratoriumPeriod().equals(LoanTenorPeriod.MONTHS)){
-                    starDate = Date.valueOf(LocalDate.now().plusMonths(Integer.parseInt(loanDetails.getMoratoriumPeriod()))).toString();
-                } else if(loanDetails.getMoratoriumPeriod().equals(LoanTenorPeriod.YEARS)){
-                    starDate = Date.valueOf(LocalDate.now().plusYears(Integer.parseInt(loanDetails.getMoratoriumPeriod()))).toString();
+                if (loanDetails.getMoratoriumPeriod().equals(LoanTenorPeriod.DAYS)) {
+                    if (loanDetails.getRepaymentFrequencyPeriod().equals(LoanRepaymentFrequency.DAILY)) {
+                        moratoriumTenor = moratoriumTenor;
+                    } else if (loanDetails.getRepaymentFrequencyPeriod().equals(LoanRepaymentFrequency.WEEKLY)) {
+                        moratoriumTenor = moratoriumTenor / 7;
+                    } else if (loanDetails.getRepaymentFrequencyPeriod().equals(LoanRepaymentFrequency.MONTHLY)) {
+                        moratoriumTenor = moratoriumTenor / (7 * 4);
+                    } else if (loanDetails.getRepaymentFrequencyPeriod().equals(LoanRepaymentFrequency.QUARTERLY)) {
+                        moratoriumTenor = moratoriumTenor / (7 * 4 * 3);
+                    } else if (loanDetails.getRepaymentFrequencyPeriod().equals(LoanRepaymentFrequency.BI_ANNUALLY)) {
+                        moratoriumTenor = moratoriumTenor / (7 * 4 * 6);
+                    } else if (loanDetails.getRepaymentFrequencyPeriod().equals(LoanRepaymentFrequency.ANNUALLY)) {
+                        moratoriumTenor = moratoriumTenor / (7 * 4 * 12);
+                    }
+
+                    starDate = Date.valueOf(LocalDate.now().plusDays(moratoriumTenor)).toString();
+
+                } else if (loanDetails.getMoratoriumPeriod().equals(LoanTenorPeriod.WEEKS)) {
+                    if (loanDetails.getRepaymentFrequencyPeriod().equals(LoanRepaymentFrequency.DAILY)) {
+                        moratoriumTenor = moratoriumTenor * 7;
+                    } else if (loanDetails.getRepaymentFrequencyPeriod().equals(LoanRepaymentFrequency.WEEKLY)) {
+                        moratoriumTenor = moratoriumTenor;
+                    } else if (loanDetails.getRepaymentFrequencyPeriod().equals(LoanRepaymentFrequency.MONTHLY)) {
+                        moratoriumTenor = moratoriumTenor / (7 * 4);
+                    } else if (loanDetails.getRepaymentFrequencyPeriod().equals(LoanRepaymentFrequency.QUARTERLY)) {
+                        moratoriumTenor = moratoriumTenor / (7 * 4 * 3);
+                    } else if (loanDetails.getRepaymentFrequencyPeriod().equals(LoanRepaymentFrequency.BI_ANNUALLY)) {
+                        moratoriumTenor = moratoriumTenor / (7 * 4 * 6);
+                    } else if (loanDetails.getRepaymentFrequencyPeriod().equals(LoanRepaymentFrequency.ANNUALLY)) {
+                        moratoriumTenor = moratoriumTenor / (7 * 4 * 12);
+                    }
+
+                    starDate = Date.valueOf(LocalDate.now().plusWeeks(moratoriumTenor)).toString();
+
+                } else if (loanDetails.getMoratoriumPeriod().equals(LoanTenorPeriod.MONTHS)) {
+                    if (loanDetails.getRepaymentFrequencyPeriod().equals(LoanRepaymentFrequency.DAILY)) {
+                        moratoriumTenor = moratoriumTenor * (7 * 4);
+                    } else if (loanDetails.getRepaymentFrequencyPeriod().equals(LoanRepaymentFrequency.WEEKLY)) {
+                        moratoriumTenor = moratoriumTenor * 4;
+                    } else if (loanDetails.getRepaymentFrequencyPeriod().equals(LoanRepaymentFrequency.MONTHLY)) {
+                        moratoriumTenor = moratoriumTenor;
+                    } else if (loanDetails.getRepaymentFrequencyPeriod().equals(LoanRepaymentFrequency.QUARTERLY)) {
+                        moratoriumTenor = moratoriumTenor / 3;
+                    } else if (loanDetails.getRepaymentFrequencyPeriod().equals(LoanRepaymentFrequency.BI_ANNUALLY)) {
+                        moratoriumTenor = moratoriumTenor / 6;
+                    } else if (loanDetails.getRepaymentFrequencyPeriod().equals(LoanRepaymentFrequency.ANNUALLY)) {
+                        moratoriumTenor = moratoriumTenor / 12;
+                    }
+
+                    starDate = Date.valueOf(LocalDate.now().plusMonths(moratoriumTenor)).toString();
+
+                } else if (loanDetails.getMoratoriumPeriod().equals(LoanTenorPeriod.YEARS)) {
+                    if (loanDetails.getRepaymentFrequencyPeriod().equals(LoanRepaymentFrequency.DAILY)) {
+                        moratoriumTenor = moratoriumTenor * (7 * 4 * 12);
+                    } else if (loanDetails.getRepaymentFrequencyPeriod().equals(LoanRepaymentFrequency.WEEKLY)) {
+                        moratoriumTenor = moratoriumTenor * (4 * 12);
+                    } else if (loanDetails.getRepaymentFrequencyPeriod().equals(LoanRepaymentFrequency.MONTHLY)) {
+                        moratoriumTenor = moratoriumTenor * 12;
+                    } else if (loanDetails.getRepaymentFrequencyPeriod().equals(LoanRepaymentFrequency.QUARTERLY)) {
+                        moratoriumTenor = moratoriumTenor * 4;
+                    } else if (loanDetails.getRepaymentFrequencyPeriod().equals(LoanRepaymentFrequency.BI_ANNUALLY)) {
+                        moratoriumTenor = moratoriumTenor * 2;
+                    } else if (loanDetails.getRepaymentFrequencyPeriod().equals(LoanRepaymentFrequency.ANNUALLY)) {
+                        moratoriumTenor = moratoriumTenor;
+                    }
+
+                    starDate = Date.valueOf(LocalDate.now().plusYears(loanDetails.getMoratoriumValue())).toString();
                 }
                 starDate = Date.valueOf(LocalDate.now().plusMonths(loanDetails.getMoratoriumValue())).toString();
             } else {
                 throw new BadRequestException("Moratorium period cannot be less than 1");
             }
-        } else {
-            return new Date(System.currentTimeMillis()).toString();
+
+            if (loanDetails.getMoratoriumDuration().equals(MoratoriumDuration.INCLUDED_IN_LOAN)) {
+                remainTenure = remainTenure - moratoriumTenor;
+            } else {
+                remainTenure = remainTenure + moratoriumTenor;
+            }
+
         }
 
+        log.info("remainTenure: {}", remainTenure);
 
-        return starDate;
-    }  
+        RepaymentDateDto repaymentDateDto = new RepaymentDateDto();
+        repaymentDateDto.setStartDate(starDate);
+        repaymentDateDto.setRemainTenure(remainTenure);
+        return repaymentDateDto;
 
-    private EffectiveLoanDetailsDto getEffectiveLoanDetails(LoanModel loanDetails) {
-        double rate = 0.0; 
-        double tenor = 0.0;
+    }
 
-        if(loanDetails.getRepaymentFrequency().equals(LoanRepaymentFrequency.DAILY)){ 
-            rate = (double) loanDetails.getInterestRate() / (100 * 365); 
-            tenor = getEffectiveLoanTenorPerRepaymentFrequency(LoanRepaymentFrequency.DAILY, loanDetails.getTenorPeriod().toString(), loanDetails.getTenorValue());
-        } else if(loanDetails.getRepaymentFrequency().equals(LoanRepaymentFrequency.WEEKLY)){
-            rate = (double) loanDetails.getInterestRate() / (100 * 52); 
-            tenor = getEffectiveLoanTenorPerRepaymentFrequency(LoanRepaymentFrequency.WEEKLY, loanDetails.getTenorPeriod().toString(), loanDetails.getTenorValue());
-        } else if(loanDetails.getRepaymentFrequency().equals(LoanRepaymentFrequency.MONTHLY)){
-            rate = (double) loanDetails.getInterestRate() / (100 * 12); 
-            tenor = getEffectiveLoanTenorPerRepaymentFrequency(LoanRepaymentFrequency.MONTHLY, loanDetails.getTenorPeriod().toString(), loanDetails.getTenorValue());
-        } else if(loanDetails.getRepaymentFrequency().equals(LoanRepaymentFrequency.QUARTERLY)){
-            rate = (double) loanDetails.getInterestRate() / (100 * 4); 
-            tenor = getEffectiveLoanTenorPerRepaymentFrequency(LoanRepaymentFrequency.QUARTERLY, loanDetails.getTenorPeriod().toString(), loanDetails.getTenorValue());
-        } else if(loanDetails.getRepaymentFrequency().equals(LoanRepaymentFrequency.BI_ANNUALLY)){
-            rate = (double) loanDetails.getInterestRate() / (100 * 2); 
-            tenor = getEffectiveLoanTenorPerRepaymentFrequency(LoanRepaymentFrequency.BI_ANNUALLY, loanDetails.getTenorPeriod().toString(), loanDetails.getTenorValue());
-        } else if(loanDetails.getRepaymentFrequency().equals(LoanRepaymentFrequency.ANNUALLY)){
-            rate = (double) loanDetails.getInterestRate() / 100; 
-            tenor = getEffectiveLoanTenorPerRepaymentFrequency(LoanRepaymentFrequency.ANNUALLY, loanDetails.getTenorPeriod().toString(), loanDetails.getTenorValue());
-        }
+    public static EffectiveLoanDetailsDto getEffectiveLoanDetails(LoanModel loanDetails) {
+        double rate = 0.0;
+        int tenor = 0;
+        double denominator = 0.0;
         
+            if (loanDetails.getRepaymentFrequency().equals(LoanRepaymentFrequency.DAILY)) {
+                tenor = getEffectiveLoanTenorPerRepaymentFrequency(LoanRepaymentFrequency.DAILY,
+                        loanDetails.getTenorPeriod().toString(), loanDetails.getTenorValue());
+                denominator = 100 * 365;
+            } else if (loanDetails.getRepaymentFrequency().equals(LoanRepaymentFrequency.WEEKLY)) {
+                tenor = getEffectiveLoanTenorPerRepaymentFrequency(LoanRepaymentFrequency.WEEKLY,
+                        loanDetails.getTenorPeriod().toString(), loanDetails.getTenorValue());
+                denominator = 100 * 52;
+            } else if (loanDetails.getRepaymentFrequency().equals(LoanRepaymentFrequency.MONTHLY)) {
+                tenor = getEffectiveLoanTenorPerRepaymentFrequency(LoanRepaymentFrequency.MONTHLY,
+                        loanDetails.getTenorPeriod().toString(), loanDetails.getTenorValue());
+                denominator = 100 * 12;
+            } else if (loanDetails.getRepaymentFrequency().equals(LoanRepaymentFrequency.QUARTERLY)) {
+                tenor = getEffectiveLoanTenorPerRepaymentFrequency(LoanRepaymentFrequency.QUARTERLY,
+                        loanDetails.getTenorPeriod().toString(), loanDetails.getTenorValue());
+                denominator = 100 * 4;
+            } else if (loanDetails.getRepaymentFrequency().equals(LoanRepaymentFrequency.BI_ANNUALLY)) {
+                tenor = getEffectiveLoanTenorPerRepaymentFrequency(LoanRepaymentFrequency.BI_ANNUALLY,
+                        loanDetails.getTenorPeriod().toString(), loanDetails.getTenorValue());
+                denominator = 100 * 2;
+            } else if (loanDetails.getRepaymentFrequency().equals(LoanRepaymentFrequency.ANNUALLY)) {
+                tenor = getEffectiveLoanTenorPerRepaymentFrequency(LoanRepaymentFrequency.ANNUALLY,
+                        loanDetails.getTenorPeriod().toString(), loanDetails.getTenorValue());
+                denominator = 100;
+            }
+
+            if(loanDetails.getInterestRate() != 0.0 || loanDetails.getInterestRate() != null){ 
+                rate = (double) loanDetails.getInterestRate() / denominator;
+            }
+
+        
+
         EffectiveLoanDetailsDto effectiveLoanDetails = new EffectiveLoanDetailsDto();
         effectiveLoanDetails.setRate(rate);
         effectiveLoanDetails.setTenor(tenor);
         return effectiveLoanDetails;
     }
 
-    private double getEffectiveLoanTenorPerRepaymentFrequency(LoanRepaymentFrequency loanRepaymentFrequency, String loanTenorPeriod, double tenorValue) {
+    public static int getGracePeriodInDays(LoanModel loanDetails) {
+        int gracePeriod = 0;
+
+        if (loanDetails.getIsGraceReq()) {
+            if (loanDetails.getGracePeriod().equals(LoanTenorPeriod.DAYS)) {
+                gracePeriod = loanDetails.getGraceValue();
+            } else if (loanDetails.getGracePeriod().equals(LoanTenorPeriod.WEEKS)) {
+                gracePeriod = loanDetails.getGraceValue() * 7;
+            } else if (loanDetails.getGracePeriod().equals(LoanTenorPeriod.MONTHS)) {
+                gracePeriod = loanDetails.getGraceValue() * 30;
+            } else if (loanDetails.getGracePeriod().equals(LoanTenorPeriod.YEARS)) {
+                gracePeriod = loanDetails.getGraceValue() * 365;
+            }
+        }
+        log.info("gracePeriod: {}", gracePeriod);
+        log.info("gracePeriod: {loan details}", loanDetails.getGracePeriod());
+        return gracePeriod;
+    }
+
+    public List<LoanRepaymentScheduleDto> getLoanRepaymentScheduleList(UUID loanId,
+                                                                       String token, RequestBodyWrapperDto populateUserDetails, HttpServletRequest httpServletRequest) {
+        LoanModel loan = loanRepository.findById(loanId)
+                .orElseThrow(() -> new NotFoundException("Loan for loanId: " + loanId + " not found"));
+
+        List<LoanRepaymentScheduleModel> rawLoanSchedule = loanRepaymentScheduleRepository.findByLoanId(loanId);
+        List<LoanRepaymentScheduleDto> loanRepaymentScheduleDtoList = new ArrayList<LoanRepaymentScheduleDto>();
+        Double openingPrincialBalance = loan.getPrincipal().doubleValue();
+
+        for (LoanRepaymentScheduleModel loanRepaymentScheduleModel : rawLoanSchedule) {
+            LoanRepaymentScheduleDto loanRepaymentScheduleDto = new LoanRepaymentScheduleDto();
+            loanRepaymentScheduleDto.setDueDate(loanRepaymentScheduleModel.getDueDate());
+            loanRepaymentScheduleDto.setTotalAmount(loanRepaymentScheduleModel.getTotalAmount());
+            loanRepaymentScheduleDto.setPrincipal(loanRepaymentScheduleModel.getPrincipal());
+            loanRepaymentScheduleDto.setInterest(loanRepaymentScheduleModel.getInterest());
+            loanRepaymentScheduleDto.setPaymentStatus(loanRepaymentScheduleModel.getPaymentStatus());
+            loanRepaymentScheduleDto.setCreatedBy(loanRepaymentScheduleModel.getCreatedBy());
+            loanRepaymentScheduleDto.setCreatedById(loanRepaymentScheduleModel.getCreatedById());
+            loanRepaymentScheduleDto.setDateCreated(loanRepaymentScheduleModel.getDateCreated());
+            loanRepaymentScheduleDto.setLastModifiedBy(loanRepaymentScheduleModel.getLastModifiedBy());
+            loanRepaymentScheduleDto.setLastModifiedById(loanRepaymentScheduleModel.getLastModifiedById());
+            loanRepaymentScheduleDto.setLastModifiedDate(loanRepaymentScheduleModel.getLastModifiedDate());
+            loanRepaymentScheduleDto.setLoanId(loanRepaymentScheduleModel.getLoanId());
+            loanRepaymentScheduleDto.setCurrency(loanRepaymentScheduleModel.getCurrency());
+            loanRepaymentScheduleDto.setTenantId(loanRepaymentScheduleModel.getTenantId());
+            loanRepaymentScheduleDto.setGracePeriod(loanRepaymentScheduleModel.getGracePeriod());
+
+            loanRepaymentScheduleDto.setOpeningPrincialBalance(openingPrincialBalance);
+            openingPrincialBalance = openingPrincialBalance - loanRepaymentScheduleModel.getPrincipal();
+            //        - loanRepaymentScheduleModel.getPenaltyPaid();
+            loanRepaymentScheduleDto.setOutstandingPrincialBalance(openingPrincialBalance);
+
+            loanRepaymentScheduleDtoList.add(loanRepaymentScheduleDto);
+        }
+
+        return loanRepaymentScheduleDtoList;
+    }
+
+    private static int getEffectiveLoanTenorPerRepaymentFrequency(LoanRepaymentFrequency loanRepaymentFrequency,
+            String loanTenorPeriod, int tenorValue) {
         // Calculate effective interest rate
         log.info("loanRepaymentFrequency: {}", loanRepaymentFrequency);
         log.info("loanTenorPeriod: {}", loanTenorPeriod);
         log.info("tenorValue: {}", tenorValue);
 
-        double tenor = 0.0;
-        if(loanTenorPeriod.equals("HOURS")){ 
+        int tenor = 0;
+        if (loanTenorPeriod.equals("HOURS")) {
             log.info("here hours");
-            if(loanRepaymentFrequency.equals(LoanRepaymentFrequency.DAILY)){
-                tenor = tenorValue / 24 ; 
-            } else if(loanRepaymentFrequency.equals(LoanRepaymentFrequency.WEEKLY)){
-                tenor = tenorValue / (24 * 7); 
-            } else if(loanRepaymentFrequency.equals(LoanRepaymentFrequency.MONTHLY)){
-                tenor = tenorValue / (24 * 30); 
-            } else if(loanRepaymentFrequency.equals(LoanRepaymentFrequency.QUARTERLY)){
-                tenor = tenorValue / (24 * 30 * 3); 
-            } else if(loanRepaymentFrequency.equals(LoanRepaymentFrequency.BI_ANNUALLY)){
-                tenor = tenorValue / (24 * 30 * 6); 
-            } else if(loanRepaymentFrequency.equals(LoanRepaymentFrequency.ANNUALLY)){
-                tenor = tenorValue / (24 * 30 * 12); 
+            if (loanRepaymentFrequency.equals(LoanRepaymentFrequency.DAILY)) {
+                tenor = tenorValue / 24;
+            } else if (loanRepaymentFrequency.equals(LoanRepaymentFrequency.WEEKLY)) {
+                tenor = tenorValue / (24 * 7);
+            } else if (loanRepaymentFrequency.equals(LoanRepaymentFrequency.MONTHLY)) {
+                tenor = tenorValue / (24 * 30);
+            } else if (loanRepaymentFrequency.equals(LoanRepaymentFrequency.QUARTERLY)) {
+                tenor = tenorValue / (24 * 30 * 3);
+            } else if (loanRepaymentFrequency.equals(LoanRepaymentFrequency.BI_ANNUALLY)) {
+                tenor = tenorValue / (24 * 30 * 6);
+            } else if (loanRepaymentFrequency.equals(LoanRepaymentFrequency.ANNUALLY)) {
+                tenor = tenorValue / (24 * 30 * 12);
             }
-        } else if(loanTenorPeriod.equals("DAYS")){
+        } else if (loanTenorPeriod.equals("DAYS")) {
             log.info("here days");
-            if(loanRepaymentFrequency.equals(LoanRepaymentFrequency.DAILY)){
-                tenor = tenorValue; 
-            } else if(loanRepaymentFrequency.equals(LoanRepaymentFrequency.WEEKLY)){
-                tenor = tenorValue / (7); 
-            } else if(loanRepaymentFrequency.equals(LoanRepaymentFrequency.MONTHLY)){
-                tenor = tenorValue / (7 * 4); 
-            } else if(loanRepaymentFrequency.equals(LoanRepaymentFrequency.QUARTERLY)){
-                tenor = tenorValue / (7 * 4 * 3); 
-            } else if(loanRepaymentFrequency.equals(LoanRepaymentFrequency.BI_ANNUALLY)){
-                tenor = tenorValue / (7 * 4 * 6); 
-            } else if(loanRepaymentFrequency.equals(LoanRepaymentFrequency.ANNUALLY)){
-                tenor = tenorValue / (7 * 4 * 12); 
-            }
-           
-        } else if(loanTenorPeriod.equals("WEEKS")){
-            log.info("here weeks");
-            if(loanRepaymentFrequency.equals(LoanRepaymentFrequency.DAILY)){
-                tenor = tenorValue * 7; 
-            } else if(loanRepaymentFrequency.equals(LoanRepaymentFrequency.WEEKLY)){
-                tenor = tenorValue; 
-            } else if(loanRepaymentFrequency.equals(LoanRepaymentFrequency.MONTHLY)){
-                tenor = tenorValue / 4; 
-            } else if(loanRepaymentFrequency.equals(LoanRepaymentFrequency.QUARTERLY)){
-                tenor = tenorValue / (4 * 3); 
-            } else if(loanRepaymentFrequency.equals(LoanRepaymentFrequency.BI_ANNUALLY)){
-                tenor = tenorValue / (4 * 6); 
-            } else if(loanRepaymentFrequency.equals(LoanRepaymentFrequency.ANNUALLY)){
-                tenor = tenorValue / (4 * 12); 
+            if (loanRepaymentFrequency.equals(LoanRepaymentFrequency.DAILY)) {
+                tenor = tenorValue;
+            } else if (loanRepaymentFrequency.equals(LoanRepaymentFrequency.WEEKLY)) {
+                tenor = tenorValue / (7);
+            } else if (loanRepaymentFrequency.equals(LoanRepaymentFrequency.MONTHLY)) {
+                tenor = tenorValue / (7 * 4);
+            } else if (loanRepaymentFrequency.equals(LoanRepaymentFrequency.QUARTERLY)) {
+                tenor = tenorValue / (7 * 4 * 3);
+            } else if (loanRepaymentFrequency.equals(LoanRepaymentFrequency.BI_ANNUALLY)) {
+                tenor = tenorValue / (7 * 4 * 6);
+            } else if (loanRepaymentFrequency.equals(LoanRepaymentFrequency.ANNUALLY)) {
+                tenor = tenorValue / (7 * 4 * 12);
             }
 
-        } else if(loanTenorPeriod.equals("MONTHS")){
-            log.info("here months");
-            if(loanRepaymentFrequency.equals(LoanRepaymentFrequency.DAILY)){
-                tenor = tenorValue * 30; 
-            } else if(loanRepaymentFrequency.equals(LoanRepaymentFrequency.WEEKLY)){
-                tenor = tenorValue * 4;
-            } else if(loanRepaymentFrequency.equals(LoanRepaymentFrequency.MONTHLY)){
-                tenor = tenorValue; 
-            } else if(loanRepaymentFrequency.equals(LoanRepaymentFrequency.QUARTERLY)){
-                tenor = tenorValue / 3; 
-            } else if(loanRepaymentFrequency.equals(LoanRepaymentFrequency.BI_ANNUALLY)){
-                tenor = tenorValue / 6; 
-            } else if(loanRepaymentFrequency.equals(LoanRepaymentFrequency.ANNUALLY)){
-                tenor = tenorValue / 12; 
+        } else if (loanTenorPeriod.equals("WEEKS")) {
+            log.info("here weeks");
+            if (loanRepaymentFrequency.equals(LoanRepaymentFrequency.DAILY)) {
+                tenor = tenorValue * 7;
+            } else if (loanRepaymentFrequency.equals(LoanRepaymentFrequency.WEEKLY)) {
+                tenor = tenorValue;
+            } else if (loanRepaymentFrequency.equals(LoanRepaymentFrequency.MONTHLY)) {
+                tenor = tenorValue / 4;
+            } else if (loanRepaymentFrequency.equals(LoanRepaymentFrequency.QUARTERLY)) {
+                tenor = tenorValue / (4 * 3);
+            } else if (loanRepaymentFrequency.equals(LoanRepaymentFrequency.BI_ANNUALLY)) {
+                tenor = tenorValue / (4 * 6);
+            } else if (loanRepaymentFrequency.equals(LoanRepaymentFrequency.ANNUALLY)) {
+                tenor = tenorValue / (4 * 12);
             }
-            
-        } else if(loanTenorPeriod.equals("YEARS")){
-            log.info("here days");
-            if(loanRepaymentFrequency.equals(LoanRepaymentFrequency.DAILY)){
-                tenor = tenorValue * 365; 
-            } else if(loanRepaymentFrequency.equals(LoanRepaymentFrequency.WEEKLY)){
-                tenor = tenorValue * 52; 
-            } else if(loanRepaymentFrequency.equals(LoanRepaymentFrequency.MONTHLY)){
-                tenor = tenorValue * 12; 
-            } else if(loanRepaymentFrequency.equals(LoanRepaymentFrequency.QUARTERLY)){
-                tenor = tenorValue * 4; 
-            } else if(loanRepaymentFrequency.equals(LoanRepaymentFrequency.BI_ANNUALLY)){
-                tenor = tenorValue * 2; 
-            } else if(loanRepaymentFrequency.equals(LoanRepaymentFrequency.ANNUALLY)){
-                tenor = tenorValue; 
+
+        } else if (loanTenorPeriod.equals("MONTHS")) {
+            log.info("here months");
+            if (loanRepaymentFrequency.equals(LoanRepaymentFrequency.DAILY)) {
+                tenor = tenorValue * 30;
+            } else if (loanRepaymentFrequency.equals(LoanRepaymentFrequency.WEEKLY)) {
+                tenor = tenorValue * 4;
+            } else if (loanRepaymentFrequency.equals(LoanRepaymentFrequency.MONTHLY)) {
+                tenor = tenorValue;
+            } else if (loanRepaymentFrequency.equals(LoanRepaymentFrequency.QUARTERLY)) {
+                tenor = tenorValue / 3;
+            } else if (loanRepaymentFrequency.equals(LoanRepaymentFrequency.BI_ANNUALLY)) {
+                tenor = tenorValue / 6;
+            } else if (loanRepaymentFrequency.equals(LoanRepaymentFrequency.ANNUALLY)) {
+                tenor = tenorValue / 12;
+            }
+
+        } else if (loanTenorPeriod.equals("YEARS")) {
+            log.info("here years");
+            if (loanRepaymentFrequency.equals(LoanRepaymentFrequency.DAILY)) {
+                tenor = tenorValue * 365;
+            } else if (loanRepaymentFrequency.equals(LoanRepaymentFrequency.WEEKLY)) {
+                tenor = tenorValue * 52;
+            } else if (loanRepaymentFrequency.equals(LoanRepaymentFrequency.MONTHLY)) {
+                tenor = tenorValue * 12;
+            } else if (loanRepaymentFrequency.equals(LoanRepaymentFrequency.QUARTERLY)) {
+                tenor = tenorValue * 4;
+            } else if (loanRepaymentFrequency.equals(LoanRepaymentFrequency.BI_ANNUALLY)) {
+                tenor = tenorValue * 2;
+            } else if (loanRepaymentFrequency.equals(LoanRepaymentFrequency.ANNUALLY)) {
+                tenor = tenorValue;
             }
         }
 
+        log.info("final tenor: {}", tenor);
         return tenor;
     }
 
-
-    private void updateLoanRepaymentSchedule(UUID loanId, LoanRepaymentScheduleModel[] loanRepaymentSchedule) {
-
-
+    private void updateLoanRepaymentSchedule(UUID loanId, LoanRepaymentScheduleDto[] loanRepaymentSchedule) {
 
         List<LoanRepaymentScheduleModel> loanSchedule = this.loanRepaymentScheduleRepository.findByLoanId(loanId);
 
-        //empty old loan schedule   
-        if(loanSchedule.size() > 0){
+        // empty old loan schedule
+        if (loanSchedule.size() > 0) {
             for (LoanRepaymentScheduleModel loanRepaymentScheduleModel : loanSchedule) {
                 this.loanRepaymentScheduleRepository.delete(loanRepaymentScheduleModel);
             }
         }
 
-        for (LoanRepaymentScheduleModel loanRepaymentScheduleModel : loanRepaymentSchedule) {
+        for (LoanRepaymentScheduleDto LoanRepaymentScheduleDto : loanRepaymentSchedule) {
+
+            LoanRepaymentScheduleModel loanRepaymentScheduleModel = new LoanRepaymentScheduleModel();
+            loanRepaymentScheduleModel.setDueDate(LoanRepaymentScheduleDto.getDueDate());
+            loanRepaymentScheduleModel.setTotalAmount(LoanRepaymentScheduleDto.getTotalAmount());
+            loanRepaymentScheduleModel.setPrincipal(LoanRepaymentScheduleDto.getPrincipal());
+            loanRepaymentScheduleModel.setInterest(LoanRepaymentScheduleDto.getInterest());
+            loanRepaymentScheduleModel.setPaymentStatus(LoanRepaymentScheduleDto.getPaymentStatus());
+            loanRepaymentScheduleModel.setCreatedBy(LoanRepaymentScheduleDto.getCreatedBy());
+            loanRepaymentScheduleModel.setCreatedById(LoanRepaymentScheduleDto.getCreatedById());
+            loanRepaymentScheduleModel.setDateCreated(LoanRepaymentScheduleDto.getDateCreated());
+            loanRepaymentScheduleModel.setLastModifiedBy(LoanRepaymentScheduleDto.getLastModifiedBy());
+            loanRepaymentScheduleModel.setLastModifiedById(LoanRepaymentScheduleDto.getLastModifiedById());
+            loanRepaymentScheduleModel.setLastModifiedDate(LoanRepaymentScheduleDto.getLastModifiedDate());
+            loanRepaymentScheduleModel.setLoanId(LoanRepaymentScheduleDto.getLoanId());
+            loanRepaymentScheduleModel.setCurrency(LoanRepaymentScheduleDto.getCurrency());
+            loanRepaymentScheduleModel.setTenantId(LoanRepaymentScheduleDto.getTenantId());
+
             this.loanRepaymentScheduleRepository.save(loanRepaymentScheduleModel);
         }
-        
+
     }
 
-    public List<LoanRepaymentScheduleModel> getLoanRepaymentScheduleList(UUID loanId, RequestBodyWrapperDto populateUserDetails, HttpServletRequest httpServletRequest) {
-        return this.loanRepaymentScheduleRepository.findByLoanId(loanId);
+    private LocalDateTime getRepayemntDueDate(LoanModel loanDetails, int i, LocalDate repaymentDate) {
+
+        switch (loanDetails.getRepaymentFrequency().toString()) {
+            case "DAILY":
+                return Date.valueOf(repaymentDate.plusDays(i)).toLocalDate().atStartOfDay();
+            case "WEEKLY":
+                return Date.valueOf(repaymentDate.plusWeeks(i)).toLocalDate().atStartOfDay();
+            case "MONTHLY":
+                return Date.valueOf(repaymentDate.plusMonths(i)).toLocalDate().atStartOfDay();
+            case "QUARTERLY":
+                return Date.valueOf(repaymentDate.plusMonths(i * 3L)).toLocalDate().atStartOfDay();
+            case "BI_ANNUALLY":
+                return Date.valueOf(repaymentDate.plusMonths(i * 6L)).toLocalDate().atStartOfDay();
+            case "ANNUALLY":
+                return Date.valueOf(repaymentDate.plusYears(i)).toLocalDate().atStartOfDay();
+        }
+
+        return null;
     }
 
 }

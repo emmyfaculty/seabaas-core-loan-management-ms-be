@@ -5,9 +5,9 @@ import com.bazaratech.seabaas.dto.LoanDto;
 import com.bazaratech.seabaas.dto.request.PermissionDto;
 import com.bazaratech.seabaas.dto.request.RequestBodyWrapperDto;
 import com.bazaratech.seabaas.dto.request.UserDto;
-import com.bazaratech.seabaas.exceptions.UnAuthorizedAccess;
 import com.bazaratech.seabaas.model.SystemEventsAuditModel;
 import com.bazaratech.seabaas.services.SystemEventsAuditService;
+import com.bazaratech.seabaas.util.CommonUtil;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.Schema;
@@ -17,7 +17,6 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.Page;
-import org.springframework.data.domain.Pageable;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -29,7 +28,7 @@ import org.springframework.web.bind.annotation.RestController;
 import java.util.List;
 import java.util.UUID;
 
-@Tag(name = "Audit Events", description = "Loan Audit Events APIs")
+@Tag(name = "System Audit Events", description = "Loan Audit Events APIs")
 @RestController
 @RequestMapping("/api/v1/events")
 public class SystemEventsAuditController {
@@ -56,9 +55,8 @@ public class SystemEventsAuditController {
                                                    @RequestParam("userId") UUID userId,
                                                    @RequestParam("username") String username) {
 
-        if (authTokenValidatorService.isTokenInvalid(token)){
-            throw new UnAuthorizedAccess("Invalid or expired token");
-        }
+        CommonUtil.validateToken(authTokenValidatorService,token);
+
         return systemEventsAuditService.filterLoansEvents(loanId,populateUserDetails(userId,username),httpServletRequest);
     }
 
@@ -76,12 +74,9 @@ public class SystemEventsAuditController {
             @RequestParam(name = "page", defaultValue = "0") int page,
             @RequestParam(name = "size", defaultValue = "50") int size) {
 
-        if (authTokenValidatorService.isTokenInvalid(token)){
-            throw new UnAuthorizedAccess("Invalid or expired token");
-        }
+        CommonUtil.validateToken(authTokenValidatorService,token);
 
-        Pageable pageable = Pageable.ofSize(size).withPage(page);
-        return ResponseEntity.ok(systemEventsAuditService.getAllEvents(pageable, populateUserDetails(userId,username),httpServletRequest));
+        return ResponseEntity.ok(systemEventsAuditService.getAllEvents(CommonUtil.pageable(page, size), populateUserDetails(userId,username),httpServletRequest));
     }
 
     private RequestBodyWrapperDto populateUserDetails(UUID id, String username){

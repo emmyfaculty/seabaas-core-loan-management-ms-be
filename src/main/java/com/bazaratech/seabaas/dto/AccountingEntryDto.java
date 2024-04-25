@@ -1,6 +1,8 @@
 package com.bazaratech.seabaas.dto;
 
+import com.bazaratech.seabaas.enums.AccountEventEnum;
 import com.fasterxml.jackson.annotation.JsonBackReference;
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import lombok.Getter;
 import lombok.Setter;
 
@@ -10,29 +12,37 @@ import java.util.UUID;
 
 @Getter
 @Setter
+@JsonIgnoreProperties(ignoreUnknown = true)
 public class AccountingEntryDto implements Serializable {
     private static final long serialVersionUID = 1L;
 
     private UUID id;
-    private String accountEvent;
-    private String debitLedger;
-    private String creditLedger;
-    private LocalDateTime deletedDate;
-    private String deletedById;
-    private String deleteBy;
-    private String createdById;
-    private String createdBy;
-    private LocalDateTime dateCreated;
-    private String lastModifiedById;
-    private String lastModifiedBy;
-    private LocalDateTime lastModifiedDate;
-    private String approvedBy;
-    private String approvedById;
-    private LocalDateTime approvedDate;
-    private String tenantId;
+    private AccountEventEnum accountEvent;
+    private String productId;
+    private LocalDateTime entryDate;
+    private DebitLedger debitLedger;
+    private CreditLedger creditLedger;
 
-    // Reference to ProductModel
-    @JsonBackReference
-    private UUID productId;
+    @Setter
+    @Getter
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    public static class DebitLedger {
+        private UUID id;
+        private String gl;
+        private String ledgerName;
+        private String type;
+        private String accountNumber;
+    }
+
+    @Setter
+    @Getter
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    public static class CreditLedger {
+        private UUID id;
+        private String gl;
+        private String ledgerName;
+        private String type;
+        private String accountNumber;
+    }
 }
 

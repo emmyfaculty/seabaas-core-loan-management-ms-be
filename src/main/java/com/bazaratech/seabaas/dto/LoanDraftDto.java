@@ -5,10 +5,11 @@ import com.bazaratech.seabaas.enums.DisbursementMethodEnum;
 import com.bazaratech.seabaas.enums.InterestAccrualOptionEnum;
 import com.bazaratech.seabaas.enums.LoanRepaymentFrequency;
 import com.bazaratech.seabaas.enums.LoanRepaymentPattern;
+import com.bazaratech.seabaas.enums.LoanStatus;
 import com.bazaratech.seabaas.enums.LoanTenorPeriod;
+import com.bazaratech.seabaas.enums.MoratoriumDuration;
+import com.bazaratech.seabaas.enums.RepaymentAccountSourceEnum;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
-import jakarta.validation.constraints.NotBlank;
-import jakarta.validation.constraints.NotNull;
 import lombok.Getter;
 import lombok.Setter;
 
@@ -39,10 +40,10 @@ public class LoanDraftDto {
     private Boolean isMoratoriumReq;
     private Integer moratoriumValue;
     private String moratoriumPeriod;
-    private String moratoriumDuration;
+    private MoratoriumDuration moratoriumDuration;
     private Boolean isGraceReq;
     private Integer graceValue;
-    private String gracePeriod;
+    private LoanTenorPeriod gracePeriod;
 
     private DisbursementMethodEnum disburseMethod;
 
@@ -52,16 +53,13 @@ public class LoanDraftDto {
     private Boolean isDisburseNotReq;
     private String notificationChannel;
     private String repaymentChannel;
-    private String repaymentSource;
+    private RepaymentAccountSourceEnum repaymentSource;
     private String repaymentAcct;
-    private String status;
+    private LoanStatus status;
     private String tenantId;
 
     private BigInteger equityContribution;
     private LoanRepaymentFrequency repaymentFrequency;
-    private String repaymentFrequencyPeriod;
-    private String repaymentFrequencyStartDate;
-    private String repaymentFrequencyValue;
     private LoanRepaymentPattern repaymentPattern;
     private String disbursementAccountLedgerId;
     private String customerCategory;
@@ -76,7 +74,12 @@ public class LoanDraftDto {
     private UUID productId;
 
     private UUID productType;
-    private String customerBranch;
+    private String initiatorBranch;
     private String approverBranch;
     private String approver;
+    private String relationshipOfficer;
+    private String relationshipOfficerName;
+    private String approverComment;
+    private boolean isSuperUser;
+    private boolean isStaff;
 }

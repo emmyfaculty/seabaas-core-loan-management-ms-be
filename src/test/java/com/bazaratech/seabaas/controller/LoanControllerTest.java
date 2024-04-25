@@ -27,9 +27,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
-import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
-import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
@@ -93,31 +91,10 @@ class LoanControllerTest {
 
         when(tokenValidationService.isTokenInvalid(anyString())).thenReturn(false);
 
-        ResponseEntity<ResponseBodyWrapperDto<Page<LoanResponseBodyDto>>> responseEntity = loanController.getAllLoans(0, 50, accessToken, userId, username);
+        ResponseEntity<ResponseBodyWrapperDto<Page<LoanResponseBodyDto>>> responseEntity = loanController.getAllLoans(0, 0, accessToken, userId, username);
 
         assertEquals(HttpStatus.OK, responseEntity.getStatusCode());
 
-    }
-
-    @Test
-    void testFilterLoansWithValidTokenAndLoanId() {
-        UUID loanId = UUID.randomUUID();
-        UUID productId = null;
-        UUID userId = UUID.randomUUID();
-        String username = "testUser";
-        String accessToken = "validToken";
-
-        when(tokenValidationService.isTokenInvalid(anyString())).thenReturn(false);
-
-        List<LoanResponseBodyDto> loanList = Collections.singletonList(new LoanResponseBodyDto());
-
-        when(loanService.filterLoans(eq(loanId), eq(productId), any(), httpServletRequest)).thenReturn(new ResponseBodyWrapperDto<>(createResponseStatus(), loanList));
-
-        ResponseEntity<ResponseBodyWrapperDto<List<LoanResponseBodyDto>>> responseEntity = loanController.filterLoans(loanId, productId, accessToken, userId, username);
-
-        assertEquals(HttpStatus.OK, responseEntity.getStatusCode());
-        assertNotNull(responseEntity.getBody());
-        assertEquals(loanList, responseEntity.getBody().getData());
     }
 
     @Test

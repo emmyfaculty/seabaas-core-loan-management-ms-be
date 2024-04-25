@@ -1,14 +1,16 @@
 package com.bazaratech.seabaas.enums;
 
 public enum LoanActivityState {
-    PERFORMING,//APPROVED, Active loans
+    APPROVED,
     INITIATED,
-    REJECTED, //IN_ISSUE, // Rejected
     DELETED,
     UPDATED,
     RETRIEVE,
     DRAFT,
-    PENDING,
     CLOSED,
-    NON_PERFORMING, CANCELLED; //Overdue loans
+    NON_PERFORMING,
+    PERFORMING,
+    IN_ISSUE, //REJECTED
+    IN_REVIEW, //PENDING
+    CANCELLED
 }

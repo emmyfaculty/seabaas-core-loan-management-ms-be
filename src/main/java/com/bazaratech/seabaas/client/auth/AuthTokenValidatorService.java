@@ -16,7 +16,7 @@ public class AuthTokenValidatorService {
     public TokenValidatorResponse validateAuthToken(String token){
         TokenValidatorRequest request = new TokenValidatorRequest();
         request.setToken(token);
-        ResponseEntity<TokenValidatorResponse> response = null;
+        ResponseEntity<TokenValidatorResponse> response;
         try {
             response = authTokenValidator.validateAuthToken(request);
         }catch (Exception e){
@@ -27,15 +27,10 @@ public class AuthTokenValidatorService {
     }
 
     public boolean isTokenInvalid(String token) {
-        //---- DISABLED TEMPORARY -----
-        /*
+        //---- ENABLED PERMANENTLY -----
+
         TokenValidatorResponse response = validateAuthToken(token);
 
         return response != null && "token_not_valid".equalsIgnoreCase(response.getCode());
-
-
-         */
-
-        return false;
     }
 }

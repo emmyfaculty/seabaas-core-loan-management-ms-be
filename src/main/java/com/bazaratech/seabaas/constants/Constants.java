@@ -1,0 +1,20 @@
+package com.bazaratech.seabaas.constants;
+
+public class Constants {
+
+    public static final int TRANSACTION_CATEGORY = 0; // means BankInduced
+    public static final int TRANSACTION_SOURCE = 2; // means ThirdParty
+    public static final int TRANSACTION_SUBSOURCE = 4; // means WithinBankTransfer
+    public static final String VARIABLE_CHARGE_TYPE = "variable charge";
+    public static final String FIXED_CHARGE_TYPE = "fixed charge";
+    public static final String COMPARE_CHARGE_TYPE = "compare charge";
+    public static final String SYSTEM_NAME = "Loan Management System";
+    public static final String SMALLEST_OF_COMPARE_PARAMETER = "smallest of";
+    public static final String LARGEST_OF_COMPARE_PARAMETER = "largest of";
+
+    public static final String FIXED_TAX_TYPE = "fixed tax";
+    public static final String VARIABLE_TAX_TYPE = "variable tax";
+    public static final String COMPARE_TAX_TYPE = "compare tax";
+    public static final String RANGE_EQUITY_CONTRIBUTION = "range";
+    public static final String FIXED_EQUITY_CONTRIBUTION = "fixed";
+}

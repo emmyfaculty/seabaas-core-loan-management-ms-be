@@ -1,0 +1,76 @@
+package com.bazaratech.seabaas.util;
+
+import com.bazaratech.seabaas.client.auth.AuthTokenValidatorService;
+import com.bazaratech.seabaas.client.user.DecodeDto;
+import com.bazaratech.seabaas.client.user.RetrieveUserDetailsService;
+import com.bazaratech.seabaas.client.user.UserProfileDto;
+import com.bazaratech.seabaas.dto.AccountingEntryDto;
+import com.bazaratech.seabaas.enums.AccountEventEnum;
+import com.bazaratech.seabaas.exceptions.UnAuthorizedAccess;
+import com.bazaratech.seabaas.model.LoanModel;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
+
+import java.util.List;
+import java.util.Optional;
+
+import static com.bazaratech.seabaas.util.DateTimeUtil.getCurrentTimestamp;
+
+// Class for all the common utility functions
+public class CommonUtil {
+    public static final String INVALID_OR_EXPIRED_TOKEN = "Invalid or expired token";
+    public CommonUtil(){}
+
+    public static Optional<AccountingEntryDto> findAccountingEntryByEventName(List<AccountingEntryDto> accountingEntries, final AccountEventEnum accountEvent) {
+        return accountingEntries.stream()
+                .filter(accountingEntry ->
+                        accountingEntry.getAccountEvent().name().equalsIgnoreCase(accountEvent.name()))
+                .findFirst();
+    }
+
+    public static void validateToken(AuthTokenValidatorService authTokenValidatorService,String token){
+        if (authTokenValidatorService.isTokenInvalid(token)){
+            throw new UnAuthorizedAccess(INVALID_OR_EXPIRED_TOKEN);
+        }
+    }
+
+    public static Pageable pageable(int page, int size){
+
+        Sort sort = Sort.by("dateCreated").descending(); // Sort by DateCreated in descending order
+        Pageable pageable;
+        if (page == 0 && size == 0) {
+            pageable = Pageable.unpaged(sort);
+        } else {
+            pageable = PageRequest.of(page,size, sort);
+        }
+        return pageable;
+    }
+
+    public static LoanModel updateGateKeeperFields(UserProfileDto userProfile, LoanModel loanModel){
+        String branch = "";
+        String username = userProfile.getUsername() == null ? userProfile.getEmail() : userProfile.getUsername();
+
+        if (!userProfile.getBranch_code().isEmpty()){
+            branch = userProfile.getBranch_code().get(0);
+        }
+
+        loanModel.setCreatedById(userProfile.getId());
+        loanModel.setCreatedBy(username);
+        loanModel.setLastModifiedBy(username);
+        loanModel.setLastModifiedById(userProfile.getId());
+        loanModel.setLastModifiedDate(getCurrentTimestamp());
+        loanModel.setDateCreated(getCurrentTimestamp());
+        loanModel.setTenantId(userProfile.getTenant_id());
+        loanModel.setInitiatorBranch(branch);
+
+        return loanModel;
+    }
+
+    public static UserProfileDto getUserDetails(RetrieveUserDetailsService retrieveUserDetailsService, String token){
+        DecodeDto decode = new DecodeDto();
+        decode.setToken(token);
+
+        return retrieveUserDetailsService.decodeTokenToUserDetails(decode,token);
+    }
+}
