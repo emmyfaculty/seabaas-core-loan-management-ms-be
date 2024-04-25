@@ -172,16 +172,16 @@ public class LoanModel implements Serializable {
     @Temporal(TemporalType.TIMESTAMP)
     private Timestamp lastModifiedDate;
 
-    @Column(name = "approved_by")
-    private String approvedBy;
+    @Column(name = "reviewed_by")
+    private String reviewedBy;
 
     @Lob
-    @Column(name = "approved_by_id")
-    private UUID approvedById;
+    @Column(name = "reviewed_by_id")
+    private UUID reviewedById;
 
-    @Column(name = "approved_date")
+    @Column(name = "reviewed_date")
     //@Temporal(TemporalType.TIMESTAMP)
-    private Timestamp approvedDate;
+    private Timestamp reviewedDate;
 
     @Column(name = "deleted_date")
     @Temporal(TemporalType.TIMESTAMP)
@@ -288,14 +288,14 @@ public class LoanModel implements Serializable {
     @Column(name = "customer_branch")
     private String initiatorBranch;
 
-    @Column(name = "approver_branch")
-    private String approverBranch;
+    @Column(name = "reviewer_branch")
+    private String reviewerBranch;
 
-    @Column(name = "approver")
-    private String approver;
+    @Column(name = "reviewer")
+    private String reviewer;
 
-    @Column(name = "approver_comment")
-    private String approverComment;
+    @Column(name = "reviewer_comment")
+    private String reviewerComment;
 
     @Column(name = "product_name")
     private String productName;
