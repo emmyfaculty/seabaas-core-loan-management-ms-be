@@ -119,6 +119,13 @@ public class LoanService {
             log.info("LoanService | createLoan | Exception: ", e);
             throw new InternalErrorException("Oops! Something went wrong. Contact system administrator: " + e.getLocalizedMessage());
         }
+
+        if (disbursementMethodService.isDisbursementDateRequired(request.getLoan().getDisburseMethod()) &&
+                (request.getLoan().getDisburseDate()).compareTo(Timestamp.valueOf(LocalDateTime.now())) < 0) {
+            log.info("LoanService | createLoan | Error: {} cannot be scheduled in the past!",request.getLoan().getDisburseMethod());
+            throw new BadRequestException(request.getLoan().getDisburseMethod() + " cannot be scheduled in the past. Revise the disbursement dates and try again!");
+        }
+
         //check if the loan amount is within the product minimum and maximum loan principal
         if (isPrincipalAmountWithinProductMinAndMax(request.getLoan(), product.getResponseData())) {
             //check if the loan tenor is within the product minimum and maximum loan tenor
@@ -373,6 +380,7 @@ public class LoanService {
         LoanResponseBodyDto loanResponse;
         LoanModel updatedLoan;
         // check if loan disbursement is set to disbursed on SCHEDULED_DISBURSEMENT_DATE or upon approval
+
         if (disbursementMethodService.isDisbursementDateRequired(existingLoan.getDisburseMethod()) &&
                 (existingLoan.getDisburseDate()).compareTo(Timestamp.valueOf(LocalDateTime.now())) > 0) {
             existingLoan.setDisburseDate(Timestamp.valueOf(existingLoan.getDisburseDate().toString()));
@@ -798,7 +806,7 @@ public class LoanService {
         loanActivityModel.setDateCreated(getCurrentTimestamp());
         loanActivityModel.setAction(state);
         loanActivityModel.setCreatedById(user.getId());
-        loanActivityModel.setLastModifiedBy(user.getId());
+        loanActivityModel.setLastModifiedBy(user.getUsername());
         loanActivityModel.setLastModifiedById(user.getId());
         loanActivityModel.setLastModifiedDate(getCurrentTimestamp());
         loanActivityModel.setCommentText(method);
