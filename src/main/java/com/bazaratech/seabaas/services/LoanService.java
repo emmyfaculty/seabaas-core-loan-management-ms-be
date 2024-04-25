@@ -1,10 +1,12 @@
 package com.bazaratech.seabaas.services;
 
 import com.bazaratech.seabaas.client.product.RetrieveProductDetails;
+import com.bazaratech.seabaas.client.transactions.AccountTransactionsRetriever;
 import com.bazaratech.seabaas.client.user.RetrieveUserDetailsService;
 import com.bazaratech.seabaas.client.user.UserProfileDto;
 import com.bazaratech.seabaas.dto.LoanDraftDto;
 import com.bazaratech.seabaas.dto.LoanDto;
+import com.bazaratech.seabaas.dto.ProductEligibilityCriteriaDto;
 import com.bazaratech.seabaas.dto.ProductResponseDto;
 import com.bazaratech.seabaas.dto.request.LoanCheckerRequestDto;
 import com.bazaratech.seabaas.dto.request.RequestBodyWrapperDraftDto;
@@ -13,12 +15,10 @@ import com.bazaratech.seabaas.dto.request.RequestBodyWrapperLoanRoutingDto;
 import com.bazaratech.seabaas.dto.response.LoanResponseBodyDto;
 import com.bazaratech.seabaas.dto.response.ResponseBodyWrapperDto;
 import com.bazaratech.seabaas.dto.response.ResponseStatusDto;
-import com.bazaratech.seabaas.enums.LoanActivityState;
-import com.bazaratech.seabaas.enums.LoanActorTypeEnum;
-import com.bazaratech.seabaas.enums.LoanStatus;
-import com.bazaratech.seabaas.enums.LoanTenorPeriod;
-import com.bazaratech.seabaas.enums.RequestStatusEnum;
+import com.bazaratech.seabaas.dto.response.TransactionResponseBodyDto;
+import com.bazaratech.seabaas.enums.*;
 import com.bazaratech.seabaas.exceptions.BadRequestException;
+import com.bazaratech.seabaas.exceptions.InsufficientFundsException;
 import com.bazaratech.seabaas.exceptions.InternalErrorException;
 import com.bazaratech.seabaas.exceptions.NotFoundException;
 import com.bazaratech.seabaas.model.LoanActivityModel;
@@ -50,7 +50,9 @@ import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.sql.Timestamp;
 import java.time.Duration;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
 import java.util.Arrays;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -60,6 +62,8 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
 
+import static com.bazaratech.seabaas.constants.Constants.FIXED_EARNING_TYPE;
+import static com.bazaratech.seabaas.constants.Constants.PERCENT_EARNING_TYPE;
 import static com.bazaratech.seabaas.util.CommonLoanActorsRecorder.populateLoanActorObject;
 import static com.bazaratech.seabaas.util.CommonUtil.getUserDetails;
 import static com.bazaratech.seabaas.util.CommonUtil.updateGateKeeperFields;
@@ -80,10 +84,11 @@ public class LoanService {
     private final LoanActorsRepository loanActorsRepository;
     private final LoanAssetRepository loanAssetRepository;
     private final RetrieveUserDetailsService retrieveUserDetailsService;
+    private final AccountTransactionsRetriever accountTransactionsRetriever;
 
     @Autowired
     public LoanService(LoanRepository loanRepository,
-                       LoanActivityRepository loanActivityRepository,
+                       LoanActivityRepository loanActivityRepository, AccountTransactionsRetriever accountTransactionsRetriever,
                        ModelMapper modelMapper, DisbursementMethodService disbursementMethodService, SystemEventsAuditService systemEventsAuditService, SystemEventsAuditRepository systemEventsAuditRepository,
                        RetrieveProductDetails retrieveProductDetails, LoanDisbursementService loanDisbursementProcessor,
                        LoanRepaymentScheduleRepository loanRepaymentScheduleRepository, EODService eodService, LoanActorsRepository loanActorsRepository, LoanAssetRepository loanAssetRepository, RetrieveUserDetailsService retrieveTokenDetails) {
@@ -99,6 +104,7 @@ public class LoanService {
         this.loanActorsRepository = loanActorsRepository;
         this.loanAssetRepository = loanAssetRepository;
         this.retrieveUserDetailsService = retrieveTokenDetails;
+        this.accountTransactionsRetriever = accountTransactionsRetriever;
     }
 
     public static LoanDto fromEntity(LoanModel loanModel) {
@@ -146,34 +152,45 @@ public class LoanService {
                 loanModel.setDisbursementAccountSource(request.getLoan().getDisbursementAccountSource());
                 updateGateKeeperFields(userProfile, loanModel);
 
-                // validate the equity requirements on loan product
-                // if (product.getResponseData().getProductEligibilityCriteria() != null && product.getResponseData().getProductEligibilityCriteria().isHasEligibility()) {
-                //     ProductEligibilityCriteriaDto eligibilityCriteriaDto = product.getResponseData().getProductEligibilityCriteria();
-                //     double equityAmount = 0.00;
-                //     String equityType = eligibilityCriteriaDto.getEquityContribType();
-                //     BigInteger equityContributionPercent = request.getLoan().getEquityContribution();
-                //     if ((equityType.equalsIgnoreCase(FIXED_EQUITY_CONTRIBUTION)) && (equityType.equalsIgnoreCase(RANGE_EQUITY_CONTRIBUTION))) {
+                // validate turnover and earnings requirement for loan booking
+                if (product.getResponseData().getProductEligibilityCriteria().isRequireEarning()) {
+                    ProductEligibilityCriteriaDto eligibilityCriteriaDto = product.getResponseData().getProductEligibilityCriteria();
+                    double expectedEarnedAmount = 0.00;
+                    double actualEarnedAmount = 0.00;
+                    String earningType = eligibilityCriteriaDto.getEarnType();
+                    int earnPeriodValue = eligibilityCriteriaDto.getEarnPeriodValue();
+                    TurnOverEarnPeriod earnPeriod = eligibilityCriteriaDto.getEarnPeriod();
+                    BigDecimal earnValue = eligibilityCriteriaDto.getEarnValue();
+                    String startDate = null;
+                    String endDate = LocalDate.now().toString();
+                    startDate = getStartDate(earnPeriodValue, earnPeriod);
 
-                //         if ((equityType.equalsIgnoreCase(FIXED_EQUITY_CONTRIBUTION)) &&
-                //                 (equityContributionPercent != eligibilityCriteriaDto.getContributionValueFrom())) {
-                //                 throw new BadRequestException("Equity contribution percentage specified must meet the Loan product equity contribution requirements.");
-                //         } else if ((equityType.equalsIgnoreCase(RANGE_EQUITY_CONTRIBUTION)) &&
-                //                 !isBetween(equityContributionPercent, eligibilityCriteriaDto.getContributionValueFrom(), eligibilityCriteriaDto.getContributionValueTo())) {
-                //                 throw new BadRequestException("Equity contribution percentage specified is outside the loan product's equity contribution range");
-                //         }
+                    if ((earningType.equalsIgnoreCase(FIXED_EARNING_TYPE))) {
+                        expectedEarnedAmount = eligibilityCriteriaDto.getEarnValue().doubleValue();
+                    } else if (earningType.equalsIgnoreCase(PERCENT_EARNING_TYPE)) {
+                        expectedEarnedAmount = (eligibilityCriteriaDto.getEarnValue().doubleValue() / 100) * loanDisbursementService.getNewPrincipleAfterEquityDeduction(loanModel);
+                    }
 
-                //         loanModel.setEquityContribution(equityContributionPercent);
-                //         equityAmount = ((equityContributionPercent.intValue()) / 100) * request.getLoan().getPrincipal().doubleValue();
-                //         loanModel.setEquityContributionAmount(BigDecimal.valueOf(equityAmount));
-                //         loanModel.setEquityContributionRequired(true);
-                //     }
+                    TransactionResponseBodyDto responseBodyDto = accountTransactionsRetriever.fetchAllTransactionsByAccountIdAndTransactionType(
+                            startDate, endDate, loanModel.getDisburseAcct(), "CR", token);
 
-                // }
+                    actualEarnedAmount = responseBodyDto.getTransactions().stream()
+                            .mapToDouble(transaction -> transaction.getTransactionAmount().doubleValue())
+                            .sum();
 
-                /********** Harrison:  Equity contribution will always be a percentage, the range is a validation on the percentage that will happen on the front end and on loan creation just the same way intrest range is validated and only the interest rate is saved in the db *******/
+                    if (actualEarnedAmount < expectedEarnedAmount) {
+                        throw new InsufficientFundsException(
+                                String.format("Insufficient Earnings/TurnOver for account number: %s  between the period: %s to %s is %s.%s which is less than expected Turnover by: %s"
+                                        + loanModel.getDisburseAcct(), endDate ,startDate, loanModel.getCurrency(), actualEarnedAmount, (expectedEarnedAmount-actualEarnedAmount)));
+                    }
+
+                    loanModel.setEarningDuration(request.getLoan().getEarningDuration());
+                    loanModel.setTurnOverEarnPeriod(request.getLoan().getTurnOverEarnPeriod());
+                    loanModel.setEarningType(request.getLoan().getEarningType());
+                    loanModel.setEarnValue(request.getLoan().getEarnValue());
+                }
 
                 //validate disbursement details
-
                 boolean disbursementStatus = disbursementMethodService.isDisbursementDateRequired(request.getLoan().getDisburseMethod());
 
                 if ((request.getLoan().getDisburseDate() == null || request.getLoan().getDisburseDate().toString().isEmpty()) && disbursementStatus) {
@@ -980,4 +997,29 @@ public class LoanService {
         systemEventsAuditService.createEvent(systemEventsAuditModel);
     }
 
+    /**
+     * Gets an early date by specified period and periodType
+     *
+     * @param periodType -possible values can be of type {@link com.bazaratech.seabaas.enums.TurnOverEarnPeriod}
+     * @param period     - number of days, months, weeks, or years
+     * @return
+     */
+    public String getStartDate(int period, TurnOverEarnPeriod periodType) {
+
+        DateTimeFormatter dateTimeFormatter = DateTimeFormatter.ofPattern("yy-MM-dd");
+        LocalDate startDate = null;
+        LocalDate today = LocalDate.now();
+
+        switch (periodType) {
+            case DAYS -> startDate = today.minusDays(period);
+            case WEEKS -> startDate = today.minusWeeks(period);
+            case MONTHS -> startDate = today.minusMonths(period);
+            case YEARS -> startDate = today.minusYears(period);
+        }
+
+        if (startDate == null) {
+            throw new BadRequestException("Valid Earn Period(e.g Days, Weeks, Months, or Years) must be specified in Eligibility Criteria section for loan booking to succeed.");
+        }
+        return dateTimeFormatter.format(startDate);
+    }
 }

@@ -6,10 +6,8 @@ import com.bazaratech.seabaas.exceptions.NotFoundException;
 import com.bazaratech.seabaas.exceptions.UnProcessableEntityException;
 import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Service;
-
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-
 import java.util.Objects;
 import java.util.UUID;
 
@@ -28,14 +26,17 @@ public class RetrieveProductDetails {
         log.info("access token: {}", token);
         ResponseEntity<ProductResponseDto> response = productRetrieverClient.fetchProductDetails(productId, token);
 
-        if (response.getStatusCode().is2xxSuccessful())
+        if (response.getStatusCode().is2xxSuccessful()) {
             if (!Objects.requireNonNull(response.getBody()).getResponseData().getAccountingEntry().isEmpty()) {
-                return response.getBody();
-            } else {
                 throw new UnProcessableEntityException("Accounting Entries are not configured on the Product [id=" + productId + "]." +
                         "Please link the product to required accounting entries and try again.");
             }
-        else if (response.getStatusCode().is4xxClientError()) {
+            if ((response.getBody().getResponseData().getProductEligibilityCriteria() != null)) {
+                throw new UnProcessableEntityException("Product Eligibility Criteria is not configured on the Product [id=" + productId + "]." +
+                        "Please ensure that Eligibility criteria is configured and try again.");
+            }
+            return response.getBody();
+        } else if (response.getStatusCode().is4xxClientError()) {
             throw new NotFoundException("Product with product id: " + productId + " not found");
         } else {
             throw new InternalErrorException("Oops! An error occurred while processing your request. Kindly contact systems administrator");

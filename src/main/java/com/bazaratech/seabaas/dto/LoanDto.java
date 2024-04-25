@@ -1,14 +1,6 @@
 package com.bazaratech.seabaas.dto;
 
-import com.bazaratech.seabaas.enums.DisbursementAccountSourceEnum;
-import com.bazaratech.seabaas.enums.DisbursementMethodEnum;
-import com.bazaratech.seabaas.enums.InterestAccrualOptionEnum;
-import com.bazaratech.seabaas.enums.LoanRepaymentFrequency;
-import com.bazaratech.seabaas.enums.LoanRepaymentPattern;
-import com.bazaratech.seabaas.enums.LoanStatus;
-import com.bazaratech.seabaas.enums.LoanTenorPeriod;
-import com.bazaratech.seabaas.enums.MoratoriumDuration;
-import com.bazaratech.seabaas.enums.RepaymentAccountSourceEnum;
+import com.bazaratech.seabaas.enums.*;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import lombok.Getter;
 import lombok.Setter;
@@ -26,6 +18,10 @@ public class LoanDto {
     private String acctNo;
     private String bvn;
     private String loanPurpose;
+    private TurnOverEarnPeriod turnOverEarnPeriod;
+    private String earningType;
+    private int earningDuration;
+    private BigDecimal earnValue;
     private BigDecimal principal;
     private Integer interestRate;
     private Integer tenorValue;
