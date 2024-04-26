@@ -128,7 +128,7 @@ public class LoanService {
 
         if (disbursementMethodService.isDisbursementDateRequired(request.getLoan().getDisburseMethod()) &&
                 (request.getLoan().getDisburseDate()).compareTo(new Timestamp(System.currentTimeMillis())) <= 0) {
-            log.info("LoanService | createLoan | Error: {} cannot be scheduled in the past!",request.getLoan().getDisburseMethod());
+            log.info("LoanService | createLoan | Error: {} cannot be scheduled in the past!", request.getLoan().getDisburseMethod());
             throw new BadRequestException(request.getLoan().getDisburseMethod() + " cannot be scheduled in the past. Revise the disbursement dates and try again!");
         }
 
@@ -141,7 +141,7 @@ public class LoanService {
                 LoanModel loanModel = modelMapper.map(request.getLoan(), LoanModel.class);
                 loanModel.setTenorPeriod(LoanTenorPeriod.valueOf(String.valueOf(request.getLoan().getTenorPeriod())));
 
-                log.info("LoanService | Create | Decode Token: {}",new Gson().toJson(userProfile));
+                log.info("LoanService | Create | Decode Token: {}", new Gson().toJson(userProfile));
                 loanModel.setSuperUser(userProfile.getIs_superuser());
                 loanModel.setLoanAccount(null);
                 loanModel.setLoanDraft(false);
@@ -172,7 +172,6 @@ public class LoanService {
                         expectedEarnedAmount = (earnValue.doubleValue() / 100) * loanDisbursementService.getNewPrincipleAfterEquityDeduction(loanModel);
                     }
 
-                    expectedEarnedAmount = 10000000.00;
                     TransactionResponseBodyDto responseBodyDto = accountTransactionsRetriever.fetchAllTransactionsByAccountIdAndTransactionType(
                             startDate, endDate, loanModel.getDisburseAcct(), "CR");
 
@@ -184,13 +183,13 @@ public class LoanService {
                     if (actualEarnedAmount < expectedEarnedAmount) {
                         throw new InsufficientFundsException(
                                 String.format("Insufficient TurnOver. Earnings/TurnOver for account number: " +
-                                        "%s  for the period: %s to %s is %s.%s which is less than required Turnover by: %s", loanModel.getDisburseAcct(), endDate ,startDate, loanModel.getCurrency(), actualEarnedAmount, (expectedEarnedAmount-actualEarnedAmount)));
+                                        "%s  for the period: %s to %s is %s.%s which is less than required Turnover by: %s", loanModel.getDisburseAcct(), endDate, startDate, loanModel.getCurrency(), actualEarnedAmount, (expectedEarnedAmount - actualEarnedAmount)));
                     }
 
-                    loanModel.setEarningDuration(request.getLoan().getEarningDuration());
-                    loanModel.setTurnOverEarnPeriod(request.getLoan().getTurnOverEarnPeriod());
-                    loanModel.setEarningType(request.getLoan().getEarningType());
-                    loanModel.setEarnValue(request.getLoan().getEarnValue());
+                    loanModel.setEarningDuration(earnPeriodValue);
+                    loanModel.setTurnOverEarnPeriod(earnPeriod);
+                    loanModel.setEarningType(earningType);
+                    loanModel.setEarnValue(earnValue);
                 }
 
                 //validate disbursement details
@@ -201,17 +200,12 @@ public class LoanService {
                     throw new BadRequestException("Disbursement option selected requires disbursement date which is not provided!");
                 }
 
-                if (!product.getResponseData().getCurrency().equalsIgnoreCase(request.getLoan().getCurrency())){
+                if (!product.getResponseData().getCurrency().equalsIgnoreCase(request.getLoan().getCurrency())) {
                     log.info("LoanService | createLoan | The currency of the selected product does not match the provided currency.");
                     throw new BadRequestException("The currency of the selected product does not match the provided currency.");
-            }
+                }
                 if (request.getLoan().getIsMoratoriumReq() && request.getLoan().getMoratoriumValue() <= 0)
                     loanModel.setMoratoriumValue(1);
-                    /*
-                    if (!request.getLoan().getAcctNo().equalsIgnoreCase(request.getLoan().getRepaymentAcct()))
-                        throw new BadRequestException("Customer account is different from the repayment account");
-
-                     */
 
                 loanModel.setRequestStatus(RequestStatusEnum.ACTIVE);
                 LoanModel res;
@@ -277,7 +271,7 @@ public class LoanService {
                 checkerRequestDto.setApprovalStatus(LoanActivityState.APPROVED);
                 checkerRequestDto.setApproverComment("Superuser approval");
 
-                loanResponse = initiateDisbursementAndApproval(loanModel, userProfile,checkerRequestDto,httpServletRequest,token);
+                loanResponse = initiateDisbursementAndApproval(loanModel, userProfile, checkerRequestDto, httpServletRequest, token);
 
                 return new ResponseBodyWrapperDto<>(createResponseStatusDto(), loanResponse);
             }
@@ -366,7 +360,7 @@ public class LoanService {
             throw new BadRequestException("Loan amount is outside the range of the product minimum and the product maximum");
         }
     }
-    
+
     public ResponseBodyWrapperDto<LoanResponseBodyDto> confirmLoanAction(UUID loanId, LoanCheckerRequestDto request,
                                                                          HttpServletRequest httpServletRequest, final String accessToken) throws JsonProcessingException {
 
@@ -382,7 +376,7 @@ public class LoanService {
         existingLoan.setReviewerBranch(request.getBranch());
         LoanResponseBodyDto loanResponse;
 
-        loanResponse = initiateDisbursementAndApproval(existingLoan, userProfile,request,httpServletRequest,accessToken);
+        loanResponse = initiateDisbursementAndApproval(existingLoan, userProfile, request, httpServletRequest, accessToken);
 
         //check if interest accrual is set to ON_REQUEST_APPROVAL
         // if(updatedLoan.getInterestAccrualOption().equals(InterestAccrualOptionEnum.ON_REQUEST_APPROVAL)){
@@ -393,7 +387,7 @@ public class LoanService {
 
     }
 
-    private LoanResponseBodyDto initiateDisbursementAndApproval(LoanModel existingLoan, UserProfileDto userProfile, LoanCheckerRequestDto request, HttpServletRequest httpServletRequest, String accessToken){
+    private LoanResponseBodyDto initiateDisbursementAndApproval(LoanModel existingLoan, UserProfileDto userProfile, LoanCheckerRequestDto request, HttpServletRequest httpServletRequest, String accessToken) {
         UUID loanId = existingLoan.getLoanId();
         loanActorsRepository.save(populateLoanActorObject(userProfile, LoanActorTypeEnum.REVIEWER, loanId));
         LoanResponseBodyDto loanResponse;
@@ -422,7 +416,7 @@ public class LoanService {
             RequestBodyWrapperDto requestBodyWrapperDto = new RequestBodyWrapperDto();
             requestBodyWrapperDto.setPermission(request.getPermission());
             logLoanActivities(requestBodyWrapperDto, loanId, LoanActivityState.PERFORMING, "Individual loan approved and disbursed by " + userProfile.getFirstname(), userProfile);
-            recordSystemsAuditEvent(requestBodyWrapperDto, userProfile,"disburseLoan", loanId, LoanActivityState.PERFORMING, httpServletRequest);
+            recordSystemsAuditEvent(requestBodyWrapperDto, userProfile, "disburseLoan", loanId, LoanActivityState.PERFORMING, httpServletRequest);
         }
         return loanResponse;
     }
@@ -431,7 +425,7 @@ public class LoanService {
         String branch = "";
         String username = user.getUsername() == null ? user.getEmail() : user.getUsername();
 
-        if (!user.getBranch_code().isEmpty()){
+        if (!user.getBranch_code().isEmpty()) {
             branch = user.getBranch_code().get(0);
         }
 
@@ -524,7 +518,7 @@ public class LoanService {
         List<LoanResponseBodyDto> existingLoan = loanRepository.findByProductIdAndRequestStatusOrderByDateCreatedDesc(productId, RequestStatusEnum.ACTIVE)
                 .stream().map(model -> {
                     LoanResponseBodyDto loanResponse = getLoanResponseBodyDto(model);
-                    recordSystemsAuditEvent(request, userProfile,"retrieveLoanByProductId", model.getLoanId(), LoanActivityState.RETRIEVE, httpServletRequest);
+                    recordSystemsAuditEvent(request, userProfile, "retrieveLoanByProductId", model.getLoanId(), LoanActivityState.RETRIEVE, httpServletRequest);
 
                     return loanResponse;
                 }).toList();
@@ -607,7 +601,7 @@ public class LoanService {
 
             LoanModel draft = loanRepository.save(draftLoan);
             loanResponse = getLoanResponseBodyDto(draft);
-            recordSystemsAuditDraftEvent(request, userProfile,"updateLoanDraft", draft.getLoanId(), LoanActivityState.DRAFT, httpServletRequest);
+            recordSystemsAuditDraftEvent(request, userProfile, "updateLoanDraft", draft.getLoanId(), LoanActivityState.DRAFT, httpServletRequest);
         } catch (Exception e) {
             log.info("LoanService | updateLoanDraft | Exception: " + e.getMessage());
             throw new InternalErrorException("Oops! Something went wrong. Please contact the system administrator: " + e.getLocalizedMessage());
@@ -628,7 +622,7 @@ public class LoanService {
                 .map(loanDraft -> {
                     LoanResponseBodyDto loanResponse = getLoanResponseBodyDto(loanDraft);
 
-                    recordSystemsAuditEvent(request, userProfile,"fetchAllLoanDrafts", loanDraft.getLoanId(), LoanActivityState.RETRIEVE, httpServletRequest);
+                    recordSystemsAuditEvent(request, userProfile, "fetchAllLoanDrafts", loanDraft.getLoanId(), LoanActivityState.RETRIEVE, httpServletRequest);
                     return loanResponse;
                 }).collect(Collectors.toList());
         if (existingLoanDraft.isEmpty())
@@ -649,7 +643,7 @@ public class LoanService {
                 .map(model -> {
 
                     LoanResponseBodyDto loanResponse = getLoanResponseBodyDto(model);
-                    recordSystemsAuditEvent(request, userProfile,"filterLoans", loanId, LoanActivityState.RETRIEVE, httpServletRequest);
+                    recordSystemsAuditEvent(request, userProfile, "filterLoans", loanId, LoanActivityState.RETRIEVE, httpServletRequest);
                     return loanResponse;
                 })
                 .toList();
@@ -671,7 +665,7 @@ public class LoanService {
 
                     LoanResponseBodyDto loanResponse = getLoanResponseBodyDto(model);
 
-                    recordSystemsAuditEvent(request, userProfile,"getAllLoans", model.getLoanId(), LoanActivityState.RETRIEVE, httpServletRequest);
+                    recordSystemsAuditEvent(request, userProfile, "getAllLoans", model.getLoanId(), LoanActivityState.RETRIEVE, httpServletRequest);
                     return loanResponse;
                 });
         return new ResponseBodyWrapperDto<>(createResponseStatusDto(), loanBody);
@@ -708,7 +702,7 @@ public class LoanService {
 
                     LoanResponseBodyDto loanResponse = getLoanResponseBodyDto(model);
 
-                    recordSystemsAuditEvent(request, userProfile,"listAllPendingLoans", model.getLoanId(), LoanActivityState.RETRIEVE, httpServletRequest);
+                    recordSystemsAuditEvent(request, userProfile, "listAllPendingLoans", model.getLoanId(), LoanActivityState.RETRIEVE, httpServletRequest);
                     return loanResponse;
                 });
         return new ResponseBodyWrapperDto<>(createResponseStatusDto(), loans);
@@ -725,7 +719,7 @@ public class LoanService {
                 .map(model -> {
                     LoanResponseBodyDto loanResponse = getLoanResponseBodyDto(model);
 
-                    recordSystemsAuditEvent(request, userProfile,"filterByLoanStatus", model.getLoanId(), LoanActivityState.RETRIEVE, httpServletRequest);
+                    recordSystemsAuditEvent(request, userProfile, "filterByLoanStatus", model.getLoanId(), LoanActivityState.RETRIEVE, httpServletRequest);
                     return loanResponse;
                 });
         if (loanBody.isEmpty())
@@ -762,7 +756,7 @@ public class LoanService {
 
             UserProfileDto userProfile = getUserDetails(retrieveUserDetailsService, token);
 
-            recordSystemsAuditEvent(request, userProfile,  "fetchLoansByAccountNumber", model.getLoanId(), LoanActivityState.RETRIEVE, httpServletRequest);
+            recordSystemsAuditEvent(request, userProfile, "fetchLoansByAccountNumber", model.getLoanId(), LoanActivityState.RETRIEVE, httpServletRequest);
             return loanResponse;
         });
 
@@ -804,7 +798,7 @@ public class LoanService {
         LoanResponseBodyDto loanResponse = getLoanResponseBodyDto(reroutedLoan);
 
         logLoanRoutingActivities(request, loanId, "Individual loan booking rejected by " + userProfile.getUsername(), userProfile);
-        routingLoanSystemsAuditEvent(request, userProfile,loanId, httpServletRequest);
+        routingLoanSystemsAuditEvent(request, userProfile, loanId, httpServletRequest);
 
         return new ResponseBodyWrapperDto<>(createResponseStatusDto(), loanResponse);
     }
@@ -842,7 +836,7 @@ public class LoanService {
         String branch = "";
         String username = user.getUsername() == null ? user.getEmail() : user.getUsername();
 
-        if (!user.getBranch_code().isEmpty()){
+        if (!user.getBranch_code().isEmpty()) {
             branch = user.getBranch_code().get(0);
         }
 
@@ -932,11 +926,11 @@ public class LoanService {
     }
 
     @Async
-    public void recordSystemsAuditEvent(RequestBodyWrapperDto request,UserProfileDto user, String eventName, UUID loanId, LoanActivityState eventType, HttpServletRequest httpServletRequest) {
+    public void recordSystemsAuditEvent(RequestBodyWrapperDto request, UserProfileDto user, String eventName, UUID loanId, LoanActivityState eventType, HttpServletRequest httpServletRequest) {
         String branch = "";
         String username = user.getUsername() == null ? user.getEmail() : user.getUsername();
 
-        if (!user.getBranch_code().isEmpty()){
+        if (!user.getBranch_code().isEmpty()) {
             branch = user.getBranch_code().get(0);
         }
         SystemEventsAuditModel systemEventsAuditModel = new SystemEventsAuditModel();
@@ -955,11 +949,11 @@ public class LoanService {
     }
 
     @Async
-    protected void routingLoanSystemsAuditEvent(RequestBodyWrapperLoanRoutingDto request,UserProfileDto user, UUID loanId, HttpServletRequest httpServletRequest) {
+    protected void routingLoanSystemsAuditEvent(RequestBodyWrapperLoanRoutingDto request, UserProfileDto user, UUID loanId, HttpServletRequest httpServletRequest) {
         String branch = "";
         String username = user.getUsername() == null ? user.getEmail() : user.getUsername();
 
-        if (!user.getBranch_code().isEmpty()){
+        if (!user.getBranch_code().isEmpty()) {
             branch = user.getBranch_code().get(0);
         }
 
@@ -983,7 +977,7 @@ public class LoanService {
         String branch = "";
         String username = user.getUsername() == null ? user.getEmail() : user.getUsername();
 
-        if (!user.getBranch_code().isEmpty()){
+        if (!user.getBranch_code().isEmpty()) {
             branch = user.getBranch_code().get(0);
         }
 
