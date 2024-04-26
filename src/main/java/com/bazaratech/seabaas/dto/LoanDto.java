@@ -18,7 +18,7 @@ public class LoanDto {
     private String acctNo;
     private String bvn;
     private String loanPurpose;
-    private TurnOverEarnPeriod turnOverEarnPeriod;
+    private String turnOverEarnPeriod;
     private String earningType;
     private int earningDuration;
     private BigDecimal earnValue;

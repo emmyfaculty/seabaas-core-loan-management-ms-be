@@ -1,6 +1,5 @@
 package com.bazaratech.seabaas.dto;
 
-import com.bazaratech.seabaas.enums.TurnOverEarnPeriod;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import lombok.Getter;
@@ -22,7 +21,7 @@ public class ProductEligibilityCriteriaDto implements Serializable {
     private String earnType;
     private BigDecimal earnValue;
     private int earnPeriodValue;
-    private TurnOverEarnPeriod earnPeriod;
+    private String earnPeriod;
     private boolean requireEarning;
     private boolean requireEquityContrib;
     private String equityContribType;

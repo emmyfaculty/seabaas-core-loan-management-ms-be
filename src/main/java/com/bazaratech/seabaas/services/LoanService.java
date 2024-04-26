@@ -159,16 +159,16 @@ public class LoanService {
                     double actualEarnedAmount = 0.00;
                     String earningType = eligibilityCriteriaDto.getEarnType();
                     int earnPeriodValue = eligibilityCriteriaDto.getEarnPeriodValue();
-                    TurnOverEarnPeriod earnPeriod = eligibilityCriteriaDto.getEarnPeriod();
+                    String earnPeriod = eligibilityCriteriaDto.getEarnPeriod();
                     BigDecimal earnValue = eligibilityCriteriaDto.getEarnValue();
                     String startDate = null;
                     String endDate = LocalDate.now().toString();
                     startDate = getStartDate(earnPeriodValue, earnPeriod);
 
                     if ((earningType.equalsIgnoreCase(FIXED_EARNING_TYPE))) {
-                        expectedEarnedAmount = eligibilityCriteriaDto.getEarnValue().doubleValue();
+                        expectedEarnedAmount = earnValue.doubleValue();
                     } else if (earningType.equalsIgnoreCase(PERCENT_EARNING_TYPE)) {
-                        expectedEarnedAmount = (eligibilityCriteriaDto.getEarnValue().doubleValue() / 100) * loanDisbursementService.getNewPrincipleAfterEquityDeduction(loanModel);
+                        expectedEarnedAmount = (earnValue.doubleValue() / 100) * loanDisbursementService.getNewPrincipleAfterEquityDeduction(loanModel);
                     }
 
                     TransactionResponseBodyDto responseBodyDto = accountTransactionsRetriever.fetchAllTransactionsByAccountIdAndTransactionType(
@@ -1004,17 +1004,17 @@ public class LoanService {
      * @param period     - number of days, months, weeks, or years
      * @return
      */
-    public String getStartDate(int period, TurnOverEarnPeriod periodType) {
+    public String getStartDate(int period, String periodType) {
 
         DateTimeFormatter dateTimeFormatter = DateTimeFormatter.ofPattern("yy-MM-dd");
         LocalDate startDate = null;
         LocalDate today = LocalDate.now();
 
         switch (periodType) {
-            case DAYS -> startDate = today.minusDays(period);
-            case WEEKS -> startDate = today.minusWeeks(period);
-            case MONTHS -> startDate = today.minusMonths(period);
-            case YEARS -> startDate = today.minusYears(period);
+            case "day(s)" -> startDate = today.minusDays(period);
+            case "week(s)" -> startDate = today.minusWeeks(period);
+            case "month(s)" -> startDate = today.minusMonths(period);
+            case "year(s)" -> startDate = today.minusYears(period);
         }
 
         if (startDate == null) {

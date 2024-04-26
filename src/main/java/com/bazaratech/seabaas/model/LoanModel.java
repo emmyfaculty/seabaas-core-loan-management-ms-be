@@ -54,9 +54,8 @@ public class LoanModel implements Serializable {
     @Column(name = "bvn")
     private String bvn;
 
-    @Enumerated(EnumType.STRING)
     @Column(name = "turnover_earn_period")
-    private TurnOverEarnPeriod turnOverEarnPeriod;
+    private String turnOverEarnPeriod;
 
     @Column(name = "turnover_earning_type")
     private String earningType;
