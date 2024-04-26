@@ -41,6 +41,7 @@ dependencies {
 	implementation 'org.springdoc:springdoc-openapi-starter-webmvc-ui:2.3.0'
 	implementation 'org.springframework.boot:spring-boot-starter-validation'
 	implementation 'org.springframework.cloud:spring-cloud-starter-openfeign'
+	implementation 'com.google.guava:guava:31.0.1-jre'
 
 	testImplementation 'junit:junit:4.13.1'
 

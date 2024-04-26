@@ -358,7 +358,7 @@ public class LoanService {
         existingLoan.setReviewedBy(userProfile.getUsername());
         existingLoan.setReviewedById(userProfile.getId());
         existingLoan.setReviewedDate(getCurrentTimestamp());
-        existingLoan.setReviewer(userProfile.getFirstname() + userProfile.getLastname());
+        existingLoan.setReviewer(String.format("%s %s", userProfile.getFirstname(), userProfile.getLastname()));
         existingLoan.setReviewerBranch(request.getBranch());
         LoanResponseBodyDto loanResponse;
 
@@ -415,6 +415,8 @@ public class LoanService {
             branch = user.getBranch_code().get(0);
         }
 
+        existingLoan.setStatus(LoanStatus.CLOSED_REJECTED);
+
         if (loanActivityState.equals(LoanActivityState.APPROVED)) {
             String loanAccountNumber = LoanAccountNumberGenerator
                     .generateLoanAccountNumber(existingLoan.getDateCreated(),
@@ -424,19 +426,18 @@ public class LoanService {
                             existingLoan.getProductId(), existingLoan.getLoanId());
 
             existingLoan.setLoanAccount(loanAccountNumber);
+            existingLoan.setStatus(LoanStatus.APPROVED);
         }
 
         existingLoan.setReviewedBy(username);
         existingLoan.setReviewedById(user.getId());
         existingLoan.setReviewedDate(getCurrentTimestamp());
-        existingLoan.setReviewer(user.getUsername());
         existingLoan.setReviewerBranch(branch);
         existingLoan.setReviewerComment(comment);
         existingLoan.setLastModifiedBy(username);
         existingLoan.setLastModifiedById(user.getId());
         existingLoan.setLastModifiedDate(getCurrentTimestamp());
         existingLoan.setApplicationStage(loanActivityState);
-        existingLoan.setStatus(LoanStatus.APPROVED);
         return existingLoan;
     }
 
