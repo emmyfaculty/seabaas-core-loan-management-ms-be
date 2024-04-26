@@ -5,6 +5,7 @@ import com.bazaratech.seabaas.dto.request.RequestBodyWrapperDto;
 import com.bazaratech.seabaas.dto.response.ResponseBodyWrapperDto;
 import com.bazaratech.seabaas.dto.response.ResponseStatusDto;
 import com.bazaratech.seabaas.enums.LoanActivityState;
+import com.bazaratech.seabaas.exceptions.BadRequestException;
 import com.bazaratech.seabaas.exceptions.InternalErrorException;
 import com.bazaratech.seabaas.exceptions.NotFoundException;
 import com.bazaratech.seabaas.model.LoanAssetModel;
@@ -33,14 +34,12 @@ import java.util.stream.Collectors;
 @Service
 public class LoanAssetService {
     private final LoanAssetRepository loanAssetRepository;
-    private final LoanRepository loanRepository;
     private final Logger log = LoggerFactory.getLogger(this.getClass());
     private final ModelMapper modelMapper;
     private final SystemEventsAuditService systemEventsAuditService;
 @Autowired
     public LoanAssetService(LoanAssetRepository loanAssetRepository, LoanRepository loanRepository, ModelMapper modelMapper, SystemEventsAuditService systemEventsAuditService) {
         this.loanAssetRepository = loanAssetRepository;
-    this.loanRepository = loanRepository;
     this.modelMapper = modelMapper;
     this.systemEventsAuditService = systemEventsAuditService;
 }
@@ -50,8 +49,15 @@ public class LoanAssetService {
 
         if (!files.isEmpty()) {
             assets.setDocumentContent(convertFilesToBase64(files));
+        }else{
+            log.error("LoanAssetService | saveLoanAssets | Error: No file has been uploaded");
+            throw new BadRequestException("No file has been uploaded.");
         }
-
+        Optional<LoanAssetModel> loanAsset = loanAssetRepository.findByCollateralId(assets.getCollateralId());
+        if (loanAsset.isPresent()){
+            log.error("LoanAssetService | saveLoanAssets | Error: The collateralId '"+assets.getCollateralId()+"' provided already exists.");
+            throw new BadRequestException("The collateralId '"+assets.getCollateralId()+"' provided already exists.");
+        }
         LoanAssetModel loanAssetModel = loanAssetRepository.save(modelMapper.map(assets, LoanAssetModel.class));
         recordSystemsAuditEvent(request, "saveLoanAssets",null, LoanActivityState.IN_REVIEW, httpServletRequest);
         return new ResponseBodyWrapperDto<>(createResponseStatus(),convertModelToDto(loanAssetModel));
@@ -71,6 +77,7 @@ public class LoanAssetService {
                     createResponseStatus(),
                     loanAssetDto);
         }catch (Exception e){
+            log.error("LoanAssetService | saveLoanAssets | Error: Oops! Something went wrong. Contact system administrator: "+e.getMessage());
             throw new InternalErrorException("Oops! Something went wrong. Contact system administrator: "+e.getMessage());
         }
     }
@@ -85,6 +92,7 @@ public class LoanAssetService {
 
             recordSystemsAuditEvent(request, "cancelLoanAsset", null, LoanActivityState.DELETED, httpServletRequest);
         } catch (Exception e) {
+            log.error("LoanAssetService | saveLoanAssets | Error: Oops! Something went wrong. Contact system administrator: "+e.getMessage());
             throw new InternalErrorException("Oops! Something went wrong. Contact system administrator: " + e.getMessage());
         }
         return new ResponseBodyWrapperDto<>(createResponseStatus(), null);
