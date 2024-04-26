@@ -15,6 +15,7 @@ import com.bazaratech.seabaas.repository.LoanActivityRepository;
 import com.bazaratech.seabaas.repository.LoanRepository;
 import com.bazaratech.seabaas.services.SystemEventsAuditService;
 import com.bazaratech.seabaas.util.ModelMapperUtil;
+import com.google.common.base.Strings;
 import com.google.gson.Gson;
 import jakarta.persistence.criteria.Predicate;
 import jakarta.servlet.http.HttpServletRequest;
@@ -389,7 +390,7 @@ public class DashboardFilterService {
         }
 
         //Filter by list of reviewers
-        List<UUID> arrayOfReviewers = reviewers != null ? Arrays.stream(reviewers.split(","))
+        List<UUID> arrayOfReviewers = !Strings.isNullOrEmpty(reviewers) ? Arrays.stream(reviewers.split(","))
                 .map(val -> UUID.fromString(val.trim())).collect(Collectors.toList()) : null;
 
         if (arrayOfReviewers != null) {

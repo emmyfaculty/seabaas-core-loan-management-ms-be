@@ -55,9 +55,11 @@ public class CommonUtil {
             branch = userProfile.getBranch_code().get(0);
         }
 
+        String userFullName = String.format("%s %s", userProfile.getFirstname() == null ? "": userProfile.getFirstname(),
+                userProfile.getLastname() == null ? "": userProfile.getLastname());
         loanModel.setCreatedById(userProfile.getId());
-        loanModel.setCreatedBy(username);
-        loanModel.setLastModifiedBy(username);
+        loanModel.setCreatedBy(userFullName);
+        loanModel.setLastModifiedBy(userFullName);
         loanModel.setLastModifiedById(userProfile.getId());
         loanModel.setLastModifiedDate(getCurrentTimestamp());
         loanModel.setDateCreated(getCurrentTimestamp());
@@ -66,7 +68,6 @@ public class CommonUtil {
 
         return loanModel;
     }
-
     public static UserProfileDto getUserDetails(RetrieveUserDetailsService retrieveUserDetailsService, String token){
         DecodeDto decode = new DecodeDto();
         decode.setToken(token);
