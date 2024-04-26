@@ -30,7 +30,6 @@ import com.bazaratech.seabaas.repository.LoanAssetRepository;
 import com.bazaratech.seabaas.repository.LoanRepaymentScheduleRepository;
 import com.bazaratech.seabaas.repository.LoanRepository;
 import com.bazaratech.seabaas.repository.SystemEventsAuditRepository;
-import com.bazaratech.seabaas.util.DateTimeUtil;
 import com.bazaratech.seabaas.util.LoanAccountNumberGenerator;
 import com.bazaratech.seabaas.util.ModelMapperUtil;
 import com.fasterxml.jackson.core.JsonProcessingException;
@@ -51,7 +50,6 @@ import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.sql.Timestamp;
 import java.time.Duration;
-import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.Arrays;
 import java.util.HashMap;
@@ -726,12 +724,16 @@ public class LoanService {
         return new ResponseBodyWrapperDto<>(createResponseStatusDto(), Arrays.asList(LoanActivityState.values()));
     }
 
-    public ResponseBodyWrapperDto<Page<LoanResponseBodyDto>> fetchLoansByAccountNumber(String accountNumber, LoanStatus status,
-                                                                                       RequestStatusEnum requestStatus, Pageable pageable,
+    public ResponseBodyWrapperDto<Page<LoanResponseBodyDto>> fetchActiveLoansTiedToAnAccountNumber(String accountNumber, Pageable pageable,
                                                                                        RequestBodyWrapperDto request,
                                                                                        HttpServletRequest httpServletRequest, String token) {
 
-        Page<LoanModel> loanModels = loanRepository.findAllByAcctNoAndStatusAndRequestStatus(accountNumber, status, requestStatus, pageable);
+        //Fetch Active loans tied to a customer account number
+        List<LoanStatus> loanStatuses = List.of(LoanStatus.APPROVED, LoanStatus.DISBURSED);
+        List<LoanActivityState> loanActivityStates = List.of(LoanActivityState.APPROVED, LoanActivityState.NON_PERFORMING, LoanActivityState.PERFORMING);
+
+        Page<LoanModel> loanModels = loanRepository.findAllByAcctNoAndStatusInAndRequestStatusAndApplicationStageIn(accountNumber,
+                loanStatuses, RequestStatusEnum.ACTIVE, loanActivityStates, pageable);
 
         Page<LoanResponseBodyDto> loanDtoPage = loanModels.map(model -> {
             LoanResponseBodyDto loanResponse = new LoanResponseBodyDto();
@@ -744,7 +746,7 @@ public class LoanService {
 
             UserProfileDto userProfile = getUserDetails(retrieveUserDetailsService, token);
 
-            recordSystemsAuditEvent(request, userProfile,  "fetchLoansByAccountNumber", model.getLoanId(), LoanActivityState.RETRIEVE, httpServletRequest);
+            recordSystemsAuditEvent(request, userProfile,  "fetchActiveLoansByAccountNumber", model.getLoanId(), LoanActivityState.RETRIEVE, httpServletRequest);
             return loanResponse;
         });
 
