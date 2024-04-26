@@ -15,6 +15,7 @@ import com.bazaratech.seabaas.repository.LoanActivityRepository;
 import com.bazaratech.seabaas.repository.LoanRepository;
 import com.bazaratech.seabaas.services.SystemEventsAuditService;
 import com.bazaratech.seabaas.util.ModelMapperUtil;
+import com.google.common.base.Strings;
 import com.google.gson.Gson;
 import jakarta.persistence.criteria.Predicate;
 import jakarta.servlet.http.HttpServletRequest;
@@ -31,9 +32,8 @@ import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.time.OffsetDateTime;
 import java.time.format.DateTimeFormatter;
-import java.util.HashMap;
-import java.util.Map;
-import java.util.UUID;
+import java.util.*;
+import java.util.stream.Collectors;
 
 @Service
 public class DashboardFilterService {
@@ -188,6 +188,7 @@ public class DashboardFilterService {
             loanResponse.setLoanStatus(model.getApplicationStage());
             loanResponse.setProductName(model.getProductName());
             loanResponse.setUpdatedOn(model.getLastModifiedDate());
+            loanResponse.setReviewedById(model.getReviewedById());
 
             recordSystemsAuditEvent(request, "getAllLoansRecordsWithFilters", model.getLoanId(), LoanActivityState.RETRIEVE, httpServletRequest);
             return loanResponse;
@@ -225,7 +226,7 @@ public class DashboardFilterService {
                 case MY_TEAM:
                     if (branch != null) {
                         spec = spec.and((root, query, criteriaBuilder) ->
-                                criteriaBuilder.equal(root.get("approverBranch"), branch)
+                                criteriaBuilder.equal(root.get("reviewerBranch"), branch)
                         );
                     }
                     break;
@@ -243,13 +244,13 @@ public class DashboardFilterService {
             switch (sentTo) {
                 case ME:
                     spec = spec.and((root, query, criteriaBuilder) ->
-                            criteriaBuilder.equal(root.get("approvedById"), userId)
+                            criteriaBuilder.equal(root.get("reviewedById"), userId)
                     );
                     break;
                 case MY_TEAM:
                     if (branch != null) {
                         spec = spec.and((root, query, criteriaBuilder) ->
-                                criteriaBuilder.equal(root.get("approverBranch"), branch)
+                                criteriaBuilder.equal(root.get("reviewerBranch"), branch)
                         );
                     }
                     break;
@@ -289,14 +290,14 @@ public class DashboardFilterService {
 
     //FILTERING LOAN REQUESTS
     public ResponseBodyWrapperDto<Page<LoanResponseBodyDto>> getAllLoanRequestsWithFilters(UUID userId, RequestBodyWrapperDto request, String username,
-                                                                                           LoanFilterRequestStatus loanStatus, String branch,
+                                                                                           LoanFilterRequestStatus loanStatus, String reviewers, String branch,
                                                                                            ApprovalByEnum sentTo, InitiatedByEnum initiatedBy,
                                                                                            String startDate, String endDate,
                                                                                            Pageable pageable, HttpServletRequest httpServletRequest) {
 
         LoanActivityState applicationStage = getLoanRequestStatus().getOrDefault(loanStatus, null);
         // Apply filters based on the provided parameters
-        Page<LoanModel> loansPage = applyFilters(userId, username, applicationStage, branch, sentTo, initiatedBy,startDate,endDate, pageable);
+        Page<LoanModel> loansPage = applyFilters(userId, username, applicationStage, reviewers, branch, sentTo, initiatedBy,startDate,endDate, pageable);
 
         // Convert entities to DTOs
         Page<LoanResponseBodyDto> loanDtoPage = loansPage.map(loanRequest -> {
@@ -307,6 +308,7 @@ public class DashboardFilterService {
             loanResponse.setLoanStatus(loanRequest.getApplicationStage());
             loanResponse.setProductName(loanRequest.getProductName());
             loanResponse.setUpdatedOn(loanRequest.getLastModifiedDate());
+            loanResponse.setReviewedById(loanRequest.getReviewedById());
 
             //logLoanActivities(loanRequest, LoanActivityState.RETRIEVE, "getAllLoanRequestsWithFilters");
             recordSystemsAuditEvent(request, "getAllLoanRequestsWithFilters", loanRequest.getLoanId(), LoanActivityState.RETRIEVE, httpServletRequest);
@@ -316,7 +318,7 @@ public class DashboardFilterService {
         return new ResponseBodyWrapperDto<>(createResponseStatusDto(), loanDtoPage);
     }
 
-    private Page<LoanModel> applyFilters(UUID userId, String username, LoanActivityState loanStatus,
+    private Page<LoanModel> applyFilters(UUID userId, String username, LoanActivityState loanStatus, String reviewers,
                                          String branch, ApprovalByEnum sentTo, InitiatedByEnum initiatedBy,
                                          String startDate, String endDate,
                                          Pageable pageable) {
@@ -344,7 +346,7 @@ public class DashboardFilterService {
                 case MY_TEAM:
                     if (branch != null) {
                         spec = spec.and((root, query, criteriaBuilder) ->
-                                criteriaBuilder.equal(root.get("approverBranch"), branch)
+                                criteriaBuilder.equal(root.get("reviewerBranch"), branch)
                         );
                     }
                     break;
@@ -365,13 +367,13 @@ public class DashboardFilterService {
             switch (sentTo) {
                 case ME:
                     spec = spec.and((root, query, criteriaBuilder) ->
-                            criteriaBuilder.equal(root.get("approvedById"), userId)
+                            criteriaBuilder.equal(root.get("reviewedById"), userId)
                     );
                     break;
                 case MY_TEAM:
                     if (branch != null) {
                         spec = spec.and((root, query, criteriaBuilder) ->
-                                criteriaBuilder.equal(root.get("approverBranch"), branch)
+                                criteriaBuilder.equal(root.get("reviewerBranch"), branch)
                         );
                     }
                     break;
@@ -385,6 +387,15 @@ public class DashboardFilterService {
             ).and((root, query, criteriaBuilder) ->
                     criteriaBuilder.equal(root.get("requestStatus"), RequestStatusEnum.ACTIVE)
             );
+        }
+
+        //Filter by list of reviewers
+        List<UUID> arrayOfReviewers = !Strings.isNullOrEmpty(reviewers) ? Arrays.stream(reviewers.split(","))
+                .map(val -> UUID.fromString(val.trim())).collect(Collectors.toList()) : null;
+
+        if (arrayOfReviewers != null) {
+            spec = spec.and(((root, query, criteriaBuilder) ->
+                    root.get("reviewedById").in(arrayOfReviewers)));
         }
 
         if (fromDate != null && toDate != null){

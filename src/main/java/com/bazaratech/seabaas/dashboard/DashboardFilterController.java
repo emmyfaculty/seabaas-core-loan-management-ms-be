@@ -62,6 +62,7 @@ public class DashboardFilterController {
             @RequestParam("userId") UUID userId,
             @RequestParam("username") String username,
             @RequestParam(name = "loanStatus", required = false) LoanFilterRequestStatus loanStatus,
+            @RequestParam(name = "reviewers", required = false) String reviewers,
             @RequestParam(name = "branch", required = false) String branch,
             @RequestParam(name = "sentTo", required = false) ApprovalByEnum sentTo,
             @RequestParam(name = "initiatedBy", required = false) InitiatedByEnum initiatedBy,
@@ -72,7 +73,7 @@ public class DashboardFilterController {
         CommonUtil.validateToken(authTokenValidatorService,token);
 
         return ResponseEntity.ok(dashboardFilterService.getAllLoanRequestsWithFilters(
-                userId, populateUserDetails(userId,username),username, loanStatus, branch, sentTo, initiatedBy,startDate,endDate, CommonUtil.pageable(page, size), httpServletRequest));
+                userId, populateUserDetails(userId,username),username, loanStatus, reviewers, branch, sentTo, initiatedBy,startDate,endDate, CommonUtil.pageable(page, size), httpServletRequest));
 
     }
 

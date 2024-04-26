@@ -48,7 +48,7 @@ public class LoanActivityModel implements Serializable {
     @Column(name = "last_modified_by_id")
     private UUID lastModifiedById;
     @Column(name = "last_modified_by")
-    private UUID lastModifiedBy;
+    private String lastModifiedBy;
     @Column(name = "last_modified_date")
     @Temporal(TemporalType.TIMESTAMP)
     private Timestamp lastModifiedDate;

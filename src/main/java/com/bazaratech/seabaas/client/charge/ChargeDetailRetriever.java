@@ -20,6 +20,8 @@ public class ChargeDetailRetriever {
 
     public ChargeResponseBodyDto retrieveChargeDetails(String chargeId, String token) {
 
+        
+
         ResponseEntity<ChargeResponseBodyDto> response = chargeFeignClient.fetchChargeDetails(chargeId, token);
 
         if (response.getStatusCode().is2xxSuccessful()) {

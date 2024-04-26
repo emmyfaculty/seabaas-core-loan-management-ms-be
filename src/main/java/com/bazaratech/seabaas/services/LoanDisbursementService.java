@@ -191,13 +191,13 @@ public class LoanDisbursementService {
 
                     CustomerJournalDto customerJournalDto = CustomerJournalDto.builder()
                             .requestId(UUID.randomUUID().toString())
-                            .initiatedBy(loan.getApprover())
-                            .approvedBy(loan.getApprover())
+                            .initiatedBy(loan.getReviewer())
+                            .approvedBy(loan.getReviewer())
                             .transactionCategory(TRANSACTION_CATEGORY)
                             .transactionSource(TRANSACTION_SOURCE)
                             .transactionSubSource(TRANSACTION_SUBSOURCE)
-                            .initiatedByBranchCode(loan.getApproverBranch())
-                            .approvedByBranchCode(loan.getApproverBranch()) // need to change this
+                            .initiatedByBranchCode(loan.getReviewerBranch())
+                            .approvedByBranchCode(loan.getReviewerBranch()) // need to change this
                             .thirdPartySource(SYSTEM_NAME)
                             .initiatedDate(getUTCDateTimeStamp())
                             .currencyCode(loan.getCurrency())
@@ -214,7 +214,7 @@ public class LoanDisbursementService {
                     equityContributionModel.setJournal_response_body(journalResponse.getJournal_response_body());
                     equityContributionModel.setDateCreated(LocalDateTime.now());
                     equityContributionModel.setCreatedBy(SYSTEM_NAME);
-                    equityContributionModel.setCreatedById(loan.getApprovedById());
+                    equityContributionModel.setCreatedById(loan.getReviewedById());
                     equityContributionModel.setTransactionSuccess(journalResponse.is_posting_success());
                     equityContributionModel.setTransactionReversed(false);
                     EquityContributionModel updatedModel = equityContributionRepository.save(equityContributionModel);
@@ -230,8 +230,8 @@ public class LoanDisbursementService {
     }
 
     private boolean isDisbursementToOtherCustomerAccount(LoanModel loan) {
-        return loan.getOtherAcctNo() != null && loan.getDisbursementAccountSource().equals(DisbursementAccountSourceEnum.ACCOUNT_INFORMATION_OF_ANY_OTHER_CUSTOMER);
-    }
+        return (loan.getOtherAcctNo() != null && (loan.getDisburseAcct() != loan.getOtherAcctNo() || loan.getRepaymentAcct() != loan.getOtherAcctNo()) &&
+                loan.getDisbursementAccountSource().equals(DisbursementAccountSourceEnum.ACCOUNT_INFORMATION_OF_ANY_OTHER_CUSTOMER));    }
 
     /**
      * Calculates Internal Bank charges(or any other charges) and taxes associated with these charges for any accountEvent passed (event type {@link AccountEventEnum})
@@ -322,7 +322,7 @@ public class LoanDisbursementService {
         chargeAndTaxModel.setChargeTaxResponseJson(responseStatus.getJournal_response_body());
         chargeAndTaxModel.setLastModifiedDate(LocalDateTime.now());
         chargeAndTaxModel.setLastModifiedBy(SYSTEM_NAME);
-        chargeAndTaxModel.setCreatedById(loan.getApprovedById());
+        chargeAndTaxModel.setCreatedById(loan.getReviewedById());
         ChargeAndTaxModel updatedChargeAndTaxModel = chargesAndTaxesRepository.save(chargeAndTaxModel);
         addJournalTransactionIdAndRecordIdToMap(responseStatus.getTransactionId(), updatedChargeAndTaxModel.getId());
         return responseStatus;
@@ -332,13 +332,13 @@ public class LoanDisbursementService {
     private CustomerJournalDto createCustomerJournal(LoanModel loan, String currency, CustomerJournalDto.CreditEntries creditEntry, CustomerJournalDto.DebitEntries debitEntry) {
         CustomerJournalDto customerJournalDto = CustomerJournalDto.builder()
                 .requestId(UUID.randomUUID().toString())
-                .initiatedBy(loan.getApprover())
-                .approvedBy(loan.getApprover())
+                .initiatedBy(loan.getReviewer())
+                .approvedBy(loan.getReviewer())
                 .transactionCategory(TRANSACTION_CATEGORY) // 0 - means it's bank induced transaction
                 .transactionSource(TRANSACTION_SOURCE)
                 .transactionSubSource(TRANSACTION_SUBSOURCE)
-                .initiatedByBranchCode(loan.getApproverBranch())
-                .approvedByBranchCode(loan.getApproverBranch()) // need to change this
+                .initiatedByBranchCode(loan.getReviewerBranch())
+                .approvedByBranchCode(loan.getReviewerBranch()) // need to change this
                 .thirdPartySource(SYSTEM_NAME)
                 .currencyCode(currency)
                 .approvedDate(getUTCDateTimeStamp())
@@ -433,12 +433,12 @@ public class LoanDisbursementService {
         chargeModel.setInitiateChargeDeduction(true);
         chargeModel.setApprovedDate(LocalDateTime.now());
         chargeModel.setJournalPosted(false);
-        chargeModel.setApprovedBy(loan.getApprovedBy());
-        chargeModel.setApprovedById(loan.getApprovedById());
+        chargeModel.setApprovedBy(loan.getReviewedBy());
+        chargeModel.setApprovedById(loan.getReviewedById());
         chargeModel.setChargeTaxRequestJson(journalRequestJson);
         chargeModel.setLoanId(loan);
         chargeModel.setCreatedBy(SYSTEM_NAME);
-        chargeModel.setCreatedById(loan.getApprovedById());
+        chargeModel.setCreatedById(loan.getReviewedById());
         chargeModel.setDateCreated(LocalDateTime.now());
         ChargeAndTaxModel chargeAndTaxModel = chargesAndTaxesRepository.save(chargeModel);
 
@@ -698,7 +698,7 @@ public class LoanDisbursementService {
                     chargeAndTaxModel.setTransactionReversed(true);
                     chargeAndTaxModel.setTransactionResponseBody(responseStatus.getJournal_response_body());
                     chargeAndTaxModel.setLastModifiedBy(SYSTEM_NAME);
-                    chargeAndTaxModel.setCreatedById(loanModel.getApprovedById());
+                    chargeAndTaxModel.setCreatedById(loanModel.getReviewedById());
                     chargeAndTaxModel.setLastModifiedDate(LocalDateTime.now());
                     chargesAndTaxesRepository.save(chargeAndTaxModel);
                 } else if (loanDisbursementDetailsRepository.findById(transaction.getKey()).isPresent()) {
@@ -751,13 +751,13 @@ public class LoanDisbursementService {
 
         CustomerJournalDto customerJournalDto = CustomerJournalDto.builder()
                 .requestId(UUID.randomUUID().toString())
-                .initiatedBy(loan.getApprover())
-                .approvedBy(loan.getApprover())
+                .initiatedBy(loan.getReviewer())
+                .approvedBy(loan.getReviewer())
                 .transactionCategory(TRANSACTION_CATEGORY)
                 .transactionSource(TRANSACTION_SOURCE)
                 .transactionSubSource(TRANSACTION_SUBSOURCE)
-                .initiatedByBranchCode(loan.getApproverBranch())
-                .approvedByBranchCode(loan.getApproverBranch()) // need to change this
+                .initiatedByBranchCode(loan.getReviewerBranch())
+                .approvedByBranchCode(loan.getReviewerBranch()) // need to change this
                 .thirdPartySource(SYSTEM_NAME)
                 .initiatedDate(getUTCDateTimeStamp())
                 .currencyCode(loan.getCurrency())
@@ -828,13 +828,13 @@ public class LoanDisbursementService {
                                                                          final String customerJournalRequest) {
         DisburseLoanDetailsModel disburseLoanDetailsModel = new DisburseLoanDetailsModel();
         disburseLoanDetailsModel.setLoanId(loan);
-        disburseLoanDetailsModel.setApprovedBy(loan.getApprover());
+        disburseLoanDetailsModel.setApprovedBy(loan.getReviewer());
         disburseLoanDetailsModel.setDisbursementMethod(loan.getDisburseMethod().name());
-        disburseLoanDetailsModel.setApprovedById(loan.getApprovedById());
+        disburseLoanDetailsModel.setApprovedById(loan.getReviewedById());
         disburseLoanDetailsModel.setCreatedBy(loan.getCreatedBy());
         disburseLoanDetailsModel.setCreatedById(loan.getCreatedById());
         disburseLoanDetailsModel.setDateCreated(LocalDateTime.now());
-        disburseLoanDetailsModel.setApprovedDate(loan.getApprovedDate() != null && loan.getApprovedDate().toLocalDateTime() != null ? loan.getApprovedDate().toLocalDateTime() : null);
+        disburseLoanDetailsModel.setApprovedDate(loan.getReviewedDate() != null && loan.getReviewedDate().toLocalDateTime() != null ? loan.getReviewedDate().toLocalDateTime() : null);
         disburseLoanDetailsModel.setTenantId(loan.getTenantId());
         disburseLoanDetailsModel.setDisbursementSuccess(false); // since the actual journal posting is yet to happen
         disburseLoanDetailsModel.setJournal_request_body(customerJournalRequest);

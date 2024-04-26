@@ -16,7 +16,6 @@ import com.bazaratech.seabaas.dto.request.CustomerJournalDto.DebitEntries;
 import com.bazaratech.seabaas.dto.response.JournalResponseStatus;
 import com.bazaratech.seabaas.enums.AccountEventEnum;
 import com.bazaratech.seabaas.enums.DisbursementMethodEnum;
-import com.bazaratech.seabaas.enums.InterestAccrualOptionEnum;
 import com.bazaratech.seabaas.enums.LoanRepaymentStatus;
 import com.bazaratech.seabaas.enums.LoanStatus;
 import com.bazaratech.seabaas.model.EODRecordModel;
@@ -73,7 +72,7 @@ public class EODService {
     public String runEODService(RequestBodyWrapperDto request, HttpServletRequest httpServletRequest, String accessToken) {
         log.info("EodActivitiesService | STARTED");
 
-        updateLoanRepaymentStatus();
+        updateLoanRepaymentStatus(accessToken);
         processScheduledDisbursement(accessToken);
         processDisbursedLoans(accessToken);
 
@@ -81,29 +80,62 @@ public class EODService {
         
     }
 
-    private void updateLoanRepaymentStatus() {
-
+    private void updateLoanRepaymentStatus(String accessToken) {
         loanRepaymentScheduleRepository
-                .findAllByPaymentStatusAndDueDateBefore(LoanRepaymentStatus.NOT_DUE, LocalDateTime.now().minusDays(1))
+                .findAllUnpaidSchedules()
                 .forEach(schedule -> {
-                    if (schedule.getGracePeriod() != null && schedule.getGracePeriod().isAfter(LocalDateTime.now().minusDays(1))) {
-                        schedule.setPaymentStatus(LoanRepaymentStatus.LATE);
-                        log.info("EodActivitiesService | SCHEDULE SET TO LATE | LOAN ID [" + schedule.getLoanId() + "]"
-                                + " | SCHEDULE ID [" + schedule.getId() + "]");
-                    } else {
-                        schedule.setPaymentStatus(LoanRepaymentStatus.DUE);
-                        log.info("EodActivitiesService | SCHEDULE SET TO DUE | LOAN ID [" + schedule.getLoanId() + "]"
-                                + " | SCHEDULE ID [" + schedule.getId() + "]");
+
+                    if(schedule.getGracePeriod()!=null) {
+          
+                        if (schedule.getGracePeriod().isBefore(LocalDateTime.now().minusDays(1))) {
+                            schedule.setPaymentStatus(LoanRepaymentStatus.DUE);
+                            loanRepaymentScheduleRepository.save(schedule);
+
+                            log.info("EodActivitiesService | SCHEDULE SET TO DUE | LOAN ID [" + schedule.getLoanId() + "]"
+                                    + " | SCHEDULE ID [" + schedule.getId() + "]");
+                                    
+                        } else if (schedule.getGracePeriod().isBefore(LocalDateTime.now())) {
+                            schedule.setPaymentStatus(LoanRepaymentStatus.LATE);
+                            processPenalties(accessToken,schedule) ; 
+
+                            log.info("EodActivitiesService | SCHEDULE SET TO LATE | LOAN ID [" + schedule.getLoanId() + "]"
+                            + " | SCHEDULE ID [" + schedule.getId() + "]");   
+                        }
+                        
                     }
-                    loanRepaymentScheduleRepository.save(schedule);
                 });
+    }
+
+    private void processPenalties(String accessToken, LoanRepaymentScheduleModel schedule) {
+       
+        LoanModel loan = loanRepository.findById(schedule.getLoanId()).get();
+        ProductResponseDto productResponseDto = productDetails.retrieveProductDetails(loan.getProductId(),accessToken);
+
+        if(productResponseDto.getResponseData().isHasPenalty()){
+            log.info("EodActivitiesService | CALCULATING LATE PENALTIES | LOAN ID [" + schedule.getLoanId() + "]"
+                                    + " | SCHEDULE ID [" + schedule.getId() + "]");
+            // calculate penalty
+            Double penalty = (productResponseDto.getResponseData().getChargeAndTaxResponse().getInterestRate() / 100) * schedule.getInterestAccrued();
+            schedule.setPenalty(penalty);
+            loanRepaymentScheduleRepository.save(schedule);
+
+            Optional<AccountingEntryDto> accountingEntry = CommonUtil.findAccountingEntryByEventName(
+                productResponseDto.getResponseData().getAccountingEntry(),
+                AccountEventEnum.PenaltyAccrual);
+
+                postPenaltyAccuralJournal(loan, penalty, accessToken, accountingEntry.get());
+
+        } else {
+            loanRepaymentScheduleRepository.save(schedule);
+        }
+  
     }
 
     private void processScheduledDisbursement(String accessToken) {
         loanRepository
                 .findAllByStatusAndDisburseMethod(LoanStatus.APPROVED,
-                        DisbursementMethodEnum.ON_APPROVAL)
-                .stream().filter(loan -> loan.getDisburseDate().compareTo(Timestamp.valueOf(LocalDateTime.now())) <= 0)
+                        DisbursementMethodEnum.SCHEDULED_DISBURSEMENT_DATE)
+                .stream().filter(loan -> loan.getDisburseDate().compareTo(new Timestamp(System.currentTimeMillis())) <= 0)
                 .forEach(loan -> {
                     log.info("Processing Loan disbursement for Loan ID [" + loan.getLoanId() + "]");
 
@@ -357,7 +389,7 @@ public class EODService {
 
     private void postInterestPaymentJournal(LoanModel loan, Double amountPaid, String accessToken) {
 
-        log.info("EodActivitiesService | Processing interest payment for Approver branch [{}]", loan.getApproverBranch());
+        log.info("EodActivitiesService | Processing interest payment for Approver branch [{}]", loan.getReviewerBranch());
 
         try {
             // get loan product accounting entry details
@@ -381,13 +413,13 @@ public class EODService {
 
             CustomerJournalDto customerJournalDto = CustomerJournalDto.builder()
                     .requestId(UUID.randomUUID().toString())
-                    .initiatedBy(loan.getApprover())
-                    .approvedBy(loan.getApprover())
+                    .initiatedBy(loan.getReviewer())
+                    .approvedBy(loan.getReviewer())
                     .transactionCategory(TRANSACTION_CATEGORY)
                     .transactionSource(TRANSACTION_SOURCE)
                     .transactionSubSource(TRANSACTION_SUBSOURCE)
-                    .initiatedByBranchCode(loan.getApproverBranch())
-                    .approvedByBranchCode(loan.getApproverBranch())
+                    .initiatedByBranchCode(loan.getReviewerBranch())
+                    .approvedByBranchCode(loan.getReviewerBranch())
                     .thirdPartySource(SYSTEM_NAME)
                     .currencyCode(loan.getCurrency())
                     .approvedDate(getUTCDateTimeStamp())
@@ -406,35 +438,30 @@ public class EODService {
 
     }
 
-    private void postPenaltyAccuralJournal(LoanModel loan, Double penalty, String accessToken){
+    private void postPenaltyAccuralJournal(LoanModel loan, Double penalty, String accessToken, AccountingEntryDto accountingEntry) {
+       
         try {
-            // get loan product accounting entry details
-            ProductResponseDto productResponseDto = productDetails.retrieveProductDetails(loan.getProductId(),accessToken);
-            Optional<AccountingEntryDto> accountingEntry = CommonUtil.findAccountingEntryByEventName(
-                    productResponseDto.getResponseData().getAccountingEntry(),
-                    AccountEventEnum.PenaltyAccrual);
-
             DebitEntries debitEntries = DebitEntries.builder()
-                    .debitAccountNumber(accountingEntry.get().getDebitLedger().getAccountNumber())
+                    .debitAccountNumber(accountingEntry.getDebitLedger().getAccountNumber())
                     .debitNarration("Penalty Accrual | Loan ID [" + loan.getLoanId() + "]")
                     .debitAmount(penalty)
                     .build();
 
             CreditEntries creditEntries = CreditEntries.builder()
-                    .creditAccountNumber(accountingEntry.get().getCreditLedger().getAccountNumber())
+                    .creditAccountNumber(accountingEntry.getCreditLedger().getAccountNumber())
                     .creditNarration("Penalty Accrual | Loan ID [" + loan.getLoanId() + "]")
                     .creditAmount(penalty)
                     .build();
 
             CustomerJournalDto customerJournalDto = CustomerJournalDto.builder()
                     .requestId(UUID.randomUUID().toString())
-                    .initiatedBy(loan.getApprover())
-                    .approvedBy(loan.getApprover())
+                    .initiatedBy(loan.getReviewer())
+                    .approvedBy(loan.getReviewer())
                     .transactionCategory(TRANSACTION_CATEGORY)
                     .transactionSource(TRANSACTION_SOURCE)
                     .transactionSubSource(TRANSACTION_SUBSOURCE)
-                    .initiatedByBranchCode(loan.getApproverBranch())
-                    .approvedByBranchCode(loan.getApproverBranch())
+                    .initiatedByBranchCode(loan.getReviewerBranch())
+                    .approvedByBranchCode(loan.getReviewerBranch())
                     .thirdPartySource(SYSTEM_NAME)
                     .currencyCode(loan.getCurrency())
                     .approvedDate(getUTCDateTimeStamp())
@@ -474,13 +501,13 @@ public class EODService {
 
             CustomerJournalDto customerJournalDto = CustomerJournalDto.builder()
                     .requestId(UUID.randomUUID().toString())
-                    .initiatedBy(loan.getApprover())
-                    .approvedBy(loan.getApprover())
+                    .initiatedBy(loan.getReviewer())
+                    .approvedBy(loan.getReviewer())
                     .transactionCategory(TRANSACTION_CATEGORY)
                     .transactionSource(TRANSACTION_SOURCE)
                     .transactionSubSource(TRANSACTION_SUBSOURCE)
-                    .initiatedByBranchCode(loan.getApproverBranch())
-                    .approvedByBranchCode(loan.getApproverBranch())
+                    .initiatedByBranchCode(loan.getReviewerBranch())
+                    .approvedByBranchCode(loan.getReviewerBranch())
                     .thirdPartySource(SYSTEM_NAME)
                     .currencyCode(loan.getCurrency())
                     .approvedDate(getUTCDateTimeStamp())
@@ -529,13 +556,13 @@ public class EODService {
 
                 CustomerJournalDto customerJournalDto = CustomerJournalDto.builder()
                         .requestId(UUID.randomUUID().toString())
-                        .initiatedBy(loan.getApprover())
-                        .approvedBy(loan.getApprover())
+                        .initiatedBy(loan.getReviewer())
+                        .approvedBy(loan.getReviewer())
                         .transactionCategory(TRANSACTION_CATEGORY)
                         .transactionSource(TRANSACTION_SOURCE)
                         .transactionSubSource(TRANSACTION_SUBSOURCE)
-                        .initiatedByBranchCode(loan.getApproverBranch())
-                        .approvedByBranchCode(loan.getApproverBranch())
+                        .initiatedByBranchCode(loan.getReviewerBranch())
+                        .approvedByBranchCode(loan.getReviewerBranch())
                         .thirdPartySource(SYSTEM_NAME)
                         .currencyCode(loan.getCurrency())
                         .approvedDate(getUTCDateTimeStamp())
@@ -615,13 +642,13 @@ public class EODService {
 
                         CustomerJournalDto customerJournalDto = CustomerJournalDto.builder()
                                 .requestId(UUID.randomUUID().toString())
-                                .initiatedBy(loan.getApprover())
-                                .approvedBy(loan.getApprover())
+                                .initiatedBy(loan.getReviewer())
+                                .approvedBy(loan.getReviewer())
                                 .transactionCategory(TRANSACTION_CATEGORY)
                                 .transactionSource(TRANSACTION_SOURCE)
                                 .transactionSubSource(TRANSACTION_SUBSOURCE)
-                                .initiatedByBranchCode(loan.getApproverBranch())
-                                .approvedByBranchCode(loan.getApproverBranch())
+                                .initiatedByBranchCode(loan.getReviewerBranch())
+                                .approvedByBranchCode(loan.getReviewerBranch())
                                 .thirdPartySource(SYSTEM_NAME)
                                 .currencyCode(loan.getCurrency())
                                 .approvedDate(getUTCDateTimeStamp())

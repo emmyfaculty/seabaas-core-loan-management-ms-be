@@ -17,4 +17,5 @@ public class LoanResponseBodyDto {
     private LoanDto loan;
     private String productName;
     private Timestamp updatedOn;
+    private UUID reviewedById;
 }

@@ -12,8 +12,6 @@ import com.bazaratech.seabaas.dto.response.LoanResponseBodyDto;
 import com.bazaratech.seabaas.dto.response.ResponseBodyWrapperDto;
 import com.bazaratech.seabaas.dto.response.ResponseStatusDto;
 import com.bazaratech.seabaas.enums.LoanActivityState;
-import com.bazaratech.seabaas.enums.LoanStatus;
-import com.bazaratech.seabaas.enums.RequestStatusEnum;
 import com.bazaratech.seabaas.exceptions.InternalErrorException;
 import com.bazaratech.seabaas.exceptions.NotFoundException;
 import com.bazaratech.seabaas.services.LoanRepaymentScheduleService;
@@ -390,18 +388,18 @@ public class LoanController {
                     @Content(mediaType = "application/json", schema = @Schema(implementation = ResponseBodyWrapperDto.class)) }),
             @ApiResponse(responseCode = "401",description = "Unauthorized", content = { @Content(schema = @Schema()) })
     })
-    @GetMapping(value = "/fetch", produces = MediaType.APPLICATION_JSON_VALUE)
+    @GetMapping(value = "/fetch/{accountNumber}", produces = MediaType.APPLICATION_JSON_VALUE)
     public ResponseBodyWrapperDto<Page<LoanResponseBodyDto>> fetchApprovedLoansByAccountNumber(@RequestHeader(value = "accessToken") String token,
                                                                                        @RequestParam("userId") UUID userId,
                                                                                        @RequestParam("username") String username,
-                                                                                       @RequestParam(value = "accountNumber") @Pattern(regexp = "^\\d{10}$", message = "NUBAN account number must be 10 digits") String accountNumber,
+                                                                                       @PathVariable(value = "accountNumber") @Pattern(regexp = "^\\d{10}$", message = "NUBAN account number must be 10 digits") String accountNumber,
                                                                                        @RequestParam(name = "page", defaultValue = "0") int page,
                                                                                        @RequestParam(name = "size", defaultValue = "50") int size) {
 
 
         CommonUtil.validateToken(authTokenValidatorService,token);
 
-        return ResponseEntity.ok(loanService.fetchLoansByAccountNumber(accountNumber, LoanStatus.APPROVED, RequestStatusEnum.ACTIVE, CommonUtil.pageable(page, size),populateUserDetails(userId,username, null),httpServletRequest, token)).getBody();
+        return ResponseEntity.ok(loanService.fetchActiveLoansTiedToAnAccountNumber(accountNumber, CommonUtil.pageable(page, size),populateUserDetails(userId,username, null),httpServletRequest, token)).getBody();
     }
 
     @Operation(summary = "Filter loans by product ID", description = "Filter loans based on the specified product ID")

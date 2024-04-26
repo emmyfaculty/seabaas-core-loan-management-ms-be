@@ -22,7 +22,6 @@ import com.bazaratech.seabaas.exceptions.BadRequestException;
 import com.bazaratech.seabaas.exceptions.InternalErrorException;
 import com.bazaratech.seabaas.exceptions.NotFoundException;
 import com.bazaratech.seabaas.model.LoanActivityModel;
-import com.bazaratech.seabaas.model.LoanAssetModel;
 import com.bazaratech.seabaas.model.LoanModel;
 import com.bazaratech.seabaas.model.SystemEventsAuditModel;
 import com.bazaratech.seabaas.repository.LoanActivityRepository;
@@ -119,6 +118,13 @@ public class LoanService {
             log.info("LoanService | createLoan | Exception: ", e);
             throw new InternalErrorException("Oops! Something went wrong. Contact system administrator: " + e.getLocalizedMessage());
         }
+
+        if (disbursementMethodService.isDisbursementDateRequired(request.getLoan().getDisburseMethod()) &&
+                (request.getLoan().getDisburseDate()).compareTo(new Timestamp(System.currentTimeMillis())) <= 0) {
+            log.info("LoanService | createLoan | Error: {} cannot be scheduled in the past!",request.getLoan().getDisburseMethod());
+            throw new BadRequestException(request.getLoan().getDisburseMethod() + " cannot be scheduled in the past. Revise the disbursement dates and try again!");
+        }
+
         //check if the loan amount is within the product minimum and maximum loan principal
         if (isPrincipalAmountWithinProductMinAndMax(request.getLoan(), product.getResponseData())) {
             //check if the loan tenor is within the product minimum and maximum loan tenor
@@ -340,7 +346,7 @@ public class LoanService {
             throw new BadRequestException("Loan amount is outside the range of the product minimum and the product maximum");
         }
     }
-
+    
     public ResponseBodyWrapperDto<LoanResponseBodyDto> confirmLoanAction(UUID loanId, LoanCheckerRequestDto request,
                                                                          HttpServletRequest httpServletRequest, final String accessToken) throws JsonProcessingException {
 
@@ -349,11 +355,11 @@ public class LoanService {
 
         UserProfileDto userProfile = getUserDetails(retrieveUserDetailsService, accessToken);
 
-        existingLoan.setApprovedBy(userProfile.getUsername());
-        existingLoan.setApprovedById(userProfile.getId());
-        existingLoan.setApprovedDate(getCurrentTimestamp());
-        existingLoan.setApprover(userProfile.getFirstname() + userProfile.getLastname());
-        existingLoan.setApproverBranch(request.getBranch());
+        existingLoan.setReviewedBy(userProfile.getUsername());
+        existingLoan.setReviewedById(userProfile.getId());
+        existingLoan.setReviewedDate(getCurrentTimestamp());
+        existingLoan.setReviewer(String.format("%s %s", userProfile.getFirstname(), userProfile.getLastname()));
+        existingLoan.setReviewerBranch(request.getBranch());
         LoanResponseBodyDto loanResponse;
 
         loanResponse = initiateDisbursementAndApproval(existingLoan, userProfile,request,httpServletRequest,accessToken);
@@ -373,6 +379,7 @@ public class LoanService {
         LoanResponseBodyDto loanResponse;
         LoanModel updatedLoan;
         // check if loan disbursement is set to disbursed on SCHEDULED_DISBURSEMENT_DATE or upon approval
+
         if (disbursementMethodService.isDisbursementDateRequired(existingLoan.getDisburseMethod()) &&
                 (existingLoan.getDisburseDate()).compareTo(Timestamp.valueOf(LocalDateTime.now())) > 0) {
             existingLoan.setDisburseDate(Timestamp.valueOf(existingLoan.getDisburseDate().toString()));
@@ -408,6 +415,8 @@ public class LoanService {
             branch = user.getBranch_code().get(0);
         }
 
+        existingLoan.setStatus(LoanStatus.CLOSED_REJECTED);
+
         if (loanActivityState.equals(LoanActivityState.APPROVED)) {
             String loanAccountNumber = LoanAccountNumberGenerator
                     .generateLoanAccountNumber(existingLoan.getDateCreated(),
@@ -417,19 +426,18 @@ public class LoanService {
                             existingLoan.getProductId(), existingLoan.getLoanId());
 
             existingLoan.setLoanAccount(loanAccountNumber);
+            existingLoan.setStatus(LoanStatus.APPROVED);
         }
 
-        existingLoan.setApprovedBy(username);
-        existingLoan.setApprovedById(user.getId());
-        existingLoan.setApprovedDate(getCurrentTimestamp());
-        existingLoan.setApprover(user.getUsername());
-        existingLoan.setApproverBranch(branch);
-        existingLoan.setApproverComment(comment);
+        existingLoan.setReviewedBy(username);
+        existingLoan.setReviewedById(user.getId());
+        existingLoan.setReviewedDate(getCurrentTimestamp());
+        existingLoan.setReviewerBranch(branch);
+        existingLoan.setReviewerComment(comment);
         existingLoan.setLastModifiedBy(username);
         existingLoan.setLastModifiedById(user.getId());
         existingLoan.setLastModifiedDate(getCurrentTimestamp());
         existingLoan.setApplicationStage(loanActivityState);
-        existingLoan.setStatus(LoanStatus.APPROVED);
         return existingLoan;
     }
 
@@ -447,6 +455,8 @@ public class LoanService {
         existingLoan.setLastModifiedBy(userProfile.getUsername());
         existingLoan.setLastModifiedById(userProfile.getId());
         existingLoan.setLastModifiedDate(getCurrentTimestamp());
+        existingLoan.setLoanRequest(false);
+        existingLoan.setLoanRecord(false);
 
         loanRepository.save(existingLoan);
 
@@ -715,12 +725,16 @@ public class LoanService {
         return new ResponseBodyWrapperDto<>(createResponseStatusDto(), Arrays.asList(LoanActivityState.values()));
     }
 
-    public ResponseBodyWrapperDto<Page<LoanResponseBodyDto>> fetchLoansByAccountNumber(String accountNumber, LoanStatus status,
-                                                                                       RequestStatusEnum requestStatus, Pageable pageable,
+    public ResponseBodyWrapperDto<Page<LoanResponseBodyDto>> fetchActiveLoansTiedToAnAccountNumber(String accountNumber, Pageable pageable,
                                                                                        RequestBodyWrapperDto request,
                                                                                        HttpServletRequest httpServletRequest, String token) {
 
-        Page<LoanModel> loanModels = loanRepository.findAllByAcctNoAndStatusAndRequestStatus(accountNumber, status, requestStatus, pageable);
+        //Fetch Active loans tied to a customer account number
+        List<LoanStatus> loanStatuses = List.of(LoanStatus.APPROVED, LoanStatus.DISBURSED);
+        List<LoanActivityState> loanActivityStates = List.of(LoanActivityState.APPROVED, LoanActivityState.NON_PERFORMING, LoanActivityState.PERFORMING);
+
+        Page<LoanModel> loanModels = loanRepository.findAllByAcctNoAndStatusInAndRequestStatusAndApplicationStageIn(accountNumber,
+                loanStatuses, RequestStatusEnum.ACTIVE, loanActivityStates, pageable);
 
         Page<LoanResponseBodyDto> loanDtoPage = loanModels.map(model -> {
             LoanResponseBodyDto loanResponse = new LoanResponseBodyDto();
@@ -733,7 +747,7 @@ public class LoanService {
 
             UserProfileDto userProfile = getUserDetails(retrieveUserDetailsService, token);
 
-            recordSystemsAuditEvent(request, userProfile,  "fetchLoansByAccountNumber", model.getLoanId(), LoanActivityState.RETRIEVE, httpServletRequest);
+            recordSystemsAuditEvent(request, userProfile,  "fetchActiveLoansByAccountNumber", model.getLoanId(), LoanActivityState.RETRIEVE, httpServletRequest);
             return loanResponse;
         });
 
@@ -760,10 +774,10 @@ public class LoanService {
             username = request.getRoutingDetails().getEmailAddress();
 
         existingLoan.setLoanRequest(true);
-        existingLoan.setApproverBranch(request.getRoutingDetails().getBranchCode());
+        existingLoan.setReviewerBranch(request.getRoutingDetails().getBranchCode());
         existingLoan.setCreatedBy(username);
-        existingLoan.setApprovedDate(getCurrentTimestamp());
-        existingLoan.setApproverComment(request.getRoutingDetails().getRoutingComment());
+        existingLoan.setReviewedDate(getCurrentTimestamp());
+        existingLoan.setReviewerComment(request.getRoutingDetails().getRoutingComment());
         existingLoan.setLastModifiedById(userProfile.getId());
         existingLoan.setLastModifiedBy(userProfile.getUsername());
         existingLoan.setLastModifiedDate(getCurrentTimestamp());
@@ -823,7 +837,7 @@ public class LoanService {
         loanActivityModel.setDateCreated(getCurrentTimestamp());
         loanActivityModel.setAction(state);
         loanActivityModel.setCreatedById(user.getId());
-        loanActivityModel.setLastModifiedBy(user.getId());
+        loanActivityModel.setLastModifiedBy(user.getUsername());
         loanActivityModel.setLastModifiedById(user.getId());
         loanActivityModel.setLastModifiedDate(getCurrentTimestamp());
         loanActivityModel.setCommentText(method);

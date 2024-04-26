@@ -63,11 +63,11 @@ public class LoanDto {
     private UUID productId;
     private UUID productType;
     private String initiatorBranch;
-    private String approverBranch;
-    private String approver;
+    private String reviewerBranch;
+    private String reviewer;
     private String relationshipOfficer;
     private String relationshipOfficerName;
-    private String approverComment;
+    private String reviewerComment;
     //private boolean isSuperUser;
     //private boolean isStaff;
         /*
