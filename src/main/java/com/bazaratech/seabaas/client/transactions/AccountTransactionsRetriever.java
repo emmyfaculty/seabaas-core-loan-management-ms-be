@@ -20,14 +20,12 @@ public class AccountTransactionsRetriever {
     }
 
     public TransactionResponseBodyDto fetchAllTransactionsByAccountIdAndTransactionType(String startDate, String endDate, String accountNo,
-                                                                                        String transactionType, String token) {
-        token = "Bearer " + token;
-        log.info("access token: {}", token);
+                                                                                        String transactionType) {
         ResponseEntity<TransactionResponseBodyDto> response = transactionsByAccountRetrieverClient.fetchAllTransactionsByAccountIdAndTransactionType(
-                startDate, endDate, accountNo, transactionType, token);
+                startDate, endDate, accountNo, transactionType);
 
         if (response.getStatusCode().is2xxSuccessful()) {
-            if (!Objects.requireNonNull(response.getBody()).getTransactions().isEmpty()) {
+            if (Objects.requireNonNull(response.getBody()).getTransactions().isEmpty()) {
                 throw new UnProcessableEntityException("Account Holder [=" + accountNo+"] is not eligible for this loan product. " +
                         "No cash inflow (credits) transactions found for the period between " + startDate + " and " + endDate);
             }

@@ -27,11 +27,11 @@ public class RetrieveProductDetails {
         ResponseEntity<ProductResponseDto> response = productRetrieverClient.fetchProductDetails(productId, token);
 
         if (response.getStatusCode().is2xxSuccessful()) {
-            if (!Objects.requireNonNull(response.getBody()).getResponseData().getAccountingEntry().isEmpty()) {
+            if (Objects.requireNonNull(response.getBody()).getResponseData().getAccountingEntry().isEmpty()) {
                 throw new UnProcessableEntityException("Accounting Entries are not configured on the Product [id=" + productId + "]." +
                         "Please link the product to required accounting entries and try again.");
             }
-            if ((response.getBody().getResponseData().getProductEligibilityCriteria() != null)) {
+            if (response.getBody().getResponseData().getProductEligibilityCriteria() == null) {
                 throw new UnProcessableEntityException("Product Eligibility Criteria is not configured on the Product [id=" + productId + "]." +
                         "Please ensure that Eligibility criteria is configured and try again.");
             }

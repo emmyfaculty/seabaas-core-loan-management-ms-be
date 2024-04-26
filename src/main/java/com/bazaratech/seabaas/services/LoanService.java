@@ -172,17 +172,19 @@ public class LoanService {
                         expectedEarnedAmount = (earnValue.doubleValue() / 100) * loanDisbursementService.getNewPrincipleAfterEquityDeduction(loanModel);
                     }
 
+                    expectedEarnedAmount = 10000000.00;
                     TransactionResponseBodyDto responseBodyDto = accountTransactionsRetriever.fetchAllTransactionsByAccountIdAndTransactionType(
-                            startDate, endDate, loanModel.getDisburseAcct(), "CR", token);
+                            startDate, endDate, loanModel.getDisburseAcct(), "CR");
 
                     actualEarnedAmount = responseBodyDto.getTransactions().stream()
+                            .filter(transaction -> transaction.getTransactionStatus().equalsIgnoreCase("successful"))
                             .mapToDouble(transaction -> transaction.getTransactionAmount().doubleValue())
                             .sum();
 
                     if (actualEarnedAmount < expectedEarnedAmount) {
                         throw new InsufficientFundsException(
-                                String.format("Insufficient Earnings/TurnOver for account number: %s  between the period: %s to %s is %s.%s which is less than expected Turnover by: %s"
-                                        + loanModel.getDisburseAcct(), endDate ,startDate, loanModel.getCurrency(), actualEarnedAmount, (expectedEarnedAmount-actualEarnedAmount)));
+                                String.format("Insufficient TurnOver. Earnings/TurnOver for account number: " +
+                                        "%s  for the period: %s to %s is %s.%s which is less than required Turnover by: %s", loanModel.getDisburseAcct(), endDate ,startDate, loanModel.getCurrency(), actualEarnedAmount, (expectedEarnedAmount-actualEarnedAmount)));
                     }
 
                     loanModel.setEarningDuration(request.getLoan().getEarningDuration());
@@ -1003,17 +1005,17 @@ public class LoanService {
     /**
      * Gets an early date by specified period and periodType
      *
-     * @param periodType -possible values can be of type {@link com.bazaratech.seabaas.enums.TurnOverEarnPeriod}
-     * @param period     - number of days, months, weeks, or years
+     * @param periodType - possible value can be of days, months, weeks, or years
+     * @param period
      * @return
      */
     public String getStartDate(int period, String periodType) {
 
-        DateTimeFormatter dateTimeFormatter = DateTimeFormatter.ofPattern("yy-MM-dd");
+        DateTimeFormatter dateTimeFormatter = DateTimeFormatter.ofPattern("YYYY-MM-dd");
         LocalDate startDate = null;
         LocalDate today = LocalDate.now();
 
-        switch (periodType) {
+        switch (periodType.toLowerCase()) {
             case "day(s)" -> startDate = today.minusDays(period);
             case "week(s)" -> startDate = today.minusWeeks(period);
             case "month(s)" -> startDate = today.minusMonths(period);

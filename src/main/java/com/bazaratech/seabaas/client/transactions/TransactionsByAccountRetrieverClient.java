@@ -15,5 +15,5 @@ import org.springframework.web.bind.annotation.RequestParam;
 public interface TransactionsByAccountRetrieverClient {
     @GetMapping(value = "${client.integrations.fetch-transactions-by-date-uri}",produces = MediaType.APPLICATION_JSON_VALUE)
     ResponseEntity<TransactionResponseBodyDto> fetchAllTransactionsByAccountIdAndTransactionType(@RequestParam("StartDate") String startDate, @RequestParam("EndDate") String endDate,
-                                                                                                 @RequestParam("AccountNo") String accountNo, @RequestParam("TransactionType") String transactionType, @RequestHeader("Authorization") String token);
+                                                                                                 @RequestParam("AccountNo") String accountNo, @RequestParam("TransactionType") String transactionType);
 }
