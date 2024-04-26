@@ -134,8 +134,8 @@ public class EODService {
     private void processScheduledDisbursement(String accessToken) {
         loanRepository
                 .findAllByStatusAndDisburseMethod(LoanStatus.APPROVED,
-                        DisbursementMethodEnum.ON_APPROVAL)
-                .stream().filter(loan -> loan.getDisburseDate().compareTo(Timestamp.valueOf(LocalDateTime.now())) <= 0)
+                        DisbursementMethodEnum.SCHEDULED_DISBURSEMENT_DATE)
+                .stream().filter(loan -> loan.getDisburseDate().compareTo(new Timestamp(System.currentTimeMillis())) <= 0)
                 .forEach(loan -> {
                     log.info("Processing Loan disbursement for Loan ID [" + loan.getLoanId() + "]");
 
