@@ -30,6 +30,7 @@ import com.bazaratech.seabaas.repository.LoanAssetRepository;
 import com.bazaratech.seabaas.repository.LoanRepaymentScheduleRepository;
 import com.bazaratech.seabaas.repository.LoanRepository;
 import com.bazaratech.seabaas.repository.SystemEventsAuditRepository;
+import com.bazaratech.seabaas.util.DateTimeUtil;
 import com.bazaratech.seabaas.util.LoanAccountNumberGenerator;
 import com.bazaratech.seabaas.util.ModelMapperUtil;
 import com.fasterxml.jackson.core.JsonProcessingException;
@@ -126,7 +127,7 @@ public class LoanService {
         }
 
         if (disbursementMethodService.isDisbursementDateRequired(request.getLoan().getDisburseMethod()) &&
-                (request.getLoan().getDisburseDate()).compareTo(Timestamp.valueOf(LocalDateTime.now())) < 0) {
+                (request.getLoan().getDisburseDate()).compareTo(new Timestamp(System.currentTimeMillis())) <= 0) {
             log.info("LoanService | createLoan | Error: {} cannot be scheduled in the past!",request.getLoan().getDisburseMethod());
             throw new BadRequestException(request.getLoan().getDisburseMethod() + " cannot be scheduled in the past. Revise the disbursement dates and try again!");
         }
@@ -471,6 +472,8 @@ public class LoanService {
         existingLoan.setLastModifiedBy(userProfile.getUsername());
         existingLoan.setLastModifiedById(userProfile.getId());
         existingLoan.setLastModifiedDate(getCurrentTimestamp());
+        existingLoan.setLoanRequest(false);
+        existingLoan.setLoanRecord(false);
 
         loanRepository.save(existingLoan);
 

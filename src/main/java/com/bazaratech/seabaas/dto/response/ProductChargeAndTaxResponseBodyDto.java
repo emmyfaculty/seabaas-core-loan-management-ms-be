@@ -19,6 +19,7 @@ public class ProductChargeAndTaxResponseBodyDto {
     private UUID id;
     private String name;
     private String productId;
+    private Double interestRate;
     @JsonProperty("chargesTaxesPenalties")
     private Collection<ChargesTaxesPenaltyDto> chargesTaxesPenalties;
 }
