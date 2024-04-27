@@ -1,9 +1,11 @@
 package com.bazaratech.seabaas.dashboard;
 
+import com.bazaratech.seabaas.dto.ApplicationStageCountDto;
 import com.bazaratech.seabaas.dto.LoanDto;
 import com.bazaratech.seabaas.dto.request.RequestBodyWrapperDto;
 import com.bazaratech.seabaas.dto.request.UserDto;
 import com.bazaratech.seabaas.dto.response.LoanResponseBodyDto;
+import com.bazaratech.seabaas.dto.response.RequestDashboardSummaryDto;
 import com.bazaratech.seabaas.dto.response.ResponseBodyWrapperDto;
 import com.bazaratech.seabaas.dto.response.ResponseStatusDto;
 import com.bazaratech.seabaas.enums.*;
@@ -138,6 +140,41 @@ public class DashboardFilterService {
     public LoanModel toEntity(LoanDto loanDto) {
         ModelMapper modelMapper = ModelMapperUtil.getModelMapper();
         return modelMapper.map(loanDto, LoanModel.class);
+    }
+
+    public ResponseBodyWrapperDto<RequestDashboardSummaryDto> getRequestDashboardSummary(RequestBodyWrapperDto request,HttpServletRequest httpServletRequest) {
+
+        RequestDashboardSummaryDto requestDashboardSummaryDto = new RequestDashboardSummaryDto();
+        long totalCount = 0;
+       //Run fetch and calculation operation on DB level
+        List<ApplicationStageCountDto> applicationStageCountDtos = loanRepository.countAllByApplicationStageWhereIsRequestIsTrue();
+        for (ApplicationStageCountDto applicationStageCountDto: applicationStageCountDtos) {
+            if (applicationStageCountDto.getApplicationStage() != null) {
+                switch (applicationStageCountDto.getApplicationStage()) {
+                    case APPROVED :
+                        requestDashboardSummaryDto.setApproved(applicationStageCountDto.getCount());
+                        totalCount += applicationStageCountDto.getCount();
+                        break;
+                    case IN_REVIEW:
+                        requestDashboardSummaryDto.setInReview(applicationStageCountDto.getCount());
+                        totalCount += applicationStageCountDto.getCount();
+                        break;
+                    case IN_ISSUE:
+                        requestDashboardSummaryDto.setInIssue(applicationStageCountDto.getCount());
+                        totalCount += applicationStageCountDto.getCount();
+                        break;
+                    case DRAFT:
+                        requestDashboardSummaryDto.setDraft(applicationStageCountDto.getCount());
+                        totalCount += applicationStageCountDto.getCount();
+                        break;
+                }
+            }
+        }
+        requestDashboardSummaryDto.setAll(totalCount);
+
+        recordSystemsAuditEvent(request, "fetchRequestLoanApplicationStageSummary", null, LoanActivityState.RETRIEVE, httpServletRequest);
+
+        return new ResponseBodyWrapperDto<>(createResponseStatusDto(), requestDashboardSummaryDto);
     }
 
     public ResponseBodyWrapperDto<LoanResponseBodyDto> cancelLoan(UUID loanId, RequestBodyWrapperDto request, HttpServletRequest httpServletRequest) {

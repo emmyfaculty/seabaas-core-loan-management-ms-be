@@ -5,6 +5,7 @@ import com.bazaratech.seabaas.dto.request.PermissionDto;
 import com.bazaratech.seabaas.dto.request.RequestBodyWrapperDto;
 import com.bazaratech.seabaas.dto.request.UserDto;
 import com.bazaratech.seabaas.dto.response.LoanResponseBodyDto;
+import com.bazaratech.seabaas.dto.response.RequestDashboardSummaryDto;
 import com.bazaratech.seabaas.dto.response.ResponseBodyWrapperDto;
 import com.bazaratech.seabaas.enums.*;
 import com.bazaratech.seabaas.exceptions.InternalErrorException;
@@ -105,6 +106,21 @@ public class DashboardFilterController {
 
     }
 
+    @Operation(summary = "Get all loan request application stage summary", description = "Retrieve the summary of loan request application stage")
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "Successful operation", content = {
+                    @Content(mediaType = "application/json", schema = @Schema(implementation = ResponseBodyWrapperDto.class)) }),
+            @ApiResponse(responseCode = "401",description = "Unauthorized", content = { @Content(schema = @Schema()) })
+    })
+    @GetMapping(value = "/summary", produces = MediaType.APPLICATION_JSON_VALUE)
+    public ResponseEntity<ResponseBodyWrapperDto<RequestDashboardSummaryDto>> fetchRequestDashboardSummary(@RequestHeader(value = "accessToken") String token,
+                                                                                           @RequestParam("userId") UUID userId,
+                                                                                           @RequestParam("username") String username) {
+        CommonUtil.validateToken(authTokenValidatorService,token);
+
+        return ResponseEntity.ok(dashboardFilterService.getRequestDashboardSummary(populateUserDetails(userId,username), httpServletRequest));
+
+    }
 
     @Operation(summary = "Get all loans updated within a specified date range")
     @ApiResponses({
