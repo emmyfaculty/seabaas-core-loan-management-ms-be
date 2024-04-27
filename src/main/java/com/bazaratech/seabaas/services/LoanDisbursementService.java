@@ -115,7 +115,7 @@ public class LoanDisbursementService {
             }
 
             // deduct equity contributions from customer's repayment account if the loan requires borrower to pay equity
-            transferEquityContributionAmount(loan, productResponseDto);
+            // transferEquityContributionAmount(loan, productResponseDto);
 
 
             CustomerJournalDto customerJournalRequestDto = createCustomerLoanDisbursementJournalDtoObject(loan, accountingEntry.get().getDebitLedger().getAccountNumber());
@@ -731,6 +731,11 @@ public class LoanDisbursementService {
 
         // minus equity contribution if the loan requires equity contribution
         double principleAmount = getNewPrincipleAfterEquityDeduction(loan);
+
+        // deducting the equity contribution from the principal amount before disbursment
+        if(loan.getEquityContribution() != null && loan.getEquityContribution().intValue() > 0){
+            principleAmount = loan.getPrincipal().doubleValue() - ((loan.getEquityContribution().doubleValue() / 100.00) * loan.getPrincipal().doubleValue());
+        }
 
         // We are crediting the customer's bank account
         String receipientAccountNumber = isDisbursementToOtherCustomerAccount(loan) ? loan.getOtherAcctNo() : loan.getDisburseAcct();
