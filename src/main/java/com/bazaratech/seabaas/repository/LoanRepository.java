@@ -1,5 +1,6 @@
 package com.bazaratech.seabaas.repository;
 
+import com.bazaratech.seabaas.dto.ApplicationStageCountDto;
 import com.bazaratech.seabaas.enums.DisbursementMethodEnum;
 import com.bazaratech.seabaas.enums.LoanActivityState;
 import com.bazaratech.seabaas.enums.LoanStatus;
@@ -48,6 +49,9 @@ public interface LoanRepository extends JpaRepository<LoanModel, UUID> {
     Page<LoanModel> findAll(Specification<LoanModel> spec, Pageable pageable);
 
     List<LoanModel> findAllByStatusAndDisburseMethod(LoanStatus status,DisbursementMethodEnum disbursementMethod);
+
+    @Query("SELECT new com.bazaratech.seabaas.dto.ApplicationStageCountDto(l.applicationStage, Count(l.applicationStage)) FROM LoanModel  l WHERE l.isLoanRequest = true GROUP BY l.applicationStage")
+    List<ApplicationStageCountDto> countAllByApplicationStageWhereIsRequestIsTrue();
 
     Page<LoanModel> findAllByAcctNoAndStatusInAndRequestStatusAndApplicationStageIn(String acctNo, List<LoanStatus> statuses, RequestStatusEnum requestStatus, List<LoanActivityState> applicationStages, Pageable pageable);
 
