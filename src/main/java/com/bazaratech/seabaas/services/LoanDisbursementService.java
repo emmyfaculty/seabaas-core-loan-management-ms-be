@@ -149,7 +149,7 @@ public class LoanDisbursementService {
             loanRepository.save(loanModel);
             isDisbursementSuccess = true;
         } catch (Exception exception) {
-            log.error(exception.getMessage());
+            log.error("loan disbursment error: ", exception);
             initiateJournalTransactionsReversal();
             throw new InternalErrorException(exception.getMessage());
         }
