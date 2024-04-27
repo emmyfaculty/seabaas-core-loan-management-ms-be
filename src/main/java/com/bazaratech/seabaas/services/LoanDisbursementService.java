@@ -37,6 +37,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import jakarta.transaction.Transactional;
 import lombok.extern.slf4j.Slf4j;
+import org.apache.commons.lang.StringUtils;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Service;
@@ -659,7 +660,7 @@ public class LoanDisbursementService {
                 journalTransactionId = journalResponseNode.get("value").get("transactionId").asText();
                 log.info("Journal posted successfully: Success code: {} Response Message Body: {}", customerJournalDtoResponse.getStatusCode(), customerJournalDtoResponse.getBody());
             } else {
-                errors = journalResponseNode.get("ErrorMessage").asText();
+                errors = journalResponseNode.asText(); //journalResponseNode.get("ErrorMessage").asText();
                 log.error("An error occurred while trying to post journal transaction: Exception details: {}", errors);
                 initiateJournalTransactionsReversal();
                 throw new InternalErrorException("An error occurred while trying to post journal transaction: Exception details: " + errors);
@@ -672,8 +673,8 @@ public class LoanDisbursementService {
                     .build();
 
         } catch (Exception exception) {
-            log.error("An error occurred while trying to post journal transaction: Exception details: {}", (errors.isEmpty() ? exception.getLocalizedMessage() : errors));
-            throw new InternalErrorException("An error occurred while trying to post journal transaction: Exception details: " + (errors.isEmpty() ? exception.getLocalizedMessage() : errors));
+            log.error("An error occurred while trying to post journal transaction: Exception details: {}", (StringUtils.isEmpty(errors) ? exception.getLocalizedMessage() : errors));
+            throw new InternalErrorException("An error occurred while trying to post journal transaction: Exception details: " + (StringUtils.isEmpty(errors) ? exception.getLocalizedMessage() : errors));
         }
         return journalResponseStatus;
     }
