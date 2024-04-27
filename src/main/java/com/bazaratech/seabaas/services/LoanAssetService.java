@@ -53,11 +53,6 @@ public class LoanAssetService {
             log.error("LoanAssetService | saveLoanAssets | Error: No file has been uploaded");
             throw new BadRequestException("No file has been uploaded.");
         }
-        Optional<LoanAssetModel> loanAsset = loanAssetRepository.findByCollateralId(assets.getCollateralId());
-        if (loanAsset.isPresent()){
-            log.error("LoanAssetService | saveLoanAssets | Error: The collateralId '"+assets.getCollateralId()+"' provided already exists.");
-            throw new BadRequestException("The collateralId '"+assets.getCollateralId()+"' provided already exists.");
-        }
         LoanAssetModel loanAssetModel = loanAssetRepository.save(modelMapper.map(assets, LoanAssetModel.class));
         recordSystemsAuditEvent(request, "saveLoanAssets",null, LoanActivityState.IN_REVIEW, httpServletRequest);
         return new ResponseBodyWrapperDto<>(createResponseStatus(),convertModelToDto(loanAssetModel));
