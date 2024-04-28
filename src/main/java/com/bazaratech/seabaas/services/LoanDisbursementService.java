@@ -766,7 +766,7 @@ public class LoanDisbursementService {
                 .transactionSubSource(TRANSACTION_SUBSOURCE)
                 //TODO: We need to change this, and only pass reviewer branch code in the request
                 .initiatedByBranchCode(StringUtils.left(loan.getReviewerBranch(), 10))
-                .approvedByBranchCode(StringUtils.right(loan.getReviewerBranch(), 10)) // need to change this
+                .approvedByBranchCode(StringUtils.left(loan.getReviewerBranch(), 10)) // need to change this
                 .thirdPartySource(SYSTEM_NAME)
                 .initiatedDate(getUTCDateTimeStamp())
                 .currencyCode(loan.getCurrency())
