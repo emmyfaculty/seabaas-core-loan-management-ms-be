@@ -1,6 +1,8 @@
 package com.bazaratech.seabaas.controller;
 
 import com.bazaratech.seabaas.client.auth.AuthTokenValidatorService;
+import com.bazaratech.seabaas.client.user.RetrieveUserDetailsService;
+import com.bazaratech.seabaas.client.user.UserProfileDto;
 import com.bazaratech.seabaas.dto.LoanDto;
 import com.bazaratech.seabaas.dto.request.PermissionDto;
 import com.bazaratech.seabaas.dto.request.RequestBodyWrapperDto;
@@ -35,11 +37,13 @@ public class LoanActivityLogController {
     private final LoanActivityService loanActivityService;
     private final AuthTokenValidatorService authTokenValidatorService;
     private final HttpServletRequest httpServletRequest;
+    private final RetrieveUserDetailsService retrieveUserDetailsService;
 
-    public LoanActivityLogController(LoanActivityService loanActivityService, AuthTokenValidatorService authTokenValidatorService, HttpServletRequest httpServletRequest) {
+    public LoanActivityLogController(LoanActivityService loanActivityService, AuthTokenValidatorService authTokenValidatorService, HttpServletRequest httpServletRequest, RetrieveUserDetailsService retrieveUserDetailsService) {
         this.loanActivityService = loanActivityService;
         this.authTokenValidatorService = authTokenValidatorService;
         this.httpServletRequest = httpServletRequest;
+        this.retrieveUserDetailsService = retrieveUserDetailsService;
     }
 
     @InitBinder
@@ -54,9 +58,9 @@ public class LoanActivityLogController {
             @RequestParam("userId") UUID userId,
             @RequestParam("username") String username) {
 
-        CommonUtil.validateToken(authTokenValidatorService,token);
+        UserProfileDto userProfile = CommonUtil.getUserDetails(retrieveUserDetailsService, token);
 
-        return ResponseEntity.ok(loanActivityService.getLoanActivityByLoanId(loanId, populateUserDetails(userId, username), httpServletRequest));
+        return ResponseEntity.ok(loanActivityService.getLoanActivityByLoanId(loanId, populateUserDetails(userId, username), httpServletRequest, userProfile));
     }
     private RequestBodyWrapperDto populateUserDetails(UUID id, String username){
         RequestBodyWrapperDto request = new RequestBodyWrapperDto();

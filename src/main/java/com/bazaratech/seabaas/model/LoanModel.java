@@ -147,16 +147,13 @@ public class LoanModel implements Serializable {
     @Column(name = "tenant_id")
     private String tenantId;
 
-    @Basic(optional = false)
     @Column(name = "created_by")
     private String createdBy;
 
-    @Basic(optional = false)
     @Lob
     @Column(name = "created_by_id")
     private UUID createdById;
 
-    @Basic(optional = false)
     @Column(name = "date_created")
     @Temporal(TemporalType.TIMESTAMP)
     private Timestamp dateCreated;

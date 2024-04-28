@@ -1,5 +1,6 @@
 package com.bazaratech.seabaas.services;
 
+import com.bazaratech.seabaas.client.user.UserProfileDto;
 import com.bazaratech.seabaas.dto.SystemEventsAuditDto;
 import com.bazaratech.seabaas.dto.request.RequestBodyWrapperDto;
 import com.bazaratech.seabaas.enums.LoanActivityState;
@@ -34,7 +35,7 @@ public class SystemEventsAuditService {
         systemEventsAuditRepository.save(event);
     }
 
-    public List<SystemEventsAuditModel> filterLoansEvents(UUID loanId, RequestBodyWrapperDto request, HttpServletRequest httpServletRequest) {
+    public List<SystemEventsAuditModel> filterLoansEvents(UUID loanId, RequestBodyWrapperDto request, HttpServletRequest httpServletRequest, UserProfileDto userProfile) {
 
         return systemEventsAuditRepository.findByLoanIdOrderByDateCreatedDesc(loanId).stream().
                 peek(model ->
@@ -42,7 +43,7 @@ public class SystemEventsAuditService {
                 ).collect(Collectors.toList());
     }
 
-    public Page<SystemEventsAuditModel> getAllEvents(Pageable pageable, RequestBodyWrapperDto request, HttpServletRequest httpServletRequest){
+    public Page<SystemEventsAuditModel> getAllEvents(Pageable pageable, RequestBodyWrapperDto request, HttpServletRequest httpServletRequest, UserProfileDto userProfile){
         return systemEventsAuditRepository.findAll(pageable).map(model ->{
             persistEvent(request,"getAllEvents",model.getLoanId(), LoanActivityState.RETRIEVE, httpServletRequest);
             return model;

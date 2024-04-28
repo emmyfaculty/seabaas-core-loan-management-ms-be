@@ -1,14 +1,13 @@
 package com.bazaratech.seabaas.controller;
 
 import com.bazaratech.seabaas.client.auth.AuthTokenValidatorService;
+import com.bazaratech.seabaas.client.user.RetrieveUserDetailsService;
+import com.bazaratech.seabaas.client.user.UserProfileDto;
 import com.bazaratech.seabaas.dto.LoanDto;
 import com.bazaratech.seabaas.dto.request.PermissionDto;
 import com.bazaratech.seabaas.dto.request.RequestBodyWrapperDto;
 import com.bazaratech.seabaas.dto.request.UserDto;
 import com.bazaratech.seabaas.dto.response.ResponseBodyWrapperDto;
-import com.bazaratech.seabaas.enums.LoanRepaymentStatus;
-import com.bazaratech.seabaas.exceptions.UnAuthorizedAccess;
-import com.bazaratech.seabaas.model.LoanActivityModel;
 import com.bazaratech.seabaas.repository.LoanRepaymentScheduleRepository;
 import com.bazaratech.seabaas.services.EODService;
 import com.bazaratech.seabaas.util.CommonUtil;
@@ -29,10 +28,8 @@ import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
-import java.util.List;
+
 import java.util.UUID;
-import java.sql.Timestamp;
-import java.time.LocalDateTime;
 
 @Tag(name = "EOD", description = "End of day services API")
 @CrossOrigin
@@ -43,13 +40,15 @@ public class EODController {
     private final AuthTokenValidatorService authTokenValidatorService;
     private final HttpServletRequest httpServletRequest;
     private final LoanRepaymentScheduleRepository loanRepaymentScheduleRepository;
+    private final RetrieveUserDetailsService retrieveUserDetailsService;
     private final Logger log = LoggerFactory.getLogger(this.getClass());
 
-    public EODController(EODService eodService, AuthTokenValidatorService authTokenValidatorService, HttpServletRequest httpServletRequest, LoanRepaymentScheduleRepository loanRepaymentScheduleRepository) {
+    public EODController(EODService eodService, AuthTokenValidatorService authTokenValidatorService, HttpServletRequest httpServletRequest, LoanRepaymentScheduleRepository loanRepaymentScheduleRepository, RetrieveUserDetailsService retrieveUserDetailsService) {
         this.eodService = eodService;
         this.authTokenValidatorService = authTokenValidatorService;
         this.httpServletRequest = httpServletRequest;
         this.loanRepaymentScheduleRepository = loanRepaymentScheduleRepository;
+        this.retrieveUserDetailsService = retrieveUserDetailsService;
     }
 
     @InitBinder
@@ -63,9 +62,9 @@ public class EODController {
             @RequestParam("userId") UUID userId,
             @RequestParam("username") String username) {
 
-        CommonUtil.validateToken(authTokenValidatorService,token);
+        UserProfileDto userProfile = CommonUtil.getUserDetails(retrieveUserDetailsService, token);
 
-        eodService.runEODService(populateUserDetails(userId,username, null), httpServletRequest, token);
+        eodService.runEODService(populateUserDetails(userId,username, null), httpServletRequest, token, userProfile);
         
         return ResponseEntity.ok().build();
     }

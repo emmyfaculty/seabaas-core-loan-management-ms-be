@@ -6,6 +6,7 @@ import static com.bazaratech.seabaas.util.DateTimeUtil.getUTCDateTimeStamp;
 import com.bazaratech.seabaas.client.account.AccountResponseDto;
 import com.bazaratech.seabaas.client.account.AccountRetrieverClient;
 import com.bazaratech.seabaas.client.product.RetrieveProductDetails;
+import com.bazaratech.seabaas.client.user.UserProfileDto;
 import com.bazaratech.seabaas.dto.AccountingEntryDto;
 import com.bazaratech.seabaas.dto.EffectiveLoanDetailsDto;
 import com.bazaratech.seabaas.dto.ProductResponseDto;
@@ -69,7 +70,7 @@ public class EODService {
     // @Scheduled(cron = "${job.schedules.loan-disbursement-cron}") // run midnight
     // every day
 
-    public String runEODService(RequestBodyWrapperDto request, HttpServletRequest httpServletRequest, String accessToken) {
+    public String runEODService(RequestBodyWrapperDto request, HttpServletRequest httpServletRequest, String accessToken, UserProfileDto userProfile) {
         log.info("EodActivitiesService | STARTED");
 
         updateLoanRepaymentStatus(accessToken);
