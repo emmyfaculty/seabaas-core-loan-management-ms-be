@@ -45,6 +45,8 @@ import java.time.LocalDateTime;
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.stream.IntStream;
+import org.apache.commons.lang3.StringUtils;
+
 
 @Service
 @Slf4j
@@ -196,8 +198,8 @@ public class LoanDisbursementService {
                             .transactionCategory(TRANSACTION_CATEGORY)
                             .transactionSource(TRANSACTION_SOURCE)
                             .transactionSubSource(TRANSACTION_SUBSOURCE)
-                            .initiatedByBranchCode(loan.getReviewerBranch())
-                            .approvedByBranchCode(loan.getReviewerBranch()) // need to change this
+                            .initiatedByBranchCode(StringUtils.left(loan.getReviewerBranch(), 10))
+                            .approvedByBranchCode(StringUtils.left(loan.getReviewerBranch(), 10)) // need to change this
                             .thirdPartySource(SYSTEM_NAME)
                             .initiatedDate(getUTCDateTimeStamp())
                             .currencyCode(loan.getCurrency())
@@ -337,8 +339,8 @@ public class LoanDisbursementService {
                 .transactionCategory(TRANSACTION_CATEGORY) // 0 - means it's bank induced transaction
                 .transactionSource(TRANSACTION_SOURCE)
                 .transactionSubSource(TRANSACTION_SUBSOURCE)
-                .initiatedByBranchCode(loan.getReviewerBranch())
-                .approvedByBranchCode(loan.getReviewerBranch()) // need to change this
+                .initiatedByBranchCode(StringUtils.left(loan.getReviewerBranch(), 10))
+                .approvedByBranchCode(StringUtils.left(loan.getReviewerBranch(), 10)) // need to change this
                 .thirdPartySource(SYSTEM_NAME)
                 .currencyCode(currency)
                 .approvedDate(getUTCDateTimeStamp())
