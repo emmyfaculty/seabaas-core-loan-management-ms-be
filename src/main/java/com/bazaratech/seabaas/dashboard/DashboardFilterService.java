@@ -1,5 +1,6 @@
 package com.bazaratech.seabaas.dashboard;
 
+import com.bazaratech.seabaas.client.user.UserProfileDto;
 import com.bazaratech.seabaas.dto.ApplicationStageCountDto;
 import com.bazaratech.seabaas.dto.LoanDto;
 import com.bazaratech.seabaas.dto.request.RequestBodyWrapperDto;
@@ -67,7 +68,7 @@ public class DashboardFilterService {
         return offsetDateTime.toLocalDate();
     }
 
-    public ResponseBodyWrapperDto<Page<LoanResponseBodyDto>> getAllLoansByLastUpdatedOn(String startDate, String endDate, Pageable pageable, RequestBodyWrapperDto request, HttpServletRequest httpServletRequest) {
+    public ResponseBodyWrapperDto<Page<LoanResponseBodyDto>> getAllLoansByLastUpdatedOn(String startDate, String endDate, Pageable pageable, RequestBodyWrapperDto request, HttpServletRequest httpServletRequest, UserProfileDto userProfile) {
         Timestamp fromDate = getFormattedDate(extractDatePartFromString(startDate).atStartOfDay(), START_OF_DAY_DATE_FORMAT);
         LocalDateTime endDateLocalDateTime = LocalDateTime.of(extractDatePartFromString(endDate), LocalTime.MAX); // This formats the date to 2024-04-08 23:59:0000 (sets it to midnight)
         Timestamp toDate = getFormattedDate(endDateLocalDateTime, END_OF_DAY_DATE_FORMAT);
@@ -142,7 +143,7 @@ public class DashboardFilterService {
         return modelMapper.map(loanDto, LoanModel.class);
     }
 
-    public ResponseBodyWrapperDto<RequestDashboardSummaryDto> getRequestDashboardSummary(RequestBodyWrapperDto request,HttpServletRequest httpServletRequest) {
+    public ResponseBodyWrapperDto<RequestDashboardSummaryDto> getRequestDashboardSummary(RequestBodyWrapperDto request, HttpServletRequest httpServletRequest, UserProfileDto userProfile) {
 
         RequestDashboardSummaryDto requestDashboardSummaryDto = new RequestDashboardSummaryDto();
         long totalCount = 0;
@@ -177,7 +178,7 @@ public class DashboardFilterService {
         return new ResponseBodyWrapperDto<>(createResponseStatusDto(), requestDashboardSummaryDto);
     }
 
-    public ResponseBodyWrapperDto<LoanResponseBodyDto> cancelLoan(UUID loanId, RequestBodyWrapperDto request, HttpServletRequest httpServletRequest) {
+    public ResponseBodyWrapperDto<LoanResponseBodyDto> cancelLoan(UUID loanId, RequestBodyWrapperDto request, HttpServletRequest httpServletRequest, UserProfileDto userProfile) {
         LoanModel existingLoan = loanRepository.findByLoanIdAndRequestStatusAndIsLoanRequestAndIsLoanRecordOrderByDateCreatedDesc(loanId, RequestStatusEnum.ACTIVE, false, false)
                 .orElseThrow(() -> new NotFoundException("Loan with loan id: " + loanId + " not found"));
 
@@ -210,7 +211,7 @@ public class DashboardFilterService {
                                                                                            LoanFilterRecordStatus loanStatus, String branch,
                                                                                            ApprovalByEnum sentTo, InitiatedByEnum initiatedBy,
                                                                                            String startDate, String endDate,
-                                                                                           Pageable pageable, HttpServletRequest httpServletRequest) {
+                                                                                           Pageable pageable, HttpServletRequest httpServletRequest, UserProfileDto userProfile) {
 
         LoanActivityState applicationStage = getLoanRecordStatus().getOrDefault(loanStatus, null);
         // Apply filters based on the provided parameters
@@ -330,7 +331,7 @@ public class DashboardFilterService {
                                                                                            LoanFilterRequestStatus loanStatus, String reviewers, String branch,
                                                                                            ApprovalByEnum sentTo, InitiatedByEnum initiatedBy,
                                                                                            String startDate, String endDate,
-                                                                                           Pageable pageable, HttpServletRequest httpServletRequest) {
+                                                                                           Pageable pageable, HttpServletRequest httpServletRequest, UserProfileDto userProfile) {
 
         LoanActivityState applicationStage = getLoanRequestStatus().getOrDefault(loanStatus, null);
         // Apply filters based on the provided parameters
