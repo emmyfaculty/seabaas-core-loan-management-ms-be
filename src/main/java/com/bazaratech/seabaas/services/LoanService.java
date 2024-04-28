@@ -256,9 +256,6 @@ public class LoanService {
 
         Optional<LoanModel> existingLoanOptional = loanRepository.findById(loanId);
 
-        log.info("USER-PROFILE: {}", new Gson().toJson(userProfile));
-
-
         if (existingLoanOptional.isEmpty()) {
             log.error("LoanService | updateLoan | Loan with Loan Id:" + loanId + " not found");
             throw new NotFoundException("Loan with Loan Id:" + loanId + " not found");
@@ -266,7 +263,6 @@ public class LoanService {
         LoanModel existingLoan = existingLoanOptional.get();
         // Copy non-null properties from updatedLoan to existingLoan
         BeanUtils.copyProperties(updatedLoan, existingLoan, getNullPropertyNames(updatedLoan));
-        log.info("EXISTING-LOAN: {}", new Gson().toJson(existingLoan));
         if (updatedLoan.getPrincipal() != null && isPrincipalAmountWithinProductMinAndMax(updatedLoan, product.getResponseData())) {
             //check if the loan tenor is within the product minimum and maximum loan tenor
             if (isLoanTenorWithinProductMinAndMax(updatedLoan, product.getResponseData())) {
