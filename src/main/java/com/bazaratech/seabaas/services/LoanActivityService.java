@@ -1,11 +1,11 @@
 package com.bazaratech.seabaas.services;
 
+import com.bazaratech.seabaas.client.user.UserProfileDto;
 import com.bazaratech.seabaas.dto.request.RequestBodyWrapperDto;
 import com.bazaratech.seabaas.dto.response.ResponseBodyWrapperDto;
 import com.bazaratech.seabaas.dto.response.ResponseStatusDto;
 import com.bazaratech.seabaas.enums.LoanActivityState;
 import com.bazaratech.seabaas.model.LoanActivityModel;
-import com.bazaratech.seabaas.model.LoanModel;
 import com.bazaratech.seabaas.model.SystemEventsAuditModel;
 import com.bazaratech.seabaas.repository.LoanActivityRepository;
 import com.google.gson.Gson;
@@ -27,7 +27,7 @@ public class LoanActivityService {
         this.loanActivityRepository = loanActivityRepository;
         this.systemEventsAuditService = systemEventsAuditService;
     }
-    public ResponseBodyWrapperDto<List<LoanActivityModel>> getLoanActivityByLoanId(UUID loanId,RequestBodyWrapperDto request, HttpServletRequest httpServletRequest){
+    public ResponseBodyWrapperDto<List<LoanActivityModel>> getLoanActivityByLoanId(UUID loanId, RequestBodyWrapperDto request, HttpServletRequest httpServletRequest, UserProfileDto userProfile){
         //LoanModel loan = new LoanModel();
         //loan.setLoanId(loanId);
         List<LoanActivityModel> loanActivity = loanActivityRepository.findAllByLoanId(loanId);

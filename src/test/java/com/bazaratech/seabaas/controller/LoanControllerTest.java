@@ -57,7 +57,7 @@ class LoanControllerTest {
         when(tokenValidationService.isTokenInvalid(anyString())).thenReturn(false);
 
         LoanResponseBodyDto loanResponseBodyDto = new LoanResponseBodyDto();
-        when(loanService.createLoan(request, accessToken, httpServletRequest)).thenReturn(new ResponseBodyWrapperDto<>(createResponseStatus(),loanResponseBodyDto));
+        when(loanService.createLoan(request, accessToken, httpServletRequest, userProfile)).thenReturn(new ResponseBodyWrapperDto<>(createResponseStatus(),loanResponseBodyDto));
 
         ResponseEntity<ResponseBodyWrapperDto<LoanResponseBodyDto>> responseEntity = loanController.create(accessToken, request, null);
 
