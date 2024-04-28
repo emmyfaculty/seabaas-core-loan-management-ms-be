@@ -20,6 +20,7 @@ import java.util.UUID;
  */
 @Getter
 @Setter
+@JsonIgnoreProperties(ignoreUnknown = true)
 public class ProductResponseDto {
     private boolean status;
     private int responseCode;
