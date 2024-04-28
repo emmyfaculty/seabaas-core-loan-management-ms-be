@@ -762,8 +762,9 @@ public class LoanDisbursementService {
                 .transactionCategory(TRANSACTION_CATEGORY)
                 .transactionSource(TRANSACTION_SOURCE)
                 .transactionSubSource(TRANSACTION_SUBSOURCE)
-                .initiatedByBranchCode(loan.getReviewerBranch())
-                .approvedByBranchCode(loan.getReviewerBranch()) // need to change this
+                //TODO: We need to change this, and only pass reviewer branch code in the request
+                .initiatedByBranchCode(StringUtils.left(loan.getReviewerBranch(), 10))
+                .approvedByBranchCode(StringUtils.right(loan.getReviewerBranch(), 10)) // need to change this
                 .thirdPartySource(SYSTEM_NAME)
                 .initiatedDate(getUTCDateTimeStamp())
                 .currencyCode(loan.getCurrency())
