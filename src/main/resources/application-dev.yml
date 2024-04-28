@@ -31,6 +31,12 @@ spring:
             enabled: true
             max-file-size: 5MB
             max-request-size: 10MB
+    cloud:
+        openfeign:
+            client:
+                config:
+                    default:
+                        loggerLevel: full
 springdoc:
     api-docs:
         path: /loan-management-api-docs
