@@ -18,6 +18,7 @@ import java.util.List;
 import java.util.Optional;
 
 import static com.bazaratech.seabaas.util.DateTimeUtil.getCurrentTimestamp;
+import static com.bazaratech.seabaas.util.SystemsAuditUtil.extractBranchCode;
 
 // Class for all the common utility functions
 public class CommonUtil {
@@ -54,7 +55,7 @@ public class CommonUtil {
         String username = userProfile.getUsername() == null ? userProfile.getEmail() : userProfile.getUsername();
 
         if (!userProfile.getBranch_code().isEmpty()){
-            branch = userProfile.getBranch_code().get(0);
+            branch = extractBranchCode(userProfile.getBranch_code().get(0));
         }
 
         String userFullName = String.format("%s %s", userProfile.getFirstname() == null ? "": userProfile.getFirstname(),
@@ -66,7 +67,7 @@ public class CommonUtil {
         loanModel.setLastModifiedDate(getCurrentTimestamp());
         loanModel.setDateCreated(getCurrentTimestamp());
         loanModel.setTenantId(userProfile.getTenant_id());
-        loanModel.setInitiatorBranch(branch);
+        loanModel.setInitiatorBranch(branch == null ? "HQ" : branch);
 
         return loanModel;
     }

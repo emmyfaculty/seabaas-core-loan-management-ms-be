@@ -73,6 +73,7 @@ import static com.bazaratech.seabaas.constants.Constants.PERCENT_EARNING_TYPE;
 import static com.bazaratech.seabaas.util.CommonLoanActorsRecorder.populateLoanActorObject;
 import static com.bazaratech.seabaas.util.CommonUtil.getUserDetails;
 import static com.bazaratech.seabaas.util.CommonUtil.updateGateKeeperFields;
+import static com.bazaratech.seabaas.util.SystemsAuditUtil.extractBranchCode;
 import static com.bazaratech.seabaas.util.SystemsAuditUtil.populateSuccessCall;
 import static com.bazaratech.seabaas.util.SystemsAuditUtil.populateUnsuccessfulCall;
 import static com.bazaratech.seabaas.util.SystemsAuditUtil.publishLogManagementEvents;
@@ -347,7 +348,7 @@ public class LoanService {
                     throw new BadRequestException("The moratorium value must be greater than 0.");
                 }
 
-                existingLoan.setLastModifiedBy(userProfile.getUsername());
+                existingLoan.setLastModifiedBy(String.format("%s %s",userProfile.getFirstname(),userProfile.getLastname()));
                 existingLoan.setLastModifiedById(userProfile.getId());
                 existingLoan.setLastModifiedDate(getCurrentTimestamp());
                 existingLoan.setLoanAccount(null);
@@ -386,11 +387,15 @@ public class LoanService {
         LoanModel existingLoan = loanRepository.findByLoanIdAndApplicationStageAndRequestStatusAndIsLoanRequestOrderByDateCreatedDesc(loanId, LoanActivityState.IN_REVIEW, RequestStatusEnum.ACTIVE, true)
                 .orElseThrow(() -> new NotFoundException("Loan request with Application State[IN_REVIEW] and Loan Id:" + loanId + " not found"));
 
-        existingLoan.setReviewedBy(userProfile.getUsername());
+        String branchCode = "HQ";
+        if (userProfile != null && userProfile.getBranch_code() != null){
+            branchCode = extractBranchCode(userProfile.getBranch_code().get(0));
+        }
+        existingLoan.setReviewedBy(String.format("%s %s",userProfile.getFirstname(), userProfile.getLastname()));
         existingLoan.setReviewedById(userProfile.getId());
         existingLoan.setReviewedDate(getCurrentTimestamp());
         existingLoan.setReviewer(String.format("%s %s", userProfile.getFirstname(), userProfile.getLastname()));
-        existingLoan.setReviewerBranch(request.getBranch());
+        existingLoan.setReviewerBranch(branchCode);
         LoanResponseBodyDto loanResponse;
 
         loanResponse = initiateDisbursementAndApproval(existingLoan, userProfile, request, httpServletRequest, accessToken);
