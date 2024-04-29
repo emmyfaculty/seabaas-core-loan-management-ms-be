@@ -1,5 +1,7 @@
 package com.bazaratech.seabaas.util;
 
+import static com.bazaratech.seabaas.util.DateTimeUtil.getCurrentTimestamp;
+
 import com.bazaratech.seabaas.client.auth.AuthTokenValidatorService;
 import com.bazaratech.seabaas.client.user.DecodeDto;
 import com.bazaratech.seabaas.client.user.RetrieveUserDetailsService;
@@ -8,17 +10,12 @@ import com.bazaratech.seabaas.dto.AccountingEntryDto;
 import com.bazaratech.seabaas.enums.AccountEventEnum;
 import com.bazaratech.seabaas.exceptions.UnAuthorizedAccess;
 import com.bazaratech.seabaas.model.LoanModel;
-
-import org.apache.commons.lang.StringUtils;
 import org.springframework.boot.configurationprocessor.json.JSONObject;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
-
 import java.util.List;
 import java.util.Optional;
-
-import static com.bazaratech.seabaas.util.DateTimeUtil.getCurrentTimestamp;
 
 // Class for all the common utility functions
 public class CommonUtil {
