@@ -36,12 +36,12 @@ public class SystemsAuditUtil {
                                                          String activityType, String status, HttpServletRequest httpServletRequest,
                                                          String oldPayload, String newPayload){
         assert userProfileDto != null && userProfileDto.getBranch_code() != null;
-        String branchCode = extractBranchCode(userProfileDto.getBranch_code().get(0));
-        String branchName = extractBranchName(userProfileDto.getBranch_code().get(0));
+        String branchCode = userProfileDto.getBranch_code().isEmpty() ? "HQ" : extractBranchCode(userProfileDto.getBranch_code().get(0));
+        String branchName = userProfileDto.getBranch_code().isEmpty() ? "HQ" : extractBranchCode(userProfileDto.getBranch_code().get(0));
         AuditDto auditRequest = new AuditDto();
         auditRequest.setAuditID(generateAuditTraceNo(userProfileDto, token));
         auditRequest.setStartDate(String.valueOf(startTime));
-        auditRequest.setRoleId(userProfileDto.getRoles().get(0));
+        auditRequest.setRoleId(userProfileDto.getRoles().isEmpty() ? "" : userProfileDto.getRoles().get(0));
         String MICROSERVICE_NAME = "Loan-Management";
         auditRequest.setMicroserviceName(MICROSERVICE_NAME);
         auditRequest.setUserActivityType(activityType);
