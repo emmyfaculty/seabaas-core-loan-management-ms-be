@@ -77,13 +77,4 @@ public class CommonUtil {
 
         return retrieveUserDetailsService.decodeTokenToUserDetails(decode,token);
     }
-
-    public static String abbreviateBranchCodeString(String branchCode) {
-
-        if(StringUtils.isBlank(branchCode) || branchCode.equals("string")) {
-            return "HQ";    
-        } else { //Otherwise truncate
-            return branchCode.length() > 10 ? StringUtils.left(branchCode, 10) : branchCode;        
-        }        
-    }
 }
