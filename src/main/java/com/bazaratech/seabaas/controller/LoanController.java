@@ -437,7 +437,7 @@ public class LoanController {
                     @Content(mediaType = "application/json", schema = @Schema(implementation = Map.class)) }),
             @ApiResponse(responseCode = "401", description = "Unauthorized", content = { @Content(schema = @Schema()) })
     })
-    @GetMapping(value = "/charges-taxes/{loanId}", produces = MediaType.APPLICATION_JSON_VALUE)
+    @GetMapping(value = "/{loanId}/charges-taxes", produces = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<Map<String, Object>> fetchTaxesAndChargesByLoanId(@PathVariable("loanId") UUID loanId,
                                                                   @RequestHeader(value = "accessToken") String token,
                                                                   @RequestParam("userId") UUID userId,
