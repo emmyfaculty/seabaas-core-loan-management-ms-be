@@ -68,6 +68,8 @@ client:
         token-decode-uri: ${TOKEN_DECODE_URI:/api/v1/auth/decode}
         transaction-enquiries-endpoint: ${FETCH_TRANSACTIONS_ENDPOINT:https://peerless-seabaas-transactionenquiries.dev.bepeerless.co}
         fetch-transactions-by-date-uri: ${FETCH_TRANSACTIONS_URI:/Transactions/GetTransactionsByDate}
+        audit-logs-endpoint: ${AUDIT_LOGS_ENDPOINT:https://audit-log-management-api.dev.bepeerless.co}
+        audit-logs-uri: ${AUDIT_LOGS_URI:/api/v1/auditlog/create-audit-request}
 
 
 job:
