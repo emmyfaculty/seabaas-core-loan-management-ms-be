@@ -10,6 +10,7 @@ import com.bazaratech.seabaas.exceptions.UnAuthorizedAccess;
 import com.bazaratech.seabaas.model.LoanModel;
 
 import org.apache.commons.lang.StringUtils;
+import org.springframework.boot.configurationprocessor.json.JSONObject;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
@@ -18,7 +19,6 @@ import java.util.List;
 import java.util.Optional;
 
 import static com.bazaratech.seabaas.util.DateTimeUtil.getCurrentTimestamp;
-import static com.bazaratech.seabaas.util.SystemsAuditUtil.extractBranchCode;
 
 // Class for all the common utility functions
 public class CommonUtil {
@@ -76,5 +76,28 @@ public class CommonUtil {
         decode.setToken(token);
 
         return retrieveUserDetailsService.decodeTokenToUserDetails(decode,token);
+    }
+    public static String extractBranchCode(String jsonString) {
+        String branchCode = "";
+        try {
+            JSONObject jsonObject = new JSONObject(jsonString);
+            branchCode = jsonObject.getString("code");
+        } catch (Exception e) {
+            e.printStackTrace();
+        }
+        return branchCode;
+    }
+
+    public static String extractBranchName(String jsonString) {
+        String branchName = "";
+        try {
+            // Parse the JSON string
+            JSONObject jsonObject = new JSONObject(jsonString);
+
+            branchName = jsonObject.getString("name");
+        } catch (Exception e) {
+            e.printStackTrace();
+        }
+        return branchName;
     }
 }
