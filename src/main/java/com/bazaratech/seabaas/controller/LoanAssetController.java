@@ -1,6 +1,8 @@
 package com.bazaratech.seabaas.controller;
 
 import com.bazaratech.seabaas.client.auth.AuthTokenValidatorService;
+import com.bazaratech.seabaas.client.user.RetrieveUserDetailsService;
+import com.bazaratech.seabaas.client.user.UserProfileDto;
 import com.bazaratech.seabaas.dto.LoanAssetDto;
 import com.bazaratech.seabaas.dto.request.PermissionDto;
 import com.bazaratech.seabaas.dto.request.RequestBodyWrapperDto;
@@ -42,11 +44,13 @@ public class LoanAssetController {
     private final LoanAssetService loanAssetService;
     private final AuthTokenValidatorService authTokenValidatorService;
     private final HttpServletRequest httpServletRequest;
+    private final RetrieveUserDetailsService retrieveUserDetailsService;
 
-    public LoanAssetController(LoanAssetService loanAssetService, AuthTokenValidatorService authTokenValidatorService, HttpServletRequest httpServletRequest) {
+    public LoanAssetController(LoanAssetService loanAssetService, AuthTokenValidatorService authTokenValidatorService, HttpServletRequest httpServletRequest, RetrieveUserDetailsService retrieveUserDetailsService) {
         this.loanAssetService = loanAssetService;
         this.authTokenValidatorService = authTokenValidatorService;
         this.httpServletRequest = httpServletRequest;
+        this.retrieveUserDetailsService = retrieveUserDetailsService;
     }
 
     @Operation(summary = "Save loan assets", description = "Save assets related to a loan")
@@ -65,11 +69,11 @@ public class LoanAssetController {
                                                                                @RequestHeader(value = "accessToken") String token,
                                                                                @RequestParam("userId") UUID userId,
                                                                                @RequestParam("username") String username) {
-        CommonUtil.validateToken(authTokenValidatorService,token);
+        UserProfileDto userProfile = CommonUtil.getUserDetails(retrieveUserDetailsService, token);
 
         try {
             LoanAssetDto request = new Gson().fromJson(assetDetails,LoanAssetDto.class);
-            return ResponseEntity.ok(loanAssetService.saveLoanAssets(request, files, populateUserDetails(userId, username), httpServletRequest));
+            return ResponseEntity.ok(loanAssetService.saveLoanAssets(request, files, populateUserDetails(userId, username), httpServletRequest, userProfile));
         }catch (Exception e){
             throw new InternalErrorException("Oops! Something went wrong. Contact system administrator: "+e.getMessage());
         }
@@ -88,9 +92,9 @@ public class LoanAssetController {
                                                                                        @RequestParam("username") String username) {
 
 
-        CommonUtil.validateToken(authTokenValidatorService,token);
+        UserProfileDto userProfile = CommonUtil.getUserDetails(retrieveUserDetailsService, token);
 
-        return ResponseEntity.ok(loanAssetService.getAllLoanAssets(loanId, populateUserDetails(userId, username),httpServletRequest));
+        return ResponseEntity.ok(loanAssetService.getAllLoanAssets(loanId, populateUserDetails(userId, username),httpServletRequest, userProfile));
     }
 
     @Operation(summary = "Delete loan assets by Id", description = "Delete asset by id")
@@ -106,9 +110,9 @@ public class LoanAssetController {
                                                                                        @RequestParam("username") String username) {
 
 
-        CommonUtil.validateToken(authTokenValidatorService,token);
+        UserProfileDto userProfile = CommonUtil.getUserDetails(retrieveUserDetailsService, token);
 
-        return ResponseEntity.ok(loanAssetService.cancelLoanAsset(collateralId, populateUserDetails(userId, username),httpServletRequest));
+        return ResponseEntity.ok(loanAssetService.cancelLoanAsset(collateralId, populateUserDetails(userId, username),httpServletRequest, userProfile));
     }
 
     private RequestBodyWrapperDto populateUserDetails(UUID id, String username) {

@@ -1,7 +1,6 @@
 package com.bazaratech.seabaas.services;
 
 import static com.bazaratech.seabaas.constants.Constants.*;
-import static com.bazaratech.seabaas.constants.Constants.TRANSACTION_SOURCE;
 import static com.bazaratech.seabaas.util.DateTimeUtil.getUTCDateTimeStamp;
 
 import com.bazaratech.seabaas.client.account.AccountResponseDto;
@@ -18,7 +17,6 @@ import com.bazaratech.seabaas.dto.request.CustomerJournalDto;
 import com.bazaratech.seabaas.dto.request.JournalTransactionReversalDto;
 import com.bazaratech.seabaas.dto.response.*;
 import com.bazaratech.seabaas.enums.*;
-import com.bazaratech.seabaas.enums.AccountEventEnum;
 import com.bazaratech.seabaas.exceptions.BadRequestException;
 import com.bazaratech.seabaas.exceptions.InternalErrorException;
 import com.bazaratech.seabaas.exceptions.NotFoundException;
@@ -46,6 +44,7 @@ import java.time.LocalDateTime;
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.stream.IntStream;
+
 
 @Service
 @Slf4j
@@ -190,6 +189,9 @@ public class LoanDisbursementService {
                             .debitAccountNumber(loan.getRepaymentAcct())
                             .build();
 
+                    String abbrevedBranchCode = CommonUtil.abbreviateBranchCodeString(loan.getReviewerBranch());
+        
+
                     CustomerJournalDto customerJournalDto = CustomerJournalDto.builder()
                             .requestId(UUID.randomUUID().toString())
                             .initiatedBy(loan.getReviewer())
@@ -197,8 +199,8 @@ public class LoanDisbursementService {
                             .transactionCategory(TRANSACTION_CATEGORY)
                             .transactionSource(TRANSACTION_SOURCE)
                             .transactionSubSource(TRANSACTION_SUBSOURCE)
-                            .initiatedByBranchCode(loan.getReviewerBranch())
-                            .approvedByBranchCode(loan.getReviewerBranch()) // need to change this
+                            .initiatedByBranchCode(abbrevedBranchCode)
+                            .approvedByBranchCode(abbrevedBranchCode) // need to change this
                             .thirdPartySource(SYSTEM_NAME)
                             .initiatedDate(getUTCDateTimeStamp())
                             .currencyCode(loan.getCurrency())
@@ -331,6 +333,10 @@ public class LoanDisbursementService {
     }
 
     private CustomerJournalDto createCustomerJournal(LoanModel loan, String currency, CustomerJournalDto.CreditEntries creditEntry, CustomerJournalDto.DebitEntries debitEntry) {
+
+        String abbrevedBranchCode = CommonUtil.abbreviateBranchCodeString(loan.getReviewerBranch());
+
+
         CustomerJournalDto customerJournalDto = CustomerJournalDto.builder()
                 .requestId(UUID.randomUUID().toString())
                 .initiatedBy(loan.getReviewer())
@@ -338,8 +344,8 @@ public class LoanDisbursementService {
                 .transactionCategory(TRANSACTION_CATEGORY) // 0 - means it's bank induced transaction
                 .transactionSource(TRANSACTION_SOURCE)
                 .transactionSubSource(TRANSACTION_SUBSOURCE)
-                .initiatedByBranchCode(loan.getReviewerBranch())
-                .approvedByBranchCode(loan.getReviewerBranch()) // need to change this
+                .initiatedByBranchCode(abbrevedBranchCode)
+                .approvedByBranchCode(abbrevedBranchCode) // need to change this
                 .thirdPartySource(SYSTEM_NAME)
                 .currencyCode(currency)
                 .approvedDate(getUTCDateTimeStamp())
@@ -755,6 +761,9 @@ public class LoanDisbursementService {
                         "-Name:" + (isDisbursementToOtherCustomerAccount(loan) ? loan.getDisbursementAccountSource().name() : loan.getCustomerName()) + " accountNumber: " + receipientAccountNumber)
                 .build();
 
+                String abbrevedBranchCode = CommonUtil.abbreviateBranchCodeString(loan.getReviewerBranch());
+
+
         CustomerJournalDto customerJournalDto = CustomerJournalDto.builder()
                 .requestId(UUID.randomUUID().toString())
                 .initiatedBy(loan.getReviewer())
@@ -762,8 +771,9 @@ public class LoanDisbursementService {
                 .transactionCategory(TRANSACTION_CATEGORY)
                 .transactionSource(TRANSACTION_SOURCE)
                 .transactionSubSource(TRANSACTION_SUBSOURCE)
-                .initiatedByBranchCode(loan.getReviewerBranch())
-                .approvedByBranchCode(loan.getReviewerBranch()) // need to change this
+                //TODO: We need to change this, and only pass reviewer branch code in the request
+                .initiatedByBranchCode(abbrevedBranchCode)
+                .approvedByBranchCode(abbrevedBranchCode) // need to change this
                 .thirdPartySource(SYSTEM_NAME)
                 .initiatedDate(getUTCDateTimeStamp())
                 .currencyCode(loan.getCurrency())
@@ -776,7 +786,7 @@ public class LoanDisbursementService {
         return customerJournalDto;
     }
 
-    private double getNewPrincipleAfterEquityDeduction(LoanModel loan) {
+    public double getNewPrincipleAfterEquityDeduction(LoanModel loan) {
         double principleAmount = loan.getPrincipal().doubleValue();
         if (loan.getEquityContribution() != null && loan.getEquityContribution().intValue() > 0 && isDisbursementToOtherCustomerAccount(loan)) {
             principleAmount = loan.getPrincipal().doubleValue() - ((loan.getEquityContribution().doubleValue() / 100.00) * loan.getPrincipal().doubleValue());

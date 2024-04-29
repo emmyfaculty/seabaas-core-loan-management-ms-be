@@ -29,6 +29,16 @@ public class GlobalExceptionHandler {
         return new ResponseEntity<>(new ErrorResponse(HttpStatus.BAD_REQUEST,errorMessage),HttpStatus.BAD_REQUEST);
     }
 
+    @ExceptionHandler(InsufficientFundsException.class)
+    public ResponseEntity<ErrorResponse> handleInsufficientFundsExceptions(InsufficientFundsException exception) {
+
+        HttpStatus status = HttpStatus.NOT_FOUND;
+        StringWriter stringWriter = new StringWriter();
+        PrintWriter printWriter = new PrintWriter(stringWriter);
+        exception.printStackTrace(printWriter);
+        return new ResponseEntity<>(new ErrorResponse(status,exception.getMessage()),status);
+    }
+
     @ExceptionHandler(value = InternalErrorException.class)
     public ResponseEntity<Object> exception(InternalErrorException exception) {
         HttpStatus status = HttpStatus.INTERNAL_SERVER_ERROR; // 500

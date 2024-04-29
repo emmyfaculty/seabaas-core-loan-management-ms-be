@@ -1,6 +1,8 @@
 package com.bazaratech.seabaas.dashboard;
 
 import com.bazaratech.seabaas.client.auth.AuthTokenValidatorService;
+import com.bazaratech.seabaas.client.user.RetrieveUserDetailsService;
+import com.bazaratech.seabaas.client.user.UserProfileDto;
 import com.bazaratech.seabaas.dto.request.PermissionDto;
 import com.bazaratech.seabaas.dto.request.RequestBodyWrapperDto;
 import com.bazaratech.seabaas.dto.request.UserDto;
@@ -42,11 +44,13 @@ public class DashboardFilterController {
     private final DashboardFilterService dashboardFilterService;
     private final AuthTokenValidatorService authTokenValidatorService;
     private final HttpServletRequest httpServletRequest;
+    private final RetrieveUserDetailsService retrieveUserDetailsService;
 
-    public DashboardFilterController(DashboardFilterService dashboardFilterService, AuthTokenValidatorService authTokenValidatorService, HttpServletRequest httpServletRequest) {
+    public DashboardFilterController(DashboardFilterService dashboardFilterService, AuthTokenValidatorService authTokenValidatorService, HttpServletRequest httpServletRequest, RetrieveUserDetailsService retrieveUserDetailsService) {
         this.dashboardFilterService = dashboardFilterService;
         this.authTokenValidatorService = authTokenValidatorService;
         this.httpServletRequest = httpServletRequest;
+        this.retrieveUserDetailsService = retrieveUserDetailsService;
     }
 
     @Operation(summary = "Get all loan requests", description = "Retrieve a paginated list of all loan requests")
@@ -71,10 +75,10 @@ public class DashboardFilterController {
             @RequestParam(value = "toDate", required = false) String endDate
     ) {
 
-        CommonUtil.validateToken(authTokenValidatorService,token);
+        UserProfileDto userProfile = CommonUtil.getUserDetails(retrieveUserDetailsService, token);
 
         return ResponseEntity.ok(dashboardFilterService.getAllLoanRequestsWithFilters(
-                userId, populateUserDetails(userId,username),username, loanStatus, reviewers, branch, sentTo, initiatedBy,startDate,endDate, CommonUtil.pageable(page, size), httpServletRequest));
+                userId, populateUserDetails(userId,username),username, loanStatus, reviewers, branch, sentTo, initiatedBy,startDate,endDate, CommonUtil.pageable(page, size), httpServletRequest, userProfile));
 
     }
 
@@ -99,10 +103,10 @@ public class DashboardFilterController {
             @RequestParam(value = "toDate", required = false) String endDate
     ) {
 
-        CommonUtil.validateToken(authTokenValidatorService,token);
+        UserProfileDto userProfile = CommonUtil.getUserDetails(retrieveUserDetailsService, token);
 
         return ResponseEntity.ok(dashboardFilterService.getAllLoansRecordsWithFilters(
-                userId, populateUserDetails(userId,username),username, loanStatus, branch, sentTo, initiatedBy,startDate,endDate, CommonUtil.pageable(page, size), httpServletRequest));
+                userId, populateUserDetails(userId,username),username, loanStatus, branch, sentTo, initiatedBy,startDate,endDate, CommonUtil.pageable(page, size), httpServletRequest, userProfile));
 
     }
 
@@ -112,13 +116,13 @@ public class DashboardFilterController {
                     @Content(mediaType = "application/json", schema = @Schema(implementation = ResponseBodyWrapperDto.class)) }),
             @ApiResponse(responseCode = "401",description = "Unauthorized", content = { @Content(schema = @Schema()) })
     })
-    @GetMapping(value = "/summary", produces = MediaType.APPLICATION_JSON_VALUE)
+    @GetMapping(value = "request/summary", produces = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<ResponseBodyWrapperDto<RequestDashboardSummaryDto>> fetchRequestDashboardSummary(@RequestHeader(value = "accessToken") String token,
                                                                                            @RequestParam("userId") UUID userId,
                                                                                            @RequestParam("username") String username) {
-        CommonUtil.validateToken(authTokenValidatorService,token);
+        UserProfileDto userProfile = CommonUtil.getUserDetails(retrieveUserDetailsService, token);
 
-        return ResponseEntity.ok(dashboardFilterService.getRequestDashboardSummary(populateUserDetails(userId,username), httpServletRequest));
+        return ResponseEntity.ok(dashboardFilterService.getRequestDashboardSummary(populateUserDetails(userId,username), httpServletRequest, userProfile));
 
     }
 
@@ -138,9 +142,9 @@ public class DashboardFilterController {
                                                                                   @RequestParam(name = "page", defaultValue = "0") int page,
                                                                                   @RequestParam(name = "size", defaultValue = "50") int size) {
 
-        CommonUtil.validateToken(authTokenValidatorService,token);
+        UserProfileDto userProfile = CommonUtil.getUserDetails(retrieveUserDetailsService, token);
 
-        return ResponseEntity.ok(dashboardFilterService.getAllLoansByLastUpdatedOn(startDate, endDate,CommonUtil.pageable(page, size),populateUserDetails(userId,username),httpServletRequest)).getBody();
+        return ResponseEntity.ok(dashboardFilterService.getAllLoansByLastUpdatedOn(startDate, endDate,CommonUtil.pageable(page, size),populateUserDetails(userId,username),httpServletRequest, userProfile)).getBody();
     }
 
     @Operation(summary = "Cancel a Loan", description = "This endpoint cancels a loan by its ID")
@@ -155,9 +159,9 @@ public class DashboardFilterController {
     public ResponseEntity<ResponseBodyWrapperDto<LoanResponseBodyDto>> cancelLoan(@PathVariable("loanId") UUID loanId, @RequestHeader(value = "accessToken") String token,
                                                                                   @RequestParam("userId") UUID userId,
                                                                                   @RequestParam("username") String username) {
-        CommonUtil.validateToken(authTokenValidatorService,token);
+        UserProfileDto userProfile = CommonUtil.getUserDetails(retrieveUserDetailsService, token);
         try {
-            return ResponseEntity.ok(dashboardFilterService.cancelLoan(loanId, populateUserDetails(userId,username),httpServletRequest));
+            return ResponseEntity.ok(dashboardFilterService.cancelLoan(loanId, populateUserDetails(userId,username),httpServletRequest, userProfile));
         } catch (NotFoundException e) {
             throw new NotFoundException("Loan with loan id: "+loanId+" not found");
         } catch (Exception e) {

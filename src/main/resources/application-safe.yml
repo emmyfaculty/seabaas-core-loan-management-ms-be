@@ -11,6 +11,10 @@ logging:
                 web: DEBUG
 server:
     port: 8082
+    error:
+        include-message: always
+        include-binding-errors: always
+        include-stacktrace: always
 spring:
     datasource:
         driver-class-name: org.postgresql.Driver
@@ -45,6 +49,7 @@ client:
         fetch-product-uri: ${FETCH_PRODUCT_URI:/api/products/getproductbyid}
         customer-journal-entry-creation-endpoint: ${CUSTOMER_JOURNAL_ENTRY_CREATION_ENDPOINT:https://peerless-seabaas-centraljournalposting.dev.bepeerless.co}
         customer-journal-entry-creation-uri: ${CUSTOMER_JOURNAL_ENTRY_CREATION_URI:/postjournal/internal}
+        customer-bulk-journal-creation-uri: ${CUSTOMER_JOURNAL_ENTRY_CREATION_URI:/postjournalBulk}
         token-validator-endpoint: ${TOKEN_VALIDATOR_ENDPOINT:https://retailcore-auth-api.dev.bepeerless.co/api/v1}
         token-validator-uri: ${TOKEN_VALIDATOR_URI:/auth/token/verify/}
         customer-account-endpoint: ${CUSTOMER_ACCOUNT_ENDPOINT:https://peerless-seabaas-accountenquiries.dev.bepeerless.co}
@@ -55,11 +60,13 @@ client:
         journal-reversal-uri: ${JOURNAL_REVERSAL_URI:/postjournal/reversal}
         token-decode-endpoint: ${TOKEN_DECODE_ENDPOINT:https://retailcore-auth-api.dev.bepeerless.co}
         token-decode-uri: ${TOKEN_DECODE_URI:/api/v1/auth/decode}
+        transaction-enquiries-endpoint: ${FETCH_TRANSACTIONS_ENDPOINT:https://peerless-seabaas-transactionenquiries.dev.bepeerless.co}
+        fetch-transactions-by-date-uri: ${FETCH_TRANSACTIONS_URI:/Transactions/GetTransactionsByDate}
+
 
 job:
     schedules:
         loan-disbursement-cron: "* */5 * * * *"
-
 proc:
     threads: ${THREAD_SIZE:10}
     queue-size: ${QUEUE_SIZE:10}

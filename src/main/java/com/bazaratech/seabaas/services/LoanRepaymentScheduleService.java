@@ -1,5 +1,6 @@
 package com.bazaratech.seabaas.services;
 
+import com.bazaratech.seabaas.client.user.UserProfileDto;
 import com.bazaratech.seabaas.dto.EffectiveLoanDetailsDto;
 import com.bazaratech.seabaas.dto.LoanRepaymentScheduleDto;
 import com.bazaratech.seabaas.dto.RepaymentDateDto;
@@ -15,7 +16,6 @@ import com.bazaratech.seabaas.model.LoanModel;
 import com.bazaratech.seabaas.model.LoanRepaymentScheduleModel;
 import com.bazaratech.seabaas.repository.LoanRepaymentScheduleRepository;
 import com.bazaratech.seabaas.repository.LoanRepository;
-import com.fasterxml.jackson.databind.ObjectMapper;
 
 import jakarta.servlet.http.HttpServletRequest;
 
@@ -47,7 +47,7 @@ public class LoanRepaymentScheduleService {
     }
 
     public LoanRepaymentScheduleDto[] generateLoanRepaymentSchedule(UUID loanId, String token, RequestBodyWrapperDto request,
-                                                                    HttpServletRequest httpServletRequest) {
+                                                                    HttpServletRequest httpServletRequest, UserProfileDto userProfile) {
 
         Optional<LoanModel> loanOptional = Optional.of(loanRepository.findById(loanId))
                 .orElseThrow(() -> new BadRequestException("Loan not found"));
@@ -447,7 +447,7 @@ public class LoanRepaymentScheduleService {
     }
 
     public List<LoanRepaymentScheduleDto> getLoanRepaymentScheduleList(UUID loanId,
-                                                                       String token, RequestBodyWrapperDto populateUserDetails, HttpServletRequest httpServletRequest) {
+                                                                       String token, RequestBodyWrapperDto populateUserDetails, HttpServletRequest httpServletRequest, UserProfileDto userProfile) {
         LoanModel loan = loanRepository.findById(loanId)
                 .orElseThrow(() -> new NotFoundException("Loan for loanId: " + loanId + " not found"));
 
