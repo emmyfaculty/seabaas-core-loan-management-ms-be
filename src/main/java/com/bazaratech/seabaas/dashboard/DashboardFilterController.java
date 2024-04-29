@@ -116,7 +116,7 @@ public class DashboardFilterController {
                     @Content(mediaType = "application/json", schema = @Schema(implementation = ResponseBodyWrapperDto.class)) }),
             @ApiResponse(responseCode = "401",description = "Unauthorized", content = { @Content(schema = @Schema()) })
     })
-    @GetMapping(value = "/summary", produces = MediaType.APPLICATION_JSON_VALUE)
+    @GetMapping(value = "request/summary", produces = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<ResponseBodyWrapperDto<RequestDashboardSummaryDto>> fetchRequestDashboardSummary(@RequestHeader(value = "accessToken") String token,
                                                                                            @RequestParam("userId") UUID userId,
                                                                                            @RequestParam("username") String username) {

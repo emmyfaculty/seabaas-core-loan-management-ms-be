@@ -8,6 +8,8 @@ import com.bazaratech.seabaas.dto.AccountingEntryDto;
 import com.bazaratech.seabaas.enums.AccountEventEnum;
 import com.bazaratech.seabaas.exceptions.UnAuthorizedAccess;
 import com.bazaratech.seabaas.model.LoanModel;
+
+import org.apache.commons.lang.StringUtils;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
@@ -73,5 +75,14 @@ public class CommonUtil {
         decode.setToken(token);
 
         return retrieveUserDetailsService.decodeTokenToUserDetails(decode,token);
+    }
+
+    public static String abbreviateBranchCodeString(String branchCode) {
+
+        if(StringUtils.isBlank(branchCode) || branchCode.equals("string")) {
+            return "HQ";    
+        } else { //Otherwise truncate
+            return branchCode.length() > 10 ? StringUtils.left(branchCode, 10) : branchCode;        
+        }        
     }
 }

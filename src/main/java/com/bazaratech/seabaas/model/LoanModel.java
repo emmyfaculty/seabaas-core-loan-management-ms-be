@@ -6,25 +6,14 @@ import java.math.BigInteger;
 import java.sql.Timestamp;
 import java.util.Collection;
 import java.util.UUID;
-
-import com.bazaratech.seabaas.enums.DisbursementAccountSourceEnum;
-import com.bazaratech.seabaas.enums.DisbursementMethodEnum;
-import com.bazaratech.seabaas.enums.InterestAccrualOptionEnum;
-import com.bazaratech.seabaas.enums.LoanActivityState;
-import com.bazaratech.seabaas.enums.LoanRepaymentFrequency;
-import com.bazaratech.seabaas.enums.LoanRepaymentPattern;
-import com.bazaratech.seabaas.enums.LoanStatus;
-import com.bazaratech.seabaas.enums.LoanTenorPeriod;
-import com.bazaratech.seabaas.enums.MoratoriumDuration;
-import com.bazaratech.seabaas.enums.RepaymentAccountSourceEnum;
-import com.bazaratech.seabaas.enums.RequestStatusEnum;
+import com.bazaratech.seabaas.enums.*;
 import com.fasterxml.jackson.annotation.JsonManagedReference;
 import jakarta.persistence.*;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Null;
 import lombok.Data;
 import lombok.Getter;
 import lombok.Setter;
-
 import org.hibernate.annotations.GenericGenerator;
 
 /**
@@ -65,6 +54,26 @@ public class LoanModel implements Serializable {
     @Basic(optional = false)
     @Column(name = "bvn")
     private String bvn;
+
+    @Basic(optional = true)
+    @Null
+    @Column(name = "turnover_earn_period")
+    private String turnOverEarnPeriod;
+
+    @Basic(optional = true)
+    @Null
+    @Column(name = "turnover_earning_type")
+    private String earningType;
+
+    @Basic(optional = true)
+    @Null
+    @Column(name = "turnover_duration")
+    private int earningDuration;
+
+    @Basic(optional = true)
+    @Null
+    @Column(name = "earn_value")
+    private BigDecimal earnValue;
 
     @NotNull
     @Column(name = "product_purpose")

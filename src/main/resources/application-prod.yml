@@ -11,6 +11,10 @@ logging:
                 web: DEBUG
 server:
     port: 8082
+    error:
+        include-message: always
+        include-binding-errors: always
+        include-stacktrace: always
 spring:
     datasource:
         driver-class-name: org.postgresql.Driver
@@ -56,7 +60,8 @@ client:
         journal-reversal-uri: ${JOURNAL_REVERSAL_URI:/postjournal/reversal}
         token-decode-endpoint: ${TOKEN_DECODE_ENDPOINT:https://retailcore-auth-api.dev.bepeerless.co}
         token-decode-uri: ${TOKEN_DECODE_URI:/api/v1/auth/decode}
-
+        transaction-enquiries-endpoint: ${FETCH_TRANSACTIONS_ENDPOINT:https://peerless-seabaas-transactionenquiries.dev.bepeerless.co}
+        fetch-transactions-by-date-uri: ${FETCH_TRANSACTIONS_URI:/Transactions/GetTransactionsByDate}
 
 job:
     schedules:
