@@ -47,7 +47,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
-@Tag(name = "Book-Loan", description = "Loan Schedule APIs")
+@Tag(name = "Loan-Schedule", description = "Loan Schedule and Liquidation APIs")
 @CrossOrigin
 @RestController
 @RequestMapping("/api/v1/loanSchedule")
