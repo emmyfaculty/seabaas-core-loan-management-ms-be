@@ -341,30 +341,6 @@ public class LoanController {
         return ResponseEntity.ok(loanService.listAllPendingLoans(CommonUtil.pageable(page, size),token,populateUserDetails(userId,username,null), httpServletRequest, userProfile)).getBody();
     }
 
-    
-    @Operation(summary = "Generate repayment schedule", description = "Generate repayment schedule for the loan with the specified ID")
-    @ApiResponses({
-            @ApiResponse(responseCode = "200", description = "Successful operation", content = {
-                    @Content(mediaType = "application/json", schema = @Schema(implementation = Map.class)) }),
-            @ApiResponse(responseCode = "401",description = "Unauthorized", content = { @Content(schema = @Schema()) })
-    })
-
-    @GetMapping(value = "generate-schedule/{loanId}", produces = MediaType.APPLICATION_JSON_VALUE)
-    public ResponseEntity<Map<String, Object>> generateRepaymentSchedule(@PathVariable("loanId") UUID loanId,
-                                                                         @RequestHeader(value = "accessToken") String token,
-                                                                         @RequestParam("userId") UUID userId,
-                                                                         @RequestParam("username") String username){
-
-        UserProfileDto userProfile = CommonUtil.getUserDetails(retrieveUserDetailsService, token);
-
-        Map<String, Object> response = new HashMap<>();
-        response.put("statusCode", "0");
-        response.put("statusDesc", "Success");
-        response.put("data", loanRepaymentScheduleService.generateLoanRepaymentSchedule(loanId, token, populateUserDetails(userId,username,loanId), httpServletRequest, userProfile));
-
-        return ResponseEntity.ok(response);
-    }
-
 
     @Operation(summary = "Filter loans by loan status", description = "Filter loans based on the specified loan status")
     @ApiResponses({
@@ -472,31 +448,6 @@ public class LoanController {
         response.put("statusCode", "0");
         response.put("statusDesc", "Success");
         response.put("data", loanService.fetchAllLoanStatuses(populateUserDetails(userId,username, null), token, httpServletRequest,userProfile));
-
-        return ResponseEntity.ok(response);
-    }
-
-
-
-
-    @Operation(summary = "Get repayment schedule list", description = "Retrieve the repayment schedule list for the loan with the specified ID")
-    @ApiResponses({
-            @ApiResponse(responseCode = "200", description = "Successful operation", content = {
-                    @Content(mediaType = "application/json", schema = @Schema(implementation = Map.class)) }),
-            @ApiResponse(responseCode = "401", description = "Unauthorized", content = { @Content(schema = @Schema()) })
-    })
-    @GetMapping(value = "get-schedule/{loanId}", produces = MediaType.APPLICATION_JSON_VALUE)
-    public ResponseEntity<Map<String, Object>> getRepaymentScheduleList(@PathVariable("loanId") UUID loanId,
-                                                                         @RequestHeader(value = "accessToken") String token,
-                                                                         @RequestParam("userId") UUID userId,
-                                                                         @RequestParam("username") String username){
-
-        UserProfileDto userProfile = CommonUtil.getUserDetails(retrieveUserDetailsService, token);
-        
-        Map<String, Object> response = new HashMap<>();
-        response.put("statusCode", "0");
-        response.put("statusDesc", "Success");
-        response.put("data", loanRepaymentScheduleService.getLoanRepaymentScheduleList(loanId,token, populateUserDetails(userId,username,loanId), httpServletRequest, userProfile));
 
         return ResponseEntity.ok(response);
     }
