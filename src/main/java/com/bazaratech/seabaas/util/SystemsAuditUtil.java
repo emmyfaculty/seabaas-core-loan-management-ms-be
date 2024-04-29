@@ -7,7 +7,6 @@ import com.bazaratech.seabaas.client.user.UserProfileDto;
 import com.google.gson.Gson;
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.boot.configurationprocessor.json.JSONObject;
 
 import java.net.InetAddress;
 import java.net.UnknownHostException;
@@ -16,6 +15,10 @@ import java.time.ZoneOffset;
 import java.time.format.DateTimeFormatter;
 import java.util.zip.CRC32;
 import java.util.zip.Checksum;
+
+import static com.bazaratech.seabaas.util.CommonUtil.extractBranchCode;
+import static com.bazaratech.seabaas.util.CommonUtil.extractBranchName;
+
 @Slf4j
 public class SystemsAuditUtil {
     public static AuditResponseDto publishLogManagementEvents(AuditLogPublisherService auditLogPublisherService, String token,
@@ -32,6 +35,7 @@ public class SystemsAuditUtil {
                                                          String token, LocalDateTime startTime,
                                                          String activityType, String status, HttpServletRequest httpServletRequest,
                                                          String oldPayload, String newPayload){
+        assert userProfileDto != null && userProfileDto.getBranch_code() != null;
         String branchCode = extractBranchCode(userProfileDto.getBranch_code().get(0));
         String branchName = extractBranchName(userProfileDto.getBranch_code().get(0));
         AuditDto auditRequest = new AuditDto();
@@ -149,32 +153,9 @@ public class SystemsAuditUtil {
             return localhost.getHostAddress();
         } catch (UnknownHostException e) {
             // Handle the case where the host address cannot be determined
-            e.printStackTrace();
+            log.error("Exception: "+e.getLocalizedMessage());
             return null; // Or throw an exception or return a default value
         }
-    }
-    public static String extractBranchCode(String jsonString) {
-        String branchCode = "";
-        try {
-            JSONObject jsonObject = new JSONObject(jsonString);
-            branchCode = jsonObject.getString("code");
-        } catch (Exception e) {
-            e.printStackTrace();
-        }
-        return branchCode;
-    }
-
-    public static String extractBranchName(String jsonString) {
-        String branchName = "";
-        try {
-            // Parse the JSON string
-            JSONObject jsonObject = new JSONObject(jsonString);
-
-            branchName = jsonObject.getString("name");
-        } catch (Exception e) {
-            e.printStackTrace();
-        }
-        return branchName;
     }
 
     public static String getFormattedDate() {
@@ -196,8 +177,7 @@ public class SystemsAuditUtil {
     public static AuditResponseDto populateUnsuccessfulCall(AuditLogPublisherService auditLogPublisherService, String token,
                                                        UserProfileDto userProfile, HttpServletRequest httpServletRequest,
                                                        String request,String oldPayload, LocalDateTime startTime, String activityType){
-        AuditResponseDto responseDto = publishLogManagementEvents(auditLogPublisherService, token,userProfile,
+        return publishLogManagementEvents(auditLogPublisherService, token,userProfile,
                 startTime,activityType,"Failed",httpServletRequest,oldPayload,request);
-        return responseDto;
     }
 }

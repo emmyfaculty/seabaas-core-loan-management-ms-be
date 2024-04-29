@@ -71,9 +71,9 @@ import java.util.stream.Collectors;
 import static com.bazaratech.seabaas.constants.Constants.FIXED_EARNING_TYPE;
 import static com.bazaratech.seabaas.constants.Constants.PERCENT_EARNING_TYPE;
 import static com.bazaratech.seabaas.util.CommonLoanActorsRecorder.populateLoanActorObject;
+import static com.bazaratech.seabaas.util.CommonUtil.extractBranchCode;
 import static com.bazaratech.seabaas.util.CommonUtil.getUserDetails;
 import static com.bazaratech.seabaas.util.CommonUtil.updateGateKeeperFields;
-import static com.bazaratech.seabaas.util.SystemsAuditUtil.extractBranchCode;
 import static com.bazaratech.seabaas.util.SystemsAuditUtil.populateSuccessCall;
 import static com.bazaratech.seabaas.util.SystemsAuditUtil.populateUnsuccessfulCall;
 import static com.bazaratech.seabaas.util.SystemsAuditUtil.publishLogManagementEvents;
@@ -391,6 +391,7 @@ public class LoanService {
         if (userProfile != null && userProfile.getBranch_code() != null){
             branchCode = extractBranchCode(userProfile.getBranch_code().get(0));
         }
+        assert userProfile != null;
         existingLoan.setReviewedBy(String.format("%s %s",userProfile.getFirstname(), userProfile.getLastname()));
         existingLoan.setReviewedById(userProfile.getId());
         existingLoan.setReviewedDate(getCurrentTimestamp());
