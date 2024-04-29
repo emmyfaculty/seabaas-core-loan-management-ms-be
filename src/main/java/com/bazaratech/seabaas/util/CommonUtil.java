@@ -1,5 +1,7 @@
 package com.bazaratech.seabaas.util;
 
+import static com.bazaratech.seabaas.util.DateTimeUtil.getCurrentTimestamp;
+
 import com.bazaratech.seabaas.client.auth.AuthTokenValidatorService;
 import com.bazaratech.seabaas.client.user.DecodeDto;
 import com.bazaratech.seabaas.client.user.RetrieveUserDetailsService;
@@ -8,16 +10,12 @@ import com.bazaratech.seabaas.dto.AccountingEntryDto;
 import com.bazaratech.seabaas.enums.AccountEventEnum;
 import com.bazaratech.seabaas.exceptions.UnAuthorizedAccess;
 import com.bazaratech.seabaas.model.LoanModel;
-
-import org.apache.commons.lang.StringUtils;
+import org.springframework.boot.configurationprocessor.json.JSONObject;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
-
 import java.util.List;
 import java.util.Optional;
-
-import static com.bazaratech.seabaas.util.DateTimeUtil.getCurrentTimestamp;
 
 // Class for all the common utility functions
 public class CommonUtil {
@@ -54,7 +52,7 @@ public class CommonUtil {
         String username = userProfile.getUsername() == null ? userProfile.getEmail() : userProfile.getUsername();
 
         if (!userProfile.getBranch_code().isEmpty()){
-            branch = userProfile.getBranch_code().get(0);
+            branch = extractBranchCode(userProfile.getBranch_code().get(0));
         }
 
         String userFullName = String.format("%s %s", userProfile.getFirstname() == null ? "": userProfile.getFirstname(),
@@ -66,7 +64,7 @@ public class CommonUtil {
         loanModel.setLastModifiedDate(getCurrentTimestamp());
         loanModel.setDateCreated(getCurrentTimestamp());
         loanModel.setTenantId(userProfile.getTenant_id());
-        loanModel.setInitiatorBranch(branch);
+        loanModel.setInitiatorBranch(branch == null ? "HQ" : branch);
 
         return loanModel;
     }
@@ -76,13 +74,27 @@ public class CommonUtil {
 
         return retrieveUserDetailsService.decodeTokenToUserDetails(decode,token);
     }
+    public static String extractBranchCode(String jsonString) {
+        String branchCode = "";
+        try {
+            JSONObject jsonObject = new JSONObject(jsonString);
+            branchCode = jsonObject.getString("code");
+        } catch (Exception e) {
+            e.printStackTrace();
+        }
+        return branchCode;
+    }
 
-    public static String abbreviateBranchCodeString(String branchCode) {
+    public static String extractBranchName(String jsonString) {
+        String branchName = "";
+        try {
+            // Parse the JSON string
+            JSONObject jsonObject = new JSONObject(jsonString);
 
-        if(StringUtils.isBlank(branchCode) || branchCode.equals("string")) {
-            return "HQ";    
-        } else { //Otherwise truncate
-            return branchCode.length() > 10 ? StringUtils.left(branchCode, 10) : branchCode;        
-        }        
+            branchName = jsonObject.getString("name");
+        } catch (Exception e) {
+            e.printStackTrace();
+        }
+        return branchName;
     }
 }

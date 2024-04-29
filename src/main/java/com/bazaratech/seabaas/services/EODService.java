@@ -115,17 +115,22 @@ public class EODService {
         if(productResponseDto.getResponseData().isHasPenalty()){
             log.info("EodActivitiesService | CALCULATING LATE PENALTIES | LOAN ID [" + schedule.getLoanId() + "]"
                                     + " | SCHEDULE ID [" + schedule.getId() + "]");
+
+            
             // calculate penalty
-            Double penalty = (productResponseDto.getResponseData().getChargeAndTaxResponse().getInterestRate() / 100) * schedule.getInterestAccrued();
-            schedule.setPenalty(penalty);
-            loanRepaymentScheduleRepository.save(schedule);
+            if (schedule.getInterestAccrued() != null ){
+                Double penalty = (productResponseDto.getResponseData().getChargeAndTaxResponse().getInterestRate() / 100) * schedule.getInterestAccrued();
+                schedule.setPenalty(penalty);
+                loanRepaymentScheduleRepository.save(schedule);
 
-            Optional<AccountingEntryDto> accountingEntry = CommonUtil.findAccountingEntryByEventName(
-                productResponseDto.getResponseData().getAccountingEntry(),
-                AccountEventEnum.PenaltyAccrual);
+                Optional<AccountingEntryDto> accountingEntry = CommonUtil.findAccountingEntryByEventName(
+                    productResponseDto.getResponseData().getAccountingEntry(),
+                    AccountEventEnum.PenaltyAccrual);
 
-                postPenaltyAccuralJournal(loan, penalty, accessToken, accountingEntry.get());
+                    postPenaltyAccuralJournal(loan, penalty, accessToken, accountingEntry.get());
 
+            }
+           
         } else {
             loanRepaymentScheduleRepository.save(schedule);
         }
@@ -164,9 +169,6 @@ public class EODService {
                 log.info("EodActivitiesService | skipped : {} | EOD already run for today", loan.getLoanId());
                 return;
             }
-
-            // if (loan.getInterestAccrualOption() == InterestAccrualOptionEnum.ON_REQUEST_APPROVAL && loan.getStatus() == LoanStatus.APPROVED ||
-            //     loan.getInterestAccrualOption() == InterestAccrualOptionEnum.SCHEDULED_DATE && loan.getStatus() == LoanStatus.DISBURSED) {
 
                 try {
                     calculateInterestAccured(loan, accessToken);
