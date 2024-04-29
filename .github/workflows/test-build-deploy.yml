@@ -3,13 +3,13 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
 on:
   pull_request:
-      types: [opened, synchronize, reopened, closed]
-      branches:
-        - dev
-        - dev2
-        - qa
-        - staging
-        - main
+    types: [opened, synchronize, reopened, closed]
+    branches:
+      - dev
+      - dev2
+      - qa
+      - staging
+      - main
   push:
     branches:
       - dev
@@ -17,7 +17,7 @@ on:
       - qa
       - staging
       - main
-
+  
   workflow_dispatch:
     inputs:
       DEPLOY_TARGET:
@@ -25,7 +25,7 @@ on:
         required: true
         type: choice
         options:
-        - dm      
+        - dm
 
 jobs:
   code_quality:
@@ -36,23 +36,23 @@ jobs:
   build:
     uses: sterling-retailcore-team/workflow-templates/.github/workflows/build.yml@main
     needs: [code_quality]
-    if: |
-      always() && (!contains(fromJSON('["failure", "cancelled"]'), needs.code_quality.result))
+    if: always() && (contains(fromJSON('["success", "skipped"]'),  needs.code_quality.result))
     with:
       GITHUB_SHA: ${GITHUB_SHA::8}
       USE_BUILDTIME_ARGS: false # toggle to use buildtime variables
-      DEPLOY_VARIANT_CONTAINER: false # toggle to build a variant
+      DEPLOY_VARIANT_CONTAINER: true # toggle to build a variant
       USE_VARIANT_BUILDTIME_ARGS: false # toggle to use buildtime variables for variants
-      VARIANT_DOCKERFILE_NAME: '' # name of the variant dockerfile
-      VARIANT_CONTAINER_NAME: '' # provide a name for the container variant if building one
-      MFE_CUSTOM_BUILD_SCRIPT: '' # use example below if you want to override the default MFE build script
-      # CUSTOM_BUILD_SCRIPT: |
+      VARIANT_DOCKERFILE_NAME: 'Dockerfile-celery' # name of the variant dockerfile to build a second docker image for a second app
+      VARIANT_CONTAINER_NAME: 'celery' # provide a name for the container variant if building one
+      # MFE_CUSTOM_BUILD_SCRIPT: |
       #   yarn --ignore-scripts build:webpack
       MFE: false # set to true for microfrontend repositories and false for microservices
     secrets:
-      BUILDTIME_ARGS: ${GITHUB_BASE_REF} # if using buildtime variables, specify secrets in this format "${{ secrets.example }}"
+      BUILDTIME_ARGS: '' # if using buildtime variables, specify secrets in this format "${{ secrets.example }}"
       VARIANT_BUILDTIME_ARGS: '' # if using buildtime variables for the variant, specify secrets in this format "${{ secrets.example }}"
-      GH_ACTIONS_PAT: ${{ secrets.GH_ACTIONS_PAT }} # mandatory, do not remove
+      GH_ACTIONS_PAT: ${{ secrets.GH_ACTIONS_PAT }} # MANDATORY, DO NOT REMOVE!
+      AZURE_SP_CLIENT_ID: ${{ secrets.AZURE_SP_CLIENT_ID }} # MANDATORY, DO NOT REMOVE!
+      AZURE_SP_CLIENT_SECRET: ${{ secrets.AZURE_SP_CLIENT_SECRET }} # MANDATORY, DO NOT REMOVE!
 
   deploy:
     uses: sterling-retailcore-team/workflow-templates/.github/workflows/deploy.yml@main
@@ -64,8 +64,7 @@ jobs:
       MFE_PACKAGE_NAME: '' # for microfrontends, specify the package name to be used in the import-map
     secrets: inherit
     needs: build
-    if: |
-      always() && (!contains(fromJSON('["failure", "cancelled"]'), needs.build.result))
+    if: always() && (contains(fromJSON('["success", "skipped"]'),  needs.build.result))
 
   test:
     uses: sterling-retailcore-team/workflow-templates/.github/workflows/test.yml@main
@@ -73,6 +72,4 @@ jobs:
       TYPE: '' # 'API' or 'MFE'. Leave blank for now.
     secrets: inherit
     needs: deploy
-    if: |
-      always() && (!contains(fromJSON('["failure", "cancelled"]'), needs.deploy.result))
-      
+    if: always() && (contains(fromJSON('["success", "skipped"]'),  needs.deploy.result))
