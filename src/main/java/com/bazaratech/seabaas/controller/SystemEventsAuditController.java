@@ -1,6 +1,8 @@
 package com.bazaratech.seabaas.controller;
 
 import com.bazaratech.seabaas.client.auth.AuthTokenValidatorService;
+import com.bazaratech.seabaas.client.user.RetrieveUserDetailsService;
+import com.bazaratech.seabaas.client.user.UserProfileDto;
 import com.bazaratech.seabaas.dto.LoanDto;
 import com.bazaratech.seabaas.dto.request.PermissionDto;
 import com.bazaratech.seabaas.dto.request.RequestBodyWrapperDto;
@@ -35,12 +37,14 @@ public class SystemEventsAuditController {
     private final SystemEventsAuditService systemEventsAuditService;
     private final AuthTokenValidatorService authTokenValidatorService;
     private final HttpServletRequest httpServletRequest;
+    private final RetrieveUserDetailsService retrieveUserDetailsService;
 
     @Autowired
-    public SystemEventsAuditController(SystemEventsAuditService systemEventsAuditService, AuthTokenValidatorService authTokenValidatorService, HttpServletRequest httpServletRequest) {
+    public SystemEventsAuditController(SystemEventsAuditService systemEventsAuditService, AuthTokenValidatorService authTokenValidatorService, HttpServletRequest httpServletRequest, RetrieveUserDetailsService retrieveUserDetailsService) {
         this.systemEventsAuditService = systemEventsAuditService;
         this.authTokenValidatorService = authTokenValidatorService;
         this.httpServletRequest = httpServletRequest;
+        this.retrieveUserDetailsService = retrieveUserDetailsService;
     }
 
     @Operation(summary = "Filter events", description = "Filter events based on loan ID")
@@ -55,9 +59,9 @@ public class SystemEventsAuditController {
                                                    @RequestParam("userId") UUID userId,
                                                    @RequestParam("username") String username) {
 
-        CommonUtil.validateToken(authTokenValidatorService,token);
+        UserProfileDto userProfile = CommonUtil.getUserDetails(retrieveUserDetailsService, token);
 
-        return systemEventsAuditService.filterLoansEvents(loanId,populateUserDetails(userId,username),httpServletRequest);
+        return systemEventsAuditService.filterLoansEvents(loanId,populateUserDetails(userId,username),httpServletRequest, userProfile);
     }
 
     @Operation(summary = "Get all events", description = "Retrieve a paginated list of all events")
@@ -74,9 +78,9 @@ public class SystemEventsAuditController {
             @RequestParam(name = "page", defaultValue = "0") int page,
             @RequestParam(name = "size", defaultValue = "50") int size) {
 
-        CommonUtil.validateToken(authTokenValidatorService,token);
+        UserProfileDto userProfile = CommonUtil.getUserDetails(retrieveUserDetailsService, token);
 
-        return ResponseEntity.ok(systemEventsAuditService.getAllEvents(CommonUtil.pageable(page, size), populateUserDetails(userId,username),httpServletRequest));
+        return ResponseEntity.ok(systemEventsAuditService.getAllEvents(CommonUtil.pageable(page, size), populateUserDetails(userId,username),httpServletRequest, userProfile));
     }
 
     private RequestBodyWrapperDto populateUserDetails(UUID id, String username){

@@ -1,7 +1,6 @@
 package com.bazaratech.seabaas.services;
 
 import static com.bazaratech.seabaas.constants.Constants.*;
-import static com.bazaratech.seabaas.constants.Constants.TRANSACTION_SOURCE;
 import static com.bazaratech.seabaas.util.DateTimeUtil.getUTCDateTimeStamp;
 
 import com.bazaratech.seabaas.client.account.AccountResponseDto;
@@ -18,7 +17,6 @@ import com.bazaratech.seabaas.dto.request.CustomerJournalDto;
 import com.bazaratech.seabaas.dto.request.JournalTransactionReversalDto;
 import com.bazaratech.seabaas.dto.response.*;
 import com.bazaratech.seabaas.enums.*;
-import com.bazaratech.seabaas.enums.AccountEventEnum;
 import com.bazaratech.seabaas.exceptions.BadRequestException;
 import com.bazaratech.seabaas.exceptions.InternalErrorException;
 import com.bazaratech.seabaas.exceptions.NotFoundException;
@@ -37,6 +35,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import jakarta.transaction.Transactional;
 import lombok.extern.slf4j.Slf4j;
+import org.apache.commons.lang.StringUtils;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Service;
@@ -45,6 +44,7 @@ import java.time.LocalDateTime;
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.stream.IntStream;
+
 
 @Service
 @Slf4j
@@ -115,7 +115,7 @@ public class LoanDisbursementService {
             }
 
             // deduct equity contributions from customer's repayment account if the loan requires borrower to pay equity
-            transferEquityContributionAmount(loan, productResponseDto);
+            // transferEquityContributionAmount(loan, productResponseDto);
 
 
             CustomerJournalDto customerJournalRequestDto = createCustomerLoanDisbursementJournalDtoObject(loan, accountingEntry.get().getDebitLedger().getAccountNumber());
@@ -149,9 +149,9 @@ public class LoanDisbursementService {
             loanRepository.save(loanModel);
             isDisbursementSuccess = true;
         } catch (Exception exception) {
-            log.error(exception.getLocalizedMessage());
+            log.error(exception.getMessage());
             initiateJournalTransactionsReversal();
-            throw new InternalErrorException(exception.getLocalizedMessage());
+            throw new InternalErrorException(exception.getMessage());
         }
         return isDisbursementSuccess;
     }
@@ -189,6 +189,9 @@ public class LoanDisbursementService {
                             .debitAccountNumber(loan.getRepaymentAcct())
                             .build();
 
+                    String abbrevedBranchCode = CommonUtil.abbreviateBranchCodeString(loan.getReviewerBranch());
+        
+
                     CustomerJournalDto customerJournalDto = CustomerJournalDto.builder()
                             .requestId(UUID.randomUUID().toString())
                             .initiatedBy(loan.getReviewer())
@@ -196,8 +199,8 @@ public class LoanDisbursementService {
                             .transactionCategory(TRANSACTION_CATEGORY)
                             .transactionSource(TRANSACTION_SOURCE)
                             .transactionSubSource(TRANSACTION_SUBSOURCE)
-                            .initiatedByBranchCode(loan.getReviewerBranch())
-                            .approvedByBranchCode(loan.getReviewerBranch()) // need to change this
+                            .initiatedByBranchCode(abbrevedBranchCode)
+                            .approvedByBranchCode(abbrevedBranchCode) // need to change this
                             .thirdPartySource(SYSTEM_NAME)
                             .initiatedDate(getUTCDateTimeStamp())
                             .currencyCode(loan.getCurrency())
@@ -330,6 +333,10 @@ public class LoanDisbursementService {
     }
 
     private CustomerJournalDto createCustomerJournal(LoanModel loan, String currency, CustomerJournalDto.CreditEntries creditEntry, CustomerJournalDto.DebitEntries debitEntry) {
+
+        String abbrevedBranchCode = CommonUtil.abbreviateBranchCodeString(loan.getReviewerBranch());
+
+
         CustomerJournalDto customerJournalDto = CustomerJournalDto.builder()
                 .requestId(UUID.randomUUID().toString())
                 .initiatedBy(loan.getReviewer())
@@ -337,8 +344,8 @@ public class LoanDisbursementService {
                 .transactionCategory(TRANSACTION_CATEGORY) // 0 - means it's bank induced transaction
                 .transactionSource(TRANSACTION_SOURCE)
                 .transactionSubSource(TRANSACTION_SUBSOURCE)
-                .initiatedByBranchCode(loan.getReviewerBranch())
-                .approvedByBranchCode(loan.getReviewerBranch()) // need to change this
+                .initiatedByBranchCode(abbrevedBranchCode)
+                .approvedByBranchCode(abbrevedBranchCode) // need to change this
                 .thirdPartySource(SYSTEM_NAME)
                 .currencyCode(currency)
                 .approvedDate(getUTCDateTimeStamp())
@@ -659,7 +666,7 @@ public class LoanDisbursementService {
                 journalTransactionId = journalResponseNode.get("value").get("transactionId").asText();
                 log.info("Journal posted successfully: Success code: {} Response Message Body: {}", customerJournalDtoResponse.getStatusCode(), customerJournalDtoResponse.getBody());
             } else {
-                errors = journalResponseNode.get("ErrorMessage").asText();
+                errors = journalResponseNode.asText(); //journalResponseNode.get("ErrorMessage").asText();
                 log.error("An error occurred while trying to post journal transaction: Exception details: {}", errors);
                 initiateJournalTransactionsReversal();
                 throw new InternalErrorException("An error occurred while trying to post journal transaction: Exception details: " + errors);
@@ -672,8 +679,8 @@ public class LoanDisbursementService {
                     .build();
 
         } catch (Exception exception) {
-            log.error("An error occurred while trying to post journal transaction: Exception details: {}", (errors.isEmpty() ? exception.getLocalizedMessage() : errors));
-            throw new InternalErrorException("An error occurred while trying to post journal transaction: Exception details: " + (errors.isEmpty() ? exception.getLocalizedMessage() : errors));
+            log.error("An error occurred while trying to post journal transaction: Exception details: {}", (StringUtils.isEmpty(errors) ? exception.getLocalizedMessage() : errors));
+            throw new InternalErrorException("An error occurred while trying to post journal transaction: Exception details: " + (StringUtils.isEmpty(errors) ? exception.getLocalizedMessage() : errors));
         }
         return journalResponseStatus;
     }
@@ -732,6 +739,11 @@ public class LoanDisbursementService {
         // minus equity contribution if the loan requires equity contribution
         double principleAmount = getNewPrincipleAfterEquityDeduction(loan);
 
+        // deducting the equity contribution from the principal amount before disbursment
+        if(loan.getEquityContribution() != null && loan.getEquityContribution().intValue() > 0){
+            principleAmount = loan.getPrincipal().doubleValue() - ((loan.getEquityContribution().doubleValue() / 100.00) * loan.getPrincipal().doubleValue());
+        }
+
         // We are crediting the customer's bank account
         String receipientAccountNumber = isDisbursementToOtherCustomerAccount(loan) ? loan.getOtherAcctNo() : loan.getDisburseAcct();
         CustomerJournalDto.CreditEntries creditEntries = CustomerJournalDto.CreditEntries.builder()
@@ -749,6 +761,9 @@ public class LoanDisbursementService {
                         "-Name:" + (isDisbursementToOtherCustomerAccount(loan) ? loan.getDisbursementAccountSource().name() : loan.getCustomerName()) + " accountNumber: " + receipientAccountNumber)
                 .build();
 
+                String abbrevedBranchCode = CommonUtil.abbreviateBranchCodeString(loan.getReviewerBranch());
+
+
         CustomerJournalDto customerJournalDto = CustomerJournalDto.builder()
                 .requestId(UUID.randomUUID().toString())
                 .initiatedBy(loan.getReviewer())
@@ -756,8 +771,9 @@ public class LoanDisbursementService {
                 .transactionCategory(TRANSACTION_CATEGORY)
                 .transactionSource(TRANSACTION_SOURCE)
                 .transactionSubSource(TRANSACTION_SUBSOURCE)
-                .initiatedByBranchCode(loan.getReviewerBranch())
-                .approvedByBranchCode(loan.getReviewerBranch()) // need to change this
+                //TODO: We need to change this, and only pass reviewer branch code in the request
+                .initiatedByBranchCode(abbrevedBranchCode)
+                .approvedByBranchCode(abbrevedBranchCode) // need to change this
                 .thirdPartySource(SYSTEM_NAME)
                 .initiatedDate(getUTCDateTimeStamp())
                 .currencyCode(loan.getCurrency())

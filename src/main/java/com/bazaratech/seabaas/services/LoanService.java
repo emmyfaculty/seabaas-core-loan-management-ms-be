@@ -30,7 +30,6 @@ import com.bazaratech.seabaas.repository.LoanAssetRepository;
 import com.bazaratech.seabaas.repository.LoanRepaymentScheduleRepository;
 import com.bazaratech.seabaas.repository.LoanRepository;
 import com.bazaratech.seabaas.repository.SystemEventsAuditRepository;
-import com.bazaratech.seabaas.util.DateTimeUtil;
 import com.bazaratech.seabaas.util.LoanAccountNumberGenerator;
 import com.bazaratech.seabaas.util.ModelMapperUtil;
 import com.fasterxml.jackson.core.JsonProcessingException;
@@ -51,7 +50,6 @@ import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.sql.Timestamp;
 import java.time.Duration;
-import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.Arrays;
@@ -113,14 +111,14 @@ public class LoanService {
         return modelMapper.map(loanModel, LoanDto.class);
     }
 
-    public ResponseBodyWrapperDto<LoanResponseBodyDto> createLoan(RequestBodyWrapperDto request, String token, HttpServletRequest httpServletRequest) {
+    public ResponseBodyWrapperDto<LoanResponseBodyDto> createLoan(RequestBodyWrapperDto request, String token, HttpServletRequest httpServletRequest, UserProfileDto userProfile) {
         ProductResponseDto product;
-        UserProfileDto userProfile;
+        //UserProfileDto userProfile;
         tokenMap.put("ACCESS_TOKEN", token);
         //retrieving the product to validate all the product related checks before creating the loan
         try {
             product = retrieveProductDetails.retrieveProductDetails(request.getLoan().getProductId(), token);
-            userProfile = getUserDetails(retrieveUserDetailsService, token);
+            //userProfile = getUserDetails(retrieveUserDetailsService, token);
         } catch (Exception e) {
             log.info("LoanService | createLoan | Exception: ", e);
             throw new InternalErrorException("Oops! Something went wrong. Contact system administrator: " + e.getLocalizedMessage());
@@ -245,18 +243,17 @@ public class LoanService {
 
     private void associateCollateralsWithLoan(RequestBodyWrapperDto request, UUID loanId) {
 
-        request.getCollateral().forEach(collateralId -> loanAssetRepository.findByCollateralId(collateralId)
+        request.getCollateral().forEach(collateralId -> loanAssetRepository.findById(collateralId)
                 .ifPresent(asset -> {
                     asset.setLoanId(loanId);
                     loanAssetRepository.save(asset);
                 }));
     }
 
-    public ResponseBodyWrapperDto<LoanResponseBodyDto> requestLoanApproval(UUID loanId, String token, RequestBodyWrapperDto request, HttpServletRequest httpServletRequest) {
+    public ResponseBodyWrapperDto<LoanResponseBodyDto> requestLoanReview(UUID loanId, String token, RequestBodyWrapperDto request, HttpServletRequest httpServletRequest, UserProfileDto userProfile) {
         LoanModel loanModel = loanRepository.findByLoanId(loanId)
                 .orElseThrow(() -> new NotFoundException("No loan with loan id: " + loanId + " found"));
 
-        UserProfileDto userProfile = getUserDetails(retrieveUserDetailsService, token);
         LoanResponseBodyDto loanResponse;
 
         if (loanModel.getApplicationStage().equals(LoanActivityState.INITIATED)) {
@@ -289,15 +286,13 @@ public class LoanService {
         }
     }
 
-    public ResponseBodyWrapperDto<LoanResponseBodyDto> updateLoan(UUID loanId, RequestBodyWrapperDto request, String token, HttpServletRequest httpServletRequest) {
+    public ResponseBodyWrapperDto<LoanResponseBodyDto> updateLoan(UUID loanId, RequestBodyWrapperDto request, String token, HttpServletRequest httpServletRequest, UserProfileDto userProfile) {
 
         tokenMap.put("ACCESS_TOKEN", token);
         LoanDto updatedLoan = request.getLoan();
         ProductResponseDto product = retrieveProductDetails.retrieveProductDetails(request.getLoan().getProductId(), token);
 
-        Optional<LoanModel> existingLoanOptional = loanRepository.findByLoanId(loanId);
-
-        UserProfileDto userProfile = getUserDetails(retrieveUserDetailsService, token);
+        Optional<LoanModel> existingLoanOptional = loanRepository.findById(loanId);
 
         if (existingLoanOptional.isEmpty()) {
             log.error("LoanService | updateLoan | Loan with Loan Id:" + loanId + " not found");
@@ -306,13 +301,9 @@ public class LoanService {
         LoanModel existingLoan = existingLoanOptional.get();
         // Copy non-null properties from updatedLoan to existingLoan
         BeanUtils.copyProperties(updatedLoan, existingLoan, getNullPropertyNames(updatedLoan));
-
         if (updatedLoan.getPrincipal() != null && isPrincipalAmountWithinProductMinAndMax(updatedLoan, product.getResponseData())) {
             //check if the loan tenor is within the product minimum and maximum loan tenor
             if (isLoanTenorWithinProductMinAndMax(updatedLoan, product.getResponseData())) {
-                //check if the loan interest rate is within the product minimum and maximum loan interest rate
-                //if (isInterestRateWithinProductMinAndMax(updatedLoan, product.getResponseData())) {
-
                 //validate disbursement details
                 boolean disbursementStatus = disbursementMethodService.isDisbursementDateRequired(updatedLoan.getDisburseMethod());
 
@@ -346,11 +337,7 @@ public class LoanService {
                 recordSystemsAuditEvent(request, userProfile, "updateLoan", loanId, LoanActivityState.UPDATED, httpServletRequest);
 
                 return new ResponseBodyWrapperDto<>(createResponseStatusDto(), loanResponse);
-                /*} else {
-                    throw new BadRequestException("Loan interest rate is outside the range of the product minimum and the product maximum");
-                }
 
-                 */
             } else {
                 log.error("LoanService | updateLoan | Loan tenor is outside the range of the product minimum and the product maximum.");
                 throw new BadRequestException("Loan tenor is outside the range of the product minimum and the product maximum");
@@ -362,17 +349,15 @@ public class LoanService {
     }
 
     public ResponseBodyWrapperDto<LoanResponseBodyDto> confirmLoanAction(UUID loanId, LoanCheckerRequestDto request,
-                                                                         HttpServletRequest httpServletRequest, final String accessToken) throws JsonProcessingException {
+                                                                         HttpServletRequest httpServletRequest, final String accessToken, UserProfileDto userProfile) throws JsonProcessingException {
 
         LoanModel existingLoan = loanRepository.findByLoanIdAndApplicationStageAndRequestStatusAndIsLoanRequestOrderByDateCreatedDesc(loanId, LoanActivityState.IN_REVIEW, RequestStatusEnum.ACTIVE, true)
                 .orElseThrow(() -> new NotFoundException("Loan request with Application State[IN_REVIEW] and Loan Id:" + loanId + " not found"));
 
-        UserProfileDto userProfile = getUserDetails(retrieveUserDetailsService, accessToken);
-
         existingLoan.setReviewedBy(userProfile.getUsername());
         existingLoan.setReviewedById(userProfile.getId());
         existingLoan.setReviewedDate(getCurrentTimestamp());
-        existingLoan.setReviewer(userProfile.getFirstname() + userProfile.getLastname());
+        existingLoan.setReviewer(String.format("%s %s", userProfile.getFirstname(), userProfile.getLastname()));
         existingLoan.setReviewerBranch(request.getBranch());
         LoanResponseBodyDto loanResponse;
 
@@ -409,8 +394,8 @@ public class LoanService {
 
         } else {
             //update the loan object and send the update loan object to "disbursementToCustomer" method. At this stage, we should persist the changes to DB until loan is fully disbursed
+            loanDisbursementService.disburseLoanToCustomer(existingLoan, accessToken);
             updatedLoan = changeLoanObjectStatusToApproved(request.getApprovalStatus(), request.getApproverComment(), userProfile, existingLoan);
-            loanDisbursementService.disburseLoanToCustomer(updatedLoan, accessToken);
 
             loanResponse = getLoanResponseBodyDto(updatedLoan);
             RequestBodyWrapperDto requestBodyWrapperDto = new RequestBodyWrapperDto();
@@ -429,6 +414,8 @@ public class LoanService {
             branch = user.getBranch_code().get(0);
         }
 
+        existingLoan.setStatus(LoanStatus.CLOSED_REJECTED);
+
         if (loanActivityState.equals(LoanActivityState.APPROVED)) {
             String loanAccountNumber = LoanAccountNumberGenerator
                     .generateLoanAccountNumber(existingLoan.getDateCreated(),
@@ -438,24 +425,22 @@ public class LoanService {
                             existingLoan.getProductId(), existingLoan.getLoanId());
 
             existingLoan.setLoanAccount(loanAccountNumber);
+            existingLoan.setStatus(LoanStatus.APPROVED);
         }
 
         existingLoan.setReviewedBy(username);
         existingLoan.setReviewedById(user.getId());
         existingLoan.setReviewedDate(getCurrentTimestamp());
-        existingLoan.setReviewer(user.getUsername());
         existingLoan.setReviewerBranch(branch);
         existingLoan.setReviewerComment(comment);
         existingLoan.setLastModifiedBy(username);
         existingLoan.setLastModifiedById(user.getId());
         existingLoan.setLastModifiedDate(getCurrentTimestamp());
         existingLoan.setApplicationStage(loanActivityState);
-        existingLoan.setStatus(LoanStatus.APPROVED);
         return existingLoan;
     }
 
-    public ResponseBodyWrapperDto<LoanResponseBodyDto> deleteLoan(UUID loanId, String token, RequestBodyWrapperDto request, HttpServletRequest httpServletRequest) {
-        UserProfileDto userProfile = getUserDetails(retrieveUserDetailsService, token);
+    public ResponseBodyWrapperDto<LoanResponseBodyDto> deleteLoan(UUID loanId, String token, RequestBodyWrapperDto request, HttpServletRequest httpServletRequest, UserProfileDto userProfile) {
 
         LoanModel existingLoan = loanRepository.findById(loanId)
                 .orElseThrow(() -> new NotFoundException("Loan with loan id: " + loanId + " not found"));
@@ -480,9 +465,7 @@ public class LoanService {
         return new ResponseBodyWrapperDto<>(createResponseStatusDto(), new LoanResponseBodyDto());
     }
 
-    public ResponseBodyWrapperDto<LoanResponseBodyDto> retrieveLoanByLoanId(UUID loanId, String token, RequestBodyWrapperDto request, HttpServletRequest httpServletRequest) {
-
-        UserProfileDto userProfile = getUserDetails(retrieveUserDetailsService, token);
+    public ResponseBodyWrapperDto<LoanResponseBodyDto> retrieveLoanByLoanId(UUID loanId, String token, RequestBodyWrapperDto request, HttpServletRequest httpServletRequest, UserProfileDto userProfile) {
 
         request.getPermission().getUser().setUsername(userProfile.getUsername());
         request.getPermission().getUser().setId(userProfile.getId());
@@ -509,9 +492,7 @@ public class LoanService {
         return loanResponse;
     }
 
-    public ResponseBodyWrapperDto<List<LoanResponseBodyDto>> retrieveLoanByProductId(UUID productId, RequestBodyWrapperDto request, String token, HttpServletRequest httpServletRequest) {
-        UserProfileDto userProfile = getUserDetails(retrieveUserDetailsService, token);
-
+    public ResponseBodyWrapperDto<List<LoanResponseBodyDto>> retrieveLoanByProductId(UUID productId, RequestBodyWrapperDto request, String token, HttpServletRequest httpServletRequest, UserProfileDto userProfile) {
         request.getPermission().getUser().setUsername(userProfile.getUsername());
         request.getPermission().getUser().setId(userProfile.getId());
 
@@ -530,9 +511,7 @@ public class LoanService {
         return new ResponseBodyWrapperDto<>(createResponseStatusDto(), existingLoan);
     }
 
-    public ResponseBodyWrapperDto<LoanResponseBodyDto> createLoanDraft(RequestBodyWrapperDraftDto request, String token, HttpServletRequest httpServletRequest) {
-
-        UserProfileDto userProfile = getUserDetails(retrieveUserDetailsService, token);
+    public ResponseBodyWrapperDto<LoanResponseBodyDto> createLoanDraft(RequestBodyWrapperDraftDto request, String token, HttpServletRequest httpServletRequest, UserProfileDto userProfile) {
 
         request.getPermission().getUser().setUsername(userProfile.getUsername());
         request.getPermission().getUser().setId(userProfile.getId());
@@ -566,15 +545,13 @@ public class LoanService {
         return new ResponseBodyWrapperDto<>(createResponseStatusDto(), loanResponse);
     }
 
-    public ResponseBodyWrapperDto<LoanResponseBodyDto> updateLoanDraft(UUID loanId, RequestBodyWrapperDraftDto request, String token, HttpServletRequest httpServletRequest) {
-
-        UserProfileDto userProfile = getUserDetails(retrieveUserDetailsService, token);
+    public ResponseBodyWrapperDto<LoanResponseBodyDto> updateLoanDraft(UUID loanId, RequestBodyWrapperDraftDto request, String token, HttpServletRequest httpServletRequest, UserProfileDto userProfile) {
 
         request.getPermission().getUser().setUsername(userProfile.getUsername());
         request.getPermission().getUser().setId(userProfile.getId());
 
         ProductResponseDto product = retrieveProductDetails.retrieveProductDetails(request.getLoan().getProductId(), token);
-        Optional<LoanModel> existingLoanOptional = loanRepository.findByLoanId(loanId);
+        Optional<LoanModel> existingLoanOptional = loanRepository.findByLoanIdAndIsLoanDraftAndRequestStatus(loanId, true, RequestStatusEnum.ACTIVE);
 
         if (existingLoanOptional.isEmpty())
             throw new NotFoundException("Loan draft with Loan Id:" + loanId + " not found");
@@ -611,9 +588,7 @@ public class LoanService {
         return new ResponseBodyWrapperDto<>(createResponseStatusDto(), loanResponse);
     }
 
-    public ResponseBodyWrapperDto<List<LoanResponseBodyDto>> fetchAllLoanDrafts(RequestBodyWrapperDto request, String token, HttpServletRequest httpServletRequest) {
-
-        UserProfileDto userProfile = getUserDetails(retrieveUserDetailsService, token);
+    public ResponseBodyWrapperDto<List<LoanResponseBodyDto>> fetchAllLoanDrafts(RequestBodyWrapperDto request, String token, HttpServletRequest httpServletRequest, UserProfileDto userProfile) {
 
         request.getPermission().getUser().setUsername(userProfile.getUsername());
         request.getPermission().getUser().setId(userProfile.getId());
@@ -631,9 +606,7 @@ public class LoanService {
         return new ResponseBodyWrapperDto<>(createResponseStatusDto(), existingLoanDraft);
     }
 
-    public ResponseBodyWrapperDto<List<LoanResponseBodyDto>> filterLoans(UUID loanId, String token, UUID product, RequestBodyWrapperDto request, HttpServletRequest httpServletRequest) {
-
-        UserProfileDto userProfile = getUserDetails(retrieveUserDetailsService, token);
+    public ResponseBodyWrapperDto<List<LoanResponseBodyDto>> filterLoans(UUID loanId, String token, UUID product, RequestBodyWrapperDto request, HttpServletRequest httpServletRequest, UserProfileDto userProfile) {
 
         request.getPermission().getUser().setUsername(userProfile.getUsername());
         request.getPermission().getUser().setId(userProfile.getId());
@@ -671,9 +644,7 @@ public class LoanService {
         return new ResponseBodyWrapperDto<>(createResponseStatusDto(), loanBody);
     }
 
-    public ResponseBodyWrapperDto<List<LoanResponseBodyDto>> findLoanDraftByUserId(UUID userId, String token, RequestBodyWrapperDto request, HttpServletRequest httpServletRequest) {
-
-        UserProfileDto userProfile = getUserDetails(retrieveUserDetailsService, token);
+    public ResponseBodyWrapperDto<List<LoanResponseBodyDto>> findLoanDraftByUserId(UUID userId, String token, RequestBodyWrapperDto request, HttpServletRequest httpServletRequest, UserProfileDto userProfile) {
 
         request.getPermission().getUser().setUsername(userProfile.getUsername());
         request.getPermission().getUser().setId(userProfile.getId());
@@ -690,9 +661,7 @@ public class LoanService {
         return new ResponseBodyWrapperDto<>(createResponseStatusDto(), loans);
     }
 
-    public ResponseBodyWrapperDto<Page<LoanResponseBodyDto>> listAllPendingLoans(Pageable pageable, String token, RequestBodyWrapperDto request, HttpServletRequest httpServletRequest) {
-
-        UserProfileDto userProfile = getUserDetails(retrieveUserDetailsService, token);
+    public ResponseBodyWrapperDto<Page<LoanResponseBodyDto>> listAllPendingLoans(Pageable pageable, String token, RequestBodyWrapperDto request, HttpServletRequest httpServletRequest, UserProfileDto userProfile) {
 
         request.getPermission().getUser().setUsername(userProfile.getUsername());
         request.getPermission().getUser().setId(userProfile.getId());
@@ -708,9 +677,7 @@ public class LoanService {
         return new ResponseBodyWrapperDto<>(createResponseStatusDto(), loans);
     }
 
-    public ResponseBodyWrapperDto<Page<LoanResponseBodyDto>> filterByLoanStatus(LoanActivityState loanStatus, Pageable pageable, String token, RequestBodyWrapperDto request, HttpServletRequest httpServletRequest) {
-
-        UserProfileDto userProfile = getUserDetails(retrieveUserDetailsService, token);
+    public ResponseBodyWrapperDto<Page<LoanResponseBodyDto>> filterByLoanStatus(LoanActivityState loanStatus, Pageable pageable, String token, RequestBodyWrapperDto request, HttpServletRequest httpServletRequest, UserProfileDto userProfile) {
 
         request.getPermission().getUser().setUsername(userProfile.getUsername());
         request.getPermission().getUser().setId(userProfile.getId());
@@ -727,9 +694,7 @@ public class LoanService {
         return new ResponseBodyWrapperDto<>(createResponseStatusDto(), loanBody);
     }
 
-    public ResponseBodyWrapperDto<List<LoanActivityState>> fetchAllLoanStatuses(RequestBodyWrapperDto request, String token, HttpServletRequest httpServletRequest) {
-
-        UserProfileDto userProfile = getUserDetails(retrieveUserDetailsService, token);
+    public ResponseBodyWrapperDto<List<LoanActivityState>> fetchAllLoanStatuses(RequestBodyWrapperDto request, String token, HttpServletRequest httpServletRequest, UserProfileDto userProfile) {
 
         request.getPermission().getUser().setUsername(userProfile.getUsername());
         request.getPermission().getUser().setId(userProfile.getId());
@@ -738,12 +703,16 @@ public class LoanService {
         return new ResponseBodyWrapperDto<>(createResponseStatusDto(), Arrays.asList(LoanActivityState.values()));
     }
 
-    public ResponseBodyWrapperDto<Page<LoanResponseBodyDto>> fetchLoansByAccountNumber(String accountNumber, LoanStatus status,
-                                                                                       RequestStatusEnum requestStatus, Pageable pageable,
-                                                                                       RequestBodyWrapperDto request,
-                                                                                       HttpServletRequest httpServletRequest, String token) {
+    public ResponseBodyWrapperDto<Page<LoanResponseBodyDto>> fetchActiveLoansTiedToAnAccountNumber(String accountNumber, Pageable pageable,
+                                                                                                   RequestBodyWrapperDto request,
+                                                                                                   HttpServletRequest httpServletRequest, String token, UserProfileDto userProfile) {
 
-        Page<LoanModel> loanModels = loanRepository.findAllByAcctNoAndStatusAndRequestStatus(accountNumber, status, requestStatus, pageable);
+        //Fetch Active loans tied to a customer account number
+        List<LoanStatus> loanStatuses = List.of(LoanStatus.APPROVED, LoanStatus.DISBURSED);
+        List<LoanActivityState> loanActivityStates = List.of(LoanActivityState.APPROVED, LoanActivityState.NON_PERFORMING, LoanActivityState.PERFORMING);
+
+        Page<LoanModel> loanModels = loanRepository.findAllByAcctNoAndStatusInAndRequestStatusAndApplicationStageIn(accountNumber,
+                loanStatuses, RequestStatusEnum.ACTIVE, loanActivityStates, pageable);
 
         Page<LoanResponseBodyDto> loanDtoPage = loanModels.map(model -> {
             LoanResponseBodyDto loanResponse = new LoanResponseBodyDto();
@@ -754,9 +723,7 @@ public class LoanService {
             loanResponse.setProductName(model.getProductName());
             loanResponse.setUpdatedOn(model.getLastModifiedDate());
 
-            UserProfileDto userProfile = getUserDetails(retrieveUserDetailsService, token);
-
-            recordSystemsAuditEvent(request, userProfile, "fetchLoansByAccountNumber", model.getLoanId(), LoanActivityState.RETRIEVE, httpServletRequest);
+            recordSystemsAuditEvent(request, userProfile,  "fetchActiveLoansByAccountNumber", model.getLoanId(), LoanActivityState.RETRIEVE, httpServletRequest);
             return loanResponse;
         });
 
@@ -767,9 +734,7 @@ public class LoanService {
         return loanRepository.findByLoanId(loanId);
     }
 
-    public ResponseBodyWrapperDto<LoanResponseBodyDto> routingLoans(UUID loanId, String token, RequestBodyWrapperLoanRoutingDto request, HttpServletRequest httpServletRequest) {
-
-        UserProfileDto userProfile = getUserDetails(retrieveUserDetailsService, token);
+    public ResponseBodyWrapperDto<LoanResponseBodyDto> routingLoans(UUID loanId, String token, RequestBodyWrapperLoanRoutingDto request, HttpServletRequest httpServletRequest, UserProfileDto userProfile) {
 
         request.getPermission().getUser().setUsername(userProfile.getUsername());
         request.getPermission().getUser().setId(userProfile.getId());

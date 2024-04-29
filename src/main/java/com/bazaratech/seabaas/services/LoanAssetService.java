@@ -1,5 +1,6 @@
 package com.bazaratech.seabaas.services;
 
+import com.bazaratech.seabaas.client.user.UserProfileDto;
 import com.bazaratech.seabaas.dto.LoanAssetDto;
 import com.bazaratech.seabaas.dto.request.RequestBodyWrapperDto;
 import com.bazaratech.seabaas.dto.response.ResponseBodyWrapperDto;
@@ -7,7 +8,6 @@ import com.bazaratech.seabaas.dto.response.ResponseStatusDto;
 import com.bazaratech.seabaas.enums.LoanActivityState;
 import com.bazaratech.seabaas.exceptions.BadRequestException;
 import com.bazaratech.seabaas.exceptions.InternalErrorException;
-import com.bazaratech.seabaas.exceptions.NotFoundException;
 import com.bazaratech.seabaas.model.LoanAssetModel;
 import com.bazaratech.seabaas.model.SystemEventsAuditModel;
 import com.bazaratech.seabaas.repository.LoanAssetRepository;
@@ -45,7 +45,7 @@ public class LoanAssetService {
 }
 
 
-    public ResponseBodyWrapperDto<LoanAssetDto> saveLoanAssets(LoanAssetDto assets, List<MultipartFile> files, RequestBodyWrapperDto request, HttpServletRequest httpServletRequest){
+    public ResponseBodyWrapperDto<LoanAssetDto> saveLoanAssets(LoanAssetDto assets, List<MultipartFile> files, RequestBodyWrapperDto request, HttpServletRequest httpServletRequest, UserProfileDto userProfile){
 
         if (!files.isEmpty()) {
             assets.setDocumentContent(convertFilesToBase64(files));
@@ -53,17 +53,12 @@ public class LoanAssetService {
             log.error("LoanAssetService | saveLoanAssets | Error: No file has been uploaded");
             throw new BadRequestException("No file has been uploaded.");
         }
-        Optional<LoanAssetModel> loanAsset = loanAssetRepository.findByCollateralId(assets.getCollateralId());
-        if (loanAsset.isPresent()){
-            log.error("LoanAssetService | saveLoanAssets | Error: The collateralId '"+assets.getCollateralId()+"' provided already exists.");
-            throw new BadRequestException("The collateralId '"+assets.getCollateralId()+"' provided already exists.");
-        }
         LoanAssetModel loanAssetModel = loanAssetRepository.save(modelMapper.map(assets, LoanAssetModel.class));
         recordSystemsAuditEvent(request, "saveLoanAssets",null, LoanActivityState.IN_REVIEW, httpServletRequest);
         return new ResponseBodyWrapperDto<>(createResponseStatus(),convertModelToDto(loanAssetModel));
     }
 
-    public ResponseBodyWrapperDto<List<LoanAssetDto>> getAllLoanAssets(UUID loanId, RequestBodyWrapperDto request, HttpServletRequest httpServletRequest){
+    public ResponseBodyWrapperDto<List<LoanAssetDto>> getAllLoanAssets(UUID loanId, RequestBodyWrapperDto request, HttpServletRequest httpServletRequest, UserProfileDto userProfile){
         try {
             List<LoanAssetDto> loanAssetDto = loanAssetRepository.findByLoanId(loanId)
                     .stream()
@@ -82,7 +77,7 @@ public class LoanAssetService {
         }
     }
 
-    public ResponseBodyWrapperDto<List<LoanAssetDto>> cancelLoanAsset(UUID collateralId, RequestBodyWrapperDto request, HttpServletRequest httpServletRequest) {
+    public ResponseBodyWrapperDto<List<LoanAssetDto>> cancelLoanAsset(UUID collateralId, RequestBodyWrapperDto request, HttpServletRequest httpServletRequest, UserProfileDto userProfile) {
         try {
             Optional<LoanAssetModel> loanAssets = loanAssetRepository.findByCollateralId(collateralId);
 

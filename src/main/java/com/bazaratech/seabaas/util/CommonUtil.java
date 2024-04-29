@@ -8,6 +8,8 @@ import com.bazaratech.seabaas.dto.AccountingEntryDto;
 import com.bazaratech.seabaas.enums.AccountEventEnum;
 import com.bazaratech.seabaas.exceptions.UnAuthorizedAccess;
 import com.bazaratech.seabaas.model.LoanModel;
+
+import org.apache.commons.lang.StringUtils;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
@@ -55,9 +57,11 @@ public class CommonUtil {
             branch = userProfile.getBranch_code().get(0);
         }
 
+        String userFullName = String.format("%s %s", userProfile.getFirstname() == null ? "": userProfile.getFirstname(),
+                userProfile.getLastname() == null ? "": userProfile.getLastname());
         loanModel.setCreatedById(userProfile.getId());
-        loanModel.setCreatedBy(username);
-        loanModel.setLastModifiedBy(username);
+        loanModel.setCreatedBy(userFullName);
+        loanModel.setLastModifiedBy(userFullName);
         loanModel.setLastModifiedById(userProfile.getId());
         loanModel.setLastModifiedDate(getCurrentTimestamp());
         loanModel.setDateCreated(getCurrentTimestamp());
@@ -66,11 +70,19 @@ public class CommonUtil {
 
         return loanModel;
     }
-
     public static UserProfileDto getUserDetails(RetrieveUserDetailsService retrieveUserDetailsService, String token){
         DecodeDto decode = new DecodeDto();
         decode.setToken(token);
 
         return retrieveUserDetailsService.decodeTokenToUserDetails(decode,token);
+    }
+
+    public static String abbreviateBranchCodeString(String branchCode) {
+
+        if(StringUtils.isBlank(branchCode) || branchCode.equals("string")) {
+            return "HQ";    
+        } else { //Otherwise truncate
+            return branchCode.length() > 10 ? StringUtils.left(branchCode, 10) : branchCode;        
+        }        
     }
 }

@@ -35,9 +35,7 @@ public class TaxesAndChargesService {
     }
 
     @Transactional
-    public ResponseBodyWrapperDto<List<ChargeAndTaxDto>> retrieveChargesAndTaxesByLoanId(UUID loanId, String token, RequestBodyWrapperDto request, HttpServletRequest httpServletRequest) {
-        UserProfileDto userProfile = getUserDetails(retrieveUserDetailsService, token);
-
+    public ResponseBodyWrapperDto<List<ChargeAndTaxDto>> retrieveChargesAndTaxesByLoanId(UUID loanId, String token, RequestBodyWrapperDto request, HttpServletRequest httpServletRequest, UserProfileDto userProfile) {
         if (loanService.getLoanByLoanIdIfPresent(loanId).isPresent()) {
             List<ChargeAndTaxDto> existingLoan = chargesAndTaxesRepository.findByLoanId(loanService.getLoanByLoanIdIfPresent(loanId).get())
                     .stream().map(model -> {

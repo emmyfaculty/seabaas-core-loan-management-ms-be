@@ -1,5 +1,6 @@
 package com.bazaratech.seabaas.repository;
 
+import com.bazaratech.seabaas.dto.ApplicationStageCountDto;
 import com.bazaratech.seabaas.enums.DisbursementMethodEnum;
 import com.bazaratech.seabaas.enums.LoanActivityState;
 import com.bazaratech.seabaas.enums.LoanStatus;
@@ -29,6 +30,7 @@ public interface LoanRepository extends JpaRepository<LoanModel, UUID> {
     List<LoanModel> findByCreatedByIdAndApplicationStageAndRequestStatusOrderByDateCreatedDesc(UUID userId, LoanActivityState loanActivityState, RequestStatusEnum requestStatus);
 
     Optional<LoanModel> findByLoanId(UUID loanId);
+    Optional<LoanModel> findByLoanIdAndIsLoanDraftAndRequestStatus(UUID loanId, boolean iDraft, RequestStatusEnum active);
 
     List<LoanModel> findByIsLoanDraftAndRequestStatus(boolean status, RequestStatusEnum active);
     Page<LoanModel> findByApplicationStageAndRequestStatusOrderByDateCreatedDesc(LoanActivityState loanActivityState, RequestStatusEnum active, Pageable pageable);
@@ -49,7 +51,10 @@ public interface LoanRepository extends JpaRepository<LoanModel, UUID> {
 
     List<LoanModel> findAllByStatusAndDisburseMethod(LoanStatus status,DisbursementMethodEnum disbursementMethod);
 
-    Page<LoanModel> findAllByAcctNoAndStatusAndRequestStatus(String acctNo, LoanStatus status, RequestStatusEnum requestStatus, Pageable pageable);
+    @Query("SELECT new com.bazaratech.seabaas.dto.ApplicationStageCountDto(l.applicationStage, Count(l.applicationStage)) FROM LoanModel  l WHERE l.isLoanRequest = true GROUP BY l.applicationStage")
+    List<ApplicationStageCountDto> countAllByApplicationStageWhereIsRequestIsTrue();
+
+    Page<LoanModel> findAllByAcctNoAndStatusInAndRequestStatusAndApplicationStageIn(String acctNo, List<LoanStatus> statuses, RequestStatusEnum requestStatus, List<LoanActivityState> applicationStages, Pageable pageable);
 
     @Transactional
     @Modifying
