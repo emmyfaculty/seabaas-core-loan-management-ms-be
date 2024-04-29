@@ -174,7 +174,7 @@ public class LoanService {
                     double expectedEarnedAmount = 0.00;
                     double actualEarnedAmount = 0.00;
                     String earningType = eligibilityCriteriaDto.getEarnType();
-                    int earnPeriodValue = eligibilityCriteriaDto.getEarnPeriodValue();
+                    Integer earnPeriodValue = eligibilityCriteriaDto.getEarnPeriodValue();
                     String earnPeriod = eligibilityCriteriaDto.getEarnPeriod();
                     BigDecimal earnValue = eligibilityCriteriaDto.getEarnValue();
                     String startDate = null;
