@@ -291,7 +291,7 @@ public class LoanModel implements Serializable {
     @Column(name = "product_type")
     private UUID productType;
 
-    @Column(name = "customer_branch")
+    @Column(name = "initiator_branch")
     private String initiatorBranch;
 
     @Column(name = "reviewer_branch")
