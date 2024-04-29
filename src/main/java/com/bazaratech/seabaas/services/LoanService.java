@@ -1,5 +1,11 @@
 package com.bazaratech.seabaas.services;
 
+import static com.bazaratech.seabaas.constants.Constants.FIXED_EARNING_TYPE;
+import static com.bazaratech.seabaas.constants.Constants.PERCENT_EARNING_TYPE;
+import static com.bazaratech.seabaas.util.CommonLoanActorsRecorder.populateLoanActorObject;
+import static com.bazaratech.seabaas.util.CommonUtil.getUserDetails;
+import static com.bazaratech.seabaas.util.CommonUtil.updateGateKeeperFields;
+
 import com.bazaratech.seabaas.client.product.RetrieveProductDetails;
 import com.bazaratech.seabaas.client.transactions.AccountTransactionsRetriever;
 import com.bazaratech.seabaas.client.user.RetrieveUserDetailsService;
@@ -45,11 +51,11 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Service;
-
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.sql.Timestamp;
 import java.time.Duration;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.Arrays;
@@ -60,12 +66,6 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
-
-import static com.bazaratech.seabaas.constants.Constants.FIXED_EARNING_TYPE;
-import static com.bazaratech.seabaas.constants.Constants.PERCENT_EARNING_TYPE;
-import static com.bazaratech.seabaas.util.CommonLoanActorsRecorder.populateLoanActorObject;
-import static com.bazaratech.seabaas.util.CommonUtil.getUserDetails;
-import static com.bazaratech.seabaas.util.CommonUtil.updateGateKeeperFields;
 
 @Service
 @Slf4j
