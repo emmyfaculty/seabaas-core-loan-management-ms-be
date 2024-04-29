@@ -40,10 +40,10 @@ jobs:
     with:
       GITHUB_SHA: ${GITHUB_SHA::8}
       USE_BUILDTIME_ARGS: false # toggle to use buildtime variables
-      DEPLOY_VARIANT_CONTAINER: true # toggle to build a variant
+      DEPLOY_VARIANT_CONTAINER: false # toggle to build a variant
       USE_VARIANT_BUILDTIME_ARGS: false # toggle to use buildtime variables for variants
-      VARIANT_DOCKERFILE_NAME: 'Dockerfile-celery' # name of the variant dockerfile to build a second docker image for a second app
-      VARIANT_CONTAINER_NAME: 'celery' # provide a name for the container variant if building one
+      VARIANT_DOCKERFILE_NAME: '' # name of the variant dockerfile to build a second docker image for a second app
+      VARIANT_CONTAINER_NAME: '' # provide a name for the container variant if building one
       # MFE_CUSTOM_BUILD_SCRIPT: |
       #   yarn --ignore-scripts build:webpack
       MFE: false # set to true for microfrontend repositories and false for microservices
