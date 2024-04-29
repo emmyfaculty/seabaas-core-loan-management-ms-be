@@ -54,14 +54,15 @@ public class LoanModel implements Serializable {
     @Column(name = "bvn")
     private String bvn;
 
-    @Column(name = "turnover_earn_period", nullable = true)
+    @Column(name = "turnover_earn_period")
+    @Basic(optional = true)
     private String turnOverEarnPeriod;
 
-    @Column(name = "turnover_earning_type", nullable = true)
+    @Column(name = "turnover_earning_type")
+    @Basic(optional = true)
     private String earningType;
 
     @Column(name = "turnover_duration")
-    @Basic(optional = true)
     private int earningDuration;
 
     @Column(name = "earn_value")
