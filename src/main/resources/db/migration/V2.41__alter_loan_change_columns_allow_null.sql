@@ -9,6 +9,6 @@ ALTER TABLE "loan"
    ADD COLUMN IF NOT EXISTS "turnover_duration" integer NULL;
 
 ALTER TABLE "loan"
-   ADD COLUMN IF NOT EXISTS "earn_value" integer NULL;
+   ADD COLUMN IF NOT EXISTS "earn_value" numeric(18,4) NULL;
 
 
