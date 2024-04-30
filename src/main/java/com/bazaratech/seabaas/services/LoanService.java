@@ -169,6 +169,8 @@ public class LoanService {
                 updateGateKeeperFields(userProfile, loanModel);
 
                 // validate turnover and earnings requirement for loan booking
+                //TODO: We are disabling earning and turnover functionality for the time being
+                /*
                 if (product.getResponseData().getProductEligibilityCriteria().isRequireEarning()) {
                     ProductEligibilityCriteriaDto eligibilityCriteriaDto = product.getResponseData().getProductEligibilityCriteria();
                     double expectedEarnedAmount = 0.00;
@@ -206,6 +208,8 @@ public class LoanService {
                     loanModel.setEarningType(earningType);
                     loanModel.setEarnValue(earnValue);
                 }
+
+                 */
 
                 //validate disbursement details
                 boolean disbursementStatus = disbursementMethodService.isDisbursementDateRequired(request.getLoan().getDisburseMethod());
