@@ -333,8 +333,13 @@ public class LoanModel implements Serializable {
     @Column(name = "next_retry_time")
     private Long nextRetryTime;
 
-
-
+    @Column(name = "custom_start_date")
+    @Temporal(TemporalType.TIMESTAMP)
+    private Timestamp customStartDate;
+    @Column(name = "custom_tenor")
+    private String customTenor;
+    @Column(name = "custom_tenor_duration")
+    private String customTenorDuration;
 
 
     @JsonManagedReference
