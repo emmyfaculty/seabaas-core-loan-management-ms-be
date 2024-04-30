@@ -88,14 +88,14 @@ public class EODService {
 
                     if(schedule.getGracePeriod()!=null) {
           
-                        if (schedule.getGracePeriod().isBefore(LocalDateTime.now().minusDays(1))) {
+                        if (schedule.getGracePeriod().isBefore(LocalDateTime.now())) {
                             schedule.setPaymentStatus(LoanRepaymentStatus.DUE);
                             loanRepaymentScheduleRepository.save(schedule);
 
                             log.info("EodActivitiesService | SCHEDULE SET TO DUE | LOAN ID [" + schedule.getLoanId() + "]"
                                     + " | SCHEDULE ID [" + schedule.getId() + "]");
                                     
-                        } else if (schedule.getGracePeriod().isBefore(LocalDateTime.now())) {
+                        } else if (schedule.getGracePeriod().isBefore(LocalDateTime.now().minusDays(1))) {
                             schedule.setPaymentStatus(LoanRepaymentStatus.LATE);
                             processPenalties(accessToken,schedule) ; 
 
@@ -105,6 +105,7 @@ public class EODService {
                         
                     }
                 });
+                
     }
 
     private void processPenalties(String accessToken, LoanRepaymentScheduleModel schedule) {
@@ -197,7 +198,7 @@ public class EODService {
 
                     return;
                 }
-            // }
+            
 
             try {
                 processRepayment(loan, accessToken);

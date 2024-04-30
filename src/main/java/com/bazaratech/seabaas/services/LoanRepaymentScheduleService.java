@@ -363,7 +363,7 @@ public class LoanRepaymentScheduleService {
 
                     starDate = Date.valueOf(LocalDate.now().plusYears(loanDetails.getMoratoriumValue())).toString();
                 }
-                starDate = Date.valueOf(LocalDate.now().plusMonths(loanDetails.getMoratoriumValue())).toString();
+
             } else {
                 throw new BadRequestException("Moratorium period cannot be less than 1");
             }
@@ -371,7 +371,7 @@ public class LoanRepaymentScheduleService {
             if (loanDetails.getMoratoriumDuration().equals(MoratoriumDuration.INCLUDED_IN_LOAN)) {
                 remainTenure = remainTenure - moratoriumTenor;
             } else {
-                remainTenure = remainTenure + moratoriumTenor;
+                remainTenure = moratoriumTenor;
             }
 
         }

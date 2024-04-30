@@ -60,7 +60,7 @@ public class LoanModel implements Serializable {
 
     @Column(name = "turnover_earning_type")
     private String earningType;
-
+    
     @Column(name = "turnover_duration")
     private Integer earningDuration;
 
