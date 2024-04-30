@@ -95,11 +95,8 @@ public class LoanService {
     private final RetrieveUserDetailsService retrieveUserDetailsService;
     private final AuditLogPublisherService auditLogPublisherService;
     private final SystemsAuditUtil systemsAuditUtil;
-
     LocalDateTime startTime = LocalDateTime.now();
-
     private final AccountTransactionsRetriever accountTransactionsRetriever;
-    LocalDateTime startTime = LocalDateTime.now();
 
     @Autowired
     public LoanService(LoanRepository loanRepository,
