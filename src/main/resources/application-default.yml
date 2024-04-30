@@ -41,6 +41,12 @@ spring:
             enabled: true
             max-file-size: 5MB
             max-request-size: 10MB
+    cloud:
+        openfeign:
+            client:
+                config:
+                    bored-api:
+                        logger-level: FULL
 
 springdoc:
     api-docs:
