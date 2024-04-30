@@ -44,7 +44,7 @@ spring:
         openfeign:
             client:
                 config:
-                    bored-api:
+                    customer-journal-api:
                         logger-level: FULL
 
 springdoc:
