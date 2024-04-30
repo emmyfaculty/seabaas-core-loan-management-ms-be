@@ -88,14 +88,14 @@ public class EODService {
 
                     if(schedule.getGracePeriod()!=null) {
           
-                        if (schedule.getGracePeriod().isBefore(LocalDateTime.now().minusDays(1))) {
+                        if (schedule.getGracePeriod().isBefore(LocalDateTime.now())) {
                             schedule.setPaymentStatus(LoanRepaymentStatus.DUE);
                             loanRepaymentScheduleRepository.save(schedule);
 
                             log.info("EodActivitiesService | SCHEDULE SET TO DUE | LOAN ID [" + schedule.getLoanId() + "]"
                                     + " | SCHEDULE ID [" + schedule.getId() + "]");
                                     
-                        } else if (schedule.getGracePeriod().isBefore(LocalDateTime.now())) {
+                        } else if (schedule.getGracePeriod().isBefore(LocalDateTime.now().minusDays(1))) {
                             schedule.setPaymentStatus(LoanRepaymentStatus.LATE);
                             processPenalties(accessToken,schedule) ; 
 
@@ -105,6 +105,7 @@ public class EODService {
                         
                     }
                 });
+                
     }
 
     private void processPenalties(String accessToken, LoanRepaymentScheduleModel schedule) {
@@ -197,7 +198,7 @@ public class EODService {
 
                     return;
                 }
-            // }
+            
 
             try {
                 processRepayment(loan, accessToken);
@@ -416,12 +417,12 @@ public class EODService {
 
             CustomerJournalDto customerJournalDto = CustomerJournalDto.builder()
                     .requestId(UUID.randomUUID().toString())
-                    .initiatedBy(loan.getReviewer())
-                    .approvedBy(loan.getReviewer())
+                    .initiatedBy(loan.getCreatedBy())
+                    .approvedBy(loan.getReviewedBy())
                     .transactionCategory(TRANSACTION_CATEGORY)
                     .transactionSource(TRANSACTION_SOURCE)
                     .transactionSubSource(TRANSACTION_SUBSOURCE)
-                    .initiatedByBranchCode(loan.getReviewerBranch())
+                    .initiatedByBranchCode(loan.getInitiatorBranch())
                     .approvedByBranchCode(loan.getReviewerBranch())
                     .thirdPartySource(SYSTEM_NAME)
                     .currencyCode(loan.getCurrency())
@@ -458,12 +459,12 @@ public class EODService {
 
             CustomerJournalDto customerJournalDto = CustomerJournalDto.builder()
                     .requestId(UUID.randomUUID().toString())
-                    .initiatedBy(loan.getReviewer())
-                    .approvedBy(loan.getReviewer())
+                    .initiatedBy(loan.getCreatedBy())
+                    .approvedBy(loan.getReviewedBy())
                     .transactionCategory(TRANSACTION_CATEGORY)
                     .transactionSource(TRANSACTION_SOURCE)
                     .transactionSubSource(TRANSACTION_SUBSOURCE)
-                    .initiatedByBranchCode(loan.getReviewerBranch())
+                    .initiatedByBranchCode(loan.getInitiatorBranch())
                     .approvedByBranchCode(loan.getReviewerBranch())
                     .thirdPartySource(SYSTEM_NAME)
                     .currencyCode(loan.getCurrency())
@@ -504,12 +505,12 @@ public class EODService {
 
             CustomerJournalDto customerJournalDto = CustomerJournalDto.builder()
                     .requestId(UUID.randomUUID().toString())
-                    .initiatedBy(loan.getReviewer())
-                    .approvedBy(loan.getReviewer())
+                    .initiatedBy(loan.getCreatedBy())
+                    .approvedBy(loan.getReviewedBy())
                     .transactionCategory(TRANSACTION_CATEGORY)
                     .transactionSource(TRANSACTION_SOURCE)
                     .transactionSubSource(TRANSACTION_SUBSOURCE)
-                    .initiatedByBranchCode(loan.getReviewerBranch())
+                    .initiatedByBranchCode(loan.getInitiatorBranch())
                     .approvedByBranchCode(loan.getReviewerBranch())
                     .thirdPartySource(SYSTEM_NAME)
                     .currencyCode(loan.getCurrency())
@@ -559,12 +560,12 @@ public class EODService {
 
                 CustomerJournalDto customerJournalDto = CustomerJournalDto.builder()
                         .requestId(UUID.randomUUID().toString())
-                        .initiatedBy(loan.getReviewer())
-                        .approvedBy(loan.getReviewer())
+                        .initiatedBy(loan.getCreatedBy())
+                        .approvedBy(loan.getReviewedBy())
                         .transactionCategory(TRANSACTION_CATEGORY)
                         .transactionSource(TRANSACTION_SOURCE)
                         .transactionSubSource(TRANSACTION_SUBSOURCE)
-                        .initiatedByBranchCode(loan.getReviewerBranch())
+                        .initiatedByBranchCode(loan.getInitiatorBranch())
                         .approvedByBranchCode(loan.getReviewerBranch())
                         .thirdPartySource(SYSTEM_NAME)
                         .currencyCode(loan.getCurrency())
@@ -645,12 +646,12 @@ public class EODService {
 
                         CustomerJournalDto customerJournalDto = CustomerJournalDto.builder()
                                 .requestId(UUID.randomUUID().toString())
-                                .initiatedBy(loan.getReviewer())
-                                .approvedBy(loan.getReviewer())
+                                .initiatedBy(loan.getCreatedBy())
+                                .approvedBy(loan.getReviewedBy())
                                 .transactionCategory(TRANSACTION_CATEGORY)
                                 .transactionSource(TRANSACTION_SOURCE)
                                 .transactionSubSource(TRANSACTION_SUBSOURCE)
-                                .initiatedByBranchCode(loan.getReviewerBranch())
+                                .initiatedByBranchCode(loan.getInitiatorBranch())
                                 .approvedByBranchCode(loan.getReviewerBranch())
                                 .thirdPartySource(SYSTEM_NAME)
                                 .currencyCode(loan.getCurrency())

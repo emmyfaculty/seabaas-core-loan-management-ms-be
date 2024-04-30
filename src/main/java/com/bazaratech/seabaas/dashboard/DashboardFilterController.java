@@ -33,6 +33,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.util.List;
 import java.util.UUID;
 
 @Tag(name = "Dashboard Filter", description = "Loan Management API")
@@ -66,7 +67,7 @@ public class DashboardFilterController {
             @RequestHeader(value = "accessToken") String token,
             @RequestParam("userId") UUID userId,
             @RequestParam("username") String username,
-            @RequestParam(name = "loanStatus", required = false) LoanFilterRequestStatus loanStatus,
+            @RequestParam(name = "loanStatus", required = false) List<LoanFilterRequestStatus> loanStatus,
             @RequestParam(name = "reviewers", required = false) String reviewers,
             @RequestParam(name = "branch", required = false) String branch,
             @RequestParam(name = "sentTo", required = false) ApprovalByEnum sentTo,
@@ -95,7 +96,8 @@ public class DashboardFilterController {
             @RequestHeader(value = "accessToken") String token,
             @RequestParam("userId") UUID userId,
             @RequestParam("username") String username,
-            @RequestParam(name = "loanStatus", required = false) LoanFilterRecordStatus loanStatus,
+            @RequestParam(name = "loanStatus", required = false) List<LoanFilterRecordStatus> loanStatus,
+            @RequestParam(name = "productIds", required = false) List<String> productIds,
             @RequestParam(name = "branch", required = false) String branch,
             @RequestParam(name = "sentTo", required = false) ApprovalByEnum sentTo,
             @RequestParam(name = "initiatedBy", required = false) InitiatedByEnum initiatedBy,
@@ -106,7 +108,7 @@ public class DashboardFilterController {
         UserProfileDto userProfile = CommonUtil.getUserDetails(retrieveUserDetailsService, token);
 
         return ResponseEntity.ok(dashboardFilterService.getAllLoansRecordsWithFilters(
-                userId, populateUserDetails(userId,username),username, loanStatus, branch, sentTo, initiatedBy,startDate,endDate, CommonUtil.pageable(page, size), httpServletRequest, userProfile));
+                userId, populateUserDetails(userId,username),username, loanStatus, productIds, branch, sentTo, initiatedBy,startDate,endDate, CommonUtil.pageable(page, size), httpServletRequest, userProfile));
 
     }
 
@@ -122,7 +124,7 @@ public class DashboardFilterController {
                                                                                            @RequestParam("username") String username) {
         UserProfileDto userProfile = CommonUtil.getUserDetails(retrieveUserDetailsService, token);
 
-        return ResponseEntity.ok(dashboardFilterService.getRequestDashboardSummary(populateUserDetails(userId,username), httpServletRequest, userProfile));
+        return ResponseEntity.ok(dashboardFilterService.getRequestDashboardSummary(populateUserDetails(userId,username), httpServletRequest));
 
     }
 
