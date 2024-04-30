@@ -1,7 +1,7 @@
 lm:
     openapi:
         dev-url: http://localhost:8082
-        prod-url: https://loan-management-ms-be.dev.bepeerless.co
+        prod-url: https://dev2-loan-management-ms-be.dev.bepeerless.co
 logging:
     file:
         name: LOGS/loanManagement.log
