@@ -536,6 +536,7 @@ public class LoanService {
         loanResponse.setLoanStatus(existingLoan.getApplicationStage());
         loanResponse.setProductName(existingLoan.getProductName());
         loanResponse.setUpdatedOn(existingLoan.getLastModifiedDate());
+        loanResponse.setReviewedById(existingLoan.getReviewedById());
         return loanResponse;
     }
 
