@@ -191,8 +191,8 @@ public class LoanDisbursementService {
 
                     CustomerJournalDto customerJournalDto = CustomerJournalDto.builder()
                             .requestId(UUID.randomUUID().toString())
-                            .initiatedBy(loan.getReviewer())
-                            .approvedBy(loan.getReviewer())
+                            .initiatedBy(loan.getCreatedBy())
+                            .approvedBy(loan.getReviewedBy())
                             .transactionCategory(TRANSACTION_CATEGORY)
                             .transactionSource(TRANSACTION_SOURCE)
                             .transactionSubSource(TRANSACTION_SUBSOURCE)
@@ -322,7 +322,7 @@ public class LoanDisbursementService {
         chargeAndTaxModel.setChargeTaxResponseJson(responseStatus.getJournal_response_body());
         chargeAndTaxModel.setLastModifiedDate(LocalDateTime.now());
         chargeAndTaxModel.setLastModifiedBy(SYSTEM_NAME);
-        chargeAndTaxModel.setCreatedById(loan.getReviewedById());
+        chargeAndTaxModel.setCreatedById(loan.getCreatedById());
         ChargeAndTaxModel updatedChargeAndTaxModel = chargesAndTaxesRepository.save(chargeAndTaxModel);
         addJournalTransactionIdAndRecordIdToMap(responseStatus.getTransactionId(), updatedChargeAndTaxModel.getId());
         return responseStatus;
@@ -333,8 +333,8 @@ public class LoanDisbursementService {
 
         CustomerJournalDto customerJournalDto = CustomerJournalDto.builder()
                 .requestId(UUID.randomUUID().toString())
-                .initiatedBy(loan.getReviewer())
-                .approvedBy(loan.getReviewer())
+                .initiatedBy(loan.getCreatedBy())
+                .approvedBy(loan.getReviewedBy())
                 .transactionCategory(TRANSACTION_CATEGORY) // 0 - means it's bank induced transaction
                 .transactionSource(TRANSACTION_SOURCE)
                 .transactionSubSource(TRANSACTION_SUBSOURCE)
@@ -660,7 +660,7 @@ public class LoanDisbursementService {
                 journalTransactionId = journalResponseNode.get("value").get("transactionId").asText();
                 log.info("Journal posted successfully: Success code: {} Response Message Body: {}", customerJournalDtoResponse.getStatusCode(), customerJournalDtoResponse.getBody());
             } else {
-                errors = journalResponseNode.asText(); //journalResponseNode.get("ErrorMessage").asText();
+                errors = journalResponseNode.get("ErrorMessage").asText();
                 log.error("An error occurred while trying to post journal transaction: Exception details: {}", errors);
                 initiateJournalTransactionsReversal();
                 throw new InternalErrorException("An error occurred while trying to post journal transaction: Exception details: " + errors);
@@ -757,8 +757,8 @@ public class LoanDisbursementService {
 
         CustomerJournalDto customerJournalDto = CustomerJournalDto.builder()
                 .requestId(UUID.randomUUID().toString())
-                .initiatedBy(loan.getReviewer())
-                .approvedBy(loan.getReviewer())
+                .initiatedBy(loan.getCreatedBy())
+                .approvedBy(loan.getReviewedBy())
                 .transactionCategory(TRANSACTION_CATEGORY)
                 .transactionSource(TRANSACTION_SOURCE)
                 .transactionSubSource(TRANSACTION_SUBSOURCE)
