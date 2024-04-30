@@ -95,9 +95,7 @@ public class LoanService {
     private final RetrieveUserDetailsService retrieveUserDetailsService;
     private final AuditLogPublisherService auditLogPublisherService;
     private final SystemsAuditUtil systemsAuditUtil;
-
     LocalDateTime startTime = LocalDateTime.now();
-
     private final AccountTransactionsRetriever accountTransactionsRetriever;
 
     @Autowired
@@ -170,7 +168,8 @@ public class LoanService {
                 updateGateKeeperFields(userProfile, loanModel);
 
                 // validate turnover and earnings requirement for loan booking
-                if (product.getResponseData().getProductEligibilityCriteria().isRequireEarning()) {
+                //TODO: We are disabling earning and turnover functionality for the time being
+                 /* if (product.getResponseData().getProductEligibilityCriteria().isRequireEarning()) {
                     ProductEligibilityCriteriaDto eligibilityCriteriaDto = product.getResponseData().getProductEligibilityCriteria();
                     double expectedEarnedAmount = 0.00;
                     double actualEarnedAmount = 0.00;
@@ -207,6 +206,7 @@ public class LoanService {
                     loanModel.setEarningType(earningType);
                     loanModel.setEarnValue(earnValue);
                 }
+                 */
 
                 //validate disbursement details
                 boolean disbursementStatus = disbursementMethodService.isDisbursementDateRequired(request.getLoan().getDisburseMethod());
