@@ -39,8 +39,9 @@ spring:
         openfeign:
             client:
                 config:
-                    default:
-                        loggerLevel: full
+                    customer-journal-api:
+                        logger-level: FULL
+
 springdoc:
     api-docs:
         path: /loan-management-api-docs

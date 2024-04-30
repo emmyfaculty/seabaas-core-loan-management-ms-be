@@ -10,6 +10,9 @@ import com.bazaratech.seabaas.dto.AccountingEntryDto;
 import com.bazaratech.seabaas.enums.AccountEventEnum;
 import com.bazaratech.seabaas.exceptions.UnAuthorizedAccess;
 import com.bazaratech.seabaas.model.LoanModel;
+import com.google.gson.Gson;
+import com.google.gson.JsonObject;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.boot.configurationprocessor.json.JSONObject;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
@@ -18,6 +21,7 @@ import java.util.List;
 import java.util.Optional;
 
 // Class for all the common utility functions
+@Slf4j
 public class CommonUtil {
     public static final String INVALID_OR_EXPIRED_TOKEN = "Invalid or expired token";
     public CommonUtil(){}
@@ -75,25 +79,24 @@ public class CommonUtil {
         return retrieveUserDetailsService.decodeTokenToUserDetails(decode,token);
     }
     public static String extractBranchCode(String jsonString) {
-        String branchCode = "";
+        String branchCode = "HQ";
         try {
-            JSONObject jsonObject = new JSONObject(jsonString);
-            branchCode = jsonObject.getString("code");
+            JsonObject jsonObject = new Gson().fromJson(jsonString, JsonObject.class);
+            branchCode = jsonObject.get("code").getAsString();
         } catch (Exception e) {
-            e.printStackTrace();
+           log.error("CommonUtil | extractBranchCode | Exception: "+e.getMessage());
         }
         return branchCode;
     }
 
     public static String extractBranchName(String jsonString) {
-        String branchName = "";
+        String branchName = "HQ";
         try {
-            // Parse the JSON string
-            JSONObject jsonObject = new JSONObject(jsonString);
+            JsonObject jsonObject = new Gson().fromJson(jsonString, JsonObject.class);
 
-            branchName = jsonObject.getString("name");
+            branchName = jsonObject.get("name").getAsString();
         } catch (Exception e) {
-            e.printStackTrace();
+            log.error("CommonUtil | extractBranchName | Exception: "+e.getMessage());
         }
         return branchName;
     }
