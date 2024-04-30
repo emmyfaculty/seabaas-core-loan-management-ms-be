@@ -7,6 +7,8 @@ import com.bazaratech.seabaas.client.user.UserProfileDto;
 import com.google.gson.Gson;
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.scheduling.annotation.Async;
+import org.springframework.stereotype.Service;
 
 import java.net.InetAddress;
 import java.net.UnknownHostException;
@@ -17,9 +19,9 @@ import java.util.zip.CRC32;
 import java.util.zip.Checksum;
 
 import static com.bazaratech.seabaas.util.CommonUtil.extractBranchCode;
-import static com.bazaratech.seabaas.util.CommonUtil.extractBranchName;
 
 @Slf4j
+@Service
 public class SystemsAuditUtil {
     public static AuditResponseDto publishLogManagementEvents(AuditLogPublisherService auditLogPublisherService, String token,
                                                                UserProfileDto userProfile, LocalDateTime startTime,
@@ -165,18 +167,18 @@ public class SystemsAuditUtil {
 
         return now.format(formatter);
     }
-
-    public static AuditResponseDto populateSuccessCall(AuditLogPublisherService auditLogPublisherService, String token,
-                                                       UserProfileDto userProfile, HttpServletRequest httpServletRequest,
-                                                       String request,String oldPayload, LocalDateTime startTime, String activityType){
+    @Async
+    public AuditResponseDto populateSuccessCall(AuditLogPublisherService auditLogPublisherService, String token,
+                                                UserProfileDto userProfile, HttpServletRequest httpServletRequest,
+                                                String request, String oldPayload, LocalDateTime startTime, String activityType){
         AuditResponseDto responseDto = publishLogManagementEvents(auditLogPublisherService, token,userProfile,
                 startTime,activityType,"Success",httpServletRequest,oldPayload,request);
    return responseDto;
     }
-
-    public static AuditResponseDto populateUnsuccessfulCall(AuditLogPublisherService auditLogPublisherService, String token,
-                                                       UserProfileDto userProfile, HttpServletRequest httpServletRequest,
-                                                       String request,String oldPayload, LocalDateTime startTime, String activityType){
+    @Async
+    public AuditResponseDto populateUnsuccessfulCall(AuditLogPublisherService auditLogPublisherService, String token,
+                                                     UserProfileDto userProfile, HttpServletRequest httpServletRequest,
+                                                     String request, String oldPayload, LocalDateTime startTime, String activityType){
         return publishLogManagementEvents(auditLogPublisherService, token,userProfile,
                 startTime,activityType,"Failed",httpServletRequest,oldPayload,request);
     }
