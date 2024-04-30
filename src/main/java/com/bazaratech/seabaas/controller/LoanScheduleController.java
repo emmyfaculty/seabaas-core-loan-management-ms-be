@@ -123,6 +123,28 @@ public class LoanScheduleController {
     } 
 
 
+    @Operation(summary = "Creaete liquidation request", description = "Create loan liquidation request for the loan with the specified ID")
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "Successful operation", content = {
+                    @Content(mediaType = "application/json", schema = @Schema(implementation = Map.class)) }),
+            @ApiResponse(responseCode = "401", description = "Unauthorized", content = { @Content(schema = @Schema()) })
+    })
+    public ResponseEntity<Map<String, Object>> liquidationReqest(@PathVariable("loanId") UUID loanId,
+                                                                         @RequestHeader(value = "accessToken") String token,
+                                                                         @RequestParam("userId") UUID userId,
+                                                                         @RequestParam("username") String username){
+
+        CommonUtil.validateToken(authTokenValidatorService,token);
+        
+        Map<String, Object> response = new HashMap<>();
+        response.put("statusCode", "0");
+        response.put("statusDesc", "Success");
+        response.put("data", loanRepaymentScheduleService.getLoanRepaymentScheduleList(loanId,token, populateUserDetails(userId,username,loanId), httpServletRequest));
+
+        return ResponseEntity.ok(response);
+    }
+
+
 
     private RequestBodyWrapperDto populateUserDetails(UUID id, String username, UUID loanId){
         RequestBodyWrapperDto request = new RequestBodyWrapperDto();
