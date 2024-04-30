@@ -20,7 +20,7 @@ public class ProductEligibilityCriteriaDto implements Serializable {
     private String status;
     private String earnType;
     private BigDecimal earnValue;
-    private int earnPeriodValue;
+    private Integer earnPeriodValue;
     private String earnPeriod;
     private boolean requireEarning;
     private boolean requireEquityContrib;

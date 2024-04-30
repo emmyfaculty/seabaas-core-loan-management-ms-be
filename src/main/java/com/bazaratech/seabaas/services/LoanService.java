@@ -174,7 +174,7 @@ public class LoanService {
                     double expectedEarnedAmount = 0.00;
                     double actualEarnedAmount = 0.00;
                     String earningType = eligibilityCriteriaDto.getEarnType();
-                    int earnPeriodValue = eligibilityCriteriaDto.getEarnPeriodValue();
+                    Integer earnPeriodValue = eligibilityCriteriaDto.getEarnPeriodValue();
                     String earnPeriod = eligibilityCriteriaDto.getEarnPeriod();
                     BigDecimal earnValue = eligibilityCriteriaDto.getEarnValue();
                     String startDate = null;
@@ -278,7 +278,7 @@ public class LoanService {
         if (loanModel.getApplicationStage().equals(LoanActivityState.INITIATED)) {
             loanModel.setApplicationStage(LoanActivityState.IN_REVIEW);
 
-            loanModel.setLastModifiedBy(userProfile.getUsername());
+            loanModel.setLastModifiedBy(String.format("%s %s", userProfile.getFirstname(), userProfile.getLastname()));
             loanModel.setLastModifiedById(userProfile.getId());
 
             loanModel.setLoanRequest(true);
@@ -453,15 +453,12 @@ public class LoanService {
     }
 
     private LoanModel changeLoanObjectStatusToApproved(LoanActivityState loanActivityState, String comment, UserProfileDto user, LoanModel existingLoan) {
-        String branch = "";
-        String username = user.getUsername() == null ? user.getEmail() : user.getUsername();
-
-        if (!user.getBranch_code().isEmpty()) {
-            branch = user.getBranch_code().get(0);
-        }
 
         existingLoan.setStatus(LoanStatus.CLOSED_REJECTED);
-
+        String branchCode = "HQ";
+        if (user.getBranch_code() != null && !user.getBranch_code().isEmpty()){
+            branchCode = extractBranchCode(user.getBranch_code().get(0));
+        }
         if (loanActivityState.equals(LoanActivityState.APPROVED)) {
             String loanAccountNumber = LoanAccountNumberGenerator
                     .generateLoanAccountNumber(existingLoan.getDateCreated(),
@@ -473,13 +470,13 @@ public class LoanService {
             existingLoan.setLoanAccount(loanAccountNumber);
             existingLoan.setStatus(LoanStatus.APPROVED);
         }
-
-        existingLoan.setReviewedBy(username);
+        String userFullname = String.format("%s %s",user.getFirstname(), user.getLastname());
+        existingLoan.setReviewedBy(userFullname);
         existingLoan.setReviewedById(user.getId());
         existingLoan.setReviewedDate(getCurrentTimestamp());
-        existingLoan.setReviewerBranch(branch);
+        existingLoan.setReviewerBranch(branchCode);
         existingLoan.setReviewerComment(comment);
-        existingLoan.setLastModifiedBy(username);
+        existingLoan.setLastModifiedBy(userFullname);
         existingLoan.setLastModifiedById(user.getId());
         existingLoan.setLastModifiedDate(getCurrentTimestamp());
         existingLoan.setApplicationStage(loanActivityState);
@@ -570,9 +567,12 @@ public class LoanService {
 
         request.getPermission().getUser().setUsername(userProfile.getUsername());
         request.getPermission().getUser().setId(userProfile.getId());
-        //ProductResponseDto product = retrieveProductDetails.retrieveProductDetails(request.getLoan().getProductId(), token);
-
+        ProductResponseDto product = null;
         LoanModel draftLoan = toDraftEntity(request.getLoan());
+        if (request.getLoan() != null && request.getLoan().getProductId() != null) {
+            product = retrieveProductDetails.retrieveProductDetails(request.getLoan().getProductId(), token);
+            draftLoan.setProductName(product.getResponseData().getName());
+        }
         draftLoan.setApplicationStage(LoanActivityState.DRAFT);
 
         updateGateKeeperFields(userProfile, draftLoan);
@@ -584,7 +584,6 @@ public class LoanService {
         LoanResponseBodyDto loanResponse;
         try {
             draftLoan.setLoanAccount(null);
-            draftLoan.setProductName("");
 
             LoanModel draft = loanRepository.save(draftLoan);
             loanResponse = getLoanResponseBodyDto(draft);
@@ -608,17 +607,19 @@ public class LoanService {
         request.getPermission().getUser().setUsername(userProfile.getUsername());
         request.getPermission().getUser().setId(userProfile.getId());
 
-        ProductResponseDto product = retrieveProductDetails.retrieveProductDetails(request.getLoan().getProductId(), token);
         Optional<LoanModel> existingLoanOptional = loanRepository.findByLoanIdAndIsLoanDraftAndRequestStatus(loanId, true, RequestStatusEnum.ACTIVE);
-
         if (existingLoanOptional.isEmpty())
             throw new NotFoundException("Loan draft with Loan Id:" + loanId + " not found");
 
+        LoanModel draftLoan = toDraftEntity(request.getLoan());
+        if (request.getLoan() != null && request.getLoan().getProductId() != null) {
+           ProductResponseDto product = retrieveProductDetails.retrieveProductDetails(request.getLoan().getProductId(), token);
+            draftLoan.setProductName(product.getResponseData().getName());
+        }
         LoanModel existingLoan = existingLoanOptional.get();
         // Copy non-null properties from updatedLoan to existingLoan
         BeanUtils.copyProperties(existingLoan, existingLoan, getNullPropertyNames(existingLoan));
 
-        LoanModel draftLoan = toDraftEntity(request.getLoan());
         draftLoan.setApplicationStage(LoanActivityState.DRAFT);
 
         draftLoan.setLastModifiedDate(getCurrentTimestamp());
@@ -632,7 +633,6 @@ public class LoanService {
         LoanResponseBodyDto loanResponse;
         try {
             draftLoan.setLoanAccount(null);
-            draftLoan.setProductName(product.getResponseData().getName());
 
             LoanModel draft = loanRepository.save(draftLoan);
             loanResponse = getLoanResponseBodyDto(draft);

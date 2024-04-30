@@ -1,7 +1,7 @@
 lm:
     openapi:
         dev-url: http://localhost:8082
-        prod-url: https://loan-management-ms-be.dev.bepeerless.co
+        prod-url: https://dev2-loan-management-ms-be.dev.bepeerless.co
 logging:
     file:
         name: LOGS/loanManagement.log
@@ -9,6 +9,11 @@ logging:
         org:
             springframework:
                 web: DEBUG
+        com:
+            bazaratech:
+                seabaas:
+                    client:
+                        journal: DEBUG        
 server:
     port: 8082
     error:
@@ -39,8 +44,8 @@ spring:
         openfeign:
             client:
                 config:
-                    default:
-                        loggerLevel: full
+                    customer-journal-api:
+                        logger-level: FULL
 
 springdoc:
     api-docs:
