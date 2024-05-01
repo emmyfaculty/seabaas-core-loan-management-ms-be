@@ -568,10 +568,7 @@ public class LoanService {
     }
 
     public ResponseBodyWrapperDto<LoanResponseBodyDto> createLoanDraft(RequestBodyWrapperDraftDto request, String token, HttpServletRequest httpServletRequest, UserProfileDto userProfile) {
-
-        request.getPermission().getUser().setUsername(userProfile.getUsername());
-        request.getPermission().getUser().setId(userProfile.getId());
-        ProductResponseDto product = null;
+        ProductResponseDto product;
         LoanModel draftLoan = toDraftEntity(request.getLoan());
         if (request.getLoan() != null && request.getLoan().getProductId() != null) {
             product = retrieveProductDetails.retrieveProductDetails(request.getLoan().getProductId(), token);
@@ -608,38 +605,40 @@ public class LoanService {
 
     public ResponseBodyWrapperDto<LoanResponseBodyDto> updateLoanDraft(UUID loanId, RequestBodyWrapperDraftDto request, String token, HttpServletRequest httpServletRequest, UserProfileDto userProfile) {
 
-        request.getPermission().getUser().setUsername(userProfile.getUsername());
-        request.getPermission().getUser().setId(userProfile.getId());
-
         Optional<LoanModel> existingLoanOptional = loanRepository.findByLoanIdAndIsLoanDraftAndRequestStatus(loanId, true, RequestStatusEnum.ACTIVE);
         if (existingLoanOptional.isEmpty())
             throw new NotFoundException("Loan draft with Loan Id:" + loanId + " not found");
 
-        LoanModel draftLoan = toDraftEntity(request.getLoan());
-        if (request.getLoan() != null && request.getLoan().getProductId() != null) {
-           ProductResponseDto product = retrieveProductDetails.retrieveProductDetails(request.getLoan().getProductId(), token);
-            draftLoan.setProductName(product.getResponseData().getName());
-        }
         LoanModel existingLoan = existingLoanOptional.get();
+
+        LoanDraftDto updatedLoanDraft = request.getLoan();
+        if (request.getLoan() != null && request.getLoan().getProductId() != null) {
+            ProductResponseDto product = retrieveProductDetails.retrieveProductDetails(request.getLoan().getProductId(), token);
+            existingLoan.setProductName(product.getResponseData().getName());
+        }
         // Copy non-null properties from updatedLoan to existingLoan
-        BeanUtils.copyProperties(existingLoan, existingLoan, getNullPropertyNames(existingLoan));
+        assert updatedLoanDraft != null;
+        BeanUtils.copyProperties(updatedLoanDraft, existingLoan, getNullPropertyNames(updatedLoanDraft));
 
-        draftLoan.setApplicationStage(LoanActivityState.DRAFT);
+        existingLoan.setApplicationStage(LoanActivityState.DRAFT);
 
-        draftLoan.setLastModifiedDate(getCurrentTimestamp());
-        draftLoan.setLastModifiedBy(userProfile.getUsername());
-        draftLoan.setLastModifiedById(userProfile.getId());
+        existingLoan.setLastModifiedDate(getCurrentTimestamp());
+        existingLoan.setLastModifiedBy(String.format("%s %s",userProfile.getFirstname(), userProfile.getLastname()));
+        existingLoan.setLastModifiedById(userProfile.getId());
 
-        draftLoan.setRequestStatus(RequestStatusEnum.ACTIVE);
-        draftLoan.setLoanDraft(true);
-        draftLoan.setLoanRequest(true);
+        existingLoan.setRequestStatus(RequestStatusEnum.ACTIVE);
+        existingLoan.setLoanDraft(true);
+        existingLoan.setLoanRequest(true);
 
         LoanResponseBodyDto loanResponse;
         try {
-            draftLoan.setLoanAccount(null);
+            existingLoan.setLoanAccount(null);
 
-            LoanModel draft = loanRepository.save(draftLoan);
+            LoanModel draft = loanRepository.save(existingLoan);
             loanResponse = getLoanResponseBodyDto(draft);
+
+            logLoanActivities(new Gson().fromJson(new Gson().toJson(request),RequestBodyWrapperDto.class), draft.getLoanId(), LoanActivityState.DRAFT, "Individual loan draft updated by " + userProfile.getFirstname(), userProfile,"book-loan");
+
             AuditResponseDto responseDto = systemsAuditUtil.populateSuccessCall(auditLogPublisherService,token,userProfile,httpServletRequest, new Gson().toJson(request),"",startTime,"update-loan-draft");
             log.error("LoanService | updateLoanDraft | AuditLog Response: {}", new Gson().toJson(responseDto));
             recordSystemsAuditDraftEvent(request, userProfile,"updateLoanDraft", draft.getLoanId(), LoanActivityState.DRAFT, httpServletRequest);
