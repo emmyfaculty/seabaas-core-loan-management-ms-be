@@ -3,6 +3,7 @@ package com.bazaratech.seabaas.dto;
 import com.bazaratech.seabaas.enums.DisbursementAccountSourceEnum;
 import com.bazaratech.seabaas.enums.DisbursementMethodEnum;
 import com.bazaratech.seabaas.enums.InterestAccrualOptionEnum;
+import com.bazaratech.seabaas.enums.LoanCustomTenorPeriod;
 import com.bazaratech.seabaas.enums.LoanRepaymentFrequency;
 import com.bazaratech.seabaas.enums.LoanRepaymentPattern;
 import com.bazaratech.seabaas.enums.LoanStatus;
@@ -75,5 +76,5 @@ public class LoanDraftDto {
     private String reviewerComment;
     private String customStartDate;
     private String customTenor;
-    private String customTenorDuration;
+    private LoanCustomTenorPeriod customTenorDuration;
 }

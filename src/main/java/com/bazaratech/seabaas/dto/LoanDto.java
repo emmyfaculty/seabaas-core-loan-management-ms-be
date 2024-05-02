@@ -66,6 +66,6 @@ public class LoanDto {
     private String reviewerComment;
     private String customStartDate;
     private String customTenor;
-    private String customTenorDuration;
+    private LoanCustomTenorPeriod customTenorDuration;
 
 }
