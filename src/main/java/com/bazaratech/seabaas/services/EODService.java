@@ -305,11 +305,19 @@ public class EODService {
                     log.info("EodActivitiesService | Loan ID [{}] | Interest [{}] | Principal [{}]",
                     loan.getLoanId(), totalInterestOwed, totalPrincipalOwed);
 
+                    if(totalPenalty > 0){
+                        totalOwed = totalOwed + totalPenalty;
+                    }
+
 
                     if (totalOwed < amountPayable) {
                         try {
                             postInterestPaymentJournal(loan, totalInterestOwed, accessToken);
                             postPrincialPaymentJournal(loan, totalPrincipalOwed, accessToken);
+
+                            if(totalPenalty > 0){
+                                postPenaltyPaymentJournal(loan, totalPenalty, accessToken);
+                            }
 
 
                             schedule.setTotalAmountPaid(schedule.getTotalAmount());
@@ -482,6 +490,53 @@ public class EODService {
             throw e;
         }
     }
+   
+    private void postPenaltyPaymentJournal(LoanModel loan, Double penalty, String accessToken) {
+       
+        try {
+            // get loan product accounting entry details
+            ProductResponseDto productResponseDto = productDetails.retrieveProductDetails(loan.getProductId(),accessToken);
+            Optional<AccountingEntryDto> accountingEntry = CommonUtil.findAccountingEntryByEventName(
+                    productResponseDto.getResponseData().getAccountingEntry(),
+                    AccountEventEnum.PenaltyRepayment);
+
+            DebitEntries debitEntries = DebitEntries.builder()
+                    .debitAccountNumber(loan.getRepaymentAcct())
+                    .debitNarration("Penalty Repayment | Loan ID [" + loan.getLoanId() + "]")
+                    .debitAmount(penalty)
+                    .build();
+
+            CreditEntries creditEntries = CreditEntries.builder()
+                    .creditAccountNumber(accountingEntry.get().getCreditLedger().getAccountNumber())
+                    .creditNarration("Penalty Repayment | Loan ID [" + loan.getLoanId() + "]")
+                    .creditAmount(penalty)
+                    .build();
+
+            CustomerJournalDto customerJournalDto = CustomerJournalDto.builder()
+                    .requestId(UUID.randomUUID().toString())
+                    .initiatedBy(loan.getCreatedBy())
+                    .approvedBy(loan.getReviewedBy())
+                    .transactionCategory(TRANSACTION_CATEGORY)
+                    .transactionSource(TRANSACTION_SOURCE)
+                    .transactionSubSource(TRANSACTION_SUBSOURCE)
+                    .initiatedByBranchCode(loan.getInitiatorBranch())
+                    .approvedByBranchCode(loan.getReviewerBranch())
+                    .thirdPartySource(SYSTEM_NAME)
+                    .currencyCode(loan.getCurrency())
+                    .approvedDate(getUTCDateTimeStamp())
+                    .initiatedDate(getUTCDateTimeStamp())
+                    .valueDate(getUTCDateTimeStamp())
+                    .creditEntries(List.of(creditEntries))
+                    .debitEntries(List.of(debitEntries))
+                    .build();
+
+            JournalResponseStatus response = loanDisbursementService.postJournalEntry(customerJournalDto);
+            log.info("EodActivitiesService | Penalty accrual journal posted | ", response);
+        } catch (Exception e) {
+            log.error("EodActivitiesService | Error processing penalty accrual | " + penalty + " ", e);
+            throw e;
+        }
+    }
 
     private void postPrincialPaymentJournal(LoanModel loan, Double amountPaid, String accessToken) {
         try {
@@ -622,6 +677,8 @@ public class EODService {
                     log.info(
                             "EodActivitiesService | calculated Interest accured for loan | Loan ID: {} | Interest [{}]",
                             loan.getLoanId(), (effiectiveRates.getRate() * loanRepaymentSchedule.get(i).getPrincipal()));
+
+                    
 
                     try {
                         // get loan product accounting entry details
