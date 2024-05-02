@@ -309,7 +309,7 @@ public class EODService {
                     if (totalOwed < amountPayable) {
                         try {
                             postInterestPaymentJournal(loan, totalInterestOwed, accessToken);
-                            postPrincipalPaymentJournal(loan, totalPrincipalOwed, accessToken);
+                            postPrincialPaymentJournal(loan, totalPrincipalOwed, accessToken);
 
 
                             schedule.setTotalAmountPaid(schedule.getTotalAmount());
@@ -335,7 +335,7 @@ public class EODService {
 
                            try {
                             postInterestPaymentJournal(loan, totalInterestOwed, accessToken);
-                            postPrincipalPaymentJournal(loan, amountPayable, accessToken);
+                            postPrincialPaymentJournal(loan, amountPayable, accessToken);
 
                             schedule.setTotalAmountPaid(amountPayable);
                             schedule.setInterestPaid(totalInterestOwed);
@@ -434,12 +434,6 @@ public class EODService {
                     .build();
 
             journalResponseStatus = loanDisbursementService.postJournalEntry(customerJournalDto);
-
-            if (journalResponseStatus.is_posting_success()) {
-                loanDisbursementService.applyUpfrontChargeDeductionsOnLoanDisbursed(loan, productResponseDto, AccountEventEnum.InterestRepayment, accessToken);
-                loanDisbursementService.applyUpfrontTaxDeductionsOnLoanDisbursed(loan, productResponseDto, AccountEventEnum.InterestRepayment, accessToken);
-            }
-
             log.info("EodActivitiesService | Interest payment journal posted | ", journalResponseStatus.getJournal_response_body());
         } catch (Exception e) {
             log.error("EodActivitiesService | Error processing interest payment | " + amountPaid + " ", e);
@@ -489,7 +483,7 @@ public class EODService {
         }
     }
 
-    private void postPrincipalPaymentJournal(LoanModel loan, Double amountPaid, String accessToken) {
+    private void postPrincialPaymentJournal(LoanModel loan, Double amountPaid, String accessToken) {
         try {
             // get loan product accounting entry details
             ProductResponseDto productResponseDto = productDetails.retrieveProductDetails(loan.getProductId(),accessToken);
@@ -528,10 +522,6 @@ public class EODService {
                     .build();
 
             journalResponseStatus = loanDisbursementService.postJournalEntry(customerJournalDto);
-            if (journalResponseStatus.is_posting_success()) {
-                loanDisbursementService.applyUpfrontChargeDeductionsOnLoanDisbursed(loan, productResponseDto, AccountEventEnum.PrincipalRepayment, accessToken);
-                loanDisbursementService.applyUpfrontTaxDeductionsOnLoanDisbursed(loan, productResponseDto, AccountEventEnum.PrincipalRepayment, accessToken);
-            }
             log.info("EodActivitiesService | Interest principal payment journal posted | ", journalResponseStatus.getJournal_response_body());
         } catch (Exception e) {
             log.error("EodActivitiesService | Error processing principal payment | " + amountPaid + " ", e);
