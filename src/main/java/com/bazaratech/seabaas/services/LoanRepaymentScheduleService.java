@@ -371,7 +371,7 @@ public class LoanRepaymentScheduleService {
             if (loanDetails.getMoratoriumDuration().equals(MoratoriumDuration.INCLUDED_IN_LOAN)) {
                 remainTenure = remainTenure - moratoriumTenor;
             } else {
-                remainTenure = moratoriumTenor;
+                remainTenure = remainTenure;
             }
 
         }
