@@ -338,8 +338,9 @@ public class LoanModel implements Serializable {
     private Timestamp customStartDate;
     @Column(name = "custom_tenor")
     private String customTenor;
+    @Enumerated(value = EnumType.STRING)
     @Column(name = "custom_tenor_duration")
-    private String customTenorDuration;
+    private LoanCustomTenorPeriod customTenorDuration;
 
 
     @JsonManagedReference
