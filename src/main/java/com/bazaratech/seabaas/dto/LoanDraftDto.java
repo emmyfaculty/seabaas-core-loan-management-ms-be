@@ -74,7 +74,7 @@ public class LoanDraftDto {
     private String relationshipOfficer;
     private String relationshipOfficerName;
     private String reviewerComment;
-    private String customStartDate;
+    private Timestamp customStartDate;
     private String customTenor;
     private LoanCustomTenorPeriod customTenorDuration;
 }
