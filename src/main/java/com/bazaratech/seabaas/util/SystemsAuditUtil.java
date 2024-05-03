@@ -20,6 +20,7 @@ import java.util.zip.CRC32;
 import java.util.zip.Checksum;
 
 import static com.bazaratech.seabaas.util.CommonUtil.extractBranchCode;
+import static com.bazaratech.seabaas.util.CommonUtil.extractBranchName;
 
 @Slf4j
 @Service
@@ -42,7 +43,7 @@ public class SystemsAuditUtil {
                                                          String oldPayload, String newPayload){
         assert userProfileDto != null && userProfileDto.getBranch_code() != null;
         String branchCode = userProfileDto.getBranch_code().isEmpty() ? "HQ" : extractBranchCode(userProfileDto.getBranch_code().get(0));
-        String branchName = userProfileDto.getBranch_code().isEmpty() ? "HQ" : extractBranchCode(userProfileDto.getBranch_code().get(0));
+        String branchName = userProfileDto.getBranch_code().isEmpty() ? "HQ" : extractBranchName(userProfileDto.getBranch_code().get(0));
         AuditDto auditRequest = new AuditDto();
         auditRequest.setAuditID(generateAuditTraceNo(userProfileDto, token));
         auditRequest.setStartDate(String.valueOf(startTime));
