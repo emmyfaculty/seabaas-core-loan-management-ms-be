@@ -37,17 +37,13 @@ import java.util.UUID;
 @RequestMapping("/api/v1/EOD")
 public class EODController {
     private final EODService eodService;
-    private final AuthTokenValidatorService authTokenValidatorService;
     private final HttpServletRequest httpServletRequest;
-    private final LoanRepaymentScheduleRepository loanRepaymentScheduleRepository;
     private final RetrieveUserDetailsService retrieveUserDetailsService;
     private final Logger log = LoggerFactory.getLogger(this.getClass());
 
-    public EODController(EODService eodService, AuthTokenValidatorService authTokenValidatorService, HttpServletRequest httpServletRequest, LoanRepaymentScheduleRepository loanRepaymentScheduleRepository, RetrieveUserDetailsService retrieveUserDetailsService) {
+    public EODController(EODService eodService, HttpServletRequest httpServletRequest, RetrieveUserDetailsService retrieveUserDetailsService) {
         this.eodService = eodService;
-        this.authTokenValidatorService = authTokenValidatorService;
         this.httpServletRequest = httpServletRequest;
-        this.loanRepaymentScheduleRepository = loanRepaymentScheduleRepository;
         this.retrieveUserDetailsService = retrieveUserDetailsService;
     }
 

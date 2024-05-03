@@ -1,5 +1,7 @@
 package com.bazaratech.seabaas.services;
 
+import com.bazaratech.seabaas.client.audit.AuditLogPublisherService;
+import com.bazaratech.seabaas.client.audit.AuditResponseDto;
 import com.bazaratech.seabaas.client.user.UserProfileDto;
 import com.bazaratech.seabaas.dto.LoanAssetDto;
 import com.bazaratech.seabaas.dto.request.RequestBodyWrapperDto;
@@ -12,6 +14,7 @@ import com.bazaratech.seabaas.model.LoanAssetModel;
 import com.bazaratech.seabaas.model.SystemEventsAuditModel;
 import com.bazaratech.seabaas.repository.LoanAssetRepository;
 import com.bazaratech.seabaas.repository.LoanRepository;
+import com.bazaratech.seabaas.util.SystemsAuditUtil;
 import com.google.gson.Gson;
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.SneakyThrows;
@@ -29,6 +32,7 @@ import java.util.Base64;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
 import java.util.stream.Collectors;
 
 @Service
@@ -37,32 +41,44 @@ public class LoanAssetService {
     private final Logger log = LoggerFactory.getLogger(this.getClass());
     private final ModelMapper modelMapper;
     private final SystemEventsAuditService systemEventsAuditService;
+    private final SystemsAuditUtil systemsAuditUtil;
+    private final AuditLogPublisherService auditLogPublisherService;
 @Autowired
-    public LoanAssetService(LoanAssetRepository loanAssetRepository, LoanRepository loanRepository, ModelMapper modelMapper, SystemEventsAuditService systemEventsAuditService) {
+    public LoanAssetService(LoanAssetRepository loanAssetRepository, LoanRepository loanRepository, ModelMapper modelMapper, SystemEventsAuditService systemEventsAuditService, SystemsAuditUtil systemsAuditUtil, AuditLogPublisherService auditLogPublisherService) {
         this.loanAssetRepository = loanAssetRepository;
     this.modelMapper = modelMapper;
     this.systemEventsAuditService = systemEventsAuditService;
+    this.systemsAuditUtil = systemsAuditUtil;
+    this.auditLogPublisherService = auditLogPublisherService;
 }
 
 
-    public ResponseBodyWrapperDto<LoanAssetDto> saveLoanAssets(LoanAssetDto assets, List<MultipartFile> files, RequestBodyWrapperDto request, HttpServletRequest httpServletRequest, UserProfileDto userProfile){
+    public ResponseBodyWrapperDto<LoanAssetDto> saveLoanAssets(LoanAssetDto assets, List<MultipartFile> files, RequestBodyWrapperDto request,
+                                                               HttpServletRequest httpServletRequest, UserProfileDto userProfile, String token){
 
-        if (!files.isEmpty()) {
+    LocalDateTime startTime = LocalDateTime.now();
+    if (!files.isEmpty()) {
             assets.setDocumentContent(convertFilesToBase64(files));
         }else{
             log.error("LoanAssetService | saveLoanAssets | Error: No file has been uploaded");
             throw new BadRequestException("No file has been uploaded.");
         }
         LoanAssetModel loanAssetModel = loanAssetRepository.save(modelMapper.map(assets, LoanAssetModel.class));
+        systemsAuditUtil.populateSuccessCall(auditLogPublisherService,token,userProfile,httpServletRequest, new Gson().toJson(request),"",startTime,"create-loan-assets");
+        //log.info("LoanAssetService | saveLoanAssets | AuditLog Response: {}", new Gson().toJson(responseDto));
         recordSystemsAuditEvent(request, "saveLoanAssets",null, LoanActivityState.IN_REVIEW, httpServletRequest);
         return new ResponseBodyWrapperDto<>(createResponseStatus(),convertModelToDto(loanAssetModel));
     }
 
-    public ResponseBodyWrapperDto<List<LoanAssetDto>> getAllLoanAssets(UUID loanId, RequestBodyWrapperDto request, HttpServletRequest httpServletRequest, UserProfileDto userProfile){
-        try {
+    public ResponseBodyWrapperDto<List<LoanAssetDto>> getAllLoanAssets(UUID loanId, RequestBodyWrapperDto request
+            , HttpServletRequest httpServletRequest, UserProfileDto userProfile, String token){
+    LocalDateTime startTime = LocalDateTime.now();
+    try {
             List<LoanAssetDto> loanAssetDto = loanAssetRepository.findByLoanId(loanId)
                     .stream()
                     .map(model -> {
+                         systemsAuditUtil.populateSuccessCall(auditLogPublisherService,token,userProfile,httpServletRequest, new Gson().toJson(request),"",startTime,"retrieve-loan-assets");
+                        //log.info("LoanAssetService | retrieveLoanAssets | AuditLog Response: {}", new Gson().toJson(responseDto));
                         recordSystemsAuditEvent(request, "getAllLoanAssets", model.getLoanId(), LoanActivityState.IN_REVIEW, httpServletRequest);
                         return convertModelToDto(model);
                     })
@@ -72,22 +88,29 @@ public class LoanAssetService {
                     createResponseStatus(),
                     loanAssetDto);
         }catch (Exception e){
-            log.error("LoanAssetService | saveLoanAssets | Error: Oops! Something went wrong. Contact system administrator: "+e.getMessage());
+             systemsAuditUtil.populateUnsuccessfulCall(auditLogPublisherService,token,userProfile,httpServletRequest, new Gson().toJson(request),"",startTime,"retrieve-loan-asset");
+            //log.info("LoanAssetService | retrieveLoanAssets | AuditLog Response: {}", new Gson().toJson(responseDto));
+            log.error("LoanAssetService | retrieveLoanAssets | Error: Oops! Something went wrong. Contact system administrator: "+e.getMessage());
             throw new InternalErrorException("Oops! Something went wrong. Contact system administrator: "+e.getMessage());
         }
     }
 
-    public ResponseBodyWrapperDto<List<LoanAssetDto>> cancelLoanAsset(UUID collateralId, RequestBodyWrapperDto request, HttpServletRequest httpServletRequest, UserProfileDto userProfile) {
-        try {
+    public ResponseBodyWrapperDto<List<LoanAssetDto>> cancelLoanAsset(UUID collateralId, RequestBodyWrapperDto request
+            , HttpServletRequest httpServletRequest, UserProfileDto userProfile, String token) {
+    LocalDateTime startTime = LocalDateTime.now();
+    try {
             Optional<LoanAssetModel> loanAssets = loanAssetRepository.findByCollateralId(collateralId);
 
             if (loanAssets.isPresent()) {
                 loanAssetRepository.deleteById(collateralId);
             }
-
+         systemsAuditUtil.populateSuccessCall(auditLogPublisherService,token,userProfile,httpServletRequest, new Gson().toJson(request),"",startTime,"cancel-loan-assets");
+        //log.info("LoanAssetService | cancelLoanAsset | AuditLog Response: {}", new Gson().toJson(responseDto));
             recordSystemsAuditEvent(request, "cancelLoanAsset", null, LoanActivityState.DELETED, httpServletRequest);
         } catch (Exception e) {
-            log.error("LoanAssetService | saveLoanAssets | Error: Oops! Something went wrong. Contact system administrator: "+e.getMessage());
+         systemsAuditUtil.populateUnsuccessfulCall(auditLogPublisherService,token,userProfile,httpServletRequest, new Gson().toJson(request),"",startTime,"cancel-loan-assets");
+        //log.info("LoanAssetService | cancelLoanAsset | AuditLog Response: {}", new Gson().toJson(responseDto));
+            log.error("LoanAssetService | cancelLoanAsset | Error: Oops! Something went wrong. Contact system administrator: "+e.getMessage());
             throw new InternalErrorException("Oops! Something went wrong. Contact system administrator: " + e.getMessage());
         }
         return new ResponseBodyWrapperDto<>(createResponseStatus(), null);
