@@ -15,22 +15,26 @@ import java.net.UnknownHostException;
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;
 import java.time.format.DateTimeFormatter;
+import java.util.concurrent.CompletableFuture;
 import java.util.zip.CRC32;
 import java.util.zip.Checksum;
 
 import static com.bazaratech.seabaas.util.CommonUtil.extractBranchCode;
+import static com.bazaratech.seabaas.util.CommonUtil.extractBranchName;
 
 @Slf4j
 @Service
 public class SystemsAuditUtil {
-    public static AuditResponseDto publishLogManagementEvents(AuditLogPublisherService auditLogPublisherService, String token,
-                                                               UserProfileDto userProfile, LocalDateTime startTime,
-                                                              String activityType, String status, HttpServletRequest httpServletRequest
-    ,String oldPayload, String newPayload){
+
+    public static CompletableFuture<AuditResponseDto> publishLogManagementEvents(AuditLogPublisherService auditLogPublisherService, String token,
+                                                                                 UserProfileDto userProfile, LocalDateTime startTime,
+                                                                                 String activityType, String status, HttpServletRequest httpServletRequest
+    , String oldPayload, String newPayload){
         AuditDto requestPayload = formulateAuditRequestPayload(userProfile, token, startTime, activityType,
                 status, httpServletRequest,oldPayload,newPayload);
 
-        return auditLogPublisherService.publishAuditLogs(requestPayload, token);
+        ///return auditLogPublisherService.publishAuditLogs(requestPayload, token);
+        return auditLogPublisherService.publishAuditLogsAsync(requestPayload, token);
     }
 
     private static AuditDto formulateAuditRequestPayload(UserProfileDto userProfileDto,
@@ -39,7 +43,7 @@ public class SystemsAuditUtil {
                                                          String oldPayload, String newPayload){
         assert userProfileDto != null && userProfileDto.getBranch_code() != null;
         String branchCode = userProfileDto.getBranch_code().isEmpty() ? "HQ" : extractBranchCode(userProfileDto.getBranch_code().get(0));
-        String branchName = userProfileDto.getBranch_code().isEmpty() ? "HQ" : extractBranchCode(userProfileDto.getBranch_code().get(0));
+        String branchName = userProfileDto.getBranch_code().isEmpty() ? "HQ" : extractBranchName(userProfileDto.getBranch_code().get(0));
         AuditDto auditRequest = new AuditDto();
         auditRequest.setAuditID(generateAuditTraceNo(userProfileDto, token));
         auditRequest.setStartDate(String.valueOf(startTime));
@@ -167,16 +171,16 @@ public class SystemsAuditUtil {
 
         return now.format(formatter);
     }
-    @Async
-    public AuditResponseDto populateSuccessCall(AuditLogPublisherService auditLogPublisherService, String token,
+
+    public CompletableFuture<AuditResponseDto> populateSuccessCall(AuditLogPublisherService auditLogPublisherService, String token,
                                                 UserProfileDto userProfile, HttpServletRequest httpServletRequest,
                                                 String request, String oldPayload, LocalDateTime startTime, String activityType){
-        AuditResponseDto responseDto = publishLogManagementEvents(auditLogPublisherService, token,userProfile,
+        CompletableFuture<AuditResponseDto> responseDto = publishLogManagementEvents(auditLogPublisherService, token,userProfile,
                 startTime,activityType,"Success",httpServletRequest,oldPayload,request);
    return responseDto;
     }
-    @Async
-    public AuditResponseDto populateUnsuccessfulCall(AuditLogPublisherService auditLogPublisherService, String token,
+
+    public CompletableFuture<AuditResponseDto> populateUnsuccessfulCall(AuditLogPublisherService auditLogPublisherService, String token,
                                                      UserProfileDto userProfile, HttpServletRequest httpServletRequest,
                                                      String request, String oldPayload, LocalDateTime startTime, String activityType){
         return publishLogManagementEvents(auditLogPublisherService, token,userProfile,

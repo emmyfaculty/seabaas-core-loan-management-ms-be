@@ -5,6 +5,8 @@ import static com.bazaratech.seabaas.util.DateTimeUtil.getUTCDateTimeStamp;
 
 import com.bazaratech.seabaas.client.account.AccountResponseDto;
 import com.bazaratech.seabaas.client.account.AccountRetrieverClient;
+import com.bazaratech.seabaas.client.audit.AuditLogPublisherService;
+import com.bazaratech.seabaas.client.audit.AuditResponseDto;
 import com.bazaratech.seabaas.client.product.RetrieveProductDetails;
 import com.bazaratech.seabaas.client.user.UserProfileDto;
 import com.bazaratech.seabaas.dto.AccountingEntryDto;
@@ -26,6 +28,8 @@ import com.bazaratech.seabaas.repository.EODRecordRepository;
 import com.bazaratech.seabaas.repository.LoanRepaymentScheduleRepository;
 import com.bazaratech.seabaas.repository.LoanRepository;
 import com.bazaratech.seabaas.util.CommonUtil;
+import com.bazaratech.seabaas.util.SystemsAuditUtil;
+import com.google.gson.Gson;
 import jakarta.servlet.http.HttpServletRequest;
 
 import org.slf4j.Logger;
@@ -37,16 +41,20 @@ import org.springframework.stereotype.Service;
 import java.sql.Timestamp;
 import java.time.LocalDateTime;
 import java.util.*;
+import java.util.concurrent.CompletableFuture;
 
 @Service
 public class EODService {
     private final LoanRepository loanRepository;
     private final Logger log = LoggerFactory.getLogger(this.getClass());
-    private LoanRepaymentScheduleRepository loanRepaymentScheduleRepository;
-    private EODRecordRepository eodRecordRepository;
-    private LoanDisbursementService loanDisbursementService;
-    private RetrieveProductDetails productDetails;
-    private AccountRetrieverClient accountRetrieverClient;
+    private final LoanRepaymentScheduleRepository loanRepaymentScheduleRepository;
+    private final EODRecordRepository eodRecordRepository;
+    private final LoanDisbursementService loanDisbursementService;
+    private final RetrieveProductDetails productDetails;
+    private final AccountRetrieverClient accountRetrieverClient;
+    private final SystemsAuditUtil systemsAuditUtil;
+    private final AuditLogPublisherService auditLogPublisherService;
+    LocalDateTime startTime = LocalDateTime.now();
     
     private String EodStatus = "";
     private String EodMessage = "";
@@ -55,14 +63,16 @@ public class EODService {
     private JournalResponseStatus journalResponseStatus;
 
     public EODService(LoanRepository loanRepository, LoanRepaymentScheduleRepository loanRepaymentScheduleRepository,
-            EODRecordRepository eodRecordRepository, LoanDisbursementService loanDisbursementService,
-            AccountRetrieverClient accountRetrieverClient, RetrieveProductDetails productDetails) {
+                      EODRecordRepository eodRecordRepository, LoanDisbursementService loanDisbursementService,
+                      AccountRetrieverClient accountRetrieverClient, RetrieveProductDetails productDetails, SystemsAuditUtil systemsAuditUtil, AuditLogPublisherService auditLogPublisherService) {
         this.loanRepository = loanRepository;
         this.loanRepaymentScheduleRepository = loanRepaymentScheduleRepository;
         this.eodRecordRepository = eodRecordRepository;
         this.loanDisbursementService = loanDisbursementService;
         this.productDetails = productDetails;
         this.accountRetrieverClient = accountRetrieverClient;
+        this.systemsAuditUtil = systemsAuditUtil;
+        this.auditLogPublisherService = auditLogPublisherService;
     }
 
 
@@ -71,12 +81,16 @@ public class EODService {
     // every day
 
     public String runEODService(RequestBodyWrapperDto request, HttpServletRequest httpServletRequest, String accessToken, UserProfileDto userProfile) {
+        startTime = LocalDateTime.now();
         log.info("EodActivitiesService | STARTED");
 
         updateLoanRepaymentStatus(accessToken);
         processScheduledDisbursement(accessToken);
         processDisbursedLoans(accessToken);
 
+        systemsAuditUtil.populateSuccessCall(auditLogPublisherService,accessToken,userProfile,httpServletRequest, new Gson().toJson(request),""
+                ,startTime,"run-eod-service");
+        //log.info("EODService | runEODService | AuditLog Response: {}", new Gson().toJson(responseDto));
         return EodMessage;
         
     }
