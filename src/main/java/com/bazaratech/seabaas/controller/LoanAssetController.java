@@ -42,13 +42,11 @@ import java.util.UUID;
 @RequestMapping("/api/v1/loans/loan-assets")
 public class LoanAssetController {
     private final LoanAssetService loanAssetService;
-    private final AuthTokenValidatorService authTokenValidatorService;
     private final HttpServletRequest httpServletRequest;
     private final RetrieveUserDetailsService retrieveUserDetailsService;
 
     public LoanAssetController(LoanAssetService loanAssetService, AuthTokenValidatorService authTokenValidatorService, HttpServletRequest httpServletRequest, RetrieveUserDetailsService retrieveUserDetailsService) {
         this.loanAssetService = loanAssetService;
-        this.authTokenValidatorService = authTokenValidatorService;
         this.httpServletRequest = httpServletRequest;
         this.retrieveUserDetailsService = retrieveUserDetailsService;
     }
@@ -73,7 +71,7 @@ public class LoanAssetController {
 
         try {
             LoanAssetDto request = new Gson().fromJson(assetDetails,LoanAssetDto.class);
-            return ResponseEntity.ok(loanAssetService.saveLoanAssets(request, files, populateUserDetails(userId, username), httpServletRequest, userProfile));
+            return ResponseEntity.ok(loanAssetService.saveLoanAssets(request, files, populateUserDetails(userId, username), httpServletRequest, userProfile, token));
         }catch (Exception e){
             throw new InternalErrorException("Oops! Something went wrong. Contact system administrator: "+e.getMessage());
         }
@@ -94,7 +92,7 @@ public class LoanAssetController {
 
         UserProfileDto userProfile = CommonUtil.getUserDetails(retrieveUserDetailsService, token);
 
-        return ResponseEntity.ok(loanAssetService.getAllLoanAssets(loanId, populateUserDetails(userId, username),httpServletRequest, userProfile));
+        return ResponseEntity.ok(loanAssetService.getAllLoanAssets(loanId, populateUserDetails(userId, username),httpServletRequest, userProfile, token));
     }
 
     @Operation(summary = "Delete loan assets by Id", description = "Delete asset by id")
@@ -112,7 +110,7 @@ public class LoanAssetController {
 
         UserProfileDto userProfile = CommonUtil.getUserDetails(retrieveUserDetailsService, token);
 
-        return ResponseEntity.ok(loanAssetService.cancelLoanAsset(collateralId, populateUserDetails(userId, username),httpServletRequest, userProfile));
+        return ResponseEntity.ok(loanAssetService.cancelLoanAsset(collateralId, populateUserDetails(userId, username),httpServletRequest, userProfile, token));
     }
 
     private RequestBodyWrapperDto populateUserDetails(UUID id, String username) {
