@@ -150,7 +150,7 @@ public class LoanDisbursementService {
             isDisbursementSuccess = true;
         } catch (Exception exception) {
             log.error("loan disbursement error: ", exception);
-            initiateJournalTransactionsReversal();
+            //initiateJournalTransactionsReversal();
             throw new InternalErrorException(exception.getMessage());
         }
         return isDisbursementSuccess;
@@ -224,7 +224,7 @@ public class LoanDisbursementService {
             }
         } catch (Exception exception) {
             log.error("Exception occurred: Exception details " + exception.getLocalizedMessage());
-            initiateJournalTransactionsReversal();;
+            //initiateJournalTransactionsReversal();
             throw new InternalErrorException(exception.getLocalizedMessage());
         }
     }
@@ -662,7 +662,7 @@ public class LoanDisbursementService {
             } else {
                 errors = journalResponseNode.get("ErrorMessage").asText();
                 log.error("An error occurred while trying to post journal transaction: Exception details: {}", errors);
-                initiateJournalTransactionsReversal();
+                //initiateJournalTransactionsReversal();
                 throw new InternalErrorException("An error occurred while trying to post journal transaction: Exception details: " + errors);
             }
             journalResponseStatus = JournalResponseStatus.builder()
