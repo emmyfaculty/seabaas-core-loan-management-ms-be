@@ -123,7 +123,7 @@ public class LoanScheduleController {
     } 
 
 
-    @Operation(summary = "Creaete liquidation request", description = "Create loan liquidation request for the loan with the specified ID")
+    @Operation(summary = "Create liquidation request", description = "Create loan liquidation request for the loan with the specified ID")
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "Successful operation", content = {
                     @Content(mediaType = "application/json", schema = @Schema(implementation = Map.class)) }),
