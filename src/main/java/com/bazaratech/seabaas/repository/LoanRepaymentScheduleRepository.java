@@ -20,6 +20,8 @@ public interface LoanRepaymentScheduleRepository extends JpaRepository<LoanRepay
     
     List<LoanRepaymentScheduleModel> findByLoanId(UUID loanId);
 
+    List<LoanRepaymentScheduleModel> findByLoanIdOrderByDueDateAsc(UUID loanId);
+
     Iterable<LoanRepaymentScheduleModel> findAllByPaymentStatusAndDueDateBefore(LoanRepaymentStatus status, LocalDateTime date);
 
     @Query("from LoanRepaymentScheduleModel where paymentStatus != 'PAID'")
