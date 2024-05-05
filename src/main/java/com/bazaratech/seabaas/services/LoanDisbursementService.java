@@ -168,7 +168,7 @@ public class LoanDisbursementService {
                     throw new UnProcessableEntityException("Exception occurred while processing the account balance. Account response is missing account balance attribute");
                 }
                 if (accountdetails.getBody().getValue().getClearedBalance() < 1) {
-                    String msg = String.format("Insufficient balance in customer's repayment account: %s. Equity contribution amount of %s must be available in the account", loan.getRepaymentAcct());
+                    String msg = String.format("Insufficient balance. Equity contribution amount of %s must be available in the account: ", loan.getRepaymentAcct());
                     log.info(msg);
                     throw new NotFoundException(msg);
                 } else {
@@ -778,7 +778,7 @@ public class LoanDisbursementService {
 
     public double getNewPrincipleAfterEquityDeduction(LoanModel loan) {
         double principleAmount = loan.getPrincipal().doubleValue();
-        if (loan.getEquityContribution() != null && loan.getEquityContribution().intValue() > 0 && isDisbursementToOtherCustomerAccount(loan)) {
+        if (loan.getEquityContribution() != null && loan.getEquityContribution().intValue() > 0) {
             principleAmount = loan.getPrincipal().doubleValue() - ((loan.getEquityContribution().doubleValue() / 100.00) * loan.getPrincipal().doubleValue());
         }
         return principleAmount;

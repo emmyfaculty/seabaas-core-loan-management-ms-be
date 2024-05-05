@@ -5,6 +5,7 @@ import feign.Logger;
 import feign.codec.ErrorDecoder;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.scheduling.annotation.EnableAsync;
 
 @Configuration
 public class FeignClientConfig {
@@ -13,16 +14,6 @@ public class FeignClientConfig {
     public ErrorDecoder errorDecoder() {
         return new CustomErrorDecoder();
     }
-
-    // taking this out cos it might cause issues later on
-    // @Bean
-    // public RequestInterceptor bearerTokenInterceptor() {
-    //     return requestTemplate -> {
-    //         requestTemplate.header("Authorization", "Bearer " + tokenMap.getOrDefault("ACCESS_TOKEN","token") );
-    //     };
-    // }
-
-
     @Bean
     Logger.Level feignLoggerLevel() {
         return Logger.Level.FULL;

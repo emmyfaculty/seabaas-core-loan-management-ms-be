@@ -1,6 +1,5 @@
 package com.bazaratech.seabaas.controller;
 
-import com.bazaratech.seabaas.client.auth.AuthTokenValidatorService;
 import com.bazaratech.seabaas.client.user.RetrieveUserDetailsService;
 import com.bazaratech.seabaas.client.user.UserProfileDto;
 import com.bazaratech.seabaas.dto.LoanDto;
@@ -34,14 +33,15 @@ import java.util.UUID;
 @RestController
 @RequestMapping("/api/v1/loans")
 public class LoanActivityLogController {
+
     private final LoanActivityService loanActivityService;
-    private final AuthTokenValidatorService authTokenValidatorService;
     private final HttpServletRequest httpServletRequest;
     private final RetrieveUserDetailsService retrieveUserDetailsService;
 
-    public LoanActivityLogController(LoanActivityService loanActivityService, AuthTokenValidatorService authTokenValidatorService, HttpServletRequest httpServletRequest, RetrieveUserDetailsService retrieveUserDetailsService) {
+    public LoanActivityLogController(LoanActivityService loanActivityService,
+                                     HttpServletRequest httpServletRequest,
+                                     RetrieveUserDetailsService retrieveUserDetailsService) {
         this.loanActivityService = loanActivityService;
-        this.authTokenValidatorService = authTokenValidatorService;
         this.httpServletRequest = httpServletRequest;
         this.retrieveUserDetailsService = retrieveUserDetailsService;
     }
@@ -51,27 +51,30 @@ public class LoanActivityLogController {
         binder.registerCustomEditor(UUID.class, new UUIDEditor());
     }
 
-    @GetMapping(value = "/loan-activity-log/{loanId}",produces = MediaType.APPLICATION_JSON_VALUE)
+    @GetMapping(value = "/loan-activity-log/{loanId}", produces = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<ResponseBodyWrapperDto<List<LoanActivityModel>>> getLoanActivityByLoanId(
-            @RequestHeader(value = "accessToken") String token,
-            @PathVariable("loanId") UUID loanId,
-            @RequestParam("userId") UUID userId,
-            @RequestParam("username") String username) {
+            @RequestHeader("accessToken") String token,
+            @PathVariable UUID loanId,
+            @RequestParam UUID userId,
+            @RequestParam String username) {
 
         UserProfileDto userProfile = CommonUtil.getUserDetails(retrieveUserDetailsService, token);
-
-        return ResponseEntity.ok(loanActivityService.getLoanActivityByLoanId(loanId, populateUserDetails(userId, username), httpServletRequest, userProfile));
+        RequestBodyWrapperDto requestBody = populateUserDetails(userId, username);
+        return ResponseEntity.ok(loanActivityService.getLoanActivityByLoanId(loanId, requestBody, httpServletRequest, userProfile, token));
     }
-    private RequestBodyWrapperDto populateUserDetails(UUID id, String username){
-        RequestBodyWrapperDto request = new RequestBodyWrapperDto();
+
+    private RequestBodyWrapperDto populateUserDetails(UUID id, String username) {
+        RequestBodyWrapperDto requestBody = new RequestBodyWrapperDto();
         PermissionDto permission = new PermissionDto();
         UserDto user = new UserDto();
         LoanDto loan = new LoanDto();
+
         user.setId(id);
         user.setUsername(username);
         permission.setUser(user);
-        request.setLoan(loan);
-        request.setPermission(permission);
-        return request;
+        requestBody.setLoan(loan);
+        requestBody.setPermission(permission);
+
+        return requestBody;
     }
 }

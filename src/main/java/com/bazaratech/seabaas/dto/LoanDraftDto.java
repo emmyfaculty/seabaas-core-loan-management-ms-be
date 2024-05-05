@@ -3,6 +3,7 @@ package com.bazaratech.seabaas.dto;
 import com.bazaratech.seabaas.enums.DisbursementAccountSourceEnum;
 import com.bazaratech.seabaas.enums.DisbursementMethodEnum;
 import com.bazaratech.seabaas.enums.InterestAccrualOptionEnum;
+import com.bazaratech.seabaas.enums.LoanCustomTenorPeriod;
 import com.bazaratech.seabaas.enums.LoanRepaymentFrequency;
 import com.bazaratech.seabaas.enums.LoanRepaymentPattern;
 import com.bazaratech.seabaas.enums.LoanStatus;
@@ -23,17 +24,15 @@ import java.util.UUID;
 @JsonIgnoreProperties(ignoreUnknown = true)
 public class LoanDraftDto {
     private String customerName;
-
     private String customerId;
-
     private String acctNo;
-
     private String bvn;
-
     private String loanPurpose;
-
+    private String turnOverEarnPeriod;
+    private String earningType;
+    private int earningDuration;
+    private BigDecimal earnValue;
     private BigDecimal principal;
-
     private Integer interestRate;
     private Integer tenorValue;
     private LoanTenorPeriod tenorPeriod;
@@ -44,9 +43,7 @@ public class LoanDraftDto {
     private Boolean isGraceReq;
     private Integer graceValue;
     private LoanTenorPeriod gracePeriod;
-
     private DisbursementMethodEnum disburseMethod;
-
     private String disburseAcct;
     private Timestamp disburseDate;
     private String otherAcctNo;
@@ -57,7 +54,6 @@ public class LoanDraftDto {
     private String repaymentAcct;
     private LoanStatus status;
     private String tenantId;
-
     private BigInteger equityContribution;
     private LoanRepaymentFrequency repaymentFrequency;
     private LoanRepaymentPattern repaymentPattern;
@@ -70,16 +66,15 @@ public class LoanDraftDto {
     private String channel;
     private DisbursementAccountSourceEnum disbursementAccountSource;
     private InterestAccrualOptionEnum interestAccrualOption;
-
     private UUID productId;
-
     private UUID productType;
     private String initiatorBranch;
-    private String approverBranch;
-    private String approver;
+    private String reviewerBranch;
+    private String reviewer;
     private String relationshipOfficer;
     private String relationshipOfficerName;
-    private String approverComment;
-    private boolean isSuperUser;
-    private boolean isStaff;
+    private String reviewerComment;
+    private Timestamp customStartDate;
+    private String customTenor;
+    private LoanCustomTenorPeriod customTenorDuration;
 }

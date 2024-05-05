@@ -1,9 +1,9 @@
 package com.bazaratech.seabaas.client.transactions;
 
 import com.bazaratech.seabaas.dto.response.TransactionResponseBodyDto;
+import com.bazaratech.seabaas.exceptions.InsufficientFundsException;
 import com.bazaratech.seabaas.exceptions.InternalErrorException;
 import com.bazaratech.seabaas.exceptions.NotFoundException;
-import com.bazaratech.seabaas.exceptions.UnProcessableEntityException;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Service;
@@ -26,8 +26,7 @@ public class AccountTransactionsRetriever {
 
         if (response.getStatusCode().is2xxSuccessful()) {
             if (Objects.requireNonNull(response.getBody()).getTransactions().isEmpty()) {
-                throw new UnProcessableEntityException("Account Holder [=" + accountNo+"] is not eligible for this loan product. " +
-                        "No cash inflow (credits) transactions found for the period between " + startDate + " and " + endDate);
+                throw new InsufficientFundsException("Not Eligible. There is zero turnover for the period: " + startDate + " to " + endDate);
             }
             return response.getBody();
         } else if (response.getStatusCode().is4xxClientError()) {

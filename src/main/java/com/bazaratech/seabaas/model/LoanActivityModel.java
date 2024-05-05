@@ -5,7 +5,6 @@ import java.sql.Timestamp;
 import java.util.UUID;
 
 import com.bazaratech.seabaas.enums.LoanActivityState;
-import com.fasterxml.jackson.annotation.JsonBackReference;
 import jakarta.persistence.*;
 import lombok.Getter;
 import lombok.Setter;
@@ -52,26 +51,11 @@ public class LoanActivityModel implements Serializable {
     @Column(name = "last_modified_date")
     @Temporal(TemporalType.TIMESTAMP)
     private Timestamp lastModifiedDate;
-    @Column(name = "approved_by")
-    private String approvedBy;
-    @Lob
-    @Column(name = "approved_by_id")
-    private UUID approvedById;
-    @Column(name = "approved_date")
-    @Temporal(TemporalType.TIMESTAMP)
-    private Timestamp approvedDate;
     @Column(name = "tenant_id")
     private String tenantId;
-    @Column(name = "deleted_date")
-    @Temporal(TemporalType.TIMESTAMP)
-    private Timestamp deletedDate;
-    @Lob
-    @Column(name = "deleted_by_id")
-    private UUID deletedById;
-    @Column(name = "delete_by")
-    private String deleteBy;
-
     @Column(name = "loan_id")
     private UUID loanId;
+    @Column(name = "next_action")
+    private String nextAction;
 
 }

@@ -64,24 +64,8 @@ public class LoanDto {
     private String relationshipOfficer;
     private String relationshipOfficerName;
     private String reviewerComment;
-    //private boolean isSuperUser;
-    //private boolean isStaff;
-        /*
-        @JsonManagedReference
-        private Collection<DisburseLoanDetailsDTO> disburseLoanDetailsCollection;
-        @JsonManagedReference
-        private Collection<InterestAccrualActivityDTO> interestAccrualActivityCollection;
-        @JsonManagedReference
-        private Collection<LoanRepaymentActivityDTO> loanRepaymentActivityCollection;
-        @JsonManagedReference
-        private Collection<LoanReconciliationActivityDTO> loanReconciliationActivityCollection;
-        @JsonManagedReference
-        private Collection<LoanRepaymentScheduleDTO> loanRepaymentScheduleCollection;
-        @JsonManagedReference
-        private Collection<LoanAssetDTO> loanAssetCollection;
-        @JsonManagedReference
-        private LoanDefaultersDTO loanDefaulters;
-
-         */
+    private Timestamp customStartDate;
+    private String customTenor;
+    private LoanCustomTenorPeriod customTenorDuration;
 
 }
