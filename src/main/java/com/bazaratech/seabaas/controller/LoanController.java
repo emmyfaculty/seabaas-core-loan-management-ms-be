@@ -10,6 +10,7 @@ import com.bazaratech.seabaas.dto.request.RequestBodyWrapperDraftDto;
 import com.bazaratech.seabaas.dto.request.RequestBodyWrapperDto;
 import com.bazaratech.seabaas.dto.request.RequestBodyWrapperLoanRoutingDto;
 import com.bazaratech.seabaas.dto.request.UserDto;
+import com.bazaratech.seabaas.dto.response.LoanSuggestionDto;
 import com.bazaratech.seabaas.dto.response.LoanResponseBodyDto;
 import com.bazaratech.seabaas.dto.response.ResponseBodyWrapperDto;
 import com.bazaratech.seabaas.dto.response.ResponseStatusDto;
@@ -55,8 +56,6 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
-
-import static com.bazaratech.seabaas.util.CommonUtil.getUserDetails;
 
 @Tag(name = "Book-Loan", description = "Loan Booking APIs")
 @CrossOrigin
@@ -383,6 +382,21 @@ public class LoanController {
         UserProfileDto userProfile = CommonUtil.getUserDetails(retrieveUserDetailsService, token);
 
         return ResponseEntity.ok(loanService.fetchActiveLoansTiedToAnAccountNumber(accountNumber, CommonUtil.pageable(page, size),populateUserDetails(userId,username, null),httpServletRequest, token, userProfile)).getBody();
+    }
+    @Operation(summary = "Loan product name and loan ID suggestions", description = "Fetch loan product name and loan id suggestion tied to a customer account name or account number")
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "Successful operation", content = {
+                    @Content(mediaType = "application/json", schema = @Schema(implementation = Map.class)) }),
+            @ApiResponse(responseCode = "401", description = "Unauthorized", content = { @Content(schema = @Schema()) })
+    })
+    @GetMapping("/search/loan-suggestions/{customerNameOrAccountNumber}")
+    public ResponseEntity<ResponseBodyWrapperDto<List<LoanSuggestionDto>>> searchLoanByCustomerNameOrAcctNo(@PathVariable(name = "customerNameOrAccountNumber")
+                                                                                                            String customerNameOrAccountNumber,
+                                                                                                            @RequestHeader(value = "accessToken") String token,
+                                                                                                            @RequestParam("isLoanRecord") Boolean isLoanRecord) {
+        CommonUtil.getUserDetails(retrieveUserDetailsService, token);
+
+        return ResponseEntity.ok(loanService.fetchLoanSuggestionByCustomerNameOrAccountNumber(customerNameOrAccountNumber, isLoanRecord));
     }
 
     @Operation(summary = "Filter loans by product ID", description = "Filter loans based on the specified product ID")

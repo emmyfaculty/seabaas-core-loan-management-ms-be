@@ -1,5 +1,7 @@
 package com.bazaratech.seabaas.services;
 
+import com.bazaratech.seabaas.client.audit.AuditLogPublisherService;
+import com.bazaratech.seabaas.client.audit.AuditResponseDto;
 import com.bazaratech.seabaas.client.user.UserProfileDto;
 import com.bazaratech.seabaas.dto.EffectiveLoanDetailsDto;
 import com.bazaratech.seabaas.dto.LoanRepaymentScheduleDto;
@@ -18,6 +20,8 @@ import com.bazaratech.seabaas.model.LoanRepaymentScheduleModel;
 import com.bazaratech.seabaas.repository.LoanRepaymentScheduleRepository;
 import com.bazaratech.seabaas.repository.LoanRepository;
 
+import com.bazaratech.seabaas.util.SystemsAuditUtil;
+import com.google.gson.Gson;
 import jakarta.servlet.http.HttpServletRequest;
 
 import java.util.ArrayList;
@@ -33,23 +37,30 @@ import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
 
 @Service
 public class LoanRepaymentScheduleService {
     private final static Logger log = LoggerFactory.getLogger(LoanRepaymentScheduleService.class);
     private final LoanRepository loanRepository;
     private final LoanRepaymentScheduleRepository loanRepaymentScheduleRepository;
+    LocalDateTime startTime = LocalDateTime.now();
+    private final SystemsAuditUtil systemsAuditUtil;
+    private final AuditLogPublisherService auditLogPublisherService;
 
     @Autowired
     public LoanRepaymentScheduleService(LoanRepository loanRepository,
-            LoanRepaymentScheduleRepository loanRepaymentScheduleRepository) {
+                                        LoanRepaymentScheduleRepository loanRepaymentScheduleRepository, SystemsAuditUtil systemsAuditUtil, AuditLogPublisherService auditLogPublisherService) {
         this.loanRepository = loanRepository;
         this.loanRepaymentScheduleRepository = loanRepaymentScheduleRepository;
+        this.systemsAuditUtil = systemsAuditUtil;
+        this.auditLogPublisherService = auditLogPublisherService;
     }
 
     public LoanRepaymentScheduleDto[] generateLoanRepaymentSchedule(UUID loanId, String token, RequestBodyWrapperDto request,
-                                                                    HttpServletRequest httpServletRequest) {
+                                                                    HttpServletRequest httpServletRequest, UserProfileDto userProfile) {
 
+        startTime = LocalDateTime.now();
         Optional<LoanModel> loanOptional = Optional.of(loanRepository.findById(loanId))
                 .orElseThrow(() -> new BadRequestException("Loan not found"));
 
@@ -256,6 +267,7 @@ public class LoanRepaymentScheduleService {
                             Double.parseDouble(decimalFormat.format(outstandingPrincipal)));
 
                     nextLoanSchedule.setDueDate(dueDate);
+                    assert dueDate != null;
                     nextLoanSchedule.setGracePeriod(dueDate.plusDays(graceperiodAddition));
 
                     nextLoanSchedule.setTotalAmount(Double.parseDouble(decimalFormat.format(periodicRepaymentAmount)));
@@ -271,18 +283,27 @@ public class LoanRepaymentScheduleService {
                     nextLoanSchedule.setLastModifiedDate(LocalDateTime.now());
                     nextLoanSchedule.setLoanId(loanId);
                     nextLoanSchedule.setCurrency(loanOptional.get().getCurrency());
-                    nextLoanSchedule.setTenantId("tenant-id");
+                    nextLoanSchedule.setTenantId(userProfile.getTenant_id());
 
                     finalLoanSchedule[i] = nextLoanSchedule;
                 }
             } else {
+                systemsAuditUtil.populateUnsuccessfulCall(auditLogPublisherService,token,userProfile,httpServletRequest, new Gson().toJson(request),""
+                        ,startTime,"generate-repayment-schedule");
+                //log.info("LoanRepaymentScheduleService | generateLoanRepaymentSchedule | AuditLog Response: {}", new Gson().toJson(responseDto));
                 throw new BadRequestException("Invalid loan repayment pattern");
             }
 
+            systemsAuditUtil.populateSuccessCall(auditLogPublisherService,token,userProfile,httpServletRequest, new Gson().toJson(request),""
+                    ,startTime,"generate-repayment-schedule");
+            //log.info("LoanRepaymentScheduleService | generateLoanRepaymentSchedule | AuditLog Response: {}", new Gson().toJson(responseDto));
             updateLoanRepaymentSchedule(loanId, finalLoanSchedule);
             return finalLoanSchedule;
 
         } else {
+            systemsAuditUtil.populateUnsuccessfulCall(auditLogPublisherService,token,userProfile,httpServletRequest, new Gson().toJson(request),""
+                    ,startTime,"generate-repayment-schedule");
+            //log.info("LoanRepaymentScheduleService | generateLoanRepaymentSchedule | AuditLog Response: {}", new Gson().toJson(responseDto));
             throw new BadRequestException("Loan with loan ID " + loanId + " not found");
         }
     }
@@ -448,7 +469,8 @@ public class LoanRepaymentScheduleService {
     }
 
     public LoanRepaymentScheduleResponseDto getLoanRepaymentScheduleList(UUID loanId,
-                                                                       String token, RequestBodyWrapperDto populateUserDetails, HttpServletRequest httpServletRequest) {
+                                                                         String token, RequestBodyWrapperDto request, HttpServletRequest httpServletRequest, UserProfileDto userProfile) {
+        startTime = LocalDateTime.now();
         LoanModel loan = loanRepository.findById(loanId)
                 .orElseThrow(() -> new NotFoundException("Loan for loanId: " + loanId + " not found"));
 
@@ -469,13 +491,13 @@ public class LoanRepaymentScheduleService {
         double totalOutstandingFees = 0.0;
 
         for (LoanRepaymentScheduleModel loanRepaymentScheduleModel : rawLoanSchedule) {
-            totalAccuredInterest += loanRepaymentScheduleModel.getInterestAccrued();
-            totalFees += loanRepaymentScheduleModel.getFees();
-            totalPaidPrincipal += loanRepaymentScheduleModel.getPrincipalPaid();
-            totalPaidInterest += loanRepaymentScheduleModel.getInterestPaid();
-            totalPaidFees += loanRepaymentScheduleModel.getFeesPaid();
-            totalOutstandingPrincipal += loanRepaymentScheduleModel.getPrincipal();
-            totalOutstandingInterest += loanRepaymentScheduleModel.getInterest();
+            totalAccuredInterest += loanRepaymentScheduleModel.getInterestAccrued() == null ? 0 : loanRepaymentScheduleModel.getInterestAccrued();
+            totalFees += loanRepaymentScheduleModel.getFees() == null ? 0 : loanRepaymentScheduleModel.getFees();
+            totalPaidPrincipal += loanRepaymentScheduleModel.getPrincipalPaid() == null ? 0 : loanRepaymentScheduleModel.getPrincipalPaid();
+            totalPaidInterest += loanRepaymentScheduleModel.getInterestPaid() == null ? 0 : loanRepaymentScheduleModel.getInterestPaid();
+            totalPaidFees += loanRepaymentScheduleModel.getFeesPaid() == null ? 0 : loanRepaymentScheduleModel.getFeesPaid();
+            totalOutstandingPrincipal += loanRepaymentScheduleModel.getPrincipal() == null ? 0 : loanRepaymentScheduleModel.getPrincipal();
+            totalOutstandingInterest += loanRepaymentScheduleModel.getInterest() == null ? 0 : loanRepaymentScheduleModel.getInterest();
 
             LoanRepaymentScheduleDto loanRepaymentScheduleDto = new LoanRepaymentScheduleDto();
             loanRepaymentScheduleDto.setDueDate(loanRepaymentScheduleModel.getDueDate());
@@ -516,6 +538,9 @@ public class LoanRepaymentScheduleService {
         loanRepaymentScheduleResponseDto.setTotalOutstandingFees(totalOutstandingFees);
         loanRepaymentScheduleResponseDto.setSchedule(loanRepaymentScheduleDtoList);
 
+        systemsAuditUtil.populateSuccessCall(auditLogPublisherService,token,userProfile,httpServletRequest, new Gson().toJson(request),""
+                ,startTime,"retrieve-repayment-schedule");
+        //log.info("LoanRepaymentScheduleService | getLoanRepaymentScheduleList | AuditLog Response: {}", new Gson().toJson(responseDto));
         return loanRepaymentScheduleResponseDto;
     }
 
