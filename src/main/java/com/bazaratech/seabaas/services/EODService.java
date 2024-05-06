@@ -7,12 +7,10 @@ import com.bazaratech.seabaas.client.account.AccountResponseDto;
 import com.bazaratech.seabaas.client.account.AccountRetrieverClient;
 import com.bazaratech.seabaas.client.charge.ChargeDetailRetriever;
 import com.bazaratech.seabaas.client.audit.AuditLogPublisherService;
-import com.bazaratech.seabaas.client.audit.AuditResponseDto;
 import com.bazaratech.seabaas.client.product.RetrieveProductDetails;
 import com.bazaratech.seabaas.client.tax.TaxDetailRetriever;
 import com.bazaratech.seabaas.client.user.UserProfileDto;
 import com.bazaratech.seabaas.dto.AccountingEntryDto;
-import com.bazaratech.seabaas.dto.EffectiveLoanDetailsDto;
 import com.bazaratech.seabaas.dto.ProductResponseDto;
 import com.bazaratech.seabaas.dto.request.CustomerJournalDto;
 import com.bazaratech.seabaas.dto.request.RequestBodyWrapperDto;
@@ -38,12 +36,10 @@ import org.slf4j.LoggerFactory;
 import org.springframework.http.ResponseEntity;
 import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Service;
-
 import java.sql.Timestamp;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.*;
-import java.util.concurrent.CompletableFuture;
 
 @Service
 public class EODService {
@@ -51,18 +47,13 @@ public class EODService {
     public static final String POSTED_CHARGE_AMOUNT = "charge";
     private final LoanRepository loanRepository;
     private final Logger log = LoggerFactory.getLogger(this.getClass());
-    private LoanRepaymentScheduleRepository loanRepaymentScheduleRepository;
-    private EODRecordRepository eodRecordRepository;
-    private LoanDisbursementService loanDisbursementService;
-    private RetrieveProductDetails productDetails;
-    private AccountRetrieverClient accountRetrieverClient;
-    private final TaxDetailRetriever taxDetailRetriever;
-    private final ChargeDetailRetriever chargeDetailsRetriever;
     private final LoanRepaymentScheduleRepository loanRepaymentScheduleRepository;
     private final EODRecordRepository eodRecordRepository;
     private final LoanDisbursementService loanDisbursementService;
     private final RetrieveProductDetails productDetails;
     private final AccountRetrieverClient accountRetrieverClient;
+    private final TaxDetailRetriever taxDetailRetriever;
+    private final ChargeDetailRetriever chargeDetailsRetriever;
     private final SystemsAuditUtil systemsAuditUtil;
     private final AuditLogPublisherService auditLogPublisherService;
     LocalDateTime startTime = LocalDateTime.now();
@@ -75,9 +66,8 @@ public class EODService {
 
     public EODService(LoanRepository loanRepository, LoanRepaymentScheduleRepository loanRepaymentScheduleRepository,
                       EODRecordRepository eodRecordRepository, LoanDisbursementService loanDisbursementService,
-                      AccountRetrieverClient accountRetrieverClient, RetrieveProductDetails productDetails, SystemsAuditUtil systemsAuditUtil, AuditLogPublisherService auditLogPublisherService) {
-            EODRecordRepository eodRecordRepository, LoanDisbursementService loanDisbursementService, TaxDetailRetriever taxDetailRetriever,
-            AccountRetrieverClient accountRetrieverClient, RetrieveProductDetails productDetails, ChargeDetailRetriever chargeDetailsRetriever) {
+                      AccountRetrieverClient accountRetrieverClient, RetrieveProductDetails productDetails, SystemsAuditUtil systemsAuditUtil, AuditLogPublisherService auditLogPublisherService,
+                      TaxDetailRetriever taxDetailRetriever, ChargeDetailRetriever chargeDetailsRetriever) {
         this.loanRepository = loanRepository;
         this.loanRepaymentScheduleRepository = loanRepaymentScheduleRepository;
         this.eodRecordRepository = eodRecordRepository;
@@ -320,6 +310,7 @@ public class EODService {
                     Double totalPrincipalOwed = schedule.getPrincipal();
 
                     Double totalChargesOwed = 0.00;
+                    Double totalPenalty = 0.00;
                     Double totalTaxesOwed = 0.00;
                     Double totalTaxAppliedToChargesOnInterestRepayment;
                     Double totalTaxAppliedToChargesOnInterestPrincipal;
