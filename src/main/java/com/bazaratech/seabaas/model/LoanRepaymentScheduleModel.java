@@ -62,6 +62,9 @@ public class LoanRepaymentScheduleModel implements Serializable {
     @Column(name = "fees")
     private Double fees;
 
+    @Column(name = "taxes")
+    private Double taxes;
+
     @Column(name = "penalty")
     private Double penalty;
 
@@ -85,6 +88,9 @@ public class LoanRepaymentScheduleModel implements Serializable {
 
     @Column(name = "fees_paid")
     private Double feesPaid;
+
+    @Column(name = "taxes_paid")
+    private Double taxesPaid;
 
     @Column(name = "penalty_paid")
     private Double penaltyPaid;
