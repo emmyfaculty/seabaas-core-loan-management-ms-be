@@ -1,10 +1,7 @@
 package com.bazaratech.seabaas.repository;
 
-import com.bazaratech.seabaas.dto.ApplicationStageCountDto;
-import com.bazaratech.seabaas.enums.DisbursementMethodEnum;
-import com.bazaratech.seabaas.enums.LoanActivityState;
-import com.bazaratech.seabaas.enums.LoanStatus;
-import com.bazaratech.seabaas.enums.RequestStatusEnum;
+import com.bazaratech.seabaas.dto.response.LoanSuggestionDto;
+import com.bazaratech.seabaas.enums.*;
 import com.bazaratech.seabaas.model.LoanModel;
 
 import org.springframework.data.domain.Page;
@@ -13,6 +10,7 @@ import org.springframework.data.jpa.domain.Specification;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -51,10 +49,15 @@ public interface LoanRepository extends JpaRepository<LoanModel, UUID> {
 
     List<LoanModel> findAllByStatusAndDisburseMethod(LoanStatus status,DisbursementMethodEnum disbursementMethod);
 
-    @Query("SELECT new com.bazaratech.seabaas.dto.ApplicationStageCountDto(l.applicationStage, Count(l.applicationStage)) FROM LoanModel  l WHERE l.isLoanRequest = true GROUP BY l.applicationStage")
-    List<ApplicationStageCountDto> countAllByApplicationStageWhereIsRequestIsTrue();
 
     Page<LoanModel> findAllByAcctNoAndStatusInAndRequestStatusAndApplicationStageIn(String acctNo, List<LoanStatus> statuses, RequestStatusEnum requestStatus, List<LoanActivityState> applicationStages, Pageable pageable);
+
+@Query("SELECT new com.bazaratech.seabaas.dto.response.LoanSuggestionDto(l.productName, l.loanId) FROM LoanModel l WHERE " +
+        "(LOWER(l.acctNo) LIKE CONCAT('%', LOWER(:acctNoOrCustomerName), '%') OR " +
+        "LOWER(l.customerName) LIKE CONCAT('%', LOWER(:acctNoOrCustomerName), '%')) AND " +
+        "l.isLoanRecord = :isLoanRecord")
+    List<LoanSuggestionDto> findAllByAcctNoLikeOrCustomerNameLike(@Param("acctNoOrCustomerName") String acctNoOrCustomerName,
+                                                                  @Param("isLoanRecord") boolean isLoanRecord);
 
     @Transactional
     @Modifying

@@ -1,0 +1,60 @@
+package com.bazaratech.seabaas.model.criteriaquery;
+
+import com.bazaratech.seabaas.dto.ApplicationStageCountDto;
+import com.bazaratech.seabaas.model.LoanModel;
+import jakarta.persistence.EntityManager;
+import jakarta.persistence.PersistenceContext;
+import jakarta.persistence.criteria.CriteriaBuilder;
+import jakarta.persistence.criteria.CriteriaQuery;
+import jakarta.persistence.criteria.Predicate;
+import jakarta.persistence.criteria.Root;
+import org.springframework.stereotype.Component;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.UUID;
+
+@Component
+public class ApplicationStageCountCriteria {
+
+    @PersistenceContext
+    private EntityManager entityManager;
+
+
+    public List<ApplicationStageCountDto> countAllByApplicationStage(UUID initiatedByOrCreatedByMe, UUID sentToOrApprovedByMe, String branch,
+                                                                     Boolean isRequest, Boolean isRecord) {
+         CriteriaBuilder cb = entityManager.getCriteriaBuilder();
+        CriteriaQuery<ApplicationStageCountDto> cq = cb.createQuery(ApplicationStageCountDto.class);
+        Root<LoanModel> loan = cq.from(LoanModel.class);
+
+        // Construct select with constructor expression
+        cq.select(cb.construct(
+                ApplicationStageCountDto.class,
+                loan.get("applicationStage"),
+                cb.count(loan.get("applicationStage"))
+        ));
+
+        // Build where conditions dynamically
+        List<Predicate> predicates = new ArrayList<>();
+        if (initiatedByOrCreatedByMe != null) {
+            predicates.add(cb.equal(loan.get("createdById"), initiatedByOrCreatedByMe));
+        }
+        if (sentToOrApprovedByMe != null) {
+            predicates.add(cb.equal(loan.get("reviewedById"), sentToOrApprovedByMe));
+        }
+        if (branch != null) {
+            predicates.add(cb.equal(loan.get("reviewerBranch"), branch));
+        }
+        if (isRequest != null) {
+            predicates.add(cb.equal(loan.get("isLoanRequest"), isRequest));
+        }
+        if (isRecord != null) {
+            predicates.add(cb.equal(loan.get("isLoanRecord"), isRecord));
+        }
+
+        cq.where(cb.and(predicates.toArray(new Predicate[0])));
+        cq.groupBy(loan.get("applicationStage"));
+
+        return entityManager.createQuery(cq).getResultList();
+    }
+}
