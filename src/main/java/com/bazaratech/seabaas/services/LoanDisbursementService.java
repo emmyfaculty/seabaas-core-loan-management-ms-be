@@ -92,6 +92,7 @@ public class LoanDisbursementService {
     @Transactional
     public boolean disburseLoanToCustomer(final LoanModel loan, final String accessToken) {
 
+        journalTransactionsMap.clear(); // clears previous transactions from the Map.
         boolean isDisbursementSuccess = false;
         AccountEventEnum eventName = AccountEventEnum.Disbursement;
         JournalResponseStatus journalResponse = null;
@@ -147,7 +148,7 @@ public class LoanDisbursementService {
             isDisbursementSuccess = true;
         } catch (Exception exception) {
             log.error("loan disbursement error: ", exception);
-            //initiateJournalTransactionsReversal();
+            initiateJournalTransactionsReversal();
             throw new InternalErrorException(exception.getMessage());
         }
         return isDisbursementSuccess;
@@ -444,14 +445,14 @@ public class LoanDisbursementService {
     }
 
     public double getTotalTaxAmountPerAccountEvent(final ProductResponseDto productResponseDto,
-                                                   AccountEventEnum eventName, double amount, final String accessToken) {
+                                                   String eventName, double amount, final String accessToken) {
 
         double totalPayableTax = 0.00;
         if (productResponseDto.getResponseData().getChargeAndTaxResponse() != null) {
             ProductChargeAndTaxResponseBodyDto chargeAndTaxResponseDto = productResponseDto.getResponseData().getChargeAndTaxResponse();
             if (!chargeAndTaxResponseDto.getChargesTaxesPenalties().isEmpty()) {
                 totalPayableTax = chargeAndTaxResponseDto.getChargesTaxesPenalties().stream()
-                        .filter((entry) -> entry.getApplicableType().equals(ChargeAndTaxApplicableType.Taxes) && entry.getEvent().equalsIgnoreCase(eventName.name()))
+                        .filter((entry) -> entry.getApplicableType().equals(ChargeAndTaxApplicableType.Taxes) && entry.getEvent().equalsIgnoreCase(eventName))
                         .mapToDouble((tax) -> {
                             TaxResponseBodyDto taxResponseBodyDto = taxDetailRetriever.retrieveTaxDetails(tax.getEventId(), prependBearerToAccessToken(accessToken));
                             double payableTax = calculateTotalPayableTaxChargeOnLoan(taxResponseBodyDto.getData().getTax_values(), amount);
@@ -463,15 +464,15 @@ public class LoanDisbursementService {
     }
 
     public double getTotalChargesAmountPerAccountEvent(final ProductResponseDto productResponseDto,
-                                                       AccountEventEnum eventName, double amount, final String accessToken) {
+                                                       String eventName, double amount, final String accessToken) {
 
         double totalPayableCharges = 0.00;
         if (productResponseDto.getResponseData().getChargeAndTaxResponse() != null) {
             ProductChargeAndTaxResponseBodyDto chargeAndTaxResponseDto = productResponseDto.getResponseData().getChargeAndTaxResponse();
             if (!chargeAndTaxResponseDto.getChargesTaxesPenalties().isEmpty()) {
-                chargeAndTaxResponseDto.getChargesTaxesPenalties().stream()
+                totalPayableCharges = chargeAndTaxResponseDto.getChargesTaxesPenalties().stream()
                         .filter((entry) -> entry.getApplicableType().equals(ChargeAndTaxApplicableType.Charges)
-                                && entry.getEvent().equalsIgnoreCase(eventName.name()))
+                                && entry.getEvent().equalsIgnoreCase(eventName))
                         .mapToDouble((charge) -> {
                             ChargeResponseBodyDto chargeResponseBodyDto = chargeDetailsRetriever.retrieveChargeDetails(charge.getEventId(), prependBearerToAccessToken(accessToken));
                             double payableCharge = calculateTotalPayableChargesOnLoan(chargeResponseBodyDto.getData().getCharge_value(), amount);
@@ -485,7 +486,7 @@ public class LoanDisbursementService {
     }
 
     public double getTotalTaxAppliedToChargesPerAccountEvent(final ProductResponseDto productResponseDto,
-                                                             AccountEventEnum eventName, double amount, final String accessToken) {
+                                                             String eventName, double amount, final String accessToken) {
 
         double totalPayableTaxOnCharges = 0.00;
         if (productResponseDto.getResponseData().getChargeAndTaxResponse() != null) {
@@ -493,7 +494,7 @@ public class LoanDisbursementService {
             if (!chargeAndTaxResponseDto.getChargesTaxesPenalties().isEmpty()) {
 
                 for (ChargesTaxesPenaltyDto charge : chargeAndTaxResponseDto.getChargesTaxesPenalties()) {
-                    if (charge.getApplicableType().equals(ChargeAndTaxApplicableType.Charges) && charge.getEvent().equalsIgnoreCase(eventName.name())) {
+                    if (charge.getApplicableType().equals(ChargeAndTaxApplicableType.Charges) && charge.getEvent().equalsIgnoreCase(eventName)) {
                         ChargeResponseBodyDto chargeResponseBodyDto = chargeDetailsRetriever.retrieveChargeDetails(charge.getEventId(), prependBearerToAccessToken(accessToken));
 
                         totalPayableTaxOnCharges = chargeResponseBodyDto.getData().getCharge_applicable_taxes().stream()
@@ -725,7 +726,6 @@ public class LoanDisbursementService {
             } else {
                 errors = journalResponseNode.get("ErrorMessage").asText();
                 log.error("An error occurred while trying to post journal transaction: Exception details: {}", errors);
-                //initiateJournalTransactionsReversal();
                 throw new InternalErrorException("An error occurred while trying to post journal transaction: Exception details: " + errors);
             }
             journalResponseStatus = JournalResponseStatus.builder()

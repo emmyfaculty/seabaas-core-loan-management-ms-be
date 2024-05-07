@@ -45,6 +45,8 @@ import java.util.*;
 public class EODService {
     public static final String POSTED_TAX_AMOUNT = "tax";
     public static final String POSTED_CHARGE_AMOUNT = "charge";
+    public static final String INTEREST_REPAYMENT = "Interest Repayment";
+    public static final String PRINCIPAL_REPAYMENT = "Principal Repayment";
     private final LoanRepository loanRepository;
     private final Logger log = LoggerFactory.getLogger(this.getClass());
     private final LoanRepaymentScheduleRepository loanRepaymentScheduleRepository;
@@ -312,22 +314,28 @@ public class EODService {
                     Double totalChargesOwed = 0.00;
                     Double totalPenalty = 0.00;
                     Double totalTaxesOwed = 0.00;
-                    Double totalTaxAppliedToChargesOnInterestRepayment;
-                    Double totalTaxAppliedToChargesOnInterestPrincipal;
+                    Double totalTaxAppliedToChargesOnInterestRepayment = 0.00;
+                    Double totalTaxAppliedToChargesOnInterestPrincipal = 0.00;
                     Map<String, Double> postedTaxChargeResultMap = new HashMap<>();
 
                     ProductResponseDto productResponseDto = productDetails.retrieveProductDetails(loan.getProductId(),accessToken);
                     if (LoanRepaymentStatus.DUE == schedule.getPaymentStatus()) {
                         // charges and taxes on interest repayments
-                        Double totalChargeAmountOnInterestRepayment = loanDisbursementService.getTotalChargesAmountPerAccountEvent(productResponseDto, AccountEventEnum.InterestRepayment, totalInterestOwed, accessToken);
-                        totalTaxAppliedToChargesOnInterestRepayment = loanDisbursementService.getTotalTaxAppliedToChargesPerAccountEvent(productResponseDto, AccountEventEnum.InterestRepayment, totalInterestOwed, accessToken);
-                        Double totalTaxAmountOnInterestRepayment = loanDisbursementService.getTotalTaxAmountPerAccountEvent(productResponseDto, AccountEventEnum.InterestRepayment, totalInterestOwed, accessToken);
-
+                        Double totalChargeAmountOnInterestRepayment = 0.00;
+                        Double totalTaxAmountOnInterestRepayment = 0.00;
+                        if (totalInterestOwed > 0) {
+                            totalChargeAmountOnInterestRepayment = loanDisbursementService.getTotalChargesAmountPerAccountEvent(productResponseDto, INTEREST_REPAYMENT, totalInterestOwed, accessToken);
+                            totalTaxAppliedToChargesOnInterestRepayment = loanDisbursementService.getTotalTaxAppliedToChargesPerAccountEvent(productResponseDto, INTEREST_REPAYMENT, totalInterestOwed, accessToken);
+                            totalTaxAmountOnInterestRepayment = loanDisbursementService.getTotalTaxAmountPerAccountEvent(productResponseDto, INTEREST_REPAYMENT, totalInterestOwed, accessToken);
+                        }
                         // charges and taxes on principal repayments
-                        Double totalChargeAmountOnInterestPrincipal = loanDisbursementService.getTotalChargesAmountPerAccountEvent(productResponseDto, AccountEventEnum.PrincipalRepayment, totalPrincipalOwed, accessToken);
-                        totalTaxAppliedToChargesOnInterestPrincipal = loanDisbursementService.getTotalTaxAppliedToChargesPerAccountEvent(productResponseDto, AccountEventEnum.PrincipalRepayment, totalPrincipalOwed, accessToken);
-                        Double totalTaxAmountOnInterestPrincipal = loanDisbursementService.getTotalTaxAmountPerAccountEvent(productResponseDto, AccountEventEnum.PrincipalRepayment, totalPrincipalOwed, accessToken);
-
+                        Double totalChargeAmountOnInterestPrincipal = 0.00;
+                        Double totalTaxAmountOnInterestPrincipal = 0.00;
+                        if (totalPrincipalOwed > 0) {
+                            totalChargeAmountOnInterestPrincipal = loanDisbursementService.getTotalChargesAmountPerAccountEvent(productResponseDto, PRINCIPAL_REPAYMENT, totalPrincipalOwed, accessToken);
+                            totalTaxAppliedToChargesOnInterestPrincipal = loanDisbursementService.getTotalTaxAppliedToChargesPerAccountEvent(productResponseDto, PRINCIPAL_REPAYMENT, totalPrincipalOwed, accessToken);
+                            totalTaxAmountOnInterestPrincipal = loanDisbursementService.getTotalTaxAmountPerAccountEvent(productResponseDto, PRINCIPAL_REPAYMENT, totalPrincipalOwed, accessToken);
+                        }
                         totalTaxesOwed = totalTaxAppliedToChargesOnInterestRepayment + totalTaxAmountOnInterestRepayment + totalTaxAppliedToChargesOnInterestPrincipal + totalTaxAmountOnInterestPrincipal;
                         totalChargesOwed = totalChargeAmountOnInterestRepayment + totalChargeAmountOnInterestPrincipal;
 
@@ -359,12 +367,20 @@ public class EODService {
                     if (totalOwedChargesAndTaxes > 0 && totalOwedChargesAndTaxes < amountPayable) {
                         amountPayable = amountPayable - totalOwedChargesAndTaxes;
                         try {
-                        postInterestOrPrincipalRepaymentTaxToJournal(postedTaxChargeResultMap, loan, totalInterestOwed, AccountEventEnum.InterestRepayment, schedule, productResponseDto, accessToken);
-                        postInterestOrPrincipalChargesToJournal(postedTaxChargeResultMap, loan, productResponseDto, totalInterestOwed, AccountEventEnum.InterestRepayment, schedule, accessToken);
-                        postInterestOrPrincipalRepaymentTaxToJournal(postedTaxChargeResultMap, loan, totalPrincipalOwed, AccountEventEnum.PrincipalRepayment, schedule, productResponseDto, accessToken);
-                        postInterestOrPrincipalChargesToJournal(postedTaxChargeResultMap, loan, productResponseDto, totalPrincipalOwed, AccountEventEnum.PrincipalRepayment, schedule, accessToken);
-                        schedule.setTaxesPaid(postedTaxChargeResultMap.get(POSTED_TAX_AMOUNT));
-                        schedule.setFeesPaid(postedTaxChargeResultMap.get(POSTED_CHARGE_AMOUNT));
+                            if (totalInterestOwed > 0) {
+                                postInterestOrPrincipalRepaymentTaxToJournal(postedTaxChargeResultMap, loan, totalInterestOwed, INTEREST_REPAYMENT, schedule, productResponseDto, accessToken);
+                                postInterestOrPrincipalChargesToJournal(postedTaxChargeResultMap, loan, productResponseDto, totalInterestOwed, INTEREST_REPAYMENT, schedule, accessToken);
+                            }
+                            if (totalPrincipalOwed > 0) {
+                                postInterestOrPrincipalRepaymentTaxToJournal(postedTaxChargeResultMap, loan, totalPrincipalOwed, PRINCIPAL_REPAYMENT, schedule, productResponseDto, accessToken);
+                                postInterestOrPrincipalChargesToJournal(postedTaxChargeResultMap, loan, productResponseDto, totalPrincipalOwed, PRINCIPAL_REPAYMENT, schedule, accessToken);
+                            }
+                            if (postedTaxChargeResultMap.get(POSTED_TAX_AMOUNT).doubleValue() > 0) {
+                                schedule.setTaxesPaid(postedTaxChargeResultMap.get(POSTED_TAX_AMOUNT));
+                            }
+                            if (postedTaxChargeResultMap.get(POSTED_CHARGE_AMOUNT).doubleValue() > 0) {
+                                schedule.setFeesPaid(postedTaxChargeResultMap.get(POSTED_CHARGE_AMOUNT));
+                            }
                         }  catch (Exception e) {
                             log.error("EodActivitiesService | Error paying taxes and charges for loan ID ["
                                     + loan.getLoanId() + "]", e);
@@ -473,14 +489,14 @@ public class EODService {
     }
 
     public Map<String, Double> postInterestOrPrincipalChargesToJournal(Map<String, Double> postedTaxChargeResultMap, final LoanModel loan, final ProductResponseDto productResponseDto, Double amount,
-                                                            AccountEventEnum eventName, final LoanRepaymentScheduleModel scheduleModel, final String accessToken) {
+                                                            String eventName, final LoanRepaymentScheduleModel scheduleModel, final String accessToken) {
 
         if (productResponseDto.getResponseData().getChargeAndTaxResponse() != null) {
             ProductChargeAndTaxResponseBodyDto chargeAndTaxResponseDto = productResponseDto.getResponseData().getChargeAndTaxResponse();
             if (!chargeAndTaxResponseDto.getChargesTaxesPenalties().isEmpty()) {
                 chargeAndTaxResponseDto.getChargesTaxesPenalties().stream()
                         .filter((entry) -> entry.getApplicableType().equals(ChargeAndTaxApplicableType.Charges)
-                                && entry.getEvent().equalsIgnoreCase(eventName.name()))
+                                && entry.getEvent().equalsIgnoreCase(eventName))
                         .forEach((charge) -> {
                             ChargeResponseBodyDto chargeResponseBodyDto = chargeDetailsRetriever.retrieveChargeDetails(charge.getEventId(), loanDisbursementService.prependBearerToAccessToken(accessToken));
                             Double totalPayableCharge = loanDisbursementService.calculateTotalPayableChargesOnLoan(chargeResponseBodyDto.getData().getCharge_value(), amount);
@@ -492,14 +508,14 @@ public class EODService {
                                 String currency = chargeResponseBodyDto.getData().getCurrency();
                                 CustomerJournalDto.CreditEntries chargeCreditEntry = CustomerJournalDto.CreditEntries.builder()
                                         .creditAmount(totalPayableCharge)
-                                        .creditNarration(eventName.name() + " | "+ charge.getChargeName() +" | for loan repayment schedule ID [" + scheduleModel.getId() +"]")
+                                        .creditNarration(eventName + " | "+ charge.getChargeName() +" | for loan repayment schedule ID [" + scheduleModel.getId() +"]")
                                         .creditAccountNumber(chargeResponseBodyDto.getData().getCharge_impacted_ledgers().get(0).getLedger_code())
                                         .build();
 
                                 // create debit entry - that will later be posted to the journal
                                 CustomerJournalDto.DebitEntries chargeDebitEntry = CustomerJournalDto.DebitEntries.builder()
                                         .debitAmount(totalPayableCharge)
-                                        .debitNarration(eventName.name() + " | "+ charge.getChargeName())
+                                        .debitNarration(eventName +" | "+ charge.getChargeName())
                                         .debitAccountNumber(loan.getDisburseAcct())
                                         .build();
 
@@ -533,13 +549,13 @@ public class EODService {
                                             if (totalPayableTax > 0) {
                                                 CustomerJournalDto.CreditEntries taxCreditEntry = CustomerJournalDto.CreditEntries.builder()
                                                         .creditAmount(totalPayableTax)
-                                                        .creditNarration(eventName.name() + " | Tax charged on "+ charge.getChargeName() +" | for loan repayment schedule ID [" + scheduleModel.getId() +"]")
+                                                        .creditNarration(eventName + " | Tax charged on "+ charge.getChargeName() +" | for loan repayment schedule ID [" + scheduleModel.getId() +"]")
                                                         .creditAccountNumber(taxResponseBodyDto.getData().getTax_impacted_ledgers().get(0).getLedger_code())
                                                         .build();
 
                                                 CustomerJournalDto.DebitEntries taxDebitEntry = CustomerJournalDto.DebitEntries.builder()
                                                         .debitAmount(totalPayableTax)
-                                                        .debitNarration(eventName.name() + " | Tax charged on "+ charge.getChargeName())
+                                                        .debitNarration(eventName + " | Tax charged on "+ charge.getChargeName())
                                                         .debitAccountNumber(loan.getDisburseAcct())
                                                         .build();
 
@@ -570,7 +586,7 @@ public class EODService {
         return postedTaxChargeResultMap;
     }
 
-    public Map<String, Double> postInterestOrPrincipalRepaymentTaxToJournal(Map<String, Double> postedTaxChargeResultMap, LoanModel loan, final Double amount, AccountEventEnum eventName,
+    public Map<String, Double> postInterestOrPrincipalRepaymentTaxToJournal(Map<String, Double> postedTaxChargeResultMap, LoanModel loan, final Double amount, String eventName,
                                                                             LoanRepaymentScheduleModel scheduleModel, final ProductResponseDto productResponseDto,
                                                                             final String accessToken) {
 
@@ -580,7 +596,7 @@ public class EODService {
                 //  for interest repayment
                 chargeAndTaxResponseDto.getChargesTaxesPenalties().stream()
                         .filter((entry) -> entry.getApplicableType().equals(ChargeAndTaxApplicableType.Taxes)
-                                && entry.getEvent().equalsIgnoreCase(eventName.name()))
+                                && entry.getEvent().equalsIgnoreCase(eventName))
                         .forEach((tax) -> {
                             TaxResponseBodyDto taxResponseBodyDto = taxDetailRetriever.retrieveTaxDetails(tax.getEventId(), loanDisbursementService.prependBearerToAccessToken(accessToken));
                             double taxAmt = loanDisbursementService.calculateTotalPayableTaxChargeOnLoan(taxResponseBodyDto.getData().getTax_values(), amount);
@@ -591,13 +607,13 @@ public class EODService {
                                 String currency = taxResponseBodyDto.getData().getCurrency();
                                 CustomerJournalDto.CreditEntries taxCreditEntry = CustomerJournalDto.CreditEntries.builder()
                                         .creditAmount(taxAmt)
-                                        .creditNarration(eventName.name() +" | "+ tax.getChargeName() +" | for loan repayment schedule ID [" + scheduleModel.getId() +"]")
+                                        .creditNarration(eventName +" | "+ tax.getChargeName() +" | for loan repayment schedule ID [" + scheduleModel.getId() +"]")
                                         .creditAccountNumber(taxResponseBodyDto.getData().getTax_impacted_ledgers().get(0).getLedger_code())
                                         .build();
 
                                 CustomerJournalDto.DebitEntries taxDebitEntry = CustomerJournalDto.DebitEntries.builder()
                                         .debitAmount(taxAmt)
-                                        .debitNarration(eventName.name() +" | "+ tax.getChargeName())
+                                        .debitNarration(eventName +" | "+ tax.getChargeName())
                                         .debitAccountNumber(loan.getDisburseAcct())
                                         .build();
 
