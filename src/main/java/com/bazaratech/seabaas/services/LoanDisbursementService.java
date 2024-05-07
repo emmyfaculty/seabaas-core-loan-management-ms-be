@@ -21,7 +21,10 @@ import com.bazaratech.seabaas.exceptions.BadRequestException;
 import com.bazaratech.seabaas.exceptions.InternalErrorException;
 import com.bazaratech.seabaas.exceptions.NotFoundException;
 import com.bazaratech.seabaas.exceptions.UnProcessableEntityException;
-import com.bazaratech.seabaas.model.*;
+import com.bazaratech.seabaas.model.ChargeAndTaxModel;
+import com.bazaratech.seabaas.model.DisburseLoanDetailsModel;
+import com.bazaratech.seabaas.model.EquityContributionModel;
+import com.bazaratech.seabaas.model.LoanModel;
 import com.bazaratech.seabaas.repository.ChargesAndTaxesRepository;
 import com.bazaratech.seabaas.repository.EquityContributionRepository;
 import com.bazaratech.seabaas.repository.LoanDisbursementDetailsRepository;
@@ -92,7 +95,6 @@ public class LoanDisbursementService {
     @Transactional
     public boolean disburseLoanToCustomer(final LoanModel loan, final String accessToken) {
 
-        journalTransactionsMap.clear(); // clears previous transactions from the Map.
         boolean isDisbursementSuccess = false;
         AccountEventEnum eventName = AccountEventEnum.Disbursement;
         JournalResponseStatus journalResponse = null;
@@ -148,7 +150,7 @@ public class LoanDisbursementService {
             isDisbursementSuccess = true;
         } catch (Exception exception) {
             log.error("loan disbursement error: ", exception);
-            initiateJournalTransactionsReversal();
+            //initiateJournalTransactionsReversal();
             throw new InternalErrorException(exception.getMessage());
         }
         return isDisbursementSuccess;
@@ -444,72 +446,6 @@ public class LoanDisbursementService {
         return chargeAndTaxModel;
     }
 
-    public double getTotalTaxAmountPerAccountEvent(final ProductResponseDto productResponseDto,
-                                                   String eventName, double amount, final String accessToken) {
-
-        double totalPayableTax = 0.00;
-        if (productResponseDto.getResponseData().getChargeAndTaxResponse() != null) {
-            ProductChargeAndTaxResponseBodyDto chargeAndTaxResponseDto = productResponseDto.getResponseData().getChargeAndTaxResponse();
-            if (!chargeAndTaxResponseDto.getChargesTaxesPenalties().isEmpty()) {
-                totalPayableTax = chargeAndTaxResponseDto.getChargesTaxesPenalties().stream()
-                        .filter((entry) -> entry.getApplicableType().equals(ChargeAndTaxApplicableType.Taxes) && entry.getEvent().equalsIgnoreCase(eventName))
-                        .mapToDouble((tax) -> {
-                            TaxResponseBodyDto taxResponseBodyDto = taxDetailRetriever.retrieveTaxDetails(tax.getEventId(), prependBearerToAccessToken(accessToken));
-                            double payableTax = calculateTotalPayableTaxChargeOnLoan(taxResponseBodyDto.getData().getTax_values(), amount);
-                            return payableTax;
-                        }).sum();
-            }
-        }
-        return totalPayableTax;
-    }
-
-    public double getTotalChargesAmountPerAccountEvent(final ProductResponseDto productResponseDto,
-                                                       String eventName, double amount, final String accessToken) {
-
-        double totalPayableCharges = 0.00;
-        if (productResponseDto.getResponseData().getChargeAndTaxResponse() != null) {
-            ProductChargeAndTaxResponseBodyDto chargeAndTaxResponseDto = productResponseDto.getResponseData().getChargeAndTaxResponse();
-            if (!chargeAndTaxResponseDto.getChargesTaxesPenalties().isEmpty()) {
-                totalPayableCharges = chargeAndTaxResponseDto.getChargesTaxesPenalties().stream()
-                        .filter((entry) -> entry.getApplicableType().equals(ChargeAndTaxApplicableType.Charges)
-                                && entry.getEvent().equalsIgnoreCase(eventName))
-                        .mapToDouble((charge) -> {
-                            ChargeResponseBodyDto chargeResponseBodyDto = chargeDetailsRetriever.retrieveChargeDetails(charge.getEventId(), prependBearerToAccessToken(accessToken));
-                            double payableCharge = calculateTotalPayableChargesOnLoan(chargeResponseBodyDto.getData().getCharge_value(), amount);
-                            return payableCharge;
-                        })
-                        .sum();
-            }
-        }
-
-        return totalPayableCharges;
-    }
-
-    public double getTotalTaxAppliedToChargesPerAccountEvent(final ProductResponseDto productResponseDto,
-                                                             String eventName, double amount, final String accessToken) {
-
-        double totalPayableTaxOnCharges = 0.00;
-        if (productResponseDto.getResponseData().getChargeAndTaxResponse() != null) {
-            ProductChargeAndTaxResponseBodyDto chargeAndTaxResponseDto = productResponseDto.getResponseData().getChargeAndTaxResponse();
-            if (!chargeAndTaxResponseDto.getChargesTaxesPenalties().isEmpty()) {
-
-                for (ChargesTaxesPenaltyDto charge : chargeAndTaxResponseDto.getChargesTaxesPenalties()) {
-                    if (charge.getApplicableType().equals(ChargeAndTaxApplicableType.Charges) && charge.getEvent().equalsIgnoreCase(eventName)) {
-                        ChargeResponseBodyDto chargeResponseBodyDto = chargeDetailsRetriever.retrieveChargeDetails(charge.getEventId(), prependBearerToAccessToken(accessToken));
-
-                        totalPayableTaxOnCharges = chargeResponseBodyDto.getData().getCharge_applicable_taxes().stream()
-                                .mapToDouble((applicableTax) -> {
-                                    TaxResponseBodyDto taxResponseBodyDto = taxDetailRetriever.retrieveTaxDetails(applicableTax.getTax_id(), prependBearerToAccessToken(accessToken));
-                                    double payableTax = calculateTotalPayableTaxChargeOnLoan(taxResponseBodyDto.getData().getTax_values(), amount);
-                                    return payableTax;
-                                }).sum();
-                    }
-                }
-            }
-        }
-        return totalPayableTaxOnCharges;
-    }
-
     public Double calculateTotalPayableChargesOnLoan(Collection<ChargeResponseBodyDto.ResponseData.ChargeValue> chargeValues, Double principleAmount) {
         log.info("calculateTotalPayableChargesOnLoan() invoked");
 
@@ -726,6 +662,7 @@ public class LoanDisbursementService {
             } else {
                 errors = journalResponseNode.get("ErrorMessage").asText();
                 log.error("An error occurred while trying to post journal transaction: Exception details: {}", errors);
+                //initiateJournalTransactionsReversal();
                 throw new InternalErrorException("An error occurred while trying to post journal transaction: Exception details: " + errors);
             }
             journalResponseStatus = JournalResponseStatus.builder()
