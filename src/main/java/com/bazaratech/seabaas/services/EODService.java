@@ -501,7 +501,7 @@ public class EODService {
                             ChargeResponseBodyDto chargeResponseBodyDto = chargeDetailsRetriever.retrieveChargeDetails(charge.getEventId(), loanDisbursementService.prependBearerToAccessToken(accessToken));
                             Double totalPayableCharge = loanDisbursementService.calculateTotalPayableChargesOnLoan(chargeResponseBodyDto.getData().getCharge_value(), amount);
 
-                            postedTaxChargeResultMap.put("charge", postedTaxChargeResultMap.getOrDefault("charge", 0.00) + totalPayableCharge);
+                            postedTaxChargeResultMap.put(POSTED_CHARGE_AMOUNT, postedTaxChargeResultMap.getOrDefault(POSTED_CHARGE_AMOUNT, 0.00) + totalPayableCharge);
 
                             // If charge is > 0 then create a journal for the charge
                             if (totalPayableCharge > 0) {
@@ -544,7 +544,7 @@ public class EODService {
 
                                             TaxResponseBodyDto taxResponseBodyDto = taxDetailRetriever.retrieveTaxDetails(applicableTax.getTax_id(), loanDisbursementService.prependBearerToAccessToken(accessToken));
                                             Double totalPayableTax = loanDisbursementService.calculateTotalPayableTaxChargeOnLoan(taxResponseBodyDto.getData().getTax_values(), totalPayableCharge);
-                                            postedTaxChargeResultMap.put("tax", postedTaxChargeResultMap.getOrDefault("tax", 0.00) + totalPayableTax);
+                                            postedTaxChargeResultMap.put(POSTED_TAX_AMOUNT, postedTaxChargeResultMap.getOrDefault(POSTED_TAX_AMOUNT, 0.00) + totalPayableTax);
 
                                             if (totalPayableTax > 0) {
                                                 CustomerJournalDto.CreditEntries taxCreditEntry = CustomerJournalDto.CreditEntries.builder()
@@ -600,7 +600,7 @@ public class EODService {
                         .forEach((tax) -> {
                             TaxResponseBodyDto taxResponseBodyDto = taxDetailRetriever.retrieveTaxDetails(tax.getEventId(), loanDisbursementService.prependBearerToAccessToken(accessToken));
                             double taxAmt = loanDisbursementService.calculateTotalPayableTaxChargeOnLoan(taxResponseBodyDto.getData().getTax_values(), amount);
-                            postedTaxChargeResultMap.put("tax", postedTaxChargeResultMap.getOrDefault("tax", 0.00) + taxAmt);
+                            postedTaxChargeResultMap.put(POSTED_TAX_AMOUNT, postedTaxChargeResultMap.getOrDefault(POSTED_TAX_AMOUNT, 0.00) + taxAmt);
 
                             // If totalPayableTax is > 0 then create a journal
                             if (taxAmt > 0) {
