@@ -261,4 +261,27 @@ create index if not exists "IX_CorporateLoanAsset_LoanId"
 create index if not exists "IX_CorporateLoanAsset_CollateralId"
     on corporate_loans_asset (collateral_id);
 
+CREATE TABLE IF NOT EXISTS corporate_system_events_audit (
+    id                  UUID PRIMARY KEY NOT NULL,
+    event_type          VARCHAR(50) NOT NULL,
+    actor_id            UUID NOT NULL,
+    loan_id             UUID,
+    actor_username      VARCHAR(200),
+    access_ip_address   VARCHAR(45),
+    access_location     VARCHAR(200),
+    created_by          VARCHAR(200) NOT NULL,
+    date_created        TIMESTAMP NOT NULL,
+    last_modified_by_id UUID,
+    last_modified_by    VARCHAR(200),
+    last_modified_date  TIMESTAMP,
+    details             TEXT,
+    event_description   VARCHAR(500),
+    user_agent          TEXT
+    );
+
+ALTER TABLE corporate_system_events_audit
+    OWNER TO postgres;
+
+CREATE INDEX IF NOT EXISTS "IX_CorporateSystemEventsAudit_Id" ON corporate_system_events_audit (id);
+
 
