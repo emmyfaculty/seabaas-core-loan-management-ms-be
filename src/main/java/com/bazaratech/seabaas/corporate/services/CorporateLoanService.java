@@ -466,7 +466,7 @@ public class CorporateLoanService {
 
         CorporateLoanModel existingLoan = loanRepository.findById(loanId)
                 .orElseThrow(() -> new NotFoundException("Loan with loan id: " + loanId + " not found"));
-
+        if (existingLoan.getCreatedById().equals(userProfile.getId())){
         existingLoan.setRequestStatus(RequestStatusEnum.INACTIVE);
         existingLoan.setDeleteBy(userProfile.getUsername());
         existingLoan.setDeletedById(userProfile.getId());
@@ -480,13 +480,18 @@ public class CorporateLoanService {
 
         CorporateLoanModel newPayload = loanRepository.save(existingLoan);
 
-        systemsAuditUtil.populateSuccessCall(auditLogPublisherService,token,userProfile,httpServletRequest, new Gson().toJson(existingLoan),new Gson().toJson(convertModelToDto(newPayload)),startTime,"delete-loan");
+        systemsAuditUtil.populateSuccessCall(auditLogPublisherService, token, userProfile, httpServletRequest, new Gson().toJson(existingLoan), new Gson().toJson(convertModelToDto(newPayload)), startTime, "delete-loan");
         //log.info("LoanService | deleteLoan | AuditLog Response: {}", new Gson().toJson(responseDto));
         //log loan activities
         logLoanActivities(null, loanId, LoanActivityState.CANCELLED, "Individual loan booking deleted by " + userProfile.getFirstname(), userProfile, "");
         recordSystemsAuditEvent(null, userProfile, "deleteLoan", loanId, LoanActivityState.DELETED, httpServletRequest);
 
         return new ResponseBodyWrapperDto<>(createResponseStatusDto(), new CorporateLoanResponseBodyDto());
+    }
+        else{
+            systemsAuditUtil.populateUnsuccessfulCall(auditLogPublisherService,token,userProfile,httpServletRequest, new Gson().toJson(existingLoan),null,startTime,"delete-loan");
+            throw new BadRequestException("Deletion denied! You cannot delete a loan that you did not initiate.");
+        }
     }
 
     public ResponseBodyWrapperDto<CorporateLoanResponseBodyDto> retrieveLoanByLoanId(UUID loanId, String token, HttpServletRequest httpServletRequest, UserProfileDto userProfile) {
