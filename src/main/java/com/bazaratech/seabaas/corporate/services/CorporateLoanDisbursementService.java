@@ -13,6 +13,7 @@ import com.bazaratech.seabaas.corporate.models.CorporateEquityContributionModel;
 import com.bazaratech.seabaas.corporate.models.CorporateLoanModel;
 import com.bazaratech.seabaas.corporate.repository.CorporateChargesAndTaxesRepository;
 import com.bazaratech.seabaas.corporate.repository.CorporateEquityContributionRepository;
+import com.bazaratech.seabaas.corporate.repository.CorporateLoanDisbursementDetailsRepository;
 import com.bazaratech.seabaas.corporate.repository.CorporateLoanRepository;
 import com.bazaratech.seabaas.dto.AccountingEntryDto;
 import com.bazaratech.seabaas.dto.ChargesTaxesPenaltyDto;
@@ -34,8 +35,6 @@ import com.bazaratech.seabaas.exceptions.InternalErrorException;
 import com.bazaratech.seabaas.exceptions.NotFoundException;
 import com.bazaratech.seabaas.exceptions.UnProcessableEntityException;
 import com.bazaratech.seabaas.model.DisburseLoanDetailsModel;
-import com.bazaratech.seabaas.repository.ChargesAndTaxesRepository;
-import com.bazaratech.seabaas.repository.LoanDisbursementDetailsRepository;
 import com.bazaratech.seabaas.util.CommonUtil;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonNode;
@@ -46,7 +45,6 @@ import org.apache.commons.lang.StringUtils;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Service;
-
 import java.sql.Timestamp;
 import java.time.LocalDateTime;
 import java.util.Collection;
@@ -76,8 +74,8 @@ import static com.bazaratech.seabaas.util.DateTimeUtil.getUTCDateTimeStamp;
 @Slf4j
 public class CorporateLoanDisbursementService {
 
-    private final CorporateLoanRepository loanRepository;
-    private final LoanDisbursementDetailsRepository loanDisbursementDetailsRepository;
+    private final CorporateLoanRepository corporateLoanRepository;
+    private final CorporateLoanDisbursementDetailsRepository corporateLoanDisbursementDetailRepository;
     private final RetrieveProductDetails productDetails;
     private final CustomerJournalCreatorClient customerJournalCreatorClient;
     private final JournalTransactionReversalClient journalTransactionReversalClient;
@@ -85,7 +83,7 @@ public class CorporateLoanDisbursementService {
     private final ChargeDetailRetriever chargeDetailsRetriever;
     private final TaxDetailRetriever taxDetailRetriever;
     private final CorporateChargesAndTaxesRepository chargesAndTaxesRepository;
-    private final CorporateEquityContributionRepository equityContributionRepository;
+    private final CorporateEquityContributionRepository corporateEquityContributionRepository;
     // Note::  Key => holds the 'id' of the charge/tax in charge_tax_table, and
     // Value => hold the transactionId returned upon successful journal posting
     Map<UUID, String> journalTransactionsMap = new ConcurrentHashMap<>();
@@ -93,12 +91,12 @@ public class CorporateLoanDisbursementService {
     private CorporateLoanModel loanModel;
 
     @Autowired
-    public CorporateLoanDisbursementService(final CorporateLoanRepository loanRepository, final RetrieveProductDetails productDetails, final ChargeDetailRetriever chargeDetailsRetriever,
+    public CorporateLoanDisbursementService(final CorporateLoanRepository corporateLoanRepository, final RetrieveProductDetails productDetails, final ChargeDetailRetriever chargeDetailsRetriever,
                                             final CustomerJournalCreatorClient customerJournalCreatorClient, final ObjectMapper objectMapper,
                                             final TaxDetailRetriever taxDetailRetriever, final CorporateChargesAndTaxesRepository chargesAndTaxesRepository, final AccountRetrieverClient accountRetrieverClient,
-                                            final JournalTransactionReversalClient journalTransactionReversalClient, final CorporateEquityContributionRepository equityContributionRepository,
-                                            final LoanDisbursementDetailsRepository loanDisbursementDetailsRepository) {
-        this.loanRepository = loanRepository;
+                                            final JournalTransactionReversalClient journalTransactionReversalClient, final CorporateEquityContributionRepository corporateEquityContributionRepository,
+                                            final CorporateLoanDisbursementDetailsRepository corporateLoanDisbursementDetailRepository) {
+        this.corporateLoanRepository = corporateLoanRepository;
         this.productDetails = productDetails;
         this.objectMapper = objectMapper;
         this.chargeDetailsRetriever = chargeDetailsRetriever;
@@ -106,9 +104,9 @@ public class CorporateLoanDisbursementService {
         this.customerJournalCreatorClient = customerJournalCreatorClient;
         this.chargesAndTaxesRepository = chargesAndTaxesRepository;
         this.journalTransactionReversalClient = journalTransactionReversalClient;
-        this.loanDisbursementDetailsRepository = loanDisbursementDetailsRepository;
+        this.corporateLoanDisbursementDetailRepository = corporateLoanDisbursementDetailRepository;
         this.accountRetrieverClient = accountRetrieverClient;
-        this.equityContributionRepository = equityContributionRepository;
+        this.corporateEquityContributionRepository = corporateEquityContributionRepository;
     }
 
     /**
@@ -152,13 +150,13 @@ public class CorporateLoanDisbursementService {
 
             // post journal for loan disbursement to peerless
             journalResponse = postJournalEntry(customerJournalRequestDto);
-            UUID disbursementId = loanModel.getDisburseLoanDetailsCollection().stream().findFirst().get().getId();
-            if (loanDisbursementDetailsRepository.findById(disbursementId).isPresent()) {
-                DisburseLoanDetailsModel disburseLoanDetailModel = loanDisbursementDetailsRepository.findById(disbursementId).get();
+            UUID disbursementId = loanModel.getCorporateDisburseLoanDetailsModelCollection().stream().findFirst().get().getId();
+            if (corporateLoanDisbursementDetailRepository.findById(disbursementId).isPresent()) {
+                CorporateDisburseLoanDetailsModel disburseLoanDetailModel = corporateLoanDisbursementDetailRepository.findById(disbursementId).get();
                 disburseLoanDetailModel.setDisbursementSuccess(journalResponse.is_posting_success());
                 disburseLoanDetailModel.setJournal_response_body(journalResponse.getJournal_response_body());
                 disburseLoanDetailModel.setLastModifiedDate(LocalDateTime.now());
-                loanDisbursementDetailsRepository.save(disburseLoanDetailModel);
+                corporateLoanDisbursementDetailRepository.save(disburseLoanDetailModel);
                 addJournalTransactionIdAndRecordIdToMap(journalResponse.getTransactionId(), disbursementId);
             }
             if (journalResponse.is_posting_success()) {
@@ -172,11 +170,11 @@ public class CorporateLoanDisbursementService {
             loanModel.setApplicationStage(LoanActivityState.PERFORMING);
             loanModel.setLoanRequest(false);
             loanModel.setLoanRecord(true);
-            loanRepository.save(loanModel);
+            corporateLoanRepository.save(loanModel);
             isDisbursementSuccess = true;
         } catch (Exception exception) {
             log.error("loan disbursement error: ", exception);
-            //initiateJournalTransactionsReversal();
+            initiateJournalTransactionsReversal();
             throw new InternalErrorException(exception.getMessage());
         }
         return isDisbursementSuccess;
@@ -243,7 +241,7 @@ public class CorporateLoanDisbursementService {
                     equityContributionModel.setCreatedById(loan.getReviewedById());
                     equityContributionModel.setTransactionSuccess(journalResponse.is_posting_success());
                     equityContributionModel.setTransactionReversed(false);
-                    CorporateEquityContributionModel updatedModel = equityContributionRepository.save(equityContributionModel);
+                    CorporateEquityContributionModel updatedModel = corporateEquityContributionRepository.save(equityContributionModel);
                     journalTransactionsMap.put(updatedModel.getId(), journalResponse.getTransactionId());
                     log.info("Equity contribution of amount:{} deducted successfully from customer's repayment account " + equityAmount);
                 }
@@ -659,9 +657,8 @@ public class CorporateLoanDisbursementService {
         disburseLoanDetailsModels.add(disburseLoanDetailsModel);
 
         loan.setDisbursementAccountLedgerId(accountingEntry.get().getDebitLedger().getId().toString());
-        loan.setDisburseLoanDetailsCollection(disburseLoanDetailsModels);
-        loanModel = loanRepository.save(loan);
-        return loanModel;
+        loan.setCorporateDisburseLoanDetailsModelCollection(disburseLoanDetailsModels);
+        return corporateLoanRepository.save(loan);
     }
 
     /**
@@ -728,20 +725,20 @@ public class CorporateLoanDisbursementService {
                     chargeAndTaxModel.setCreatedById(loanModel.getReviewedById());
                     chargeAndTaxModel.setLastModifiedDate(LocalDateTime.now());
                     chargesAndTaxesRepository.save(chargeAndTaxModel);
-                } else if (loanDisbursementDetailsRepository.findById(transaction.getKey()).isPresent()) {
-                    DisburseLoanDetailsModel disburseLoanDetailsModel = loanDisbursementDetailsRepository.findById(transaction.getKey()).get();
+                } else if (corporateLoanDisbursementDetailRepository.findById(transaction.getKey()).isPresent()) {
+                    CorporateDisburseLoanDetailsModel disburseLoanDetailsModel = corporateLoanDisbursementDetailRepository.findById(transaction.getKey()).get();
                     disburseLoanDetailsModel.setTransactionReversed(true);
                     disburseLoanDetailsModel.setTransactionReversalBody(responseStatus.getJournal_response_body());
                     disburseLoanDetailsModel.setLastModifiedBy(SYSTEM_NAME);
                     disburseLoanDetailsModel.setLastModifiedDate(LocalDateTime.now());
-                    loanDisbursementDetailsRepository.save(disburseLoanDetailsModel);
-                } else if (equityContributionRepository.findById(transaction.getKey()).isPresent()) {
-                    CorporateEquityContributionModel equityContributionModel = equityContributionRepository.findById(transaction.getKey()).get();
+                    corporateLoanDisbursementDetailRepository.save(disburseLoanDetailsModel);
+                } else if (corporateEquityContributionRepository.findById(transaction.getKey()).isPresent()) {
+                    CorporateEquityContributionModel equityContributionModel = corporateEquityContributionRepository.findById(transaction.getKey()).get();
                     equityContributionModel.setTransactionReversalBody(responseStatus.getJournal_response_body());
                     equityContributionModel.setTransactionReversed(true);
                     equityContributionModel.setLastModifiedBy(SYSTEM_NAME);
                     equityContributionModel.setLastModifiedDate(LocalDateTime.now());
-                    equityContributionRepository.save(equityContributionModel);
+                    corporateEquityContributionRepository.save(equityContributionModel);
                 }
             }
             journalTransactionsMap.remove(transaction.getKey()); // removes entry from the map upon successful reversal
@@ -759,7 +756,7 @@ public class CorporateLoanDisbursementService {
         // minus equity contribution if the loan requires equity contribution
         double principleAmount = getNewPrincipleAfterEquityDeduction(loan);
 
-        // deducting the equity contribution from the principal amount before disbursment
+        // deducting the equity contribution from the principal amount before disbursement
         if(loan.getEquityContribution() != null && loan.getEquityContribution().intValue() > 0){
             principleAmount = loan.getPrincipal().doubleValue() - ((loan.getEquityContribution().doubleValue() / 100.00) * loan.getPrincipal().doubleValue());
         }
