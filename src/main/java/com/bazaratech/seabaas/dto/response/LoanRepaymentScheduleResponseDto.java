@@ -29,6 +29,8 @@ public class LoanRepaymentScheduleResponseDto implements Serializable {
     private double totalOutstandingInterest;
     private double totalOutstandingLoanAmount;
     private double totalOutstandingFees;
+    private double totalAccuredPenalty;
+    private int daysInArrears;
     
     @JsonProperty("schedule")
     private Collection<LoanRepaymentScheduleDto> schedule;

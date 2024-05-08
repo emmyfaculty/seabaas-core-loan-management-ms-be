@@ -484,8 +484,9 @@ public class LoanRepaymentScheduleService {
         double totalPaidFees = 0.0;
         double totalOutstandingPrincipal = 0.0;
         double totalOutstandingInterest = 0.0;
-        double totalOutstandingLoanAmount = 0.0;
         double totalOutstandingFees = 0.0;
+        double totalAccuredPenalty = 0.0;
+        int daysInArrears = 0;
 
         for (LoanRepaymentScheduleModel loanRepaymentScheduleModel : rawLoanSchedule) {
             totalAccuredInterest += loanRepaymentScheduleModel.getInterestAccrued() == null ? 0 : loanRepaymentScheduleModel.getInterestAccrued();
@@ -495,6 +496,11 @@ public class LoanRepaymentScheduleService {
             totalPaidFees += loanRepaymentScheduleModel.getFeesPaid() == null ? 0 : loanRepaymentScheduleModel.getFeesPaid();
             totalOutstandingPrincipal += loanRepaymentScheduleModel.getPrincipal() == null ? 0 : loanRepaymentScheduleModel.getPrincipal();
             totalOutstandingInterest += loanRepaymentScheduleModel.getInterest() == null ? 0 : loanRepaymentScheduleModel.getInterest();
+            totalAccuredPenalty += loanRepaymentScheduleModel.getPenaltyAccrued() == null ? 0 : loanRepaymentScheduleModel.getPenaltyAccrued();
+
+            if(daysInArrears < loanRepaymentScheduleModel.getDueDate().compareTo(LocalDateTime.now())){
+                daysInArrears = loanRepaymentScheduleModel.getDueDate().compareTo(LocalDateTime.now());
+            }
 
             LoanRepaymentScheduleDto loanRepaymentScheduleDto = new LoanRepaymentScheduleDto();
             loanRepaymentScheduleDto.setDueDate(loanRepaymentScheduleModel.getDueDate());
@@ -534,6 +540,8 @@ public class LoanRepaymentScheduleService {
         loanRepaymentScheduleResponseDto.setTotalOutstandingLoanAmount(totalOutstandingPrincipal + totalOutstandingInterest);
         loanRepaymentScheduleResponseDto.setTotalOutstandingFees(totalOutstandingFees);
         loanRepaymentScheduleResponseDto.setSchedule(loanRepaymentScheduleDtoList);
+        loanRepaymentScheduleResponseDto.setTotalAccuredPenalty(totalAccuredPenalty);
+        loanRepaymentScheduleResponseDto.setDaysInArrears(daysInArrears);
 
         systemsAuditUtil.populateSuccessCall(auditLogPublisherService,token,userProfile,httpServletRequest, new Gson().toJson(request),""
                 ,startTime,"retrieve-repayment-schedule");
