@@ -470,30 +470,32 @@ public class LoanService {
     }
 
     public ResponseBodyWrapperDto<LoanResponseBodyDto> deleteLoan(UUID loanId, String token, RequestBodyWrapperDto request, HttpServletRequest httpServletRequest, UserProfileDto userProfile) {
-
         LoanModel existingLoan = loanRepository.findById(loanId)
                 .orElseThrow(() -> new NotFoundException("Loan with loan id: " + loanId + " not found"));
 
-        existingLoan.setRequestStatus(RequestStatusEnum.INACTIVE);
-        existingLoan.setDeleteBy(userProfile.getUsername());
-        existingLoan.setDeletedById(userProfile.getId());
-        existingLoan.setDeletedDate(getCurrentTimestamp());
-        existingLoan.setApplicationStage(LoanActivityState.DELETED);
-        existingLoan.setLastModifiedBy(userProfile.getUsername());
-        existingLoan.setLastModifiedById(userProfile.getId());
-        existingLoan.setLastModifiedDate(getCurrentTimestamp());
-        existingLoan.setLoanRequest(false);
-        existingLoan.setLoanRecord(false);
+        if (existingLoan.getCreatedById().equals(userProfile.getId())) {
+            existingLoan.setRequestStatus(RequestStatusEnum.INACTIVE);
+            existingLoan.setDeleteBy(userProfile.getUsername());
+            existingLoan.setDeletedById(userProfile.getId());
+            existingLoan.setDeletedDate(getCurrentTimestamp());
+            existingLoan.setApplicationStage(LoanActivityState.DELETED);
+            existingLoan.setLastModifiedBy(userProfile.getUsername());
+            existingLoan.setLastModifiedById(userProfile.getId());
+            existingLoan.setLastModifiedDate(getCurrentTimestamp());
+            existingLoan.setLoanRequest(false);
+            existingLoan.setLoanRecord(false);
 
-        LoanModel newPayload = loanRepository.save(existingLoan);
+            LoanModel newPayload = loanRepository.save(existingLoan);
+            systemsAuditUtil.populateSuccessCall(auditLogPublisherService,token,userProfile,httpServletRequest, new Gson().toJson(existingLoan),new Gson().toJson(convertModelToDto(newPayload)),startTime,"delete-loan");
+            logLoanActivities(request, loanId, LoanActivityState.CANCELLED, "Individual loan booking deleted by " + userProfile.getFirstname(), userProfile, "");
+            recordSystemsAuditEvent(request, userProfile, "deleteLoan", loanId, LoanActivityState.DELETED, httpServletRequest);
 
-        systemsAuditUtil.populateSuccessCall(auditLogPublisherService,token,userProfile,httpServletRequest, new Gson().toJson(existingLoan),new Gson().toJson(convertModelToDto(newPayload)),startTime,"delete-loan");
-        //log.info("LoanService | deleteLoan | AuditLog Response: {}", new Gson().toJson(responseDto));
-        //log loan activities
-        logLoanActivities(request, loanId, LoanActivityState.CANCELLED, "Individual loan booking deleted by " + userProfile.getFirstname(), userProfile, "");
-        recordSystemsAuditEvent(request, userProfile, "deleteLoan", loanId, LoanActivityState.DELETED, httpServletRequest);
+            return new ResponseBodyWrapperDto<>(createResponseStatusDto(), new LoanResponseBodyDto());
+        }else{
+            systemsAuditUtil.populateUnsuccessfulCall(auditLogPublisherService,token,userProfile,httpServletRequest, new Gson().toJson(existingLoan),null,startTime,"delete-loan");
+            throw new BadRequestException("Deletion denied! You cannot delete a loan that you did not initiate.");
+        }
 
-        return new ResponseBodyWrapperDto<>(createResponseStatusDto(), new LoanResponseBodyDto());
     }
 
     public ResponseBodyWrapperDto<LoanResponseBodyDto> retrieveLoanByLoanId(UUID loanId, String token, RequestBodyWrapperDto request, HttpServletRequest httpServletRequest, UserProfileDto userProfile) {
