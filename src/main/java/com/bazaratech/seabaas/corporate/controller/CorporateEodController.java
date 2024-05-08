@@ -28,6 +28,8 @@ import org.springframework.web.bind.annotation.RestController;
 
 import java.util.UUID;
 
+import static com.bazaratech.seabaas.corporate.utils.CorporateCommonUtil.retrieveToken;
+
 @Tag(name = "EOD", description = "End of day services API")
 @CrossOrigin
 @RestController
@@ -36,7 +38,8 @@ public class CorporateEodController {
     private final CorporateEODService eodService;
     private final HttpServletRequest httpServletRequest;
     private final RetrieveUserDetailsService retrieveUserDetailsService;
-    private final Logger log = LoggerFactory.getLogger(this.getClass());
+    UserProfileDto userProfile = new UserProfileDto();
+    String token = "Token";
 
     public CorporateEodController(CorporateEODService eodService, HttpServletRequest httpServletRequest, RetrieveUserDetailsService retrieveUserDetailsService) {
         this.eodService = eodService;
@@ -50,31 +53,13 @@ public class CorporateEodController {
     }
 
     @GetMapping(value = "/run",produces = MediaType.APPLICATION_JSON_VALUE)
-    public ResponseEntity<ResponseBodyWrapperDto<String>> getLoanActivityByLoanId(
-            @RequestHeader(value = "accessToken") String token,
-            @RequestParam("userId") UUID userId,
-            @RequestParam("username") String username) {
+    public ResponseEntity<ResponseBodyWrapperDto<String>> getLoanActivityByLoanId(@RequestHeader("Authorization") String authorizationHeader) {
+        token = retrieveToken(authorizationHeader);
+        userProfile = CommonUtil.getUserDetails(retrieveUserDetailsService, token);
 
-        UserProfileDto userProfile = CommonUtil.getUserDetails(retrieveUserDetailsService, token);
-
-        eodService.runEODService(populateUserDetails(userId,username, null), httpServletRequest, token, userProfile);
+        eodService.runEODService(httpServletRequest, token, userProfile);
         
         return ResponseEntity.ok().build();
-    }
-
-
-
-    private RequestBodyWrapperDto populateUserDetails(UUID id, String username, UUID loanId){
-        RequestBodyWrapperDto request = new RequestBodyWrapperDto();
-        PermissionDto permission = new PermissionDto();
-        UserDto user = new UserDto();
-        LoanDto loan = new LoanDto();
-        user.setId(id);
-        user.setUsername(username);
-        permission.setUser(user);
-        request.setLoan(loan);
-        request.setPermission(permission);
-        return request;
     }
 
 }

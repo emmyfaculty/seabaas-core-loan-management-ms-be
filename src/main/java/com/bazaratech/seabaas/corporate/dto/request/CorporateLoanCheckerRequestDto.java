@@ -6,9 +6,7 @@ import lombok.Setter;
 
 @Getter
 @Setter
-public class LoanCheckerRequestDto {
-    private PermissionDto permission;
+public class CorporateLoanCheckerRequestDto {
     private LoanActivityState approvalStatus;
     private String approverComment;
-    private String branch;
 }
