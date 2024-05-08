@@ -37,7 +37,9 @@ import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
 
-@Tag(name = "Loan-Schedule", description = "Loan Schedule and Liquidation APIs")
+import static com.bazaratech.seabaas.corporate.utils.CorporateCommonUtil.retrieveToken;
+
+@Tag(name = "Corporate Loan-Schedule", description = "Corporate Loan Schedule and Liquidation APIs")
 @CrossOrigin
 @RestController
 @RequestMapping("/api/v1/corporate-loans/loan-schedule")
@@ -48,6 +50,8 @@ public class CorporateLoanScheduleController {
     private final RetrieveUserDetailsService retrieveUserDetailsService;
     private final HttpServletRequest httpServletRequest;
 
+    UserProfileDto userProfile = new UserProfileDto();
+    String token = "Token";
 
     @InitBinder
     public void initBinder(WebDataBinder binder) {
@@ -71,17 +75,15 @@ public class CorporateLoanScheduleController {
     })
 
     @GetMapping(value = "generate-schedule/{loanId}", produces = MediaType.APPLICATION_JSON_VALUE)
-    public ResponseEntity<Map<String, Object>> generateRepaymentSchedule(@PathVariable("loanId") UUID loanId,
-                                                                         @RequestHeader(value = "accessToken") String token,
-                                                                         @RequestParam("userId") UUID userId,
-                                                                         @RequestParam("username") String username){
+    public ResponseEntity<Map<String, Object>> generateRepaymentSchedule(@PathVariable("loanId") UUID loanId, @RequestHeader("Authorization") String authorizationHeader){
 
-        UserProfileDto userProfile = CommonUtil.getUserDetails(retrieveUserDetailsService, token);
+        token = retrieveToken(authorizationHeader);
+        userProfile = CommonUtil.getUserDetails(retrieveUserDetailsService, token);
 
         Map<String, Object> response = new HashMap<>();
         response.put("statusCode", "0");
         response.put("statusDesc", "Success");
-        response.put("data", loanRepaymentScheduleService.generateLoanRepaymentSchedule(loanId, token, populateUserDetails(userId,username,loanId), httpServletRequest, userProfile));
+        response.put("data", loanRepaymentScheduleService.generateLoanRepaymentSchedule(loanId, token, httpServletRequest, userProfile));
 
         return ResponseEntity.ok(response);
     }
@@ -93,17 +95,15 @@ public class CorporateLoanScheduleController {
             @ApiResponse(responseCode = "401", description = "Unauthorized", content = { @Content(schema = @Schema()) })
     })
     @GetMapping(value = "get-schedule/{loanId}", produces = MediaType.APPLICATION_JSON_VALUE)
-    public ResponseEntity<Map<String, Object>> getRepaymentScheduleList(@PathVariable("loanId") UUID loanId,
-                                                                         @RequestHeader(value = "accessToken") String token,
-                                                                         @RequestParam("userId") UUID userId,
-                                                                         @RequestParam("username") String username){
+    public ResponseEntity<Map<String, Object>> getRepaymentScheduleList(@PathVariable("loanId") UUID loanId,@RequestHeader("Authorization") String authorizationHeader){
 
-        UserProfileDto userProfile = CommonUtil.getUserDetails(retrieveUserDetailsService, token);
+        token = retrieveToken(authorizationHeader);
+        userProfile = CommonUtil.getUserDetails(retrieveUserDetailsService, token);
         
         Map<String, Object> response = new HashMap<>();
         response.put("statusCode", "0");
         response.put("statusDesc", "Success");
-        response.put("data", loanRepaymentScheduleService.getLoanRepaymentScheduleList(loanId,token, populateUserDetails(userId,username,loanId), httpServletRequest, userProfile));
+        response.put("data", loanRepaymentScheduleService.getLoanRepaymentScheduleList(loanId,token, httpServletRequest, userProfile));
 
         return ResponseEntity.ok(response);
     } 
@@ -115,34 +115,18 @@ public class CorporateLoanScheduleController {
                     @Content(mediaType = "application/json", schema = @Schema(implementation = Map.class)) }),
             @ApiResponse(responseCode = "401", description = "Unauthorized", content = { @Content(schema = @Schema()) })
     })
-    public ResponseEntity<Map<String, Object>> liquidationReqest(@PathVariable("loanId") UUID loanId,
-                                                                         @RequestHeader(value = "accessToken") String token,
-                                                                         @RequestParam("userId") UUID userId,
-                                                                         @RequestParam("username") String username){
+    public ResponseEntity<Map<String, Object>> liquidationRequest(@PathVariable("loanId") UUID loanId,
+                                                                  @RequestHeader("Authorization") String authorizationHeader){
 
-        UserProfileDto userProfile = CommonUtil.getUserDetails(retrieveUserDetailsService, token);
+        token = retrieveToken(authorizationHeader);
+        userProfile = CommonUtil.getUserDetails(retrieveUserDetailsService, token);
         
         Map<String, Object> response = new HashMap<>();
         response.put("statusCode", "0");
         response.put("statusDesc", "Success");
-        response.put("data", loanRepaymentScheduleService.getLoanRepaymentScheduleList(loanId,token, populateUserDetails(userId,username,loanId), httpServletRequest, userProfile));
+        response.put("data", loanRepaymentScheduleService.getLoanRepaymentScheduleList(loanId,token, httpServletRequest, userProfile));
 
         return ResponseEntity.ok(response);
-    }
-
-
-
-    private RequestBodyWrapperDto populateUserDetails(UUID id, String username, UUID loanId){
-        RequestBodyWrapperDto request = new RequestBodyWrapperDto();
-        PermissionDto permission = new PermissionDto();
-        UserDto user = new UserDto();
-        LoanDto loan = new LoanDto();
-        user.setId(id);
-        user.setUsername(username);
-        permission.setUser(user);
-        request.setLoan(loan);
-        request.setPermission(permission);
-        return request;
     }
     
 }

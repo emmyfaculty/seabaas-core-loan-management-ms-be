@@ -9,5 +9,5 @@ import java.util.UUID;
 @Repository
 public interface CorporateLoanActivityRepository extends JpaRepository<CorporateLoanActivityModel, UUID> {
 
-    List<CorporateLoanActivityRepository> findByLoanIdOrderByDateCreatedAsc(UUID loanId);
+    List<CorporateLoanActivityModel> findByLoanIdOrderByDateCreatedAsc(UUID loanId);
 }

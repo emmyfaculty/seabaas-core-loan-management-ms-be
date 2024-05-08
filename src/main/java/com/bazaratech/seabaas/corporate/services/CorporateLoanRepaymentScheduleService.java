@@ -9,7 +9,6 @@ import com.bazaratech.seabaas.corporate.repository.CorporateLoanRepository;
 import com.bazaratech.seabaas.dto.EffectiveLoanDetailsDto;
 import com.bazaratech.seabaas.dto.LoanRepaymentScheduleDto;
 import com.bazaratech.seabaas.dto.RepaymentDateDto;
-import com.bazaratech.seabaas.dto.request.RequestBodyWrapperDto;
 import com.bazaratech.seabaas.dto.response.LoanRepaymentScheduleResponseDto;
 import com.bazaratech.seabaas.enums.LoanRepaymentFrequency;
 import com.bazaratech.seabaas.enums.LoanRepaymentPattern;
@@ -53,7 +52,7 @@ public class CorporateLoanRepaymentScheduleService {
         this.auditLogPublisherService = auditLogPublisherService;
     }
 
-    public LoanRepaymentScheduleDto[] generateLoanRepaymentSchedule(UUID loanId, String token, RequestBodyWrapperDto request,
+    public LoanRepaymentScheduleDto[] generateLoanRepaymentSchedule(UUID loanId, String token,
                                                                     HttpServletRequest httpServletRequest, UserProfileDto userProfile) {
 
         startTime = LocalDateTime.now();
@@ -149,15 +148,15 @@ public class CorporateLoanRepaymentScheduleService {
                     nextLoanSchedule.setInterest(Double.parseDouble(decimalFormat.format(installmentInterest)));
 
                     nextLoanSchedule.setPaymentStatus(LoanRepaymentStatus.NOT_DUE);
-                    nextLoanSchedule.setCreatedBy(request.getPermission().getUser().getUsername());
-                    nextLoanSchedule.setCreatedById(request.getPermission().getUser().getId());
+                    nextLoanSchedule.setCreatedBy(userProfile.getEmail());
+                    nextLoanSchedule.setCreatedById(userProfile.getId());
                     nextLoanSchedule.setDateCreated(LocalDateTime.now());
-                    nextLoanSchedule.setLastModifiedBy(request.getPermission().getUser().getUsername());
-                    nextLoanSchedule.setLastModifiedById(request.getPermission().getUser().getId());
+                    nextLoanSchedule.setLastModifiedBy(userProfile.getEmail());
+                    nextLoanSchedule.setLastModifiedById(userProfile.getId());
                     nextLoanSchedule.setLastModifiedDate(LocalDateTime.now());
                     nextLoanSchedule.setLoanId(loanId);
                     nextLoanSchedule.setCurrency(loanOptional.get().getCurrency());
-                    nextLoanSchedule.setTenantId("tenant-id");
+                    nextLoanSchedule.setTenantId(userProfile.getTenant_id());
 
                     log.info("array count: {}", i);
                     finalLoanSchedule[i] = nextLoanSchedule;
@@ -198,15 +197,15 @@ public class CorporateLoanRepaymentScheduleService {
                     nextLoanSchedule.setPrincipal(Double.parseDouble(decimalFormat.format(installmentPrincipal)));
                     nextLoanSchedule.setInterest(Double.parseDouble(decimalFormat.format(installmentInterest)));
                     nextLoanSchedule.setPaymentStatus(LoanRepaymentStatus.NOT_DUE);
-                    nextLoanSchedule.setCreatedBy(request.getPermission().getUser().getUsername());
-                    nextLoanSchedule.setCreatedById(request.getPermission().getUser().getId());
+                    nextLoanSchedule.setCreatedBy(userProfile.getEmail());
+                    nextLoanSchedule.setCreatedById(userProfile.getId());
                     nextLoanSchedule.setDateCreated(LocalDateTime.now());
-                    nextLoanSchedule.setLastModifiedBy(request.getPermission().getUser().getUsername());
-                    nextLoanSchedule.setLastModifiedById(request.getPermission().getUser().getId());
+                    nextLoanSchedule.setLastModifiedBy(userProfile.getEmail());
+                    nextLoanSchedule.setLastModifiedById(userProfile.getId());
                     nextLoanSchedule.setLastModifiedDate(LocalDateTime.now());
                     nextLoanSchedule.setLoanId(loanId);
                     nextLoanSchedule.setCurrency(loanOptional.get().getCurrency());
-                    nextLoanSchedule.setTenantId("tenant-id");
+                    nextLoanSchedule.setTenantId(userProfile.getTenant_id());
 
                     // set opening principal balance before repayment.
                     nextLoanSchedule
@@ -271,11 +270,11 @@ public class CorporateLoanRepaymentScheduleService {
                     nextLoanSchedule.setInterest(Double.parseDouble(
                             decimalFormat.format(totalInterestOnLoan / repaymentDateDto.getRemainTenure())));
                     nextLoanSchedule.setPaymentStatus(LoanRepaymentStatus.NOT_DUE);
-                    nextLoanSchedule.setCreatedBy(request.getPermission().getUser().getUsername());
-                    nextLoanSchedule.setCreatedById(request.getPermission().getUser().getId());
+                    nextLoanSchedule.setCreatedBy(userProfile.getEmail());
+                    nextLoanSchedule.setCreatedById(userProfile.getId());
                     nextLoanSchedule.setDateCreated(LocalDateTime.now());
-                    nextLoanSchedule.setLastModifiedBy(request.getPermission().getUser().getUsername());
-                    nextLoanSchedule.setLastModifiedById(request.getPermission().getUser().getId());
+                    nextLoanSchedule.setLastModifiedBy(userProfile.getEmail());
+                    nextLoanSchedule.setLastModifiedById(userProfile.getId());
                     nextLoanSchedule.setLastModifiedDate(LocalDateTime.now());
                     nextLoanSchedule.setLoanId(loanId);
                     nextLoanSchedule.setCurrency(loanOptional.get().getCurrency());
@@ -284,20 +283,20 @@ public class CorporateLoanRepaymentScheduleService {
                     finalLoanSchedule[i] = nextLoanSchedule;
                 }
             } else {
-                systemsAuditUtil.populateUnsuccessfulCall(auditLogPublisherService,token,userProfile,httpServletRequest, new Gson().toJson(request),""
+                systemsAuditUtil.populateUnsuccessfulCall(auditLogPublisherService,token,userProfile,httpServletRequest, null,""
                         ,startTime,"generate-repayment-schedule");
                 //log.info("LoanRepaymentScheduleService | generateLoanRepaymentSchedule | AuditLog Response: {}", new Gson().toJson(responseDto));
                 throw new BadRequestException("Invalid loan repayment pattern");
             }
 
-            systemsAuditUtil.populateSuccessCall(auditLogPublisherService,token,userProfile,httpServletRequest, new Gson().toJson(request),""
+            systemsAuditUtil.populateSuccessCall(auditLogPublisherService,token,userProfile,httpServletRequest, null,""
                     ,startTime,"generate-repayment-schedule");
             //log.info("LoanRepaymentScheduleService | generateLoanRepaymentSchedule | AuditLog Response: {}", new Gson().toJson(responseDto));
             updateLoanRepaymentSchedule(loanId, finalLoanSchedule);
             return finalLoanSchedule;
 
         } else {
-            systemsAuditUtil.populateUnsuccessfulCall(auditLogPublisherService,token,userProfile,httpServletRequest, new Gson().toJson(request),""
+            systemsAuditUtil.populateUnsuccessfulCall(auditLogPublisherService,token,userProfile,httpServletRequest, null,""
                     ,startTime,"generate-repayment-schedule");
             //log.info("LoanRepaymentScheduleService | generateLoanRepaymentSchedule | AuditLog Response: {}", new Gson().toJson(responseDto));
             throw new BadRequestException("Loan with loan ID " + loanId + " not found");
@@ -465,7 +464,7 @@ public class CorporateLoanRepaymentScheduleService {
     }
 
     public LoanRepaymentScheduleResponseDto getLoanRepaymentScheduleList(UUID loanId,
-                                                                         String token, RequestBodyWrapperDto request, HttpServletRequest httpServletRequest, UserProfileDto userProfile) {
+                                                                         String token,HttpServletRequest httpServletRequest, UserProfileDto userProfile) {
         startTime = LocalDateTime.now();
         CorporateLoanModel loan = loanRepository.findById(loanId)
                 .orElseThrow(() -> new NotFoundException("Loan for loanId: " + loanId + " not found"));
@@ -534,7 +533,7 @@ public class CorporateLoanRepaymentScheduleService {
         loanRepaymentScheduleResponseDto.setTotalOutstandingFees(totalOutstandingFees);
         loanRepaymentScheduleResponseDto.setSchedule(loanRepaymentScheduleDtoList);
 
-        systemsAuditUtil.populateSuccessCall(auditLogPublisherService,token,userProfile,httpServletRequest, new Gson().toJson(request),""
+        systemsAuditUtil.populateSuccessCall(auditLogPublisherService,token,userProfile,httpServletRequest, null,""
                 ,startTime,"retrieve-repayment-schedule");
         //log.info("LoanRepaymentScheduleService | getLoanRepaymentScheduleList | AuditLog Response: {}", new Gson().toJson(responseDto));
         return loanRepaymentScheduleResponseDto;
