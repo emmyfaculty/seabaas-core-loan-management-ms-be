@@ -364,6 +364,7 @@ public class EODService {
                     if (totalPenalty > 0) {
                         totalOwed = totalOwed + totalPenalty;
                     }
+
                     Double totalOwedChargesAndTaxes = totalChargesOwed + totalTaxesOwed;
 
                     if (totalOwedChargesAndTaxes > 0 && totalOwedChargesAndTaxes < amountPayable) {
