@@ -87,8 +87,6 @@ CREATE TABLE IF NOT EXISTS corporate_loans (
     earn_value numeric(18, 4)
     );
 
-ALTER TABLE corporate_loans OWNER TO postgres;
-
 CREATE UNIQUE INDEX IF NOT EXISTS IX_Corporate_Loan_LoanAccount ON corporate_loans (loan_account);
 
 CREATE INDEX IF NOT EXISTS IX_Corporate_Loan_ProductId ON corporate_loans (product_id);
@@ -118,8 +116,6 @@ CREATE TABLE IF NOT EXISTS corporate_loans_disburse_details (
     transaction_reversal_body JSONB,
     is_transaction_reversed   BOOLEAN
     );
-
-ALTER TABLE corporate_loans_disburse_details OWNER TO postgres;
 
 CREATE INDEX IF NOT EXISTS IX_CorporateLoansDisburseDetails_LoanId
     ON corporate_loans_disburse_details (loan_id);
@@ -164,8 +160,6 @@ CREATE TABLE IF NOT EXISTS public.corporate_charge_and_tax (
     is_transaction_reversed        BOOLEAN
     );
 
-ALTER TABLE public.corporate_charge_and_tax OWNER TO postgres;
-
 
 CREATE TABLE IF NOT EXISTS corporate_equity_contribution (
                                                              id                         UUID NOT NULL,
@@ -186,8 +180,6 @@ CREATE TABLE IF NOT EXISTS corporate_equity_contribution (
     deleted_by_id              UUID,
     CONSTRAINT PK_CorporateEquityContribution PRIMARY KEY (id)
     );
-
-ALTER TABLE corporate_equity_contribution OWNER TO postgres;
 
 CREATE TABLE IF NOT EXISTS corporate_loans_activity (
                                                         id                  UUID NOT NULL,
@@ -214,8 +206,6 @@ CREATE TABLE IF NOT EXISTS corporate_loans_activity (
 
 CREATE INDEX IF NOT EXISTS IX_CorporateLoanActivity_LoanId ON corporate_loans_activity (loan_id);
 
-ALTER TABLE corporate_loans_activity OWNER TO postgres;
-
 
 CREATE TABLE IF NOT EXISTS corporate_loans_actors (
                                                       id              UUID PRIMARY KEY NOT NULL,
@@ -232,7 +222,6 @@ CREATE TABLE IF NOT EXISTS corporate_loans_actors (
     loan_id         UUID
     );
 
-ALTER TABLE corporate_loans_actors OWNER TO postgres;
 CREATE INDEX IF NOT EXISTS "IX_CorporateLoansActors_Id" ON corporate_loans_actors (id);
 CREATE INDEX IF NOT EXISTS "IX_CorporateLoansActors_UserId" ON corporate_loans_actors (user_id);
 
@@ -252,9 +241,6 @@ create table if not exists corporate_loans_asset
     collateral_id    uuid,
     collateral_type  varchar(100)
     );
-
-alter table corporate_loans_asset
-    owner to postgres;
 
 create index if not exists "IX_CorporateLoanAsset_LoanId"
     on corporate_loans_asset (loan_id);
@@ -278,9 +264,6 @@ CREATE TABLE IF NOT EXISTS corporate_system_events_audit (
     event_description   VARCHAR(500),
     user_agent          TEXT
     );
-
-ALTER TABLE corporate_system_events_audit
-    OWNER TO postgres;
 
 CREATE INDEX IF NOT EXISTS "IX_CorporateSystemEventsAudit_Id" ON corporate_system_events_audit (id);
 
