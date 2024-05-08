@@ -12,13 +12,6 @@ import com.bazaratech.seabaas.enums.LoanTenorPeriod;
 import com.bazaratech.seabaas.enums.MoratoriumDuration;
 import com.bazaratech.seabaas.enums.RepaymentAccountSourceEnum;
 import com.bazaratech.seabaas.enums.RequestStatusEnum;
-import com.bazaratech.seabaas.model.DisburseLoanDetailsModel;
-import com.bazaratech.seabaas.model.InterestAccrualActivityModel;
-import com.bazaratech.seabaas.model.LoanAssetModel;
-import com.bazaratech.seabaas.model.LoanDefaultersModel;
-import com.bazaratech.seabaas.model.LoanReconciliationActivityModel;
-import com.bazaratech.seabaas.model.LoanRepaymentActivityModel;
-import com.bazaratech.seabaas.model.LoanRepaymentScheduleModel;
 import com.fasterxml.jackson.annotation.JsonManagedReference;
 import jakarta.persistence.Basic;
 import jakarta.persistence.CascadeType;
@@ -377,7 +370,7 @@ public class CorporateLoanModel implements Serializable {
 
     @JsonManagedReference
     @OneToMany(fetch = FetchType.EAGER,cascade= CascadeType.ALL, mappedBy = "loanId")
-    private Collection<CorporateDisburseLoanDetailsModel> disburseLoanDetailsCollection;
+    private Collection<CorporateDisburseLoanDetailsModel> corporateDisburseLoanDetailsModelCollection;
 
     @JsonManagedReference
     @OneToMany(fetch = FetchType.EAGER,cascade= CascadeType.ALL, mappedBy = "loanId")
