@@ -34,9 +34,6 @@ CREATE TABLE IF NOT EXISTS corporate_disburse_loan_details (
     is_transaction_reversed   BOOLEAN
     );
 
-ALTER TABLE corporate_disburse_loan_details
-    OWNER TO postgres;
-
 CREATE INDEX IF NOT EXISTS "IX_CorporateDisburseLoanDetails_LoanId"
     ON corporate_disburse_loan_details (loan_id);
 
@@ -61,9 +58,6 @@ create table if not exists corporate_loan_actors
     loan_actor_type varchar(50),
     loan_id         uuid
     );
-
-alter table corporate_loan_actors
-owner to postgres;
 
 
 ----------------
@@ -105,9 +99,6 @@ create table if not exists corporate_loan_repayment_schedule
     fees_accrued        numeric,
     penalty_accrued     numeric
     );
-
-alter table corporate_loan_repayment_schedule
-    owner to postgres;
 
 create index if not exists "IX_CorporateLoanRepaymentSchedule_LoanId"
     on corporate_loan_repayment_schedule (loan_id);
@@ -159,9 +150,6 @@ create table if not exists corporate_loan_reconciliation_activity
     journal_entry_response_for_interest_accrual text
 );
 
-alter table corporate_loan_reconciliation_activity
-    owner to postgres;
-
 create index if not exists "IX_CorporateLoanReconciliationActivity_LoanId"
     on corporate_loan_reconciliation_activity (loan_id);
 
@@ -203,8 +191,6 @@ create table if not exists corporate_loan_repayment_activity
     penalty_amount_paid                    numeric
 );
 
-alter table corporate_loan_repayment_activity
-    owner to postgres;
 
 create index if not exists "IX_CorporateLoanRepaymentActivity_LoanId"
     on corporate_loan_repayment_activity (loan_id);
@@ -227,9 +213,6 @@ create table if not exists corporate_eod_record
                              status     varchar(50),
     message    varchar(250)
     );
-
-alter table corporate_eod_record
-    owner to postgres;
 
 -----
 
@@ -260,9 +243,6 @@ create table if not exists corporate_interest_accrual_activity
     request                                  text,
     response                                 text
 );
-
-alter table corporate_interest_accrual_activity
-    owner to postgres;
 
 create index if not exists "IX_CorporateInterestAccrualActivity_LoanId"
     on corporate_interest_accrual_activity (loan_id);
@@ -297,8 +277,6 @@ create table if not exists corporate_loan_activity
     next_action         varchar(20)
     );
 
-alter table corporate_loan_activity
-    owner to postgres;
 
 create index if not exists "IX_CorporateLoanActivity_LoanId"
     on corporate_loan_activity (loan_id);
