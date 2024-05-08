@@ -47,6 +47,7 @@ public class LoanRepaymentScheduleService {
     LocalDateTime startTime = LocalDateTime.now();
     private final SystemsAuditUtil systemsAuditUtil;
     private final AuditLogPublisherService auditLogPublisherService;
+    DecimalFormat decimalFormat = new DecimalFormat("##.00");
 
     @Autowired
     public LoanRepaymentScheduleService(LoanRepository loanRepository,
@@ -82,7 +83,6 @@ public class LoanRepaymentScheduleService {
                     effectiveInterestRatePerPeriod.getTenor());
             LoanRepaymentScheduleDto[] finalLoanSchedule = new LoanRepaymentScheduleDto[repaymentDateDto
                     .getRemainTenure()];
-            DecimalFormat decimalFormat = new DecimalFormat("##.00");
 
             // calculate loan principal by factoring in equity contribution
             // TODO: refactor this to a method to use the isEquityContribution flag once done from frontend 
@@ -486,6 +486,8 @@ public class LoanRepaymentScheduleService {
         double totalOutstandingInterest = 0.0;
         double totalOutstandingFees = 0.0;
         double totalAccuredPenalty = 0.0;
+        double totalLoanRepaymentAmount = 0.0;
+
         int daysInArrears = 0;
 
         for (LoanRepaymentScheduleModel loanRepaymentScheduleModel : rawLoanSchedule) {
@@ -497,6 +499,7 @@ public class LoanRepaymentScheduleService {
             totalOutstandingPrincipal += loanRepaymentScheduleModel.getPrincipal() == null ? 0 : loanRepaymentScheduleModel.getPrincipal();
             totalOutstandingInterest += loanRepaymentScheduleModel.getInterest() == null ? 0 : loanRepaymentScheduleModel.getInterest();
             totalAccuredPenalty += loanRepaymentScheduleModel.getPenaltyAccrued() == null ? 0 : loanRepaymentScheduleModel.getPenaltyAccrued();
+            totalLoanRepaymentAmount += loanRepaymentScheduleModel.getTotalAmount() == null ? 0 : loanRepaymentScheduleModel.getTotalAmount();
 
             if(daysInArrears < loanRepaymentScheduleModel.getDueDate().compareTo(LocalDateTime.now())){
                 daysInArrears = loanRepaymentScheduleModel.getDueDate().compareTo(LocalDateTime.now());
@@ -518,30 +521,30 @@ public class LoanRepaymentScheduleService {
             loanRepaymentScheduleDto.setCurrency(loanRepaymentScheduleModel.getCurrency());
             loanRepaymentScheduleDto.setTenantId(loanRepaymentScheduleModel.getTenantId());
             loanRepaymentScheduleDto.setGracePeriod(loanRepaymentScheduleModel.getGracePeriod());
-            loanRepaymentScheduleDto.setOpeningPrincialBalance(openingPrincialBalance);
+            loanRepaymentScheduleDto.setOpeningPrincialBalance(Double.parseDouble(decimalFormat.format(openingPrincialBalance)));
 
-            double closingPrincialBalance = openingPrincialBalance - loanRepaymentScheduleModel.getPrincipal();
-            loanRepaymentScheduleDto.setOutstandingPrincialBalance(closingPrincialBalance);
+            double closingPrincialBalance = Double.parseDouble(decimalFormat.format(openingPrincialBalance)) - loanRepaymentScheduleModel.getPrincipal();
+            openingPrincialBalance = closingPrincialBalance;
+            loanRepaymentScheduleDto.setOutstandingPrincialBalance(Double.parseDouble(decimalFormat.format(closingPrincialBalance)));
 
             loanRepaymentScheduleDtoList.add(loanRepaymentScheduleDto);
         }
 
-        totalOutstandingPrincipal += totalOutstandingPrincipal - totalPaidPrincipal;
-        totalOutstandingInterest += totalOutstandingInterest - totalPaidInterest;
 
         LoanRepaymentScheduleResponseDto loanRepaymentScheduleResponseDto = new LoanRepaymentScheduleResponseDto();
-        loanRepaymentScheduleResponseDto.setTotalAccuredInterest(totalAccuredInterest);
-        loanRepaymentScheduleResponseDto.setTotalFees(totalFees);
-        loanRepaymentScheduleResponseDto.setTotalPaidPrincipal(totalPaidPrincipal);
-        loanRepaymentScheduleResponseDto.setTotalPaidInterest(totalPaidInterest);
-        loanRepaymentScheduleResponseDto.setTotalPaidFees(totalPaidFees);
-        loanRepaymentScheduleResponseDto.setTotalOutstandingPrincipal(totalOutstandingPrincipal);
-        loanRepaymentScheduleResponseDto.setTotalOutstandingInterest(totalOutstandingInterest);
-        loanRepaymentScheduleResponseDto.setTotalOutstandingLoanAmount(totalOutstandingPrincipal + totalOutstandingInterest);
-        loanRepaymentScheduleResponseDto.setTotalOutstandingFees(totalOutstandingFees);
-        loanRepaymentScheduleResponseDto.setSchedule(loanRepaymentScheduleDtoList);
-        loanRepaymentScheduleResponseDto.setTotalAccuredPenalty(totalAccuredPenalty);
+        loanRepaymentScheduleResponseDto.setTotalAccuredInterest(Double.parseDouble(decimalFormat.format(totalAccuredInterest)));
+        loanRepaymentScheduleResponseDto.setTotalFees(Double.parseDouble(decimalFormat.format(totalFees)));
+        loanRepaymentScheduleResponseDto.setTotalPaidPrincipal(Double.parseDouble(decimalFormat.format(totalPaidPrincipal)));
+        loanRepaymentScheduleResponseDto.setTotalPaidInterest(Double.parseDouble(decimalFormat.format(totalPaidInterest)));
+        loanRepaymentScheduleResponseDto.setTotalPaidFees(Double.parseDouble(decimalFormat.format(totalPaidFees)));
+        loanRepaymentScheduleResponseDto.setTotalOutstandingPrincipal(Double.parseDouble(decimalFormat.format(totalOutstandingPrincipal)));
+        loanRepaymentScheduleResponseDto.setTotalOutstandingInterest(Double.parseDouble(decimalFormat.format(totalOutstandingInterest)));
+        loanRepaymentScheduleResponseDto.setTotalOutstandingLoanAmount(Double.parseDouble(decimalFormat.format(totalOutstandingPrincipal + totalOutstandingInterest)));
+        loanRepaymentScheduleResponseDto.setTotalOutstandingFees(Double.parseDouble(decimalFormat.format(totalOutstandingFees)));
+        loanRepaymentScheduleResponseDto.setTotalAccuredPenalty(Double.parseDouble(decimalFormat.format(totalAccuredPenalty)));
+        loanRepaymentScheduleResponseDto.setTotalLoanRepaymentAmount(Double.parseDouble(decimalFormat.format(totalLoanRepaymentAmount)));
         loanRepaymentScheduleResponseDto.setDaysInArrears(daysInArrears);
+        loanRepaymentScheduleResponseDto.setSchedule(loanRepaymentScheduleDtoList);
 
         systemsAuditUtil.populateSuccessCall(auditLogPublisherService,token,userProfile,httpServletRequest, new Gson().toJson(request),""
                 ,startTime,"retrieve-repayment-schedule");
