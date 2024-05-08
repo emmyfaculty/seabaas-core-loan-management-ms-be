@@ -290,20 +290,17 @@ public class LoanRepaymentScheduleService {
             } else {
                 systemsAuditUtil.populateUnsuccessfulCall(auditLogPublisherService,token,userProfile,httpServletRequest, new Gson().toJson(request),""
                         ,startTime,"generate-repayment-schedule");
-                //log.info("LoanRepaymentScheduleService | generateLoanRepaymentSchedule | AuditLog Response: {}", new Gson().toJson(responseDto));
                 throw new BadRequestException("Invalid loan repayment pattern");
             }
 
             systemsAuditUtil.populateSuccessCall(auditLogPublisherService,token,userProfile,httpServletRequest, new Gson().toJson(request),""
                     ,startTime,"generate-repayment-schedule");
-            //log.info("LoanRepaymentScheduleService | generateLoanRepaymentSchedule | AuditLog Response: {}", new Gson().toJson(responseDto));
             updateLoanRepaymentSchedule(loanId, finalLoanSchedule);
             return finalLoanSchedule;
 
         } else {
             systemsAuditUtil.populateUnsuccessfulCall(auditLogPublisherService,token,userProfile,httpServletRequest, new Gson().toJson(request),""
                     ,startTime,"generate-repayment-schedule");
-            //log.info("LoanRepaymentScheduleService | generateLoanRepaymentSchedule | AuditLog Response: {}", new Gson().toJson(responseDto));
             throw new BadRequestException("Loan with loan ID " + loanId + " not found");
         }
     }
