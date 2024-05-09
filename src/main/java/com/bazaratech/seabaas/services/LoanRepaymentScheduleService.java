@@ -1,7 +1,6 @@
 package com.bazaratech.seabaas.services;
 
 import com.bazaratech.seabaas.client.audit.AuditLogPublisherService;
-import com.bazaratech.seabaas.client.audit.AuditResponseDto;
 import com.bazaratech.seabaas.client.user.UserProfileDto;
 import com.bazaratech.seabaas.dto.EffectiveLoanDetailsDto;
 import com.bazaratech.seabaas.dto.LoanRepaymentScheduleDto;
@@ -37,7 +36,6 @@ import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
-import java.util.concurrent.CompletableFuture;
 
 @Service
 public class LoanRepaymentScheduleService {
@@ -467,16 +465,25 @@ public class LoanRepaymentScheduleService {
 
     public LoanRepaymentScheduleResponseDto getLoanRepaymentScheduleList(UUID loanId,
                                                                          String token, RequestBodyWrapperDto request, HttpServletRequest httpServletRequest, UserProfileDto userProfile) {
-        startTime = LocalDateTime.now();
         LoanModel loan = loanRepository.findById(loanId)
                 .orElseThrow(() -> new NotFoundException("Loan for loanId: " + loanId + " not found"));
 
 
+        LoanRepaymentScheduleResponseDto loanRepaymentScheduleResponseDto =  generateLoanRepaymentDetails(loan);
+        systemsAuditUtil.populateSuccessCall(auditLogPublisherService,token,userProfile,httpServletRequest, new Gson().toJson(request),""
+                ,startTime,"retrieve-repayment-schedule");
+        //log.info("LoanRepaymentScheduleService | getLoanRepaymentScheduleList | AuditLog Response: {}", new Gson().toJson(responseDto));
+        return loanRepaymentScheduleResponseDto;
+    }
 
-        List<LoanRepaymentScheduleModel> rawLoanSchedule = loanRepaymentScheduleRepository.findByLoanId(loanId);
+    public LoanRepaymentScheduleResponseDto generateLoanRepaymentDetails(LoanModel loan) {
+
+        startTime = LocalDateTime.now();
+
+        List<LoanRepaymentScheduleModel> rawLoanSchedule = loanRepaymentScheduleRepository.findByLoanId(loan.getLoanId());
         List<LoanRepaymentScheduleDto> loanRepaymentScheduleDtoList = new ArrayList<LoanRepaymentScheduleDto>();
         Double openingPrincialBalance = loan.getPrincipal().doubleValue();
-        
+
         double totalAccuredInterest = 0.0;
         double totalFees = 0.0;
         double totalPaidPrincipal = 0.0;
@@ -546,9 +553,7 @@ public class LoanRepaymentScheduleService {
         loanRepaymentScheduleResponseDto.setDaysInArrears(daysInArrears);
         loanRepaymentScheduleResponseDto.setSchedule(loanRepaymentScheduleDtoList);
 
-        systemsAuditUtil.populateSuccessCall(auditLogPublisherService,token,userProfile,httpServletRequest, new Gson().toJson(request),""
-                ,startTime,"retrieve-repayment-schedule");
-        //log.info("LoanRepaymentScheduleService | getLoanRepaymentScheduleList | AuditLog Response: {}", new Gson().toJson(responseDto));
+
         return loanRepaymentScheduleResponseDto;
     }
 
