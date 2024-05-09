@@ -243,9 +243,10 @@ public class DashboardFilterService {
             , UserProfileDto userProfile, String token) {
         startTime = LocalDateTime.now();
 
-        LoanModel existingLoan = loanRepository.findByLoanIdAndRequestStatusAndIsLoanRequestAndIsLoanRecordOrderByDateCreatedDesc(loanId, RequestStatusEnum.ACTIVE, false, false)
-                .orElseThrow(() -> new NotFoundException("Loan with loan id: " + loanId + " not found"));
-
+        Optional<LoanModel> existingLoanOptional = loanRepository.findByLoanIdAndRequestStatusAndIsLoanRequestAndIsLoanRecordOrderByDateCreatedDesc(loanId, RequestStatusEnum.ACTIVE, false, false);
+                //.orElseThrow(() -> new NotFoundException("Loan with loan id: " + loanId + " not found"));
+        assert existingLoanOptional.isPresent();
+        LoanModel existingLoan = existingLoanOptional.get();
         UserDto user = new UserDto();
         if (user.getUsername() == null && user.getEmail() != null)
             user.setUsername(user.getEmail());

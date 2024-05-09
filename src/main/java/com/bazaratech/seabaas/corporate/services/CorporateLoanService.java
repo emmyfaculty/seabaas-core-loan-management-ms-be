@@ -2,7 +2,6 @@ package com.bazaratech.seabaas.corporate.services;
 
 import com.bazaratech.seabaas.client.audit.AuditLogPublisherService;
 import com.bazaratech.seabaas.client.product.RetrieveProductDetails;
-import com.bazaratech.seabaas.client.user.RetrieveUserDetailsService;
 import com.bazaratech.seabaas.client.user.UserProfileDto;
 import com.bazaratech.seabaas.corporate.dto.CorporateLoanDraftDto;
 import com.bazaratech.seabaas.corporate.dto.CorporateLoanDto;
@@ -19,7 +18,6 @@ import com.bazaratech.seabaas.corporate.repository.CorporateLoanActorsRepository
 import com.bazaratech.seabaas.corporate.repository.CorporateLoanAssetRepository;
 import com.bazaratech.seabaas.corporate.repository.CorporateLoanRepository;
 import com.bazaratech.seabaas.dto.ProductResponseDto;
-import com.bazaratech.seabaas.dto.request.LoanCheckerRequestDto;
 import com.bazaratech.seabaas.dto.response.LoanSuggestionDto;
 import com.bazaratech.seabaas.dto.response.ResponseBodyWrapperDto;
 import com.bazaratech.seabaas.dto.response.ResponseStatusDto;
@@ -31,12 +29,11 @@ import com.bazaratech.seabaas.enums.RequestStatusEnum;
 import com.bazaratech.seabaas.exceptions.BadRequestException;
 import com.bazaratech.seabaas.exceptions.InternalErrorException;
 import com.bazaratech.seabaas.exceptions.NotFoundException;
-import com.bazaratech.seabaas.model.SystemEventsAuditModel;
+import com.bazaratech.seabaas.model.LoanModel;
 import com.bazaratech.seabaas.services.DisbursementMethodService;
 import com.bazaratech.seabaas.util.LoanAccountNumberGenerator;
 import com.bazaratech.seabaas.util.ModelMapperUtil;
 import com.bazaratech.seabaas.util.SystemsAuditUtil;
-import com.fasterxml.jackson.core.JsonProcessingException;
 import com.google.gson.Gson;
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.extern.slf4j.Slf4j;
@@ -464,8 +461,10 @@ public class CorporateLoanService {
 
     public ResponseBodyWrapperDto<CorporateLoanResponseBodyDto> deleteLoan(UUID loanId, String token, HttpServletRequest httpServletRequest, UserProfileDto userProfile) {
 
-        CorporateLoanModel existingLoan = loanRepository.findById(loanId)
-                .orElseThrow(() -> new NotFoundException("Loan with loan id: " + loanId + " not found"));
+        Optional<CorporateLoanModel> existingLoanOptional = loanRepository.findById(loanId);
+                //.orElseThrow(() -> new NotFoundException("Loan with loan id: " + loanId + " not found"));
+        assert existingLoanOptional.isPresent();
+        CorporateLoanModel existingLoan = existingLoanOptional.get();
         if (existingLoan.getCreatedById().equals(userProfile.getId())){
         existingLoan.setRequestStatus(RequestStatusEnum.INACTIVE);
         existingLoan.setDeleteBy(userProfile.getUsername());
@@ -582,7 +581,7 @@ public class CorporateLoanService {
 
     public ResponseBodyWrapperDto<CorporateLoanResponseBodyDto> updateLoanDraft(UUID loanId, CorporateRequestWrapperDraftDto request, String token, HttpServletRequest httpServletRequest, UserProfileDto userProfile) {
 
-        Optional<CorporateLoanModel> existingLoanOptional = loanRepository.findByLoanIdAndIsLoanDraftAndRequestStatus(loanId, true, RequestStatusEnum.ACTIVE);
+        Optional<CorporateLoanModel> existingLoanOptional = loanRepository.findByLoanIdAndRequestStatus(loanId, true, RequestStatusEnum.ACTIVE);
         if (existingLoanOptional.isEmpty())
             throw new NotFoundException("Loan draft with Loan Id:" + loanId + " not found");
 
