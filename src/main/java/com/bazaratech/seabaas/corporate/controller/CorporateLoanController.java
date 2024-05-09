@@ -2,13 +2,13 @@ package com.bazaratech.seabaas.corporate.controller;
 
 import com.bazaratech.seabaas.client.user.RetrieveUserDetailsService;
 import com.bazaratech.seabaas.client.user.UserProfileDto;
+import com.bazaratech.seabaas.corporate.dto.request.CorporateLoanCheckerRequestDto;
 import com.bazaratech.seabaas.corporate.dto.request.CorporateLoanRoutingDto;
 import com.bazaratech.seabaas.corporate.dto.request.CorporateRequestBodyWrapper;
 import com.bazaratech.seabaas.corporate.dto.request.CorporateRequestWrapperDraftDto;
 import com.bazaratech.seabaas.corporate.dto.response.CorporateLoanResponseBodyDto;
 import com.bazaratech.seabaas.corporate.services.CorporateLoanService;
 import com.bazaratech.seabaas.corporate.services.CorporateTaxesAndChargesService;
-import com.bazaratech.seabaas.dto.request.LoanCheckerRequestDto;
 import com.bazaratech.seabaas.dto.response.LoanSuggestionDto;
 import com.bazaratech.seabaas.dto.response.ResponseBodyWrapperDto;
 import com.bazaratech.seabaas.dto.response.ResponseStatusDto;
@@ -52,6 +52,8 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+
+import static com.bazaratech.seabaas.corporate.utils.CorporateCommonUtil.retrieveToken;
 
 @Tag(name = "Book-Corporate-Loan", description = "Corporate Loan Booking APIs")
 @CrossOrigin
@@ -161,7 +163,7 @@ public class CorporateLoanController {
             @ApiResponse(responseCode = "500", content = { @Content(schema = @Schema()) }) })
     @PostMapping(value = "/confirm-action/{loanId}", produces = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<ResponseBodyWrapperDto<CorporateLoanResponseBodyDto>> confirmAction(@PathVariable UUID loanId,
-                                                                                     @RequestBody LoanCheckerRequestDto request,@RequestHeader("Authorization") String authorizationHeader) throws JsonProcessingException {
+                                                                                              @RequestBody CorporateLoanCheckerRequestDto request, @RequestHeader("Authorization") String authorizationHeader) throws JsonProcessingException {
 
         token = retrieveToken(authorizationHeader);
         UserProfileDto userProfile = CommonUtil.getUserDetails(retrieveUserDetailsService, token);
@@ -175,7 +177,7 @@ public class CorporateLoanController {
                     @Content(mediaType = "application/json", schema = @Schema(implementation = ResponseBodyWrapperDto.class)) }),
             @ApiResponse(responseCode = "401",description = "Unauthorized", content = { @Content(schema = @Schema()) })
     })
-    @PostMapping(value = "/request-approval/{loanId}", produces = MediaType.APPLICATION_JSON_VALUE)
+    @PostMapping(value = "/request-review/{loanId}", produces = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<ResponseBodyWrapperDto<CorporateLoanResponseBodyDto>> requestLoanReview(@PathVariable UUID loanId,@RequestHeader("Authorization") String authorizationHeader){
 
         token = retrieveToken(authorizationHeader);
@@ -475,13 +477,6 @@ public class CorporateLoanController {
         UserProfileDto userProfile = CommonUtil.getUserDetails(retrieveUserDetailsService, token);
 
         return ResponseEntity.ok(loanService.routingLoans(loanId, token,request, httpServletRequest, userProfile));
-    }
-
-    private String retrieveToken(String authorizationHeader){
-        if (authorizationHeader != null && authorizationHeader.startsWith("Bearer ")) {
-            token = authorizationHeader.substring(7);
-        }
-        return token;
     }
 
 }

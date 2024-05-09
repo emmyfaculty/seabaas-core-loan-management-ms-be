@@ -1,15 +1,10 @@
 package com.bazaratech.seabaas.corporate.controller;
 
-import com.bazaratech.seabaas.client.auth.AuthTokenValidatorService;
 import com.bazaratech.seabaas.client.user.RetrieveUserDetailsService;
 import com.bazaratech.seabaas.client.user.UserProfileDto;
+import com.bazaratech.seabaas.corporate.models.CorporateSystemEventsAuditModel;
 import com.bazaratech.seabaas.corporate.services.CorporateSystemEventsAuditService;
-import com.bazaratech.seabaas.dto.LoanDto;
-import com.bazaratech.seabaas.dto.request.PermissionDto;
-import com.bazaratech.seabaas.dto.request.RequestBodyWrapperDto;
-import com.bazaratech.seabaas.dto.request.UserDto;
 import com.bazaratech.seabaas.model.SystemEventsAuditModel;
-import com.bazaratech.seabaas.services.SystemEventsAuditService;
 import com.bazaratech.seabaas.util.CommonUtil;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.media.Content;
@@ -31,13 +26,17 @@ import org.springframework.web.bind.annotation.RestController;
 import java.util.List;
 import java.util.UUID;
 
-@Tag(name = "System Audit Events", description = "Loan Audit Events APIs")
+import static com.bazaratech.seabaas.corporate.utils.CorporateCommonUtil.retrieveToken;
+
+@Tag(name = "Corporate System Audit Events", description = "Corporate Loan Audit Events APIs")
 @RestController
 @RequestMapping("/api/v1/corporate-loans/events")
 public class CorporateSystemEventsAuditController {
     private final CorporateSystemEventsAuditService systemEventsAuditService;
     private final HttpServletRequest httpServletRequest;
     private final RetrieveUserDetailsService retrieveUserDetailsService;
+    UserProfileDto userProfile = new UserProfileDto();
+    String token = "Token";
 
     @Autowired
     public CorporateSystemEventsAuditController(CorporateSystemEventsAuditService systemEventsAuditService, HttpServletRequest httpServletRequest, RetrieveUserDetailsService retrieveUserDetailsService) {
@@ -53,14 +52,12 @@ public class CorporateSystemEventsAuditController {
             @ApiResponse(responseCode = "401",description = "Unauthorized", content = { @Content(schema = @Schema()) })
     })
     @GetMapping(value = "/filter", produces = MediaType.APPLICATION_JSON_VALUE)
-    public List<SystemEventsAuditModel> filterEvents(@RequestParam(name = "loanId") UUID loanId,
-                                                   @RequestHeader(value = "accessToken") String token,
-                                                   @RequestParam("userId") UUID userId,
-                                                   @RequestParam("username") String username) {
+    public List<CorporateSystemEventsAuditModel> filterEvents(@RequestParam(name = "loanId") UUID loanId, @RequestHeader("Authorization") String authorizationHeader) {
 
-        UserProfileDto userProfile = CommonUtil.getUserDetails(retrieveUserDetailsService, token);
+        token = retrieveToken(authorizationHeader);
+        userProfile = CommonUtil.getUserDetails(retrieveUserDetailsService, token);
 
-        return systemEventsAuditService.filterLoansEvents(loanId,populateUserDetails(userId,username),httpServletRequest, userProfile);
+        return systemEventsAuditService.filterLoansEvents(loanId,httpServletRequest, userProfile);
     }
 
     @Operation(summary = "Get all events", description = "Retrieve a paginated list of all events")
@@ -70,28 +67,14 @@ public class CorporateSystemEventsAuditController {
             @ApiResponse(responseCode = "401",description = "Unauthorized", content = { @Content(schema = @Schema()) })
     })
     @GetMapping(value = "/all", produces = MediaType.APPLICATION_JSON_VALUE)
-    public ResponseEntity<Page<SystemEventsAuditModel>> getAllEvents(
-            @RequestHeader(value = "accessToken") String token,
-            @RequestParam("userId") UUID userId,
-            @RequestParam("username") String username,
+    public ResponseEntity<Page<CorporateSystemEventsAuditModel>> getAllEvents(
+            @RequestHeader("Authorization") String authorizationHeader,
             @RequestParam(name = "page", defaultValue = "0") int page,
             @RequestParam(name = "size", defaultValue = "50") int size) {
 
-        UserProfileDto userProfile = CommonUtil.getUserDetails(retrieveUserDetailsService, token);
+        token = retrieveToken(authorizationHeader);
+        userProfile = CommonUtil.getUserDetails(retrieveUserDetailsService, token);
 
-        return ResponseEntity.ok(systemEventsAuditService.getAllEvents(CommonUtil.pageable(page, size), populateUserDetails(userId,username),httpServletRequest, userProfile));
-    }
-
-    private RequestBodyWrapperDto populateUserDetails(UUID id, String username){
-        RequestBodyWrapperDto request = new RequestBodyWrapperDto();
-        PermissionDto permission = new PermissionDto();
-        UserDto user = new UserDto();
-        LoanDto loan = new LoanDto();
-        user.setId(id);
-        user.setUsername(username);
-        permission.setUser(user);
-        request.setLoan(loan);
-        request.setPermission(permission);
-        return request;
+        return ResponseEntity.ok(systemEventsAuditService.getAllEvents(CommonUtil.pageable(page, size),httpServletRequest, userProfile));
     }
 }

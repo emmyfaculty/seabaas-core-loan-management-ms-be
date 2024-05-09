@@ -5,8 +5,10 @@ import com.bazaratech.seabaas.client.account.AccountRetrieverClient;
 import com.bazaratech.seabaas.client.audit.AuditLogPublisherService;
 import com.bazaratech.seabaas.client.product.RetrieveProductDetails;
 import com.bazaratech.seabaas.client.user.UserProfileDto;
+import com.bazaratech.seabaas.corporate.models.CorporateEODRecordModel;
 import com.bazaratech.seabaas.corporate.models.CorporateLoanModel;
 import com.bazaratech.seabaas.corporate.models.CorporateLoanRepaymentScheduleModel;
+import com.bazaratech.seabaas.corporate.repository.CorporateEODRecordRepository;
 import com.bazaratech.seabaas.corporate.repository.CorporateLoanRepaymentScheduleRepository;
 import com.bazaratech.seabaas.corporate.repository.CorporateLoanRepository;
 import com.bazaratech.seabaas.dto.AccountingEntryDto;
@@ -14,7 +16,6 @@ import com.bazaratech.seabaas.dto.ProductResponseDto;
 import com.bazaratech.seabaas.dto.request.CustomerJournalDto;
 import com.bazaratech.seabaas.dto.request.CustomerJournalDto.CreditEntries;
 import com.bazaratech.seabaas.dto.request.CustomerJournalDto.DebitEntries;
-import com.bazaratech.seabaas.dto.request.RequestBodyWrapperDto;
 import com.bazaratech.seabaas.dto.response.JournalResponseStatus;
 import com.bazaratech.seabaas.enums.AccountEventEnum;
 import com.bazaratech.seabaas.enums.DisbursementMethodEnum;
@@ -24,7 +25,6 @@ import com.bazaratech.seabaas.model.EODRecordModel;
 import com.bazaratech.seabaas.repository.EODRecordRepository;
 import com.bazaratech.seabaas.util.CommonUtil;
 import com.bazaratech.seabaas.util.SystemsAuditUtil;
-import com.google.gson.Gson;
 import jakarta.servlet.http.HttpServletRequest;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -36,6 +36,7 @@ import java.sql.Timestamp;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -50,7 +51,7 @@ public class CorporateEODService {
     private final CorporateLoanRepository loanRepository;
     private final Logger log = LoggerFactory.getLogger(this.getClass());
     private final CorporateLoanRepaymentScheduleRepository loanRepaymentScheduleRepository;
-    private final EODRecordRepository eodRecordRepository;
+    private final CorporateEODRecordRepository eodRecordRepository;
     private final CorporateLoanDisbursementService loanDisbursementService;
     private final RetrieveProductDetails productDetails;
     private final AccountRetrieverClient accountRetrieverClient;
@@ -65,7 +66,7 @@ public class CorporateEODService {
     private JournalResponseStatus journalResponseStatus;
 
     public CorporateEODService(CorporateLoanRepository loanRepository, CorporateLoanRepaymentScheduleRepository loanRepaymentScheduleRepository,
-                               EODRecordRepository eodRecordRepository, CorporateLoanDisbursementService loanDisbursementService,
+                               CorporateEODRecordRepository eodRecordRepository, CorporateLoanDisbursementService loanDisbursementService,
                                AccountRetrieverClient accountRetrieverClient, RetrieveProductDetails productDetails, SystemsAuditUtil systemsAuditUtil, AuditLogPublisherService auditLogPublisherService) {
         this.loanRepository = loanRepository;
         this.loanRepaymentScheduleRepository = loanRepaymentScheduleRepository;
@@ -81,7 +82,7 @@ public class CorporateEODService {
     // @Scheduled(cron = "${job.schedules.loan-disbursement-cron}") // run midnight
     // every day
 
-    public String runEODService(RequestBodyWrapperDto request, HttpServletRequest httpServletRequest, String accessToken, UserProfileDto userProfile) {
+    public String runEODService(HttpServletRequest httpServletRequest, String accessToken, UserProfileDto userProfile) {
         startTime = LocalDateTime.now();
         log.info("EodActivitiesService | STARTED");
 
@@ -89,8 +90,8 @@ public class CorporateEODService {
         processScheduledDisbursement(accessToken);
         processDisbursedLoans(accessToken);
 
-        systemsAuditUtil.populateSuccessCall(auditLogPublisherService,accessToken,userProfile,httpServletRequest, new Gson().toJson(request),""
-                ,startTime,"run-eod-service");
+        systemsAuditUtil.populateSuccessCall(auditLogPublisherService,accessToken,userProfile,httpServletRequest, null,""
+                ,startTime,"run-corporate-eod-service");
         //log.info("EODService | runEODService | AuditLog Response: {}", new Gson().toJson(responseDto));
         return EodMessage;
 
@@ -107,7 +108,7 @@ public class CorporateEODService {
                             schedule.setPaymentStatus(LoanRepaymentStatus.DUE);
                             loanRepaymentScheduleRepository.save(schedule);
 
-                            log.info("EodActivitiesService | SCHEDULE SET TO DUE | LOAN ID [" + schedule.getLoanId()
+                            log.info("CorporateEodActivitiesService | SCHEDULE SET TO DUE | LOAN ID [" + schedule.getLoanId()
                                     + "]"
                                     + " | SCHEDULE ID [" + schedule.getId() + "]");
 
@@ -115,7 +116,7 @@ public class CorporateEODService {
                             schedule.setPaymentStatus(LoanRepaymentStatus.LATE);
                             processPenalties(accessToken, schedule);
 
-                            log.info("EodActivitiesService | SCHEDULE SET TO LATE | LOAN ID [" + schedule.getLoanId()
+                            log.info("CorporateEodActivitiesService | SCHEDULE SET TO LATE | LOAN ID [" + schedule.getLoanId()
                                     + "]"
                                     + " | SCHEDULE ID [" + schedule.getId() + "]");
                         }
@@ -192,7 +193,7 @@ public class CorporateEODService {
 
         loanRepository.findAllByStatus(LoanStatus.DISBURSED).forEach(loan -> {
 
-            Optional<EODRecordModel> eodRecordOptional = eodRecordRepository.findByLoanIdAndRunDateAndStatus(
+            Optional<CorporateEODRecordModel> eodRecordOptional = eodRecordRepository.findByLoanIdAndRunDateAndStatus(
                     loan.getLoanId(), LocalDateTime.now().toLocalDate(), "SUCCESS");
 
             if (eodRecordOptional.isPresent()) {
@@ -213,7 +214,7 @@ public class CorporateEODService {
                 EodDumoData = e.getMessage();
                 CurrentLoanId = loan.getLoanId();
 
-                EODRecordModel eodRecord = new EODRecordModel();
+                CorporateEODRecordModel eodRecord = new CorporateEODRecordModel();
                 eodRecord.setLoanId(CurrentLoanId);
                 eodRecord.setRunDate(LocalDateTime.now().toLocalDate());
                 eodRecord.setCreatedAt(LocalDateTime.now());
@@ -231,7 +232,7 @@ public class CorporateEODService {
             try {
                 processRepayment(loan, accessToken);
 
-                EODRecordModel eodRecord = new EODRecordModel();
+                CorporateEODRecordModel eodRecord = new CorporateEODRecordModel();
                 eodRecord.setLoanId(CurrentLoanId);
                 eodRecord.setRunDate(LocalDateTime.now().toLocalDate());
                 eodRecord.setCreatedAt(LocalDateTime.now());
@@ -253,7 +254,7 @@ public class CorporateEODService {
                 log.error("EodActivitiesService | Error processing repayment for loan ID [" + loan.getLoanId() + "]",
                         e);
 
-                EODRecordModel eodRecord = new EODRecordModel();
+                CorporateEODRecordModel eodRecord = new CorporateEODRecordModel();
                 eodRecord.setLoanId(CurrentLoanId);
                 eodRecord.setRunDate(LocalDateTime.now().toLocalDate());
                 eodRecord.setCreatedAt(LocalDateTime.now());
@@ -296,7 +297,7 @@ public class CorporateEODService {
                 ResponseEntity<AccountResponseDto> accountdetails = accountRetrieverClient
                         .fetchAccountDetails(loan.getRepaymentAcct());
 
-                if (accountdetails.getBody().getValue().getClearedBalance() == null
+                if (Objects.requireNonNull(accountdetails.getBody()).getValue().getClearedBalance() == null
                         || accountdetails.getBody().getValue().getClearedBalance() < 1) {
 
                     log.info("EodActivitiesService | skipped : {} | Insufficient balance in customer account",

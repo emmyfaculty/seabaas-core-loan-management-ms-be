@@ -2,10 +2,10 @@ package com.bazaratech.seabaas.corporate.services;
 
 import com.bazaratech.seabaas.client.audit.AuditLogPublisherService;
 import com.bazaratech.seabaas.client.product.RetrieveProductDetails;
-import com.bazaratech.seabaas.client.user.RetrieveUserDetailsService;
 import com.bazaratech.seabaas.client.user.UserProfileDto;
 import com.bazaratech.seabaas.corporate.dto.CorporateLoanDraftDto;
 import com.bazaratech.seabaas.corporate.dto.CorporateLoanDto;
+import com.bazaratech.seabaas.corporate.dto.request.CorporateLoanCheckerRequestDto;
 import com.bazaratech.seabaas.corporate.dto.request.CorporateLoanRoutingDto;
 import com.bazaratech.seabaas.corporate.dto.request.CorporateRequestBodyWrapper;
 import com.bazaratech.seabaas.corporate.dto.request.CorporateRequestWrapperDraftDto;
@@ -13,12 +13,12 @@ import com.bazaratech.seabaas.corporate.dto.response.CorporateLoanResponseBodyDt
 import com.bazaratech.seabaas.corporate.models.CorporateDisbursementTranchesModel;
 import com.bazaratech.seabaas.corporate.models.CorporateLoanActivityModel;
 import com.bazaratech.seabaas.corporate.models.CorporateLoanModel;
+import com.bazaratech.seabaas.corporate.models.CorporateSystemEventsAuditModel;
 import com.bazaratech.seabaas.corporate.repository.CorporateLoanActivityRepository;
 import com.bazaratech.seabaas.corporate.repository.CorporateLoanActorsRepository;
 import com.bazaratech.seabaas.corporate.repository.CorporateLoanAssetRepository;
 import com.bazaratech.seabaas.corporate.repository.CorporateLoanRepository;
 import com.bazaratech.seabaas.dto.ProductResponseDto;
-import com.bazaratech.seabaas.dto.request.LoanCheckerRequestDto;
 import com.bazaratech.seabaas.dto.response.LoanSuggestionDto;
 import com.bazaratech.seabaas.dto.response.ResponseBodyWrapperDto;
 import com.bazaratech.seabaas.dto.response.ResponseStatusDto;
@@ -30,12 +30,11 @@ import com.bazaratech.seabaas.enums.RequestStatusEnum;
 import com.bazaratech.seabaas.exceptions.BadRequestException;
 import com.bazaratech.seabaas.exceptions.InternalErrorException;
 import com.bazaratech.seabaas.exceptions.NotFoundException;
-import com.bazaratech.seabaas.model.SystemEventsAuditModel;
+import com.bazaratech.seabaas.model.LoanModel;
 import com.bazaratech.seabaas.services.DisbursementMethodService;
 import com.bazaratech.seabaas.util.LoanAccountNumberGenerator;
 import com.bazaratech.seabaas.util.ModelMapperUtil;
 import com.bazaratech.seabaas.util.SystemsAuditUtil;
-import com.fasterxml.jackson.core.JsonProcessingException;
 import com.google.gson.Gson;
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.extern.slf4j.Slf4j;
@@ -77,12 +76,11 @@ public class CorporateLoanService {
     private final CorporateLoanDisbursementService loanDisbursementService;
     private final CorporateLoanActorsRepository loanActorsRepository;
     private final CorporateLoanAssetRepository loanAssetRepository;
-    private final RetrieveUserDetailsService retrieveUserDetailsService;
     private final AuditLogPublisherService auditLogPublisherService;
     private final SystemsAuditUtil systemsAuditUtil;
     LocalDateTime startTime = LocalDateTime.now();
     @Autowired
-    public CorporateLoanService(CorporateLoanRepository loanRepository, CorporateLoanActivityRepository loanActivityRepository, ModelMapper modelMapper, DisbursementMethodService disbursementMethodService, CorporateSystemEventsAuditService systemEventsAuditService, RetrieveProductDetails retrieveProductDetails, CorporateLoanDisbursementService loanDisbursementService, CorporateLoanActorsRepository loanActorsRepository, CorporateLoanAssetRepository loanAssetRepository, RetrieveUserDetailsService retrieveUserDetailsService, AuditLogPublisherService auditLogPublisherService, SystemsAuditUtil systemsAuditUtil) {
+    public CorporateLoanService(CorporateLoanRepository loanRepository, CorporateLoanActivityRepository loanActivityRepository, ModelMapper modelMapper, DisbursementMethodService disbursementMethodService, CorporateSystemEventsAuditService systemEventsAuditService, RetrieveProductDetails retrieveProductDetails, CorporateLoanDisbursementService loanDisbursementService, CorporateLoanActorsRepository loanActorsRepository, CorporateLoanAssetRepository loanAssetRepository, AuditLogPublisherService auditLogPublisherService, SystemsAuditUtil systemsAuditUtil) {
         this.loanRepository = loanRepository;
         this.loanActivityRepository = loanActivityRepository;
         this.modelMapper = modelMapper;
@@ -92,7 +90,6 @@ public class CorporateLoanService {
         this.loanDisbursementService = loanDisbursementService;
         this.loanActorsRepository = loanActorsRepository;
         this.loanAssetRepository = loanAssetRepository;
-        this.retrieveUserDetailsService = retrieveUserDetailsService;
         this.auditLogPublisherService = auditLogPublisherService;
         this.systemsAuditUtil = systemsAuditUtil;
     }
@@ -102,7 +99,7 @@ public class CorporateLoanService {
         return modelMapper.map(loanModel, CorporateLoanDto.class);
     }
     ProductResponseDto product;
-    SystemEventsAuditModel systemEventsAuditModel = new SystemEventsAuditModel();
+    CorporateSystemEventsAuditModel systemEventsAuditModel = new CorporateSystemEventsAuditModel();
 
     public ResponseBodyWrapperDto<CorporateLoanResponseBodyDto> createLoan(CorporateRequestBodyWrapper request, String token, HttpServletRequest httpServletRequest, UserProfileDto userProfile) {
 
@@ -293,7 +290,7 @@ public class CorporateLoanService {
 
             loanModel.setLoanRequest(true);
             if (loanModel.isSuperUser()) {
-                LoanCheckerRequestDto checkerRequestDto = new LoanCheckerRequestDto();
+                CorporateLoanCheckerRequestDto checkerRequestDto = new CorporateLoanCheckerRequestDto();
                 checkerRequestDto.setApprovalStatus(LoanActivityState.APPROVED);
                 checkerRequestDto.setApproverComment("Superuser approval");
 
@@ -393,8 +390,8 @@ public class CorporateLoanService {
         }
     }
 
-    public ResponseBodyWrapperDto<CorporateLoanResponseBodyDto> confirmLoanAction(UUID loanId, LoanCheckerRequestDto request,
-                                                                         HttpServletRequest httpServletRequest, final String accessToken, UserProfileDto userProfile) throws JsonProcessingException {
+    public ResponseBodyWrapperDto<CorporateLoanResponseBodyDto> confirmLoanAction(UUID loanId, CorporateLoanCheckerRequestDto request,
+                                                                         HttpServletRequest httpServletRequest, final String accessToken, UserProfileDto userProfile) {
 
         CorporateLoanModel existingLoan = loanRepository.findByLoanIdAndApplicationStageAndRequestStatusAndIsLoanRequestOrderByDateCreatedDesc(loanId, LoanActivityState.IN_REVIEW, RequestStatusEnum.ACTIVE, true)
                 .orElseThrow(() -> new NotFoundException("Loan request with Application State[IN_REVIEW] and Loan Id:" + loanId + " not found"));
@@ -419,7 +416,7 @@ public class CorporateLoanService {
 
     }
 
-    private CorporateLoanResponseBodyDto initiateDisbursementAndApproval(CorporateLoanModel existingLoan, UserProfileDto userProfile, LoanCheckerRequestDto request, HttpServletRequest httpServletRequest, String accessToken) {
+    private CorporateLoanResponseBodyDto initiateDisbursementAndApproval(CorporateLoanModel existingLoan, UserProfileDto userProfile, CorporateLoanCheckerRequestDto request, HttpServletRequest httpServletRequest, String accessToken) {
         UUID loanId = existingLoan.getLoanId();
         loanActorsRepository.save(populateLoanActorObject(userProfile, LoanActorTypeEnum.REVIEWER, loanId));
         CorporateLoanResponseBodyDto loanResponse;
@@ -490,8 +487,10 @@ public class CorporateLoanService {
 
     public ResponseBodyWrapperDto<CorporateLoanResponseBodyDto> deleteLoan(UUID loanId, String token, HttpServletRequest httpServletRequest, UserProfileDto userProfile) {
 
-        CorporateLoanModel existingLoan = loanRepository.findById(loanId)
-                .orElseThrow(() -> new NotFoundException("Loan with loan id: " + loanId + " not found"));
+        Optional<CorporateLoanModel> existingLoanOptional = loanRepository.findById(loanId);
+                //.orElseThrow(() -> new NotFoundException("Loan with loan id: " + loanId + " not found"));
+        assert existingLoanOptional.isPresent();
+        CorporateLoanModel existingLoan = existingLoanOptional.get();
         if (existingLoan.getCreatedById().equals(userProfile.getId())){
         existingLoan.setRequestStatus(RequestStatusEnum.INACTIVE);
         existingLoan.setDeleteBy(userProfile.getUsername());
@@ -608,7 +607,7 @@ public class CorporateLoanService {
 
     public ResponseBodyWrapperDto<CorporateLoanResponseBodyDto> updateLoanDraft(UUID loanId, CorporateRequestWrapperDraftDto request, String token, HttpServletRequest httpServletRequest, UserProfileDto userProfile) {
 
-        Optional<CorporateLoanModel> existingLoanOptional = loanRepository.findByLoanIdAndIsLoanDraftAndRequestStatus(loanId, true, RequestStatusEnum.ACTIVE);
+        Optional<CorporateLoanModel> existingLoanOptional = loanRepository.findByLoanIdAndRequestStatus(loanId  , RequestStatusEnum.ACTIVE);
         if (existingLoanOptional.isEmpty())
             throw new NotFoundException("Loan draft with Loan Id:" + loanId + " not found");
 
@@ -973,7 +972,7 @@ public class CorporateLoanService {
 
     @Async
     public void recordSystemsAuditEvent(CorporateRequestBodyWrapper request, UserProfileDto user, String eventName, UUID loanId, LoanActivityState eventType, HttpServletRequest httpServletRequest) {
-        systemEventsAuditModel = new SystemEventsAuditModel();
+        systemEventsAuditModel = new CorporateSystemEventsAuditModel();
         String username = user.getUsername() == null ? user.getEmail() : user.getUsername();
 
         systemEventsAuditModel.setDateCreated(getCurrentTimestamp());
@@ -992,7 +991,7 @@ public class CorporateLoanService {
 
     @Async
     protected void routingLoanSystemsAuditEvent(CorporateLoanRoutingDto request, UserProfileDto user, UUID loanId, HttpServletRequest httpServletRequest) {
-        systemEventsAuditModel = new SystemEventsAuditModel();
+        systemEventsAuditModel = new CorporateSystemEventsAuditModel();
         systemEventsAuditModel.setDateCreated(getCurrentTimestamp());
         systemEventsAuditModel.setEventDescription("routingLoans");
         systemEventsAuditModel.setEventType(LoanActivityState.UPDATED);
@@ -1010,7 +1009,7 @@ public class CorporateLoanService {
     @Async
     protected void recordSystemsAuditDraftEvent(CorporateRequestWrapperDraftDto request, UserProfileDto user, String eventName, UUID loanId, LoanActivityState eventType, HttpServletRequest httpServletRequest) {
 
-        systemEventsAuditModel = new SystemEventsAuditModel();
+        systemEventsAuditModel = new CorporateSystemEventsAuditModel();
         systemEventsAuditModel.setDateCreated(getCurrentTimestamp());
         systemEventsAuditModel.setEventDescription(eventName);
         systemEventsAuditModel.setEventType(eventType);

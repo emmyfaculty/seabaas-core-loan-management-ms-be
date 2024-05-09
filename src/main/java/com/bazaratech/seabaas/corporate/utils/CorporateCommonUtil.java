@@ -110,4 +110,12 @@ public class CorporateCommonUtil {
 
         return branchCode;
     }
+
+    public static String retrieveToken(String authorizationHeader){
+        String token = "token";
+        if (authorizationHeader != null && authorizationHeader.startsWith("Bearer ")) {
+            token = authorizationHeader.substring(7);
+        }
+        return token;
+    }
 }
