@@ -1,6 +1,5 @@
 package com.bazaratech.seabaas.corporate.models;
 
-import com.bazaratech.seabaas.model.LoanModel;
 import com.fasterxml.jackson.annotation.JsonBackReference;
 import jakarta.persistence.Basic;
 import jakarta.persistence.Column;
@@ -18,7 +17,6 @@ import lombok.Setter;
 import org.hibernate.annotations.GenericGenerator;
 import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.type.SqlTypes;
-
 import java.io.Serializable;
 import java.time.LocalDateTime;
 import java.util.UUID;
@@ -100,9 +98,7 @@ public class CorporateDisburseLoanDetailsModel implements Serializable {
     private boolean isTransactionReversed = false;
     @Column(name = "is_disbursement_success")
     private boolean isDisbursementSuccess = false;
-    //@Lob
-    //@Column(name = "disbursement_error")
-   //private String disbursement_error;
+
     @JsonBackReference
     @JoinColumn(name = "loan_id", referencedColumnName = "id")
     @ManyToOne(optional = false)

@@ -355,6 +355,9 @@ public class CorporateLoanModel implements Serializable {
     @Column(name = "retry_count")
     private Long retryCount;
 
+    @Column(name = "is_tranches_enabled")
+    private boolean isTranchesEnabled;
+
     @Column(name = "next_retry_time")
     private Long nextRetryTime;
 
@@ -403,4 +406,7 @@ public class CorporateLoanModel implements Serializable {
     @OneToOne(fetch = FetchType.EAGER,cascade= CascadeType.ALL, mappedBy = "loanId")
     private CorporateLoanDefaultersModel loanDefaulters;
 
+    @JsonManagedReference
+    @OneToMany(fetch = FetchType.EAGER, cascade = CascadeType.ALL, mappedBy = "loanId")
+    private Collection<CorporateDisbursementTranchesModel> disbursementTranches;
 }

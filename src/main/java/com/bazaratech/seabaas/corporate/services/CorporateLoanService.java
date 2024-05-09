@@ -10,6 +10,7 @@ import com.bazaratech.seabaas.corporate.dto.request.CorporateLoanRoutingDto;
 import com.bazaratech.seabaas.corporate.dto.request.CorporateRequestBodyWrapper;
 import com.bazaratech.seabaas.corporate.dto.request.CorporateRequestWrapperDraftDto;
 import com.bazaratech.seabaas.corporate.dto.response.CorporateLoanResponseBodyDto;
+import com.bazaratech.seabaas.corporate.models.CorporateDisbursementTranchesModel;
 import com.bazaratech.seabaas.corporate.models.CorporateLoanActivityModel;
 import com.bazaratech.seabaas.corporate.models.CorporateLoanModel;
 import com.bazaratech.seabaas.corporate.repository.CorporateLoanActivityRepository;
@@ -55,13 +56,7 @@ import java.time.Duration;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
-import java.util.Arrays;
-import java.util.HashMap;
-import java.util.HashSet;
-import java.util.List;
-import java.util.Optional;
-import java.util.Set;
-import java.util.UUID;
+import java.util.*;
 import java.util.stream.Collectors;
 
 import static com.bazaratech.seabaas.corporate.utils.CorporateCommonUtil.retrieveBranchCode;
@@ -125,6 +120,11 @@ public class CorporateLoanService {
             throw new InternalErrorException("Oops! Something went wrong. Contact system administrator: " + e.getLocalizedMessage());
         }
 
+        if (request.getLoan().isTranchedDisbursementEnabled() && request.getLoan().getDisbursementTranches() == null) {
+            log.info("LoanService | createLoan | Trenches Disbursement requires principal percentages and disbursement dates to be specified!");
+            throw new BadRequestException("Trenches Disbursement requires principal percentages and disbursement dates to be specified!");
+        }
+
         if (disbursementMethodService.isDisbursementDateRequired(request.getLoan().getDisburseMethod()) &&
                 (request.getLoan().getDisburseDate()).compareTo(new Timestamp(System.currentTimeMillis())) <= 0) {
             log.info("LoanService | createLoan | Error: {} cannot be scheduled in the past!", request.getLoan().getDisburseMethod());
@@ -139,6 +139,10 @@ public class CorporateLoanService {
                 loanModel.setTenorPeriod(LoanTenorPeriod.valueOf(String.valueOf(request.getLoan().getTenorPeriod())));
 
                 log.info("LoanService | Create | Decode Token: {}", new Gson().toJson(userProfile));
+                if (request.getLoan().isTranchedDisbursementEnabled()) {
+                    loanModel = populateDisbursementTranches(loanModel, request, userProfile);
+                }
+
                 loanModel.setSuperUser(userProfile.getIs_superuser());
                 loanModel.setLoanAccount(null);
                 loanModel.setLoanDraft(false);
@@ -242,6 +246,28 @@ public class CorporateLoanService {
             log.error("LoanService | createLoan | Loan amount is outside the range of the product minimum and the product maximum");
             throw new BadRequestException("Loan amount is outside the range of the product minimum and the product maximum");
         }
+    }
+
+    public CorporateLoanModel populateDisbursementTranches(CorporateLoanModel loanModel, CorporateRequestBodyWrapper request, UserProfileDto userProfile) {
+        Collection<CorporateDisbursementTranchesModel> tranchesModels = request.getLoan().getDisbursementTranches().stream()
+                .map((tranch) -> {
+                    CorporateDisbursementTranchesModel disbursementTranchesModel = new CorporateDisbursementTranchesModel();
+                    if (tranch.getScheduledDisbursementDate() == null || !tranch.getScheduledDisbursementDate().isAfter(LocalDate.now())) {
+                        log.error("LoanService | createLoan | Valid date must be specified for every trench disbursement entry specified. Date cannot be null or before the current date");
+                        throw new BadRequestException("Valid date must be specified for every trench disbursement entry specified. Date cannot be null or before the current date!");
+                    }
+                    disbursementTranchesModel.setScheduledDisbursementDate(tranch.getScheduledDisbursementDate());
+                    disbursementTranchesModel.setPercent(tranch.getPercent());
+                    disbursementTranchesModel.setCreatedBy(userProfile.getUsername());
+                    disbursementTranchesModel.setCreatedById(userProfile.getId());
+                    disbursementTranchesModel.setDateCreated(LocalDateTime.now());
+                    disbursementTranchesModel.setLoanId(loanModel);
+                    return disbursementTranchesModel;
+                }).collect(Collectors.toList());
+
+        loanModel.setDisbursementTranches(tranchesModels);
+        loanModel.setTranchesEnabled(true);
+        return loanModel;
     }
 
     private void associateCollateralsWithLoan(CorporateRequestBodyWrapper request, UUID loanId) {

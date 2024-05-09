@@ -1,25 +1,13 @@
 package com.bazaratech.seabaas.corporate.models;
 
 
-import com.bazaratech.seabaas.model.LoanModel;
-import jakarta.persistence.Basic;
-import jakarta.persistence.Column;
-import jakarta.persistence.Entity;
-import jakarta.persistence.GeneratedValue;
-import jakarta.persistence.Id;
-import jakarta.persistence.JoinColumn;
-import jakarta.persistence.Lob;
-import jakarta.persistence.ManyToOne;
-import jakarta.persistence.Table;
-import jakarta.persistence.Temporal;
-import jakarta.persistence.TemporalType;
+import jakarta.persistence.*;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 import org.hibernate.annotations.GenericGenerator;
 import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.type.SqlTypes;
-
 import java.io.Serializable;
 import java.time.LocalDateTime;
 import java.util.UUID;
@@ -137,4 +125,8 @@ public class CorporateChargeAndTaxModel implements Serializable {
     @JoinColumn(name = "loan_id", referencedColumnName = "id")
     @ManyToOne(optional = false)
     private CorporateLoanModel loanId;
+
+    @JoinColumn(name = "tranch_id", referencedColumnName = "id")
+    @ManyToOne
+    private CorporateDisbursementTranchesModel disbursementTranchId;
 }

@@ -21,8 +21,6 @@ import com.bazaratech.seabaas.enums.DisbursementMethodEnum;
 import com.bazaratech.seabaas.enums.LoanRepaymentStatus;
 import com.bazaratech.seabaas.enums.LoanStatus;
 import com.bazaratech.seabaas.model.EODRecordModel;
-import com.bazaratech.seabaas.model.LoanModel;
-import com.bazaratech.seabaas.model.LoanRepaymentScheduleModel;
 import com.bazaratech.seabaas.repository.EODRecordRepository;
 import com.bazaratech.seabaas.util.CommonUtil;
 import com.bazaratech.seabaas.util.SystemsAuditUtil;
@@ -162,12 +160,19 @@ public class CorporateEODService {
                 .findAllByStatusAndDisburseMethod(LoanStatus.APPROVED,
                         DisbursementMethodEnum.SCHEDULED_DISBURSEMENT_DATE)
                 .stream()
-                .filter(loan -> loan.getDisburseDate().compareTo(new Timestamp(System.currentTimeMillis())) <= 0)
+                .filter(loan -> ((loan.getDisburseDate().compareTo(new Timestamp(System.currentTimeMillis())) <= 0) || isAnyTranchDisbusementDue(loan)))
                 .forEach(loan -> {
                     log.info("Processing Loan disbursement for Loan ID [" + loan.getLoanId() + "]");
 
                     try {
-                        loanDisbursementService.disburseLoanToCustomer(loan, accessToken);
+                        if (loan.isTranchesEnabled()) {
+                            loan.getDisbursementTranches().stream().filter(tranch -> (tranch.getScheduledDisbursementDate().isEqual(LocalDate.now())) && !tranch.isDisbursed())
+                                    .forEach(tranch -> {
+                                        loanDisbursementService.disburseLoanInTranchesToCustomer(loan, accessToken);
+                                    });
+                        } else {
+                            loanDisbursementService.disburseLoanToCustomer(loan, accessToken);
+                        }
                     } catch (Exception e) {
                         log.error(
                                 "EodActivitiesService | Error calculating interest for loan ID [" + loan.getLoanId()
@@ -177,6 +182,10 @@ public class CorporateEODService {
                     }
 
                 });
+    }
+
+    private boolean isAnyTranchDisbusementDue(CorporateLoanModel loan) {
+        return (loan.isTranchesEnabled() && loan.getDisbursementTranches() != null && loan.getDisbursementTranches().stream().anyMatch(tranch -> (tranch.getScheduledDisbursementDate().isEqual(LocalDate.now())) && !tranch.isDisbursed()));
     }
 
     private void processDisbursedLoans(String accessToken) {

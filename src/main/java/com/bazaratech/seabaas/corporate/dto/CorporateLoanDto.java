@@ -17,6 +17,8 @@ import lombok.Setter;
 import java.math.BigDecimal;
 import java.math.BigInteger;
 import java.sql.Timestamp;
+import java.time.LocalDate;
+import java.util.Collection;
 import java.util.UUID;
 
 @Getter
@@ -77,5 +79,16 @@ public class CorporateLoanDto {
     private Timestamp customStartDate;
     private String customTenor;
     private LoanCustomTenorPeriod customTenorDuration;
+    private boolean isTranchedDisbursementEnabled;
+    private Collection<DisbursementTranches> disbursementTranches;
+    
+    @Setter
+    @Getter
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    public static class DisbursementTranches{
+        private Double percent;
+        private LocalDate scheduledDisbursementDate;
+    }
+
 
 }
