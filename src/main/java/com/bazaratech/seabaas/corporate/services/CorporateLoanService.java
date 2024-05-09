@@ -581,7 +581,7 @@ public class CorporateLoanService {
 
     public ResponseBodyWrapperDto<CorporateLoanResponseBodyDto> updateLoanDraft(UUID loanId, CorporateRequestWrapperDraftDto request, String token, HttpServletRequest httpServletRequest, UserProfileDto userProfile) {
 
-        Optional<CorporateLoanModel> existingLoanOptional = loanRepository.findByLoanIdAndRequestStatus(loanId, true, RequestStatusEnum.ACTIVE);
+        Optional<CorporateLoanModel> existingLoanOptional = loanRepository.findByLoanIdAndRequestStatus(loanId  , RequestStatusEnum.ACTIVE);
         if (existingLoanOptional.isEmpty())
             throw new NotFoundException("Loan draft with Loan Id:" + loanId + " not found");
 

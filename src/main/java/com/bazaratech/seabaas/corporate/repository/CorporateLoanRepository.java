@@ -30,7 +30,7 @@ public interface CorporateLoanRepository extends JpaRepository<CorporateLoanMode
     List<CorporateLoanModel> findByCreatedByIdAndApplicationStageAndRequestStatusOrderByDateCreatedDesc(UUID userId, LoanActivityState loanActivityState, RequestStatusEnum requestStatus);
 
     Optional<CorporateLoanModel> findByLoanId(UUID loanId);
-    Optional<CorporateLoanModel> findByLoanIdAndRequestStatus(UUID loanId, boolean iDraft, RequestStatusEnum active);
+    Optional<CorporateLoanModel> findByLoanIdAndRequestStatus(UUID loanId, RequestStatusEnum active);
 
     List<CorporateLoanModel> findByIsLoanDraftAndRequestStatus(boolean status, RequestStatusEnum active);
     Page<CorporateLoanModel> findByApplicationStageAndRequestStatusOrderByDateCreatedDesc(LoanActivityState loanActivityState, RequestStatusEnum active, Pageable pageable);
