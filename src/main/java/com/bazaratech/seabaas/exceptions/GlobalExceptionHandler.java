@@ -2,6 +2,7 @@ package com.bazaratech.seabaas.exceptions;
 
 import jakarta.validation.ConstraintViolation;
 import jakarta.validation.ConstraintViolationException;
+import org.springframework.context.support.DefaultMessageSourceResolvable;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.MethodArgumentNotValidException;
@@ -16,8 +17,11 @@ import java.util.stream.Collectors;
 public class GlobalExceptionHandler {
 
     @ExceptionHandler(MethodArgumentNotValidException.class)
-    public ResponseEntity<String> handleValidationExceptions(MethodArgumentNotValidException ex) {
-        return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(ex.getBindingResult().getAllErrors().get(0).getDefaultMessage());
+    public ResponseEntity<ErrorResponse> handleValidationExceptions(MethodArgumentNotValidException ex) {
+        String errorMessage = ex.getBindingResult().getAllErrors().stream()
+                .map(DefaultMessageSourceResolvable::getDefaultMessage)
+                .collect(Collectors.joining("; "));
+        return new ResponseEntity<>(new ErrorResponse(HttpStatus.BAD_REQUEST, errorMessage),HttpStatus.BAD_REQUEST);
     }
 
     @ExceptionHandler(ConstraintViolationException.class)
@@ -75,6 +79,15 @@ public class GlobalExceptionHandler {
         PrintWriter printWriter = new PrintWriter(stringWriter);
         exception.printStackTrace(printWriter);
         return new ResponseEntity<>(new ErrorResponse(status,exception.getMessage()),status);
+    }
+
+    @ExceptionHandler(value = LoanLiquidationException.class)
+    public ResponseEntity<Object> exception(LoanLiquidationException exception) {
+        // converting the stack trace to String
+        StringWriter stringWriter = new StringWriter();
+        PrintWriter printWriter = new PrintWriter(stringWriter);
+        exception.printStackTrace(printWriter);
+        return new ResponseEntity<>(new ErrorResponse(exception.getHttpStatus(),exception.getMessage()),exception.getHttpStatus());
     }
 
     @ExceptionHandler(value = UnAuthorizedAccess.class)
