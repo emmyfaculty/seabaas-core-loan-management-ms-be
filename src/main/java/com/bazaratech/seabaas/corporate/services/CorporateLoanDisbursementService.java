@@ -206,7 +206,7 @@ public class CorporateLoanDisbursementService {
                 // minus equity contribution if the loan requires equity contribution
                 loanPrincipleAmount = getNewPrincipleAfterEquityDeduction(loan);
                 // get the percentage principal amount to disburse
-                tranchDisbursementAmount = (tranchModel.getPercent().doubleValue() / 100.00) * loanPrincipleAmount;
+                tranchDisbursementAmount = (tranchModel.getPercentage().doubleValue() / 100.00) * loanPrincipleAmount;
                 CustomerJournalDto customerJournalRequestDto = createCustomerLoanTrancheDisbursementJournalDtoObject(loan, tranchDisbursementAmount, accountingEntry.get().getDebitLedger().getAccountNumber());
                 String customerJournalRequestString = getCustomerJournalString(customerJournalRequestDto);
                 tranchModel.setJournal_request_body(customerJournalRequestString);

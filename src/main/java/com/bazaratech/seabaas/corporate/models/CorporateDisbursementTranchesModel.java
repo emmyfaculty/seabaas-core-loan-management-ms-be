@@ -33,7 +33,7 @@ public class CorporateDisbursementTranchesModel implements Serializable {
     @NotNull
     @Basic(optional = false)
     @Column(name = "percent")
-    private Double percent;
+    private Double percentage;
 
     @NotNull
     @Basic(optional = false)

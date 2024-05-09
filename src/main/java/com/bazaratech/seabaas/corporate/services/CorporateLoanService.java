@@ -30,7 +30,6 @@ import com.bazaratech.seabaas.enums.RequestStatusEnum;
 import com.bazaratech.seabaas.exceptions.BadRequestException;
 import com.bazaratech.seabaas.exceptions.InternalErrorException;
 import com.bazaratech.seabaas.exceptions.NotFoundException;
-import com.bazaratech.seabaas.model.LoanModel;
 import com.bazaratech.seabaas.services.DisbursementMethodService;
 import com.bazaratech.seabaas.util.LoanAccountNumberGenerator;
 import com.bazaratech.seabaas.util.ModelMapperUtil;
@@ -254,7 +253,7 @@ public class CorporateLoanService {
                         throw new BadRequestException("Valid date must be specified for every trench disbursement entry specified. Date cannot be null or before the current date!");
                     }
                     disbursementTranchesModel.setScheduledDisbursementDate(tranch.getScheduledDisbursementDate());
-                    disbursementTranchesModel.setPercent(tranch.getPercent());
+                    disbursementTranchesModel.setPercentage(tranch.getPercent());
                     disbursementTranchesModel.setCreatedBy(userProfile.getUsername());
                     disbursementTranchesModel.setCreatedById(userProfile.getId());
                     disbursementTranchesModel.setDateCreated(LocalDateTime.now());
