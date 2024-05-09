@@ -6,7 +6,6 @@ import com.bazaratech.seabaas.enums.DisbursementMethodEnum;
 import com.bazaratech.seabaas.enums.LoanActivityState;
 import com.bazaratech.seabaas.enums.LoanStatus;
 import com.bazaratech.seabaas.enums.RequestStatusEnum;
-import com.bazaratech.seabaas.model.LoanModel;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.domain.Specification;
@@ -31,7 +30,7 @@ public interface CorporateLoanRepository extends JpaRepository<CorporateLoanMode
     List<CorporateLoanModel> findByCreatedByIdAndApplicationStageAndRequestStatusOrderByDateCreatedDesc(UUID userId, LoanActivityState loanActivityState, RequestStatusEnum requestStatus);
 
     Optional<CorporateLoanModel> findByLoanId(UUID loanId);
-    Optional<CorporateLoanModel> findByLoanIdAndIsLoanDraftAndRequestStatus(UUID loanId, boolean iDraft, RequestStatusEnum active);
+    Optional<CorporateLoanModel> findByLoanIdAndRequestStatus(UUID loanId, boolean iDraft, RequestStatusEnum active);
 
     List<CorporateLoanModel> findByIsLoanDraftAndRequestStatus(boolean status, RequestStatusEnum active);
     Page<CorporateLoanModel> findByApplicationStageAndRequestStatusOrderByDateCreatedDesc(LoanActivityState loanActivityState, RequestStatusEnum active, Pageable pageable);

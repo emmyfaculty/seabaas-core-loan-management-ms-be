@@ -470,8 +470,10 @@ public class LoanService {
     }
 
     public ResponseBodyWrapperDto<LoanResponseBodyDto> deleteLoan(UUID loanId, String token, RequestBodyWrapperDto request, HttpServletRequest httpServletRequest, UserProfileDto userProfile) {
-        LoanModel existingLoan = loanRepository.findById(loanId)
-                .orElseThrow(() -> new NotFoundException("Loan with loan id: " + loanId + " not found"));
+        Optional<LoanModel> existingLoanOptional = loanRepository.findById(loanId);
+                //.orElseThrow(() -> new NotFoundException("Loan with loan id: " + loanId + " not found"));
+        assert existingLoanOptional.isPresent();
+        LoanModel existingLoan = existingLoanOptional.get();
 
         if (existingLoan.getCreatedById().equals(userProfile.getId())) {
             existingLoan.setRequestStatus(RequestStatusEnum.INACTIVE);
@@ -591,9 +593,9 @@ public class LoanService {
 
     public ResponseBodyWrapperDto<LoanResponseBodyDto> updateLoanDraft(UUID loanId, RequestBodyWrapperDraftDto request, String token, HttpServletRequest httpServletRequest, UserProfileDto userProfile) {
 
-        Optional<LoanModel> existingLoanOptional = loanRepository.findByLoanIdAndIsLoanDraftAndRequestStatus(loanId, true, RequestStatusEnum.ACTIVE);
+        Optional<LoanModel> existingLoanOptional = loanRepository.findByLoanIdAndRequestStatus(loanId, RequestStatusEnum.ACTIVE);
         if (existingLoanOptional.isEmpty())
-            throw new NotFoundException("Loan draft with Loan Id:" + loanId + " not found");
+            throw new NotFoundException("Loan with Loan Id:" + loanId + " not found");
 
         LoanModel existingLoan = existingLoanOptional.get();
 
