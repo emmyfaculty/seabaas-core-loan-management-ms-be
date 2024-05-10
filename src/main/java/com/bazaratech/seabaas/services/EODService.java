@@ -6,16 +6,13 @@ import static com.bazaratech.seabaas.util.DateTimeUtil.getUTCDateTimeStamp;
 import com.bazaratech.seabaas.client.account.AccountResponseDto;
 import com.bazaratech.seabaas.client.account.AccountRetrieverClient;
 import com.bazaratech.seabaas.client.audit.AuditLogPublisherService;
-import com.bazaratech.seabaas.client.audit.AuditResponseDto;
 import com.bazaratech.seabaas.client.charge.ChargeDetailRetriever;
 import com.bazaratech.seabaas.client.product.RetrieveProductDetails;
 import com.bazaratech.seabaas.client.tax.TaxDetailRetriever;
 import com.bazaratech.seabaas.client.user.UserProfileDto;
 import com.bazaratech.seabaas.dto.AccountingEntryDto;
-import com.bazaratech.seabaas.dto.EffectiveLoanDetailsDto;
 import com.bazaratech.seabaas.dto.ProductResponseDto;
 import com.bazaratech.seabaas.dto.request.CustomerJournalDto;
-import com.bazaratech.seabaas.dto.request.RequestBodyWrapperDto;
 import com.bazaratech.seabaas.dto.request.CustomerJournalDto.CreditEntries;
 import com.bazaratech.seabaas.dto.request.CustomerJournalDto.DebitEntries;
 import com.bazaratech.seabaas.dto.response.ChargeResponseBodyDto;
@@ -88,7 +85,7 @@ public class EODService {
     // @Scheduled(cron = "${job.schedules.loan-disbursement-cron}") // run midnight
     // every day
 
-    public String runEODService(RequestBodyWrapperDto request, HttpServletRequest httpServletRequest, String accessToken, UserProfileDto userProfile) {
+    public String runEODService(HttpServletRequest httpServletRequest, String accessToken, UserProfileDto userProfile) {
         startTime = LocalDateTime.now();
         log.info("EodActivitiesService | STARTED");
 
@@ -96,7 +93,7 @@ public class EODService {
         processScheduledDisbursement(accessToken);
         processDisbursedLoans(accessToken);
 
-        systemsAuditUtil.populateSuccessCall(auditLogPublisherService,accessToken,userProfile,httpServletRequest, new Gson().toJson(request),""
+        systemsAuditUtil.populateSuccessCall(auditLogPublisherService,accessToken,userProfile,httpServletRequest, "",""
                 ,startTime,"run-eod-service");
         //log.info("EODService | runEODService | AuditLog Response: {}", new Gson().toJson(responseDto));
         return EodMessage;
@@ -365,6 +362,7 @@ public class EODService {
                         totalOwed = totalOwed + totalPenalty;
                     }
 
+
                     Double totalOwedChargesAndTaxes = totalChargesOwed + totalTaxesOwed;
 
                     if (totalOwedChargesAndTaxes > 0 && totalOwedChargesAndTaxes < amountPayable) {
@@ -398,6 +396,7 @@ public class EODService {
                     }
 
                     if (totalOwed < amountPayable){
+
                         try {
                             postInterestPaymentJournal(loan, totalInterestOwed, accessToken);
                             postPrincialPaymentJournal(loan, totalPrincipalOwed, accessToken);
@@ -409,13 +408,8 @@ public class EODService {
                             schedule.setTotalAmountPaid(schedule.getTotalAmount());
                             schedule.setInterestPaid(schedule.getInterest());
                             schedule.setPrincipalPaid(schedule.getPrincipal());
-                            double taxBalance = schedule.getTaxes() - schedule.getTaxesPaid();
-                            double chargeBalance = schedule.getFees() - schedule.getFeesPaid();
-                            if (taxBalance == 0.00 && chargeBalance == 0.00) {
-                                schedule.setPaymentStatus(LoanRepaymentStatus.PAID);
-                            } else {
-                                schedule.setPaymentStatus(LoanRepaymentStatus.PARTIALLY_PAID);
-                            }
+                            schedule.setPaymentStatus(LoanRepaymentStatus.PARTIALLY_PAID);
+                            
                             loanRepaymentScheduleRepository.save(schedule);
 
                         } catch (Exception e) {
@@ -430,6 +424,9 @@ public class EODService {
                             throw e;
                         }
                     } else {
+
+                        log.error("EodActivitiesService | Attempting partial payment Total owed ["
+                        + totalOwed + "] Payable amount + [" + amountPayable + "] for loan ID [" + loan.getLoanId() + "]");
 
                         if (amountPayable > totalInterestOwed) {
                             amountPayable = amountPayable - totalInterestOwed;
@@ -446,12 +443,12 @@ public class EODService {
 
                             } catch (Exception e) {
                                 log.error(
-                                        "EodActivitiesService | Error paying interest and principal for loan ID ["
+                                        "EodActivitiesService | Error paying partial interest and principal for loan ID ["
                                                 + loan.getLoanId() + "]",
                                         e);
 
                                 EodStatus = "FAILED";
-                                EodMessage = "EodActivitiesService | Error paying interest for loan ID ["
+                                EodMessage = "EodActivitiesService | Error paying partial interest for loan ID ["
                                         + loan.getLoanId() + "]";
                                 EodDumoData = accountdetails.getBody().toString();
 
@@ -470,12 +467,12 @@ public class EODService {
 
                             } catch (Exception e) {
                                 log.error(
-                                        "EodActivitiesService | Error paying interest and principal for loan ID ["
+                                        "EodActivitiesService | Error paying partial interest and principal for loan ID ["
                                                 + loan.getLoanId() + "]",
                                         e);
 
                                 EodStatus = "FAILED";
-                                EodMessage = "EodActivitiesService | Error paying interest for loan ID ["
+                                EodMessage = "EodActivitiesService | Error paying partial interest for loan ID ["
                                         + loan.getLoanId() + "]";
                                 EodDumoData = accountdetails.getBody().toString();
 

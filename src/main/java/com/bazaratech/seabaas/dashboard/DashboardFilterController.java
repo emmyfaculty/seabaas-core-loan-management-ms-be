@@ -76,7 +76,7 @@ public class DashboardFilterController {
         UserProfileDto userProfile = CommonUtil.getUserDetails(retrieveUserDetailsService, token);
 
         return ResponseEntity.ok(dashboardFilterService.getAllLoanRequestsWithFilters(
-                userId, populateUserDetails(userId,username),username, loanStatus, reviewers, branch, sentTo, initiatedBy,startDate,endDate
+                userId, username, loanStatus, reviewers, branch, sentTo, initiatedBy,startDate,endDate
                 , CommonUtil.pageable(page, size), httpServletRequest, userProfile, token));
 
     }
@@ -106,7 +106,7 @@ public class DashboardFilterController {
         UserProfileDto userProfile = CommonUtil.getUserDetails(retrieveUserDetailsService, token);
 
         return ResponseEntity.ok(dashboardFilterService.getAllLoansRecordsWithFilters(
-                userId, populateUserDetails(userId,username),username, loanStatus, productIds, branch, approvedBy, createdBy,startDate,endDate
+                userId, username, loanStatus, productIds, branch, approvedBy, createdBy,startDate,endDate
                 , CommonUtil.pageable(page, size), httpServletRequest, userProfile, token));
 
     }
@@ -126,7 +126,7 @@ public class DashboardFilterController {
                                                                                                            @RequestParam(name = "branch", required = false) String branch) {
         UserProfileDto userProfile = CommonUtil.getUserDetails(retrieveUserDetailsService, token);
 
-        return ResponseEntity.ok(dashboardFilterService.getRequestDashboardSummary(populateUserDetails(userId,username), httpServletRequest, userProfile, token, sentTo, initiatedBy, branch));
+        return ResponseEntity.ok(dashboardFilterService.getRequestDashboardSummary(httpServletRequest, userProfile, token, sentTo, initiatedBy, branch));
 
     }
 
@@ -148,7 +148,7 @@ public class DashboardFilterController {
 
         UserProfileDto userProfile = CommonUtil.getUserDetails(retrieveUserDetailsService, token);
 
-        return ResponseEntity.ok(dashboardFilterService.getAllLoansByLastUpdatedOn(startDate, endDate,CommonUtil.pageable(page, size),populateUserDetails(userId,username)
+        return ResponseEntity.ok(dashboardFilterService.getAllLoansByLastUpdatedOn(startDate, endDate,CommonUtil.pageable(page, size)
                 ,httpServletRequest, userProfile, token)).getBody();
     }
 
@@ -166,21 +166,11 @@ public class DashboardFilterController {
                                                                                   @RequestParam("username") String username) {
         UserProfileDto userProfile = CommonUtil.getUserDetails(retrieveUserDetailsService, token);
         try {
-            return ResponseEntity.ok(dashboardFilterService.cancelLoan(loanId, populateUserDetails(userId,username),httpServletRequest, userProfile, token));
+            return ResponseEntity.ok(dashboardFilterService.cancelLoan(loanId, httpServletRequest, userProfile, token));
         } catch (NotFoundException e) {
             throw new NotFoundException("Loan with loan id: "+loanId+" not found");
         } catch (Exception e) {
             throw new InternalErrorException("An error occurred while deleting the loan");
         }
-    }
-    private RequestBodyWrapperDto populateUserDetails(UUID id, String username) {
-        RequestBodyWrapperDto request = new RequestBodyWrapperDto();
-        PermissionDto permission = new PermissionDto();
-        UserDto user = new UserDto();
-        user.setId(id);
-        user.setUsername(username);
-        permission.setUser(user);
-        request.setPermission(permission);
-        return request;
     }
 }

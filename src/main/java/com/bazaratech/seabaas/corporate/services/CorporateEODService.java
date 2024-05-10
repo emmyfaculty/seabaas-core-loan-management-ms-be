@@ -5,12 +5,6 @@ import com.bazaratech.seabaas.client.account.AccountRetrieverClient;
 import com.bazaratech.seabaas.client.audit.AuditLogPublisherService;
 import com.bazaratech.seabaas.client.product.RetrieveProductDetails;
 import com.bazaratech.seabaas.client.user.UserProfileDto;
-import com.bazaratech.seabaas.corporate.models.CorporateEODRecordModel;
-import com.bazaratech.seabaas.corporate.models.CorporateLoanModel;
-import com.bazaratech.seabaas.corporate.models.CorporateLoanRepaymentScheduleModel;
-import com.bazaratech.seabaas.corporate.repository.CorporateEODRecordRepository;
-import com.bazaratech.seabaas.corporate.repository.CorporateLoanRepaymentScheduleRepository;
-import com.bazaratech.seabaas.corporate.repository.CorporateLoanRepository;
 import com.bazaratech.seabaas.dto.AccountingEntryDto;
 import com.bazaratech.seabaas.dto.ProductResponseDto;
 import com.bazaratech.seabaas.dto.request.CustomerJournalDto;
@@ -21,6 +15,13 @@ import com.bazaratech.seabaas.enums.AccountEventEnum;
 import com.bazaratech.seabaas.enums.DisbursementMethodEnum;
 import com.bazaratech.seabaas.enums.LoanRepaymentStatus;
 import com.bazaratech.seabaas.enums.LoanStatus;
+import com.bazaratech.seabaas.model.EODRecordModel;
+import com.bazaratech.seabaas.model.LoanModel;
+import com.bazaratech.seabaas.model.LoanRepaymentScheduleModel;
+import com.bazaratech.seabaas.repository.EODRecordRepository;
+import com.bazaratech.seabaas.repository.LoanRepaymentScheduleRepository;
+import com.bazaratech.seabaas.repository.LoanRepository;
+import com.bazaratech.seabaas.services.LoanDisbursementService;
 import com.bazaratech.seabaas.util.CommonUtil;
 import com.bazaratech.seabaas.util.SystemsAuditUtil;
 import jakarta.servlet.http.HttpServletRequest;
@@ -46,10 +47,10 @@ import static com.bazaratech.seabaas.util.DateTimeUtil.getUTCDateTimeStamp;
 
 @Service
 public class CorporateEODService {
-    private final CorporateLoanRepository loanRepository;
+    private final LoanRepository loanRepository;
     private final Logger log = LoggerFactory.getLogger(this.getClass());
-    private final CorporateLoanRepaymentScheduleRepository loanRepaymentScheduleRepository;
-    private final CorporateEODRecordRepository eodRecordRepository;
+    private final LoanRepaymentScheduleRepository loanRepaymentScheduleRepository;
+    private final EODRecordRepository eodRecordRepository;
     private final CorporateLoanDisbursementService loanDisbursementService;
     private final RetrieveProductDetails productDetails;
     private final AccountRetrieverClient accountRetrieverClient;
@@ -63,8 +64,8 @@ public class CorporateEODService {
     private UUID CurrentLoanId = null;
     private JournalResponseStatus journalResponseStatus;
 
-    public CorporateEODService(CorporateLoanRepository loanRepository, CorporateLoanRepaymentScheduleRepository loanRepaymentScheduleRepository,
-                               CorporateEODRecordRepository eodRecordRepository, CorporateLoanDisbursementService loanDisbursementService,
+    public CorporateEODService(LoanRepository loanRepository, LoanRepaymentScheduleRepository loanRepaymentScheduleRepository,
+                               EODRecordRepository eodRecordRepository, CorporateLoanDisbursementService loanDisbursementService,
                                AccountRetrieverClient accountRetrieverClient, RetrieveProductDetails productDetails, SystemsAuditUtil systemsAuditUtil, AuditLogPublisherService auditLogPublisherService) {
         this.loanRepository = loanRepository;
         this.loanRepaymentScheduleRepository = loanRepaymentScheduleRepository;
@@ -124,9 +125,9 @@ public class CorporateEODService {
 
     }
 
-    private void processPenalties(String accessToken, CorporateLoanRepaymentScheduleModel schedule) {
+    private void processPenalties(String accessToken, LoanRepaymentScheduleModel schedule) {
 
-        CorporateLoanModel loan = loanRepository.findById(schedule.getLoanId()).get();
+        LoanModel loan = loanRepository.findById(schedule.getLoanId()).get();
         ProductResponseDto productResponseDto = productDetails.retrieveProductDetails(loan.getProductId(), accessToken);
 
         if (productResponseDto.getResponseData().isHasPenalty()) {
@@ -191,7 +192,7 @@ public class CorporateEODService {
 
         loanRepository.findAllByStatus(LoanStatus.DISBURSED).forEach(loan -> {
 
-            Optional<CorporateEODRecordModel> eodRecordOptional = eodRecordRepository.findByLoanIdAndRunDateAndStatus(
+            Optional<EODRecordModel> eodRecordOptional = eodRecordRepository.findByLoanIdAndRunDateAndStatus(
                     loan.getLoanId(), LocalDateTime.now().toLocalDate(), "SUCCESS");
 
             if (eodRecordOptional.isPresent()) {
@@ -212,7 +213,7 @@ public class CorporateEODService {
                 EodDumoData = e.getMessage();
                 CurrentLoanId = loan.getLoanId();
 
-                CorporateEODRecordModel eodRecord = new CorporateEODRecordModel();
+                EODRecordModel eodRecord = new EODRecordModel();
                 eodRecord.setLoanId(CurrentLoanId);
                 eodRecord.setRunDate(LocalDateTime.now().toLocalDate());
                 eodRecord.setCreatedAt(LocalDateTime.now());
@@ -230,7 +231,7 @@ public class CorporateEODService {
             try {
                 processRepayment(loan, accessToken);
 
-                CorporateEODRecordModel eodRecord = new CorporateEODRecordModel();
+                EODRecordModel eodRecord = new EODRecordModel();
                 eodRecord.setLoanId(CurrentLoanId);
                 eodRecord.setRunDate(LocalDateTime.now().toLocalDate());
                 eodRecord.setCreatedAt(LocalDateTime.now());
@@ -252,7 +253,7 @@ public class CorporateEODService {
                 log.error("EodActivitiesService | Error processing repayment for loan ID [" + loan.getLoanId() + "]",
                         e);
 
-                CorporateEODRecordModel eodRecord = new CorporateEODRecordModel();
+                EODRecordModel eodRecord = new EODRecordModel();
                 eodRecord.setLoanId(CurrentLoanId);
                 eodRecord.setRunDate(LocalDateTime.now().toLocalDate());
                 eodRecord.setCreatedAt(LocalDateTime.now());
@@ -270,11 +271,11 @@ public class CorporateEODService {
 
     }
 
-    private void processRepayment(CorporateLoanModel loan, String accessToken) {
+    private void processRepayment(LoanModel loan, String accessToken) {
 
         log.info("EodActivitiesService | Processing repayment for loan ID [{}]", loan.getLoanId());
 
-        List<CorporateLoanRepaymentScheduleModel> loanRepaymentSchedule = loanRepaymentScheduleRepository
+        List<LoanRepaymentScheduleModel> loanRepaymentSchedule = loanRepaymentScheduleRepository
                 .findByLoanId(loan.getLoanId());
 
         EodStatus = "SUCCESS";
@@ -421,7 +422,7 @@ public class CorporateEODService {
 
     }
 
-    private void postInterestPaymentJournal(CorporateLoanModel loan, Double amountPaid, String accessToken) {
+    private void postInterestPaymentJournal(LoanModel loan, Double amountPaid, String accessToken) {
 
         log.info("EodActivitiesService | Processing interest payment for Approver branch [{}]",
                 loan.getReviewerBranch());
@@ -475,7 +476,7 @@ public class CorporateEODService {
 
     }
 
-    private void postPenaltyAccuralJournal(CorporateLoanModel loan, Double penalty, String accessToken,
+    private void postPenaltyAccuralJournal(LoanModel loan, Double penalty, String accessToken,
             AccountingEntryDto accountingEntry) {
 
         try {
@@ -517,7 +518,7 @@ public class CorporateEODService {
         }
     }
 
-    private void postPenaltyPaymentJournal(CorporateLoanModel loan, Double penalty, String accessToken) {
+    private void postPenaltyPaymentJournal(LoanModel loan, Double penalty, String accessToken) {
 
         try {
             // get loan product accounting entry details
@@ -565,7 +566,7 @@ public class CorporateEODService {
         }
     }
 
-    private void postPrincipalPaymentJournal(CorporateLoanModel loan, Double amountPaid, String accessToken) {
+    private void postPrincipalPaymentJournal(LoanModel loan, Double amountPaid, String accessToken) {
         try {
             // get loan product accounting entry details
             ProductResponseDto productResponseDto = productDetails.retrieveProductDetails(loan.getProductId(),
@@ -614,9 +615,9 @@ public class CorporateEODService {
 
     }
 
-    public void interestAccrualOnDisbursment(CorporateLoanModel loan, String accessToken) {
+    public void interestAccrualOnDisbursment(LoanModel loan, String accessToken) {
 
-        List<CorporateLoanRepaymentScheduleModel> loanRepaymentSchedule = loanRepaymentScheduleRepository
+        List<LoanRepaymentScheduleModel> loanRepaymentSchedule = loanRepaymentScheduleRepository
                 .findByLoanId(loan.getLoanId());
         loanRepaymentSchedule.forEach(schedule -> {
             schedule.setInterestAccrued(schedule.getInterest());
@@ -672,11 +673,11 @@ public class CorporateEODService {
         });
     }
 
-    public void calculateInterestAccured(CorporateLoanModel loan, String accessToken) {
+    public void calculateInterestAccured(LoanModel loan, String accessToken) {
         // calculate interest accured for the day
 
         log.info("EodActivitiesService | calculating Interest accured for loan | Loan ID: {}", loan.getLoanId());
-        List<CorporateLoanRepaymentScheduleModel> loanRepaymentSchedule = loanRepaymentScheduleRepository
+        List<LoanRepaymentScheduleModel> loanRepaymentSchedule = loanRepaymentScheduleRepository
                 .findByLoanIdOrderByDueDateAsc(loan.getLoanId());
 
         int i = 0;

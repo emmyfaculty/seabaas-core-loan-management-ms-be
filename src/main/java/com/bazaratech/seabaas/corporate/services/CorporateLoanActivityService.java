@@ -2,14 +2,12 @@ package com.bazaratech.seabaas.corporate.services;
 
 import com.bazaratech.seabaas.client.audit.AuditLogPublisherService;
 import com.bazaratech.seabaas.client.user.UserProfileDto;
-import com.bazaratech.seabaas.corporate.models.CorporateLoanActivityModel;
-import com.bazaratech.seabaas.corporate.models.CorporateSystemEventsAuditModel;
-import com.bazaratech.seabaas.corporate.repository.CorporateLoanActivityRepository;
-import com.bazaratech.seabaas.dto.request.RequestBodyWrapperDto;
 import com.bazaratech.seabaas.dto.response.ResponseBodyWrapperDto;
 import com.bazaratech.seabaas.dto.response.ResponseStatusDto;
 import com.bazaratech.seabaas.enums.LoanActivityState;
+import com.bazaratech.seabaas.model.LoanActivityModel;
 import com.bazaratech.seabaas.model.SystemEventsAuditModel;
+import com.bazaratech.seabaas.repository.LoanActivityRepository;
 import com.bazaratech.seabaas.util.SystemsAuditUtil;
 import com.google.gson.Gson;
 import jakarta.servlet.http.HttpServletRequest;
@@ -25,22 +23,22 @@ import java.util.UUID;
 @Service
 @Slf4j
 public class CorporateLoanActivityService {
-    private final CorporateLoanActivityRepository loanActivityRepository;
+    private final LoanActivityRepository loanActivityRepository;
     private final CorporateSystemEventsAuditService systemEventsAuditService;
     private final SystemsAuditUtil systemsAuditUtil;
     private final AuditLogPublisherService auditLogPublisherService;
     LocalDateTime startTime = LocalDateTime.now();
 
-    public CorporateLoanActivityService(CorporateLoanActivityRepository loanActivityRepository, CorporateSystemEventsAuditService systemEventsAuditService, SystemsAuditUtil systemsAuditUtil, AuditLogPublisherService auditLogPublisherService) {
+    public CorporateLoanActivityService(LoanActivityRepository loanActivityRepository, CorporateSystemEventsAuditService systemEventsAuditService, SystemsAuditUtil systemsAuditUtil, AuditLogPublisherService auditLogPublisherService) {
         this.loanActivityRepository = loanActivityRepository;
         this.systemEventsAuditService = systemEventsAuditService;
         this.systemsAuditUtil = systemsAuditUtil;
         this.auditLogPublisherService = auditLogPublisherService;
     }
-    public ResponseBodyWrapperDto<List<CorporateLoanActivityModel>> getLoanActivityByLoanId(UUID loanId, HttpServletRequest httpServletRequest, UserProfileDto userProfile, String token){
+    public ResponseBodyWrapperDto<List<LoanActivityModel>> getLoanActivityByLoanId(UUID loanId, HttpServletRequest httpServletRequest, UserProfileDto userProfile, String token){
 
         startTime = LocalDateTime.now();
-        List<CorporateLoanActivityModel> loanActivity = loanActivityRepository.findByLoanIdOrderByDateCreatedAsc(loanId);
+        List<LoanActivityModel> loanActivity = loanActivityRepository.findByLoanIdOrderByDateCreatedAsc(loanId);
         recordSystemsAuditEvent("", loanId, httpServletRequest, userProfile);
         systemsAuditUtil.populateSuccessCall(auditLogPublisherService,token,userProfile,httpServletRequest,
                 "","",startTime,"retrieve-loan-activity-logs");
@@ -63,7 +61,7 @@ public class CorporateLoanActivityService {
 
     @Async
     protected void recordSystemsAuditEvent(String request, UUID loanId, HttpServletRequest httpServletRequest, UserProfileDto userProfile) {
-        CorporateSystemEventsAuditModel systemEventsAuditModel = new CorporateSystemEventsAuditModel();
+        SystemEventsAuditModel systemEventsAuditModel = new SystemEventsAuditModel();
         systemEventsAuditModel.setDateCreated(getCurrentTimestamp());
         systemEventsAuditModel.setEventDescription("getLoanActivityByLoanId");
         systemEventsAuditModel.setEventType(LoanActivityState.INITIATED);

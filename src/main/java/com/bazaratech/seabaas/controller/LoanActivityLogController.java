@@ -59,22 +59,7 @@ public class LoanActivityLogController {
             @RequestParam String username) {
 
         UserProfileDto userProfile = CommonUtil.getUserDetails(retrieveUserDetailsService, token);
-        RequestBodyWrapperDto requestBody = populateUserDetails(userId, username);
-        return ResponseEntity.ok(loanActivityService.getLoanActivityByLoanId(loanId, requestBody, httpServletRequest, userProfile, token));
+        return ResponseEntity.ok(loanActivityService.getLoanActivityByLoanId(loanId, httpServletRequest, userProfile, token));
     }
 
-    private RequestBodyWrapperDto populateUserDetails(UUID id, String username) {
-        RequestBodyWrapperDto requestBody = new RequestBodyWrapperDto();
-        PermissionDto permission = new PermissionDto();
-        UserDto user = new UserDto();
-        LoanDto loan = new LoanDto();
-
-        user.setId(id);
-        user.setUsername(username);
-        permission.setUser(user);
-        requestBody.setLoan(loan);
-        requestBody.setPermission(permission);
-
-        return requestBody;
-    }
 }

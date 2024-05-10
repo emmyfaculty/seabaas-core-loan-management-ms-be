@@ -2,11 +2,9 @@ package com.bazaratech.seabaas.services;
 
 import com.bazaratech.seabaas.client.user.UserProfileDto;
 import com.bazaratech.seabaas.dto.SystemEventsAuditDto;
-import com.bazaratech.seabaas.dto.request.RequestBodyWrapperDto;
 import com.bazaratech.seabaas.enums.LoanActivityState;
 import com.bazaratech.seabaas.model.SystemEventsAuditModel;
 import com.bazaratech.seabaas.repository.SystemEventsAuditRepository;
-import com.google.gson.Gson;
 import jakarta.servlet.http.HttpServletRequest;
 import org.modelmapper.ModelMapper;
 import org.springframework.data.domain.Page;
@@ -35,17 +33,17 @@ public class SystemEventsAuditService {
         systemEventsAuditRepository.save(event);
     }
 
-    public List<SystemEventsAuditModel> filterLoansEvents(UUID loanId, RequestBodyWrapperDto request, HttpServletRequest httpServletRequest, UserProfileDto userProfile) {
+    public List<SystemEventsAuditModel> filterLoansEvents(UUID loanId, HttpServletRequest httpServletRequest, UserProfileDto userProfile) {
 
         return systemEventsAuditRepository.findByLoanIdOrderByDateCreatedDesc(loanId).stream().
                 peek(model ->
-                        persistEvent(request, "filterLoansEvents", model.getLoanId(),LoanActivityState.RETRIEVE, httpServletRequest)
+                        persistEvent(userProfile, "filterLoansEvents", model.getLoanId(),LoanActivityState.RETRIEVE, httpServletRequest)
                 ).collect(Collectors.toList());
     }
 
-    public Page<SystemEventsAuditModel> getAllEvents(Pageable pageable, RequestBodyWrapperDto request, HttpServletRequest httpServletRequest, UserProfileDto userProfile){
+    public Page<SystemEventsAuditModel> getAllEvents(Pageable pageable, HttpServletRequest httpServletRequest, UserProfileDto userProfile){
         return systemEventsAuditRepository.findAll(pageable).map(model ->{
-            persistEvent(request,"getAllEvents",model.getLoanId(), LoanActivityState.RETRIEVE, httpServletRequest);
+            persistEvent(userProfile,"getAllEvents",model.getLoanId(), LoanActivityState.RETRIEVE, httpServletRequest);
             return model;
         });
     }
@@ -58,16 +56,16 @@ public class SystemEventsAuditService {
 
         return Timestamp.valueOf(localDateTime);
     }
-    private void persistEvent(RequestBodyWrapperDto request, String filterLoansEvents, UUID loanId, LoanActivityState loanActivityState, HttpServletRequest httpServletRequest){
+    private void persistEvent(UserProfileDto userProfile, String filterLoansEvents, UUID loanId, LoanActivityState loanActivityState, HttpServletRequest httpServletRequest){
         SystemEventsAuditModel systemEventsAuditModel = new SystemEventsAuditModel();
         systemEventsAuditModel.setDateCreated(getCurrentTimestamp());
         systemEventsAuditModel.setEventDescription(filterLoansEvents);
         systemEventsAuditModel.setEventType(loanActivityState);
         systemEventsAuditModel.setLoanId(loanId);
-        systemEventsAuditModel.setDetails(new Gson().toJson(request));
-        systemEventsAuditModel.setActorId(request.getPermission().getUser().getId());
-        systemEventsAuditModel.setActorUsername(request.getPermission().getUser().getUsername());
-        systemEventsAuditModel.setCreatedBy(request.getPermission().getUser().getUsername());
+        systemEventsAuditModel.setDetails("");
+        systemEventsAuditModel.setActorId(userProfile.getId());
+        systemEventsAuditModel.setActorUsername(userProfile.getEmail());
+        systemEventsAuditModel.setCreatedBy(userProfile.getFirstname()+" "+ userProfile.getLastname());
         systemEventsAuditModel.setAccessIpAddress(httpServletRequest.getRemoteAddr());
         systemEventsAuditModel.setUserAgent(httpServletRequest.getHeader("User-Agent"));
 

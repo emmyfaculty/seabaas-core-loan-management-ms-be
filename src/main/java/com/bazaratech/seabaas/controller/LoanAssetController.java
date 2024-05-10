@@ -71,7 +71,7 @@ public class LoanAssetController {
 
         try {
             LoanAssetDto request = new Gson().fromJson(assetDetails,LoanAssetDto.class);
-            return ResponseEntity.ok(loanAssetService.saveLoanAssets(request, files, populateUserDetails(userId, username), httpServletRequest, userProfile, token));
+            return ResponseEntity.ok(loanAssetService.saveLoanAssets(request, files, httpServletRequest, userProfile, token));
         }catch (Exception e){
             throw new InternalErrorException("Oops! Something went wrong. Contact system administrator: "+e.getMessage());
         }
@@ -92,7 +92,7 @@ public class LoanAssetController {
 
         UserProfileDto userProfile = CommonUtil.getUserDetails(retrieveUserDetailsService, token);
 
-        return ResponseEntity.ok(loanAssetService.getAllLoanAssets(loanId, populateUserDetails(userId, username),httpServletRequest, userProfile, token));
+        return ResponseEntity.ok(loanAssetService.getAllLoanAssets(loanId, httpServletRequest, userProfile, token));
     }
 
     @Operation(summary = "Delete loan assets by Id", description = "Delete asset by id")
@@ -110,17 +110,6 @@ public class LoanAssetController {
 
         UserProfileDto userProfile = CommonUtil.getUserDetails(retrieveUserDetailsService, token);
 
-        return ResponseEntity.ok(loanAssetService.cancelLoanAsset(collateralId, populateUserDetails(userId, username),httpServletRequest, userProfile, token));
-    }
-
-    private RequestBodyWrapperDto populateUserDetails(UUID id, String username) {
-        RequestBodyWrapperDto request = new RequestBodyWrapperDto();
-        PermissionDto permission = new PermissionDto();
-        UserDto user = new UserDto();
-        user.setId(id);
-        user.setUsername(username);
-        permission.setUser(user);
-        request.setPermission(permission);
-        return request;
+        return ResponseEntity.ok(loanAssetService.cancelLoanAsset(collateralId,httpServletRequest, userProfile, token));
     }
 }

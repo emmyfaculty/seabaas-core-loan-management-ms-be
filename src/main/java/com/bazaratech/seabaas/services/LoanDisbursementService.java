@@ -145,8 +145,8 @@ public class LoanDisbursementService {
             loanModel.setStatus(LoanStatus.DISBURSED);
             loanModel.setDisburseDate(Timestamp.valueOf(LocalDateTime.now()));
             loanModel.setApplicationStage(LoanActivityState.PERFORMING);
-            loanModel.setLoanRequest(false);
-            loanModel.setLoanRecord(true);
+            loanModel.setIsLoanRequest(false);
+            loanModel.setIsLoanRecord(true);
             loanRepository.save(loanModel);
             isDisbursementSuccess = true;
         } catch (Exception exception) {
@@ -589,9 +589,9 @@ public class LoanDisbursementService {
                     double chargeAmount = Double.parseDouble(chargeValue.getCompare_charge_currency_value());
                     double computedPercentageCharge = (percentageValue * principleAmount);
                     if (chargeValue.getCompare_charge_parameter().equalsIgnoreCase(LARGEST_OF_COMPARE_PARAMETER)) {
-                        totalCharge += computedPercentageCharge > chargeAmount ? computedPercentageCharge : chargeAmount;
+                        totalCharge += Math.max(computedPercentageCharge, chargeAmount);
                     } else {
-                        totalCharge += computedPercentageCharge > chargeAmount ? chargeAmount : computedPercentageCharge;
+                        totalCharge += Math.min(computedPercentageCharge, chargeAmount);
                     }
                 }
             }
