@@ -365,6 +365,7 @@ public class EODService {
                         totalOwed = totalOwed + totalPenalty;
                     }
 
+
                     Double totalOwedChargesAndTaxes = totalChargesOwed + totalTaxesOwed;
 
                     if (totalOwedChargesAndTaxes > 0 && totalOwedChargesAndTaxes < amountPayable) {
@@ -398,6 +399,7 @@ public class EODService {
                     }
 
                     if (totalOwed < amountPayable){
+
                         try {
                             postInterestPaymentJournal(loan, totalInterestOwed, accessToken);
                             postPrincialPaymentJournal(loan, totalPrincipalOwed, accessToken);
@@ -409,13 +411,8 @@ public class EODService {
                             schedule.setTotalAmountPaid(schedule.getTotalAmount());
                             schedule.setInterestPaid(schedule.getInterest());
                             schedule.setPrincipalPaid(schedule.getPrincipal());
-                            double taxBalance = schedule.getTaxes() - schedule.getTaxesPaid();
-                            double chargeBalance = schedule.getFees() - schedule.getFeesPaid();
-                            if (taxBalance == 0.00 && chargeBalance == 0.00) {
-                                schedule.setPaymentStatus(LoanRepaymentStatus.PAID);
-                            } else {
-                                schedule.setPaymentStatus(LoanRepaymentStatus.PARTIALLY_PAID);
-                            }
+                            schedule.setPaymentStatus(LoanRepaymentStatus.PARTIALLY_PAID);
+                            
                             loanRepaymentScheduleRepository.save(schedule);
 
                         } catch (Exception e) {
@@ -430,6 +427,9 @@ public class EODService {
                             throw e;
                         }
                     } else {
+
+                        log.error("EodActivitiesService | Attempting partial payment Total owed ["
+                        + totalOwed + "] Payable amount + [" + amountPayable + "] for loan ID [" + loan.getLoanId() + "]");
 
                         if (amountPayable > totalInterestOwed) {
                             amountPayable = amountPayable - totalInterestOwed;
@@ -446,12 +446,12 @@ public class EODService {
 
                             } catch (Exception e) {
                                 log.error(
-                                        "EodActivitiesService | Error paying interest and principal for loan ID ["
+                                        "EodActivitiesService | Error paying partial interest and principal for loan ID ["
                                                 + loan.getLoanId() + "]",
                                         e);
 
                                 EodStatus = "FAILED";
-                                EodMessage = "EodActivitiesService | Error paying interest for loan ID ["
+                                EodMessage = "EodActivitiesService | Error paying partial interest for loan ID ["
                                         + loan.getLoanId() + "]";
                                 EodDumoData = accountdetails.getBody().toString();
 
@@ -470,12 +470,12 @@ public class EODService {
 
                             } catch (Exception e) {
                                 log.error(
-                                        "EodActivitiesService | Error paying interest and principal for loan ID ["
+                                        "EodActivitiesService | Error paying partial interest and principal for loan ID ["
                                                 + loan.getLoanId() + "]",
                                         e);
 
                                 EodStatus = "FAILED";
-                                EodMessage = "EodActivitiesService | Error paying interest for loan ID ["
+                                EodMessage = "EodActivitiesService | Error paying partial interest for loan ID ["
                                         + loan.getLoanId() + "]";
                                 EodDumoData = accountdetails.getBody().toString();
 
