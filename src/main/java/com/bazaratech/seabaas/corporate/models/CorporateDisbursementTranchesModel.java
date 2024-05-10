@@ -32,14 +32,14 @@ public class CorporateDisbursementTranchesModel implements Serializable {
 
     @NotNull
     @Basic(optional = false)
-    @Column(name = "percent")
-    private Double percentage;
+    @Column(name = "percentage")
+    private Integer percentage;
 
     @NotNull
     @Basic(optional = false)
     @Column(name = "scheduled_disbursement_date")
-    @Temporal(TemporalType.DATE)
-    private LocalDate scheduledDisbursementDate;
+    @Temporal(TemporalType.TIMESTAMP)
+    private LocalDateTime scheduledDisbursementDate;
 
     @Column(name = "disbursed_date")
     @Temporal(TemporalType.TIMESTAMP)

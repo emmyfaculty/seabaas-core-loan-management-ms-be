@@ -4,12 +4,13 @@ import com.bazaratech.seabaas.client.audit.AuditLogPublisherService;
 import com.bazaratech.seabaas.client.product.RetrieveProductDetails;
 import com.bazaratech.seabaas.client.user.UserProfileDto;
 import com.bazaratech.seabaas.corporate.dto.CorporateLoanDraftDto;
-import com.bazaratech.seabaas.corporate.dto.CorporateLoanDto;
+import com.bazaratech.seabaas.corporate.dto.request.CorporateLoanDto;
 import com.bazaratech.seabaas.corporate.dto.request.CorporateLoanCheckerRequestDto;
 import com.bazaratech.seabaas.corporate.dto.request.CorporateLoanRoutingDto;
 import com.bazaratech.seabaas.corporate.dto.request.CorporateRequestBodyWrapper;
 import com.bazaratech.seabaas.corporate.dto.request.CorporateRequestWrapperDraftDto;
 import com.bazaratech.seabaas.corporate.dto.response.CorporateLoanResponseBodyDto;
+import com.bazaratech.seabaas.corporate.dto.response.CorporateLoanResponseDto;
 import com.bazaratech.seabaas.corporate.models.CorporateDisbursementTranchesModel;
 import com.bazaratech.seabaas.corporate.models.CorporateLoanActivityModel;
 import com.bazaratech.seabaas.corporate.models.CorporateLoanModel;
@@ -93,9 +94,9 @@ public class CorporateLoanService {
         this.systemsAuditUtil = systemsAuditUtil;
     }
 
-    public static CorporateLoanDto fromEntity(CorporateLoanModel loanModel) {
+    public static CorporateLoanResponseDto fromEntity(CorporateLoanModel loanModel) {
         ModelMapper modelMapper = ModelMapperUtil.getModelMapper();
-        return modelMapper.map(loanModel, CorporateLoanDto.class);
+        return modelMapper.map(loanModel, CorporateLoanResponseDto.class);
     }
     ProductResponseDto product;
     CorporateSystemEventsAuditModel systemEventsAuditModel = new CorporateSystemEventsAuditModel();
@@ -116,10 +117,8 @@ public class CorporateLoanService {
             throw new InternalErrorException("Oops! Something went wrong. Contact system administrator: " + e.getLocalizedMessage());
         }
 
-        if (request.getLoan().isTranchedDisbursementEnabled() && request.getLoan().getDisbursementTranches() == null) {
-            log.info("LoanService | createLoan | Trenches Disbursement requires principal percentages and disbursement dates to be specified!");
-            throw new BadRequestException("Trenches Disbursement requires principal percentages and disbursement dates to be specified!");
-        }
+        // validate dates & percentages specified for disbursement tranches
+        validateDisbursementTranchesInputs(request);
 
         if (disbursementMethodService.isDisbursementDateRequired(request.getLoan().getDisburseMethod()) &&
                 (request.getLoan().getDisburseDate()).compareTo(new Timestamp(System.currentTimeMillis())) <= 0) {
@@ -210,7 +209,6 @@ public class CorporateLoanService {
                 CorporateLoanModel res;
                 try {
                     res = loanRepository.save(loanModel);
-
                     //persist loan actors
                     loanActorsRepository.save(populateLoanActorObject(userProfile, LoanActorTypeEnum.INITIATOR, res.getLoanId()));
 
@@ -244,16 +242,41 @@ public class CorporateLoanService {
         }
     }
 
+    private void validateDisbursementTranchesInputs(CorporateRequestBodyWrapper request) {
+        // checks validation of trenches disbursement inputs
+        if (request.getLoan().isTranchedDisbursementEnabled() && !request.getLoan().getDisbursementTranches().isEmpty()) {
+            if (request.getLoan().getDisbursementTranches() == null) {
+                log.error("LoanService | createLoan | Trenches Disbursement requires principal percentages and disbursement dates to be specified!");
+                throw new BadRequestException("Trenches Disbursement requires principal percentages and disbursement dates to be specified!");
+            }
+            // throw exception if percentages specified across all trenches does not add up-to 100%
+            if (request.getLoan().getDisbursementTranches().stream().mapToInt(tranch -> tranch.getPercentage()).sum() != 100) {
+                log.error("LoanService | createLoan | Percentage Values specified in disbursement tranches must add up-to 100%");
+                throw new BadRequestException("Percentage Values specified in disbursement tranches must add up-to 100%!");
+            }
+            // throw exception if equity amount exceeds the amount specified for the 1st trench disbursement.
+            if (request.getLoan().getEquityContribution() != null) {
+                CorporateLoanDto.DisbursementTranche firstDisbursementTranche = request.getLoan().getDisbursementTranches().stream().min(Comparator.comparing(CorporateLoanDto.DisbursementTranche::getScheduledDisbursementDate)).get();
+                double firstTranchDisbursementAmount = (firstDisbursementTranche.getPercentage() / 100.00) * request.getLoan().getPrincipal().doubleValue();
+                double equityContributionAmount = (request.getLoan().getEquityContribution().doubleValue() / 100.00) * request.getLoan().getPrincipal().doubleValue();
+                if (firstTranchDisbursementAmount < equityContributionAmount) {
+                    log.error("LoanService | createLoan | Equity contribution amount cannot be more than amount specified for the 1st Trench disbursement!");
+                    throw new BadRequestException("Equity contribution amount cannot be more than amount specified for the 1st Trench disbursement!");
+                }
+            }
+        }
+    }
+
     public CorporateLoanModel populateDisbursementTranches(CorporateLoanModel loanModel, CorporateRequestBodyWrapper request, UserProfileDto userProfile) {
         Collection<CorporateDisbursementTranchesModel> tranchesModels = request.getLoan().getDisbursementTranches().stream()
                 .map((tranch) -> {
                     CorporateDisbursementTranchesModel disbursementTranchesModel = new CorporateDisbursementTranchesModel();
-                    if (tranch.getScheduledDisbursementDate() == null || !tranch.getScheduledDisbursementDate().isAfter(LocalDate.now())) {
+                    if (tranch.getScheduledDisbursementDate() == null || !tranch.getScheduledDisbursementDate().toLocalDateTime().isAfter(LocalDateTime.now())) {
                         log.error("LoanService | createLoan | Valid date must be specified for every trench disbursement entry specified. Date cannot be null or before the current date");
                         throw new BadRequestException("Valid date must be specified for every trench disbursement entry specified. Date cannot be null or before the current date!");
                     }
-                    disbursementTranchesModel.setScheduledDisbursementDate(tranch.getScheduledDisbursementDate());
-                    disbursementTranchesModel.setPercentage(tranch.getPercent());
+                    disbursementTranchesModel.setScheduledDisbursementDate(tranch.getScheduledDisbursementDate().toLocalDateTime());
+                    disbursementTranchesModel.setPercentage(tranch.getPercentage());
                     disbursementTranchesModel.setCreatedBy(userProfile.getUsername());
                     disbursementTranchesModel.setCreatedById(userProfile.getId());
                     disbursementTranchesModel.setDateCreated(LocalDateTime.now());
@@ -262,7 +285,7 @@ public class CorporateLoanService {
                 }).collect(Collectors.toList());
 
         loanModel.setDisbursementTranches(tranchesModels);
-        loanModel.setTranchesEnabled(true);
+        loanModel.setTranchedDisbursementEnabled(true);
         return loanModel;
     }
 
@@ -338,7 +361,6 @@ public class CorporateLoanService {
 
                 if ((updatedLoan.getDisburseDate() == null || request.getLoan().getDisburseDate().toString().isEmpty()) && disbursementStatus) {
                     systemsAuditUtil.populateUnsuccessfulCall(auditLogPublisherService,token,userProfile,httpServletRequest, new Gson().toJson(request),new Gson().toJson(convertModelToDto(existingLoan)),startTime,"update-loan");
-                    //log.error("LoanService | updateLoan | AuditLog Response: {}", new Gson().toJson(responseDto));
                     log.error("LoanService | updateLoan | Disbursement option selected requires disbursement date which is not provided!");
                     throw new BadRequestException("Disbursement option selected requires disbursement date which is not provided!");
                 }
@@ -858,7 +880,7 @@ public class CorporateLoanService {
         return status;
     }
 
-    public CorporateLoanDto convertModelToDto(CorporateLoanModel loanModel) {
+    public CorporateLoanResponseDto convertModelToDto(CorporateLoanModel loanModel) {
         return fromEntity(loanModel);
     }
 

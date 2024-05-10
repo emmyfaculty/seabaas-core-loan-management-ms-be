@@ -356,7 +356,7 @@ public class CorporateLoanModel implements Serializable {
     private Long retryCount;
 
     @Column(name = "is_tranches_enabled")
-    private boolean isTranchesEnabled;
+    private boolean isTranchedDisbursementEnabled;
 
     @Column(name = "next_retry_time")
     private Long nextRetryTime;

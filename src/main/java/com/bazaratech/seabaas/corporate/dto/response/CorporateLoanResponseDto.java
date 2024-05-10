@@ -1,30 +1,20 @@
-package com.bazaratech.seabaas.corporate.dto;
+package com.bazaratech.seabaas.corporate.dto.response;
 
-import com.bazaratech.seabaas.enums.DisbursementAccountSourceEnum;
-import com.bazaratech.seabaas.enums.DisbursementMethodEnum;
-import com.bazaratech.seabaas.enums.InterestAccrualOptionEnum;
-import com.bazaratech.seabaas.enums.LoanCustomTenorPeriod;
-import com.bazaratech.seabaas.enums.LoanRepaymentFrequency;
-import com.bazaratech.seabaas.enums.LoanRepaymentPattern;
-import com.bazaratech.seabaas.enums.LoanStatus;
-import com.bazaratech.seabaas.enums.LoanTenorPeriod;
-import com.bazaratech.seabaas.enums.MoratoriumDuration;
-import com.bazaratech.seabaas.enums.RepaymentAccountSourceEnum;
+import com.bazaratech.seabaas.enums.*;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import lombok.Getter;
 import lombok.Setter;
-
 import java.math.BigDecimal;
 import java.math.BigInteger;
 import java.sql.Timestamp;
-import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.Collection;
 import java.util.UUID;
 
 @Getter
 @Setter
 @JsonIgnoreProperties(ignoreUnknown = true)
-public class CorporateLoanDto {
+public class CorporateLoanResponseDto {
     private String customerName;
     private String customerId;
     private String acctNo;
@@ -79,16 +69,19 @@ public class CorporateLoanDto {
     private Timestamp customStartDate;
     private String customTenor;
     private LoanCustomTenorPeriod customTenorDuration;
-    private boolean isTranchedDisbursementEnabled;
-    private Collection<DisbursementTranches> disbursementTranches;
-    
+    private boolean tranchedDisbursementEnabled;
+    private Collection<DisbursementTranche> disbursementTranches;
+
     @Setter
     @Getter
-    @JsonIgnoreProperties(ignoreUnknown = true)
-    public static class DisbursementTranches{
-        private Double percent;
-        private LocalDate scheduledDisbursementDate;
+    public static class DisbursementTranche {
+        private UUID tranchId;
+        private Integer percentage;
+        private String scheduledDisbursementDate;
+        private String createdBy;
+        private UUID createdById;
+        private LocalDateTime dateCreated;
+        private LocalDateTime disbursedDate;
+        private boolean isDisbursed;
     }
-
-
 }

@@ -21,8 +21,6 @@ import com.bazaratech.seabaas.enums.AccountEventEnum;
 import com.bazaratech.seabaas.enums.DisbursementMethodEnum;
 import com.bazaratech.seabaas.enums.LoanRepaymentStatus;
 import com.bazaratech.seabaas.enums.LoanStatus;
-import com.bazaratech.seabaas.model.EODRecordModel;
-import com.bazaratech.seabaas.repository.EODRecordRepository;
 import com.bazaratech.seabaas.util.CommonUtil;
 import com.bazaratech.seabaas.util.SystemsAuditUtil;
 import jakarta.servlet.http.HttpServletRequest;
@@ -166,8 +164,8 @@ public class CorporateEODService {
                     log.info("Processing Loan disbursement for Loan ID [" + loan.getLoanId() + "]");
 
                     try {
-                        if (loan.isTranchesEnabled()) {
-                            loan.getDisbursementTranches().stream().filter(tranch -> (tranch.getScheduledDisbursementDate().isEqual(LocalDate.now())) && !tranch.isDisbursed())
+                        if (loan.isTranchedDisbursementEnabled()) {
+                            loan.getDisbursementTranches().stream().filter(tranch -> (tranch.getScheduledDisbursementDate().isEqual(LocalDateTime.now())) && !tranch.isDisbursed())
                                     .forEach(tranch -> {
                                         loanDisbursementService.disburseLoanInTranchesToCustomer(loan, accessToken);
                                     });
@@ -186,7 +184,7 @@ public class CorporateEODService {
     }
 
     private boolean isAnyTranchDisbusementDue(CorporateLoanModel loan) {
-        return (loan.isTranchesEnabled() && loan.getDisbursementTranches() != null && loan.getDisbursementTranches().stream().anyMatch(tranch -> (tranch.getScheduledDisbursementDate().isEqual(LocalDate.now())) && !tranch.isDisbursed()));
+        return (loan.isTranchedDisbursementEnabled() && loan.getDisbursementTranches() != null && loan.getDisbursementTranches().stream().anyMatch(tranch -> (tranch.getScheduledDisbursementDate().toLocalDate().isEqual(LocalDate.now())) && !tranch.isDisbursed()));
     }
 
     private void processDisbursedLoans(String accessToken) {

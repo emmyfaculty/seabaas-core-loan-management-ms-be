@@ -198,7 +198,7 @@ public class CorporateLoanDisbursementService {
             //TODO:deduct equity contributions from customer's repayment account if the loan requires borrower to contribute part of the loan inform of equity
             transferEquityContributionAmount(loan);
 
-            Optional<CorporateDisbursementTranchesModel> optionalTrancheModel = loan.getDisbursementTranches().stream().filter(tranch -> !tranch.isDisbursed() && tranch.getScheduledDisbursementDate().isEqual(LocalDate.now())).findFirst();
+            Optional<CorporateDisbursementTranchesModel> optionalTrancheModel = loan.getDisbursementTranches().stream().filter(tranch -> !tranch.isDisbursed() && tranch.getScheduledDisbursementDate().toLocalDate().isEqual(LocalDate.now())).findFirst();
             double tranchDisbursementAmount;
             double loanPrincipleAmount;
             if (optionalTrancheModel.isPresent()) {
@@ -206,7 +206,7 @@ public class CorporateLoanDisbursementService {
                 // minus equity contribution if the loan requires equity contribution
                 loanPrincipleAmount = getNewPrincipleAfterEquityDeduction(loan);
                 // get the percentage principal amount to disburse
-                tranchDisbursementAmount = (tranchModel.getPercentage().doubleValue() / 100.00) * loanPrincipleAmount;
+                tranchDisbursementAmount = (tranchModel.getPercentage() / 100.00) * loanPrincipleAmount;
                 CustomerJournalDto customerJournalRequestDto = createCustomerLoanTrancheDisbursementJournalDtoObject(loan, tranchDisbursementAmount, accountingEntry.get().getDebitLedger().getAccountNumber());
                 String customerJournalRequestString = getCustomerJournalString(customerJournalRequestDto);
                 tranchModel.setJournal_request_body(customerJournalRequestString);

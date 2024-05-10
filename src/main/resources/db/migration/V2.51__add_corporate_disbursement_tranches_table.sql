@@ -13,7 +13,7 @@ CREATE TABLE IF NOT EXISTS "corporate_disbursement_tranches"(
     "deleted_by_id"             UUID,
     "delete_by"                 VARCHAR(100),
     "journal_request_body"      JSONB,
-    "percentage"                   DECIMAL(3,2) DEFAULT 0.00,
+    "percentage"                  INTEGER,
     "scheduled_disbursement_date"  TIMESTAMP NOT NULL,
     "journal_response_body"     JSONB,
     "is_disbursed"   BOOLEAN DEFAULT FALSE,
