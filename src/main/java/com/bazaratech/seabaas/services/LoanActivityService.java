@@ -36,11 +36,11 @@ public class LoanActivityService {
         this.systemsAuditUtil = systemsAuditUtil;
         this.auditLogPublisherService = auditLogPublisherService;
     }
-    public ResponseBodyWrapperDto<List<LoanActivityModel>> getLoanActivityByLoanId(UUID loanId, RequestBodyWrapperDto request, HttpServletRequest httpServletRequest, UserProfileDto userProfile, String token){
+    public ResponseBodyWrapperDto<List<LoanActivityModel>> getLoanActivityByLoanId(UUID loanId, HttpServletRequest httpServletRequest, UserProfileDto userProfile, String token){
 
         startTime = LocalDateTime.now();
         List<LoanActivityModel> loanActivity = loanActivityRepository.findByLoanIdOrderByDateCreatedAsc(loanId);
-        recordSystemsAuditEvent(request, loanId, httpServletRequest);
+        recordSystemsAuditEvent(null, loanId, httpServletRequest);
         systemsAuditUtil.populateSuccessCall(auditLogPublisherService,token,userProfile,httpServletRequest,
                 "","",startTime,"retrieve-loan-activity-logs");
         //log.info("LoanActivityService | getLoanActivityByLoanId | AuditLog Response: {}", new Gson().toJson(responseDto));
@@ -61,16 +61,16 @@ public class LoanActivityService {
     }
 
     @Async
-    protected void recordSystemsAuditEvent(RequestBodyWrapperDto request, UUID loanId, HttpServletRequest httpServletRequest) {
+    protected void recordSystemsAuditEvent(UserProfileDto userProfile, UUID loanId, HttpServletRequest httpServletRequest) {
         SystemEventsAuditModel systemEventsAuditModel = new SystemEventsAuditModel();
         systemEventsAuditModel.setDateCreated(getCurrentTimestamp());
         systemEventsAuditModel.setEventDescription("getLoanActivityByLoanId");
         systemEventsAuditModel.setEventType(LoanActivityState.INITIATED);
         systemEventsAuditModel.setLoanId(loanId);
-        systemEventsAuditModel.setDetails(new Gson().toJson(request));
-        systemEventsAuditModel.setActorId(request.getPermission().getUser().getId());
-        systemEventsAuditModel.setActorUsername(request.getPermission().getUser().getUsername());
-        systemEventsAuditModel.setCreatedBy(request.getPermission().getUser().getUsername());
+        systemEventsAuditModel.setDetails("");
+        systemEventsAuditModel.setActorId(userProfile.getId());
+        systemEventsAuditModel.setActorUsername(userProfile.getEmail());
+        systemEventsAuditModel.setCreatedBy(String.format("%s %s",userProfile.getFirstname(),userProfile.getLastname()));
         systemEventsAuditModel.setAccessIpAddress(httpServletRequest.getRemoteAddr());
         systemEventsAuditModel.setUserAgent(httpServletRequest.getHeader("User-Agent"));
 

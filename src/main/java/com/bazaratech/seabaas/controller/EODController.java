@@ -60,24 +60,9 @@ public class EODController {
 
         UserProfileDto userProfile = CommonUtil.getUserDetails(retrieveUserDetailsService, token);
 
-        eodService.runEODService(populateUserDetails(userId,username, null), httpServletRequest, token, userProfile);
+        eodService.runEODService(httpServletRequest, token, userProfile);
         
         return ResponseEntity.ok().build();
-    }
-
-
-
-    private RequestBodyWrapperDto populateUserDetails(UUID id, String username, UUID loanId){
-        RequestBodyWrapperDto request = new RequestBodyWrapperDto();
-        PermissionDto permission = new PermissionDto();
-        UserDto user = new UserDto();
-        LoanDto loan = new LoanDto();
-        user.setId(id);
-        user.setUsername(username);
-        permission.setUser(user);
-        request.setLoan(loan);
-        request.setPermission(permission);
-        return request;
     }
 
 }

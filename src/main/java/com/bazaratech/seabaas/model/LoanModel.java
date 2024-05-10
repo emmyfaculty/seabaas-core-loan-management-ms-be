@@ -300,13 +300,13 @@ public class LoanModel implements Serializable {
 
 
     @Column(name = "is_draft")
-    private boolean isLoanDraft;
+    private Boolean isLoanDraft;
 
     @Column(name = "is_request")
-    private boolean isLoanRequest;
+    private Boolean isLoanRequest;
 
     @Column(name = "is_record")
-    private boolean isLoanRecord;
+    private Boolean isLoanRecord;
     @Column(name = "relationship_officer")
     private String relationshipOfficer;
 
@@ -314,10 +314,10 @@ public class LoanModel implements Serializable {
     private String relationshipOfficerName;
 
     @Column(name = "is_super_user")
-    private boolean superUser;
+    private Boolean superUser;
 
     @Column(name = "is_staff")
-    private boolean staff;
+    private Boolean staff;
 
     @Column(name = "picked")
     private String picked;
@@ -341,6 +341,13 @@ public class LoanModel implements Serializable {
     @Enumerated(value = EnumType.STRING)
     @Column(name = "custom_tenor_duration")
     private LoanCustomTenorPeriod customTenorDuration;
+
+    @Column(name = "product_type_name")
+    private String productTypeName;
+
+    @Column(name = "product_type_id")
+    private UUID productTypeId;
+
 
 
     @JsonManagedReference
