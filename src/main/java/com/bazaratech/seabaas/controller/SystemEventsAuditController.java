@@ -26,15 +26,15 @@ import org.springframework.web.bind.annotation.RestController;
 import java.util.List;
 import java.util.UUID;
 
-@Tag(name = "System Audit Events", description = "Loan Audit Events APIs")
-@RestController
-@RequestMapping("/api/v1/events")
+//@Tag(name = "System Audit Events", description = "Loan Audit Events APIs")
+//@RestController
+//@RequestMapping("/api/v1/events")
 public class SystemEventsAuditController {
     private final SystemEventsAuditService systemEventsAuditService;
     private final HttpServletRequest httpServletRequest;
     private final RetrieveUserDetailsService retrieveUserDetailsService;
 
-    @Autowired
+    //@Autowired
     public SystemEventsAuditController(SystemEventsAuditService systemEventsAuditService, AuthTokenValidatorService authTokenValidatorService, HttpServletRequest httpServletRequest, RetrieveUserDetailsService retrieveUserDetailsService) {
         this.systemEventsAuditService = systemEventsAuditService;
         this.httpServletRequest = httpServletRequest;
