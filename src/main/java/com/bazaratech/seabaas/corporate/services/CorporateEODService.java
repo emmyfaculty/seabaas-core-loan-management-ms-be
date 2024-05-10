@@ -184,7 +184,7 @@ public class CorporateEODService {
                 });
     }
 
-    private boolean isAnyTranchDisbusementDue(CorporateLoanModel loan) {
+    private boolean isAnyTranchDisbusementDue(LoanModel loan) {
         return (loan.isTranchedDisbursementEnabled() && loan.getDisbursementTranches() != null && loan.getDisbursementTranches().stream().anyMatch(tranch -> (tranch.getScheduledDisbursementDate().toLocalDate().isEqual(LocalDate.now())) && !tranch.isDisbursed()));
     }
 

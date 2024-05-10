@@ -1,6 +1,7 @@
 package com.bazaratech.seabaas.model;
 
 
+import com.bazaratech.seabaas.corporate.models.CorporateDisbursementTranchesModel;
 import jakarta.persistence.*;
 import lombok.*;
 import org.hibernate.annotations.GenericGenerator;
@@ -123,4 +124,8 @@ public class ChargeAndTaxModel implements Serializable {
     @JoinColumn(name = "loan_id", referencedColumnName = "id")
     @ManyToOne(optional = false)
     private LoanModel loanId;
+
+    @JoinColumn(name = "tranch_id", referencedColumnName = "id")
+    @ManyToOne
+    private CorporateDisbursementTranchesModel disbursementTranchId;
 }

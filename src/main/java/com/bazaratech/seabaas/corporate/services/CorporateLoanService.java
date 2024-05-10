@@ -4,24 +4,9 @@ import com.bazaratech.seabaas.client.audit.AuditLogPublisherService;
 import com.bazaratech.seabaas.client.product.RetrieveProductDetails;
 import com.bazaratech.seabaas.client.user.RetrieveUserDetailsService;
 import com.bazaratech.seabaas.client.user.UserProfileDto;
+import com.bazaratech.seabaas.corporate.models.CorporateDisbursementTranchesModel;
 import com.bazaratech.seabaas.dto.LoanDraftDto;
 import com.bazaratech.seabaas.dto.LoanDto;
-import com.bazaratech.seabaas.corporate.dto.CorporateLoanDraftDto;
-import com.bazaratech.seabaas.corporate.dto.request.CorporateLoanDto;
-import com.bazaratech.seabaas.corporate.dto.request.CorporateLoanCheckerRequestDto;
-import com.bazaratech.seabaas.corporate.dto.request.CorporateLoanRoutingDto;
-import com.bazaratech.seabaas.corporate.dto.request.CorporateRequestBodyWrapper;
-import com.bazaratech.seabaas.corporate.dto.request.CorporateRequestWrapperDraftDto;
-import com.bazaratech.seabaas.corporate.dto.response.CorporateLoanResponseBodyDto;
-import com.bazaratech.seabaas.corporate.dto.response.CorporateLoanResponseDto;
-import com.bazaratech.seabaas.corporate.models.CorporateDisbursementTranchesModel;
-import com.bazaratech.seabaas.corporate.models.CorporateLoanActivityModel;
-import com.bazaratech.seabaas.corporate.models.CorporateLoanModel;
-import com.bazaratech.seabaas.corporate.models.CorporateSystemEventsAuditModel;
-import com.bazaratech.seabaas.corporate.repository.CorporateLoanActivityRepository;
-import com.bazaratech.seabaas.corporate.repository.CorporateLoanActorsRepository;
-import com.bazaratech.seabaas.corporate.repository.CorporateLoanAssetRepository;
-import com.bazaratech.seabaas.corporate.repository.CorporateLoanRepository;
 import com.bazaratech.seabaas.dto.ProductResponseDto;
 import com.bazaratech.seabaas.dto.request.LoanCheckerRequestDto;
 import com.bazaratech.seabaas.dto.request.RequestBodyWrapperDraftDto;
@@ -77,7 +62,6 @@ import static com.bazaratech.seabaas.util.CommonLoanActorsRecorder.populateLoanA
 import static com.bazaratech.seabaas.util.CommonUtil.convertModelToDto;
 import static com.bazaratech.seabaas.util.CommonUtil.extractBranchCode;
 import static com.bazaratech.seabaas.util.CommonUtil.getLoanResponseBodyDto;
-import static com.bazaratech.seabaas.util.CommonUtil.getUserDetails;
 import static com.bazaratech.seabaas.util.CommonUtil.updateGateKeeperFields;
 import static com.bazaratech.seabaas.util.SystemsAuditUtil.publishLogManagementEvents;
 
@@ -101,10 +85,10 @@ public class CorporateLoanService {
 
     @Autowired
     public CorporateLoanService(LoanRepository loanRepository,
-                       LoanActivityRepository loanActivityRepository,
-                       ModelMapper modelMapper, CorporateDisbursementMethodService disbursementMethodService, SystemEventsAuditService systemEventsAuditService,
-                       RetrieveProductDetails retrieveProductDetails, CorporateLoanDisbursementService loanDisbursementProcessor,
-                       LoanActorsRepository loanActorsRepository, LoanAssetRepository loanAssetRepository, RetrieveUserDetailsService retrieveTokenDetails, AuditLogPublisherService auditLogPublisherService, SystemsAuditUtil systemsAuditUtil) {
+                                LoanActivityRepository loanActivityRepository,
+                                ModelMapper modelMapper, CorporateDisbursementMethodService disbursementMethodService, SystemEventsAuditService systemEventsAuditService,
+                                RetrieveProductDetails retrieveProductDetails, CorporateLoanDisbursementService loanDisbursementProcessor,
+                                LoanActorsRepository loanActorsRepository, LoanAssetRepository loanAssetRepository, RetrieveUserDetailsService retrieveTokenDetails, AuditLogPublisherService auditLogPublisherService, SystemsAuditUtil systemsAuditUtil) {
         this.loanRepository = loanRepository;
         this.loanActivityRepository = loanActivityRepository;
         this.modelMapper = modelMapper;
@@ -156,7 +140,6 @@ public class CorporateLoanService {
                 if (request.getLoan().isTranchedDisbursementEnabled()) {
                     loanModel = populateDisbursementTranches(loanModel, request, userProfile);
                 }
-
                 loanModel.setSuperUser(userProfile.getIs_superuser());
                 loanModel.setLoanAccount(null);
                 loanModel.setIsLoanDraft(false);
@@ -265,7 +248,7 @@ public class CorporateLoanService {
         }
     }
 
-    private void validateDisbursementTranchesInputs(CorporateRequestBodyWrapper request) {
+    private void validateDisbursementTranchesInputs(RequestBodyWrapperDto request) {
         // checks validation of trenches disbursement inputs
         if (request.getLoan().isTranchedDisbursementEnabled() && !request.getLoan().getDisbursementTranches().isEmpty()) {
             if (request.getLoan().getDisbursementTranches() == null) {
@@ -279,7 +262,7 @@ public class CorporateLoanService {
             }
             // throw exception if equity amount exceeds the amount specified for the 1st trench disbursement.
             if (request.getLoan().getEquityContribution() != null) {
-                CorporateLoanDto.DisbursementTranche firstDisbursementTranche = request.getLoan().getDisbursementTranches().stream().min(Comparator.comparing(CorporateLoanDto.DisbursementTranche::getScheduledDisbursementDate)).get();
+                LoanDto.DisbursementTranche firstDisbursementTranche = request.getLoan().getDisbursementTranches().stream().min(Comparator.comparing(LoanDto.DisbursementTranche::getScheduledDisbursementDate)).get();
                 double firstTranchDisbursementAmount = (firstDisbursementTranche.getPercentage() / 100.00) * request.getLoan().getPrincipal().doubleValue();
                 double equityContributionAmount = (request.getLoan().getEquityContribution().doubleValue() / 100.00) * request.getLoan().getPrincipal().doubleValue();
                 if (firstTranchDisbursementAmount < equityContributionAmount) {
@@ -290,7 +273,7 @@ public class CorporateLoanService {
         }
     }
 
-    public CorporateLoanModel populateDisbursementTranches(CorporateLoanModel loanModel, CorporateRequestBodyWrapper request, UserProfileDto userProfile) {
+    public LoanModel populateDisbursementTranches(LoanModel loanModel, RequestBodyWrapperDto request, UserProfileDto userProfile) {
         Collection<CorporateDisbursementTranchesModel> tranchesModels = request.getLoan().getDisbursementTranches().stream()
                 .map((tranch) -> {
                     CorporateDisbursementTranchesModel disbursementTranchesModel = new CorporateDisbursementTranchesModel();
@@ -312,7 +295,6 @@ public class CorporateLoanService {
         return loanModel;
     }
 
-    private void associateCollateralsWithLoan(CorporateRequestBodyWrapper request, UUID loanId) {
     private void associateCollateralsWithLoan(RequestBodyWrapperDto request, UUID loanId) {
 
         request.getCollateral().forEach(collateralId -> loanAssetRepository.findById(collateralId)
@@ -385,6 +367,7 @@ public class CorporateLoanService {
 
                 if ((updatedLoan.getDisburseDate() == null || request.getLoan().getDisburseDate().toString().isEmpty()) && disbursementStatus) {
                     systemsAuditUtil.populateUnsuccessfulCall(auditLogPublisherService,token,userProfile,httpServletRequest, new Gson().toJson(request),new Gson().toJson(convertModelToDto(existingLoan)),startTime,"update-loan");
+                    //log.error("LoanService | updateLoan | AuditLog Response: {}", new Gson().toJson(responseDto));
                     log.error("LoanService | updateLoan | Disbursement option selected requires disbursement date which is not provided!");
                     throw new BadRequestException("Disbursement option selected requires disbursement date which is not provided!");
                 }
@@ -537,7 +520,7 @@ public class CorporateLoanService {
         return existingLoan;
     }
 
-    public ResponseBodyWrapperDto<LoanResponseBodyDto> deleteLoan(UUID loanId, String token, RequestBodyWrapperDto request, HttpServletRequest httpServletRequest, UserProfileDto userProfile) {
+    public ResponseBodyWrapperDto<LoanResponseBodyDto> deleteLoan(UUID loanId, String token, HttpServletRequest httpServletRequest, UserProfileDto userProfile) {
         Optional<LoanModel> existingLoanOptional = loanRepository.findById(loanId);
         //.orElseThrow(() -> new NotFoundException("Loan with loan id: " + loanId + " not found"));
         assert existingLoanOptional.isPresent();
@@ -557,8 +540,8 @@ public class CorporateLoanService {
 
             LoanModel newPayload = loanRepository.save(existingLoan);
             systemsAuditUtil.populateSuccessCall(auditLogPublisherService,token,userProfile,httpServletRequest, new Gson().toJson(existingLoan),new Gson().toJson(convertModelToDto(newPayload)),startTime,"delete-loan");
-            logLoanActivities(request, loanId, LoanActivityState.CANCELLED, "Individual loan booking deleted by " + userProfile.getFirstname(), userProfile, "");
-            recordSystemsAuditEvent(request, userProfile, "deleteLoan", loanId, LoanActivityState.DELETED, httpServletRequest);
+            logLoanActivities(null, loanId, LoanActivityState.CANCELLED, "Individual loan booking deleted by " + userProfile.getFirstname(), userProfile, "");
+            //recordSystemsAuditEvent(request, userProfile, "deleteLoan", loanId, LoanActivityState.DELETED, httpServletRequest);
 
             return new ResponseBodyWrapperDto<>(createResponseStatusDto(), new LoanResponseBodyDto());
         }else{
@@ -568,35 +551,34 @@ public class CorporateLoanService {
 
     }
 
-    public ResponseBodyWrapperDto<LoanResponseBodyDto> retrieveLoanByLoanId(UUID loanId, String token, RequestBodyWrapperDto request, HttpServletRequest httpServletRequest, UserProfileDto userProfile) {
+    public ResponseBodyWrapperDto<LoanResponseBodyDto> retrieveLoanByLoanId(UUID loanId, String token, HttpServletRequest httpServletRequest, UserProfileDto userProfile) {
 
         LoanModel existingLoan = loanRepository.findById(loanId).orElseThrow(
                 () -> new NotFoundException("Loan with loan id: " + loanId + " not found"));
 
         LoanResponseBodyDto loanResponse = getLoanResponseBodyDto(existingLoan);
 
-        systemsAuditUtil.populateSuccessCall(auditLogPublisherService,token,userProfile,httpServletRequest, new Gson().toJson(request),"",startTime,"retrieve-by-loanId");
+        systemsAuditUtil.populateSuccessCall(auditLogPublisherService,token,userProfile,httpServletRequest, "","",startTime,"retrieve-by-loanId");
         //log.error("LoanService | retrieveLoanByLoanId | AuditLog Response: {}", new Gson().toJson(responseDto));
-        recordSystemsAuditEvent(request, userProfile, "retrieveLoanByLoanId", loanId, LoanActivityState.RETRIEVE, httpServletRequest);
+        //recordSystemsAuditEvent(request, userProfile, "retrieveLoanByLoanId", loanId, LoanActivityState.RETRIEVE, httpServletRequest);
 
         return new ResponseBodyWrapperDto<>(createResponseStatusDto(), loanResponse);
     }
 
-    public ResponseBodyWrapperDto<List<LoanResponseBodyDto>> retrieveLoanByProductId(UUID productId, RequestBodyWrapperDto request, String token, HttpServletRequest httpServletRequest, UserProfileDto userProfile) {
+    public ResponseBodyWrapperDto<List<LoanResponseBodyDto>> retrieveLoanByProductId(UUID productId, String token, HttpServletRequest httpServletRequest, UserProfileDto userProfile) {
 
         List<LoanResponseBodyDto> existingLoan = loanRepository.findByProductIdAndRequestStatusOrderByDateCreatedDesc(productId, RequestStatusEnum.ACTIVE)
                 .stream().map(model -> {
                     LoanResponseBodyDto loanResponse = getLoanResponseBodyDto(model);
-                    systemsAuditUtil.populateSuccessCall(auditLogPublisherService,token,userProfile,httpServletRequest, new Gson().toJson(request),"",startTime,"retrieve-by-productId");
+                    systemsAuditUtil.populateSuccessCall(auditLogPublisherService,token,userProfile,httpServletRequest, "","",startTime,"retrieve-by-productId");
                     //log.info("LoanService | retrieveLoanByLoanId | AuditLog Response: {}", new Gson().toJson(responseDto));
-                    recordSystemsAuditEvent(request, userProfile,"retrieveLoanByProductId", model.getLoanId(), LoanActivityState.RETRIEVE, httpServletRequest);
 
                     return loanResponse;
                 }).toList();
 
 
         if (existingLoan.isEmpty()) {
-            systemsAuditUtil.populateUnsuccessfulCall(auditLogPublisherService,token,userProfile,httpServletRequest, new Gson().toJson(request),"",startTime,"retrieve-by-productId");
+            systemsAuditUtil.populateUnsuccessfulCall(auditLogPublisherService,token,userProfile,httpServletRequest, "","",startTime,"retrieve-by-productId");
             //log.error("LoanService | retrieveLoanByLoanId | AuditLog Response: {}", new Gson().toJson(responseDto));
             throw new NotFoundException("Loan with product id: " + productId + " not found");
         }
@@ -692,18 +674,17 @@ public class CorporateLoanService {
         return new ResponseBodyWrapperDto<>(createResponseStatusDto(), loanResponse);
     }
 
-    public ResponseBodyWrapperDto<List<LoanResponseBodyDto>> fetchAllLoanDrafts(RequestBodyWrapperDto request, String token, HttpServletRequest httpServletRequest, UserProfileDto userProfile) {
+    public ResponseBodyWrapperDto<List<LoanResponseBodyDto>> fetchAllLoanDrafts(String token, HttpServletRequest httpServletRequest, UserProfileDto userProfile) {
         List<LoanResponseBodyDto> existingLoanDraft = loanRepository.findByIsLoanDraftAndRequestStatus(true, RequestStatusEnum.ACTIVE).stream()
                 .map(loanDraft -> {
                     LoanResponseBodyDto loanResponse = getLoanResponseBodyDto(loanDraft);
-                    systemsAuditUtil.populateSuccessCall(auditLogPublisherService,token,userProfile,httpServletRequest, new Gson().toJson(request),new Gson().toJson(convertModelToDto(loanDraft)),startTime,"fetch-all-loan-drafts");
+                    systemsAuditUtil.populateSuccessCall(auditLogPublisherService,token,userProfile,httpServletRequest, "",new Gson().toJson(convertModelToDto(loanDraft)),startTime,"fetch-all-loan-drafts");
                     //log.info("LoanService | fetchAllLoanDrafts | AuditLog Response: {}", new Gson().toJson(responseDto));
 
-                    recordSystemsAuditEvent(request, userProfile, "fetchAllLoanDrafts", loanDraft.getLoanId(), LoanActivityState.RETRIEVE, httpServletRequest);
                     return loanResponse;
                 }).collect(Collectors.toList());
         if (existingLoanDraft.isEmpty()) {
-            systemsAuditUtil.populateUnsuccessfulCall(auditLogPublisherService,token,userProfile,httpServletRequest, new Gson().toJson(request),"",startTime,"fetch-all-loan-drafts");
+            systemsAuditUtil.populateUnsuccessfulCall(auditLogPublisherService,token,userProfile,httpServletRequest, "","",startTime,"fetch-all-loan-drafts");
             //log.info("LoanService | fetchAllLoanDrafts | AuditLog Response: {}", new Gson().toJson(responseDto));
             throw new NotFoundException("No loan draft found");
         }
@@ -711,22 +692,22 @@ public class CorporateLoanService {
         return new ResponseBodyWrapperDto<>(createResponseStatusDto(), existingLoanDraft);
     }
 
-    public ResponseBodyWrapperDto<List<LoanResponseBodyDto>> filterLoans(UUID loanId, String token, UUID product, RequestBodyWrapperDto request, HttpServletRequest httpServletRequest, UserProfileDto userProfile) {
+    public ResponseBodyWrapperDto<List<LoanResponseBodyDto>> filterLoans(UUID loanId, String token, UUID product, HttpServletRequest httpServletRequest, UserProfileDto userProfile) {
         List<LoanResponseBodyDto> loanList = loanRepository.findByProductIdOrLoanIdAndRequestStatusOrderByDateCreatedDesc(product, loanId, RequestStatusEnum.ACTIVE)
                 .stream()
                 .map(model -> {
 
                     LoanResponseBodyDto loanResponse = getLoanResponseBodyDto(model);
-                    systemsAuditUtil.populateSuccessCall(auditLogPublisherService,token,userProfile,httpServletRequest, new Gson().toJson(request),new Gson().toJson(convertModelToDto(model)),startTime,"fetch-all-loan-drafts");
+                    systemsAuditUtil.populateSuccessCall(auditLogPublisherService,token,userProfile,httpServletRequest, "",new Gson().toJson(convertModelToDto(model)),startTime,"fetch-all-loan-drafts");
                     //log.info("LoanService | filterLoans | AuditLog Response: {}", new Gson().toJson(responseDto));
 
-                    recordSystemsAuditEvent(request, userProfile,"filterLoans", loanId, LoanActivityState.RETRIEVE, httpServletRequest);
+                    //recordSystemsAuditEvent(request, userProfile,"filterLoans", loanId, LoanActivityState.RETRIEVE, httpServletRequest);
 
                     return loanResponse;
                 })
                 .toList();
         if (loanList.isEmpty()) {
-            systemsAuditUtil.populateSuccessCall(auditLogPublisherService,token,userProfile,httpServletRequest, new Gson().toJson(request),"",startTime,"fetch-all-loan-drafts");
+            systemsAuditUtil.populateSuccessCall(auditLogPublisherService,token,userProfile,httpServletRequest, "","",startTime,"fetch-all-loan-drafts");
             //log.info("LoanService | filterLoans | AuditLog Response: {}", new Gson().toJson(responseDto));
 
             throw new NotFoundException("There are no loans for the productId or loanId provided");
@@ -734,36 +715,34 @@ public class CorporateLoanService {
         return new ResponseBodyWrapperDto<>(createResponseStatusDto(), loanList);
     }
 
-    public ResponseBodyWrapperDto<Page<LoanResponseBodyDto>> getAllLoans(Pageable pageable, String token, RequestBodyWrapperDto request, HttpServletRequest httpServletRequest) {
-
-        UserProfileDto userProfile = getUserDetails(retrieveUserDetailsService, token);
+    public ResponseBodyWrapperDto<Page<LoanResponseBodyDto>> getAllLoans(Pageable pageable, String token, HttpServletRequest httpServletRequest, UserProfileDto userProfile) {
 
         Page<LoanResponseBodyDto> loanBody = loanRepository.findAllByRequestStatus(pageable, RequestStatusEnum.ACTIVE)
                 .map(model -> {
 
                     LoanResponseBodyDto loanResponse = getLoanResponseBodyDto(model);
 
-                    systemsAuditUtil.populateSuccessCall(auditLogPublisherService,token,userProfile,httpServletRequest, new Gson().toJson(request),new Gson().toJson(convertModelToDto(model)),startTime,"fetch-all-loan");
+                    systemsAuditUtil.populateSuccessCall(auditLogPublisherService,token,userProfile,httpServletRequest, "",new Gson().toJson(convertModelToDto(model)),startTime,"fetch-all-loan");
                     //log.info("LoanService | fetchAllLoans | AuditLog Response: {}", new Gson().toJson(responseDto));
 
-                    recordSystemsAuditEvent(request, userProfile,"getAllLoans", model.getLoanId(), LoanActivityState.RETRIEVE, httpServletRequest);
+                    //recordSystemsAuditEvent(request, userProfile,"getAllLoans", model.getLoanId(), LoanActivityState.RETRIEVE, httpServletRequest);
 
                     return loanResponse;
                 });
         return new ResponseBodyWrapperDto<>(createResponseStatusDto(), loanBody);
     }
 
-    public ResponseBodyWrapperDto<List<LoanResponseBodyDto>> findLoanDraftByUserId(UUID userId, String token, RequestBodyWrapperDto request, HttpServletRequest httpServletRequest, UserProfileDto userProfile) {
+    public ResponseBodyWrapperDto<List<LoanResponseBodyDto>> findLoanDraftByUserId(UUID userId, String token, HttpServletRequest httpServletRequest, UserProfileDto userProfile) {
         List<LoanResponseBodyDto> loans = loanRepository.findByCreatedByIdAndApplicationStageAndRequestStatusOrderByDateCreatedDesc(userId, LoanActivityState.DRAFT, RequestStatusEnum.ACTIVE)
                 .stream().map(model -> {
                     LoanResponseBodyDto loanResponse = getLoanResponseBodyDto(model);
-                    systemsAuditUtil.populateSuccessCall(auditLogPublisherService,token,userProfile,httpServletRequest, new Gson().toJson(request),new Gson().toJson(convertModelToDto(model)),startTime,"find-loan-drafts-by-userId");
+                    systemsAuditUtil.populateSuccessCall(auditLogPublisherService,token,userProfile,httpServletRequest, "",new Gson().toJson(convertModelToDto(model)),startTime,"find-loan-drafts-by-userId");
                     //log.info("LoanService | findLoanDraftByUserId | AuditLog Response: {}", new Gson().toJson(responseDto));
-                    recordSystemsAuditEvent(request, userProfile, "findLoanDraftByUserId", model.getLoanId(), LoanActivityState.RETRIEVE, httpServletRequest);
+                    //recordSystemsAuditEvent(request, userProfile, "findLoanDraftByUserId", model.getLoanId(), LoanActivityState.RETRIEVE, httpServletRequest);
                     return loanResponse;
                 }).toList();
         if (loans.isEmpty()) {
-            systemsAuditUtil.populateUnsuccessfulCall(auditLogPublisherService,token,userProfile,httpServletRequest, new Gson().toJson(request),"",startTime,"find-loan-drafts-by-userId");
+            systemsAuditUtil.populateUnsuccessfulCall(auditLogPublisherService,token,userProfile,httpServletRequest, "","",startTime,"find-loan-drafts-by-userId");
             //log.error("LoanService | findLoanDraftByUserId | AuditLog Response: {}", new Gson().toJson(responseDto));
             throw new NotFoundException("No loan drafts for user: " + userId + " found");
         }
@@ -771,36 +750,36 @@ public class CorporateLoanService {
         return new ResponseBodyWrapperDto<>(createResponseStatusDto(), loans);
     }
 
-    public ResponseBodyWrapperDto<Page<LoanResponseBodyDto>> listAllPendingLoans(Pageable pageable, String token, RequestBodyWrapperDto request, HttpServletRequest httpServletRequest, UserProfileDto userProfile) {
+    public ResponseBodyWrapperDto<Page<LoanResponseBodyDto>> listAllPendingLoans(Pageable pageable, String token, HttpServletRequest httpServletRequest, UserProfileDto userProfile) {
 
         Page<LoanResponseBodyDto> loans = loanRepository.findByApplicationStageAndRequestStatusOrderByDateCreatedDesc(LoanActivityState.IN_REVIEW, RequestStatusEnum.ACTIVE, pageable)
                 .map(model -> {
 
                     LoanResponseBodyDto loanResponse = getLoanResponseBodyDto(model);
-                    systemsAuditUtil.populateSuccessCall(auditLogPublisherService,token,userProfile,httpServletRequest, new Gson().toJson(request),new Gson().toJson(convertModelToDto(model)),startTime,"list-all-pending-loans");
+                    systemsAuditUtil.populateSuccessCall(auditLogPublisherService,token,userProfile,httpServletRequest, "",new Gson().toJson(convertModelToDto(model)),startTime,"list-all-pending-loans");
                     //log.info("LoanService | listAllPendingLoans | AuditLog Response: {}", new Gson().toJson(responseDto));
-                    recordSystemsAuditEvent(request, userProfile,"listAllPendingLoans", model.getLoanId(), LoanActivityState.RETRIEVE, httpServletRequest);
+                    //recordSystemsAuditEvent(request, userProfile,"listAllPendingLoans", model.getLoanId(), LoanActivityState.RETRIEVE, httpServletRequest);
 
                     return loanResponse;
                 });
         return new ResponseBodyWrapperDto<>(createResponseStatusDto(), loans);
     }
 
-    public ResponseBodyWrapperDto<Page<LoanResponseBodyDto>> filterByLoanStatus(LoanActivityState loanStatus, Pageable pageable, String token, RequestBodyWrapperDto request, HttpServletRequest httpServletRequest, UserProfileDto userProfile) {
+    public ResponseBodyWrapperDto<Page<LoanResponseBodyDto>> filterByLoanStatus(LoanActivityState loanStatus, Pageable pageable, String token, HttpServletRequest httpServletRequest, UserProfileDto userProfile) {
 
         Page<LoanResponseBodyDto> loanBody = loanRepository.findAllByApplicationStageAndRequestStatusAndIsLoanRequestOrderByDateCreated(loanStatus, RequestStatusEnum.ACTIVE, true, pageable)
                 .map(model -> {
                     LoanResponseBodyDto loanResponse = getLoanResponseBodyDto(model);
 
-                    systemsAuditUtil.populateSuccessCall(auditLogPublisherService,token,userProfile,httpServletRequest, new Gson().toJson(request),new Gson().toJson(convertModelToDto(model)),startTime,"list-all-pending-loans");
+                    systemsAuditUtil.populateSuccessCall(auditLogPublisherService,token,userProfile,httpServletRequest, "",new Gson().toJson(convertModelToDto(model)),startTime,"list-all-pending-loans");
                     //log.info("LoanService | filterByLoanStatus | AuditLog Response: {}", new Gson().toJson(responseDto));
 
-                    recordSystemsAuditEvent(request, userProfile,"filterByLoanStatus", model.getLoanId(), LoanActivityState.RETRIEVE, httpServletRequest);
+                    //recordSystemsAuditEvent(request, userProfile,"filterByLoanStatus", model.getLoanId(), LoanActivityState.RETRIEVE, httpServletRequest);
 
                     return loanResponse;
                 });
         if (loanBody.isEmpty()) {
-            systemsAuditUtil.populateUnsuccessfulCall(auditLogPublisherService,token,userProfile,httpServletRequest, new Gson().toJson(request),"",startTime,"list-all-pending-loans");
+            systemsAuditUtil.populateUnsuccessfulCall(auditLogPublisherService,token,userProfile,httpServletRequest, "","",startTime,"list-all-pending-loans");
             //log.info("LoanService | filterByLoanStatus | AuditLog Response: {}", new Gson().toJson(responseDto));
 
             throw new NotFoundException("No loan record(s) with status: " + loanStatus + " found");
@@ -808,15 +787,14 @@ public class CorporateLoanService {
         return new ResponseBodyWrapperDto<>(createResponseStatusDto(), loanBody);
     }
 
-    public ResponseBodyWrapperDto<List<LoanActivityState>> fetchAllLoanStatuses(RequestBodyWrapperDto request, String token, HttpServletRequest httpServletRequest, UserProfileDto userProfile) {
-        systemsAuditUtil.populateSuccessCall(auditLogPublisherService,token,userProfile,httpServletRequest, new Gson().toJson(request),"",startTime,"list-all-pending-loans");
+    public ResponseBodyWrapperDto<List<LoanActivityState>> fetchAllLoanStatuses(String token, HttpServletRequest httpServletRequest, UserProfileDto userProfile) {
+        systemsAuditUtil.populateSuccessCall(auditLogPublisherService,token,userProfile,httpServletRequest, "","",startTime,"list-all-pending-loans");
         //log.info("LoanService | fetchAllLoanStatuses | AuditLog Response: {}", new Gson().toJson(responseDto));
-        recordSystemsAuditEvent(request, userProfile, "fetchAllLoanStatuses", UUID.randomUUID(), LoanActivityState.RETRIEVE, httpServletRequest);
+        //recordSystemsAuditEvent(request, userProfile, "fetchAllLoanStatuses", UUID.randomUUID(), LoanActivityState.RETRIEVE, httpServletRequest);
         return new ResponseBodyWrapperDto<>(createResponseStatusDto(), Arrays.asList(LoanActivityState.values()));
     }
 
     public ResponseBodyWrapperDto<Page<LoanResponseBodyDto>> fetchActiveLoansTiedToAnAccountNumber(String accountNumber, Pageable pageable,
-                                                                                                   RequestBodyWrapperDto request,
                                                                                                    HttpServletRequest httpServletRequest, String token, UserProfileDto userProfile) {
 
         //Fetch Active loans tied to a customer account number
@@ -835,17 +813,17 @@ public class CorporateLoanService {
             loanResponse.setProductName(model.getProductName());
             loanResponse.setUpdatedOn(model.getLastModifiedDate());
 
-            systemsAuditUtil.populateSuccessCall(auditLogPublisherService,token,userProfile,httpServletRequest, new Gson().toJson(request),"",startTime,"list-all-active-loans");
+            systemsAuditUtil.populateSuccessCall(auditLogPublisherService,token,userProfile,httpServletRequest, "","",startTime,"list-all-active-loans");
             //log.info("LoanService | fetchActiveLoansTiedToAnAccountNumber | AuditLog Response: {}", new Gson().toJson(responseDto));
 
-            recordSystemsAuditEvent(request, userProfile,  "fetchActiveLoansTiedToAnAccountNumber", model.getLoanId(), LoanActivityState.RETRIEVE, httpServletRequest);
+            //recordSystemsAuditEvent(request, userProfile,  "fetchActiveLoansTiedToAnAccountNumber", model.getLoanId(), LoanActivityState.RETRIEVE, httpServletRequest);
             return loanResponse;
         });
 
         return new ResponseBodyWrapperDto<>(createResponseStatusDto(), loanDtoPage);
     }
 
-    public ResponseBodyWrapperDto<List<LoanSuggestionDto>> fetchLoanSuggestionByCustomerNameOrAccountNumber(String customerNameOrAccountNumber, Boolean isLoanRecord) {
+    public ResponseBodyWrapperDto<List<LoanSuggestionDto>> fetchLoanSuggestionByCustomerNameOrAccountNumber(String customerNameOrAccountNumber, Boolean isLoanRecord, UserProfileDto userProfile, HttpServletRequest httpServletRequest) {
 
         List<LoanSuggestionDto> loanSuggestions = loanRepository.findAllByAcctNoLikeOrCustomerNameLike(customerNameOrAccountNumber.trim().toLowerCase(), isLoanRecord);
         return new ResponseBodyWrapperDto<>(createResponseStatusDto(), loanSuggestions);

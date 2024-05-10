@@ -1,7 +1,5 @@
 package com.bazaratech.seabaas.util;
 
-import static com.bazaratech.seabaas.util.DateTimeUtil.getCurrentTimestamp;
-
 import com.bazaratech.seabaas.client.auth.AuthTokenValidatorService;
 import com.bazaratech.seabaas.client.user.DecodeDto;
 import com.bazaratech.seabaas.client.user.RetrieveUserDetailsService;
@@ -21,22 +19,19 @@ import com.google.gson.JsonObject;
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.extern.slf4j.Slf4j;
 import org.modelmapper.ModelMapper;
-import org.springframework.boot.configurationprocessor.json.JSONObject;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
-import org.springframework.scheduling.annotation.Async;
-
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
+import static com.bazaratech.seabaas.util.DateTimeUtil.getCurrentTimestamp;
 
-// Class for all the common utility functions
 @Slf4j
 public class CommonUtil {
+
     public static final String INVALID_OR_EXPIRED_TOKEN = "Invalid or expired token";
     static LoanResponseBodyDto loanResponse = new LoanResponseBodyDto();
-    public CommonUtil(){}
 
     public static Optional<AccountingEntryDto> findAccountingEntryByEventName(List<AccountingEntryDto> accountingEntries, final AccountEventEnum accountEvent) {
         return accountingEntries.stream()
@@ -45,7 +40,7 @@ public class CommonUtil {
                 .findFirst();
     }
 
-    public static void validateToken(AuthTokenValidatorService authTokenValidatorService,String token){
+    public static void validateToken(AuthTokenValidatorService authTokenValidatorService, String token){
         if (authTokenValidatorService.isTokenInvalid(token)){
             throw new UnAuthorizedAccess(INVALID_OR_EXPIRED_TOKEN);
         }
@@ -96,7 +91,7 @@ public class CommonUtil {
             JsonObject jsonObject = new Gson().fromJson(jsonString, JsonObject.class);
             branchCode = jsonObject.get("code").getAsString();
         } catch (Exception e) {
-           log.error("CommonUtil | extractBranchCode | Exception: "+e.getMessage());
+            log.error("CommonUtil | extractBranchCode | Exception: "+e.getMessage());
         }
         return branchCode;
     }

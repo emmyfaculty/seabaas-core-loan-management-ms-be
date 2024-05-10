@@ -1,5 +1,6 @@
 package com.bazaratech.seabaas.corporate.models;
 
+import com.bazaratech.seabaas.model.LoanModel;
 import com.fasterxml.jackson.annotation.JsonBackReference;
 import jakarta.persistence.*;
 import jakarta.validation.constraints.NotNull;
@@ -10,10 +11,8 @@ import org.hibernate.annotations.GenericGenerator;
 import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.type.SqlTypes;
 import java.io.Serializable;
-import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.UUID;
-
 
 @Data
 @Entity
@@ -93,6 +92,6 @@ public class CorporateDisbursementTranchesModel implements Serializable {
     @JsonBackReference
     @JoinColumn(name = "loan_id", referencedColumnName = "id")
     @ManyToOne(optional = false)
-    private CorporateLoanModel loanId;
+    private LoanModel loanId;
 }
 
