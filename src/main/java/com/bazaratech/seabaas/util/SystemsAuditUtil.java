@@ -10,6 +10,9 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Service;
 
+import java.io.BufferedReader;
+import java.io.IOException;
+import java.io.InputStreamReader;
 import java.net.InetAddress;
 import java.net.UnknownHostException;
 import java.time.LocalDateTime;
@@ -176,7 +179,7 @@ public class SystemsAuditUtil {
                                                 UserProfileDto userProfile, HttpServletRequest httpServletRequest,
                                                 String request, String oldPayload, LocalDateTime startTime, String activityType){
         CompletableFuture<AuditResponseDto> responseDto = publishLogManagementEvents(auditLogPublisherService, token,userProfile,
-                startTime,activityType,"Success",httpServletRequest,oldPayload,request);
+                startTime,activityType,"Success",httpServletRequest,oldPayload,getRequestBody(httpServletRequest));
    return responseDto;
     }
 
@@ -184,6 +187,26 @@ public class SystemsAuditUtil {
                                                      UserProfileDto userProfile, HttpServletRequest httpServletRequest,
                                                      String request, String oldPayload, LocalDateTime startTime, String activityType){
         return publishLogManagementEvents(auditLogPublisherService, token,userProfile,
-                startTime,activityType,"Failed",httpServletRequest,oldPayload,request);
+                startTime,activityType,"Failed",httpServletRequest,oldPayload,getRequestBody(httpServletRequest));
+    }
+    public String getRequestBody(HttpServletRequest request) {
+        StringBuilder requestBody = new StringBuilder();
+
+        try (BufferedReader reader = new BufferedReader(new InputStreamReader(request.getInputStream()))) {
+            String line;
+            while (true) {
+                try {
+                    if ((line = reader.readLine()) == null) break;
+                } catch (IOException e) {
+                    line = "";
+                    log.error("SystemsAuditUtil | getRequestBody | Error: {}", e.getLocalizedMessage());
+                }
+                requestBody.append(line);
+            }
+        } catch (IOException e) {
+            log.error("SystemsAuditUtil | getRequestBody | Error: {}", e.getLocalizedMessage());
+        }
+
+        return requestBody.toString();
     }
 }
