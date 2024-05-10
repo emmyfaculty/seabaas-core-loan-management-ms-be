@@ -6,16 +6,13 @@ import static com.bazaratech.seabaas.util.DateTimeUtil.getUTCDateTimeStamp;
 import com.bazaratech.seabaas.client.account.AccountResponseDto;
 import com.bazaratech.seabaas.client.account.AccountRetrieverClient;
 import com.bazaratech.seabaas.client.audit.AuditLogPublisherService;
-import com.bazaratech.seabaas.client.audit.AuditResponseDto;
 import com.bazaratech.seabaas.client.charge.ChargeDetailRetriever;
 import com.bazaratech.seabaas.client.product.RetrieveProductDetails;
 import com.bazaratech.seabaas.client.tax.TaxDetailRetriever;
 import com.bazaratech.seabaas.client.user.UserProfileDto;
 import com.bazaratech.seabaas.dto.AccountingEntryDto;
-import com.bazaratech.seabaas.dto.EffectiveLoanDetailsDto;
 import com.bazaratech.seabaas.dto.ProductResponseDto;
 import com.bazaratech.seabaas.dto.request.CustomerJournalDto;
-import com.bazaratech.seabaas.dto.request.RequestBodyWrapperDto;
 import com.bazaratech.seabaas.dto.request.CustomerJournalDto.CreditEntries;
 import com.bazaratech.seabaas.dto.request.CustomerJournalDto.DebitEntries;
 import com.bazaratech.seabaas.dto.response.ChargeResponseBodyDto;
@@ -88,7 +85,7 @@ public class EODService {
     // @Scheduled(cron = "${job.schedules.loan-disbursement-cron}") // run midnight
     // every day
 
-    public String runEODService(RequestBodyWrapperDto request, HttpServletRequest httpServletRequest, String accessToken, UserProfileDto userProfile) {
+    public String runEODService(HttpServletRequest httpServletRequest, String accessToken, UserProfileDto userProfile) {
         startTime = LocalDateTime.now();
         log.info("EodActivitiesService | STARTED");
 
@@ -96,7 +93,7 @@ public class EODService {
         processScheduledDisbursement(accessToken);
         processDisbursedLoans(accessToken);
 
-        systemsAuditUtil.populateSuccessCall(auditLogPublisherService,accessToken,userProfile,httpServletRequest, new Gson().toJson(request),""
+        systemsAuditUtil.populateSuccessCall(auditLogPublisherService,accessToken,userProfile,httpServletRequest, "",""
                 ,startTime,"run-eod-service");
         //log.info("EODService | runEODService | AuditLog Response: {}", new Gson().toJson(responseDto));
         return EodMessage;

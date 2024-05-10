@@ -2,10 +2,6 @@ package com.bazaratech.seabaas.corporate.services;
 
 import com.bazaratech.seabaas.client.audit.AuditLogPublisherService;
 import com.bazaratech.seabaas.client.user.UserProfileDto;
-import com.bazaratech.seabaas.corporate.models.CorporateLoanModel;
-import com.bazaratech.seabaas.corporate.models.CorporateLoanRepaymentScheduleModel;
-import com.bazaratech.seabaas.corporate.repository.CorporateLoanRepaymentScheduleRepository;
-import com.bazaratech.seabaas.corporate.repository.CorporateLoanRepository;
 import com.bazaratech.seabaas.dto.EffectiveLoanDetailsDto;
 import com.bazaratech.seabaas.dto.LoanRepaymentScheduleDto;
 import com.bazaratech.seabaas.dto.RepaymentDateDto;
@@ -17,8 +13,11 @@ import com.bazaratech.seabaas.enums.LoanTenorPeriod;
 import com.bazaratech.seabaas.enums.MoratoriumDuration;
 import com.bazaratech.seabaas.exceptions.BadRequestException;
 import com.bazaratech.seabaas.exceptions.NotFoundException;
+import com.bazaratech.seabaas.model.LoanModel;
+import com.bazaratech.seabaas.model.LoanRepaymentScheduleModel;
+import com.bazaratech.seabaas.repository.LoanRepaymentScheduleRepository;
+import com.bazaratech.seabaas.repository.LoanRepository;
 import com.bazaratech.seabaas.util.SystemsAuditUtil;
-import com.google.gson.Gson;
 import jakarta.servlet.http.HttpServletRequest;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -37,15 +36,15 @@ import java.util.UUID;
 @Service
 public class CorporateLoanRepaymentScheduleService {
     private final static Logger log = LoggerFactory.getLogger(CorporateLoanRepaymentScheduleService.class);
-    private final CorporateLoanRepository loanRepository;
-    private final CorporateLoanRepaymentScheduleRepository loanRepaymentScheduleRepository;
+    private final LoanRepository loanRepository;
+    private final LoanRepaymentScheduleRepository loanRepaymentScheduleRepository;
     LocalDateTime startTime = LocalDateTime.now();
     private final SystemsAuditUtil systemsAuditUtil;
     private final AuditLogPublisherService auditLogPublisherService;
 
     @Autowired
-    public CorporateLoanRepaymentScheduleService(CorporateLoanRepository loanRepository,
-                                                 CorporateLoanRepaymentScheduleRepository loanRepaymentScheduleRepository, SystemsAuditUtil systemsAuditUtil, AuditLogPublisherService auditLogPublisherService) {
+    public CorporateLoanRepaymentScheduleService(LoanRepository loanRepository,
+                                                 LoanRepaymentScheduleRepository loanRepaymentScheduleRepository, SystemsAuditUtil systemsAuditUtil, AuditLogPublisherService auditLogPublisherService) {
         this.loanRepository = loanRepository;
         this.loanRepaymentScheduleRepository = loanRepaymentScheduleRepository;
         this.systemsAuditUtil = systemsAuditUtil;
@@ -56,11 +55,11 @@ public class CorporateLoanRepaymentScheduleService {
                                                                     HttpServletRequest httpServletRequest, UserProfileDto userProfile) {
 
         startTime = LocalDateTime.now();
-        Optional<CorporateLoanModel> loanOptional = Optional.of(loanRepository.findById(loanId))
+        Optional<LoanModel> loanOptional = Optional.of(loanRepository.findById(loanId))
                 .orElseThrow(() -> new BadRequestException("Loan not found"));
 
         if (loanOptional.isPresent()) {
-            CorporateLoanModel loanDetails = loanOptional.get();
+            LoanModel loanDetails = loanOptional.get();
 
             if (loanDetails.getRepaymentPattern() == null || loanDetails.getRepaymentFrequency() == null
                     || loanDetails.getTenorValue() == 0 || loanDetails.getTenorPeriod() == null) {
@@ -303,7 +302,7 @@ public class CorporateLoanRepaymentScheduleService {
         }
     }
 
-    private RepaymentDateDto calculateFirstRepaymentDate(CorporateLoanModel loanDetails, int effectiveTenor) {
+    private RepaymentDateDto calculateFirstRepaymentDate(LoanModel loanDetails, int effectiveTenor) {
         String starDate = LocalDate.now().toString();
         int remainTenure = effectiveTenor;
         int moratoriumTenor = loanDetails.getMoratoriumValue();
@@ -401,7 +400,7 @@ public class CorporateLoanRepaymentScheduleService {
 
     }
 
-    public static EffectiveLoanDetailsDto getEffectiveLoanDetails(CorporateLoanModel loanDetails) {
+    public static EffectiveLoanDetailsDto getEffectiveLoanDetails(LoanModel loanDetails) {
         double rate = 0.0;
         int tenor = 0;
         double denominator = 0.0;
@@ -444,7 +443,7 @@ public class CorporateLoanRepaymentScheduleService {
         return effectiveLoanDetails;
     }
 
-    public static int getGracePeriodInDays(CorporateLoanModel loanDetails) {
+    public static int getGracePeriodInDays(LoanModel loanDetails) {
         int gracePeriod = 0;
 
         if (loanDetails.getIsGraceReq()) {
@@ -466,12 +465,12 @@ public class CorporateLoanRepaymentScheduleService {
     public LoanRepaymentScheduleResponseDto getLoanRepaymentScheduleList(UUID loanId,
                                                                          String token,HttpServletRequest httpServletRequest, UserProfileDto userProfile) {
         startTime = LocalDateTime.now();
-        CorporateLoanModel loan = loanRepository.findById(loanId)
+        LoanModel loan = loanRepository.findById(loanId)
                 .orElseThrow(() -> new NotFoundException("Loan for loanId: " + loanId + " not found"));
 
 
 
-        List<CorporateLoanRepaymentScheduleModel> rawLoanSchedule = loanRepaymentScheduleRepository.findByLoanId(loanId);
+        List<LoanRepaymentScheduleModel> rawLoanSchedule = loanRepaymentScheduleRepository.findByLoanId(loanId);
         List<LoanRepaymentScheduleDto> loanRepaymentScheduleDtoList = new ArrayList<LoanRepaymentScheduleDto>();
         Double openingPrincialBalance = loan.getPrincipal().doubleValue();
         
@@ -485,7 +484,7 @@ public class CorporateLoanRepaymentScheduleService {
         double totalOutstandingLoanAmount = 0.0;
         double totalOutstandingFees = 0.0;
 
-        for (CorporateLoanRepaymentScheduleModel loanRepaymentScheduleModel : rawLoanSchedule) {
+        for (LoanRepaymentScheduleModel loanRepaymentScheduleModel : rawLoanSchedule) {
             totalAccuredInterest += loanRepaymentScheduleModel.getInterestAccrued() == null ? 0 : loanRepaymentScheduleModel.getInterestAccrued();
             totalFees += loanRepaymentScheduleModel.getFees() == null ? 0 : loanRepaymentScheduleModel.getFees();
             totalPaidPrincipal += loanRepaymentScheduleModel.getPrincipalPaid() == null ? 0 : loanRepaymentScheduleModel.getPrincipalPaid();
@@ -640,7 +639,7 @@ public class CorporateLoanRepaymentScheduleService {
 
         for (LoanRepaymentScheduleDto LoanRepaymentScheduleDto : loanRepaymentSchedule) {
 
-            CorporateLoanRepaymentScheduleModel loanRepaymentScheduleModel = new CorporateLoanRepaymentScheduleModel();
+            LoanRepaymentScheduleModel loanRepaymentScheduleModel = new LoanRepaymentScheduleModel();
             loanRepaymentScheduleModel.setGracePeriod(LoanRepaymentScheduleDto.getGracePeriod());
             loanRepaymentScheduleModel.setDueDate(LoanRepaymentScheduleDto.getDueDate());
             loanRepaymentScheduleModel.setTotalAmount(LoanRepaymentScheduleDto.getTotalAmount());
@@ -662,7 +661,7 @@ public class CorporateLoanRepaymentScheduleService {
 
     }
 
-    private LocalDateTime getRepaymentDueDate(CorporateLoanModel loanDetails, int i, LocalDate repaymentDate) {
+    private LocalDateTime getRepaymentDueDate(LoanModel loanDetails, int i, LocalDate repaymentDate) {
 
         switch (loanDetails.getRepaymentFrequency().toString()) {
             case "DAILY":

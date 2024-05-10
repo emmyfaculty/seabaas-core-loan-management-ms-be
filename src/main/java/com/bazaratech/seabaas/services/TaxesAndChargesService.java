@@ -3,7 +3,6 @@ package com.bazaratech.seabaas.services;
 import com.bazaratech.seabaas.client.user.RetrieveUserDetailsService;
 import com.bazaratech.seabaas.client.user.UserProfileDto;
 import com.bazaratech.seabaas.dto.ChargeAndTaxDto;
-import com.bazaratech.seabaas.dto.request.RequestBodyWrapperDto;
 import com.bazaratech.seabaas.dto.response.ResponseBodyWrapperDto;
 import com.bazaratech.seabaas.enums.LoanActivityState;
 import com.bazaratech.seabaas.exceptions.NotFoundException;
@@ -15,8 +14,6 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import java.util.List;
 import java.util.UUID;
-
-import static com.bazaratech.seabaas.util.CommonUtil.getUserDetails;
 
 @Service
 @Slf4j
@@ -35,11 +32,11 @@ public class TaxesAndChargesService {
     }
 
     @Transactional
-    public ResponseBodyWrapperDto<List<ChargeAndTaxDto>> retrieveChargesAndTaxesByLoanId(UUID loanId, String token, RequestBodyWrapperDto request, HttpServletRequest httpServletRequest, UserProfileDto userProfile) {
+    public ResponseBodyWrapperDto<List<ChargeAndTaxDto>> retrieveChargesAndTaxesByLoanId(UUID loanId, String token, HttpServletRequest httpServletRequest, UserProfileDto userProfile) {
         if (loanService.getLoanByLoanIdIfPresent(loanId).isPresent()) {
             List<ChargeAndTaxDto> existingLoan = chargesAndTaxesRepository.findByLoanId(loanService.getLoanByLoanIdIfPresent(loanId).get())
                     .stream().map(model -> {
-                        loanService.recordSystemsAuditEvent(request, userProfile,"retrieveChargesAndTaxesByLoanId", model.getId(), LoanActivityState.RETRIEVE, httpServletRequest);
+                        loanService.recordSystemsAuditEvent(null,userProfile,"retrieveChargesAndTaxesByLoanId", model.getId(), LoanActivityState.RETRIEVE, httpServletRequest);
 
                         return ChargeAndTaxDto.builder()
                                 .id(model.getId())

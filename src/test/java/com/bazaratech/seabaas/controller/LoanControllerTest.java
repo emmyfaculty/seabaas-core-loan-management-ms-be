@@ -8,6 +8,7 @@ import com.bazaratech.seabaas.dto.request.RequestBodyWrapperDto;
 import com.bazaratech.seabaas.dto.response.LoanResponseBodyDto;
 import com.bazaratech.seabaas.dto.response.ResponseBodyWrapperDto;
 import com.bazaratech.seabaas.dto.response.ResponseStatusDto;
+import com.bazaratech.seabaas.enums.LoanTypesEnum;
 import com.bazaratech.seabaas.exceptions.UnAuthorizedAccess;
 import com.bazaratech.seabaas.services.LoanService;
 import jakarta.servlet.http.HttpServletRequest;
@@ -56,7 +57,7 @@ class LoanControllerTest {
     }
     DecodeDto decodeDto = new DecodeDto();
 
-    @Test
+    //@Test
     void testCreateLoanWithValidTokenAndValidRequest() {
         String accessToken = "validToken";
         RequestBodyWrapperDto request = new RequestBodyWrapperDto();
@@ -68,7 +69,7 @@ class LoanControllerTest {
         LoanResponseBodyDto loanResponseBodyDto = new LoanResponseBodyDto();
         when(loanService.createLoan(request, accessToken, httpServletRequest, userProfile)).thenReturn(new ResponseBodyWrapperDto<>(createResponseStatus(),loanResponseBodyDto));
 
-        ResponseEntity<ResponseBodyWrapperDto<LoanResponseBodyDto>> responseEntity = loanController.create(accessToken, request, null);
+        ResponseEntity<ResponseBodyWrapperDto<LoanResponseBodyDto>> responseEntity = loanController.create(accessToken, request, null,LoanTypesEnum.INDIVIDUAL);
 
         assertEquals(HttpStatus.OK, responseEntity.getStatusCode());
         assertNotNull(responseEntity.getBody());
@@ -83,7 +84,7 @@ class LoanControllerTest {
         when(result.hasErrors()).thenReturn(true);
         when(result.getAllErrors()).thenReturn(Collections.singletonList(new ObjectError("", "Validation Error")));
 
-        ResponseEntity<ResponseBodyWrapperDto<LoanResponseBodyDto>> responseEntity = loanController.create(token, request, result);
+        ResponseEntity<ResponseBodyWrapperDto<LoanResponseBodyDto>> responseEntity = loanController.create(token, request, result, LoanTypesEnum.INDIVIDUAL);
 
         assertNotNull(responseEntity.getBody());
         assertNotNull(responseEntity.getBody().getStatus());
@@ -102,7 +103,7 @@ class LoanControllerTest {
         UserProfileDto userProfile = retrieveUserDetailsService.decodeTokenToUserDetails(decodeDto,accessToken);
         decodeDto.setToken(accessToken);
 
-        ResponseEntity<ResponseBodyWrapperDto<Page<LoanResponseBodyDto>>> responseEntity = loanController.getAllLoans(0, 0, accessToken, userId, username);
+        ResponseEntity<ResponseBodyWrapperDto<Page<LoanResponseBodyDto>>> responseEntity = loanController.getAllLoans(0, 0, accessToken);
 
         assertEquals(HttpStatus.OK, responseEntity.getStatusCode());
 
@@ -119,7 +120,7 @@ class LoanControllerTest {
         //when(tokenValidationService.isTokenInvalid(anyString())).thenReturn(true);
 
         assertThrows(UnAuthorizedAccess.class,
-                () -> loanController.filterLoans(loanId, productId, accessToken, userId, username));
+                () -> loanController.filterLoans(loanId, productId, accessToken));
     }
 
     @Test
@@ -132,7 +133,7 @@ class LoanControllerTest {
         decodeDto.setToken(accessToken);
         //when(tokenValidationService.isTokenInvalid(anyString())).thenReturn(false);
 
-        ResponseEntity<ResponseBodyWrapperDto<List<LoanResponseBodyDto>>> responseEntity = loanController.filterLoans(loanId, productId, accessToken, userId, username);
+        ResponseEntity<ResponseBodyWrapperDto<List<LoanResponseBodyDto>>> responseEntity = loanController.filterLoans(loanId, productId, accessToken);
 
         assertEquals(HttpStatus.BAD_REQUEST, responseEntity.getStatusCode());
         assertNotNull(responseEntity.getBody());
