@@ -1,5 +1,7 @@
 package com.bazaratech.seabaas.util;
 
+import static com.bazaratech.seabaas.util.DateTimeUtil.getCurrentTimestamp;
+
 import com.bazaratech.seabaas.client.auth.AuthTokenValidatorService;
 import com.bazaratech.seabaas.client.user.DecodeDto;
 import com.bazaratech.seabaas.client.user.RetrieveUserDetailsService;
@@ -22,6 +24,7 @@ import org.modelmapper.ModelMapper;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
+
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -32,6 +35,7 @@ public class CommonUtil {
 
     public static final String INVALID_OR_EXPIRED_TOKEN = "Invalid or expired token";
     static LoanResponseBodyDto loanResponse = new LoanResponseBodyDto();
+    public CommonUtil(){}
 
     public static Optional<AccountingEntryDto> findAccountingEntryByEventName(List<AccountingEntryDto> accountingEntries, final AccountEventEnum accountEvent) {
         return accountingEntries.stream()
@@ -40,7 +44,7 @@ public class CommonUtil {
                 .findFirst();
     }
 
-    public static void validateToken(AuthTokenValidatorService authTokenValidatorService, String token){
+    public static void validateToken(AuthTokenValidatorService authTokenValidatorService,String token){
         if (authTokenValidatorService.isTokenInvalid(token)){
             throw new UnAuthorizedAccess(INVALID_OR_EXPIRED_TOKEN);
         }
@@ -59,9 +63,7 @@ public class CommonUtil {
     }
 
     public static LoanModel updateGateKeeperFields(UserProfileDto userProfile, LoanModel loanModel){
-        String branch = "";
-        String username = userProfile.getUsername() == null ? userProfile.getEmail() : userProfile.getUsername();
-
+        String branch = "HQ";
         if (!userProfile.getBranch_code().isEmpty()){
             branch = extractBranchCode(userProfile.getBranch_code().get(0));
         }
@@ -91,7 +93,7 @@ public class CommonUtil {
             JsonObject jsonObject = new Gson().fromJson(jsonString, JsonObject.class);
             branchCode = jsonObject.get("code").getAsString();
         } catch (Exception e) {
-            log.error("CommonUtil | extractBranchCode | Exception: "+e.getMessage());
+           log.error("CommonUtil | extractBranchCode | Exception: "+e.getMessage());
         }
         return branchCode;
     }
@@ -127,9 +129,9 @@ public class CommonUtil {
         loanResponse.setLoanStatus(existingLoan.getApplicationStage());
         loanResponse.setProductName(existingLoan.getProductName());
         loanResponse.setUpdatedOn(existingLoan.getLastModifiedDate());
-        loanResponse.setReviewedById(existingLoan.getReviewedById());
-        loanResponse.setLoanTypeId(existingLoan.getProductTypeId());
-        loanResponse.setLoanTypeName(existingLoan.getProductTypeName());
+        loanResponse.setReviewedBy(existingLoan.getReviewedBy());
+        loanResponse.setLoanTypeId(existingLoan.getLoanTypeId());
+        loanResponse.setLoanTypeName(existingLoan.getLoanTypeName());
         loanResponse.setCreatedBy(existingLoan.getCreatedBy());
         loanResponse.setIsDraft(existingLoan.getIsLoanDraft());
         loanResponse.setIsRecord(existingLoan.getIsLoanRecord());

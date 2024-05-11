@@ -12,7 +12,6 @@ import com.bazaratech.seabaas.enums.*;
 import com.fasterxml.jackson.annotation.JsonManagedReference;
 import jakarta.persistence.*;
 import jakarta.validation.constraints.NotNull;
-import jakarta.validation.constraints.Null;
 import lombok.Data;
 import lombok.Getter;
 import lombok.Setter;
@@ -344,11 +343,11 @@ public class LoanModel implements Serializable {
     @Column(name = "custom_tenor_duration")
     private LoanCustomTenorPeriod customTenorDuration;
 
-    @Column(name = "product_type_name")
-    private String productTypeName;
+    @Column(name = "loan_type_name")
+    private String loanTypeName;
 
-    @Column(name = "product_type_id")
-    private UUID productTypeId;
+    @Column(name = "loan_type_id")
+    private UUID loanTypeId;
 
     @Column(name = "is_tranches_enabled")
     private boolean isTranchedDisbursementEnabled;
