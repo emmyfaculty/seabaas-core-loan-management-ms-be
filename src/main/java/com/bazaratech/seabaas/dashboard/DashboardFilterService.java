@@ -18,7 +18,6 @@ import com.bazaratech.seabaas.services.SystemEventsAuditService;
 import com.bazaratech.seabaas.util.ModelMapperUtil;
 import com.bazaratech.seabaas.util.SystemsAuditUtil;
 import com.google.common.base.Strings;
-import com.google.gson.Gson;
 import jakarta.persistence.criteria.Predicate;
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.extern.slf4j.Slf4j;
@@ -37,6 +36,8 @@ import java.time.OffsetDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.*;
 import java.util.stream.Collectors;
+
+import static com.bazaratech.seabaas.util.CommonUtil.getLoanResponseBodyDto;
 
 @Service
 @Slf4j
@@ -267,14 +268,7 @@ public class DashboardFilterService {
 
         // Convert entities to DTOs
         Page<LoanResponseBodyDto> loanDtoPage = loansPage.map(model -> {
-            LoanResponseBodyDto loanResponse = new LoanResponseBodyDto();
-            loanResponse.setLoan(convertModelToDto(model));
-            loanResponse.setLoanAccount(model.getLoanAccount());
-            loanResponse.setLoanId(model.getLoanId());
-            loanResponse.setLoanStatus(model.getApplicationStage());
-            loanResponse.setProductName(model.getProductName());
-            loanResponse.setUpdatedOn(model.getLastModifiedDate());
-            loanResponse.setReviewedById(model.getReviewedById());
+            loanResponse = getLoanResponseBodyDto(model);
 
             systemsAuditUtil.populateSuccessCall(auditLogPublisherService,token,userProfile,httpServletRequest,
                     "","",startTime,"dashboard-loan-record-filters");
@@ -399,14 +393,7 @@ public class DashboardFilterService {
 
         // Convert entities to DTOs
         Page<LoanResponseBodyDto> loanDtoPage = loansPage.map(loanRequest -> {
-            LoanResponseBodyDto loanResponse = new LoanResponseBodyDto();
-            loanResponse.setLoan(convertModelToDto(loanRequest));
-            loanResponse.setLoanAccount(loanRequest.getLoanAccount());
-            loanResponse.setLoanId(loanRequest.getLoanId());
-            loanResponse.setLoanStatus(loanRequest.getApplicationStage());
-            loanResponse.setProductName(loanRequest.getProductName());
-            loanResponse.setUpdatedOn(loanRequest.getLastModifiedDate());
-            loanResponse.setReviewedById(loanRequest.getReviewedById());
+            loanResponse = getLoanResponseBodyDto(loanRequest);
 
             systemsAuditUtil.populateSuccessCall(auditLogPublisherService,token,userProfile,httpServletRequest,
                     "","",startTime,"dashboard-loan-request-filter");

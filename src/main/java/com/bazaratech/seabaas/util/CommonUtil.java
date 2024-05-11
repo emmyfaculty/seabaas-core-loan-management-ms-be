@@ -62,9 +62,7 @@ public class CommonUtil {
     }
 
     public static LoanModel updateGateKeeperFields(UserProfileDto userProfile, LoanModel loanModel){
-        String branch = "";
-        String username = userProfile.getUsername() == null ? userProfile.getEmail() : userProfile.getUsername();
-
+        String branch = "HQ";
         if (!userProfile.getBranch_code().isEmpty()){
             branch = extractBranchCode(userProfile.getBranch_code().get(0));
         }
@@ -130,7 +128,7 @@ public class CommonUtil {
         loanResponse.setLoanStatus(existingLoan.getApplicationStage());
         loanResponse.setProductName(existingLoan.getProductName());
         loanResponse.setUpdatedOn(existingLoan.getLastModifiedDate());
-        loanResponse.setReviewedById(existingLoan.getReviewedById());
+        loanResponse.setReviewedBy(existingLoan.getReviewedBy());
         loanResponse.setLoanTypeId(existingLoan.getLoanTypeId());
         loanResponse.setLoanTypeName(existingLoan.getLoanTypeName());
         loanResponse.setCreatedBy(existingLoan.getCreatedBy());

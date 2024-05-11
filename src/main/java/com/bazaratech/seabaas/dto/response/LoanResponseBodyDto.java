@@ -20,7 +20,7 @@ public class LoanResponseBodyDto {
     private LoanDto loan;
     private String productName;
     private Timestamp updatedOn;
-    private UUID reviewedById;
+    private String reviewedBy;
     private UUID loanTypeId;
     private String loanTypeName;
     private Boolean isRecord;
