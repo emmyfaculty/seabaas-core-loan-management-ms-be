@@ -21,11 +21,9 @@ import com.google.gson.JsonObject;
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.extern.slf4j.Slf4j;
 import org.modelmapper.ModelMapper;
-import org.springframework.boot.configurationprocessor.json.JSONObject;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
-import org.springframework.scheduling.annotation.Async;
 
 import java.util.List;
 import java.util.Optional;
@@ -133,8 +131,8 @@ public class CommonUtil {
         loanResponse.setProductName(existingLoan.getProductName());
         loanResponse.setUpdatedOn(existingLoan.getLastModifiedDate());
         loanResponse.setReviewedById(existingLoan.getReviewedById());
-        loanResponse.setLoanTypeId(existingLoan.getProductTypeId());
-        loanResponse.setLoanTypeName(existingLoan.getProductTypeName());
+        loanResponse.setLoanTypeId(existingLoan.getLoanTypeId());
+        loanResponse.setLoanTypeName(existingLoan.getLoanTypeName());
         loanResponse.setCreatedBy(existingLoan.getCreatedBy());
         loanResponse.setIsDraft(existingLoan.getIsLoanDraft());
         loanResponse.setIsRecord(existingLoan.getIsLoanRecord());
