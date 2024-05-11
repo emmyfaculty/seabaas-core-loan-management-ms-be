@@ -65,7 +65,6 @@ import java.util.stream.Collectors;
 import static com.bazaratech.seabaas.util.CommonLoanActorsRecorder.populateLoanActorObject;
 import static com.bazaratech.seabaas.util.CommonUtil.extractBranchCode;
 import static com.bazaratech.seabaas.util.CommonUtil.getLoanResponseBodyDto;
-import static com.bazaratech.seabaas.util.CommonUtil.getUserDetails;
 import static com.bazaratech.seabaas.util.CommonUtil.updateGateKeeperFields;
 import static com.bazaratech.seabaas.util.SystemsAuditUtil.publishLogManagementEvents;
 
@@ -152,8 +151,8 @@ public class LoanService {
                 loanModel.setIsLoanRequest(false);
                 loanModel.setIsLoanRecord(false);
                 loanModel.setProductName(product.getResponseData().getName());
-                loanModel.setProductTypeId(product.getResponseData().getProductTypeId());
-                loanModel.setProductTypeName(product.getResponseData().getProductTypeName());
+                loanModel.setLoanTypeId(product.getResponseData().getProductTypeId());
+                loanModel.setLoanTypeName(product.getResponseData().getProductTypeName());
 
                 loanModel.setApplicationStage(LoanActivityState.INITIATED);
                 loanModel.setDisbursementAccountSource(request.getLoan().getDisbursementAccountSource());
@@ -349,8 +348,8 @@ public class LoanService {
                 existingLoan.setLoanAccount(null);
                 existingLoan.setIsLoanDraft(false);
                 existingLoan.setProductName(product.getResponseData().getName());
-                existingLoan.setProductTypeId(product.getResponseData().getProductTypeId());
-                existingLoan.setProductTypeName(product.getResponseData().getProductTypeName());
+                existingLoan.setLoanTypeId(product.getResponseData().getProductTypeId());
+                existingLoan.setLoanTypeName(product.getResponseData().getProductTypeName());
 
 
                 LoanModel updated = loanRepository.save(existingLoan);
