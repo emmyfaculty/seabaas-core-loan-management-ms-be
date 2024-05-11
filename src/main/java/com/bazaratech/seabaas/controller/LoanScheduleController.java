@@ -86,7 +86,7 @@ public class LoanScheduleController {
         Map<String, Object> response = new HashMap<>();
         response.put("statusCode", "0");
         response.put("statusDesc", "Success");
-        response.put("data", loanRepaymentScheduleService.generateLoanRepaymentSchedule(loanId, token, populateUserDetails(userId,username,loanId), httpServletRequest, userProfile, LoanScheduleType.NEW));
+        response.put("data", loanRepaymentScheduleService.generateLoanRepaymentSchedule(loanId, token, httpServletRequest, userProfile, LoanScheduleType.NEW));
 
         return ResponseEntity.ok(response);
     }
@@ -108,24 +108,9 @@ public class LoanScheduleController {
         Map<String, Object> response = new HashMap<>();
         response.put("statusCode", "0");
         response.put("statusDesc", "Success");
-        response.put("data", loanRepaymentScheduleService.getLoanRepaymentScheduleList(loanId,token, populateUserDetails(userId,username,loanId), httpServletRequest, userProfile));
+        response.put("data", loanRepaymentScheduleService.getLoanRepaymentScheduleList(loanId,token, httpServletRequest, userProfile));
 
         return ResponseEntity.ok(response);
-    }
-
-
-
-    private RequestBodyWrapperDto populateUserDetails(UUID id, String username, UUID loanId){
-        RequestBodyWrapperDto request = new RequestBodyWrapperDto();
-        PermissionDto permission = new PermissionDto();
-        UserDto user = new UserDto();
-        LoanDto loan = new LoanDto();
-        user.setId(id);
-        user.setUsername(username);
-        permission.setUser(user);
-        request.setLoan(loan);
-        request.setPermission(permission);
-        return request;
     }
     
 }

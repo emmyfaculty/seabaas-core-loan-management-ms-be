@@ -10,6 +10,9 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Service;
 
+import java.io.BufferedReader;
+import java.io.IOException;
+import java.io.InputStreamReader;
 import java.net.InetAddress;
 import java.net.UnknownHostException;
 import java.time.LocalDateTime;
@@ -48,7 +51,8 @@ public class SystemsAuditUtil {
         auditRequest.setAuditID(generateAuditTraceNo(userProfileDto, token));
         auditRequest.setStartDate(String.valueOf(startTime));
         auditRequest.setRoleId(userProfileDto.getRoles().isEmpty() ? "" : userProfileDto.getRoles().get(0));
-        String MICROSERVICE_NAME = "Loan-Management";
+        String MICROSERVICE_NAME = "Credit Management";
+        String MICROSERVICE_ID = "credit-mgt";
         auditRequest.setMicroserviceName(MICROSERVICE_NAME);
         auditRequest.setUserActivityType(activityType);
         auditRequest.setFullName(String.format("%s %s", userProfileDto.getFirstname(), userProfileDto.getLastname()));
@@ -68,7 +72,7 @@ public class SystemsAuditUtil {
         auditRequest.setUserID(String.valueOf(userProfileDto.getId()));
         auditRequest.setUserName(userProfileDto.getUsername());
         auditRequest.setModule(MICROSERVICE_NAME);
-        auditRequest.setModuleID("LMS1234");
+        auditRequest.setModuleID(MICROSERVICE_ID);
         auditRequest.setOldValuesJson(oldPayload);
         auditRequest.setNewValuesJson(newPayload);
 
@@ -176,7 +180,7 @@ public class SystemsAuditUtil {
                                                 UserProfileDto userProfile, HttpServletRequest httpServletRequest,
                                                 String request, String oldPayload, LocalDateTime startTime, String activityType){
         CompletableFuture<AuditResponseDto> responseDto = publishLogManagementEvents(auditLogPublisherService, token,userProfile,
-                startTime,activityType,"Success",httpServletRequest,oldPayload,request);
+                startTime,activityType,"Success",httpServletRequest,oldPayload,getRequestBody(httpServletRequest));
    return responseDto;
     }
 
@@ -184,6 +188,26 @@ public class SystemsAuditUtil {
                                                      UserProfileDto userProfile, HttpServletRequest httpServletRequest,
                                                      String request, String oldPayload, LocalDateTime startTime, String activityType){
         return publishLogManagementEvents(auditLogPublisherService, token,userProfile,
-                startTime,activityType,"Failed",httpServletRequest,oldPayload,request);
+                startTime,activityType,"Failed",httpServletRequest,oldPayload,getRequestBody(httpServletRequest));
+    }
+    public String getRequestBody(HttpServletRequest request) {
+        StringBuilder requestBody = new StringBuilder();
+
+        try (BufferedReader reader = new BufferedReader(new InputStreamReader(request.getInputStream()))) {
+            String line;
+            while (true) {
+                try {
+                    if ((line = reader.readLine()) == null) break;
+                } catch (IOException e) {
+                    log.error("SystemsAuditUtil | getRequestBody | Error: {}", e.getLocalizedMessage());
+                    break;
+                }
+                requestBody.append(line);
+            }
+        } catch (IOException e) {
+            log.error("SystemsAuditUtil | getRequestBody | Error: {}", e.getLocalizedMessage());
+        }
+        log.info("SystemsAuditUtil | getRequestBody | RequestBody: {}", requestBody);
+        return requestBody.toString();
     }
 }

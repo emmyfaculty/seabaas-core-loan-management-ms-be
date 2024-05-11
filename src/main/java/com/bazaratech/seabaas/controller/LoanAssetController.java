@@ -3,11 +3,10 @@ package com.bazaratech.seabaas.controller;
 import com.bazaratech.seabaas.client.auth.AuthTokenValidatorService;
 import com.bazaratech.seabaas.client.user.RetrieveUserDetailsService;
 import com.bazaratech.seabaas.client.user.UserProfileDto;
+import com.bazaratech.seabaas.corporate.services.CorporateLoanAssetService;
 import com.bazaratech.seabaas.dto.LoanAssetDto;
-import com.bazaratech.seabaas.dto.request.PermissionDto;
-import com.bazaratech.seabaas.dto.request.RequestBodyWrapperDto;
-import com.bazaratech.seabaas.dto.request.UserDto;
 import com.bazaratech.seabaas.dto.response.ResponseBodyWrapperDto;
+import com.bazaratech.seabaas.enums.LoanTypesEnum;
 import com.bazaratech.seabaas.exceptions.InternalErrorException;
 import com.bazaratech.seabaas.services.LoanAssetService;
 import com.bazaratech.seabaas.util.CommonUtil;
@@ -36,17 +35,22 @@ import org.springframework.web.multipart.MultipartFile;
 import java.util.List;
 import java.util.UUID;
 
+import static com.bazaratech.seabaas.util.CommonUtil.isCorporateLoan;
+import static com.bazaratech.seabaas.util.CommonUtil.retrieveToken;
+
 @Tag(name = "Loan-Collateral", description = "Loan Collateral Management APIs")
 @CrossOrigin
 @RestController
 @RequestMapping("/api/v1/loans/loan-assets")
 public class LoanAssetController {
     private final LoanAssetService loanAssetService;
+    private final CorporateLoanAssetService corporateLoanAssetService;
     private final HttpServletRequest httpServletRequest;
     private final RetrieveUserDetailsService retrieveUserDetailsService;
 
-    public LoanAssetController(LoanAssetService loanAssetService, AuthTokenValidatorService authTokenValidatorService, HttpServletRequest httpServletRequest, RetrieveUserDetailsService retrieveUserDetailsService) {
+    public LoanAssetController(LoanAssetService loanAssetService, AuthTokenValidatorService authTokenValidatorService, CorporateLoanAssetService corporateLoanAssetService, HttpServletRequest httpServletRequest, RetrieveUserDetailsService retrieveUserDetailsService) {
         this.loanAssetService = loanAssetService;
+        this.corporateLoanAssetService = corporateLoanAssetService;
         this.httpServletRequest = httpServletRequest;
         this.retrieveUserDetailsService = retrieveUserDetailsService;
     }
@@ -64,14 +68,17 @@ public class LoanAssetController {
     public ResponseEntity<ResponseBodyWrapperDto<LoanAssetDto>> saveLoanAssets(
                                                                                @RequestPart("assetDetails") String assetDetails,
                                                                                @RequestPart("files") List<MultipartFile> files,
-                                                                               @RequestHeader(value = "accessToken") String token,
-                                                                               @RequestParam("userId") UUID userId,
-                                                                               @RequestParam("username") String username) {
+                                                                               @RequestHeader("Authorization") String authorizationHeader,
+                                                                               @RequestHeader(value = "loanType", required = false) LoanTypesEnum loanType,
+                                                                               HttpServletRequest httpServletRequest) {
+        String token = retrieveToken(authorizationHeader);
         UserProfileDto userProfile = CommonUtil.getUserDetails(retrieveUserDetailsService, token);
 
         try {
             LoanAssetDto request = new Gson().fromJson(assetDetails,LoanAssetDto.class);
-            return ResponseEntity.ok(loanAssetService.saveLoanAssets(request, files, populateUserDetails(userId, username), httpServletRequest, userProfile, token));
+            if (isCorporateLoan(loanType))
+                return ResponseEntity.ok(corporateLoanAssetService.saveLoanAssets(request,files,httpServletRequest,userProfile,token));
+            return ResponseEntity.ok(loanAssetService.saveLoanAssets(request, files, httpServletRequest, userProfile, token));
         }catch (Exception e){
             throw new InternalErrorException("Oops! Something went wrong. Contact system administrator: "+e.getMessage());
         }
@@ -85,14 +92,16 @@ public class LoanAssetController {
     })
     @GetMapping(produces = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<ResponseBodyWrapperDto<List<LoanAssetDto>>> loanAssets(@RequestParam(name = "loanId") UUID loanId,
-                                                                                       @RequestHeader(value = "accessToken") String token,
-                                                                                       @RequestParam("userId") UUID userId,
-                                                                                       @RequestParam("username") String username) {
+                                                                                 @RequestHeader("Authorization") String authorizationHeader,
+                                                                                 @RequestHeader(value = "loanType", required = false) LoanTypesEnum loanType,
+                                                                                 HttpServletRequest httpServletRequest) {
 
-
+        String token = retrieveToken(authorizationHeader);
         UserProfileDto userProfile = CommonUtil.getUserDetails(retrieveUserDetailsService, token);
+        if (isCorporateLoan(loanType))
+            return ResponseEntity.ok(corporateLoanAssetService.getAllLoanAssets(loanId,httpServletRequest,userProfile,token));
 
-        return ResponseEntity.ok(loanAssetService.getAllLoanAssets(loanId, populateUserDetails(userId, username),httpServletRequest, userProfile, token));
+        return ResponseEntity.ok(loanAssetService.getAllLoanAssets(loanId, httpServletRequest, userProfile, token));
     }
 
     @Operation(summary = "Delete loan assets by Id", description = "Delete asset by id")
@@ -103,24 +112,13 @@ public class LoanAssetController {
     })
     @DeleteMapping(value = "/{collateralId}", produces = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<ResponseBodyWrapperDto<List<LoanAssetDto>>> deleteLoanAssets(@PathVariable(name = "collateralId") UUID collateralId,
-                                                                                       @RequestHeader(value = "accessToken") String token,
-                                                                                       @RequestParam("userId") UUID userId,
-                                                                                       @RequestParam("username") String username) {
-
-
+                                                                                       @RequestHeader("Authorization") String authorizationHeader,
+                                                                                       @RequestHeader(value = "loanType", required = false) LoanTypesEnum loanType,
+                                                                                       HttpServletRequest httpServletRequest) {
+        String token = retrieveToken(authorizationHeader);
         UserProfileDto userProfile = CommonUtil.getUserDetails(retrieveUserDetailsService, token);
-
-        return ResponseEntity.ok(loanAssetService.cancelLoanAsset(collateralId, populateUserDetails(userId, username),httpServletRequest, userProfile, token));
-    }
-
-    private RequestBodyWrapperDto populateUserDetails(UUID id, String username) {
-        RequestBodyWrapperDto request = new RequestBodyWrapperDto();
-        PermissionDto permission = new PermissionDto();
-        UserDto user = new UserDto();
-        user.setId(id);
-        user.setUsername(username);
-        permission.setUser(user);
-        request.setPermission(permission);
-        return request;
+        if (isCorporateLoan(loanType))
+            return ResponseEntity.ok(corporateLoanAssetService.cancelLoanAsset(collateralId,httpServletRequest,userProfile,token));
+        return ResponseEntity.ok(loanAssetService.cancelLoanAsset(collateralId,httpServletRequest, userProfile, token));
     }
 }

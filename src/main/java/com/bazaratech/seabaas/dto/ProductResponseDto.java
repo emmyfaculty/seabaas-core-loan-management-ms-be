@@ -54,6 +54,8 @@ public class ProductResponseDto {
         private LocalDateTime lastModifiedDate;
         private boolean isDeleted;
         private UUID productCategoryId;
+        private UUID productTypeId;
+        private String productTypeName;
         @JsonProperty("accountingEntry")
         private List<AccountingEntryDto> accountingEntry;
         @JsonProperty("productEligibilityCriteria")

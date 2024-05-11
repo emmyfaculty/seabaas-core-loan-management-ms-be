@@ -4,17 +4,13 @@ import com.bazaratech.seabaas.client.audit.AuditLogPublisherService;
 import com.bazaratech.seabaas.client.user.UserProfileDto;
 import com.bazaratech.seabaas.dto.ApplicationStageCountDto;
 import com.bazaratech.seabaas.dto.LoanDto;
-import com.bazaratech.seabaas.dto.request.RequestBodyWrapperDto;
-import com.bazaratech.seabaas.dto.request.UserDto;
 import com.bazaratech.seabaas.dto.response.LoanResponseBodyDto;
 import com.bazaratech.seabaas.dto.response.RequestDashboardSummaryDto;
 import com.bazaratech.seabaas.dto.response.ResponseBodyWrapperDto;
 import com.bazaratech.seabaas.dto.response.ResponseStatusDto;
 import com.bazaratech.seabaas.enums.*;
-import com.bazaratech.seabaas.exceptions.NotFoundException;
 import com.bazaratech.seabaas.model.LoanActivityModel;
 import com.bazaratech.seabaas.model.LoanModel;
-import com.bazaratech.seabaas.model.SystemEventsAuditModel;
 import com.bazaratech.seabaas.model.criteriaquery.ApplicationStageCountCriteria;
 import com.bazaratech.seabaas.repository.LoanActivityRepository;
 import com.bazaratech.seabaas.repository.LoanRepository;
@@ -22,7 +18,6 @@ import com.bazaratech.seabaas.services.SystemEventsAuditService;
 import com.bazaratech.seabaas.util.ModelMapperUtil;
 import com.bazaratech.seabaas.util.SystemsAuditUtil;
 import com.google.common.base.Strings;
-import com.google.gson.Gson;
 import jakarta.persistence.criteria.Predicate;
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.extern.slf4j.Slf4j;
@@ -41,6 +36,8 @@ import java.time.OffsetDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.*;
 import java.util.stream.Collectors;
+
+import static com.bazaratech.seabaas.util.CommonUtil.getLoanResponseBodyDto;
 
 @Service
 @Slf4j
@@ -84,7 +81,7 @@ public class DashboardFilterService {
     }
 
     public ResponseBodyWrapperDto<Page<LoanResponseBodyDto>> getAllLoansByLastUpdatedOn(String startDate, String endDate, Pageable pageable
-            , RequestBodyWrapperDto request, HttpServletRequest httpServletRequest, UserProfileDto userProfile, String token) {
+            , HttpServletRequest httpServletRequest, UserProfileDto userProfile, String token) {
          startTime = LocalDateTime.now();
         Timestamp fromDate = getFormattedDate(extractDatePartFromString(startDate).atStartOfDay(), START_OF_DAY_DATE_FORMAT);
         LocalDateTime endDateLocalDateTime = LocalDateTime.of(extractDatePartFromString(endDate), LocalTime.MAX); // This formats the date to 2024-04-08 23:59:0000 (sets it to midnight)
@@ -100,10 +97,10 @@ public class DashboardFilterService {
                     loanResponse.setProductName(model.getProductName());
                     loanResponse.setUpdatedOn(model.getLastModifiedDate());
 
-                    systemsAuditUtil.populateSuccessCall(auditLogPublisherService,token,userProfile,httpServletRequest, new Gson().toJson(request),""
+                    systemsAuditUtil.populateSuccessCall(auditLogPublisherService,token,userProfile,httpServletRequest, "",""
                             ,startTime,"dashboard-filter");
                     //log.info("DashboardFilterService | getAllLoansByLastUpdatedOn | AuditLog Response: {}", new Gson().toJson(responseDto));
-                    recordSystemsAuditEvent(request, "getAllLoansByLastUpdatedOn", model.getLoanId(), LoanActivityState.RETRIEVE, httpServletRequest);
+                    //recordSystemsAuditEvent(request, "getAllLoansByLastUpdatedOn", model.getLoanId(), LoanActivityState.RETRIEVE, httpServletRequest);
                     return loanResponse;
                 });
         return new ResponseBodyWrapperDto<>(createResponseStatusDto(), loans);
@@ -115,21 +112,6 @@ public class DashboardFilterService {
         statusDto.setStatusDesc("Success");
 
         return statusDto;
-    }
-
-    @Async
-    protected void recordSystemsAuditEvent(RequestBodyWrapperDto request, String eventName, UUID loanId, LoanActivityState eventType, HttpServletRequest httpServletRequest) {
-        SystemEventsAuditModel systemEventsAuditModel = new SystemEventsAuditModel();
-        systemEventsAuditModel.setDateCreated(getCurrentTimestamp());
-        systemEventsAuditModel.setEventDescription(eventName);
-        systemEventsAuditModel.setEventType(eventType);
-        systemEventsAuditModel.setLoanId(loanId);
-        systemEventsAuditModel.setDetails(new Gson().toJson(request));
-        systemEventsAuditModel.setActorId(request.getPermission().getUser().getId());
-        systemEventsAuditModel.setCreatedBy(request.getPermission().getUser().getUsername());
-        systemEventsAuditModel.setAccessIpAddress(httpServletRequest.getRemoteAddr());
-
-        systemEventsAuditService.createEvent(systemEventsAuditModel);
     }
 
     private Timestamp getCurrentTimestamp() {
@@ -163,7 +145,7 @@ public class DashboardFilterService {
         return modelMapper.map(loanDto, LoanModel.class);
     }
 
-    public ResponseBodyWrapperDto<RequestDashboardSummaryDto> getRequestDashboardSummary(RequestBodyWrapperDto request, HttpServletRequest httpServletRequest
+    public ResponseBodyWrapperDto<RequestDashboardSummaryDto> getRequestDashboardSummary(HttpServletRequest httpServletRequest
             , UserProfileDto userProfile, String token, ApprovalByEnum sentTo, InitiatedByEnum initiatedBy, String branch) {
         startTime = LocalDateTime.now();
         RequestDashboardSummaryDto requestDashboardSummaryDto = new RequestDashboardSummaryDto();
@@ -194,10 +176,10 @@ public class DashboardFilterService {
             }
         }
         requestDashboardSummaryDto.setAll(totalCount);
-        systemsAuditUtil.populateSuccessCall(auditLogPublisherService,token,userProfile,httpServletRequest, new Gson().toJson(request),""
+        systemsAuditUtil.populateSuccessCall(auditLogPublisherService,token,userProfile,httpServletRequest, "",""
                 ,startTime,"dashboard-filter-request-summary");
         //log.info("DashboardFilterService | getRequestDashboardSummary | AuditLog Response: {}", new Gson().toJson(responseDto));
-        recordSystemsAuditEvent(request, "fetchRequestLoanApplicationStageSummary", null, LoanActivityState.RETRIEVE, httpServletRequest);
+        //recordSystemsAuditEvent(request, "fetchRequestLoanApplicationStageSummary", null, LoanActivityState.RETRIEVE, httpServletRequest);
 
         return new ResponseBodyWrapperDto<>(createResponseStatusDto(), requestDashboardSummaryDto);
     }
@@ -239,7 +221,7 @@ public class DashboardFilterService {
                 isLoanRequest, isLoanRecord);
     }
 
-    public ResponseBodyWrapperDto<LoanResponseBodyDto> cancelLoan(UUID loanId, RequestBodyWrapperDto request, HttpServletRequest httpServletRequest
+    public ResponseBodyWrapperDto<LoanResponseBodyDto> cancelLoan(UUID loanId, HttpServletRequest httpServletRequest
             , UserProfileDto userProfile, String token) {
         startTime = LocalDateTime.now();
 
@@ -247,13 +229,10 @@ public class DashboardFilterService {
                 //.orElseThrow(() -> new NotFoundException("Loan with loan id: " + loanId + " not found"));
         assert existingLoanOptional.isPresent();
         LoanModel existingLoan = existingLoanOptional.get();
-        UserDto user = new UserDto();
-        if (user.getUsername() == null && user.getEmail() != null)
-            user.setUsername(user.getEmail());
 
         existingLoan.setRequestStatus(RequestStatusEnum.INACTIVE);
-        existingLoan.setDeleteBy(request.getPermission().getUser().getUsername());
-        existingLoan.setDeletedById(request.getPermission().getUser().getId());
+        existingLoan.setDeleteBy(String.format("%s %s",userProfile.getFirstname(), userProfile.getLastname()));
+        existingLoan.setDeletedById(userProfile.getId());
         existingLoan.setDeletedDate(getCurrentTimestamp());
         existingLoan.setApplicationStage(LoanActivityState.CANCELLED);
 
@@ -266,16 +245,16 @@ public class DashboardFilterService {
 
         //log loan activities
         systemsAuditUtil.populateSuccessCall(auditLogPublisherService,token,userProfile,httpServletRequest,
-                new Gson().toJson(request),"",startTime,"cancel-loan");
+                "","",startTime,"cancel-loan");
         //log.info("DashboardFilterService | cancelLoan | AuditLog Response: {}", new Gson().toJson(responseDto));
-        logLoanActivities(existingLoan, LoanActivityState.CANCELLED, "Individual loan booking cancelled by +"+user.getUsername());
-        recordSystemsAuditEvent(request, "cancelLoan", loanId, LoanActivityState.CANCELLED, httpServletRequest);
+        logLoanActivities(existingLoan, LoanActivityState.CANCELLED, "Individual loan booking cancelled by +"+String.format("%s %s",userProfile.getFirstname(), userProfile.getLastname()));
+        //recordSystemsAuditEvent(request, "cancelLoan", loanId, LoanActivityState.CANCELLED, httpServletRequest);
 
         return new ResponseBodyWrapperDto<>(createResponseStatusDto(), loanResponse);
     }
 
     //FILTERING LOAN RECORDS
-    public ResponseBodyWrapperDto<Page<LoanResponseBodyDto>> getAllLoansRecordsWithFilters(UUID userId, RequestBodyWrapperDto request, String username,
+    public ResponseBodyWrapperDto<Page<LoanResponseBodyDto>> getAllLoansRecordsWithFilters(UUID userId, String username,
                                                                                            List<LoanFilterRecordStatus> loanStatus, List<String> productIds, String branch,
                                                                                            ApprovalByEnum approvedBy, InitiatedByEnum createdBy,
                                                                                            String startDate, String endDate,
@@ -289,19 +268,12 @@ public class DashboardFilterService {
 
         // Convert entities to DTOs
         Page<LoanResponseBodyDto> loanDtoPage = loansPage.map(model -> {
-            LoanResponseBodyDto loanResponse = new LoanResponseBodyDto();
-            loanResponse.setLoan(convertModelToDto(model));
-            loanResponse.setLoanAccount(model.getLoanAccount());
-            loanResponse.setLoanId(model.getLoanId());
-            loanResponse.setLoanStatus(model.getApplicationStage());
-            loanResponse.setProductName(model.getProductName());
-            loanResponse.setUpdatedOn(model.getLastModifiedDate());
-            loanResponse.setReviewedById(model.getReviewedById());
+            loanResponse = getLoanResponseBodyDto(model);
 
             systemsAuditUtil.populateSuccessCall(auditLogPublisherService,token,userProfile,httpServletRequest,
                     "","",startTime,"dashboard-loan-record-filters");
             //log.info("DashboardFilterService | retrieveLoanActivityStates | AuditLog Response: {}", new Gson().toJson(responseDto));
-            recordSystemsAuditEvent(request, "getAllLoansRecordsWithFilters", model.getLoanId(), LoanActivityState.RETRIEVE, httpServletRequest);
+            //recordSystemsAuditEvent(request, "getAllLoansRecordsWithFilters", model.getLoanId(), LoanActivityState.RETRIEVE, httpServletRequest);
             return loanResponse;
         });
 
@@ -408,10 +380,10 @@ public class DashboardFilterService {
     }
 
     //FILTERING LOAN REQUESTS
-    public ResponseBodyWrapperDto<Page<LoanResponseBodyDto>> getAllLoanRequestsWithFilters(UUID userId, RequestBodyWrapperDto request, String username
-            ,List<LoanFilterRequestStatus> loanStatuses, String reviewers, String branch
-            ,ApprovalByEnum sentTo, InitiatedByEnum initiatedBy,String startDate, String endDate
-            ,Pageable pageable, HttpServletRequest httpServletRequest, UserProfileDto userProfile, String token) {
+    public ResponseBodyWrapperDto<Page<LoanResponseBodyDto>> getAllLoanRequestsWithFilters(UUID userId, String username
+            , List<LoanFilterRequestStatus> loanStatuses, String reviewers, String branch
+            , ApprovalByEnum sentTo, InitiatedByEnum initiatedBy, String startDate, String endDate
+            , Pageable pageable, HttpServletRequest httpServletRequest, UserProfileDto userProfile, String token) {
 
         startTime = LocalDateTime.now();
 
@@ -421,19 +393,12 @@ public class DashboardFilterService {
 
         // Convert entities to DTOs
         Page<LoanResponseBodyDto> loanDtoPage = loansPage.map(loanRequest -> {
-            LoanResponseBodyDto loanResponse = new LoanResponseBodyDto();
-            loanResponse.setLoan(convertModelToDto(loanRequest));
-            loanResponse.setLoanAccount(loanRequest.getLoanAccount());
-            loanResponse.setLoanId(loanRequest.getLoanId());
-            loanResponse.setLoanStatus(loanRequest.getApplicationStage());
-            loanResponse.setProductName(loanRequest.getProductName());
-            loanResponse.setUpdatedOn(loanRequest.getLastModifiedDate());
-            loanResponse.setReviewedById(loanRequest.getReviewedById());
+            loanResponse = getLoanResponseBodyDto(loanRequest);
 
             systemsAuditUtil.populateSuccessCall(auditLogPublisherService,token,userProfile,httpServletRequest,
-                    new Gson().toJson(request),"",startTime,"dashboard-loan-request-filter");
+                    "","",startTime,"dashboard-loan-request-filter");
             //log.info("DashboardFilterService | getAllLoanRequestsWithFilters | AuditLog Response: {}", new Gson().toJson(responseDto));
-            recordSystemsAuditEvent(request, "getAllLoanRequestsWithFilters", loanRequest.getLoanId(), LoanActivityState.RETRIEVE, httpServletRequest);
+            //recordSystemsAuditEvent(request, "getAllLoanRequestsWithFilters", loanRequest.getLoanId(), LoanActivityState.RETRIEVE, httpServletRequest);
             return loanResponse;
         });
 

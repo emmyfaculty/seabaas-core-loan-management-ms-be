@@ -1,11 +1,11 @@
 package com.bazaratech.seabaas.corporate.services;
 
 import com.bazaratech.seabaas.client.user.UserProfileDto;
-import com.bazaratech.seabaas.corporate.repository.CorporateChargesAndTaxesRepository;
 import com.bazaratech.seabaas.dto.ChargeAndTaxDto;
 import com.bazaratech.seabaas.dto.response.ResponseBodyWrapperDto;
 import com.bazaratech.seabaas.enums.LoanActivityState;
 import com.bazaratech.seabaas.exceptions.NotFoundException;
+import com.bazaratech.seabaas.repository.ChargesAndTaxesRepository;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.transaction.Transactional;
 import lombok.extern.slf4j.Slf4j;
@@ -19,11 +19,11 @@ import java.util.UUID;
 @Slf4j
 public class CorporateTaxesAndChargesService {
 
-    private final CorporateChargesAndTaxesRepository chargesAndTaxesRepository;
+    private final ChargesAndTaxesRepository chargesAndTaxesRepository;
     private final CorporateLoanService loanService;
 
     @Autowired
-    public CorporateTaxesAndChargesService(final CorporateChargesAndTaxesRepository chargesAndTaxesRepository,
+    public CorporateTaxesAndChargesService(final ChargesAndTaxesRepository chargesAndTaxesRepository,
                                            final CorporateLoanService loanService) {
         this.chargesAndTaxesRepository = chargesAndTaxesRepository;
         this.loanService = loanService;
