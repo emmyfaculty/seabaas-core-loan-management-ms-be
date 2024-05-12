@@ -25,12 +25,10 @@ import com.google.gson.Gson;
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.beans.factory.annotation.Autowired;
 
 import com.bazaratech.seabaas.dto.request.LoanLiquidationDto;
 import com.bazaratech.seabaas.repository.LoanRepository;
 import org.springframework.data.domain.Page;
-import org.springframework.data.domain.Pageable;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Service;
@@ -221,11 +219,11 @@ public class LoanLiquidationService {
                         postInterestOrPrincipalRepaymentTaxToJournal(postedTaxChargeResultMap, loan, taxResponsesCacheMap, totalPrincipalOwedPerSchedule, PRINCIPAL_REPAYMENT, schedule.getCreatedBy(), productResponseDto, accessToken, false);
                         postInterestOrPrincipalChargesToJournal(postedTaxChargeResultMap, loan, chargeResponseCacheMap, productResponseDto, totalPrincipalOwedPerSchedule, PRINCIPAL_REPAYMENT, schedule.getCreatedBy(), accessToken, false);
                     }
-                    if (postedTaxChargeResultMap.get(POSTED_TAX_AMOUNT).doubleValue() > 0) {
+                    if (postedTaxChargeResultMap.get(POSTED_TAX_AMOUNT) > 0) {
                         schedule.setTaxesPaid(postedTaxChargeResultMap.get(POSTED_TAX_AMOUNT));
                         schedule.setTaxes(postedTaxChargeResultMap.get(POSTED_TAX_AMOUNT));
                     }
-                    if (postedTaxChargeResultMap.get(POSTED_CHARGE_AMOUNT).doubleValue() > 0) {
+                    if (postedTaxChargeResultMap.get(POSTED_CHARGE_AMOUNT) > 0) {
                         schedule.setFeesPaid(postedTaxChargeResultMap.get(POSTED_CHARGE_AMOUNT));
                         schedule.setFees(postedTaxChargeResultMap.get(POSTED_CHARGE_AMOUNT));
                     }
@@ -269,7 +267,7 @@ public class LoanLiquidationService {
         //Post money to journals
         totalOutstandingAmountOwed = totalInterestOwed + totalPrincipalOwed + totalFeesAndTaxesOwed + totalPenalty;
         validateThatCustomerCanLiquidateLoan(loan, totalOutstandingAmountOwed);
-        String extraErrorMessage = "";
+        String extraErrorMessage ;
         String postingProcessName = "";
 
         try {
@@ -552,7 +550,7 @@ public class LoanLiquidationService {
                     .build();
 
             journalResponseStatus = loanDisbursementService.postJournalEntry(customerJournalDto);
-            log.info("LoanLiquidationService | Interest payment journal posted | ",
+            log.info("LoanLiquidationService | Interest payment journal posted | {}",
                     journalResponseStatus.getJournal_response_body());
         } catch (Exception e) {
             log.error("LoanLiquidationService | Error processing interest payment | " + amountPaid + " ", e);
@@ -601,7 +599,7 @@ public class LoanLiquidationService {
                     .build();
 
             journalResponseStatus = loanDisbursementService.postJournalEntry(customerJournalDto);
-            log.info("LoanLiquidationService | principal payment journal posted | ",
+            log.info("LoanLiquidationService | principal payment journal posted | {}",
                     journalResponseStatus.getJournal_response_body());
         } catch (Exception e) {
             log.error("LoanLiquidationService | Error processing principal payment | " + amountPaid + " ", e);
@@ -652,7 +650,7 @@ public class LoanLiquidationService {
                     .build();
 
             JournalResponseStatus response = loanDisbursementService.postJournalEntry(customerJournalDto);
-            log.info("LoanLiquidationService | Penalty accrual journal posted | ", response);
+            log.info("LoanLiquidationService | Penalty accrual journal posted | {}", response);
         } catch (Exception e) {
             log.error("LoanLiquidationService | Error processing penalty accrual | " + penalty + " ", e);
             throw e;
