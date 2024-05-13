@@ -11,17 +11,13 @@ import com.bazaratech.seabaas.dto.request.CustomerJournalDto;
 import com.bazaratech.seabaas.dto.request.CustomerJournalDto.CreditEntries;
 import com.bazaratech.seabaas.dto.request.CustomerJournalDto.DebitEntries;
 import com.bazaratech.seabaas.dto.response.JournalResponseStatus;
-import com.bazaratech.seabaas.enums.AccountEventEnum;
-import com.bazaratech.seabaas.enums.DisbursementMethodEnum;
-import com.bazaratech.seabaas.enums.LoanRepaymentStatus;
-import com.bazaratech.seabaas.enums.LoanStatus;
+import com.bazaratech.seabaas.enums.*;
 import com.bazaratech.seabaas.model.EODRecordModel;
 import com.bazaratech.seabaas.model.LoanModel;
 import com.bazaratech.seabaas.model.LoanRepaymentScheduleModel;
 import com.bazaratech.seabaas.repository.EODRecordRepository;
 import com.bazaratech.seabaas.repository.LoanRepaymentScheduleRepository;
 import com.bazaratech.seabaas.repository.LoanRepository;
-import com.bazaratech.seabaas.services.LoanDisbursementService;
 import com.bazaratech.seabaas.util.CommonUtil;
 import com.bazaratech.seabaas.util.SystemsAuditUtil;
 import jakarta.servlet.http.HttpServletRequest;
@@ -31,13 +27,11 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Service;
 
+import java.sql.Array;
 import java.sql.Timestamp;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
-import java.util.List;
-import java.util.Objects;
-import java.util.Optional;
-import java.util.UUID;
+import java.util.*;
 
 import static com.bazaratech.seabaas.constants.Constants.SYSTEM_NAME;
 import static com.bazaratech.seabaas.constants.Constants.TRANSACTION_CATEGORY;
@@ -51,7 +45,7 @@ public class CorporateEODService {
     private final Logger log = LoggerFactory.getLogger(this.getClass());
     private final LoanRepaymentScheduleRepository loanRepaymentScheduleRepository;
     private final EODRecordRepository eodRecordRepository;
-    private final CorporateLoanDisbursementService loanDisbursementService;
+    private final CorporateLoanDisbursementService corporateLoanDisbursementService;
     private final RetrieveProductDetails productDetails;
     private final AccountRetrieverClient accountRetrieverClient;
     private final SystemsAuditUtil systemsAuditUtil;
@@ -65,12 +59,12 @@ public class CorporateEODService {
     private JournalResponseStatus journalResponseStatus;
 
     public CorporateEODService(LoanRepository loanRepository, LoanRepaymentScheduleRepository loanRepaymentScheduleRepository,
-                               EODRecordRepository eodRecordRepository, CorporateLoanDisbursementService loanDisbursementService,
+                               EODRecordRepository eodRecordRepository, CorporateLoanDisbursementService corporateLoanDisbursementService,
                                AccountRetrieverClient accountRetrieverClient, RetrieveProductDetails productDetails, SystemsAuditUtil systemsAuditUtil, AuditLogPublisherService auditLogPublisherService) {
         this.loanRepository = loanRepository;
         this.loanRepaymentScheduleRepository = loanRepaymentScheduleRepository;
         this.eodRecordRepository = eodRecordRepository;
-        this.loanDisbursementService = loanDisbursementService;
+        this.corporateLoanDisbursementService = corporateLoanDisbursementService;
         this.productDetails = productDetails;
         this.accountRetrieverClient = accountRetrieverClient;
         this.systemsAuditUtil = systemsAuditUtil;
@@ -141,11 +135,11 @@ public class CorporateEODService {
                 schedule.setPenalty(penalty);
                 loanRepaymentScheduleRepository.save(schedule);
 
-                Optional<AccountingEntryDto> accountingEntry = CommonUtil.findAccountingEntryByEventName(
+                AccountingEntryDto accountingEntry = CommonUtil.findAccountingEntryByEventName(
                         productResponseDto.getResponseData().getAccountingEntry(),
                         AccountEventEnum.PenaltyAccrual);
 
-                postPenaltyAccuralJournal(loan, penalty, accessToken, accountingEntry.get());
+                postPenaltyAccuralJournal(loan, penalty, accessToken, accountingEntry);
 
             }
 
@@ -157,21 +151,18 @@ public class CorporateEODService {
 
     private void processScheduledDisbursement(String accessToken) {
         loanRepository
-                .findAllByStatusAndDisburseMethod(LoanStatus.APPROVED,
-                        DisbursementMethodEnum.SCHEDULED_DISBURSEMENT_DATE)
+                .findAllByStatusInAndDisburseMethodAndLoanTypeName(Arrays.asList(LoanStatus.APPROVED, LoanStatus.PARTIALLY_DISBURSED),
+                        DisbursementMethodEnum.SCHEDULED_DISBURSEMENT_DATE, LoanTypesEnum.CORPORATE.name())
                 .stream()
-                .filter(loan -> ((loan.getDisburseDate().compareTo(new Timestamp(System.currentTimeMillis())) <= 0) || isAnyTranchDisbusementDue(loan)))
+                .filter(loan -> ((loan.getDisburseDate().compareTo(new Timestamp(System.currentTimeMillis())) <= 0) || CommonUtil.hasAnyDueTranchDisbusement(loan)))
                 .forEach(loan -> {
                     log.info("Processing Loan disbursement for Loan ID [" + loan.getLoanId() + "]");
 
                     try {
                         if (loan.isTranchedDisbursementEnabled()) {
-                            loan.getDisbursementTranches().stream().filter(tranch -> (tranch.getScheduledDisbursementDate().isEqual(LocalDateTime.now())) && !tranch.isDisbursed())
-                                    .forEach(tranch -> {
-                                        loanDisbursementService.disburseLoanInTranchesToCustomer(loan, accessToken);
-                                    });
+                            corporateLoanDisbursementService.disburseLoanInTranchesToCustomer(loan, accessToken);
                         } else {
-                            loanDisbursementService.disburseLoanToCustomer(loan, accessToken);
+                            corporateLoanDisbursementService.disburseLoanToCustomer(loan, accessToken);
                         }
                     } catch (Exception e) {
                         log.error(
@@ -183,14 +174,9 @@ public class CorporateEODService {
 
                 });
     }
-
-    private boolean isAnyTranchDisbusementDue(LoanModel loan) {
-        return (loan.isTranchedDisbursementEnabled() && loan.getDisbursementTranches() != null && loan.getDisbursementTranches().stream().anyMatch(tranch -> (tranch.getScheduledDisbursementDate().toLocalDate().isEqual(LocalDate.now())) && !tranch.isDisbursed()));
-    }
-
     private void processDisbursedLoans(String accessToken) {
 
-        loanRepository.findAllByStatus(LoanStatus.DISBURSED).forEach(loan -> {
+        loanRepository.findAllByStatusAndLoanTypeName(LoanStatus.DISBURSED, LoanTypesEnum.CORPORATE.name()).forEach(loan -> {
 
             Optional<EODRecordModel> eodRecordOptional = eodRecordRepository.findByLoanIdAndRunDateAndStatus(
                     loan.getLoanId(), LocalDateTime.now().toLocalDate(), "SUCCESS");
@@ -432,7 +418,7 @@ public class CorporateEODService {
             ProductResponseDto productResponseDto = productDetails.retrieveProductDetails(loan.getProductId(),
                     accessToken);
 
-            Optional<AccountingEntryDto> accountingEntry = CommonUtil.findAccountingEntryByEventName(
+            AccountingEntryDto accountingEntry = CommonUtil.findAccountingEntryByEventName(
                     productResponseDto.getResponseData().getAccountingEntry(),
                     AccountEventEnum.InterestRepayment);
 
@@ -443,7 +429,7 @@ public class CorporateEODService {
                     .build();
 
             CreditEntries creditEntries = CreditEntries.builder()
-                    .creditAccountNumber(accountingEntry.get().getCreditLedger().getAccountNumber())
+                    .creditAccountNumber(accountingEntry.getCreditLedger().getAccountNumber())
                     .creditNarration("Interest Payment | Loan ID [" + loan.getLoanId() + "]")
                     .creditAmount(amountPaid)
                     .build();
@@ -466,7 +452,7 @@ public class CorporateEODService {
                     .debitEntries(List.of(debitEntries))
                     .build();
 
-            journalResponseStatus = loanDisbursementService.postJournalEntry(customerJournalDto);
+            journalResponseStatus = corporateLoanDisbursementService.postJournalEntry(customerJournalDto);
             log.info("EodActivitiesService | Interest payment journal posted | ",
                     journalResponseStatus.getJournal_response_body());
         } catch (Exception e) {
@@ -510,7 +496,7 @@ public class CorporateEODService {
                     .debitEntries(List.of(debitEntries))
                     .build();
 
-            JournalResponseStatus response = loanDisbursementService.postJournalEntry(customerJournalDto);
+            JournalResponseStatus response = corporateLoanDisbursementService.postJournalEntry(customerJournalDto);
             log.info("EodActivitiesService | Penalty accrual journal posted | ", response);
         } catch (Exception e) {
             log.error("EodActivitiesService | Error processing penalty accrual | " + penalty + " ", e);
@@ -524,7 +510,7 @@ public class CorporateEODService {
             // get loan product accounting entry details
             ProductResponseDto productResponseDto = productDetails.retrieveProductDetails(loan.getProductId(),
                     accessToken);
-            Optional<AccountingEntryDto> accountingEntry = CommonUtil.findAccountingEntryByEventName(
+            AccountingEntryDto accountingEntry = CommonUtil.findAccountingEntryByEventName(
                     productResponseDto.getResponseData().getAccountingEntry(),
                     AccountEventEnum.PenaltyRepayment);
 
@@ -535,7 +521,7 @@ public class CorporateEODService {
                     .build();
 
             CreditEntries creditEntries = CreditEntries.builder()
-                    .creditAccountNumber(accountingEntry.get().getCreditLedger().getAccountNumber())
+                    .creditAccountNumber(accountingEntry.getCreditLedger().getAccountNumber())
                     .creditNarration("Penalty Repayment | Loan ID [" + loan.getLoanId() + "]")
                     .creditAmount(penalty)
                     .build();
@@ -558,7 +544,7 @@ public class CorporateEODService {
                     .debitEntries(List.of(debitEntries))
                     .build();
 
-            JournalResponseStatus response = loanDisbursementService.postJournalEntry(customerJournalDto);
+            JournalResponseStatus response = corporateLoanDisbursementService.postJournalEntry(customerJournalDto);
             log.info("EodActivitiesService | Penalty accrual journal posted | ", response);
         } catch (Exception e) {
             log.error("EodActivitiesService | Error processing penalty accrual | " + penalty + " ", e);
@@ -571,7 +557,7 @@ public class CorporateEODService {
             // get loan product accounting entry details
             ProductResponseDto productResponseDto = productDetails.retrieveProductDetails(loan.getProductId(),
                     accessToken);
-            Optional<AccountingEntryDto> accountingEntry = CommonUtil.findAccountingEntryByEventName(
+            AccountingEntryDto accountingEntry = CommonUtil.findAccountingEntryByEventName(
                     productResponseDto.getResponseData().getAccountingEntry(),
                     AccountEventEnum.PrincipalRepayment);
 
@@ -582,7 +568,7 @@ public class CorporateEODService {
                     .build();
 
             CreditEntries creditEntries = CreditEntries.builder()
-                    .creditAccountNumber(accountingEntry.get().getCreditLedger().getAccountNumber())
+                    .creditAccountNumber(accountingEntry.getCreditLedger().getAccountNumber())
                     .creditNarration("Principal Payment | Loan ID [" + loan.getLoanId() + "]")
                     .creditAmount(amountPaid)
                     .build();
@@ -605,7 +591,7 @@ public class CorporateEODService {
                     .debitEntries(List.of(debitEntries))
                     .build();
 
-            journalResponseStatus = loanDisbursementService.postJournalEntry(customerJournalDto);
+            journalResponseStatus = corporateLoanDisbursementService.postJournalEntry(customerJournalDto);
             log.info("EodActivitiesService | Interest principal payment journal posted | ",
                     journalResponseStatus.getJournal_response_body());
         } catch (Exception e) {
@@ -628,18 +614,18 @@ public class CorporateEODService {
                 ProductResponseDto productResponseDto = productDetails.retrieveProductDetails(loan.getProductId(),
                         accessToken);
 
-                Optional<AccountingEntryDto> accountingEntry = CommonUtil.findAccountingEntryByEventName(
+                AccountingEntryDto accountingEntry = CommonUtil.findAccountingEntryByEventName(
                         productResponseDto.getResponseData().getAccountingEntry(),
                         AccountEventEnum.InterestAccrual);
 
                 CreditEntries creditEntries = CreditEntries.builder()
-                        .creditAccountNumber(accountingEntry.get().getCreditLedger().getAccountNumber())
+                        .creditAccountNumber(accountingEntry.getCreditLedger().getAccountNumber())
                         .creditNarration("Interest Accrued | Loan ID [" + loan.getLoanId() + "]")
                         .creditAmount(schedule.getInterest())
                         .build();
 
                 DebitEntries debitEntries = DebitEntries.builder()
-                        .debitAccountNumber(accountingEntry.get().getDebitLedger().getAccountNumber())
+                        .debitAccountNumber(accountingEntry.getDebitLedger().getAccountNumber())
                         .debitNarration("Interest Accrued | Loan ID [" + loan.getLoanId() + "]")
                         .debitAmount(schedule.getInterestAccrued())
                         .build();
@@ -663,7 +649,7 @@ public class CorporateEODService {
                         .build();
 
                 // Post Journal accrued to customer account
-                journalResponseStatus = loanDisbursementService.postJournalEntry(customerJournalDto);
+                journalResponseStatus = corporateLoanDisbursementService.postJournalEntry(customerJournalDto);
                 log.info("EodActivitiesService | Interest accured on disbusment journal posted | ",
                         journalResponseStatus.getJournal_response_body());
             } catch (Exception e) {
@@ -722,18 +708,18 @@ public class CorporateEODService {
                 ProductResponseDto productResponseDto = productDetails.retrieveProductDetails(
                         loan.getProductId(), accessToken);
 
-                Optional<AccountingEntryDto> accountingEntry = CommonUtil.findAccountingEntryByEventName(
+                AccountingEntryDto accountingEntry = CommonUtil.findAccountingEntryByEventName(
                         productResponseDto.getResponseData().getAccountingEntry(),
                         AccountEventEnum.InterestAccrual);
 
                 CreditEntries creditEntries = CreditEntries.builder()
-                        .creditAccountNumber(accountingEntry.get().getCreditLedger().getAccountNumber())
+                        .creditAccountNumber(accountingEntry.getCreditLedger().getAccountNumber())
                         .creditNarration("Interest Accrued | Loan ID [" + loan.getLoanId() + "]")
                         .creditAmount(accruedInterest)
                         .build();
 
                 DebitEntries debitEntries = DebitEntries.builder()
-                        .debitAccountNumber(accountingEntry.get().getDebitLedger().getAccountNumber())
+                        .debitAccountNumber(accountingEntry.getDebitLedger().getAccountNumber())
                         .debitNarration("Interest Accrued | Loan ID [" + loan.getLoanId() + "]")
                         .debitAmount(accruedInterest)
                         .build();
@@ -757,7 +743,7 @@ public class CorporateEODService {
                         .build();
 
                 // Post Journal accrued to customer account
-                journalResponseStatus = loanDisbursementService.postJournalEntry(customerJournalDto);
+                journalResponseStatus = corporateLoanDisbursementService.postJournalEntry(customerJournalDto);
                 log.info("EodActivitiesService | Interest accured journal posted | {}",
                         journalResponseStatus.getJournal_response_body());
 

@@ -515,7 +515,7 @@ public class LoanLiquidationService {
             ProductResponseDto productResponseDto = productDetails.retrieveProductDetails(loan.getProductId(),
                     accessToken);
 
-            Optional<AccountingEntryDto> accountingEntry = CommonUtil.findAccountingEntryByEventName(
+            AccountingEntryDto accountingEntry = CommonUtil.findAccountingEntryByEventName(
                     productResponseDto.getResponseData().getAccountingEntry(),
                     AccountEventEnum.InterestRepayment);
 
@@ -526,7 +526,7 @@ public class LoanLiquidationService {
                     .build();
 
             CustomerJournalDto.CreditEntries creditEntries = CustomerJournalDto.CreditEntries.builder()
-                    .creditAccountNumber(accountingEntry.get().getCreditLedger().getAccountNumber())
+                    .creditAccountNumber(accountingEntry.getCreditLedger().getAccountNumber())
                     .creditNarration("Interest Payment | Loan ID [" + loan.getLoanId() + "]")
                     .creditAmount(amountPaid)
                     .build();
@@ -564,7 +564,7 @@ public class LoanLiquidationService {
             // get loan product accounting entry details
             ProductResponseDto productResponseDto = productDetails.retrieveProductDetails(loan.getProductId(),
                     accessToken);
-            Optional<AccountingEntryDto> accountingEntry = CommonUtil.findAccountingEntryByEventName(
+            AccountingEntryDto accountingEntry = CommonUtil.findAccountingEntryByEventName(
                     productResponseDto.getResponseData().getAccountingEntry(),
                     AccountEventEnum.PrincipalRepayment);
 
@@ -575,7 +575,7 @@ public class LoanLiquidationService {
                     .build();
 
             CustomerJournalDto.CreditEntries creditEntries = CustomerJournalDto.CreditEntries.builder()
-                    .creditAccountNumber(accountingEntry.get().getCreditLedger().getAccountNumber())
+                    .creditAccountNumber(accountingEntry.getCreditLedger().getAccountNumber())
                     .creditNarration("Principal Payment | Loan ID [" + loan.getLoanId() + "]")
                     .creditAmount(amountPaid)
                     .build();
@@ -615,7 +615,7 @@ public class LoanLiquidationService {
             // get loan product accounting entry details
             ProductResponseDto productResponseDto = productDetails.retrieveProductDetails(loan.getProductId(),
                     accessToken);
-            Optional<AccountingEntryDto> accountingEntry = CommonUtil.findAccountingEntryByEventName(
+            AccountingEntryDto accountingEntry = CommonUtil.findAccountingEntryByEventName(
                     productResponseDto.getResponseData().getAccountingEntry(),
                     AccountEventEnum.PenaltyRepayment);
 
@@ -626,7 +626,7 @@ public class LoanLiquidationService {
                     .build();
 
             CustomerJournalDto.CreditEntries creditEntries = CustomerJournalDto.CreditEntries.builder()
-                    .creditAccountNumber(accountingEntry.get().getCreditLedger().getAccountNumber())
+                    .creditAccountNumber(accountingEntry.getCreditLedger().getAccountNumber())
                     .creditNarration("Penalty Repayment | Loan ID [" + loan.getLoanId() + "]")
                     .creditAmount(penalty)
                     .build();
