@@ -355,7 +355,7 @@ public class DashboardFilterService {
             spec = spec.and((root, query, criteriaBuilder) ->
                     root.get("applicationStage").in(loanStatuses));
         }
-        spec = spec.and(((root, query, criteriaBuilder) -> criteriaBuilder.equal(root.get("productTypeName"),PRODUCT_TYPE_NAME)));
+        spec = spec.and(((root, query, criteriaBuilder) -> criteriaBuilder.equal(root.get("loanTypeName"),PRODUCT_TYPE_NAME)));
         // Always filter for isLoanRecord = true
         spec = spec.and((root, query, criteriaBuilder) ->
                 criteriaBuilder.equal(root.get("isLoanRecord"), true)
@@ -507,7 +507,7 @@ public class DashboardFilterService {
                     root.get("applicationStage").in(loanStatuses));
         }
 
-        spec = spec.and(((root, query, criteriaBuilder) -> criteriaBuilder.equal(root.get("productTypeName"),PRODUCT_TYPE_NAME)));
+        spec = spec.and(((root, query, criteriaBuilder) -> criteriaBuilder.equal(root.get("loanTypeName"),PRODUCT_TYPE_NAME)));
 
         spec = spec.and((root, query, criteriaBuilder) ->
                 criteriaBuilder.equal(root.get("isLoanRequest"), true));
