@@ -81,7 +81,7 @@ public class LoanScheduleController {
 
     @GetMapping(value = "generate-schedule/{loanId}", produces = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<Map<String, Object>> generateRepaymentSchedule(@PathVariable("loanId") UUID loanId, @RequestHeader("Authorization") String authorizationHeader,
-                                                                         @Param("loanType") LoanTypesEnum loanType){
+                                                                         @RequestParam(value = "loanType", required = false) LoanTypesEnum loanType){
 
         token = retrieveToken(authorizationHeader);
         UserProfileDto userProfile = CommonUtil.getUserDetails(retrieveUserDetailsService, token);
@@ -102,7 +102,8 @@ public class LoanScheduleController {
     })
     @GetMapping(value = "get-schedule/{loanId}", produces = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<Map<String, Object>> getRepaymentScheduleList(@PathVariable("loanId") UUID loanId,
-                                                                        @RequestHeader("Authorization") String authorizationHeader){
+                                                                        @RequestHeader("Authorization") String authorizationHeader,
+                                                                        @RequestParam(value = "loanType", required = false) LoanTypesEnum loanType){
         token = retrieveToken(authorizationHeader);
         UserProfileDto userProfile = CommonUtil.getUserDetails(retrieveUserDetailsService, token);
         

@@ -8,14 +8,18 @@ import com.bazaratech.seabaas.dto.response.LoanResponseBodyDto;
 import com.bazaratech.seabaas.dto.response.RequestDashboardSummaryDto;
 import com.bazaratech.seabaas.dto.response.ResponseBodyWrapperDto;
 import com.bazaratech.seabaas.dto.response.ResponseStatusDto;
-import com.bazaratech.seabaas.enums.*;
+import com.bazaratech.seabaas.enums.ApprovalByEnum;
+import com.bazaratech.seabaas.enums.InitiatedByEnum;
+import com.bazaratech.seabaas.enums.LoanActivityState;
+import com.bazaratech.seabaas.enums.LoanFilterRecordStatus;
+import com.bazaratech.seabaas.enums.LoanFilterRequestStatus;
+import com.bazaratech.seabaas.enums.RequestStatusEnum;
 import com.bazaratech.seabaas.model.LoanActivityModel;
 import com.bazaratech.seabaas.model.LoanModel;
 import com.bazaratech.seabaas.model.criteriaquery.ApplicationStageCountCriteria;
 import com.bazaratech.seabaas.repository.LoanActivityRepository;
 import com.bazaratech.seabaas.repository.LoanRepository;
 import com.bazaratech.seabaas.services.SystemEventsAuditService;
-import com.bazaratech.seabaas.util.CommonUtil;
 import com.bazaratech.seabaas.util.ModelMapperUtil;
 import com.bazaratech.seabaas.util.SystemsAuditUtil;
 import com.google.common.base.Strings;
@@ -35,16 +39,21 @@ import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.time.OffsetDateTime;
 import java.time.format.DateTimeFormatter;
-import java.util.*;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.UUID;
 import java.util.stream.Collectors;
 
 import static com.bazaratech.seabaas.util.CommonUtil.getLoanResponseBodyDto;
 
 @Service
 @Slf4j
-public class DashboardFilterService {
+public class CorporateDashboardFilterService {
     private final LoanRepository loanRepository;
-    private final SystemEventsAuditService systemEventsAuditService;
     private final LoanActivityRepository loanActivityRepository;
     private final static String START_OF_DAY_DATE_FORMAT= "yyyy-MM-dd 00:00:00.0000";
     private final static String END_OF_DAY_DATE_FORMAT= "yyyy-MM-dd HH:mm:ss.SSSS";
@@ -53,13 +62,12 @@ public class DashboardFilterService {
     private final AuditLogPublisherService auditLogPublisherService;
     private final ApplicationStageCountCriteria applicationStageCountCriteria;
     LocalDateTime startTime = LocalDateTime.now();
-    String PRODUCT_TYPE_NAME = "Individual";
+    String PRODUCT_TYPE_NAME = "Corporate";
 
-    public DashboardFilterService(LoanRepository loanRepository, SystemEventsAuditService systemEventsAuditService,
-                                  LoanActivityRepository loanActivityRepository, SystemsAuditUtil systemsAuditUtil,
-                                  AuditLogPublisherService auditLogPublisherService, ApplicationStageCountCriteria applicationStageCountCriteria) {
+    public CorporateDashboardFilterService(LoanRepository loanRepository, SystemEventsAuditService systemEventsAuditService,
+                                           LoanActivityRepository loanActivityRepository, SystemsAuditUtil systemsAuditUtil,
+                                           AuditLogPublisherService auditLogPublisherService, ApplicationStageCountCriteria applicationStageCountCriteria) {
         this.loanRepository = loanRepository;
-        this.systemEventsAuditService = systemEventsAuditService;
         this.loanActivityRepository = loanActivityRepository;
         this.systemsAuditUtil = systemsAuditUtil;
         this.auditLogPublisherService = auditLogPublisherService;

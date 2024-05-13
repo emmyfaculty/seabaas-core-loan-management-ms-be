@@ -53,6 +53,7 @@ public class DashboardFilterService {
     private final AuditLogPublisherService auditLogPublisherService;
     private final ApplicationStageCountCriteria applicationStageCountCriteria;
     LocalDateTime startTime = LocalDateTime.now();
+    String PRODUCT_TYPE_NAME = "Individual";
 
     public DashboardFilterService(LoanRepository loanRepository, SystemEventsAuditService systemEventsAuditService,
                                   LoanActivityRepository loanActivityRepository, SystemsAuditUtil systemsAuditUtil,
@@ -83,20 +84,14 @@ public class DashboardFilterService {
 
     public ResponseBodyWrapperDto<Page<LoanResponseBodyDto>> getAllLoansByLastUpdatedOn(String startDate, String endDate, Pageable pageable
             , HttpServletRequest httpServletRequest, UserProfileDto userProfile, String token) {
-         startTime = LocalDateTime.now();
+        startTime = LocalDateTime.now();
         Timestamp fromDate = getFormattedDate(extractDatePartFromString(startDate).atStartOfDay(), START_OF_DAY_DATE_FORMAT);
         LocalDateTime endDateLocalDateTime = LocalDateTime.of(extractDatePartFromString(endDate), LocalTime.MAX); // This formats the date to 2024-04-08 23:59:0000 (sets it to midnight)
         Timestamp toDate = getFormattedDate(endDateLocalDateTime, END_OF_DAY_DATE_FORMAT);
 
         Page<LoanResponseBodyDto> loans = loanRepository.findAllByLastModifiedDateBetweenAndRequestStatusOrderByDateCreatedDesc(fromDate, toDate, RequestStatusEnum.ACTIVE, pageable)
                 .map(model -> {
-
-                    loanResponse.setLoan(CommonUtil.convertModelToDto(model));
-                    loanResponse.setLoanAccount(model.getLoanAccount());
-                    loanResponse.setLoanId(model.getLoanId());
-                    loanResponse.setLoanStatus(model.getApplicationStage());
-                    loanResponse.setProductName(model.getProductName());
-                    loanResponse.setUpdatedOn(model.getLastModifiedDate());
+                    loanResponse = getLoanResponseBodyDto(model);
 
                     systemsAuditUtil.populateSuccessCall(auditLogPublisherService,token,userProfile,httpServletRequest, "",""
                             ,startTime,"dashboard-filter");
@@ -141,7 +136,7 @@ public class DashboardFilterService {
         startTime = LocalDateTime.now();
         RequestDashboardSummaryDto requestDashboardSummaryDto = new RequestDashboardSummaryDto();
         long totalCount = 0;
-       //Run fetch and calculation operation on DB level
+        //Run fetch and calculation operation on DB level
         List<ApplicationStageCountDto> applicationStageCountDtos = retrieveApplicationStageCountDtos(sentTo,initiatedBy, userProfile.getId(), branch, true, null);
 
         for (ApplicationStageCountDto applicationStageCountDto: applicationStageCountDtos) {
@@ -217,7 +212,7 @@ public class DashboardFilterService {
         startTime = LocalDateTime.now();
 
         Optional<LoanModel> existingLoanOptional = loanRepository.findByLoanIdAndRequestStatusAndIsLoanRequestAndIsLoanRecordOrderByDateCreatedDesc(loanId, RequestStatusEnum.ACTIVE, false, false);
-                //.orElseThrow(() -> new NotFoundException("Loan with loan id: " + loanId + " not found"));
+        //.orElseThrow(() -> new NotFoundException("Loan with loan id: " + loanId + " not found"));
         assert existingLoanOptional.isPresent();
         LoanModel existingLoan = existingLoanOptional.get();
 
@@ -245,8 +240,7 @@ public class DashboardFilterService {
     }
 
     //FILTERING LOAN RECORDS
-    public ResponseBodyWrapperDto<Page<LoanResponseBodyDto>> getAllLoansRecordsWithFilters(UUID userId, String username,
-                                                                                           List<LoanFilterRecordStatus> loanStatus, List<String> productIds, String branch,
+    public ResponseBodyWrapperDto<Page<LoanResponseBodyDto>> getAllLoansRecordsWithFilters(List<LoanFilterRecordStatus> loanStatus, List<String> productIds, String branch,
                                                                                            ApprovalByEnum approvedBy, InitiatedByEnum createdBy,
                                                                                            String startDate, String endDate,
                                                                                            Pageable pageable, HttpServletRequest httpServletRequest, UserProfileDto userProfile, String token) {
@@ -255,7 +249,7 @@ public class DashboardFilterService {
 
         List<LoanActivityState> activityStates = retrieveLoanActivityStates(loanStatus);
         // Apply filters based on the provided parameters
-        Page<LoanModel> loansPage = applyRecordFilters(userId, username, activityStates, productIds, branch, approvedBy, createdBy,startDate,endDate, pageable);
+        Page<LoanModel> loansPage = applyRecordFilters(userProfile, activityStates, productIds, branch, approvedBy, createdBy,startDate,endDate, pageable);
 
         // Convert entities to DTOs
         Page<LoanResponseBodyDto> loanDtoPage = loansPage.map(model -> {
@@ -272,7 +266,7 @@ public class DashboardFilterService {
     }
 
 
-    private Page<LoanModel> applyRecordFilters(UUID userId, String username, List<LoanActivityState> loanStatuses,
+    private Page<LoanModel> applyRecordFilters(UserProfileDto userProfile, List<LoanActivityState> loanStatuses,
                                                List<String> productIds, String branch, ApprovalByEnum approvedBy, InitiatedByEnum createdBy,
                                                String startDate, String endDate,
                                                Pageable pageable) {
@@ -294,7 +288,7 @@ public class DashboardFilterService {
             switch (createdBy) {
                 case ME:
                     spec = spec.and((root, query, criteriaBuilder) ->
-                            criteriaBuilder.equal(root.get("createdById"), userId)
+                            criteriaBuilder.equal(root.get("createdById"), userProfile.getId())
                     );
                     break;
                 case MY_TEAM:
@@ -318,7 +312,7 @@ public class DashboardFilterService {
             switch (approvedBy) {
                 case ME:
                     spec = spec.and((root, query, criteriaBuilder) ->
-                            criteriaBuilder.equal(root.get("reviewedById"), userId)
+                            criteriaBuilder.equal(root.get("reviewedById"), userProfile.getId())
                     );
                     break;
                 case MY_TEAM:
@@ -361,7 +355,7 @@ public class DashboardFilterService {
             spec = spec.and((root, query, criteriaBuilder) ->
                     root.get("applicationStage").in(loanStatuses));
         }
-
+        spec = spec.and(((root, query, criteriaBuilder) -> criteriaBuilder.equal(root.get("productTypeName"),PRODUCT_TYPE_NAME)));
         // Always filter for isLoanRecord = true
         spec = spec.and((root, query, criteriaBuilder) ->
                 criteriaBuilder.equal(root.get("isLoanRecord"), true)
@@ -371,8 +365,7 @@ public class DashboardFilterService {
     }
 
     //FILTERING LOAN REQUESTS
-    public ResponseBodyWrapperDto<Page<LoanResponseBodyDto>> getAllLoanRequestsWithFilters(UUID userId, String username
-            , List<LoanFilterRequestStatus> loanStatuses, String reviewers, String branch
+    public ResponseBodyWrapperDto<Page<LoanResponseBodyDto>> getAllLoanRequestsWithFilters(List<LoanFilterRequestStatus> loanStatuses, String reviewers, String branch
             , ApprovalByEnum sentTo, InitiatedByEnum initiatedBy, String startDate, String endDate
             , Pageable pageable, HttpServletRequest httpServletRequest, UserProfileDto userProfile, String token) {
 
@@ -380,7 +373,7 @@ public class DashboardFilterService {
 
         List<LoanActivityState> activityStates = retrieveLoanActivityStates(loanStatuses);
         // Apply filters based on the provided parameters
-        Page<LoanModel> loansPage = applyFilters(userId, username, activityStates, reviewers, branch, sentTo, initiatedBy,startDate,endDate, pageable);
+        Page<LoanModel> loansPage = applyFilters(userProfile, activityStates, reviewers, branch, sentTo, initiatedBy,startDate,endDate, pageable);
 
         // Convert entities to DTOs
         Page<LoanResponseBodyDto> loanDtoPage = loansPage.map(loanRequest -> {
@@ -421,7 +414,7 @@ public class DashboardFilterService {
         return loanActivityStates;
     }
 
-    private Page<LoanModel> applyFilters(UUID userId, String username, List<LoanActivityState> loanStatuses, String reviewers,
+    private Page<LoanModel> applyFilters(UserProfileDto userProfile, List<LoanActivityState> loanStatuses, String reviewers,
                                          String branch, ApprovalByEnum sentTo, InitiatedByEnum initiatedBy,
                                          String startDate, String endDate,
                                          Pageable pageable) {
@@ -443,7 +436,7 @@ public class DashboardFilterService {
             switch (initiatedBy) {
                 case ME:
                     spec = spec.and((root, query, criteriaBuilder) ->
-                            criteriaBuilder.equal(root.get("createdById"), userId)
+                            criteriaBuilder.equal(root.get("createdById"), userProfile.getId())
                     );
                     break;
                 case MY_TEAM:
@@ -470,7 +463,7 @@ public class DashboardFilterService {
             switch (sentTo) {
                 case ME:
                     spec = spec.and((root, query, criteriaBuilder) ->
-                            criteriaBuilder.equal(root.get("reviewedById"), userId)
+                            criteriaBuilder.equal(root.get("reviewedById"), userProfile.getId())
                     );
                     break;
                 case MY_TEAM:
@@ -513,8 +506,11 @@ public class DashboardFilterService {
             spec = spec.and((root, query, criteriaBuilder) ->
                     root.get("applicationStage").in(loanStatuses));
         }
+
+        spec = spec.and(((root, query, criteriaBuilder) -> criteriaBuilder.equal(root.get("productTypeName"),PRODUCT_TYPE_NAME)));
+
         spec = spec.and((root, query, criteriaBuilder) ->
-                        criteriaBuilder.equal(root.get("isLoanRequest"), true));
+                criteriaBuilder.equal(root.get("isLoanRequest"), true));
 
         return loanRepository.findAll(spec, pageable);
     }

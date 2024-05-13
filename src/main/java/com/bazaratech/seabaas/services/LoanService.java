@@ -82,7 +82,6 @@ public class LoanService {
     private final LoanDisbursementService loanDisbursementService;
     private final LoanActorsRepository loanActorsRepository;
     private final LoanAssetRepository loanAssetRepository;
-    private final RetrieveUserDetailsService retrieveUserDetailsService;
     private final AuditLogPublisherService auditLogPublisherService;
     private final SystemsAuditUtil systemsAuditUtil;
     LocalDateTime startTime = LocalDateTime.now();
@@ -106,7 +105,6 @@ public class LoanService {
         this.loanDisbursementService = loanDisbursementProcessor;
         this.loanActorsRepository = loanActorsRepository;
         this.loanAssetRepository = loanAssetRepository;
-        this.retrieveUserDetailsService = retrieveTokenDetails;
         this.auditLogPublisherService = auditLogPublisherService;
         this.systemsAuditUtil = systemsAuditUtil;
     }
