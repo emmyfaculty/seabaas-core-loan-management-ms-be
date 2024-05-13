@@ -253,19 +253,11 @@ public class LoanController {
             ,@RequestParam(value = "loanType", required = false) LoanTypesEnum loanType, HttpServletRequest httpServletRequest) {
         token = retrieveToken(authorizationHeader);
         userProfile = CommonUtil.getUserDetails(retrieveUserDetailsService, token);
-
-        //try {
             if (isCorporateLoan(loanType)){
                 return ResponseEntity.ok(corporateLoanService.deleteLoan(loanId,token,httpServletRequest,userProfile));
             }
             return ResponseEntity.ok(loanService.deleteLoan(loanId,token, httpServletRequest, userProfile));
-       /* } catch (NotFoundException e) {
-            throw new NotFoundException("Loan with loan id: "+loanId+" not found");
-        } catch (Exception e) {
-            throw new InternalErrorException("An error occurred while deleting the loan");
-        }
 
-        */
     }
     @Operation(summary = "Filter loans", description = "This endpoint filters loans based on loanId or productId")
     @ApiResponses({
