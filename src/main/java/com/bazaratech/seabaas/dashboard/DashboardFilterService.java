@@ -15,6 +15,7 @@ import com.bazaratech.seabaas.model.criteriaquery.ApplicationStageCountCriteria;
 import com.bazaratech.seabaas.repository.LoanActivityRepository;
 import com.bazaratech.seabaas.repository.LoanRepository;
 import com.bazaratech.seabaas.services.SystemEventsAuditService;
+import com.bazaratech.seabaas.util.CommonUtil;
 import com.bazaratech.seabaas.util.ModelMapperUtil;
 import com.bazaratech.seabaas.util.SystemsAuditUtil;
 import com.google.common.base.Strings;
@@ -90,7 +91,7 @@ public class DashboardFilterService {
         Page<LoanResponseBodyDto> loans = loanRepository.findAllByLastModifiedDateBetweenAndRequestStatusOrderByDateCreatedDesc(fromDate, toDate, RequestStatusEnum.ACTIVE, pageable)
                 .map(model -> {
 
-                    loanResponse.setLoan(convertModelToDto(model));
+                    loanResponse.setLoan(CommonUtil.convertModelToDto(model));
                     loanResponse.setLoanAccount(model.getLoanAccount());
                     loanResponse.setLoanId(model.getLoanId());
                     loanResponse.setLoanStatus(model.getApplicationStage());
@@ -133,16 +134,6 @@ public class DashboardFilterService {
 
         loanActivityRepository.save(loanActivityModel);
 
-    }
-
-    public LoanDto convertModelToDto(LoanModel loanModel) {
-        return fromEntity(loanModel);
-    }
-
-    // Method to convert LoanDto to LoanModel entity
-    public LoanModel toEntity(LoanDto loanDto) {
-        ModelMapper modelMapper = ModelMapperUtil.getModelMapper();
-        return modelMapper.map(loanDto, LoanModel.class);
     }
 
     public ResponseBodyWrapperDto<RequestDashboardSummaryDto> getRequestDashboardSummary(HttpServletRequest httpServletRequest

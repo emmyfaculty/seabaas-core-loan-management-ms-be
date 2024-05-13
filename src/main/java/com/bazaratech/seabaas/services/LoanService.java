@@ -30,6 +30,7 @@ import com.bazaratech.seabaas.repository.LoanActivityRepository;
 import com.bazaratech.seabaas.repository.LoanActorsRepository;
 import com.bazaratech.seabaas.repository.LoanAssetRepository;
 import com.bazaratech.seabaas.repository.LoanRepository;
+import com.bazaratech.seabaas.util.CommonUtil;
 import com.bazaratech.seabaas.util.LoanAccountNumberGenerator;
 import com.bazaratech.seabaas.util.ModelMapperUtil;
 import com.bazaratech.seabaas.util.SystemsAuditUtil;
@@ -108,11 +109,6 @@ public class LoanService {
         this.retrieveUserDetailsService = retrieveTokenDetails;
         this.auditLogPublisherService = auditLogPublisherService;
         this.systemsAuditUtil = systemsAuditUtil;
-    }
-
-    public static LoanDto fromEntity(LoanModel loanModel) {
-        ModelMapper modelMapper = ModelMapperUtil.getModelMapper();
-        return modelMapper.map(loanModel, LoanDto.class);
     }
 
     public ResponseBodyWrapperDto<LoanResponseBodyDto> createLoan(RequestBodyWrapperDto request, String token, HttpServletRequest httpServletRequest, UserProfileDto userProfile) {
@@ -323,20 +319,20 @@ public class LoanService {
                 boolean disbursementStatus = disbursementMethodService.isDisbursementDateRequired(updatedLoan.getDisburseMethod());
 
                 if ((updatedLoan.getDisburseDate() == null || request.getLoan().getDisburseDate().toString().isEmpty()) && disbursementStatus) {
-                    systemsAuditUtil.populateUnsuccessfulCall(auditLogPublisherService,token,userProfile,httpServletRequest, new Gson().toJson(request),new Gson().toJson(convertModelToDto(existingLoan)),startTime,"update-loan");
+                    systemsAuditUtil.populateUnsuccessfulCall(auditLogPublisherService,token,userProfile,httpServletRequest, new Gson().toJson(request),new Gson().toJson(CommonUtil.convertModelToDto(existingLoan)),startTime,"update-loan");
                     //log.error("LoanService | updateLoan | AuditLog Response: {}", new Gson().toJson(responseDto));
                     log.error("LoanService | updateLoan | Disbursement option selected requires disbursement date which is not provided!");
                     throw new BadRequestException("Disbursement option selected requires disbursement date which is not provided!");
                 }
 
                 if (!product.getResponseData().getCurrency().equalsIgnoreCase(request.getLoan().getCurrency())) {
-                    systemsAuditUtil.populateUnsuccessfulCall(auditLogPublisherService,token,userProfile,httpServletRequest, new Gson().toJson(request),new Gson().toJson(convertModelToDto(existingLoan)),startTime,"update-loan");
+                    systemsAuditUtil.populateUnsuccessfulCall(auditLogPublisherService,token,userProfile,httpServletRequest, new Gson().toJson(request),new Gson().toJson(CommonUtil.convertModelToDto(existingLoan)),startTime,"update-loan");
                     //log.error("LoanService | updateLoan | AuditLog Response: {}", new Gson().toJson(responseDto));
                     log.error("LoanService | updateLoan | The currency of the selected product does not match the provided currency.");
                     throw new BadRequestException("The currency of the selected product does not match the provided currency.");
                 }
                 if (request.getLoan().getIsMoratoriumReq() && request.getLoan().getMoratoriumValue() <= 0) {
-                    systemsAuditUtil.populateUnsuccessfulCall(auditLogPublisherService,token,userProfile,httpServletRequest, new Gson().toJson(request),new Gson().toJson(convertModelToDto(existingLoan)),startTime,"update-loan");
+                    systemsAuditUtil.populateUnsuccessfulCall(auditLogPublisherService,token,userProfile,httpServletRequest, new Gson().toJson(request),new Gson().toJson(CommonUtil.convertModelToDto(existingLoan)),startTime,"update-loan");
                     //log.error("LoanService | updateLoan | AuditLog Response: {}", new Gson().toJson(responseDto));
                     log.error("LoanService | updateLoan | The moratorium value must be greater than 0.");
                     throw new BadRequestException("The moratorium value must be greater than 0.");
@@ -356,7 +352,7 @@ public class LoanService {
 
                 LoanResponseBodyDto loanResponse = getLoanResponseBodyDto(updated);
 
-                systemsAuditUtil.populateSuccessCall(auditLogPublisherService,token,userProfile,httpServletRequest, new Gson().toJson(request),new Gson().toJson(convertModelToDto(existingLoan)),startTime,"update-loan");
+                systemsAuditUtil.populateSuccessCall(auditLogPublisherService,token,userProfile,httpServletRequest, new Gson().toJson(request),new Gson().toJson(CommonUtil.convertModelToDto(existingLoan)),startTime,"update-loan");
                 //log.error("LoanService | updateLoan | AuditLog Response: {}", new Gson().toJson(responseDto));
                 logLoanActivities(request, loanId, LoanActivityState.UPDATED, "Individual loan booking updated by " + userProfile.getFirstname(), userProfile, "REVIEW");
                 recordSystemsAuditEvent(request, userProfile, "updateLoan", loanId, LoanActivityState.UPDATED, httpServletRequest);
@@ -364,13 +360,13 @@ public class LoanService {
                 return new ResponseBodyWrapperDto<>(createResponseStatusDto(), loanResponse);
 
             } else {
-                systemsAuditUtil.populateUnsuccessfulCall(auditLogPublisherService,token,userProfile,httpServletRequest, new Gson().toJson(request),new Gson().toJson(convertModelToDto(existingLoan)),startTime,"update-loan");
+                systemsAuditUtil.populateUnsuccessfulCall(auditLogPublisherService,token,userProfile,httpServletRequest, new Gson().toJson(request),new Gson().toJson(CommonUtil.convertModelToDto(existingLoan)),startTime,"update-loan");
                 //log.error("LoanService | updateLoan | AuditLog Response: {}", new Gson().toJson(responseDto));
                 log.error("LoanService | updateLoan | Loan tenor is outside the range of the product minimum and the product maximum.");
                 throw new BadRequestException("Loan tenor is outside the range of the product minimum and the product maximum");
             }
         } else {
-            systemsAuditUtil.populateUnsuccessfulCall(auditLogPublisherService,token,userProfile,httpServletRequest, new Gson().toJson(request),new Gson().toJson(convertModelToDto(existingLoan)),startTime,"update-loan");
+            systemsAuditUtil.populateUnsuccessfulCall(auditLogPublisherService,token,userProfile,httpServletRequest, new Gson().toJson(request),new Gson().toJson(CommonUtil.convertModelToDto(existingLoan)),startTime,"update-loan");
             //log.error("LoanService | updateLoan | AuditLog Response: {}", new Gson().toJson(responseDto));
             log.error("LoanService | updateLoan | Loan amount is outside the range of the product minimum and the product maximum.");
             throw new BadRequestException("Loan amount is outside the range of the product minimum and the product maximum");
@@ -401,7 +397,7 @@ public class LoanService {
         // if(updatedLoan.getInterestAccrualOption().equals(InterestAccrualOptionEnum.ON_REQUEST_APPROVAL)){
         //     eodService.interestAccrualOnDisbursment(updatedLoan,httpServletRequest);
         // }
-        systemsAuditUtil.populateSuccessCall(auditLogPublisherService,accessToken,userProfile,httpServletRequest, new Gson().toJson(request),new Gson().toJson(convertModelToDto(existingLoan)),startTime,"loan-review");
+        systemsAuditUtil.populateSuccessCall(auditLogPublisherService,accessToken,userProfile,httpServletRequest, new Gson().toJson(request),new Gson().toJson(CommonUtil.convertModelToDto(existingLoan)),startTime,"loan-review");
         //log.error("LoanService | confirmLoanAction | AuditLog Response: {}", new Gson().toJson(responseDto));
         return new ResponseBodyWrapperDto<>(createResponseStatusDto(), loanResponse);
 
@@ -423,7 +419,7 @@ public class LoanService {
             loanResponse = getLoanResponseBodyDto(updatedLoan);
             RequestBodyWrapperDto requestBodyWrapperDto = new RequestBodyWrapperDto();
 
-            systemsAuditUtil.populateSuccessCall(auditLogPublisherService,accessToken,userProfile,httpServletRequest, new Gson().toJson(request),new Gson().toJson(convertModelToDto(existingLoan)),startTime,"review-loan");
+            systemsAuditUtil.populateSuccessCall(auditLogPublisherService,accessToken,userProfile,httpServletRequest, new Gson().toJson(request),new Gson().toJson(CommonUtil.convertModelToDto(existingLoan)),startTime,"review-loan");
             //log.info("LoanService | initiateDisbursementAndApproval | AuditLog Response: {}", new Gson().toJson(responseDto));
 
             logLoanActivities(requestBodyWrapperDto, loanId, request.getApprovalStatus(), "Individual loan booking reviewed by " + userProfile.getFirstname(), userProfile,"DISBURSEMENT");
@@ -440,7 +436,7 @@ public class LoanService {
             logLoanActivities(requestBodyWrapperDto, loanId, LoanActivityState.PERFORMING, "Individual loan approved and disbursed by " + userProfile.getFirstname(), userProfile,"");
 
             recordSystemsAuditEvent(requestBodyWrapperDto, userProfile,"disburseLoan", loanId, LoanActivityState.PERFORMING, httpServletRequest);
-            systemsAuditUtil.populateSuccessCall(auditLogPublisherService,accessToken,userProfile,httpServletRequest, new Gson().toJson(request),new Gson().toJson(convertModelToDto(existingLoan)),startTime,"loan-approval-disbursement");
+            systemsAuditUtil.populateSuccessCall(auditLogPublisherService,accessToken,userProfile,httpServletRequest, new Gson().toJson(request),new Gson().toJson(CommonUtil.convertModelToDto(existingLoan)),startTime,"loan-approval-disbursement");
             //log.info("LoanService | initiateDisbursementAndApproval | AuditLog Response: {}", new Gson().toJson(responseDto));
         }
 
@@ -497,7 +493,7 @@ public class LoanService {
             existingLoan.setIsLoanRecord(false);
 
             LoanModel newPayload = loanRepository.save(existingLoan);
-            systemsAuditUtil.populateSuccessCall(auditLogPublisherService,token,userProfile,httpServletRequest, new Gson().toJson(existingLoan),new Gson().toJson(convertModelToDto(newPayload)),startTime,"delete-loan");
+            systemsAuditUtil.populateSuccessCall(auditLogPublisherService,token,userProfile,httpServletRequest, new Gson().toJson(existingLoan),new Gson().toJson(CommonUtil.convertModelToDto(newPayload)),startTime,"delete-loan");
             logLoanActivities(request, loanId, LoanActivityState.CANCELLED, "Individual loan booking deleted by " + userProfile.getFirstname(), userProfile, "");
             recordSystemsAuditEvent(request, userProfile, "deleteLoan", loanId, LoanActivityState.DELETED, httpServletRequest);
 
@@ -637,7 +633,7 @@ public class LoanService {
   List<LoanResponseBodyDto> existingLoanDraft = loanRepository.findByIsLoanDraftAndRequestStatus(true, RequestStatusEnum.ACTIVE).stream()
                 .map(loanDraft -> {
                     LoanResponseBodyDto loanResponse = getLoanResponseBodyDto(loanDraft);
-                    systemsAuditUtil.populateSuccessCall(auditLogPublisherService,token,userProfile,httpServletRequest, new Gson().toJson(request),new Gson().toJson(convertModelToDto(loanDraft)),startTime,"fetch-all-loan-drafts");
+                    systemsAuditUtil.populateSuccessCall(auditLogPublisherService,token,userProfile,httpServletRequest, new Gson().toJson(request),new Gson().toJson(CommonUtil.convertModelToDto(loanDraft)),startTime,"fetch-all-loan-drafts");
                     //log.info("LoanService | fetchAllLoanDrafts | AuditLog Response: {}", new Gson().toJson(responseDto));
 
                     recordSystemsAuditEvent(request, userProfile, "fetchAllLoanDrafts", loanDraft.getLoanId(), LoanActivityState.RETRIEVE, httpServletRequest);
@@ -658,7 +654,7 @@ public class LoanService {
                 .map(model -> {
 
                     LoanResponseBodyDto loanResponse = getLoanResponseBodyDto(model);
-                    systemsAuditUtil.populateSuccessCall(auditLogPublisherService,token,userProfile,httpServletRequest, new Gson().toJson(request),new Gson().toJson(convertModelToDto(model)),startTime,"fetch-all-loan-drafts");
+                    systemsAuditUtil.populateSuccessCall(auditLogPublisherService,token,userProfile,httpServletRequest, new Gson().toJson(request),new Gson().toJson(CommonUtil.convertModelToDto(model)),startTime,"fetch-all-loan-drafts");
                     //log.info("LoanService | filterLoans | AuditLog Response: {}", new Gson().toJson(responseDto));
 
                     recordSystemsAuditEvent(request, userProfile,"filterLoans", loanId, LoanActivityState.RETRIEVE, httpServletRequest);
@@ -682,7 +678,7 @@ public class LoanService {
 
                     LoanResponseBodyDto loanResponse = getLoanResponseBodyDto(model);
 
-                    systemsAuditUtil.populateSuccessCall(auditLogPublisherService,token,userProfile,httpServletRequest, new Gson().toJson(request),new Gson().toJson(convertModelToDto(model)),startTime,"fetch-all-loan");
+                    systemsAuditUtil.populateSuccessCall(auditLogPublisherService,token,userProfile,httpServletRequest, new Gson().toJson(request),new Gson().toJson(CommonUtil.convertModelToDto(model)),startTime,"fetch-all-loan");
                     //log.info("LoanService | fetchAllLoans | AuditLog Response: {}", new Gson().toJson(responseDto));
 
                     recordSystemsAuditEvent(request, userProfile,"getAllLoans", model.getLoanId(), LoanActivityState.RETRIEVE, httpServletRequest);
@@ -696,7 +692,7 @@ public class LoanService {
         List<LoanResponseBodyDto> loans = loanRepository.findByCreatedByIdAndApplicationStageAndRequestStatusOrderByDateCreatedDesc(userId, LoanActivityState.DRAFT, RequestStatusEnum.ACTIVE)
                 .stream().map(model -> {
                     LoanResponseBodyDto loanResponse = getLoanResponseBodyDto(model);
-                    systemsAuditUtil.populateSuccessCall(auditLogPublisherService,token,userProfile,httpServletRequest, new Gson().toJson(request),new Gson().toJson(convertModelToDto(model)),startTime,"find-loan-drafts-by-userId");
+                    systemsAuditUtil.populateSuccessCall(auditLogPublisherService,token,userProfile,httpServletRequest, new Gson().toJson(request),new Gson().toJson(CommonUtil.convertModelToDto(model)),startTime,"find-loan-drafts-by-userId");
                     //log.info("LoanService | findLoanDraftByUserId | AuditLog Response: {}", new Gson().toJson(responseDto));
                     recordSystemsAuditEvent(request, userProfile, "findLoanDraftByUserId", model.getLoanId(), LoanActivityState.RETRIEVE, httpServletRequest);
                     return loanResponse;
@@ -715,7 +711,7 @@ public class LoanService {
                 .map(model -> {
 
                     LoanResponseBodyDto loanResponse = getLoanResponseBodyDto(model);
-                    systemsAuditUtil.populateSuccessCall(auditLogPublisherService,token,userProfile,httpServletRequest, new Gson().toJson(request),new Gson().toJson(convertModelToDto(model)),startTime,"list-all-pending-loans");
+                    systemsAuditUtil.populateSuccessCall(auditLogPublisherService,token,userProfile,httpServletRequest, new Gson().toJson(request),new Gson().toJson(CommonUtil.convertModelToDto(model)),startTime,"list-all-pending-loans");
                     //log.info("LoanService | listAllPendingLoans | AuditLog Response: {}", new Gson().toJson(responseDto));
                     recordSystemsAuditEvent(request, userProfile,"listAllPendingLoans", model.getLoanId(), LoanActivityState.RETRIEVE, httpServletRequest);
 
@@ -730,7 +726,7 @@ public class LoanService {
                 .map(model -> {
                     LoanResponseBodyDto loanResponse = getLoanResponseBodyDto(model);
 
-                    systemsAuditUtil.populateSuccessCall(auditLogPublisherService,token,userProfile,httpServletRequest, new Gson().toJson(request),new Gson().toJson(convertModelToDto(model)),startTime,"list-all-pending-loans");
+                    systemsAuditUtil.populateSuccessCall(auditLogPublisherService,token,userProfile,httpServletRequest, new Gson().toJson(request),new Gson().toJson(CommonUtil.convertModelToDto(model)),startTime,"list-all-pending-loans");
                     //log.info("LoanService | filterByLoanStatus | AuditLog Response: {}", new Gson().toJson(responseDto));
 
                     recordSystemsAuditEvent(request, userProfile,"filterByLoanStatus", model.getLoanId(), LoanActivityState.RETRIEVE, httpServletRequest);
@@ -766,7 +762,7 @@ public class LoanService {
 
         Page<LoanResponseBodyDto> loanDtoPage = loanModels.map(model -> {
             LoanResponseBodyDto loanResponse = new LoanResponseBodyDto();
-            loanResponse.setLoan(convertModelToDto(model));
+            loanResponse.setLoan(CommonUtil.convertModelToDto(model));
             loanResponse.setLoanAccount(model.getLoanAccount());
             loanResponse.setLoanId(model.getLoanId());
             loanResponse.setLoanStatus(model.getApplicationStage());
@@ -830,10 +826,6 @@ public class LoanService {
         status.setStatusDesc("Success");
         status.setStatusCode("0");
         return status;
-    }
-
-    public LoanDto convertModelToDto(LoanModel loanModel) {
-        return fromEntity(loanModel);
     }
 
     @Async
