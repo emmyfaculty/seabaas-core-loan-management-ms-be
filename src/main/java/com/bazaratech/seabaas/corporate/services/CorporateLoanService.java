@@ -521,10 +521,8 @@ public class CorporateLoanService {
     }
 
     public ResponseBodyWrapperDto<LoanResponseBodyDto> deleteLoan(UUID loanId, String token, HttpServletRequest httpServletRequest, UserProfileDto userProfile) {
-        Optional<LoanModel> existingLoanOptional = loanRepository.findById(loanId);
-        //.orElseThrow(() -> new NotFoundException("Loan with loan id: " + loanId + " not found"));
-        assert existingLoanOptional.isPresent();
-        LoanModel existingLoan = existingLoanOptional.get();
+        LoanModel existingLoan = loanRepository.findByLoanIdAndRequestStatus(loanId,RequestStatusEnum.ACTIVE)
+        .orElseThrow(() -> new NotFoundException("Loan with loan id: " + loanId + " not found"));
 
         if (existingLoan.getCreatedById().equals(userProfile.getId())) {
             existingLoan.setRequestStatus(RequestStatusEnum.INACTIVE);
@@ -539,7 +537,7 @@ public class CorporateLoanService {
             existingLoan.setIsLoanRecord(false);
 
             LoanModel newPayload = loanRepository.save(existingLoan);
-            systemsAuditUtil.populateSuccessCall(auditLogPublisherService,token,userProfile,httpServletRequest, new Gson().toJson(existingLoan),new Gson().toJson(convertModelToDto(newPayload)),startTime,"delete-loan");
+            systemsAuditUtil.populateSuccessCall(auditLogPublisherService,token,userProfile,httpServletRequest, "","",startTime,"delete-loan");
             logLoanActivities(null, loanId, LoanActivityState.CANCELLED, "Individual loan booking deleted by " + userProfile.getFirstname(), userProfile, "");
             //recordSystemsAuditEvent(request, userProfile, "deleteLoan", loanId, LoanActivityState.DELETED, httpServletRequest);
 
