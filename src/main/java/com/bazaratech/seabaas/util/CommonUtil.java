@@ -7,12 +7,12 @@ import com.bazaratech.seabaas.client.user.DecodeDto;
 import com.bazaratech.seabaas.client.user.RetrieveUserDetailsService;
 import com.bazaratech.seabaas.client.user.UserProfileDto;
 import com.bazaratech.seabaas.dto.AccountingEntryDto;
-import com.bazaratech.seabaas.dto.LoanDto;
 import com.bazaratech.seabaas.dto.response.LoanResponseBodyDto;
 import com.bazaratech.seabaas.dto.response.LoanResponseDto;
 import com.bazaratech.seabaas.enums.AccountEventEnum;
 import com.bazaratech.seabaas.enums.LoanActivityState;
 import com.bazaratech.seabaas.enums.LoanTypesEnum;
+import com.bazaratech.seabaas.exceptions.BadRequestException;
 import com.bazaratech.seabaas.exceptions.UnAuthorizedAccess;
 import com.bazaratech.seabaas.model.LoanModel;
 import com.bazaratech.seabaas.model.SystemEventsAuditModel;
@@ -26,6 +26,7 @@ import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -38,11 +39,20 @@ public class CommonUtil {
     static LoanResponseBodyDto loanResponse = new LoanResponseBodyDto();
     public CommonUtil(){}
 
-    public static Optional<AccountingEntryDto> findAccountingEntryByEventName(List<AccountingEntryDto> accountingEntries, final AccountEventEnum accountEvent) {
-        return accountingEntries.stream()
+    public static AccountingEntryDto findAccountingEntryByEventName(List<AccountingEntryDto> accountingEntries, final AccountEventEnum accountEvent) {
+        Optional<AccountingEntryDto> accountingEntryDto = accountingEntries.stream()
                 .filter(accountingEntry ->
                         accountingEntry.getAccountEvent().name().equalsIgnoreCase(accountEvent.name()))
                 .findFirst();
+
+        if (accountingEntryDto.isEmpty()) {
+            throw new BadRequestException("Account Event 'Disbursement' is missing in the " +
+                    " accountingEntries for the loan product");
+        } else if (accountingEntryDto.get().getDebitLedger() == null || accountingEntryDto.get().getDebitLedger().getAccountNumber() == null) {
+            throw new BadRequestException("Debit Ledger or Debit AccountNumber is missing in the " +
+                    " accountingEntries for the loan product");
+        }
+        return accountingEntryDto.get();
     }
 
     public static void validateToken(AuthTokenValidatorService authTokenValidatorService,String token){
@@ -118,7 +128,9 @@ public class CommonUtil {
         }
         return token;
     }
-
+    public static boolean hasAnyDueTranchDisbusement(LoanModel loan) {
+        return (loan.isTranchedDisbursementEnabled() && loan.getDisbursementTranches() != null && loan.getDisbursementTranches().stream().anyMatch(tranch -> (tranch.getScheduledDisbursementDate().toLocalDate().isEqual(LocalDate.now())) && !tranch.isDisbursed()));
+    }
     public static boolean isCorporateLoan(LoanTypesEnum loanType){
         return loanType != null && loanType.equals(LoanTypesEnum.CORPORATE);
     }

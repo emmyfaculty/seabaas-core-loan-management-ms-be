@@ -26,7 +26,6 @@ import com.bazaratech.seabaas.enums.ChargeType;
 import com.bazaratech.seabaas.enums.DisbursementAccountSourceEnum;
 import com.bazaratech.seabaas.enums.LoanActivityState;
 import com.bazaratech.seabaas.enums.LoanStatus;
-import com.bazaratech.seabaas.exceptions.BadRequestException;
 import com.bazaratech.seabaas.exceptions.InternalErrorException;
 import com.bazaratech.seabaas.exceptions.NotFoundException;
 import com.bazaratech.seabaas.exceptions.UnProcessableEntityException;
@@ -52,12 +51,7 @@ import org.springframework.stereotype.Service;
 import java.sql.Timestamp;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
-import java.util.Collection;
-import java.util.HashSet;
-import java.util.List;
-import java.util.Map;
-import java.util.Optional;
-import java.util.UUID;
+import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.stream.IntStream;
 
@@ -79,7 +73,7 @@ import static com.bazaratech.seabaas.util.DateTimeUtil.getUTCDateTimeStamp;
 @Slf4j
 public class CorporateLoanDisbursementService {
 
-    private final LoanRepository corporateLoanRepository;
+    private final LoanRepository loanRepository;
     private final LoanDisbursementDetailsRepository corporateLoanDisbursementDetailRepository;
     private final RetrieveProductDetails productDetails;
     private final CustomerJournalCreatorClient customerJournalCreatorClient;
@@ -89,22 +83,19 @@ public class CorporateLoanDisbursementService {
     private final TaxDetailRetriever taxDetailRetriever;
     private final RetrieveUserDetailsService retrieveUserDetailsService;
     private final ChargesAndTaxesRepository chargesAndTaxesRepository;
-    private final EquityContributionRepository corporateEquityContributionRepository;
+    private final EquityContributionRepository equityContributionRepository;
     private final CorporateDisbursementTranchesRepository corporateDisbursementTranchesRepository;
-    // Note::  Key => holds the 'id' of the charge/tax in charge_tax_table, and
-    // Value => hold the transactionId returned upon successful journal posting
     Map<UUID, String> journalTransactionsMap = new ConcurrentHashMap<>();
-    private AccountRetrieverClient accountRetrieverClient;
-    private LoanModel loanModel;
+    private final AccountRetrieverClient accountRetrieverClient;
 
     @Autowired
-    public CorporateLoanDisbursementService(final LoanRepository corporateLoanRepository, final RetrieveProductDetails productDetails, final ChargeDetailRetriever chargeDetailsRetriever,
+    public CorporateLoanDisbursementService(final LoanRepository loanRepository, final RetrieveProductDetails productDetails, final ChargeDetailRetriever chargeDetailsRetriever,
                                             final CustomerJournalCreatorClient customerJournalCreatorClient, final ObjectMapper objectMapper,
                                             final TaxDetailRetriever taxDetailRetriever, final ChargesAndTaxesRepository chargesAndTaxesRepository, final AccountRetrieverClient accountRetrieverClient,
-                                            final JournalTransactionReversalClient journalTransactionReversalClient, final EquityContributionRepository corporateEquityContributionRepository,
+                                            final JournalTransactionReversalClient journalTransactionReversalClient, final EquityContributionRepository equityContributionRepository,
                                             final LoanDisbursementDetailsRepository loanDisbursementDetailRepository, final RetrieveUserDetailsService retrieveUserDetailsService,
                                             final CorporateDisbursementTranchesRepository corporateDisbursementTranchesRepository) {
-        this.corporateLoanRepository = corporateLoanRepository;
+        this.loanRepository = loanRepository;
         this.productDetails = productDetails;
         this.objectMapper = objectMapper;
         this.chargeDetailsRetriever = chargeDetailsRetriever;
@@ -114,7 +105,7 @@ public class CorporateLoanDisbursementService {
         this.journalTransactionReversalClient = journalTransactionReversalClient;
         this.corporateLoanDisbursementDetailRepository = loanDisbursementDetailRepository;
         this.accountRetrieverClient = accountRetrieverClient;
-        this.corporateEquityContributionRepository = corporateEquityContributionRepository;
+        this.equityContributionRepository = equityContributionRepository;
         this.retrieveUserDetailsService = retrieveUserDetailsService;
         this.corporateDisbursementTranchesRepository = corporateDisbursementTranchesRepository;
     }
@@ -132,31 +123,23 @@ public class CorporateLoanDisbursementService {
         boolean isDisbursementSuccess = false;
         AccountEventEnum eventName = AccountEventEnum.Disbursement;
         JournalResponseStatus journalResponse = null;
-        log.info("disburseLoanToCustomer started. ");
+        log.info("CorporateLoanDisbursementService | disburseLoanToCustomer |  initiating loan disbursement for loan id [{}] ", loan.getLoanId());
         try {
 
             ProductResponseDto productResponseDto = productDetails.retrieveProductDetails(loan.getProductId(), accessToken);
 
-            Optional<AccountingEntryDto> accountingEntry = CommonUtil.findAccountingEntryByEventName(productResponseDto.getResponseData().getAccountingEntry(),
+            AccountingEntryDto accountingEntry = CommonUtil.findAccountingEntryByEventName(productResponseDto.getResponseData().getAccountingEntry(),
                     AccountEventEnum.Disbursement);
-
-            if (accountingEntry.isEmpty()) {
-                throw new BadRequestException("Account Event 'Disbursement' is missing in the " +
-                        " accountingEntries for the loan product ID [" + loan.getProductId() + "]");
-            } else if (accountingEntry.get().getDebitLedger() == null || accountingEntry.get().getDebitLedger().getAccountNumber() == null) {
-                throw new BadRequestException("Debit Ledger or Debit AccountNumber is missing in the " +
-                        " accountingEntries for the loan product ID [" + loan.getProductId() + "]");
-            }
 
             // deduct equity contributions from customer's repayment account if the loan requires borrower to contribute part of the loan inform of equity
             transferEquityContributionAmount(loan);
-            Double principleAmount = getNewPrincipleAfterEquityDeduction(loan);
+            Double principleAmount = getNetPrincipleAfterEquityDeduction(loan);
 
-            CustomerJournalDto customerJournalRequestDto = createCustomerLoanDisbursementJournalDtoObject(loan, accountingEntry.get().getDebitLedger().getAccountNumber());
+            CustomerJournalDto customerJournalRequestDto = createCustomerLoanDisbursementJournalDtoObject(loan, accountingEntry.getDebitLedger().getAccountNumber());
             String customerJournalRequestString = getCustomerJournalString(customerJournalRequestDto);
 
             // logs the loan disbursement details into the disburse_loan_details table and sets the is_disbursed_successful to 'false'
-            loanModel = saveLoanDisbursementDetails(loan, accountingEntry, customerJournalRequestString);
+            LoanModel loanModel = saveLoanDisbursementDetails(loan, accountingEntry, customerJournalRequestString);
 
             // post journal for loan disbursement to peerless
             journalResponse = postJournalEntry(customerJournalRequestDto);
@@ -180,7 +163,7 @@ public class CorporateLoanDisbursementService {
             loanModel.setApplicationStage(LoanActivityState.PERFORMING);
             loanModel.setIsLoanRequest(false);
             loanModel.setIsLoanRecord(true);
-            corporateLoanRepository.save(loanModel);
+            loanRepository.save(loanModel);
             isDisbursementSuccess = true;
         } catch (Exception exception) {
             log.error("loan disbursement error: ", exception);
@@ -194,71 +177,56 @@ public class CorporateLoanDisbursementService {
 
         UserProfileDto userProfile = CommonUtil.getUserDetails(retrieveUserDetailsService, accessToken);
 
-        boolean isDisbursementSuccess = false;
+        boolean isDisbursementSuccess;
         AccountEventEnum eventName = AccountEventEnum.Disbursement;
-        JournalResponseStatus journalResponse = null;
-        log.info("disburseLoanToCustomer started. ");
+        log.info("CorporateLoanDisbursementService | disburseLoanInTranchesToCustomer |  initiating tranches loan disbursement for loan id [{}] ", loan.getLoanId());
         try {
 
             ProductResponseDto productResponseDto = productDetails.retrieveProductDetails(loan.getProductId(), accessToken);
 
-            Optional<AccountingEntryDto> accountingEntry = CommonUtil.findAccountingEntryByEventName(productResponseDto.getResponseData().getAccountingEntry(),
+            AccountingEntryDto accountingEntry = CommonUtil.findAccountingEntryByEventName(productResponseDto.getResponseData().getAccountingEntry(),
                     AccountEventEnum.Disbursement);
 
-            if (accountingEntry.isEmpty()) {
-                throw new BadRequestException("Account Event 'Disbursement' missing on accountingEntries for loan product ID [" + loan.getProductId() + "]");
-            } else if (accountingEntry.get().getDebitLedger() == null || accountingEntry.get().getDebitLedger().getAccountNumber() == null) {
-                throw new BadRequestException("Debit Ledger or Debit AccountNumber missing on accountingEntries for loan product ID [" + loan.getProductId() + "]");
+            // ensures that transfer of equity contribution happens only during the 1st tranch disbursement otherwise it's skipped
+            if (loan.getStatus().equals(LoanStatus.APPROVED)) {
+                transferEquityContributionAmount(loan);
             }
 
-            //TODO:deduct equity contributions from customer's repayment account if the loan requires borrower to contribute part of the loan inform of equity
-            transferEquityContributionAmount(loan);
+            double loanPrincipleAmount = getNetPrincipleAfterEquityDeduction(loan);
 
-            Optional<CorporateDisbursementTranchesModel> optionalTrancheModel = loan.getDisbursementTranches().stream().filter(tranch -> !tranch.isDisbursed() && tranch.getScheduledDisbursementDate().toLocalDate().isEqual(LocalDate.now())).findFirst();
-            double tranchDisbursementAmount;
-            double loanPrincipleAmount;
-            if (optionalTrancheModel.isPresent()) {
-                CorporateDisbursementTranchesModel tranchModel = optionalTrancheModel.get();
-                // minus equity contribution if the loan requires equity contribution
-                loanPrincipleAmount = getNewPrincipleAfterEquityDeduction(loan);
-                // get the percentage principal amount to disburse
-                tranchDisbursementAmount = (tranchModel.getPercentage() / 100.00) * loanPrincipleAmount;
-                CustomerJournalDto customerJournalRequestDto = createCustomerLoanTrancheDisbursementJournalDtoObject(loan, tranchDisbursementAmount, accountingEntry.get().getDebitLedger().getAccountNumber());
-                String customerJournalRequestString = getCustomerJournalString(customerJournalRequestDto);
-                tranchModel.setJournal_request_body(customerJournalRequestString);
-                tranchModel.setLastModifiedById(userProfile.getId());
-                tranchModel.setLastModifiedBy(userProfile.getUsername());
-                tranchModel.setLastModifiedDate(LocalDateTime.now());
+            loan.getDisbursementTranches().stream().filter(tranch -> (tranch.getScheduledDisbursementDate().toLocalDate().isEqual(LocalDate.now())) && !tranch.isDisbursed())
+                    .forEach(tranch -> {
+                        // get the percentage principal amount to disburse
+                        double tranchDisbursementAmount = (tranch.getPercentage() / 100.00) * loanPrincipleAmount;
+                        CustomerJournalDto customerJournalRequestDto = createCustomerLoanTrancheDisbursementJournalDtoObject(loan, tranchDisbursementAmount, accountingEntry.getDebitLedger().getAccountNumber());
+                        String customerJournalRequestString = getCustomerJournalString(customerJournalRequestDto);
+                        tranch.setJournal_request_body(customerJournalRequestString);
+                        tranch.setLastModifiedById(userProfile.getId());
+                        tranch.setLastModifiedBy(userProfile.getUsername());
+                        tranch.setLastModifiedDate(LocalDateTime.now());
 
-                tranchModel = corporateDisbursementTranchesRepository.save(tranchModel);
+                        CorporateDisbursementTranchesModel updatedTranchModel = corporateDisbursementTranchesRepository.save(tranch);
 
-                // post journal for tranches disbursement to peerless
-                journalResponse = postJournalEntry(customerJournalRequestDto);
-                UUID tranchDisbursementId = tranchModel.getTranchId();
-                if (corporateDisbursementTranchesRepository.findById(tranchDisbursementId).isPresent()) {
-                    tranchModel.setDisbursed(journalResponse.is_posting_success());
-                    tranchModel.setJournal_response_body(journalResponse.getJournal_response_body());
-                    tranchModel.setLastModifiedDate(LocalDateTime.now());
-                    corporateDisbursementTranchesRepository.save(tranchModel);
-                    addJournalTransactionIdAndRecordIdToMap(journalResponse.getTransactionId(), tranchDisbursementId);
-                }
-                if (journalResponse.is_posting_success()) {
-                    // calculate and apply upfront charge deductions on loan
-                    applyUpfrontChargeDeductionsOnLoanDisbursed(loan, productResponseDto, null, eventName, accessToken, tranchDisbursementAmount);
-                    // calculate and apply upfront tax deductions on loan
-                    applyUpfrontTaxDeductionsOnLoanDisbursed(loan, productResponseDto, null, eventName, accessToken, tranchDisbursementAmount);
-                }
-                if (loan.getDisbursementTranches().stream().anyMatch(tranch -> !tranch.isDisbursed())) {
-                    loanModel.setStatus(LoanStatus.DISBURSED);
-                    loanModel.setApplicationStage(LoanActivityState.PERFORMING);
-                    loanModel.setIsLoanRequest(false);
-                    loanModel.setIsLoanRecord(true);
-                } else {
-                    loanModel.setDisburseDate(Timestamp.valueOf(LocalDateTime.now()));
-                }
-                corporateLoanRepository.save(loanModel);
-                isDisbursementSuccess = true;
-            }
+                        // post journal for tranches disbursement to peerless
+                        JournalResponseStatus journalStatusResponse = postJournalEntry(customerJournalRequestDto);
+                        UUID tranchDisbursementId = updatedTranchModel.getTranchId();
+                        if (journalStatusResponse.is_posting_success()) {
+                            if (corporateDisbursementTranchesRepository.findById(tranchDisbursementId).isPresent()) {
+                                updatedTranchModel.setDisbursed(journalStatusResponse.is_posting_success());
+                                updatedTranchModel.setJournal_response_body(journalStatusResponse.getJournal_response_body());
+                                updatedTranchModel.setLastModifiedDate(LocalDateTime.now());
+                                corporateDisbursementTranchesRepository.save(updatedTranchModel);
+                                addJournalTransactionIdAndRecordIdToMap(journalStatusResponse.getTransactionId(), tranchDisbursementId);
+                            }
+                            // calculate and apply upfront charge deductions on loan
+                            applyUpfrontChargeDeductionsOnLoanDisbursed(loan, productResponseDto, null, eventName, accessToken, tranchDisbursementAmount);
+                            // calculate and apply upfront tax deductions on loan
+                            applyUpfrontTaxDeductionsOnLoanDisbursed(loan, productResponseDto, null, eventName, accessToken, tranchDisbursementAmount);
+                        }
+                    });
+            setLoanStatusToDisbursedIfNoPendingTranchDisbursements(loan);
+            isDisbursementSuccess = true;
+
         } catch (Exception exception) {
             log.error("loan disbursement error: ", exception);
             initiateJournalTransactionsReversal();
@@ -267,24 +235,37 @@ public class CorporateLoanDisbursementService {
         return isDisbursementSuccess;
     }
 
+    public void setLoanStatusToDisbursedIfNoPendingTranchDisbursements(LoanModel loan) {
+        LoanModel updatedLoan = loanRepository.findByLoanId(loan.getLoanId()).get();
+        boolean hasPendingTranchDisbursement = updatedLoan.getDisbursementTranches().stream().anyMatch(tranch -> !tranch.isDisbursed());
+        updatedLoan.setStatus(hasPendingTranchDisbursement ? LoanStatus.PARTIALLY_DISBURSED : LoanStatus.DISBURSED);
+        updatedLoan.setApplicationStage(LoanActivityState.PERFORMING);
+        updatedLoan.setIsLoanRequest(false);
+        updatedLoan.setIsLoanRecord(true);
+        updatedLoan.setDisburseDate(Timestamp.valueOf(LocalDateTime.now()));
+        loanRepository.save(updatedLoan);
+    }
+
     private void transferEquityContributionAmount(LoanModel loan) {
-        log.info("transferEquityContributionAmount() started");
+        log.info("CorporateLoanDisbursementService | transferEquityContributionAmount |  initiating equity contribution deductions for loan id [{}] ", loan.getLoanId());
         JournalResponseStatus journalResponse;
-        try {
-            if ((loan.getEquityContribution() != null && loan.getEquityContribution().intValue() > 0) && isDisbursementToOtherCustomerAccount(loan)) {
+        Optional<EquityContributionModel> equity = equityContributionRepository.findEquityByLoanId(loan);
+        if ((loan.getEquityContribution() != null && loan.getEquityContribution().intValue() > 0) && (equity.isEmpty() || !equity.get().isTransactionSuccess()) &&
+                isDisbursementToOtherCustomerAccount(loan)) {
+            try {
                 ResponseEntity<AccountResponseDto> accountdetails = accountRetrieverClient.fetchAccountDetails(loan.getRepaymentAcct());
+                Double equityAmount = (loan.getPrincipal().doubleValue() * (loan.getEquityContribution().doubleValue() / 100));
 
                 if (accountdetails.getBody() == null || accountdetails.getBody().getValue() == null ||
                         accountdetails.getBody().getValue().getClearedBalance() == null) {
                     throw new UnProcessableEntityException("Exception occurred while processing the account balance. Account response is missing account balance attribute");
                 }
-                if (accountdetails.getBody().getValue().getClearedBalance() < 1) {
-                    String msg = String.format("Insufficient balance. Equity contribution amount of %s must be available in the account: ", loan.getRepaymentAcct());
+                if (accountdetails.getBody().getValue().getClearedBalance() < equityAmount) {
+                    String msg = String.format("Insufficient balance. Equity contribution amount of %s. %s must be available in the repayment account: %s to complete this transaction", loan.getCurrency(), equityAmount, loan.getRepaymentAcct());
                     log.info(msg);
                     throw new NotFoundException(msg);
                 } else {
 
-                    Double equityAmount = (loan.getPrincipal().doubleValue() * (loan.getEquityContribution().doubleValue() / 100));
                     CustomerJournalDto.CreditEntries creditEntry = CustomerJournalDto.CreditEntries.builder()
                             .creditAmount(equityAmount)
                             .creditNarration("Received as equity contribution for loan applied by customer : " + loan.getCustomerName() + " of account number: " + loan.getRepaymentAcct())
@@ -327,14 +308,14 @@ public class CorporateLoanDisbursementService {
                     equityContributionModel.setCreatedById(loan.getReviewedById());
                     equityContributionModel.setTransactionSuccess(journalResponse.is_posting_success());
                     equityContributionModel.setTransactionReversed(false);
-                    EquityContributionModel updatedModel = corporateEquityContributionRepository.save(equityContributionModel);
+                    EquityContributionModel updatedModel = equityContributionRepository.save(equityContributionModel);
                     journalTransactionsMap.put(updatedModel.getId(), journalResponse.getTransactionId());
-                    log.info("Equity contribution of amount:{} deducted successfully from customer's repayment account " + equityAmount);
+                    log.info("CorporateLoanDisbursementService | transferEquityContributionAmount |  Equity contribution of amount:{} deducted successfully from customer's repayment account ", equityAmount);
                 }
+            } catch (Exception exception) {
+                log.error("Exception occurred: Exception details " + exception.getLocalizedMessage());
+                throw new InternalErrorException(exception.getLocalizedMessage());
             }
-        } catch (Exception exception) {
-            log.error("Exception occurred: Exception details " + exception.getLocalizedMessage());
-            throw new InternalErrorException(exception.getLocalizedMessage());
         }
     }
 
@@ -487,7 +468,7 @@ public class CorporateLoanDisbursementService {
                             TaxResponseBodyDto taxResponseBodyDto = taxDetailRetriever.retrieveTaxDetails(tax.getEventId(), prependBearerToAccessToken(accessToken));
                             double totalPayableTax = calculateTotalPayableTaxChargeOnLoan(taxResponseBodyDto.getData().getTax_values(), principalAmt);
 
-                            // If totalPayableTax is > 0 then create a journal for the charge
+                            // If totalPayableTax > 0 then create a journal for the charge
                             if (totalPayableTax > 0) {
                                 String currency = taxResponseBodyDto.getData().getCurrency();
                                 CustomerJournalDto.CreditEntries taxCreditEntry = CustomerJournalDto.CreditEntries.builder()
@@ -563,7 +544,7 @@ public class CorporateLoanDisbursementService {
     }
 
     public Double calculateTotalPayableChargesOnLoan(Collection<ChargeResponseBodyDto.ResponseData.ChargeValue> chargeValues, Double principleAmount) {
-        log.info("calculateTotalPayableChargesOnLoan() invoked");
+        log.info("CorporateLoanDisbursementService | calculateTotalPayableChargesOnLoan");
 
         double totalCharge = 0.0000;
 
@@ -650,7 +631,7 @@ public class CorporateLoanDisbursementService {
 
 
     public Double calculateTotalPayableTaxChargeOnLoan(Collection<TaxResponseBodyDto.TaxData.TaxValue> applicableTaxValues, Double principleAmount) {
-        log.info("calculateTotalPayableTaxChargeOnLoan() invoked");
+        log.info("CorporateLoanDisbursementService | calculateTotalPayableTaxChargeOnLoan");
 
         double totalTax = 0.0000;
 
@@ -740,7 +721,7 @@ public class CorporateLoanDisbursementService {
      * @param customerJournalRequest
      */
     @Transactional
-    public LoanModel saveLoanDisbursementDetails(LoanModel loan, Optional<AccountingEntryDto> accountingEntry,
+    public LoanModel saveLoanDisbursementDetails(LoanModel loan, AccountingEntryDto accountingEntry,
                                                  final String customerJournalRequest) {
         DisburseLoanDetailsModel disburseLoanDetailsModel = createDisburseLoanDetailsModelObject(loan,
                 customerJournalRequest);
@@ -748,9 +729,9 @@ public class CorporateLoanDisbursementService {
         Collection<DisburseLoanDetailsModel> disburseLoanDetailsModels = new HashSet<>();
         disburseLoanDetailsModels.add(disburseLoanDetailsModel);
 
-        loan.setDisbursementAccountLedgerId(accountingEntry.get().getDebitLedger().getId().toString());
+        loan.setDisbursementAccountLedgerId(accountingEntry.getDebitLedger().getId().toString());
         loan.setDisburseLoanDetailsCollection(disburseLoanDetailsModels);
-        return corporateLoanRepository.save(loan);
+        return loanRepository.save(loan);
     }
 
     /**
@@ -763,7 +744,7 @@ public class CorporateLoanDisbursementService {
         JournalResponseStatus journalResponseStatus = null;
         String errors = null;
         try {
-            log.info("postJournalEntry() invoked with payload: {}", objectMapper.writeValueAsString(customerJournalDto));
+            log.info("CorporateLoanDisbursementService | postJournalEntry | posting journal | payload: {}", objectMapper.writeValueAsString(customerJournalDto));
 
             ResponseEntity<String> customerJournalDtoResponse = customerJournalCreatorClient.createCustomerJournalEntry(customerJournalDto);
 
@@ -773,10 +754,10 @@ public class CorporateLoanDisbursementService {
 
             if (journalResponseNode.get(isSuccessLabel).asBoolean()) {
                 journalTransactionId = journalResponseNode.get("value").get("transactionId").asText();
-                log.info("Journal posted successfully: Success code: {} Response Message Body: {}", customerJournalDtoResponse.getStatusCode(), customerJournalDtoResponse.getBody());
+                log.info("CorporateLoanDisbursementService | postJournalEntry | Journal posted successfully: Success code: {} Response Message Body: {}", customerJournalDtoResponse.getStatusCode(), customerJournalDtoResponse.getBody());
             } else {
                 errors = journalResponseNode.get("ErrorMessage").asText();
-                log.error("An error occurred while trying to post journal transaction: Exception details: {}", errors);
+                log.error("CorporateLoanDisbursementService | postJournalEntry | An error occurred while trying to post journal transaction: Exception details: {}", errors);
                 //initiateJournalTransactionsReversal();
                 throw new InternalErrorException("An error occurred while trying to post journal transaction: Exception details: " + errors);
             }
@@ -788,8 +769,8 @@ public class CorporateLoanDisbursementService {
                     .build();
 
         } catch (Exception exception) {
-            log.error("An error occurred while trying to post journal transaction: Exception details: {}", (StringUtils.isEmpty(errors) ? exception.getLocalizedMessage() : errors));
-            throw new InternalErrorException("An error occurred while trying to post journal transaction: Exception details: " + (StringUtils.isEmpty(errors) ? exception.getLocalizedMessage() : errors));
+            log.error("An error occurred while posting journal transaction: Exception: {}", (StringUtils.isEmpty(errors) ? exception.getLocalizedMessage() : errors));
+            throw new InternalErrorException("An error occurred while posting journal transaction: Exception: " + (StringUtils.isEmpty(errors) ? exception.getLocalizedMessage() : errors));
         }
         return journalResponseStatus;
     }
@@ -814,7 +795,6 @@ public class CorporateLoanDisbursementService {
                     chargeAndTaxModel.setTransactionReversed(true);
                     chargeAndTaxModel.setTransactionResponseBody(responseStatus.getJournal_response_body());
                     chargeAndTaxModel.setLastModifiedBy(SYSTEM_NAME);
-                    chargeAndTaxModel.setCreatedById(loanModel.getReviewedById());
                     chargeAndTaxModel.setLastModifiedDate(LocalDateTime.now());
                     chargesAndTaxesRepository.save(chargeAndTaxModel);
                 } else if (corporateLoanDisbursementDetailRepository.findById(transaction.getKey()).isPresent()) {
@@ -824,13 +804,13 @@ public class CorporateLoanDisbursementService {
                     disburseLoanDetailsModel.setLastModifiedBy(SYSTEM_NAME);
                     disburseLoanDetailsModel.setLastModifiedDate(LocalDateTime.now());
                     corporateLoanDisbursementDetailRepository.save(disburseLoanDetailsModel);
-                } else if (corporateEquityContributionRepository.findById(transaction.getKey()).isPresent()) {
-                    EquityContributionModel equityContributionModel = corporateEquityContributionRepository.findById(transaction.getKey()).get();
+                } else if (equityContributionRepository.findById(transaction.getKey()).isPresent()) {
+                    EquityContributionModel equityContributionModel = equityContributionRepository.findById(transaction.getKey()).get();
                     equityContributionModel.setTransactionReversalBody(responseStatus.getJournal_response_body());
                     equityContributionModel.setTransactionReversed(true);
                     equityContributionModel.setLastModifiedBy(SYSTEM_NAME);
                     equityContributionModel.setLastModifiedDate(LocalDateTime.now());
-                    corporateEquityContributionRepository.save(equityContributionModel);
+                    equityContributionRepository.save(equityContributionModel);
                 }
             }
             journalTransactionsMap.remove(transaction.getKey()); // removes entry from the map upon successful reversal
@@ -846,28 +826,21 @@ public class CorporateLoanDisbursementService {
     public CustomerJournalDto createCustomerLoanDisbursementJournalDtoObject(final LoanModel loan, final String debitAccountNumber) {
 
         // minus equity contribution if the loan requires equity contribution
-        double principleAmount = getNewPrincipleAfterEquityDeduction(loan);
+        double principleAmount = getNetPrincipleAfterEquityDeduction(loan);
 
-        // deducting the equity contribution from the principal amount before disbursement
-        if(loan.getEquityContribution() != null && loan.getEquityContribution().intValue() > 0){
-            principleAmount = loan.getPrincipal().doubleValue() - ((loan.getEquityContribution().doubleValue() / 100.00) * loan.getPrincipal().doubleValue());
-        }
-
-        // We are crediting the customer's bank account
-        String receipientAccountNumber = isDisbursementToOtherCustomerAccount(loan) ? loan.getOtherAcctNo() : loan.getDisburseAcct();
+        String recipientAccountNumber = isDisbursementToOtherCustomerAccount(loan) ? loan.getOtherAcctNo() : loan.getDisburseAcct();
         CustomerJournalDto.CreditEntries creditEntries = CustomerJournalDto.CreditEntries.builder()
                 .creditAmount(principleAmount)
-                .creditAccountNumber(receipientAccountNumber)
-                .creditNarration("Receiving loan amount of " + loan.getCurrency() + ". " + principleAmount + " " +
+                .creditAccountNumber(recipientAccountNumber)
+                .creditNarration("Loan Disbursement | Receiving loan amount of " + loan.getCurrency() + ". " + principleAmount + " " +
                         " for loan applied")
                 .build();
 
-        // We are debiting the bank's account
         CustomerJournalDto.DebitEntries debitEntries = CustomerJournalDto.DebitEntries.builder()
                 .debitAmount(principleAmount)
                 .debitAccountNumber(debitAccountNumber)
-                .debitNarration("Loan disbursement of amount " + loan.getCurrency() + ". " + principleAmount + " to customer " +
-                        "-Name:" + (isDisbursementToOtherCustomerAccount(loan) ? loan.getDisbursementAccountSource().name() : loan.getCustomerName()) + " accountNumber: " + receipientAccountNumber)
+                .debitNarration("Loan Disbursement | loan amount " + loan.getCurrency() + ". " + principleAmount + " to customer: "+
+                         (isDisbursementToOtherCustomerAccount(loan) ? loan.getDisbursementAccountSource().name() : loan.getCustomerName()) + " accountNumber: " + recipientAccountNumber)
                 .build();
 
         CustomerJournalDto customerJournalDto = CustomerJournalDto.builder()
@@ -904,14 +877,14 @@ public class CorporateLoanDisbursementService {
         CustomerJournalDto.CreditEntries creditEntries = CustomerJournalDto.CreditEntries.builder()
                 .creditAmount(tranchPrincipalAmt)
                 .creditAccountNumber(recipientAccountNumber)
-                .creditNarration("Tranches Disbursement | Tranch Amount: " + loan.getCurrency() + ". " + tranchPrincipalAmt)
+                .creditNarration("Tranches Disbursement | For Loan ID "+loan.getLoanId()+" | Loan amount: " + loan.getCurrency() + ". " + tranchPrincipalAmt)
                 .build();
 
         // We are debiting the bank's account
         CustomerJournalDto.DebitEntries debitEntries = CustomerJournalDto.DebitEntries.builder()
                 .debitAmount(tranchPrincipalAmt)
                 .debitAccountNumber(debitAccountNumber)
-                .debitNarration("Tranches Disbursement | Tranch Amount:" + loan.getCurrency() + ". " + tranchPrincipalAmt + " to customer:" + (isDisbursementToOtherCustomerAccount(loan) ? loan.getDisbursementAccountSource().name() : loan.getCustomerName()) + " accountNumber: " + recipientAccountNumber)
+                .debitNarration("Tranches Disbursement | For Loan ID "+loan.getLoanId()+" | Loan amount:" + loan.getCurrency() + ". " + tranchPrincipalAmt + " to customer:" + (isDisbursementToOtherCustomerAccount(loan) ? loan.getDisbursementAccountSource().name() : loan.getCustomerName()) + " accountNumber: " + recipientAccountNumber)
                 .build();
 
         CustomerJournalDto customerJournalDto = CustomerJournalDto.builder()
@@ -935,7 +908,7 @@ public class CorporateLoanDisbursementService {
         return customerJournalDto;
     }
 
-    public double getNewPrincipleAfterEquityDeduction(LoanModel loan) {
+    public double getNetPrincipleAfterEquityDeduction(LoanModel loan) {
         double principleAmount = loan.getPrincipal().doubleValue();
         if (loan.getEquityContribution() != null && loan.getEquityContribution().intValue() > 0) {
             principleAmount = loan.getPrincipal().doubleValue() - ((loan.getEquityContribution().doubleValue() / 100.00) * loan.getPrincipal().doubleValue());
@@ -951,9 +924,8 @@ public class CorporateLoanDisbursementService {
     public JournalResponseStatus reverseJournalTransaction(JournalTransactionReversalDto journalTransactionReversalDto) {
 
         JournalResponseStatus journalResponseStatus = null;
-
         try {
-            log.info("reverseJournalTransaction() invoked with payload: {} to reverse the transaction", objectMapper.writeValueAsString(journalTransactionReversalDto));
+            log.info("CorporateLoanDisbursementService | reverseJournalTransaction | reversal initiated |payload: {} to reverse the transaction", objectMapper.writeValueAsString(journalTransactionReversalDto));
 
             ResponseEntity<String> journalReversalResponse = journalTransactionReversalClient.reverseJournalTransaction(journalTransactionReversalDto);
 
@@ -964,7 +936,7 @@ public class CorporateLoanDisbursementService {
 
             if (journalResponseNode.get(isSuccessLabel).asBoolean()) {
                 journalTransactionId = journalResponseNode.get("value").get("transactionId").asText();
-                log.info("Journal transaction reversal request for transactionId: {} was successful: Success code: {} Response Message Body: {}", journalTransactionReversalDto.getTransactionId(), journalReversalResponse.getStatusCode(), journalReversalResponse.getBody());
+                log.info("CorporateLoanDisbursementService | reverseJournalTransaction | Journal transaction reversal request for transactionId: {} was successful: Success code: {} Response Message Body: {}", journalTransactionReversalDto.getTransactionId(), journalReversalResponse.getStatusCode(), journalReversalResponse.getBody());
             } else {
                 errors = journalResponseNode.get("ErrorMessage").asText();
             }
@@ -1010,20 +982,6 @@ public class CorporateLoanDisbursementService {
         return disburseLoanDetailsModel;
     }
 
-    public CorporateDisbursementTranchesModel createTranchDisburseLoanModelObject(final LoanModel loan,
-                                                                                  final String customerJournalRequest) {
-        CorporateDisbursementTranchesModel disbursementTranch = new CorporateDisbursementTranchesModel();
-        disbursementTranch.setLoanId(loan);
-        disbursementTranch.setCreatedBy(loan.getCreatedBy());
-        disbursementTranch.setCreatedById(loan.getCreatedById());
-        disbursementTranch.setDateCreated(LocalDateTime.now());
-        disbursementTranch.setDisbursed(false);
-        disbursementTranch.setJournal_request_body(customerJournalRequest);
-        disbursementTranch.setJournal_response_body(null);
-
-        return disbursementTranch;
-    }
-
     public String prependBearerToAccessToken(String accessToken) {
         return "Bearer " + accessToken;
     }
@@ -1037,7 +995,7 @@ public class CorporateLoanDisbursementService {
         try {
             journalResponseJsonString = objectMapper.writeValueAsString(journalResponseNode);
         } catch (JsonProcessingException exception) {
-            log.error("Exception occurred while converting customerJournalResponseDto Object to a json string" + exception.getMessage());
+            log.error("CorporateLoanDisbursementService | addJournalTransactionIdAndRecordIdToMap | Exception occurred while converting customerJournalResponseDto Object to a json string" + exception.getMessage());
         }
         return journalResponseJsonString;
     }
@@ -1058,7 +1016,7 @@ public class CorporateLoanDisbursementService {
         try {
             customerJournalRequestString = objectMapper.writeValueAsString(customerJournal);
         } catch (JsonProcessingException exception) {
-            log.error("Exception occurred while converting customerJournalDto Object to a json string" + exception.getMessage());
+            log.error("CorporateLoanDisbursementService | addJournalTransactionIdAndRecordIdToMap |  Exception occurred while converting customerJournalDto Object to a json string" + exception.getMessage());
         }
         return customerJournalRequestString;
     }

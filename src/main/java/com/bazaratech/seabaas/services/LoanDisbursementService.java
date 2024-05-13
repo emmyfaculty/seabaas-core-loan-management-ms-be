@@ -104,22 +104,14 @@ public class LoanDisbursementService {
 
             ProductResponseDto productResponseDto = productDetails.retrieveProductDetails(loan.getProductId(), accessToken);
 
-            Optional<AccountingEntryDto> accountingEntry = CommonUtil.findAccountingEntryByEventName(productResponseDto.getResponseData().getAccountingEntry(),
+            AccountingEntryDto accountingEntry = CommonUtil.findAccountingEntryByEventName(productResponseDto.getResponseData().getAccountingEntry(),
                     AccountEventEnum.Disbursement);
-
-            if (accountingEntry.isEmpty()) {
-                throw new BadRequestException("Account Event 'Disbursement' is missing in the " +
-                        " accountingEntries for the loan product ID [" + loan.getProductId() + "]");
-            } else if (accountingEntry.get().getDebitLedger() == null || accountingEntry.get().getDebitLedger().getAccountNumber() == null) {
-                throw new BadRequestException("Debit Ledger or Debit AccountNumber is missing in the " +
-                        " accountingEntries for the loan product ID [" + loan.getProductId() + "]");
-            }
 
             // deduct equity contributions from customer's repayment account if the loan requires borrower to contribute part of the loan inform of equity
             transferEquityContributionAmount(loan, productResponseDto);
 
 
-            CustomerJournalDto customerJournalRequestDto = createCustomerLoanDisbursementJournalDtoObject(loan, accountingEntry.get().getDebitLedger().getAccountNumber());
+            CustomerJournalDto customerJournalRequestDto = createCustomerLoanDisbursementJournalDtoObject(loan, accountingEntry.getDebitLedger().getAccountNumber());
             String customerJournalRequestString = getCustomerJournalString(customerJournalRequestDto);
 
             // logs the loan disbursement details into the disburse_loan_details table and sets the is_disbursed_successful to 'false'
@@ -691,7 +683,7 @@ public class LoanDisbursementService {
      * @param customerJournalRequest
      */
     @Transactional
-    public LoanModel saveLoanDisbursementDetails(LoanModel loan, Optional<AccountingEntryDto> accountingEntry,
+    public LoanModel saveLoanDisbursementDetails(LoanModel loan, AccountingEntryDto accountingEntry,
                                                  final String customerJournalRequest) {
         DisburseLoanDetailsModel disburseLoanDetailsModel = createDisburseLoanDetailsModelObject(loan,
                 customerJournalRequest);
@@ -699,7 +691,7 @@ public class LoanDisbursementService {
         Collection<DisburseLoanDetailsModel> disburseLoanDetailsModels = new HashSet<>();
         disburseLoanDetailsModels.add(disburseLoanDetailsModel);
 
-        loan.setDisbursementAccountLedgerId(accountingEntry.get().getDebitLedger().getId().toString());
+        loan.setDisbursementAccountLedgerId(accountingEntry.getDebitLedger().getId().toString());
         loan.setDisburseLoanDetailsCollection(disburseLoanDetailsModels);
         loanModel = loanRepository.save(loan);
         return loanModel;
