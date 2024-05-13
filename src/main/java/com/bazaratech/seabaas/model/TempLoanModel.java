@@ -19,7 +19,7 @@ import java.util.UUID;
 @Table(name = "temp_loan")
 @Setter
 @Getter
-public class TempLoan implements Serializable {
+public class TempLoanModel implements Serializable {
     private static final long serialVersionUID = 1L;
     @Id
     @Basic(optional = false)

@@ -52,7 +52,6 @@ import static com.bazaratech.seabaas.util.CommonUtil.retrieveToken;
 public class LoanScheduleController {
 
     private final LoanRepaymentScheduleService loanRepaymentScheduleService;
-    private final CorporateLoanRepaymentScheduleService corporateLoanRepaymentScheduleService;
     private final RetrieveUserDetailsService retrieveUserDetailsService;
     private final HttpServletRequest httpServletRequest;
     String token = "Token";
@@ -67,7 +66,6 @@ public class LoanScheduleController {
     public LoanScheduleController(
                                   LoanRepaymentScheduleService loanRepaymentScheduleService,
                                   CorporateLoanRepaymentScheduleService corporateLoanRepaymentScheduleService, RetrieveUserDetailsService retrieveUserDetailsService, HttpServletRequest httpServletRequest) {
-        this.corporateLoanRepaymentScheduleService = corporateLoanRepaymentScheduleService;
         this.retrieveUserDetailsService = retrieveUserDetailsService;
         this.httpServletRequest = httpServletRequest;
         this.loanRepaymentScheduleService = loanRepaymentScheduleService;
@@ -91,9 +89,6 @@ public class LoanScheduleController {
         Map<String, Object> response = new HashMap<>();
         response.put("statusCode", "0");
         response.put("statusDesc", "Success");
-        if (isCorporateLoan(loanType))
-            response.put("data", corporateLoanRepaymentScheduleService.generateLoanRepaymentSchedule(loanId, token, httpServletRequest, userProfile));
-      
         response.put("data", loanRepaymentScheduleService.generateLoanRepaymentSchedule(loanId, token, httpServletRequest, userProfile, LoanScheduleType.NEW));
 
         return ResponseEntity.ok(response);
@@ -115,8 +110,6 @@ public class LoanScheduleController {
         Map<String, Object> response = new HashMap<>();
         response.put("statusCode", "0");
         response.put("statusDesc", "Success");
-        if (isCorporateLoan(loanType))
-            response.put("data", corporateLoanRepaymentScheduleService.getLoanRepaymentScheduleList(loanId,token, httpServletRequest, userProfile));
         response.put("data", loanRepaymentScheduleService.getLoanRepaymentScheduleList(loanId,token, httpServletRequest, userProfile));
 
         return ResponseEntity.ok(response);
