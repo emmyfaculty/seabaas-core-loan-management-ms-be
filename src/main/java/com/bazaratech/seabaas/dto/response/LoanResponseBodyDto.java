@@ -17,10 +17,10 @@ public class LoanResponseBodyDto {
     private UUID loanId;
     private String loanAccount;
     private LoanActivityState loanStatus;
-    private LoanDto loan;
+    private LoanResponseDto loan;
     private String productName;
     private Timestamp updatedOn;
-    private UUID reviewedById;
+    private String reviewedBy;
     private UUID loanTypeId;
     private String loanTypeName;
     private Boolean isRecord;

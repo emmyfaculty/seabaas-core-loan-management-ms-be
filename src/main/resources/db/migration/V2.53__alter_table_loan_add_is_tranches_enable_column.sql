@@ -1,0 +1,3 @@
+
+ALTER TABLE "loan"
+    ADD COLUMN IF NOT EXISTS "is_tranches_enabled" BOOLEAN DEFAULT FALSE NOT NULL;

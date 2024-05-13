@@ -9,6 +9,7 @@ import com.bazaratech.seabaas.client.user.UserProfileDto;
 import com.bazaratech.seabaas.dto.AccountingEntryDto;
 import com.bazaratech.seabaas.dto.LoanDto;
 import com.bazaratech.seabaas.dto.response.LoanResponseBodyDto;
+import com.bazaratech.seabaas.dto.response.LoanResponseDto;
 import com.bazaratech.seabaas.enums.AccountEventEnum;
 import com.bazaratech.seabaas.enums.LoanActivityState;
 import com.bazaratech.seabaas.enums.LoanTypesEnum;
@@ -21,19 +22,18 @@ import com.google.gson.JsonObject;
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.extern.slf4j.Slf4j;
 import org.modelmapper.ModelMapper;
-import org.springframework.boot.configurationprocessor.json.JSONObject;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
-import org.springframework.scheduling.annotation.Async;
 
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
+import static com.bazaratech.seabaas.util.DateTimeUtil.getCurrentTimestamp;
 
-// Class for all the common utility functions
 @Slf4j
 public class CommonUtil {
+
     public static final String INVALID_OR_EXPIRED_TOKEN = "Invalid or expired token";
     static LoanResponseBodyDto loanResponse = new LoanResponseBodyDto();
     public CommonUtil(){}
@@ -64,9 +64,7 @@ public class CommonUtil {
     }
 
     public static LoanModel updateGateKeeperFields(UserProfileDto userProfile, LoanModel loanModel){
-        String branch = "";
-        String username = userProfile.getUsername() == null ? userProfile.getEmail() : userProfile.getUsername();
-
+        String branch = "HQ";
         if (!userProfile.getBranch_code().isEmpty()){
             branch = extractBranchCode(userProfile.getBranch_code().get(0));
         }
@@ -132,9 +130,9 @@ public class CommonUtil {
         loanResponse.setLoanStatus(existingLoan.getApplicationStage());
         loanResponse.setProductName(existingLoan.getProductName());
         loanResponse.setUpdatedOn(existingLoan.getLastModifiedDate());
-        loanResponse.setReviewedById(existingLoan.getReviewedById());
-        loanResponse.setLoanTypeId(existingLoan.getProductTypeId());
-        loanResponse.setLoanTypeName(existingLoan.getProductTypeName());
+        loanResponse.setReviewedBy(existingLoan.getReviewedBy());
+        loanResponse.setLoanTypeId(existingLoan.getLoanTypeId());
+        loanResponse.setLoanTypeName(existingLoan.getLoanTypeName());
         loanResponse.setCreatedBy(existingLoan.getCreatedBy());
         loanResponse.setIsDraft(existingLoan.getIsLoanDraft());
         loanResponse.setIsRecord(existingLoan.getIsLoanRecord());
@@ -142,11 +140,11 @@ public class CommonUtil {
         loanResponse.setRecordStatus(existingLoan.getRequestStatus());
         return loanResponse;
     }
-    public static LoanDto fromEntity(LoanModel loanModel) {
+    public static LoanResponseDto fromEntity(LoanModel loanModel) {
         ModelMapper modelMapper = ModelMapperUtil.getModelMapper();
-        return modelMapper.map(loanModel, LoanDto.class);
+        return modelMapper.map(loanModel, LoanResponseDto.class);
     }
-    public static LoanDto convertModelToDto(LoanModel loanModel) {
+    public static LoanResponseDto convertModelToDto(LoanModel loanModel) {
         return fromEntity(loanModel);
     }
 

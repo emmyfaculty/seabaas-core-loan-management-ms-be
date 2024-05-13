@@ -15,10 +15,10 @@ import com.bazaratech.seabaas.model.criteriaquery.ApplicationStageCountCriteria;
 import com.bazaratech.seabaas.repository.LoanActivityRepository;
 import com.bazaratech.seabaas.repository.LoanRepository;
 import com.bazaratech.seabaas.services.SystemEventsAuditService;
+import com.bazaratech.seabaas.util.CommonUtil;
 import com.bazaratech.seabaas.util.ModelMapperUtil;
 import com.bazaratech.seabaas.util.SystemsAuditUtil;
 import com.google.common.base.Strings;
-import com.google.gson.Gson;
 import jakarta.persistence.criteria.Predicate;
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.extern.slf4j.Slf4j;
@@ -37,6 +37,8 @@ import java.time.OffsetDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.*;
 import java.util.stream.Collectors;
+
+import static com.bazaratech.seabaas.util.CommonUtil.getLoanResponseBodyDto;
 
 @Service
 @Slf4j
@@ -89,7 +91,7 @@ public class DashboardFilterService {
         Page<LoanResponseBodyDto> loans = loanRepository.findAllByLastModifiedDateBetweenAndRequestStatusOrderByDateCreatedDesc(fromDate, toDate, RequestStatusEnum.ACTIVE, pageable)
                 .map(model -> {
 
-                    loanResponse.setLoan(convertModelToDto(model));
+                    loanResponse.setLoan(CommonUtil.convertModelToDto(model));
                     loanResponse.setLoanAccount(model.getLoanAccount());
                     loanResponse.setLoanId(model.getLoanId());
                     loanResponse.setLoanStatus(model.getApplicationStage());
@@ -132,16 +134,6 @@ public class DashboardFilterService {
 
         loanActivityRepository.save(loanActivityModel);
 
-    }
-
-    public LoanDto convertModelToDto(LoanModel loanModel) {
-        return fromEntity(loanModel);
-    }
-
-    // Method to convert LoanDto to LoanModel entity
-    public LoanModel toEntity(LoanDto loanDto) {
-        ModelMapper modelMapper = ModelMapperUtil.getModelMapper();
-        return modelMapper.map(loanDto, LoanModel.class);
     }
 
     public ResponseBodyWrapperDto<RequestDashboardSummaryDto> getRequestDashboardSummary(HttpServletRequest httpServletRequest
@@ -267,14 +259,7 @@ public class DashboardFilterService {
 
         // Convert entities to DTOs
         Page<LoanResponseBodyDto> loanDtoPage = loansPage.map(model -> {
-            LoanResponseBodyDto loanResponse = new LoanResponseBodyDto();
-            loanResponse.setLoan(convertModelToDto(model));
-            loanResponse.setLoanAccount(model.getLoanAccount());
-            loanResponse.setLoanId(model.getLoanId());
-            loanResponse.setLoanStatus(model.getApplicationStage());
-            loanResponse.setProductName(model.getProductName());
-            loanResponse.setUpdatedOn(model.getLastModifiedDate());
-            loanResponse.setReviewedById(model.getReviewedById());
+            loanResponse = getLoanResponseBodyDto(model);
 
             systemsAuditUtil.populateSuccessCall(auditLogPublisherService,token,userProfile,httpServletRequest,
                     "","",startTime,"dashboard-loan-record-filters");
@@ -399,14 +384,7 @@ public class DashboardFilterService {
 
         // Convert entities to DTOs
         Page<LoanResponseBodyDto> loanDtoPage = loansPage.map(loanRequest -> {
-            LoanResponseBodyDto loanResponse = new LoanResponseBodyDto();
-            loanResponse.setLoan(convertModelToDto(loanRequest));
-            loanResponse.setLoanAccount(loanRequest.getLoanAccount());
-            loanResponse.setLoanId(loanRequest.getLoanId());
-            loanResponse.setLoanStatus(loanRequest.getApplicationStage());
-            loanResponse.setProductName(loanRequest.getProductName());
-            loanResponse.setUpdatedOn(loanRequest.getLastModifiedDate());
-            loanResponse.setReviewedById(loanRequest.getReviewedById());
+            loanResponse = getLoanResponseBodyDto(loanRequest);
 
             systemsAuditUtil.populateSuccessCall(auditLogPublisherService,token,userProfile,httpServletRequest,
                     "","",startTime,"dashboard-loan-request-filter");

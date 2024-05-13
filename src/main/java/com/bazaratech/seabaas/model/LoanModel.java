@@ -6,11 +6,12 @@ import java.math.BigInteger;
 import java.sql.Timestamp;
 import java.util.Collection;
 import java.util.UUID;
+
+import com.bazaratech.seabaas.corporate.models.CorporateDisbursementTranchesModel;
 import com.bazaratech.seabaas.enums.*;
 import com.fasterxml.jackson.annotation.JsonManagedReference;
 import jakarta.persistence.*;
 import jakarta.validation.constraints.NotNull;
-import jakarta.validation.constraints.Null;
 import lombok.Data;
 import lombok.Getter;
 import lombok.Setter;
@@ -342,13 +343,14 @@ public class LoanModel implements Serializable {
     @Column(name = "custom_tenor_duration")
     private LoanCustomTenorPeriod customTenorDuration;
 
-    @Column(name = "product_type_name")
-    private String productTypeName;
+    @Column(name = "loan_type_name")
+    private String loanTypeName;
 
-    @Column(name = "product_type_id")
-    private UUID productTypeId;
+    @Column(name = "loan_type_id")
+    private UUID loanTypeId;
 
-
+    @Column(name = "is_tranches_enabled")
+    private boolean isTranchedDisbursementEnabled;
 
     @JsonManagedReference
     @OneToMany(fetch = FetchType.EAGER,cascade= CascadeType.ALL, mappedBy = "loanId")
@@ -385,4 +387,7 @@ public class LoanModel implements Serializable {
     @OneToOne(fetch = FetchType.EAGER,cascade= CascadeType.ALL, mappedBy = "loanId")
     private LoanDefaultersModel loanDefaulters;
 
+    @JsonManagedReference
+    @OneToMany(fetch = FetchType.EAGER, cascade = CascadeType.ALL, mappedBy = "loanId")
+    private Collection<CorporateDisbursementTranchesModel> disbursementTranches;
 }

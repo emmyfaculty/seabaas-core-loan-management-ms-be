@@ -51,7 +51,8 @@ public class SystemsAuditUtil {
         auditRequest.setAuditID(generateAuditTraceNo(userProfileDto, token));
         auditRequest.setStartDate(String.valueOf(startTime));
         auditRequest.setRoleId(userProfileDto.getRoles().isEmpty() ? "" : userProfileDto.getRoles().get(0));
-        String MICROSERVICE_NAME = "Loan-Management";
+        String MICROSERVICE_NAME = "Credit Management";
+        String MICROSERVICE_ID = "credit-mgt";
         auditRequest.setMicroserviceName(MICROSERVICE_NAME);
         auditRequest.setUserActivityType(activityType);
         auditRequest.setFullName(String.format("%s %s", userProfileDto.getFirstname(), userProfileDto.getLastname()));
@@ -71,7 +72,7 @@ public class SystemsAuditUtil {
         auditRequest.setUserID(String.valueOf(userProfileDto.getId()));
         auditRequest.setUserName(userProfileDto.getUsername());
         auditRequest.setModule(MICROSERVICE_NAME);
-        auditRequest.setModuleID("LMS1234");
+        auditRequest.setModuleID(MICROSERVICE_ID);
         auditRequest.setOldValuesJson(oldPayload);
         auditRequest.setNewValuesJson(newPayload);
 
@@ -198,15 +199,15 @@ public class SystemsAuditUtil {
                 try {
                     if ((line = reader.readLine()) == null) break;
                 } catch (IOException e) {
-                    line = "";
                     log.error("SystemsAuditUtil | getRequestBody | Error: {}", e.getLocalizedMessage());
+                    break;
                 }
                 requestBody.append(line);
             }
         } catch (IOException e) {
             log.error("SystemsAuditUtil | getRequestBody | Error: {}", e.getLocalizedMessage());
         }
-
+        log.info("SystemsAuditUtil | getRequestBody | RequestBody: {}", requestBody);
         return requestBody.toString();
     }
 }
