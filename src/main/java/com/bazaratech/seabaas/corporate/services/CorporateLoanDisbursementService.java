@@ -173,11 +173,10 @@ public class CorporateLoanDisbursementService {
         return isDisbursementSuccess;
     }
 
-    public boolean disburseLoanInTranchesToCustomer(LoanModel loan, String accessToken) {
+    public void disburseLoanInTranchesToCustomer(LoanModel loan, String accessToken) {
 
         UserProfileDto userProfile = CommonUtil.getUserDetails(retrieveUserDetailsService, accessToken);
 
-        boolean isDisbursementSuccess;
         AccountEventEnum eventName = AccountEventEnum.Disbursement;
         log.info("CorporateLoanDisbursementService | disburseLoanInTranchesToCustomer |  initiating tranches loan disbursement for loan id [{}] ", loan.getLoanId());
         try {
@@ -224,18 +223,16 @@ public class CorporateLoanDisbursementService {
                             applyUpfrontTaxDeductionsOnLoanDisbursed(loan, productResponseDto, null, eventName, accessToken, tranchDisbursementAmount);
                         }
                     });
-            setLoanStatusToDisbursedIfNoPendingTranchDisbursements(loan);
-            isDisbursementSuccess = true;
+            changeLoanStatusToDisbursedIfAllTranchesAreDisbursed(loan);
 
         } catch (Exception exception) {
             log.error("loan disbursement error: ", exception);
             initiateJournalTransactionsReversal();
             throw new InternalErrorException(exception.getMessage());
         }
-        return isDisbursementSuccess;
     }
 
-    public void setLoanStatusToDisbursedIfNoPendingTranchDisbursements(LoanModel loan) {
+    public void changeLoanStatusToDisbursedIfAllTranchesAreDisbursed(LoanModel loan) {
         LoanModel updatedLoan = loanRepository.findByLoanId(loan.getLoanId()).get();
         boolean hasPendingTranchDisbursement = updatedLoan.getDisbursementTranches().stream().anyMatch(tranch -> !tranch.isDisbursed());
         updatedLoan.setStatus(hasPendingTranchDisbursement ? LoanStatus.PARTIALLY_DISBURSED : LoanStatus.DISBURSED);

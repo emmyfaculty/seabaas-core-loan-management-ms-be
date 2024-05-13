@@ -11,6 +11,7 @@ import com.bazaratech.seabaas.dto.response.LoanResponseBodyDto;
 import com.bazaratech.seabaas.dto.response.LoanResponseDto;
 import com.bazaratech.seabaas.enums.AccountEventEnum;
 import com.bazaratech.seabaas.enums.LoanActivityState;
+import com.bazaratech.seabaas.enums.LoanTenorPeriod;
 import com.bazaratech.seabaas.enums.LoanTypesEnum;
 import com.bazaratech.seabaas.exceptions.BadRequestException;
 import com.bazaratech.seabaas.exceptions.UnAuthorizedAccess;
@@ -26,11 +27,13 @@ import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 
+import java.math.BigDecimal;
+import java.math.RoundingMode;
+import java.time.Duration;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
-import static com.bazaratech.seabaas.util.DateTimeUtil.getCurrentTimestamp;
 
 @Slf4j
 public class CommonUtil {
@@ -174,5 +177,29 @@ public class CommonUtil {
         systemEventsAuditModel.setUserAgent(httpServletRequest.getHeader("User-Agent"));
 
         systemEventsAuditService.createEvent(systemEventsAuditModel);
+    }
+
+    public static BigDecimal getTotalNumberOfDays(Integer value, LoanTenorPeriod duration) {
+        Duration durationObj;
+        switch (duration) {
+            case HOURS:
+                durationObj = Duration.ofHours(value.longValue());
+                break;
+            case DAYS:
+                return BigDecimal.valueOf(value.longValue());
+            case WEEKS:
+                durationObj = Duration.ofDays(value.longValue());
+                break;
+            case MONTHS:
+                durationObj = Duration.ofDays(value.longValue() * 30);
+                break;
+            case YEARS:
+                durationObj = Duration.ofDays(value.longValue() * 365);
+                break;
+            default:
+                throw new BadRequestException("Invalid duration: " + duration);
+        }
+
+        return BigDecimal.valueOf(durationObj.toDays());
     }
 }

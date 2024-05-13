@@ -32,6 +32,7 @@ import com.bazaratech.seabaas.repository.LoanActorsRepository;
 import com.bazaratech.seabaas.repository.LoanAssetRepository;
 import com.bazaratech.seabaas.repository.LoanRepository;
 import com.bazaratech.seabaas.services.SystemEventsAuditService;
+import com.bazaratech.seabaas.util.CommonUtil;
 import com.bazaratech.seabaas.util.LoanAccountNumberGenerator;
 import com.bazaratech.seabaas.util.ModelMapperUtil;
 import com.bazaratech.seabaas.util.SystemsAuditUtil;
@@ -255,10 +256,23 @@ public class CorporateLoanService {
                 log.error("LoanService | createLoan | Trenches Disbursement requires principal percentages and disbursement dates to be specified!");
                 throw new BadRequestException("Trenches Disbursement requires principal percentages and disbursement dates to be specified!");
             }
+
+            BigDecimal numberOfDays = CommonUtil.getTotalNumberOfDays(
+                    request.getLoan().getTenorValue(),
+                    request.getLoan().getTenorPeriod()
+            );
+            LocalDate maxLoanTenorDate = LocalDate.now().plusDays(numberOfDays.longValue());
+            // throw exception if schedule date falls out of the loan tenor period
+            if (request.getLoan().getDisbursementTranches().stream().anyMatch(
+                    tranch -> tranch.getScheduledDisbursementDate().toLocalDateTime().toLocalDate().isAfter(maxLoanTenorDate))) {
+                log.error("LoanService | createLoan | All disbursements dates must be within the Loan Tenor Period!");
+                throw new BadRequestException("All disbursements dates must be within the Loan Tenor Period!");
+            }
+
             // throw exception if percentages specified across all trenches does not add up-to 100%
             if (request.getLoan().getDisbursementTranches().stream().mapToInt(tranch -> tranch.getPercentage()).sum() != 100) {
-                log.error("LoanService | createLoan | Percentage Values specified in disbursement tranches must add up-to 100%");
-                throw new BadRequestException("Percentage Values specified in disbursement tranches must add up-to 100%!");
+                log.error("LoanService | createLoan | Total percentage value of all disbursement tranches must add up-to 100%");
+                throw new BadRequestException("Total percentage value of all disbursement tranches must add up-to 100%!");
             }
             // throw exception if equity amount exceeds the amount specified for the 1st trench disbursement.
             if (request.getLoan().getEquityContribution() != null) {
@@ -475,11 +489,14 @@ public class CorporateLoanService {
         } else {
             //update the loan object and send the update loan object to "disbursementToCustomer" method. At this stage, we should persist the changes to DB until loan is fully disbursed
             updatedLoan = changeLoanObjectStatusToApproved(request.getApprovalStatus(), request.getApproverComment(), userProfile, existingLoan);
-            loanDisbursementService.disburseLoanToCustomer(updatedLoan, accessToken);
-
+            if (updatedLoan.isTranchedDisbursementEnabled() && CommonUtil.hasAnyDueTranchDisbusement(updatedLoan)) {
+                loanDisbursementService.disburseLoanInTranchesToCustomer(updatedLoan, accessToken);
+            } else {
+                loanDisbursementService.disburseLoanToCustomer(updatedLoan, accessToken);
+            }
             loanResponse = getLoanResponseBodyDto(updatedLoan);
             RequestBodyWrapperDto requestBodyWrapperDto = new RequestBodyWrapperDto();
-            logLoanActivities(requestBodyWrapperDto, loanId, LoanActivityState.PERFORMING, "Individual loan approved and disbursed by " + userProfile.getFirstname(), userProfile,"");
+            logLoanActivities(requestBodyWrapperDto, loanId, LoanActivityState.PERFORMING, loanResponse.getLoanTypeName()+" loan approved and disbursed by " + userProfile.getFirstname(), userProfile,"");
 
             recordSystemsAuditEvent(requestBodyWrapperDto, userProfile,"disburseLoan", loanId, LoanActivityState.PERFORMING, httpServletRequest);
             systemsAuditUtil.populateSuccessCall(auditLogPublisherService,accessToken,userProfile,httpServletRequest, new Gson().toJson(request),new Gson().toJson(convertModelToDto(existingLoan)),startTime,"loan-approval-disbursement");
