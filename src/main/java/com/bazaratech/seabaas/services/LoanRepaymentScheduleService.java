@@ -64,6 +64,7 @@ public class LoanRepaymentScheduleService {
                                                                     HttpServletRequest httpServletRequest, UserProfileDto userProfile, LoanScheduleType loanScheduleType) {
 
         startTime = LocalDateTime.now();
+
         Optional<LoanModel> loanOptional = Optional.of(loanRepository.findById(loanId))
                 .orElseThrow(() -> new BadRequestException("Loan not found"));
 
