@@ -364,7 +364,7 @@ public class CorporateLoanDisbursementService {
 
                                 // create a chargeAndTax object representing the transaction that will later be logged into the database
                                 CustomerJournalDto customerJournalDto = createCustomerJournal(loan, currency, chargeCreditEntry, chargeDebitEntry);
-                                ChargeAndTaxModel chargeAndTaxModel = createChargeObjectAppendToCollections(loan, principalAmount, disbursementTrancheModel, customerJournalDto, charge, chargeResponseBodyDto, totalPayableCharge);
+                                ChargeAndTaxModel chargeAndTaxModel = createChargeObjectAppendToCollections(loan, principalAmount, disbursementTrancheModel, customerJournalDto, charge, totalPayableCharge);
                                 postJournalAndUpdateChargeTaxRecordInDB(loan, customerJournalDto, chargeAndTaxModel);
 
                                 // if this charge is subject to tax, then calculate the tax amount and create a journal for each of the applicable tax.
@@ -392,7 +392,7 @@ public class CorporateLoanDisbursementService {
 
                                                 // create a tax object representing the transaction that will later be logged into the database
                                                 CustomerJournalDto customerJournal = createCustomerJournal(loan, taxResponseBodyDto.getData().getCurrency(), taxCreditEntry, taxDebitEntry);
-                                                ChargeAndTaxModel taxModel = createChargeObjectAppendToCollections(loan, principalAmount, disbursementTrancheModel, customerJournal, charge, taxResponseBodyDto, totalPayableTax);
+                                                ChargeAndTaxModel taxModel = createChargeObjectAppendToCollections(loan, principalAmount, disbursementTrancheModel, customerJournal, charge, totalPayableTax);
 
                                                 postJournalAndUpdateChargeTaxRecordInDB(loan, customerJournal, taxModel);
 
@@ -484,7 +484,7 @@ public class CorporateLoanDisbursementService {
 
                                 // create a chargeAndTax object representing the transaction that will later be logged into the database
                                 CustomerJournalDto customerJournalDto = createCustomerJournal(loan, currency, taxCreditEntry, taxDebitEntry);
-                                ChargeAndTaxModel chargeAndTaxModel = createChargeObjectAppendToCollections(loan, principalAmt, disbursementTrancheModel, customerJournalDto, tax, taxResponseBodyDto.getData(), totalPayableTax);
+                                ChargeAndTaxModel chargeAndTaxModel = createChargeObjectAppendToCollections(loan, principalAmt, disbursementTrancheModel, customerJournalDto, tax, totalPayableTax);
                                 postJournalAndUpdateChargeTaxRecordInDB(loan, customerJournalDto, chargeAndTaxModel);
 
                             }
@@ -496,15 +496,14 @@ public class CorporateLoanDisbursementService {
     private ChargeAndTaxModel createChargeObjectAppendToCollections(LoanModel loan, Double principalAmount,
                                                                              CorporateDisbursementTranchesModel disbursementTrancheModel,
                                                                              CustomerJournalDto customerJournalDto, ChargesTaxesPenaltyDto charge,
-                                                                             Object chargeResponseBodyDto, Double totalPayableCharge) {
+                                                                             Double totalPayableCharge) {
 
-        // create a charge object representing the transaction that will later be saved in database
         String journalRequestJson = null;
         try {
             journalRequestJson = objectMapper.writeValueAsString(customerJournalDto);
         } catch (JsonProcessingException exception) {
             log.error(exception.getLocalizedMessage());
-        } // skips the conversion of object to json
+        }
 
         ChargeAndTaxModel chargeModel = new ChargeAndTaxModel();
         chargeModel.setChargeType(charge.getChargeType().name());
