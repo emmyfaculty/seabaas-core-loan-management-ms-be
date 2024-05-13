@@ -94,7 +94,7 @@ public class LoanScheduleController {
         if (isCorporateLoan(loanType))
             response.put("data", corporateLoanRepaymentScheduleService.generateLoanRepaymentSchedule(loanId, token, httpServletRequest, userProfile));
       
-        response.put("data", loanRepaymentScheduleService.generateLoanRepaymentSchedule(loanId, token, httpServletRequest, userProfile));
+        response.put("data", loanRepaymentScheduleService.generateLoanRepaymentSchedule(loanId, token, httpServletRequest, userProfile, LoanScheduleType.NEW));
 
         return ResponseEntity.ok(response);
     }
