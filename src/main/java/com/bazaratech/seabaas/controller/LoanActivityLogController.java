@@ -11,6 +11,8 @@ import com.bazaratech.seabaas.util.CommonUtil;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.beans.propertyeditors.UUIDEditor;
+import org.springframework.data.repository.query.Param;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.WebDataBinder;
@@ -36,15 +38,13 @@ public class LoanActivityLogController {
 
     private final LoanActivityService loanActivityService;
     private final CorporateLoanActivityService corporateLoanActivityService;
-    private final HttpServletRequest httpServletRequest;
     private final RetrieveUserDetailsService retrieveUserDetailsService;
 
     public LoanActivityLogController(LoanActivityService loanActivityService,
-                                     CorporateLoanActivityService corporateLoanActivityService, HttpServletRequest httpServletRequest,
+                                     CorporateLoanActivityService corporateLoanActivityService,
                                      RetrieveUserDetailsService retrieveUserDetailsService) {
         this.loanActivityService = loanActivityService;
         this.corporateLoanActivityService = corporateLoanActivityService;
-        this.httpServletRequest = httpServletRequest;
         this.retrieveUserDetailsService = retrieveUserDetailsService;
     }
 
@@ -56,9 +56,10 @@ public class LoanActivityLogController {
     @GetMapping(value = "/loan-activity-log/{loanId}", produces = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<ResponseBodyWrapperDto<List<LoanActivityModel>>> getLoanActivityByLoanId(
             @PathVariable UUID loanId,
-            @RequestHeader("Authorization") String authorizationHeader,
-            @RequestHeader(value = "loanType", required = false) LoanTypesEnum loanType,
+            @RequestHeader HttpHeaders headers,
+            @Param("loanType") LoanTypesEnum loanType,
             HttpServletRequest httpServletRequest) {
+        String authorizationHeader = headers.getFirst(HttpHeaders.AUTHORIZATION);
         String token = retrieveToken(authorizationHeader);
         UserProfileDto userProfile = CommonUtil.getUserDetails(retrieveUserDetailsService, token);
         if (isCorporateLoan(loanType))

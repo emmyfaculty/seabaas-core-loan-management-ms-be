@@ -2,8 +2,10 @@ package com.bazaratech.seabaas.controller;
 
 import com.bazaratech.seabaas.client.user.RetrieveUserDetailsService;
 import com.bazaratech.seabaas.client.user.UserProfileDto;
+import com.bazaratech.seabaas.corporate.services.CorporateLoanLiquidationService;
 import com.bazaratech.seabaas.dto.request.LoanLiquidationDto;
 import com.bazaratech.seabaas.dto.response.ResponseBodyWrapperDto;
+import com.bazaratech.seabaas.enums.LoanTypesEnum;
 import com.bazaratech.seabaas.services.LoanLiquidationService;
 import com.bazaratech.seabaas.util.CommonUtil;
 import io.swagger.v3.oas.annotations.Operation;
@@ -16,6 +18,7 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.propertyeditors.UUIDEditor;
+import org.springframework.data.repository.query.Param;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.validation.annotation.Validated;
@@ -25,6 +28,9 @@ import org.springframework.web.bind.annotation.*;
 import java.util.Map;
 import java.util.UUID;
 
+import static com.bazaratech.seabaas.util.CommonUtil.isCorporateLoan;
+import static com.bazaratech.seabaas.util.CommonUtil.retrieveToken;
+
 @Tag(name = "Loan-Liquidation", description = "Loan Liquidation APIs")
 @CrossOrigin
 @RestController
@@ -33,6 +39,7 @@ import java.util.UUID;
 public class LoanLiquidationController {
 
     private final LoanLiquidationService loanLiquidationService;
+    private final CorporateLoanLiquidationService corporateLoanLiquidationService;
     private final RetrieveUserDetailsService retrieveUserDetailsService;
     private final HttpServletRequest httpServletRequest;
 
@@ -44,7 +51,8 @@ public class LoanLiquidationController {
 
     @Autowired
     public LoanLiquidationController(LoanLiquidationService loanLiquidationService,
-                                     RetrieveUserDetailsService retrieveUserDetailsService, HttpServletRequest httpServletRequest) {
+                                     CorporateLoanLiquidationService corporateLoanLiquidationService, RetrieveUserDetailsService retrieveUserDetailsService, HttpServletRequest httpServletRequest) {
+        this.corporateLoanLiquidationService = corporateLoanLiquidationService;
         this.retrieveUserDetailsService = retrieveUserDetailsService;
         this.httpServletRequest = httpServletRequest;
         this.loanLiquidationService = loanLiquidationService;
@@ -59,10 +67,15 @@ public class LoanLiquidationController {
     })
 
     @PostMapping(value = "full-liquidation/request/", produces = MediaType.APPLICATION_JSON_VALUE)
-    public ResponseEntity<ResponseBodyWrapperDto<String>> requestFullLoanLiquidation(@RequestHeader(value = "accessToken") String token,
+    public ResponseEntity<ResponseBodyWrapperDto<String>> requestFullLoanLiquidation(@RequestHeader("Authorization") String authorizationHeader,
+                                                                                     @Param("loanType") LoanTypesEnum loanType,
                                                                                      @RequestBody @Valid LoanLiquidationDto loanLiquidationDto){
 
+        String token = retrieveToken(authorizationHeader);
         UserProfileDto userProfile = CommonUtil.getUserDetails(retrieveUserDetailsService, token);
+        if(isCorporateLoan(loanType)){
+            return ResponseEntity.ok(corporateLoanLiquidationService.requestFullLoanLiquidation(loanLiquidationDto,userProfile, token,httpServletRequest));
+        }
 
         return ResponseEntity.ok(loanLiquidationService.requestFullLoanLiquidation(loanLiquidationDto, userProfile, token, httpServletRequest));
     }

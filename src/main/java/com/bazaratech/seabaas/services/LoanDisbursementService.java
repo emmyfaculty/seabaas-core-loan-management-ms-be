@@ -675,7 +675,7 @@ public class LoanDisbursementService {
                 case COMPARE_TAX_TYPE -> {
                     double percentageValue = Double.parseDouble(taxValue.getCompare_tax_percentage_value()) / 100;
                     double computedPercentageCharge = (percentageValue * principleAmount);
-                    totalTax += computedPercentageCharge > Double.parseDouble(taxValue.getTax_amount()) ? computedPercentageCharge : Double.parseDouble(taxValue.getTax_amount());
+                    totalTax += Math.max(computedPercentageCharge, Double.parseDouble(taxValue.getTax_amount()));
                 }
             }
         }
@@ -883,8 +883,8 @@ public class LoanDisbursementService {
                     .build();
 
         } catch (Exception exception) {
-            log.error("An error occurred while trying initiate journal transaction reversal for transactionId: {} Exception Details {}", journalTransactionReversalDto.getTransactionId(), journalResponseStatus.getError_message());
-            throw new InternalErrorException("An error occurred while trying initiate journal transaction reversal for transactionId: " + journalTransactionReversalDto.getTransactionId() + " Exception Details" + journalResponseStatus.getError_message());
+            log.error("An error occurred while trying initiate journal transaction reversal for transactionId: {} Exception Details {}", journalTransactionReversalDto.getTransactionId(), exception.getLocalizedMessage());
+            throw new InternalErrorException("An error occurred while trying initiate journal transaction reversal for transactionId: " + journalTransactionReversalDto.getTransactionId() + " Exception Details" + exception.getLocalizedMessage());
         }
         return journalResponseStatus;
     }
