@@ -70,7 +70,7 @@ public class LoanLiquidationController {
 
     @PostMapping(value = "full-liquidation/request/", produces = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<ResponseBodyWrapperDto<String>> requestFullLoanLiquidation(@RequestHeader("Authorization") String authorizationHeader,
-                                                                                     @Param("loanType") LoanTypesEnum loanType,
+                                                                                     @RequestParam(value = "loanType", required = false) LoanTypesEnum loanType,
                                                                                      @RequestBody @Valid LoanLiquidationDto loanLiquidationDto){
 
         String token = retrieveToken(authorizationHeader);

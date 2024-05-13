@@ -2,9 +2,6 @@ package com.bazaratech.seabaas.dashboard;
 
 import com.bazaratech.seabaas.client.user.RetrieveUserDetailsService;
 import com.bazaratech.seabaas.client.user.UserProfileDto;
-import com.bazaratech.seabaas.dto.request.PermissionDto;
-import com.bazaratech.seabaas.dto.request.RequestBodyWrapperDto;
-import com.bazaratech.seabaas.dto.request.UserDto;
 import com.bazaratech.seabaas.dto.response.LoanResponseBodyDto;
 import com.bazaratech.seabaas.dto.response.RequestDashboardSummaryDto;
 import com.bazaratech.seabaas.dto.response.ResponseBodyWrapperDto;
@@ -20,6 +17,7 @@ import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.data.domain.Page;
+import org.springframework.data.repository.query.Param;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.validation.annotation.Validated;
@@ -35,6 +33,9 @@ import org.springframework.web.bind.annotation.RestController;
 import java.util.List;
 import java.util.UUID;
 
+import static com.bazaratech.seabaas.util.CommonUtil.isCorporateLoan;
+import static com.bazaratech.seabaas.util.CommonUtil.retrieveToken;
+
 @Tag(name = "Dashboard Filter", description = "Loan Management API")
 @RestController
 @CrossOrigin
@@ -42,11 +43,15 @@ import java.util.UUID;
 @Validated
 public class DashboardFilterController {
     private final DashboardFilterService dashboardFilterService;
+    private final CorporateDashboardFilterService corporateDashboardFilterService;
     private final HttpServletRequest httpServletRequest;
     private final RetrieveUserDetailsService retrieveUserDetailsService;
 
-    public DashboardFilterController(DashboardFilterService dashboardFilterService, HttpServletRequest httpServletRequest, RetrieveUserDetailsService retrieveUserDetailsService) {
+    String token = "Token";
+
+    public DashboardFilterController(DashboardFilterService dashboardFilterService, CorporateDashboardFilterService corporateDashboardFilterService, HttpServletRequest httpServletRequest, RetrieveUserDetailsService retrieveUserDetailsService) {
         this.dashboardFilterService = dashboardFilterService;
+        this.corporateDashboardFilterService = corporateDashboardFilterService;
         this.httpServletRequest = httpServletRequest;
         this.retrieveUserDetailsService = retrieveUserDetailsService;
     }
@@ -61,22 +66,23 @@ public class DashboardFilterController {
     public ResponseEntity<ResponseBodyWrapperDto<Page<LoanResponseBodyDto>>> loanRequestFilters(
             @RequestParam(name = "page", defaultValue = "0") int page,
             @RequestParam(name = "size", defaultValue = "50") int size,
-            @RequestHeader(value = "accessToken") String token,
-            @RequestParam("userId") UUID userId,
-            @RequestParam("username") String username,
+            @RequestHeader("Authorization") String authorizationHeader,
+            @RequestParam(value = "loanType", required = false) LoanTypesEnum loanType,
             @RequestParam(name = "loanStatus", required = false) List<LoanFilterRequestStatus> loanStatus,
             @RequestParam(name = "reviewers", required = false) String reviewers,
             @RequestParam(name = "branch", required = false) String branch,
             @RequestParam(name = "sentTo", required = false) ApprovalByEnum sentTo,
             @RequestParam(name = "initiatedBy", required = false) InitiatedByEnum initiatedBy,
             @RequestParam(value = "fromDate", required = false) String startDate,
-            @RequestParam(value = "toDate", required = false) String endDate
+            @RequestParam(value = "toDate", required = false) String endDate,HttpServletRequest httpServletRequest
     ) {
-
+        token = retrieveToken(authorizationHeader);
         UserProfileDto userProfile = CommonUtil.getUserDetails(retrieveUserDetailsService, token);
+        if (isCorporateLoan(loanType))
+            return ResponseEntity.ok(corporateDashboardFilterService.getAllLoanRequestsWithFilters(loanStatus, reviewers, branch, sentTo, initiatedBy,startDate,endDate
+                    , CommonUtil.pageable(page, size), httpServletRequest, userProfile, token));
 
-        return ResponseEntity.ok(dashboardFilterService.getAllLoanRequestsWithFilters(
-                userId, username, loanStatus, reviewers, branch, sentTo, initiatedBy,startDate,endDate
+        return ResponseEntity.ok(dashboardFilterService.getAllLoanRequestsWithFilters(loanStatus, reviewers, branch, sentTo, initiatedBy,startDate,endDate
                 , CommonUtil.pageable(page, size), httpServletRequest, userProfile, token));
 
     }
@@ -91,9 +97,8 @@ public class DashboardFilterController {
     public ResponseEntity<ResponseBodyWrapperDto<Page<LoanResponseBodyDto>>> loanRecordFilters(
             @RequestParam(name = "page", defaultValue = "0") int page,
             @RequestParam(name = "size", defaultValue = "50") int size,
-            @RequestHeader(value = "accessToken") String token,
-            @RequestParam("userId") UUID userId,
-            @RequestParam("username") String username,
+            @RequestHeader("Authorization") String authorizationHeader,
+            @RequestParam(value = "loanType", required = false) LoanTypesEnum loanType,
             @RequestParam(name = "loanStatus", required = false) List<LoanFilterRecordStatus> loanStatus,
             @RequestParam(name = "productIds", required = false) List<String> productIds,
             @RequestParam(name = "branch", required = false) String branch,
@@ -103,10 +108,14 @@ public class DashboardFilterController {
             @RequestParam(value = "toDate", required = false) String endDate
     ) {
 
+        token = retrieveToken(authorizationHeader);
         UserProfileDto userProfile = CommonUtil.getUserDetails(retrieveUserDetailsService, token);
 
-        return ResponseEntity.ok(dashboardFilterService.getAllLoansRecordsWithFilters(
-                userId, username, loanStatus, productIds, branch, approvedBy, createdBy,startDate,endDate
+        if (isCorporateLoan(loanType))
+            return ResponseEntity.ok(corporateDashboardFilterService.getAllLoansRecordsWithFilters(loanStatus, productIds, branch, approvedBy, createdBy,startDate,endDate
+                    , CommonUtil.pageable(page, size), httpServletRequest, userProfile, token));
+
+        return ResponseEntity.ok(dashboardFilterService.getAllLoansRecordsWithFilters(loanStatus, productIds, branch, approvedBy, createdBy,startDate,endDate
                 , CommonUtil.pageable(page, size), httpServletRequest, userProfile, token));
 
     }
@@ -118,13 +127,15 @@ public class DashboardFilterController {
             @ApiResponse(responseCode = "401",description = "Unauthorized", content = { @Content(schema = @Schema()) })
     })
     @GetMapping(value = "request/summary", produces = MediaType.APPLICATION_JSON_VALUE)
-    public ResponseEntity<ResponseBodyWrapperDto<RequestDashboardSummaryDto>> fetchRequestDashboardSummary(@RequestHeader(value = "accessToken") String token,
-                                                                                                           @RequestParam("userId") UUID userId,
-                                                                                                           @RequestParam("username") String username,
+    public ResponseEntity<ResponseBodyWrapperDto<RequestDashboardSummaryDto>> fetchRequestDashboardSummary(@RequestHeader("Authorization") String authorizationHeader,
+                                                                                                           @RequestParam(value = "loanType", required = false) LoanTypesEnum loanType,
                                                                                                            @RequestParam(name = "sentTo", required = false) ApprovalByEnum sentTo,
                                                                                                            @RequestParam(name = "initiatedBy", required = false) InitiatedByEnum initiatedBy,
                                                                                                            @RequestParam(name = "branch", required = false) String branch) {
+        token = retrieveToken(authorizationHeader);
         UserProfileDto userProfile = CommonUtil.getUserDetails(retrieveUserDetailsService, token);
+        if (isCorporateLoan(loanType))
+            return ResponseEntity.ok(corporateDashboardFilterService.getRequestDashboardSummary(httpServletRequest, userProfile, token, sentTo, initiatedBy, branch));
 
         return ResponseEntity.ok(dashboardFilterService.getRequestDashboardSummary(httpServletRequest, userProfile, token, sentTo, initiatedBy, branch));
 
@@ -138,15 +149,18 @@ public class DashboardFilterController {
             @ApiResponse(responseCode = "401", description = "Unauthorized", content = { @Content(schema = @Schema()) })
     })
     @GetMapping(value = "/requests/updated-on", produces = MediaType.APPLICATION_JSON_VALUE)
-    public ResponseBodyWrapperDto<Page<LoanResponseBodyDto>> getAllLoansByLastUpdatedOn(@RequestHeader(value = "accessToken") String token,
-                                                                                  @RequestParam("userId") UUID userId,
-                                                                                  @RequestParam("username") String username,
+    public ResponseBodyWrapperDto<Page<LoanResponseBodyDto>> getAllLoansByLastUpdatedOn(@RequestHeader("Authorization") String authorizationHeader,
+                                                                                        @RequestParam(value = "loanType", required = false) LoanTypesEnum loanType,
                                                                                         @RequestParam("fromDate") String startDate,
                                                                                         @RequestParam("toDate") String endDate,
-                                                                                  @RequestParam(name = "page", defaultValue = "0") int page,
-                                                                                  @RequestParam(name = "size", defaultValue = "50") int size) {
+                                                                                        @RequestParam(name = "page", defaultValue = "0") int page,
+                                                                                        @RequestParam(name = "size", defaultValue = "50") int size) {
 
+        token = retrieveToken(authorizationHeader);
         UserProfileDto userProfile = CommonUtil.getUserDetails(retrieveUserDetailsService, token);
+        if (isCorporateLoan(loanType))
+            return ResponseEntity.ok(dashboardFilterService.getAllLoansByLastUpdatedOn(startDate, endDate,CommonUtil.pageable(page, size)
+                    ,httpServletRequest, userProfile, token)).getBody();
 
         return ResponseEntity.ok(dashboardFilterService.getAllLoansByLastUpdatedOn(startDate, endDate,CommonUtil.pageable(page, size)
                 ,httpServletRequest, userProfile, token)).getBody();
@@ -161,11 +175,14 @@ public class DashboardFilterController {
             @ApiResponse(responseCode = "500",description = "Internal Server Error", content = { @Content(schema = @Schema()) })
     })
     @DeleteMapping(value = "/{loanId}",produces = MediaType.APPLICATION_JSON_VALUE)
-    public ResponseEntity<ResponseBodyWrapperDto<LoanResponseBodyDto>> cancelLoan(@PathVariable("loanId") UUID loanId, @RequestHeader(value = "accessToken") String token,
-                                                                                  @RequestParam("userId") UUID userId,
-                                                                                  @RequestParam("username") String username) {
+    public ResponseEntity<ResponseBodyWrapperDto<LoanResponseBodyDto>> cancelLoan(@PathVariable("loanId") UUID loanId, @RequestHeader("Authorization") String authorizationHeader,
+                                                                                  @RequestParam(value = "loanType", required = false) LoanTypesEnum loanType) {
+        token = retrieveToken(authorizationHeader);
         UserProfileDto userProfile = CommonUtil.getUserDetails(retrieveUserDetailsService, token);
         try {
+            if (isCorporateLoan(loanType))
+                return ResponseEntity.ok(corporateDashboardFilterService.cancelLoan(loanId, httpServletRequest, userProfile, token));
+
             return ResponseEntity.ok(dashboardFilterService.cancelLoan(loanId, httpServletRequest, userProfile, token));
         } catch (NotFoundException e) {
             throw new NotFoundException("Loan with loan id: "+loanId+" not found");
