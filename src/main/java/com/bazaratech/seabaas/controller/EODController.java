@@ -14,6 +14,7 @@ import jakarta.servlet.http.HttpServletRequest;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.propertyeditors.UUIDEditor;
+import org.springframework.data.repository.query.Param;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.WebDataBinder;
@@ -53,7 +54,7 @@ public class EODController {
     @GetMapping(value = "/run",produces = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<ResponseBodyWrapperDto<String>> getLoanActivityByLoanId(
             @RequestHeader("Authorization") String authorizationHeader,
-            @RequestHeader(value = "loanType", required = false) LoanTypesEnum loanType,
+            @Param("loanType") LoanTypesEnum loanType,
             HttpServletRequest httpServletRequest) {
 
        String token = retrieveToken(authorizationHeader);

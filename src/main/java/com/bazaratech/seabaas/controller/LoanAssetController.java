@@ -18,6 +18,7 @@ import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.servlet.http.HttpServletRequest;
+import org.springframework.data.repository.query.Param;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.CrossOrigin;
@@ -69,7 +70,7 @@ public class LoanAssetController {
                                                                                @RequestPart("assetDetails") String assetDetails,
                                                                                @RequestPart("files") List<MultipartFile> files,
                                                                                @RequestHeader("Authorization") String authorizationHeader,
-                                                                               @RequestHeader(value = "loanType", required = false) LoanTypesEnum loanType,
+                                                                               @Param("loanType") LoanTypesEnum loanType,
                                                                                HttpServletRequest httpServletRequest) {
         String token = retrieveToken(authorizationHeader);
         UserProfileDto userProfile = CommonUtil.getUserDetails(retrieveUserDetailsService, token);
@@ -93,7 +94,7 @@ public class LoanAssetController {
     @GetMapping(produces = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<ResponseBodyWrapperDto<List<LoanAssetDto>>> loanAssets(@RequestParam(name = "loanId") UUID loanId,
                                                                                  @RequestHeader("Authorization") String authorizationHeader,
-                                                                                 @RequestHeader(value = "loanType", required = false) LoanTypesEnum loanType,
+                                                                                 @Param("loanType") LoanTypesEnum loanType,
                                                                                  HttpServletRequest httpServletRequest) {
 
         String token = retrieveToken(authorizationHeader);
@@ -113,7 +114,7 @@ public class LoanAssetController {
     @DeleteMapping(value = "/{collateralId}", produces = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<ResponseBodyWrapperDto<List<LoanAssetDto>>> deleteLoanAssets(@PathVariable(name = "collateralId") UUID collateralId,
                                                                                        @RequestHeader("Authorization") String authorizationHeader,
-                                                                                       @RequestHeader(value = "loanType", required = false) LoanTypesEnum loanType,
+                                                                                       @Param("loanType") LoanTypesEnum loanType,
                                                                                        HttpServletRequest httpServletRequest) {
         String token = retrieveToken(authorizationHeader);
         UserProfileDto userProfile = CommonUtil.getUserDetails(retrieveUserDetailsService, token);
