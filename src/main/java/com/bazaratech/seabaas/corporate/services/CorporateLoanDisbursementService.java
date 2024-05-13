@@ -512,18 +512,8 @@ public class CorporateLoanDisbursementService {
         chargeModel.setChargeAmountType(charge.getChargeType().name());
         chargeModel.setCharge(totalPayableCharge);
         chargeModel.setPercentCharge(String.valueOf(charge.getChargeValue()));
-        if (chargeResponseBodyDto instanceof ChargeResponseBodyDto) {
-            chargeModel.setLedger(((ChargeResponseBodyDto) chargeResponseBodyDto).getData().getCharge_impacted_ledgers().get(0).getLedger_code());
-        } else if (chargeResponseBodyDto instanceof TaxResponseBodyDto) {
-            chargeModel.setLedger(((TaxResponseBodyDto) chargeResponseBodyDto).getData().getTax_impacted_ledgers().get(0).getLedger_code());
-        }
         chargeModel.setApprovedDate(LocalDateTime.now());
-        if (chargeResponseBodyDto instanceof ChargeResponseBodyDto) {
-            chargeModel.setDescription("Upfront " + charge.getChargeName()
-                    + " on loan disbursement of " + charge.getCurrency() + ". " + principalAmount);
-        } else if (chargeResponseBodyDto instanceof TaxResponseBodyDto) {
-            chargeModel.setDescription("Tax charge for :" + ((TaxResponseBodyDto) chargeResponseBodyDto).getData().getName());
-        }
+        chargeModel.setDescription("Upfront " + charge.getChargeName() + " on loan disbursement of " + loan.getCurrency() + ". " + principalAmount);
         chargeModel.setInitiateChargeDeduction(true);
         chargeModel.setApprovedDate(LocalDateTime.now());
         chargeModel.setJournalPosted(false);
@@ -534,7 +524,9 @@ public class CorporateLoanDisbursementService {
         chargeModel.setCreatedBy(SYSTEM_NAME);
         chargeModel.setCreatedById(loan.getReviewedById());
         chargeModel.setDateCreated(LocalDateTime.now());
-        chargeModel.setDisbursementTranchId(disbursementTrancheModel);
+        if (disbursementTrancheModel != null) {
+            chargeModel.setDisbursementTranchId(disbursementTrancheModel);
+        }
         ChargeAndTaxModel chargeAndTaxModel = chargesAndTaxesRepository.save(chargeModel);
 
         return chargeAndTaxModel;
