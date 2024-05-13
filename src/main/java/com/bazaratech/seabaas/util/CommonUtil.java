@@ -9,6 +9,7 @@ import com.bazaratech.seabaas.client.user.UserProfileDto;
 import com.bazaratech.seabaas.dto.AccountingEntryDto;
 import com.bazaratech.seabaas.dto.LoanDto;
 import com.bazaratech.seabaas.dto.response.LoanResponseBodyDto;
+import com.bazaratech.seabaas.dto.response.LoanResponseDto;
 import com.bazaratech.seabaas.enums.AccountEventEnum;
 import com.bazaratech.seabaas.enums.LoanActivityState;
 import com.bazaratech.seabaas.enums.LoanTypesEnum;
@@ -28,10 +29,11 @@ import org.springframework.data.domain.Sort;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
+import static com.bazaratech.seabaas.util.DateTimeUtil.getCurrentTimestamp;
 
-// Class for all the common utility functions
 @Slf4j
 public class CommonUtil {
+
     public static final String INVALID_OR_EXPIRED_TOKEN = "Invalid or expired token";
     static LoanResponseBodyDto loanResponse = new LoanResponseBodyDto();
     public CommonUtil(){}
@@ -138,11 +140,11 @@ public class CommonUtil {
         loanResponse.setRecordStatus(existingLoan.getRequestStatus());
         return loanResponse;
     }
-    public static LoanDto fromEntity(LoanModel loanModel) {
+    public static LoanResponseDto fromEntity(LoanModel loanModel) {
         ModelMapper modelMapper = ModelMapperUtil.getModelMapper();
-        return modelMapper.map(loanModel, LoanDto.class);
+        return modelMapper.map(loanModel, LoanResponseDto.class);
     }
-    public static LoanDto convertModelToDto(LoanModel loanModel) {
+    public static LoanResponseDto convertModelToDto(LoanModel loanModel) {
         return fromEntity(loanModel);
     }
 
