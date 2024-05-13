@@ -1,4 +1,4 @@
-CREATE TABLE IF NOT EXISTS temp_loan_model (
+CREATE TABLE IF NOT EXISTS temp_loan (
    id uuid PRIMARY KEY,
    customer_name character varying(255) NOT NULL,
     customer_id character varying(255) NOT NULL,

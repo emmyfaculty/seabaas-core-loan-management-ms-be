@@ -1,7 +1,6 @@
 package com.bazaratech.seabaas.model;
 
 import com.bazaratech.seabaas.enums.*;
-import com.fasterxml.jackson.annotation.JsonManagedReference;
 import jakarta.persistence.*;
 import jakarta.validation.constraints.NotNull;
 import lombok.Data;
@@ -13,15 +12,14 @@ import java.io.Serializable;
 import java.math.BigDecimal;
 import java.math.BigInteger;
 import java.sql.Timestamp;
-import java.util.Collection;
 import java.util.UUID;
 
 @Data
 @Entity
-@Table(name = "temp_loan_model")
+@Table(name = "temp_loan")
 @Setter
 @Getter
-public class TempLoanModel implements Serializable {
+public class TempLoan implements Serializable {
     private static final long serialVersionUID = 1L;
     @Id
     @Basic(optional = false)
