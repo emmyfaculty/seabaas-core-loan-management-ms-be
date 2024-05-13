@@ -26,7 +26,7 @@ public interface LoanRepository extends JpaRepository<LoanModel, UUID> {
     List<LoanModel> findByProductIdAndRequestStatusOrderByDateCreatedDesc(UUID product,RequestStatusEnum requestStatus);
 
     List<LoanModel> findByCreatedByIdAndApplicationStageAndRequestStatusOrderByDateCreatedDesc(UUID userId, LoanActivityState loanActivityState, RequestStatusEnum requestStatus);
-
+    Optional<LoanModel> findByLoanIdAndStatus(UUID id, LoanStatus status);
     Optional<LoanModel> findByLoanId(UUID loanId);
     Optional<LoanModel> findByLoanIdAndRequestStatus(UUID loanId, RequestStatusEnum active);
 
