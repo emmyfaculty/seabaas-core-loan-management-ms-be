@@ -1,0 +1,17 @@
+drop table IF EXISTS temp_loan_repayment_schedule CASCADE;
+drop table IF EXISTS corporate_charge_and_tax CASCADE;
+drop table IF EXISTS corporate_disburse_loan_details CASCADE;
+drop table IF EXISTS corporate_eod_record CASCADE;
+drop table IF EXISTS corporate_equity_contribution CASCADE;
+drop table IF EXISTS corporate_interest_accrual_activity CASCADE;
+drop table IF EXISTS corporate_loan_activity CASCADE;
+drop table IF EXISTS corporate_loan_actors CASCADE;
+drop table IF EXISTS corporate_loan_reconciliation_activity CASCADE;
+drop table IF EXISTS corporate_loan_repayment_activity CASCADE;
+drop table IF EXISTS corporate_loan_repayment_schedule CASCADE;
+drop table IF EXISTS corporate_loans CASCADE;
+drop table IF EXISTS corporate_loans_activity CASCADE;
+drop table IF EXISTS corporate_loans_actors CASCADE;
+drop table IF EXISTS corporate_loans_asset CASCADE;
+drop table IF EXISTS corporate_loans_disburse_details CASCADE;
+drop table IF EXISTS corporate_system_events_audit CASCADE;
