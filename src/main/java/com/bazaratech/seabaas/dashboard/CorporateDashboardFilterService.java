@@ -389,8 +389,6 @@ public class CorporateDashboardFilterService {
 
             systemsAuditUtil.populateSuccessCall(auditLogPublisherService,token,userProfile,httpServletRequest,
                     "","",startTime,"dashboard-loan-request-filter");
-            //log.info("DashboardFilterService | getAllLoanRequestsWithFilters | AuditLog Response: {}", new Gson().toJson(responseDto));
-            //recordSystemsAuditEvent(request, "getAllLoanRequestsWithFilters", loanRequest.getLoanId(), LoanActivityState.RETRIEVE, httpServletRequest);
             return loanResponse;
         });
 
