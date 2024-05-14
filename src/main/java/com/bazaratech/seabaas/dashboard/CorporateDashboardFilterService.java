@@ -5,6 +5,7 @@ import com.bazaratech.seabaas.client.user.UserProfileDto;
 import com.bazaratech.seabaas.dto.ApplicationStageCountDto;
 import com.bazaratech.seabaas.dto.LoanDto;
 import com.bazaratech.seabaas.dto.response.LoanResponseBodyDto;
+import com.bazaratech.seabaas.dto.response.RecordDashboardSummaryDto;
 import com.bazaratech.seabaas.dto.response.RequestDashboardSummaryDto;
 import com.bazaratech.seabaas.dto.response.ResponseBodyWrapperDto;
 import com.bazaratech.seabaas.dto.response.ResponseStatusDto;
@@ -549,5 +550,41 @@ public class CorporateDashboardFilterService {
         loanStageStatus.put(LoanFilterRecordStatus.NON_PERFORMING, LoanActivityState.NON_PERFORMING);
 
         return loanStageStatus;
+    }
+
+    public ResponseBodyWrapperDto<RecordDashboardSummaryDto> getRecordDashboardSummary(HttpServletRequest httpServletRequest, UserProfileDto userProfile, String token, ApprovalByEnum sentTo, InitiatedByEnum initiatedBy, String branch) {
+        startTime = LocalDateTime.now();
+        RecordDashboardSummaryDto recordDashboardSummaryDto = new RecordDashboardSummaryDto();
+        long totalCount = 0;
+        //Run fetch and calculation operation on DB level
+        List<ApplicationStageCountDto> applicationStageCountDtos = retrieveApplicationStageCountDtos(sentTo,initiatedBy, userProfile.getId(), branch, null, true, PRODUCT_TYPE_NAME);
+
+        for (ApplicationStageCountDto applicationStageCountDto: applicationStageCountDtos) {
+            if (applicationStageCountDto.getApplicationStage() != null) {
+                switch (applicationStageCountDto.getApplicationStage()) {
+                    case APPROVED :
+                        recordDashboardSummaryDto.setApproved(applicationStageCountDto.getCount());
+                        totalCount += applicationStageCountDto.getCount();
+                        break;
+                    case PERFORMING:
+                        recordDashboardSummaryDto.setPerforming(applicationStageCountDto.getCount());
+                        totalCount += applicationStageCountDto.getCount();
+                        break;
+                    case NON_PERFORMING:
+                        recordDashboardSummaryDto.setNonPerforming(applicationStageCountDto.getCount());
+                        totalCount += applicationStageCountDto.getCount();
+                        break;
+                    case CLOSED:
+                        recordDashboardSummaryDto.setClosed(applicationStageCountDto.getCount());
+                        totalCount += applicationStageCountDto.getCount();
+                        break;
+                }
+            }
+        }
+        recordDashboardSummaryDto.setAll(totalCount);
+        systemsAuditUtil.populateSuccessCall(auditLogPublisherService,token,userProfile,httpServletRequest, "",""
+                ,startTime,"dashboard-filter-record-summary");
+
+        return new ResponseBodyWrapperDto<>(createResponseStatusDto(), recordDashboardSummaryDto);
     }
 }
