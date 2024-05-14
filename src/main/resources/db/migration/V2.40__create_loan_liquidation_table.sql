@@ -18,4 +18,3 @@ CREATE TABLE IF NOT EXISTS "loan_actors" (
     date_approved TIMESTAMP,
     loan_id UUID
 );
-

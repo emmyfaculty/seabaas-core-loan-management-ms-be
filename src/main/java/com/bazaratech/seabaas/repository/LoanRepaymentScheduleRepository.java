@@ -29,7 +29,7 @@ public interface LoanRepaymentScheduleRepository extends JpaRepository<LoanRepay
 
     @Transactional
     @Modifying
-    @Query("Delete from LoanRepaymentScheduleModel where loanId = ?1")
+    @Query("Delete from LoanRepaymentScheduleModel where loanId = ?1 and paymentStatus != 'PAID' and paymentStatus != 'PARTIAL_PAID'")
     void deleteByLoanId(UUID loanId);
 
     List<LoanRepaymentScheduleModel> findByLoanIdAndDueDateBefore(UUID loanId, LocalDateTime now);

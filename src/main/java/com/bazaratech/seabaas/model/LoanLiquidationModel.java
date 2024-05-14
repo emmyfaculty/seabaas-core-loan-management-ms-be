@@ -4,13 +4,13 @@ import jakarta.persistence.*;
 import lombok.Getter;
 import lombok.Setter;
 
-import org.checkerframework.checker.units.qual.C;
 import org.hibernate.annotations.GenericGenerator;
 
 import com.bazaratech.seabaas.enums.LiquidationEvent;
 import com.bazaratech.seabaas.enums.LiquidationStatus;
 
 import java.io.Serializable;
+import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.UUID;
 
@@ -37,28 +37,31 @@ public class LoanLiquidationModel implements Serializable {
     private UUID loanId;
 
     @Column(name = "principal")
-    private double principal;
+    private BigDecimal principal;
 
     @Column(name = "interest")
-    private double interest;
+    private BigDecimal interest;
 
     @Column(name = "fee")
-    private double fee;
+    private BigDecimal fee;
 
     @Column(name = "penalty")
-    private double penalty;
+    private BigDecimal penalty;
 
     @Column(name = "total_paid_fees")
-    private double totalPaidFees;
+    private BigDecimal totalPaidFees;
 
     @Column(name = "total_paid_interest")
-    private double totalPaidInterest;
+    private BigDecimal totalPaidInterest;
 
     @Column(name = "total_paid_principal")
-    private double totalPaidPrincipal;
+    private BigDecimal totalPaidPrincipal;
 
     @Column(name = "total_paid_penalty")
-    private double totalPaidPenalty;
+    private BigDecimal totalPaidPenalty;
+
+    @Column(name = "total_outstanding_loan_amount")
+    private BigDecimal totalOutstandingLoanAmount;
 
     @Enumerated(EnumType.STRING)
     @Column(name = "liquidation_status")
@@ -81,5 +84,11 @@ public class LoanLiquidationModel implements Serializable {
 
     @Column(name = "date_approved")
     private LocalDateTime dateApproved;
+
+    @Column(name = "notify_customer")
+    private Boolean notifyCustomer;
+
+    @Column(name = "reason")
+    private String reason;
 
 }

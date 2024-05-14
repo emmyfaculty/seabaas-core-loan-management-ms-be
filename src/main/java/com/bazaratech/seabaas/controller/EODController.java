@@ -1,14 +1,10 @@
 package com.bazaratech.seabaas.controller;
 
-import com.bazaratech.seabaas.client.auth.AuthTokenValidatorService;
 import com.bazaratech.seabaas.client.user.RetrieveUserDetailsService;
 import com.bazaratech.seabaas.client.user.UserProfileDto;
-import com.bazaratech.seabaas.dto.LoanDto;
-import com.bazaratech.seabaas.dto.request.PermissionDto;
-import com.bazaratech.seabaas.dto.request.RequestBodyWrapperDto;
-import com.bazaratech.seabaas.dto.request.UserDto;
+import com.bazaratech.seabaas.corporate.services.CorporateEODService;
 import com.bazaratech.seabaas.dto.response.ResponseBodyWrapperDto;
-import com.bazaratech.seabaas.repository.LoanRepaymentScheduleRepository;
+import com.bazaratech.seabaas.enums.LoanTypesEnum;
 import com.bazaratech.seabaas.services.EODService;
 import com.bazaratech.seabaas.util.CommonUtil;
 
@@ -18,6 +14,7 @@ import jakarta.servlet.http.HttpServletRequest;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.propertyeditors.UUIDEditor;
+import org.springframework.data.repository.query.Param;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.WebDataBinder;
@@ -31,19 +28,22 @@ import org.springframework.web.bind.annotation.RestController;
 
 import java.util.UUID;
 
+import static com.bazaratech.seabaas.util.CommonUtil.isCorporateLoan;
+import static com.bazaratech.seabaas.util.CommonUtil.retrieveToken;
+
 @Tag(name = "EOD", description = "End of day services API")
 @CrossOrigin
 @RestController
 @RequestMapping("/api/v1/EOD")
 public class EODController {
     private final EODService eodService;
-    private final HttpServletRequest httpServletRequest;
+    private final CorporateEODService corporateEODService;
     private final RetrieveUserDetailsService retrieveUserDetailsService;
     private final Logger log = LoggerFactory.getLogger(this.getClass());
 
-    public EODController(EODService eodService, HttpServletRequest httpServletRequest, RetrieveUserDetailsService retrieveUserDetailsService) {
+    public EODController(EODService eodService, CorporateEODService corporateEODService, RetrieveUserDetailsService retrieveUserDetailsService) {
         this.eodService = eodService;
-        this.httpServletRequest = httpServletRequest;
+        this.corporateEODService = corporateEODService;
         this.retrieveUserDetailsService = retrieveUserDetailsService;
     }
 
@@ -54,30 +54,18 @@ public class EODController {
 
     @GetMapping(value = "/run",produces = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<ResponseBodyWrapperDto<String>> getLoanActivityByLoanId(
-            @RequestHeader(value = "accessToken") String token,
-            @RequestParam("userId") UUID userId,
-            @RequestParam("username") String username) {
+            @RequestHeader("Authorization") String authorizationHeader,
+            @RequestParam(value = "loanType", required = false) LoanTypesEnum loanType,
+            HttpServletRequest httpServletRequest) {
 
-        UserProfileDto userProfile = CommonUtil.getUserDetails(retrieveUserDetailsService, token);
+       String token = retrieveToken(authorizationHeader);
+       UserProfileDto userProfile = CommonUtil.getUserDetails(retrieveUserDetailsService, token);
+       if (isCorporateLoan(loanType))
+           corporateEODService.runEODService(httpServletRequest,token,userProfile);
 
-        eodService.runEODService(populateUserDetails(userId,username, null), httpServletRequest, token, userProfile);
+        eodService.runEODService(httpServletRequest, token, userProfile);
         
         return ResponseEntity.ok().build();
-    }
-
-
-
-    private RequestBodyWrapperDto populateUserDetails(UUID id, String username, UUID loanId){
-        RequestBodyWrapperDto request = new RequestBodyWrapperDto();
-        PermissionDto permission = new PermissionDto();
-        UserDto user = new UserDto();
-        LoanDto loan = new LoanDto();
-        user.setId(id);
-        user.setUsername(username);
-        permission.setUser(user);
-        request.setLoan(loan);
-        request.setPermission(permission);
-        return request;
     }
 
 }
