@@ -17,10 +17,8 @@ import com.bazaratech.seabaas.exceptions.NotFoundException;
 import com.bazaratech.seabaas.model.LoanModel;
 import com.bazaratech.seabaas.model.LoanRepaymentScheduleModel;
 import com.bazaratech.seabaas.model.TempLoanModel;
-import com.bazaratech.seabaas.model.TempLoanRepaymentScheduleModel;
 import com.bazaratech.seabaas.repository.LoanRepaymentScheduleRepository;
 import com.bazaratech.seabaas.repository.LoanRepository;
-import com.bazaratech.seabaas.repository.TempLoanRepaymentScheduleRepository;
 import com.bazaratech.seabaas.repository.TempLoanRepository;
 import com.bazaratech.seabaas.util.SystemsAuditUtil;
 import com.google.gson.Gson;
@@ -46,7 +44,6 @@ public class LoanRepaymentScheduleService {
     private final LoanRepository loanRepository;
     private final TempLoanRepository tempLoanRepository;
     private final LoanRepaymentScheduleRepository loanRepaymentScheduleRepository;
-    private final TempLoanRepaymentScheduleRepository tempLoanRepaymentScheduleRepository;
     LocalDateTime startTime = LocalDateTime.now();
     private final SystemsAuditUtil systemsAuditUtil;
     private final AuditLogPublisherService auditLogPublisherService;
@@ -54,12 +51,11 @@ public class LoanRepaymentScheduleService {
 
     @Autowired
     public LoanRepaymentScheduleService(LoanRepository loanRepository,
-                                        LoanRepaymentScheduleRepository loanRepaymentScheduleRepository, SystemsAuditUtil systemsAuditUtil, AuditLogPublisherService auditLogPublisherService, TempLoanRepaymentScheduleRepository tempLoanRepaymentScheduleRepository, TempLoanRepository tempLoanRepository) {
+                                        LoanRepaymentScheduleRepository loanRepaymentScheduleRepository, SystemsAuditUtil systemsAuditUtil, AuditLogPublisherService auditLogPublisherService, TempLoanRepository tempLoanRepository) {
         this.loanRepository = loanRepository;
         this.loanRepaymentScheduleRepository = loanRepaymentScheduleRepository;
         this.systemsAuditUtil = systemsAuditUtil;
         this.auditLogPublisherService = auditLogPublisherService;
-        this.tempLoanRepaymentScheduleRepository = tempLoanRepaymentScheduleRepository;
         this.tempLoanRepository = tempLoanRepository;
     }
 
@@ -672,34 +668,10 @@ public class LoanRepaymentScheduleService {
     private void updateLoanRepaymentSchedule(UUID loanId, LoanRepaymentScheduleDto[] loanRepaymentSchedule, LoanScheduleType loanScheduleType ) {
 
         // empty old loan schedule
-        if(loanScheduleType == LoanScheduleType.TEMP){
-            this.tempLoanRepaymentScheduleRepository.deleteByLoanId(loanId);
-        } else {
             this.loanRepaymentScheduleRepository.deleteByLoanId(loanId);
-        }
 
         for (LoanRepaymentScheduleDto LoanRepaymentScheduleDto : loanRepaymentSchedule) {
 
-            if(loanScheduleType == LoanScheduleType.TEMP) {
-                TempLoanRepaymentScheduleModel loanRepaymentScheduleModel = new TempLoanRepaymentScheduleModel();
-                loanRepaymentScheduleModel.setGracePeriod(LoanRepaymentScheduleDto.getGracePeriod());
-                loanRepaymentScheduleModel.setDueDate(LoanRepaymentScheduleDto.getDueDate());
-                loanRepaymentScheduleModel.setTotalAmount(LoanRepaymentScheduleDto.getTotalAmount());
-                loanRepaymentScheduleModel.setPrincipal(LoanRepaymentScheduleDto.getPrincipal());
-                loanRepaymentScheduleModel.setInterest(LoanRepaymentScheduleDto.getInterest());
-                loanRepaymentScheduleModel.setPaymentStatus(LoanRepaymentScheduleDto.getPaymentStatus());
-                loanRepaymentScheduleModel.setCreatedBy(LoanRepaymentScheduleDto.getCreatedBy());
-                loanRepaymentScheduleModel.setCreatedById(LoanRepaymentScheduleDto.getCreatedById());
-                loanRepaymentScheduleModel.setDateCreated(LoanRepaymentScheduleDto.getDateCreated());
-                loanRepaymentScheduleModel.setLastModifiedBy(LoanRepaymentScheduleDto.getLastModifiedBy());
-                loanRepaymentScheduleModel.setLastModifiedById(LoanRepaymentScheduleDto.getLastModifiedById());
-                loanRepaymentScheduleModel.setLastModifiedDate(LoanRepaymentScheduleDto.getLastModifiedDate());
-                loanRepaymentScheduleModel.setLoanId(LoanRepaymentScheduleDto.getLoanId());
-                loanRepaymentScheduleModel.setCurrency(LoanRepaymentScheduleDto.getCurrency());
-                loanRepaymentScheduleModel.setTenantId(LoanRepaymentScheduleDto.getTenantId());
-                this.tempLoanRepaymentScheduleRepository.save(loanRepaymentScheduleModel);
-
-            } else {
                 LoanRepaymentScheduleModel loanRepaymentScheduleModel = new LoanRepaymentScheduleModel();
                 loanRepaymentScheduleModel.setGracePeriod(LoanRepaymentScheduleDto.getGracePeriod());
                 loanRepaymentScheduleModel.setDueDate(LoanRepaymentScheduleDto.getDueDate());
@@ -716,8 +688,7 @@ public class LoanRepaymentScheduleService {
                 loanRepaymentScheduleModel.setLoanId(LoanRepaymentScheduleDto.getLoanId());
                 loanRepaymentScheduleModel.setCurrency(LoanRepaymentScheduleDto.getCurrency());
                 loanRepaymentScheduleModel.setTenantId(LoanRepaymentScheduleDto.getTenantId());
-                this.loanRepaymentScheduleRepository.save(loanRepaymentScheduleModel);
-            }  
+                this.loanRepaymentScheduleRepository.save(loanRepaymentScheduleModel);  
 
         }
 
