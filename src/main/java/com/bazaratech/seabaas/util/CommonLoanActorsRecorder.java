@@ -3,7 +3,6 @@ package com.bazaratech.seabaas.util;
 import com.bazaratech.seabaas.client.user.UserProfileDto;
 import com.bazaratech.seabaas.enums.LoanActorTypeEnum;
 import com.bazaratech.seabaas.model.LoanActorModel;
-
 import java.util.UUID;
 
 public class CommonLoanActorsRecorder {

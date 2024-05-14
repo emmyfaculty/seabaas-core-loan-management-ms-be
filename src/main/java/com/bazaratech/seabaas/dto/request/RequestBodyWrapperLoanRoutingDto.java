@@ -8,7 +8,7 @@ import lombok.Setter;
 @Getter
 @Setter
 public class RequestBodyWrapperLoanRoutingDto {
-    private PermissionDto permission;
-    LoanRoutingDto routingDetails;
+    //private PermissionDto permission;
+    String routingComment;
     LoanActivityState approvalCode;
 }

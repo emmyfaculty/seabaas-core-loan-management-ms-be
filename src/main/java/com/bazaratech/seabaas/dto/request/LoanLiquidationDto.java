@@ -2,19 +2,20 @@ package com.bazaratech.seabaas.dto.request;
 
 
 
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
 import lombok.Getter;
 import lombok.Setter;
+
+import java.util.UUID;
 
 @Getter
 @Setter
 public class LoanLiquidationDto {
-    private String id;
-    private String created_at;
-    private String updated_at;
-    private String name;
-    private String description;
-    private String display_name;
-    private String submodule;
-    private String sub_module_process;
+    @NotNull(message = "LoanId cannot be null")
+    private UUID loanId;
+    @NotBlank(message = "Reason cannot be null or empty")
+    private String reason;
+    private boolean shouldNotifyCustomer;
     
 }

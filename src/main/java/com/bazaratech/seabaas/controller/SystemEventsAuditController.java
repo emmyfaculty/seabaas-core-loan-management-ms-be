@@ -3,10 +3,6 @@ package com.bazaratech.seabaas.controller;
 import com.bazaratech.seabaas.client.auth.AuthTokenValidatorService;
 import com.bazaratech.seabaas.client.user.RetrieveUserDetailsService;
 import com.bazaratech.seabaas.client.user.UserProfileDto;
-import com.bazaratech.seabaas.dto.LoanDto;
-import com.bazaratech.seabaas.dto.request.PermissionDto;
-import com.bazaratech.seabaas.dto.request.RequestBodyWrapperDto;
-import com.bazaratech.seabaas.dto.request.UserDto;
 import com.bazaratech.seabaas.model.SystemEventsAuditModel;
 import com.bazaratech.seabaas.services.SystemEventsAuditService;
 import com.bazaratech.seabaas.util.CommonUtil;
@@ -30,19 +26,17 @@ import org.springframework.web.bind.annotation.RestController;
 import java.util.List;
 import java.util.UUID;
 
-@Tag(name = "System Audit Events", description = "Loan Audit Events APIs")
-@RestController
-@RequestMapping("/api/v1/events")
+//@Tag(name = "System Audit Events", description = "Loan Audit Events APIs")
+//@RestController
+//@RequestMapping("/api/v1/events")
 public class SystemEventsAuditController {
     private final SystemEventsAuditService systemEventsAuditService;
-    private final AuthTokenValidatorService authTokenValidatorService;
     private final HttpServletRequest httpServletRequest;
     private final RetrieveUserDetailsService retrieveUserDetailsService;
 
-    @Autowired
+    //@Autowired
     public SystemEventsAuditController(SystemEventsAuditService systemEventsAuditService, AuthTokenValidatorService authTokenValidatorService, HttpServletRequest httpServletRequest, RetrieveUserDetailsService retrieveUserDetailsService) {
         this.systemEventsAuditService = systemEventsAuditService;
-        this.authTokenValidatorService = authTokenValidatorService;
         this.httpServletRequest = httpServletRequest;
         this.retrieveUserDetailsService = retrieveUserDetailsService;
     }
@@ -61,7 +55,7 @@ public class SystemEventsAuditController {
 
         UserProfileDto userProfile = CommonUtil.getUserDetails(retrieveUserDetailsService, token);
 
-        return systemEventsAuditService.filterLoansEvents(loanId,populateUserDetails(userId,username),httpServletRequest, userProfile);
+        return systemEventsAuditService.filterLoansEvents(loanId,httpServletRequest, userProfile);
     }
 
     @Operation(summary = "Get all events", description = "Retrieve a paginated list of all events")
@@ -80,19 +74,6 @@ public class SystemEventsAuditController {
 
         UserProfileDto userProfile = CommonUtil.getUserDetails(retrieveUserDetailsService, token);
 
-        return ResponseEntity.ok(systemEventsAuditService.getAllEvents(CommonUtil.pageable(page, size), populateUserDetails(userId,username),httpServletRequest, userProfile));
-    }
-
-    private RequestBodyWrapperDto populateUserDetails(UUID id, String username){
-        RequestBodyWrapperDto request = new RequestBodyWrapperDto();
-        PermissionDto permission = new PermissionDto();
-        UserDto user = new UserDto();
-        LoanDto loan = new LoanDto();
-        user.setId(id);
-        user.setUsername(username);
-        permission.setUser(user);
-        request.setLoan(loan);
-        request.setPermission(permission);
-        return request;
+        return ResponseEntity.ok(systemEventsAuditService.getAllEvents(CommonUtil.pageable(page, size), httpServletRequest, userProfile));
     }
 }

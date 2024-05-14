@@ -7,30 +7,55 @@ import com.bazaratech.seabaas.client.user.DecodeDto;
 import com.bazaratech.seabaas.client.user.RetrieveUserDetailsService;
 import com.bazaratech.seabaas.client.user.UserProfileDto;
 import com.bazaratech.seabaas.dto.AccountingEntryDto;
+import com.bazaratech.seabaas.dto.response.LoanResponseBodyDto;
+import com.bazaratech.seabaas.dto.response.LoanResponseDto;
 import com.bazaratech.seabaas.enums.AccountEventEnum;
+import com.bazaratech.seabaas.enums.LoanActivityState;
+import com.bazaratech.seabaas.enums.LoanTenorPeriod;
+import com.bazaratech.seabaas.enums.LoanTypesEnum;
+import com.bazaratech.seabaas.exceptions.BadRequestException;
 import com.bazaratech.seabaas.exceptions.UnAuthorizedAccess;
 import com.bazaratech.seabaas.model.LoanModel;
+import com.bazaratech.seabaas.model.SystemEventsAuditModel;
+import com.bazaratech.seabaas.services.SystemEventsAuditService;
 import com.google.gson.Gson;
 import com.google.gson.JsonObject;
+import jakarta.servlet.http.HttpServletRequest;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.boot.configurationprocessor.json.JSONObject;
+import org.modelmapper.ModelMapper;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
+
+import java.math.BigDecimal;
+import java.math.RoundingMode;
+import java.time.Duration;
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
+import java.util.UUID;
 
-// Class for all the common utility functions
 @Slf4j
 public class CommonUtil {
+
     public static final String INVALID_OR_EXPIRED_TOKEN = "Invalid or expired token";
+    static LoanResponseBodyDto loanResponse = new LoanResponseBodyDto();
     public CommonUtil(){}
 
-    public static Optional<AccountingEntryDto> findAccountingEntryByEventName(List<AccountingEntryDto> accountingEntries, final AccountEventEnum accountEvent) {
-        return accountingEntries.stream()
+    public static AccountingEntryDto findAccountingEntryByEventName(List<AccountingEntryDto> accountingEntries, final AccountEventEnum accountEvent) {
+        Optional<AccountingEntryDto> accountingEntryDto = accountingEntries.stream()
                 .filter(accountingEntry ->
                         accountingEntry.getAccountEvent().name().equalsIgnoreCase(accountEvent.name()))
                 .findFirst();
+
+        if (accountingEntryDto.isEmpty()) {
+            throw new BadRequestException("Account Event 'Disbursement' is missing in the " +
+                    " accountingEntries for the loan product");
+        } else if (accountingEntryDto.get().getDebitLedger() == null || accountingEntryDto.get().getDebitLedger().getAccountNumber() == null) {
+            throw new BadRequestException("Debit Ledger or Debit AccountNumber is missing in the " +
+                    " accountingEntries for the loan product");
+        }
+        return accountingEntryDto.get();
     }
 
     public static void validateToken(AuthTokenValidatorService authTokenValidatorService,String token){
@@ -52,9 +77,7 @@ public class CommonUtil {
     }
 
     public static LoanModel updateGateKeeperFields(UserProfileDto userProfile, LoanModel loanModel){
-        String branch = "";
-        String username = userProfile.getUsername() == null ? userProfile.getEmail() : userProfile.getUsername();
-
+        String branch = "HQ";
         if (!userProfile.getBranch_code().isEmpty()){
             branch = extractBranchCode(userProfile.getBranch_code().get(0));
         }
@@ -99,5 +122,84 @@ public class CommonUtil {
             log.error("CommonUtil | extractBranchName | Exception: "+e.getMessage());
         }
         return branchName;
+    }
+
+    public static String retrieveToken(String authorizationHeader){
+        String token = "token";
+        if (authorizationHeader != null && authorizationHeader.startsWith("Bearer ")) {
+            token = authorizationHeader.substring(7);
+        }
+        return token;
+    }
+    public static boolean hasAnyDueTranchDisbusement(LoanModel loan) {
+        return (loan.isTranchedDisbursementEnabled() && loan.getDisbursementTranches() != null && loan.getDisbursementTranches().stream().anyMatch(tranch -> (tranch.getScheduledDisbursementDate().toLocalDate().isEqual(LocalDate.now())) && !tranch.isDisbursed()));
+    }
+    public static boolean isCorporateLoan(LoanTypesEnum loanType){
+        return loanType != null && loanType.equals(LoanTypesEnum.CORPORATE);
+    }
+    public static  LoanResponseBodyDto getLoanResponseBodyDto(LoanModel existingLoan) {
+        loanResponse = new LoanResponseBodyDto();
+        loanResponse.setLoan(convertModelToDto(existingLoan));
+        loanResponse.setLoanAccount(existingLoan.getLoanAccount());
+        loanResponse.setLoanId(existingLoan.getLoanId());
+        loanResponse.setLoanStatus(existingLoan.getApplicationStage());
+        loanResponse.setProductName(existingLoan.getProductName());
+        loanResponse.setUpdatedOn(existingLoan.getLastModifiedDate());
+        loanResponse.setReviewedBy(existingLoan.getReviewedBy());
+        loanResponse.setLoanTypeId(existingLoan.getLoanTypeId());
+        loanResponse.setLoanTypeName(existingLoan.getLoanTypeName());
+        loanResponse.setCreatedBy(existingLoan.getCreatedBy());
+        loanResponse.setIsDraft(existingLoan.getIsLoanDraft());
+        loanResponse.setIsRecord(existingLoan.getIsLoanRecord());
+        loanResponse.setIsRequest(existingLoan.getIsLoanRequest());
+        loanResponse.setRecordStatus(existingLoan.getRequestStatus());
+        return loanResponse;
+    }
+    public static LoanResponseDto fromEntity(LoanModel loanModel) {
+        ModelMapper modelMapper = ModelMapperUtil.getModelMapper();
+        return modelMapper.map(loanModel, LoanResponseDto.class);
+    }
+    public static LoanResponseDto convertModelToDto(LoanModel loanModel) {
+        return fromEntity(loanModel);
+    }
+
+    public static void recordSystemsAuditEvent(UserProfileDto userProfile, String eventName, UUID loanId, LoanActivityState eventType, HttpServletRequest httpServletRequest, SystemEventsAuditService systemEventsAuditService) {
+        SystemEventsAuditModel systemEventsAuditModel = new SystemEventsAuditModel();
+        systemEventsAuditModel.setDateCreated(getCurrentTimestamp());
+        systemEventsAuditModel.setEventDescription(eventName);
+        systemEventsAuditModel.setEventType(eventType);
+        systemEventsAuditModel.setLoanId(loanId);
+        systemEventsAuditModel.setDetails("");
+        systemEventsAuditModel.setActorId(userProfile.getId());
+        systemEventsAuditModel.setActorUsername(String.format("%s %s",userProfile.getFirstname(),userProfile.getLastname()));
+        systemEventsAuditModel.setCreatedBy(String.format("%s %s",userProfile.getFirstname(),userProfile.getLastname()));
+        systemEventsAuditModel.setAccessIpAddress(httpServletRequest.getRemoteAddr());
+        systemEventsAuditModel.setUserAgent(httpServletRequest.getHeader("User-Agent"));
+
+        systemEventsAuditService.createEvent(systemEventsAuditModel);
+    }
+
+    public static BigDecimal getTotalNumberOfDays(Integer value, LoanTenorPeriod duration) {
+        Duration durationObj;
+        switch (duration) {
+            case HOURS:
+                durationObj = Duration.ofHours(value.longValue());
+                break;
+            case DAYS:
+                return BigDecimal.valueOf(value.longValue());
+            case WEEKS:
+                durationObj = Duration.ofDays(value.longValue());
+                break;
+            case MONTHS:
+                durationObj = Duration.ofDays(value.longValue() * 30);
+                break;
+            case YEARS:
+                durationObj = Duration.ofDays(value.longValue() * 365);
+                break;
+            default:
+                throw new BadRequestException("Invalid duration: " + duration);
+        }
+
+        return BigDecimal.valueOf(durationObj.toDays());
     }
 }

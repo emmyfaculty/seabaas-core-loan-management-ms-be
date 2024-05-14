@@ -1,7 +1,8 @@
 package com.bazaratech.seabaas.enums;
 
 public enum LiquidationStatus {
-    PENDING_APROVAL,
-    APROVED,
-    DECLINED
+    PENDING_APPROVAL,
+    APPROVED,
+    DECLINED,
+    EXPIRED
 }
