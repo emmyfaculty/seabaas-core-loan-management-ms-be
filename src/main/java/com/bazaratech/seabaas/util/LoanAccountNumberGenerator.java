@@ -16,8 +16,9 @@ public class LoanAccountNumberGenerator {
     }
     public static String generateChecksum(UUID productId, String customerNumber, BigDecimal loanAmount, String currency, Timestamp createdDate, UUID loanId) {
             String concatenatedData = productId.toString() + customerNumber + loanAmount.toString() + currency + formatDate(createdDate) + loanId.toString();
-
-            return "LM"+ StringUtils.leftPad(computeCheckSum(concatenatedData).toString(),10, '0');
+            //check if account does not exists, make loanAccount unique
+           //account to be 10 digits long,
+            return StringUtils.leftPad(computeCheckSum(concatenatedData).toString(),10, '0');
     }
 
     public static Long computeCheckSum(String content){

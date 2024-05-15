@@ -69,4 +69,7 @@ public interface LoanRepository extends JpaRepository<LoanModel, UUID> {
     void requeueUndisbursedLoans(String pickedStatus, String disbursedStatus);
 
     List<LoanModel> findTop1000ByDisbursedAndPickedAndRetryCountLessThanEqualAndNextRetryTimeLessThanEqualAndIsLoanRequestAndApplicationStage(String disbursedStatus, String pickedStatus, long retryCount, long nextRetryTime, boolean isLoanRequest, LoanActivityState approved);
+
+    Optional<LoanModel> findByLoanAccount(String loanAccountNumber);
+
 }

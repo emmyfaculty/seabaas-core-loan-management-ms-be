@@ -17,6 +17,7 @@ import com.bazaratech.seabaas.exceptions.BadRequestException;
 import com.bazaratech.seabaas.exceptions.UnAuthorizedAccess;
 import com.bazaratech.seabaas.model.LoanModel;
 import com.bazaratech.seabaas.model.SystemEventsAuditModel;
+import com.bazaratech.seabaas.repository.LoanRepository;
 import com.bazaratech.seabaas.services.SystemEventsAuditService;
 import com.google.gson.Gson;
 import com.google.gson.JsonObject;
@@ -201,5 +202,22 @@ public class CommonUtil {
         }
 
         return BigDecimal.valueOf(durationObj.toDays());
+    }
+
+    public static String generateUniqueLoanAccountNumber(LoanModel existingLoan, LoanRepository loanRepository) {
+        while (true) {
+            String loanAccountNumber = LoanAccountNumberGenerator
+                    .generateLoanAccountNumber(existingLoan.getDateCreated(),
+                            existingLoan.getCustomerId(),
+                            existingLoan.getPrincipal(),
+                            existingLoan.getCurrency(),
+                            existingLoan.getProductId(), existingLoan.getLoanId());
+
+            Optional<LoanModel> loanModelOptional = loanRepository.findByLoanAccount(loanAccountNumber);
+            if (loanModelOptional.isEmpty()) {
+                return loanAccountNumber; // Unique loan account number found
+            }
+            // If loan account number already exists, generate a new one and loop again
+        }
     }
 }
