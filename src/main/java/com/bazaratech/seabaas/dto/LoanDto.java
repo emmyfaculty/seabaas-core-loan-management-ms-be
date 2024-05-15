@@ -75,6 +75,7 @@ public class LoanDto {
     @Getter
     @JsonIgnoreProperties(ignoreUnknown = true)
     public static class DisbursementTranche {
+        private Integer tranchId;
         private Integer percentage;
         private Timestamp scheduledDisbursementDate;
     }

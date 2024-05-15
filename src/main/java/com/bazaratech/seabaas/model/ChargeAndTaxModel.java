@@ -1,7 +1,6 @@
 package com.bazaratech.seabaas.model;
 
 
-import com.bazaratech.seabaas.corporate.models.CorporateDisbursementTranchesModel;
 import com.fasterxml.jackson.annotation.JsonBackReference;
 import jakarta.persistence.*;
 import lombok.*;
@@ -88,8 +87,6 @@ public class ChargeAndTaxModel implements Serializable {
     @Column(name = "last_modified_date")
     @Temporal(TemporalType.TIMESTAMP)
     private LocalDateTime lastModifiedDate;
-    @Column(name = "approved_by")
-    private String approvedBy;
     @Column(name = "is_journal_posted")
     private boolean isJournalPosted = false;
     @Column(name = "is_transaction_reversed")
@@ -106,12 +103,7 @@ public class ChargeAndTaxModel implements Serializable {
     @Column(name = "charge_tax_response_json", columnDefinition = "jsonb")
     @JdbcTypeCode(SqlTypes.JSON)
     private String chargeTaxResponseJson;
-    @Lob
-    @Column(name = "approved_by_id")
-    private UUID approvedById;
-    @Column(name = "approved_date")
-    @Temporal(TemporalType.TIMESTAMP)
-    private LocalDateTime approvedDate;
+
     @Column(name = "tenant_id")
     private String tenantId;
     @Column(name = "deleted_date")
@@ -122,12 +114,8 @@ public class ChargeAndTaxModel implements Serializable {
     private UUID deletedById;
     @Column(name = "delete_by")
     private String deleteBy;
-    @JoinColumn(name = "loan_id", referencedColumnName = "id")
-    @ManyToOne(optional = false)
-    private LoanModel loanId;
-
     @JsonBackReference
-    @JoinColumn(name = "disburse_tranch_id", referencedColumnName = "id")
+    @JoinColumn(name = "tranch_id", referencedColumnName = "id")
     @ManyToOne()
-    private CorporateDisbursementTranchesModel disbursementTranchId;
+    private LoanDisbursementModel disbursementTranchId;
 }

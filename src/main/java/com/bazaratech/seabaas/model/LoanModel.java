@@ -7,7 +7,6 @@ import java.sql.Timestamp;
 import java.util.Collection;
 import java.util.UUID;
 
-import com.bazaratech.seabaas.corporate.models.CorporateDisbursementTranchesModel;
 import com.bazaratech.seabaas.enums.*;
 import com.fasterxml.jackson.annotation.JsonManagedReference;
 import jakarta.persistence.*;
@@ -389,5 +388,5 @@ public class LoanModel implements Serializable {
 
     @JsonManagedReference
     @OneToMany(fetch = FetchType.EAGER, cascade = CascadeType.ALL, mappedBy = "loanId")
-    private Collection<CorporateDisbursementTranchesModel> disbursementTranches;
+    private Collection<LoanDisbursementModel> disbursementTranches;
 }

@@ -135,6 +135,7 @@ public class LoanService {
             if (isLoanTenorWithinProductMinAndMax(request.getLoan(), product.getResponseData())) {
                 LoanModel loanModel = modelMapper.map(request.getLoan(), LoanModel.class);
                 loanModel.setTenorPeriod(LoanTenorPeriod.valueOf(String.valueOf(request.getLoan().getTenorPeriod())));
+                loanModel = CommonUtil.populateDisbursementTranches(loanModel, request, userProfile);
 
                 loanModel.setSuperUser(userProfile.getIs_superuser());
                 loanModel.setLoanAccount(null);
@@ -407,7 +408,7 @@ public class LoanService {
         } else {
             //update the loan object and send the update loan object to "disbursementToCustomer" method. At this stage, we should persist the changes to DB until loan is fully disbursed
             updatedLoan = changeLoanObjectStatusToApproved(request.getApprovalStatus(), request.getApproverComment(), userProfile, existingLoan);
-            loanDisbursementService.disburseLoanToCustomer(updatedLoan, accessToken);
+            loanDisbursementService.disburseLoanInTranchesToCustomer(updatedLoan, accessToken);
 
             loanResponse = getLoanResponseBodyDto(updatedLoan);
             RequestBodyWrapperDto requestBodyWrapperDto = new RequestBodyWrapperDto();

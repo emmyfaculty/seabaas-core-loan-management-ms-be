@@ -34,7 +34,6 @@ import org.slf4j.LoggerFactory;
 import org.springframework.http.ResponseEntity;
 import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Service;
-import java.sql.Timestamp;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.*;
@@ -163,12 +162,12 @@ public class EODService {
                 .findAllByStatusInAndDisburseMethodAndLoanTypeName(Arrays.asList(LoanStatus.APPROVED),
                         DisbursementMethodEnum.SCHEDULED_DISBURSEMENT_DATE, LoanTypesEnum.INDIVIDUAL.name())
                 .stream()
-                .filter(loan -> loan.getDisburseDate().compareTo(new Timestamp(System.currentTimeMillis())) <= 0)
+                .filter(loan -> CommonUtil.hasAnyDueTranchDisbusement(loan))
                 .forEach(loan -> {
                     log.info("Processing Loan disbursement for Loan ID [" + loan.getLoanId() + "]");
 
                     try {
-                        loanDisbursementService.disburseLoanToCustomer(loan, accessToken);
+                        loanDisbursementService.disburseLoanInTranchesToCustomer(loan, accessToken);
                     } catch (Exception e) {
                         log.error(
                                 "EodActivitiesService | Error calculating interest for loan ID [" + loan.getLoanId()
@@ -178,10 +177,6 @@ public class EODService {
                     }
 
                 });
-    }
-
-    private boolean isAnyTranchDisbusementDue(LoanModel loan) {
-        return (loan.isTranchedDisbursementEnabled() && loan.getDisbursementTranches() != null && loan.getDisbursementTranches().stream().anyMatch(tranch -> (tranch.getScheduledDisbursementDate().toLocalDate().isEqual(LocalDate.now())) && !tranch.isDisbursed()));
     }
 
     private void processDisbursedLoans(String accessToken) {
