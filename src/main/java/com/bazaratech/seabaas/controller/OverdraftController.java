@@ -50,7 +50,8 @@ public class OverdraftController {
     @GetMapping(value = "/create_contract",produces = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<String> createOverdraftContract(
             @RequestHeader("Authorization") String authorizationHeader,
-            @RequestParam(value = "customerId", required = false) UUID customerID,
+            @RequestParam(value = "customerId", required = true) UUID customerID,
+            @RequestParam(value = "loanProductId", required = true) UUID loanProductId,
             HttpServletRequest httpServletRequest) {
                 
             return ResponseEntity.ok("Success");
