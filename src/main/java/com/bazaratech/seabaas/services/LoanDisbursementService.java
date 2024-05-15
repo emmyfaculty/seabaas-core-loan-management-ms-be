@@ -819,6 +819,7 @@ public class LoanDisbursementService {
                 .approvedBy(loan.getReviewedBy())
                 .transactionCategory(TRANSACTION_CATEGORY)
                 .transactionSource(TRANSACTION_SOURCE)
+                .loanContractId(loan.getLoanId().toString())
                 .transactionSubSource(TRANSACTION_SUBSOURCE)
                 .initiatedByBranchCode(loan.getInitiatorBranch())
                 .approvedByBranchCode(loan.getReviewerBranch())
