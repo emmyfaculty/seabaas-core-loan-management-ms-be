@@ -74,6 +74,21 @@ client:
         transaction-enquiries-endpoint: ${FETCH_TRANSACTIONS_ENDPOINT:https://peerless-seabaas-transactionenquiries.dev.bepeerless.co}
         fetch-transactions-by-date-uri: ${FETCH_TRANSACTIONS_URI:/Transactions/GetTransactionsByDate}
 
+        internal-account-opening-endpoint: ${INTERNAL_ACCOUNT_OPENING_ENDPOINT:https://peerless-seabaas-accountopening.dev.bepeerless.co}
+        internal-account-opening-uri: ${INTERNAL_ACCOUNT_OPENING_URI:accountopening/openinternalAccount}
+
+params:
+    account-opening:
+        debit-bal-update-frequency: ${DEBIT_BAL_UPDATE_FREQUENCY:0}
+        credit-bal-update-frequency: ${CREDIT_BAL_UPDATE_FREQUENCY:0}
+        freeze-code: ${FREEZE_CODE:002}
+        account-type: ${ACCOUNT_TYPE:ASSETS}
+        max-balance: ${MAX_BALANCE:1000000}
+        max-daily-credit: ${MAX_DAILY_CREDIT:100000}
+        max-daily-debit: ${MAX_DAILY_DEBIT:100000}
+        max-one-time-debit: ${MAX_ONE_TIME_DEBIT:100000}
+        min-balance: ${MIN_BALANCE:0}
+
 
 job:
     schedules:
