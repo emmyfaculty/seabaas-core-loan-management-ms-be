@@ -9,14 +9,12 @@ import com.bazaratech.seabaas.client.user.RetrieveUserDetailsService;
 import com.bazaratech.seabaas.client.user.UserProfileDto;
 import com.bazaratech.seabaas.configs.PropConfigs;
 import com.bazaratech.seabaas.dto.AccountingEntryDto;
+import com.bazaratech.seabaas.dto.request.RequestBodyWrapperDto;
 import com.bazaratech.seabaas.dto.response.LoanResponseBodyDto;
 import com.bazaratech.seabaas.dto.response.LoanResponseDto;
-import com.bazaratech.seabaas.enums.AccountEventEnum;
-import com.bazaratech.seabaas.enums.LoanActivityState;
-import com.bazaratech.seabaas.enums.LoanTenorPeriod;
-import com.bazaratech.seabaas.enums.LoanTypesEnum;
+import com.bazaratech.seabaas.enums.*;
 import com.bazaratech.seabaas.exceptions.BadRequestException;
-import com.bazaratech.seabaas.exceptions.UnAuthorizedAccess;
+import com.bazaratech.seabaas.model.LoanDisbursementModel;
 import com.bazaratech.seabaas.model.LoanModel;
 import com.bazaratech.seabaas.model.SystemEventsAuditModel;
 import com.bazaratech.seabaas.repository.LoanRepository;
@@ -36,10 +34,12 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.Date;
+import java.util.Collection;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.stream.Collectors;
 
 @Slf4j
 public class CommonUtil {
@@ -64,11 +64,12 @@ public class CommonUtil {
         }
         return accountingEntryDto.get();
     }
-
-    public static void validateToken(AuthTokenValidatorService authTokenValidatorService,String token){
-        if (authTokenValidatorService.isTokenInvalid(token)){
-            throw new UnAuthorizedAccess(INVALID_OR_EXPIRED_TOKEN);
+    public static double getNetPrincipleAfterEquityDeduction(LoanModel loan) {
+        double principleAmount = loan.getPrincipal().doubleValue();
+        if (loan.getEquityContribution() != null && loan.getEquityContribution().intValue() > 0) {
+            principleAmount = loan.getPrincipal().doubleValue() - ((loan.getEquityContribution().doubleValue() / 100.00) * loan.getPrincipal().doubleValue());
         }
+        return principleAmount;
     }
 
     public static Pageable pageable(int page, int size){
@@ -138,9 +139,66 @@ public class CommonUtil {
         }
         return token;
     }
+
     public static boolean hasAnyDueTranchDisbusement(LoanModel loan) {
-        return (loan.isTranchedDisbursementEnabled() && loan.getDisbursementTranches() != null && loan.getDisbursementTranches().stream().anyMatch(tranch -> (tranch.getScheduledDisbursementDate().toLocalDate().isEqual(LocalDate.now())) && !tranch.isDisbursed()));
+        return (loan.getDisbursementTranches().stream().anyMatch(tranch ->
+                (tranch.getScheduledDisbursementDate().toLocalDate().isEqual(LocalDate.now())) && tranch.getDisbursementStatus().equals(DisbursementStatusEnum.PENDING)));
     }
+
+    public static LoanModel populateDisbursementTranches(LoanModel loanModel, RequestBodyWrapperDto request, UserProfileDto userProfile) {
+        Integer maxPercent = 100;
+        double principle = CommonUtil.getNetPrincipleAfterEquityDeduction(loanModel);
+        Collection<LoanDisbursementModel> disbursementModels = null;
+        if (loanModel.isTranchedDisbursementEnabled()) {
+            disbursementModels = request.getLoan().getDisbursementTranches().stream()
+                    .map((disbursementEntry) -> {
+                        LoanDisbursementModel disbursement = new LoanDisbursementModel();
+                        if (disbursementEntry.getTranchId() > 1 && (disbursementEntry.getScheduledDisbursementDate() == null || LocalDateTime.now().isAfter(disbursementEntry.getScheduledDisbursementDate().toLocalDateTime()))) {
+                            log.error("LoanService | createLoan | Valid date must be specified for every trench disbursement entry specified. Date cannot be null or before the current date");
+                            throw new BadRequestException("Valid date must be specified for every trench disbursement entry specified. Date cannot be null or before the current date!");
+                        }
+                        if (disbursementEntry.getTranchId() == 1 && loanModel.getDisburseMethod().equals(DisbursementMethodEnum.ON_APPROVAL)) {
+                            disbursement.setScheduledDisbursementDate(null);
+                        } else {
+                            disbursement.setScheduledDisbursementDate(disbursementEntry.getScheduledDisbursementDate().toLocalDateTime());
+                        }
+                        Double amount = (disbursementEntry.getPercentage().intValue() / maxPercent.doubleValue()) * principle;
+                        disbursement.setDisburseMethod(loanModel.getDisburseMethod());
+                        disbursement.setPercentage(disbursementEntry.getPercentage());
+                        disbursement.setTranchId(disbursementEntry.getTranchId());
+                        disbursement.setAmount(BigDecimal.valueOf(amount));
+                        disbursement.setCreatedBy(userProfile.getUsername());
+                        disbursement.setCreatedById(userProfile.getId());
+                        disbursement.setDateCreated(LocalDateTime.now());
+                        disbursement.setDisbursementStatus(DisbursementStatusEnum.PENDING);
+                        disbursement.setLoanId(loanModel);
+                        return disbursement;
+                    }).collect(Collectors.toList());
+
+            loanModel.setTranchedDisbursementEnabled(true);
+        } else {
+            LoanDisbursementModel disbursement = new LoanDisbursementModel();
+            if (loanModel.getDisburseMethod().equals(DisbursementMethodEnum.SCHEDULED_DISBURSEMENT_DATE)) {
+                disbursement.setScheduledDisbursementDate(loanModel.getDisburseDate().toLocalDateTime());
+            }
+            if (loanModel.getEquityContribution() != null && loanModel.getEquityContribution().intValue() > 0) {
+                Integer percent = maxPercent - loanModel.getEquityContribution().intValue();
+                disbursement.setPercentage(percent);
+            }
+            disbursement.setDisburseMethod(loanModel.getDisburseMethod());
+            disbursement.setAmount(BigDecimal.valueOf(principle));
+            disbursement.setTranchId(1); // default tranchId for normal corporate loan without tranches
+            disbursement.setCreatedBy(userProfile.getUsername());
+            disbursement.setCreatedById(userProfile.getId());
+            disbursement.setDateCreated(LocalDateTime.now());
+            disbursement.setDisbursementStatus(DisbursementStatusEnum.PENDING);
+            disbursement.setLoanId(loanModel);
+            disbursementModels.add(disbursement);
+        }
+        loanModel.setDisbursementTranches(disbursementModels);
+        return loanModel;
+    }
+
     public static boolean isCorporateLoan(LoanTypesEnum loanType){
         return loanType != null && loanType.equals(LoanTypesEnum.CORPORATE);
     }

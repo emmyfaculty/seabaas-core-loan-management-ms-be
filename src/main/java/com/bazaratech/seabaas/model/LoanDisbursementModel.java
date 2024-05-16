@@ -1,6 +1,7 @@
-package com.bazaratech.seabaas.corporate.models;
+package com.bazaratech.seabaas.model;
 
-import com.bazaratech.seabaas.model.LoanModel;
+import com.bazaratech.seabaas.enums.DisbursementMethodEnum;
+import com.bazaratech.seabaas.enums.DisbursementStatusEnum;
 import com.fasterxml.jackson.annotation.JsonBackReference;
 import jakarta.persistence.*;
 import jakarta.validation.constraints.NotNull;
@@ -11,15 +12,16 @@ import org.hibernate.annotations.GenericGenerator;
 import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.type.SqlTypes;
 import java.io.Serializable;
+import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.UUID;
 
 @Data
 @Entity
-@Table(name = "corporate_disbursement_tranches")
+@Table(name = "loan_disbursements")
 @Setter
 @Getter
-public class CorporateDisbursementTranchesModel implements Serializable {
+public class LoanDisbursementModel implements Serializable {
     private static final long serialVersionUID = 1L;
     @Id
     @Basic(optional = false)
@@ -27,15 +29,25 @@ public class CorporateDisbursementTranchesModel implements Serializable {
     @GeneratedValue(generator = "uuid2")
     @GenericGenerator(name = "uuid2", strategy = "uuid2")
     @Column(name = "id", columnDefinition = "BINARY(16)")
-    private UUID tranchId;
+    private UUID disbursementId;
 
     @NotNull
-    @Basic(optional = false)
     @Column(name = "percentage")
     private Integer percentage;
 
-    @NotNull
+    @Enumerated(EnumType.STRING)
     @Basic(optional = false)
+    @Column(name = "disburse_methd")
+    private DisbursementMethodEnum disburseMethod;
+
+    @NotNull
+    @Column(name = "amount")
+    private BigDecimal amount;
+
+    @NotNull
+    @Column(name = "tranch_id")
+    private Integer tranchId;
+
     @Column(name = "scheduled_disbursement_date")
     @Temporal(TemporalType.TIMESTAMP)
     private LocalDateTime scheduledDisbursementDate;
@@ -43,6 +55,11 @@ public class CorporateDisbursementTranchesModel implements Serializable {
     @Column(name = "disbursed_date")
     @Temporal(TemporalType.TIMESTAMP)
     private LocalDateTime disbursedDate;
+
+    @Enumerated(EnumType.STRING)
+    @Basic(optional = false)
+    @Column(name = "status")
+    private DisbursementStatusEnum disbursementStatus;
 
     @Basic(optional = false)
     @Lob
@@ -88,7 +105,6 @@ public class CorporateDisbursementTranchesModel implements Serializable {
     private boolean isTransactionReversed = false;
     @Column(name = "is_disbursed")
     private boolean isDisbursed = false;
-
     @JsonBackReference
     @JoinColumn(name = "loan_id", referencedColumnName = "id")
     @ManyToOne(optional = false)
