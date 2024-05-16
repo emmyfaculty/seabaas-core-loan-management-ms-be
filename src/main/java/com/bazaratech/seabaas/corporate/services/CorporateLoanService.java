@@ -256,7 +256,7 @@ public class CorporateLoanService {
             LocalDate maxLoanTenorDate = LocalDate.now().plusDays(numberOfDays.longValue());
             // throw exception if schedule date falls out of the loan tenor period
             if (request.getLoan().getDisbursementTranches().stream()
-                    .filter(tranch -> !(request.getLoan().getDisburseMethod().equals(DisbursementMethodEnum.ON_APPROVAL) && tranch.getScheduledDisbursementDate().equals(null)))
+                    .filter(tranch -> !(request.getLoan().getDisburseMethod().equals(DisbursementMethodEnum.ON_APPROVAL) && tranch.getScheduledDisbursementDate() == null))
                     .anyMatch(tranch -> tranch.getScheduledDisbursementDate().toLocalDateTime().toLocalDate().isAfter(maxLoanTenorDate))) {
                 log.error("LoanService | createLoan | All disbursements dates must be within the Loan Tenor Period!");
                 throw new BadRequestException("All disbursements dates must be within the Loan Tenor Period!");
@@ -307,7 +307,7 @@ public class CorporateLoanService {
                 checkerRequestDto.setApprovalStatus(LoanActivityState.APPROVED);
                 checkerRequestDto.setApproverComment("Superuser approval");
 
-                logLoanActivities(null, loanId, LoanActivityState.IN_REVIEW, "Individual loan booking initiated by " + userProfile.getFirstname(), userProfile, "REVIEW");
+                logLoanActivities(null, loanId, LoanActivityState.IN_REVIEW, "Corporate loan booking initiated by " + userProfile.getFirstname(), userProfile, "REVIEW");
 
                 loanResponse = initiateDisbursementAndApproval(loanModel, userProfile, checkerRequestDto, httpServletRequest, token);
 
@@ -318,7 +318,7 @@ public class CorporateLoanService {
             loanResponse = getLoanResponseBodyDto(result);
 
             systemsAuditUtil.populateSuccessCall(auditLogPublisherService,token,userProfile,httpServletRequest, "","",startTime,"create-loan");
-            logLoanActivities(null, loanId, LoanActivityState.IN_REVIEW, "Individual loan booking initiated by " + userProfile.getFirstname(), userProfile,"REVIEW");
+            logLoanActivities(null, loanId, LoanActivityState.IN_REVIEW, "Corporate loan booking initiated by " + userProfile.getFirstname(), userProfile,"REVIEW");
             recordSystemsAuditEvent(null, userProfile, "requestLoanApproval", loanId, LoanActivityState.IN_REVIEW, httpServletRequest);
 
             return new ResponseBodyWrapperDto<>(createResponseStatusDto(), loanResponse);
@@ -381,7 +381,7 @@ public class CorporateLoanService {
                 LoanResponseBodyDto loanResponse = getLoanResponseBodyDto(updated);
 
                 systemsAuditUtil.populateSuccessCall(auditLogPublisherService,token,userProfile,httpServletRequest, "","",startTime,"update-loan");
-                logLoanActivities(request, loanId, LoanActivityState.UPDATED, "Individual loan booking updated by " + userProfile.getFirstname(), userProfile, "REVIEW");
+                logLoanActivities(request, loanId, LoanActivityState.UPDATED, "Corporate loan booking updated by " + userProfile.getFirstname(), userProfile, "REVIEW");
                 recordSystemsAuditEvent(request, userProfile, "updateLoan", loanId, LoanActivityState.UPDATED, httpServletRequest);
 
                 return new ResponseBodyWrapperDto<>(createResponseStatusDto(), loanResponse);
@@ -440,7 +440,7 @@ public class CorporateLoanService {
 
             systemsAuditUtil.populateSuccessCall(auditLogPublisherService,accessToken,userProfile,httpServletRequest, "","",startTime,"review-loan");
 
-            logLoanActivities(requestBodyWrapperDto, loanId, request.getApprovalStatus(), "Individual loan booking reviewed by " + userProfile.getFirstname(), userProfile,"DISBURSEMENT");
+            logLoanActivities(requestBodyWrapperDto, loanId, request.getApprovalStatus(), "Corporate loan booking reviewed by " + userProfile.getFirstname(), userProfile,"DISBURSEMENT");
             recordSystemsAuditEvent(requestBodyWrapperDto, userProfile, "confirmAction", loanId, request.getApprovalStatus(), httpServletRequest);
 
         } else {
@@ -505,7 +505,7 @@ public class CorporateLoanService {
 
             LoanModel newPayload = loanRepository.save(existingLoan);
             systemsAuditUtil.populateSuccessCall(auditLogPublisherService,token,userProfile,httpServletRequest, "","",startTime,"delete-loan");
-            logLoanActivities(null, loanId, LoanActivityState.CANCELLED, "Individual loan booking deleted by " + userProfile.getFirstname(), userProfile, "");
+            logLoanActivities(null, loanId, LoanActivityState.CANCELLED, "Corporate loan booking deleted by " + userProfile.getFirstname(), userProfile, "");
             //recordSystemsAuditEvent(request, userProfile, "deleteLoan", loanId, LoanActivityState.DELETED, httpServletRequest);
 
             return new ResponseBodyWrapperDto<>(createResponseStatusDto(), new LoanResponseBodyDto());
@@ -572,7 +572,7 @@ public class CorporateLoanService {
 
             loanActorsRepository.save(populateLoanActorObject(userProfile, LoanActorTypeEnum.INITIATOR, draft.getLoanId()));
 
-            logLoanActivities(new Gson().fromJson("",RequestBodyWrapperDto.class), draft.getLoanId(), LoanActivityState.DRAFT, "Individual loan draft initiated  by " + userProfile.getFirstname(), userProfile, "");
+            logLoanActivities(new Gson().fromJson("",RequestBodyWrapperDto.class), draft.getLoanId(), LoanActivityState.DRAFT, "Corporate loan draft initiated  by " + userProfile.getFirstname(), userProfile, "");
             systemsAuditUtil.populateSuccessCall(auditLogPublisherService,token,userProfile,httpServletRequest, "","",startTime,"create-loan-draft");
             recordSystemsAuditDraftEvent(request, userProfile, "createLoanDraft", draft.getLoanId(), LoanActivityState.DRAFT, httpServletRequest);
         } catch (Exception e) {
@@ -617,7 +617,7 @@ public class CorporateLoanService {
             LoanModel draft = loanRepository.save(existingLoan);
             loanResponse = getLoanResponseBodyDto(draft);
 
-            logLoanActivities(new Gson().fromJson("",RequestBodyWrapperDto.class), draft.getLoanId(), LoanActivityState.DRAFT, "Individual loan draft updated by " + userProfile.getFirstname(), userProfile,"book-loan");
+            logLoanActivities(new Gson().fromJson("",RequestBodyWrapperDto.class), draft.getLoanId(), LoanActivityState.DRAFT, "Corporate loan draft updated by " + userProfile.getFirstname(), userProfile,"book-loan");
 
             systemsAuditUtil.populateSuccessCall(auditLogPublisherService,token,userProfile,httpServletRequest, "","",startTime,"update-loan-draft");
             recordSystemsAuditDraftEvent(request, userProfile,"updateLoanDraft", draft.getLoanId(), LoanActivityState.DRAFT, httpServletRequest);
@@ -793,7 +793,7 @@ public class CorporateLoanService {
         LoanResponseBodyDto loanResponse = getLoanResponseBodyDto(reroutedLoan);
 
         systemsAuditUtil.populateSuccessCall(auditLogPublisherService,token,userProfile,httpServletRequest, "","",startTime,"routing-loans");
-        logLoanRoutingActivities(request, loanId, "Individual loan booking routed by " + userProfile.getUsername(), userProfile);
+        logLoanRoutingActivities(request, loanId, "Corporate loan booking routed by " + userProfile.getUsername(), userProfile);
         routingLoanSystemsAuditEvent(request, userProfile, loanId, httpServletRequest);
 
         return new ResponseBodyWrapperDto<>(createResponseStatusDto(), loanResponse);
