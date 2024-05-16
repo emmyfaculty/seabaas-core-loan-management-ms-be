@@ -445,13 +445,8 @@ public class CorporateLoanService {
         } else {
             //update the loan object and send the update loan object to "disbursementToCustomer" method. At this stage, we should persist the changes to DB until loan is fully disbursed
             updatedLoan = changeLoanObjectStatusToApproved(request.getApprovalStatus(), request.getApproverComment(), userProfile, existingLoan);
-            List<LoanDisbursementModel> disbursements = updatedLoan.getDisbursementTranches().stream().filter(tranch -> tranch.getTranchId() == 1)
-                    .map((disbursement) -> {
-                        disbursement.setScheduledDisbursementDate(LocalDateTime.now()); // update disbursement date to now()
-                        return disbursement;
-                    }).toList();
-            updatedLoan.setDisbursementTranches(disbursements);
-
+            updatedLoan.getDisbursementTranches().stream().filter(tranch -> tranch.getTranchId() == 1)
+                    .forEach((disbursement) -> disbursement.setScheduledDisbursementDate(LocalDateTime.now())); // update disbursement date to now()
             loanDisbursementService.disburseLoanInTranchesToCustomer(updatedLoan, accessToken);
 
             loanResponse = getLoanResponseBodyDto(updatedLoan);

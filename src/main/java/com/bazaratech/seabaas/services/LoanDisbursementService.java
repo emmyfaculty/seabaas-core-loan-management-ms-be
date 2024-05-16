@@ -39,6 +39,7 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.stream.IntStream;
 
 
@@ -104,9 +105,10 @@ public class LoanDisbursementService {
                 transferEquityContributionAmount(loan);
             }
 
+            Collection<LoanDisbursementModel> updatedLoanDisbursementModels = new HashSet<>();
             loan.getDisbursementTranches().stream()
                     .filter(disbursement -> (loan.getStatus().equals(LoanStatus.APPROVED) || loan.getStatus().equals(LoanStatus.DISBURSED)) && disbursement.getDisbursementStatus().equals(DisbursementStatusEnum.PENDING))
-                    .filter(disbursement -> (loan.getDisburseMethod().equals(DisbursementMethodEnum.ON_APPROVAL) && disbursement.getDisbursedDate().equals(LocalDateTime.now())) ||
+                    .filter(disbursement -> (loan.getDisburseMethod().equals(DisbursementMethodEnum.ON_APPROVAL) && disbursement.getTranchId() == 1) ||
                             (disbursement.getScheduledDisbursementDate().toLocalDate().isBefore(LocalDate.now()) || disbursement.getScheduledDisbursementDate().toLocalDate().isEqual(LocalDate.now())))
                     .forEach(disbursement -> {
                         CustomerJournalDto customerJournalRequestDto = createCustomerLoanTrancheDisbursementJournalDtoObject(loan, disbursement.getAmount().doubleValue(), accountingEntry.getDebitLedger().getAccountNumber());
@@ -126,33 +128,36 @@ public class LoanDisbursementService {
                         disbursementModel.setLastModifiedDate(LocalDateTime.now());
                         disbursementModel.setDisbursedDate(LocalDateTime.now());
                         disbursementModel.setDisbursementStatus(isPosted ? DisbursementStatusEnum.DISBURSED : DisbursementStatusEnum.PENDING);
-                        loanDisbursementsRepository.save(disbursementModel);
 
                         if (isPosted) {
+                            updatedLoanDisbursementModels.add(disbursementModel);
                             addJournalTransactionIdAndRecordIdToMap(journalStatusResponse.getTransactionId(), disbursementModel.getDisbursementId());
                             // calculate and apply upfront charge deductions on loan
                             applyUpfrontChargeDeductionsOnLoanDisbursed(loan, disbursement, productResponseDto, eventName, accessToken);
                             // calculate and apply upfront tax deductions on loan
                             applyUpfrontTaxDeductionsOnLoanDisbursed(loan, disbursement, productResponseDto, eventName, accessToken);
-
-                            LoanModel updatedLoan = loanRepository.findByLoanId(loan.getLoanId()).get();
-                            updatedLoan.setIsLoanRequest(false);
-                            updatedLoan.setIsLoanRecord(true);
-                            updatedLoan.setLastModifiedDate(Timestamp.valueOf(LocalDateTime.now()));
-                            updatedLoan.setLastModifiedById(userProfile.getId());
-                            updatedLoan.setLastModifiedBy(userProfile.getUsername());
-                            if (updatedLoan.getDisburseDate() == null)
-                                updatedLoan.setDisburseDate(Timestamp.valueOf(LocalDateTime.now()));
-                            if (!updatedLoan.getStatus().equals(LoanStatus.DISBURSED))
-                                updatedLoan.setStatus(LoanStatus.DISBURSED);
-                            if (!updatedLoan.getApplicationStage().equals(LoanActivityState.PERFORMING))
-                                updatedLoan.setApplicationStage(LoanActivityState.PERFORMING);
-                            loanRepository.save(updatedLoan);
                         }
 
                     });
+            loanDisbursementsRepository.saveAll(updatedLoanDisbursementModels);
+
+            if (updatedLoanDisbursementModels != null) {
+                LoanModel updatedLoan = loanRepository.findByLoanId(loan.getLoanId()).get();
+                updatedLoan.setIsLoanRequest(false);
+                updatedLoan.setIsLoanRecord(true);
+                updatedLoan.setLastModifiedDate(Timestamp.valueOf(LocalDateTime.now()));
+                updatedLoan.setLastModifiedById(userProfile.getId());
+                updatedLoan.setLastModifiedBy(userProfile.getUsername());
+                if (updatedLoan.getDisburseDate() == null)
+                    updatedLoan.setDisburseDate(Timestamp.valueOf(LocalDateTime.now()));
+                if (!updatedLoan.getStatus().equals(LoanStatus.DISBURSED))
+                    updatedLoan.setStatus(LoanStatus.DISBURSED);
+                if (!updatedLoan.getApplicationStage().equals(LoanActivityState.PERFORMING))
+                    updatedLoan.setApplicationStage(LoanActivityState.PERFORMING);
+                loanRepository.save(updatedLoan);
+            }
         } catch (Exception exception) {
-            log.error("loan disbursement error: ", exception);
+            log.error("LoanDisbursementService | disburseLoanInTranchesToCustomer | loan disbursement error: ", exception);
             initiateJournalTransactionsReversal();
             throw new InternalErrorException(exception.getMessage());
         }
@@ -763,7 +768,6 @@ public class LoanDisbursementService {
                     chargeAndTaxModel.setTransactionReversed(true);
                     chargeAndTaxModel.setTransactionResponseBody(responseStatus.getJournal_response_body());
                     chargeAndTaxModel.setLastModifiedBy(SYSTEM_NAME);
-                    chargeAndTaxModel.setCreatedById(loanModel.getReviewedById());
                     chargeAndTaxModel.setLastModifiedDate(LocalDateTime.now());
                     chargesAndTaxesRepository.save(chargeAndTaxModel);
                 } else if (loanDisbursementDetailsRepository.findById(transaction.getKey()).isPresent()) {

@@ -11,3 +11,6 @@ ALTER TABLE "loan_disbursements"
 ALTER TABLE "loan_disbursements"
     ADD COLUMN IF NOT EXISTS "tranch_id" integer not null;
 ---------------
+ALTER TABLE "loan_disbursements"
+    ADD COLUMN IF NOT EXISTS "disburse_methd" character varying(100);
+---------------

@@ -48,8 +48,6 @@ public class LoanDisbursementModel implements Serializable {
     @Column(name = "tranch_id")
     private Integer tranchId;
 
-    @NotNull
-    @Basic(optional = false)
     @Column(name = "scheduled_disbursement_date")
     @Temporal(TemporalType.TIMESTAMP)
     private LocalDateTime scheduledDisbursementDate;

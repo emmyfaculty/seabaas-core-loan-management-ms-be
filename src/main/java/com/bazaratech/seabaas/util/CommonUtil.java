@@ -145,21 +145,21 @@ public class CommonUtil {
         if (loanModel.isTranchedDisbursementEnabled()) {
             disbursementModels = request.getLoan().getDisbursementTranches().stream()
                     .map((disbursementEntry) -> {
-                        //counter.addAndGet(1);
                         LoanDisbursementModel disbursement = new LoanDisbursementModel();
-                        if (disbursementEntry.getTranchId() > 1 && disbursementEntry.getScheduledDisbursementDate() == null || !disbursementEntry.getScheduledDisbursementDate().toLocalDateTime().isAfter(LocalDateTime.now())) {
+                        if (disbursementEntry.getTranchId() > 1 && (disbursementEntry.getScheduledDisbursementDate() == null || !disbursementEntry.getScheduledDisbursementDate().toLocalDateTime().isAfter(LocalDateTime.now()))) {
                             log.error("LoanService | createLoan | Valid date must be specified for every trench disbursement entry specified. Date cannot be null or before the current date");
                             throw new BadRequestException("Valid date must be specified for every trench disbursement entry specified. Date cannot be null or before the current date!");
                         }
-                        if (disbursement.getTranchId() == 1 && loanModel.getDisburseMethod().equals(DisbursementMethodEnum.ON_APPROVAL)) {
+                        if (disbursementEntry.getTranchId() == 1 && loanModel.getDisburseMethod().equals(DisbursementMethodEnum.ON_APPROVAL)) {
                             disbursement.setScheduledDisbursementDate(null);
                         } else {
                             disbursement.setScheduledDisbursementDate(disbursementEntry.getScheduledDisbursementDate().toLocalDateTime());
                         }
+                        Double amount = (disbursementEntry.getPercentage().intValue() / maxPercent.doubleValue()) * principle;
                         disbursement.setDisburseMethod(loanModel.getDisburseMethod());
                         disbursement.setPercentage(disbursementEntry.getPercentage());
                         disbursement.setTranchId(disbursementEntry.getTranchId());
-                        disbursement.setAmount(BigDecimal.valueOf((disbursementEntry.getPercentage() / maxPercent) * principle));
+                        disbursement.setAmount(BigDecimal.valueOf(amount));
                         disbursement.setCreatedBy(userProfile.getUsername());
                         disbursement.setCreatedById(userProfile.getId());
                         disbursement.setDateCreated(LocalDateTime.now());
