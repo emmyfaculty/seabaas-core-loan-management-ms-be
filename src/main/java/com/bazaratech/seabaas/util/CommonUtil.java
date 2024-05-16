@@ -147,7 +147,7 @@ public class CommonUtil {
             disbursementModels = request.getLoan().getDisbursementTranches().stream()
                     .map((disbursementEntry) -> {
                         LoanDisbursementModel disbursement = new LoanDisbursementModel();
-                        if (disbursementEntry.getTranchId() > 1 && (disbursementEntry.getScheduledDisbursementDate() == null || !disbursementEntry.getScheduledDisbursementDate().toLocalDateTime().isAfter(LocalDateTime.now()))) {
+                        if (disbursementEntry.getTranchId() > 1 && (disbursementEntry.getScheduledDisbursementDate() == null || !LocalDateTime.now().isAfter(disbursementEntry.getScheduledDisbursementDate().toLocalDateTime()))) {
                             log.error("LoanService | createLoan | Valid date must be specified for every trench disbursement entry specified. Date cannot be null or before the current date");
                             throw new BadRequestException("Valid date must be specified for every trench disbursement entry specified. Date cannot be null or before the current date!");
                         }
