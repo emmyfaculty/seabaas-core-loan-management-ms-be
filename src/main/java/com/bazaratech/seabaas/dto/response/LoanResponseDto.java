@@ -78,11 +78,12 @@ public class LoanResponseDto {
     public static class DisbursementTranche {
         private UUID tranchId;
         private Integer percentage;
+        private BigDecimal amount;
         private String scheduledDisbursementDate;
         private String createdBy;
         private UUID createdById;
         private LocalDateTime dateCreated;
         private LocalDateTime disbursedDate;
-        private boolean isDisbursed;
+        private DisbursementStatusEnum disbursementStatus;
     }
 }

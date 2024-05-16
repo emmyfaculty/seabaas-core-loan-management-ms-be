@@ -4,7 +4,8 @@ import com.bazaratech.seabaas.client.audit.AuditLogPublisherService;
 import com.bazaratech.seabaas.client.product.RetrieveProductDetails;
 import com.bazaratech.seabaas.client.user.RetrieveUserDetailsService;
 import com.bazaratech.seabaas.client.user.UserProfileDto;
-import com.bazaratech.seabaas.corporate.models.CorporateDisbursementTranchesModel;
+import com.bazaratech.seabaas.enums.*;
+import com.bazaratech.seabaas.model.LoanDisbursementModel;
 import com.bazaratech.seabaas.dto.LoanDraftDto;
 import com.bazaratech.seabaas.dto.LoanDto;
 import com.bazaratech.seabaas.dto.ProductResponseDto;
@@ -16,11 +17,6 @@ import com.bazaratech.seabaas.dto.response.LoanResponseBodyDto;
 import com.bazaratech.seabaas.dto.response.LoanSuggestionDto;
 import com.bazaratech.seabaas.dto.response.ResponseBodyWrapperDto;
 import com.bazaratech.seabaas.dto.response.ResponseStatusDto;
-import com.bazaratech.seabaas.enums.LoanActivityState;
-import com.bazaratech.seabaas.enums.LoanActorTypeEnum;
-import com.bazaratech.seabaas.enums.LoanStatus;
-import com.bazaratech.seabaas.enums.LoanTenorPeriod;
-import com.bazaratech.seabaas.enums.RequestStatusEnum;
 import com.bazaratech.seabaas.exceptions.BadRequestException;
 import com.bazaratech.seabaas.exceptions.InternalErrorException;
 import com.bazaratech.seabaas.exceptions.NotFoundException;
@@ -31,6 +27,7 @@ import com.bazaratech.seabaas.repository.LoanActivityRepository;
 import com.bazaratech.seabaas.repository.LoanActorsRepository;
 import com.bazaratech.seabaas.repository.LoanAssetRepository;
 import com.bazaratech.seabaas.repository.LoanRepository;
+import com.bazaratech.seabaas.services.LoanDisbursementService;
 import com.bazaratech.seabaas.services.SystemEventsAuditService;
 import com.bazaratech.seabaas.util.CommonUtil;
 import com.bazaratech.seabaas.util.LoanAccountNumberGenerator;
@@ -57,6 +54,7 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.*;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.stream.Collectors;
 
 import static com.bazaratech.seabaas.util.CommonLoanActorsRecorder.populateLoanActorObject;
@@ -77,7 +75,7 @@ public class CorporateLoanService {
     private final CorporateDisbursementMethodService disbursementMethodService;
     private final SystemEventsAuditService systemEventsAuditService;
     private final RetrieveProductDetails retrieveProductDetails;
-    private final CorporateLoanDisbursementService loanDisbursementService;
+    private final LoanDisbursementService loanDisbursementService;
     private final LoanActorsRepository loanActorsRepository;
     private final LoanAssetRepository loanAssetRepository;
     private final RetrieveUserDetailsService retrieveUserDetailsService;
@@ -89,7 +87,7 @@ public class CorporateLoanService {
     public CorporateLoanService(LoanRepository loanRepository,
                                 LoanActivityRepository loanActivityRepository,
                                 ModelMapper modelMapper, CorporateDisbursementMethodService disbursementMethodService, SystemEventsAuditService systemEventsAuditService,
-                                RetrieveProductDetails retrieveProductDetails, CorporateLoanDisbursementService loanDisbursementProcessor,
+                                RetrieveProductDetails retrieveProductDetails, LoanDisbursementService loanDisbursementService,
                                 LoanActorsRepository loanActorsRepository, LoanAssetRepository loanAssetRepository, RetrieveUserDetailsService retrieveTokenDetails, AuditLogPublisherService auditLogPublisherService, SystemsAuditUtil systemsAuditUtil) {
         this.loanRepository = loanRepository;
         this.loanActivityRepository = loanActivityRepository;
@@ -97,7 +95,7 @@ public class CorporateLoanService {
         this.disbursementMethodService = disbursementMethodService;
         this.systemEventsAuditService = systemEventsAuditService;
         this.retrieveProductDetails = retrieveProductDetails;
-        this.loanDisbursementService = loanDisbursementProcessor;
+        this.loanDisbursementService = loanDisbursementService;
         this.loanActorsRepository = loanActorsRepository;
         this.loanAssetRepository = loanAssetRepository;
         this.retrieveUserDetailsService = retrieveTokenDetails;
@@ -137,9 +135,8 @@ public class CorporateLoanService {
                 LoanModel loanModel = modelMapper.map(request.getLoan(), LoanModel.class);
                 loanModel.setTenorPeriod(LoanTenorPeriod.valueOf(String.valueOf(request.getLoan().getTenorPeriod())));
 
-                if (request.getLoan().isTranchedDisbursementEnabled()) {
-                    loanModel = populateDisbursementTranches(loanModel, request, userProfile);
-                }
+                loanModel = CommonUtil.populateDisbursementTranches(loanModel, request, userProfile);
+
                 loanModel.setSuperUser(userProfile.getIs_superuser());
                 loanModel.setLoanAccount(null);
                 loanModel.setIsLoanDraft(false);
@@ -258,8 +255,9 @@ public class CorporateLoanService {
             );
             LocalDate maxLoanTenorDate = LocalDate.now().plusDays(numberOfDays.longValue());
             // throw exception if schedule date falls out of the loan tenor period
-            if (request.getLoan().getDisbursementTranches().stream().anyMatch(
-                    tranch -> tranch.getScheduledDisbursementDate().toLocalDateTime().toLocalDate().isAfter(maxLoanTenorDate))) {
+            if (request.getLoan().getDisbursementTranches().stream()
+                    .filter(tranch -> !(request.getLoan().getDisburseMethod().equals(DisbursementMethodEnum.ON_APPROVAL) && tranch.getScheduledDisbursementDate().equals(null)))
+                    .anyMatch(tranch -> tranch.getScheduledDisbursementDate().toLocalDateTime().toLocalDate().isAfter(maxLoanTenorDate))) {
                 log.error("LoanService | createLoan | All disbursements dates must be within the Loan Tenor Period!");
                 throw new BadRequestException("All disbursements dates must be within the Loan Tenor Period!");
             }
@@ -271,7 +269,7 @@ public class CorporateLoanService {
             }
             // throw exception if equity amount exceeds the amount specified for the 1st trench disbursement.
             if (request.getLoan().getEquityContribution() != null) {
-                LoanDto.DisbursementTranche firstDisbursementTranche = request.getLoan().getDisbursementTranches().stream().min(Comparator.comparing(LoanDto.DisbursementTranche::getScheduledDisbursementDate)).get();
+                LoanDto.DisbursementTranche firstDisbursementTranche = request.getLoan().getDisbursementTranches().stream().min(Comparator.comparing(LoanDto.DisbursementTranche::getTranchId)).get();
                 double firstTranchDisbursementAmount = (firstDisbursementTranche.getPercentage() / 100.00) * request.getLoan().getPrincipal().doubleValue();
                 double equityContributionAmount = (request.getLoan().getEquityContribution().doubleValue() / 100.00) * request.getLoan().getPrincipal().doubleValue();
                 if (firstTranchDisbursementAmount < equityContributionAmount) {
@@ -280,28 +278,6 @@ public class CorporateLoanService {
                 }
             }
         }
-    }
-
-    public LoanModel populateDisbursementTranches(LoanModel loanModel, RequestBodyWrapperDto request, UserProfileDto userProfile) {
-        Collection<CorporateDisbursementTranchesModel> tranchesModels = request.getLoan().getDisbursementTranches().stream()
-                .map((tranch) -> {
-                    CorporateDisbursementTranchesModel disbursementTranchesModel = new CorporateDisbursementTranchesModel();
-                    if (tranch.getScheduledDisbursementDate() == null || !tranch.getScheduledDisbursementDate().toLocalDateTime().isAfter(LocalDateTime.now())) {
-                        log.error("LoanService | createLoan | Valid date must be specified for every trench disbursement entry specified. Date cannot be null or before the current date");
-                        throw new BadRequestException("Valid date must be specified for every trench disbursement entry specified. Date cannot be null or before the current date!");
-                    }
-                    disbursementTranchesModel.setScheduledDisbursementDate(tranch.getScheduledDisbursementDate().toLocalDateTime());
-                    disbursementTranchesModel.setPercentage(tranch.getPercentage());
-                    disbursementTranchesModel.setCreatedBy(userProfile.getUsername());
-                    disbursementTranchesModel.setCreatedById(userProfile.getId());
-                    disbursementTranchesModel.setDateCreated(LocalDateTime.now());
-                    disbursementTranchesModel.setLoanId(loanModel);
-                    return disbursementTranchesModel;
-                }).collect(Collectors.toList());
-
-        loanModel.setDisbursementTranches(tranchesModels);
-        loanModel.setTranchedDisbursementEnabled(true);
-        return loanModel;
     }
 
     private void associateCollateralsWithLoan(RequestBodyWrapperDto request, UUID loanId) {
@@ -470,11 +446,10 @@ public class CorporateLoanService {
         } else {
             //update the loan object and send the update loan object to "disbursementToCustomer" method. At this stage, we should persist the changes to DB until loan is fully disbursed
             updatedLoan = changeLoanObjectStatusToApproved(request.getApprovalStatus(), request.getApproverComment(), userProfile, existingLoan);
-            if (updatedLoan.isTranchedDisbursementEnabled() && CommonUtil.hasAnyDueTranchDisbusement(updatedLoan)) {
-                loanDisbursementService.disburseLoanInTranchesToCustomer(updatedLoan, accessToken);
-            } else {
-                loanDisbursementService.disburseLoanToCustomer(updatedLoan, accessToken);
-            }
+            updatedLoan.getDisbursementTranches().stream().filter(tranch -> tranch.getTranchId() == 1)
+                    .forEach((disbursement) -> disbursement.setScheduledDisbursementDate(LocalDateTime.now())); // update disbursement date to now()
+            loanDisbursementService.disburseLoanInTranchesToCustomer(updatedLoan, accessToken);
+
             loanResponse = getLoanResponseBodyDto(updatedLoan);
             RequestBodyWrapperDto requestBodyWrapperDto = new RequestBodyWrapperDto();
             logLoanActivities(requestBodyWrapperDto, loanId, LoanActivityState.PERFORMING, loanResponse.getLoanTypeName()+" loan approved and disbursed by " + userProfile.getFirstname(), userProfile,"");

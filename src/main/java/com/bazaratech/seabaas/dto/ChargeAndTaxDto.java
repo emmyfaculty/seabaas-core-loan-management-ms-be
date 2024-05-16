@@ -14,7 +14,7 @@ public class ChargeAndTaxDto implements Serializable {
     private static final long serialVersionUID = 1L;
 
     private UUID id;
-    private String loanId;
+    private String disbursementTranchId;
     private String chargeType;
     private Double charge;
     private String unit;
