@@ -2,10 +2,12 @@ package com.bazaratech.seabaas.util;
 
 import static com.bazaratech.seabaas.util.DateTimeUtil.getCurrentTimestamp;
 
+import com.bazaratech.seabaas.client.account.opening.AccountOpeningRequestDto;
 import com.bazaratech.seabaas.client.auth.AuthTokenValidatorService;
 import com.bazaratech.seabaas.client.user.DecodeDto;
 import com.bazaratech.seabaas.client.user.RetrieveUserDetailsService;
 import com.bazaratech.seabaas.client.user.UserProfileDto;
+import com.bazaratech.seabaas.configs.PropConfigs;
 import com.bazaratech.seabaas.dto.AccountingEntryDto;
 import com.bazaratech.seabaas.dto.response.LoanResponseBodyDto;
 import com.bazaratech.seabaas.dto.response.LoanResponseDto;
@@ -29,10 +31,13 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 
 import java.math.BigDecimal;
-import java.math.RoundingMode;
 import java.time.Duration;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
+import java.util.Date;
 import java.util.List;
+import java.util.Locale;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -40,6 +45,7 @@ import java.util.UUID;
 public class CommonUtil {
 
     public static final String INVALID_OR_EXPIRED_TOKEN = "Invalid or expired token";
+
     static LoanResponseBodyDto loanResponse = new LoanResponseBodyDto();
     public CommonUtil(){}
 
@@ -219,5 +225,44 @@ public class CommonUtil {
             }
             // If loan account number already exists, generate a new one and loop again
         }
+    }
+    public static AccountOpeningRequestDto formulateAccountOpeningRequest(LoanModel loanModel, PropConfigs propConfigs){
+        AccountOpeningRequestDto accountOpeningRequestDto =  new AccountOpeningRequestDto();
+        accountOpeningRequestDto.setAccountNo(loanModel.getLoanAccount());
+        accountOpeningRequestDto.setAccountName(String.format("%s - %s",loanModel.getCustomerName(),loanModel.getLoanAccount()));
+        accountOpeningRequestDto.setAccountDescription("LOAN ACCOUNT");
+        accountOpeningRequestDto.setAccountType(propConfigs.getAccountType());
+        accountOpeningRequestDto.setBranchCode(loanModel.getInitiatorBranch());
+        accountOpeningRequestDto.setCurrencyCode(loanModel.getCurrency());
+        accountOpeningRequestDto.setPostedBy(loanModel.getReviewedBy());
+        accountOpeningRequestDto.setCreditBalanceUpdateFrequency(propConfigs.getCreditBalUpdateFreq());
+        accountOpeningRequestDto.setDebitBalanceUpdateFrequency(propConfigs.getDebitBalUpdateFreq());
+        accountOpeningRequestDto.setCreatedBy(loanModel.getCreatedBy());
+        accountOpeningRequestDto.setApprovedBy(loanModel.getReviewedBy());
+        accountOpeningRequestDto.setBranchCodeOfInitiator(loanModel.getInitiatorBranch());
+        accountOpeningRequestDto.setBranchCodeOfApprover(loanModel.getReviewerBranch());
+        accountOpeningRequestDto.setDateApproved(convertDateString(new Date().toString()));
+        accountOpeningRequestDto.setMinBalance(Integer.parseInt(propConfigs.getMinBalance()));
+        accountOpeningRequestDto.setMaxBalance(Integer.parseInt(propConfigs.getMaxBalance()));
+        accountOpeningRequestDto.setMaxDailyCredit(Integer.parseInt(propConfigs.getMaxDailyCredit()));
+        accountOpeningRequestDto.setMaxDailyDebit(Integer.parseInt(propConfigs.getMaxDailyDebit()));
+        accountOpeningRequestDto.setMaxOneTimeDebit(Integer.parseInt(propConfigs.getMaxOneTimeDebit()));
+        accountOpeningRequestDto.setTenantId(loanModel.getTenantId());
+        accountOpeningRequestDto.setFreezeCode(propConfigs.getFreezeCode());
+
+        return accountOpeningRequestDto;
+    }
+    public static String convertDateString(String dateString) {
+        // Define the input date format
+        DateTimeFormatter inputFormatter = DateTimeFormatter.ofPattern("EEE MMM dd HH:mm:ss zzz yyyy", Locale.ENGLISH);
+
+        // Parse the input string to LocalDateTime
+        LocalDateTime dateTime = LocalDateTime.parse(dateString, inputFormatter);
+
+        // Define the output format
+        DateTimeFormatter outputFormatter = DateTimeFormatter.ofPattern("yyyy-MM-dd");
+
+        // Format the LocalDateTime to the desired output format
+        return dateTime.format(outputFormatter);
     }
 }
