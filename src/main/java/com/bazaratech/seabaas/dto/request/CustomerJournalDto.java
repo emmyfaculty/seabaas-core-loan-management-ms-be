@@ -17,6 +17,7 @@ public class CustomerJournalDto {
     private int fcyAmount;
     private int lcyAmount;
     private int exchangeRate;
+    private String loanContractId;
     private String initiatedByBranchCode;
     private String approvedByBranchCode;
     private String approvedDate;

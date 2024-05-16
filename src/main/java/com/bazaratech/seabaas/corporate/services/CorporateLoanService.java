@@ -60,6 +60,7 @@ import java.util.stream.Collectors;
 import static com.bazaratech.seabaas.util.CommonLoanActorsRecorder.populateLoanActorObject;
 import static com.bazaratech.seabaas.util.CommonUtil.convertModelToDto;
 import static com.bazaratech.seabaas.util.CommonUtil.extractBranchCode;
+import static com.bazaratech.seabaas.util.CommonUtil.generateUniqueLoanAccountNumber;
 import static com.bazaratech.seabaas.util.CommonUtil.getLoanResponseBodyDto;
 import static com.bazaratech.seabaas.util.CommonUtil.updateGateKeeperFields;
 import static com.bazaratech.seabaas.util.SystemsAuditUtil.publishLogManagementEvents;
@@ -468,12 +469,7 @@ public class CorporateLoanService {
             branchCode = extractBranchCode(user.getBranch_code().get(0));
         }
         if (loanActivityState.equals(LoanActivityState.APPROVED)) {
-            String loanAccountNumber = LoanAccountNumberGenerator
-                    .generateLoanAccountNumber(existingLoan.getDateCreated(),
-                            existingLoan.getCustomerId(),
-                            existingLoan.getPrincipal(),
-                            existingLoan.getCurrency(),
-                            existingLoan.getProductId(), existingLoan.getLoanId());
+            String loanAccountNumber = generateUniqueLoanAccountNumber(existingLoan, loanRepository);
 
             existingLoan.setLoanAccount(loanAccountNumber);
             existingLoan.setStatus(LoanStatus.APPROVED);
