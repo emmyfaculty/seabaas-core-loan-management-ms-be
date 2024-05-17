@@ -19,21 +19,15 @@ import com.bazaratech.seabaas.dto.response.LoanResponseBodyDto;
 import com.bazaratech.seabaas.dto.response.LoanSuggestionDto;
 import com.bazaratech.seabaas.dto.response.ResponseBodyWrapperDto;
 import com.bazaratech.seabaas.dto.response.ResponseStatusDto;
-import com.bazaratech.seabaas.enums.LoanActivityState;
-import com.bazaratech.seabaas.enums.LoanActorTypeEnum;
-import com.bazaratech.seabaas.enums.LoanStatus;
-import com.bazaratech.seabaas.enums.LoanTenorPeriod;
-import com.bazaratech.seabaas.enums.RequestStatusEnum;
+import com.bazaratech.seabaas.enums.*;
 import com.bazaratech.seabaas.exceptions.BadRequestException;
 import com.bazaratech.seabaas.exceptions.InternalErrorException;
 import com.bazaratech.seabaas.exceptions.NotFoundException;
 import com.bazaratech.seabaas.model.LoanActivityModel;
 import com.bazaratech.seabaas.model.LoanModel;
 import com.bazaratech.seabaas.model.SystemEventsAuditModel;
-import com.bazaratech.seabaas.repository.LoanActivityRepository;
-import com.bazaratech.seabaas.repository.LoanActorsRepository;
-import com.bazaratech.seabaas.repository.LoanAssetRepository;
-import com.bazaratech.seabaas.repository.LoanRepository;
+import com.bazaratech.seabaas.model.TempLoan;
+import com.bazaratech.seabaas.repository.*;
 import com.bazaratech.seabaas.util.CommonUtil;
 import com.bazaratech.seabaas.util.ModelMapperUtil;
 import com.bazaratech.seabaas.util.SystemsAuditUtil;
@@ -68,11 +62,7 @@ import java.util.UUID;
 import java.util.stream.Collectors;
 
 import static com.bazaratech.seabaas.util.CommonLoanActorsRecorder.populateLoanActorObject;
-import static com.bazaratech.seabaas.util.CommonUtil.extractBranchCode;
-import static com.bazaratech.seabaas.util.CommonUtil.formulateAccountOpeningRequest;
-import static com.bazaratech.seabaas.util.CommonUtil.generateUniqueLoanAccountNumber;
-import static com.bazaratech.seabaas.util.CommonUtil.getLoanResponseBodyDto;
-import static com.bazaratech.seabaas.util.CommonUtil.updateGateKeeperFields;
+import static com.bazaratech.seabaas.util.CommonUtil.*;
 import static com.bazaratech.seabaas.util.SystemsAuditUtil.publishLogManagementEvents;
 
 @Service
@@ -416,11 +406,24 @@ public class LoanService {
             logLoanActivities(requestBodyWrapperDto, loanId, request.getApprovalStatus(), "Individual loan booking reviewed by " + userProfile.getFirstname(), userProfile,"DISBURSEMENT");
             recordSystemsAuditEvent(requestBodyWrapperDto, userProfile, "confirmAction", loanId, request.getApprovalStatus(), httpServletRequest);
 
-        } else {
+        } else if (existingLoan.getDisburseMethod().equals(DisbursementMethodEnum.NO_DISBURSEMENT)) {
+
+            updatedLoan = changeLoanObjectStatusToApproved(request.getApprovalStatus(), request.getApproverComment(), userProfile, existingLoan, accessToken);
+            loanRepository.save(updatedLoan);
+
+            loanResponse = getLoanResponseBodyDto(updatedLoan);
+            RequestBodyWrapperDto requestBodyWrapperDto = new RequestBodyWrapperDto();
+
+            systemsAuditUtil.populateSuccessCall(auditLogPublisherService,accessToken,userProfile,httpServletRequest, "","",startTime,"review-loan");
+
+            //TODO: Based on loan type set proper message
+            logLoanActivities(requestBodyWrapperDto, loanId, request.getApprovalStatus(), "Individual loan " + updatedLoan.getLoanRequestType().toString() +" reviewed by " + userProfile.getFirstname(), userProfile,"DISBURSEMENT");
+            recordSystemsAuditEvent(requestBodyWrapperDto, userProfile, "confirmAction", loanId, request.getApprovalStatus(), httpServletRequest);
+        }
+        else {
             //update the loan object and send the update loan object to "disbursementToCustomer" method. At this stage, we should persist the changes to DB until loan is fully disbursed
             updatedLoan = changeLoanObjectStatusToApproved(request.getApprovalStatus(), request.getApproverComment(), userProfile, existingLoan, accessToken);
             loanDisbursementService.disburseLoanInTranchesToCustomer(updatedLoan, accessToken);
-
 
             loanResponse = getLoanResponseBodyDto(updatedLoan);
             RequestBodyWrapperDto requestBodyWrapperDto = new RequestBodyWrapperDto();

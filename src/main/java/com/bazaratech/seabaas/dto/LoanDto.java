@@ -2,6 +2,7 @@ package com.bazaratech.seabaas.dto;
 
 import com.bazaratech.seabaas.enums.*;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+import jakarta.validation.constraints.NotNull;
 import lombok.Getter;
 import lombok.Setter;
 import java.math.BigDecimal;
@@ -21,11 +22,17 @@ public class LoanDto {
     private String loanPurpose;
     private String turnOverEarnPeriod;
     private String earningType;
+    private LoanRequestType loanRequestType = LoanRequestType.BOOKING;
+    private BigDecimal disburseAmount;
     private int earningDuration;
     private BigDecimal earnValue;
+    @NotNull(message = "principal cannot be null")
     private BigDecimal principal;
+    @NotNull(message = "interest rate cannot be null")
     private Integer interestRate;
+    @NotNull(message = "tenor value cannot be null")
     private Integer tenorValue;
+    @NotNull(message = "tenor period cannot be null")
     private LoanTenorPeriod tenorPeriod;
     private Boolean isMoratoriumReq;
     private Integer moratoriumValue;

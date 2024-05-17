@@ -32,20 +32,14 @@ import java.math.BigDecimal;
 import java.time.Duration;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.*;
 import java.time.format.DateTimeFormatter;
-import java.util.Date;
-import java.util.Collection;
-import java.util.List;
-import java.util.Locale;
-import java.util.Optional;
-import java.util.UUID;
 import java.util.stream.Collectors;
 
 @Slf4j
 public class CommonUtil {
 
     public static final String INVALID_OR_EXPIRED_TOKEN = "Invalid or expired token";
-
     static LoanResponseBodyDto loanResponse = new LoanResponseBodyDto();
     public CommonUtil(){}
 
@@ -65,10 +59,17 @@ public class CommonUtil {
         return accountingEntryDto.get();
     }
     public static double getNetPrincipleAfterEquityDeduction(LoanModel loan) {
-        double principleAmount = loan.getPrincipal().doubleValue();
-        if (loan.getEquityContribution() != null && loan.getEquityContribution().intValue() > 0) {
-            principleAmount = loan.getPrincipal().doubleValue() - ((loan.getEquityContribution().doubleValue() / 100.00) * loan.getPrincipal().doubleValue());
+        double principleAmount;
+        if (loan.getLoanRequestType().equals(LoanRequestType.RESTRUCTURING) && loan.getDisburseAmount() != null) {
+            principleAmount = loan.getDisburseAmount().doubleValue();
+
+        } else {
+            principleAmount = loan.getPrincipal().doubleValue();
+            if (loan.getEquityContribution() != null && loan.getEquityContribution().intValue() > 0) {
+                principleAmount = loan.getPrincipal().doubleValue() - ((loan.getEquityContribution().doubleValue() / 100.00) * loan.getPrincipal().doubleValue());
+            }
         }
+
         return principleAmount;
     }
 
@@ -147,8 +148,8 @@ public class CommonUtil {
 
     public static LoanModel populateDisbursementTranches(LoanModel loanModel, RequestBodyWrapperDto request, UserProfileDto userProfile) {
         Integer maxPercent = 100;
-        double principle = CommonUtil.getNetPrincipleAfterEquityDeduction(loanModel);
-        Collection<LoanDisbursementModel> disbursementModels = null;
+        double disbursementAmount = CommonUtil.getNetPrincipleAfterEquityDeduction(loanModel);
+        Collection<LoanDisbursementModel> disbursementModels = new ArrayList<>();
         if (loanModel.isTranchedDisbursementEnabled()) {
             disbursementModels = request.getLoan().getDisbursementTranches().stream()
                     .map((disbursementEntry) -> {
@@ -162,7 +163,7 @@ public class CommonUtil {
                         } else {
                             disbursement.setScheduledDisbursementDate(disbursementEntry.getScheduledDisbursementDate().toLocalDateTime());
                         }
-                        Double amount = (disbursementEntry.getPercentage().intValue() / maxPercent.doubleValue()) * principle;
+                        Double amount = (disbursementEntry.getPercentage().intValue() / maxPercent.doubleValue()) * disbursementAmount;
                         disbursement.setDisburseMethod(loanModel.getDisburseMethod());
                         disbursement.setPercentage(disbursementEntry.getPercentage());
                         disbursement.setTranchId(disbursementEntry.getTranchId());
@@ -186,7 +187,7 @@ public class CommonUtil {
                 disbursement.setPercentage(percent);
             }
             disbursement.setDisburseMethod(loanModel.getDisburseMethod());
-            disbursement.setAmount(BigDecimal.valueOf(principle));
+            disbursement.setAmount(BigDecimal.valueOf(disbursementAmount));
             disbursement.setTranchId(1); // default tranchId for normal corporate loan without tranches
             disbursement.setCreatedBy(userProfile.getUsername());
             disbursement.setCreatedById(userProfile.getId());

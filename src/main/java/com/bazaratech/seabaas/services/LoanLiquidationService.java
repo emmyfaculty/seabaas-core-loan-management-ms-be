@@ -107,13 +107,11 @@ public class LoanLiquidationService {
         LoanModel  loan = loanRepository.findByLoanIdAndStatus(loanLiquidationModel.get().getLoanId(), LoanStatus.DISBURSED)
                 .orElseThrow(() -> new LoanLiquidationException("Loan cannot be liquidated", HttpStatus.BAD_REQUEST));
 
-        List<LoanRepaymentScheduleModel> loanRepaymentSchedule = loanRepaymentScheduleRepository
-                .findByLoanId(loan.getLoanId());
 
         //TODO: This process should be allowed to expire. This way if an approval takes long, a customer won't be double debited
 
 
-        processRepayment(loan, token, loanRepaymentSchedule, loanLiquidationModel.get(), userProfileDto, token, httpServletRequest);
+        processRepayment(loan, token, loanLiquidationModel.get(), userProfileDto, token, httpServletRequest);
 
         systemsAuditUtil.populateSuccessCall(auditLogPublisherService,token,userProfileDto,httpServletRequest, new Gson().toJson(loanLiquidationId)
                 ,"",LocalDateTime.now(),"Approve-loan-full-liquidation");
@@ -183,14 +181,19 @@ public class LoanLiquidationService {
 
 
 
-    private void processRepayment(LoanModel loan, String accessToken, List<LoanRepaymentScheduleModel> loanRepaymentSchedule,
+    private void processRepayment(LoanModel loan, String accessToken,
                                   LoanLiquidationModel loanLiquidationModel, UserProfileDto userProfileDto, String token, HttpServletRequest httpServletRequest) {
+
+        List<LoanRepaymentScheduleModel> loanRepaymentSchedule = loanRepaymentScheduleRepository
+                .findByLoanId(loan.getLoanId());
+
         HashMap<String, TaxResponseBodyDto> taxResponsesCacheMap = new HashMap<>();
         HashMap<String, ChargeResponseBodyDto> chargeResponseCacheMap = new HashMap<>();
 
         Double totalOutstandingAmountOwed;
 
         Double totalInterestOwed = 0.00;
+        Double totalInterestAccrued = 0.00;
         Double totalPrincipalOwed = 0.00;
 
         Double totalFeesAndTaxesOwed = 0.00;
@@ -205,10 +208,15 @@ public class LoanLiquidationService {
                     Double totalPrincipalOwedPerSchedule = schedule.getPrincipal();
 
                     Double totalChargesOwedPerSchedule;
+                    Double totalInterestAccruedPerSchedule = schedule.getInterestAccrued();
                     Double totalPenaltyPerSchedule;
                     Double totalTaxesOwedPerSchedule;
                     Map<String, Double> postedTaxChargeResultMap = new HashMap<>();
 
+                if (LoanRepaymentStatus.PARTIALLY_PAID == schedule.getPaymentStatus()) {
+                    totalInterestOwedPerSchedule = schedule.getInterest() - schedule.getInterestPaid();
+                    totalPrincipalOwedPerSchedule = schedule.getPrincipal() - schedule.getPrincipalPaid();
+                }
 
                 try {
                     if (totalInterestOwedPerSchedule > 0) {
@@ -238,12 +246,14 @@ public class LoanLiquidationService {
                 }
 
                 if (LoanRepaymentStatus.PARTIALLY_PAID == schedule.getPaymentStatus()) {
-                    totalInterestOwedPerSchedule = schedule.getInterest() - schedule.getInterestPaid();
-                    totalPrincipalOwedPerSchedule = schedule.getPrincipal() - schedule.getPrincipalPaid();
                     totalChargesOwedPerSchedule = schedule.getFees() - schedule.getFeesPaid();
                     totalTaxesOwedPerSchedule = schedule.getTaxes() - schedule.getTaxesPaid();
+                    Double interestAccrued = schedule.getInterestAccrued() == null ? 0.00 : schedule.getInterestAccrued();
+                    Double interestPaid = schedule.getInterestPaid() == null ? 0.00 : schedule.getInterestPaid();
+                    totalInterestAccruedPerSchedule = interestAccrued - interestPaid;
                 }
 
+                totalInterestAccrued += totalInterestAccruedPerSchedule;
                 totalFeesAndTaxesOwed += (totalChargesOwedPerSchedule + totalTaxesOwedPerSchedule);
 
                     if (schedule.getPaymentStatus() == LoanRepaymentStatus.LATE) {
@@ -254,8 +264,9 @@ public class LoanLiquidationService {
                     totalInterestOwed += totalInterestOwedPerSchedule;
                     totalPrincipalOwed += totalPrincipalOwedPerSchedule;
 
-                    schedule.setTotalAmountPaid(schedule.getTotalAmount());
-                    schedule.setInterestPaid(schedule.getInterest());
+                    //This needs to be reviewed
+                    schedule.setTotalAmountPaid(schedule.getPrincipal() + totalInterestAccruedPerSchedule);
+                    schedule.setInterestPaid(totalInterestAccruedPerSchedule);
                     schedule.setPrincipalPaid(schedule.getPrincipal());
                     //Note that this has not been saved yet
                     schedule.setPaymentStatus(LoanRepaymentStatus.PAID);
@@ -265,7 +276,7 @@ public class LoanLiquidationService {
 
 
         //Post money to journals
-        totalOutstandingAmountOwed = totalInterestOwed + totalPrincipalOwed + totalFeesAndTaxesOwed + totalPenalty;
+        totalOutstandingAmountOwed = totalInterestAccrued + totalPrincipalOwed + totalFeesAndTaxesOwed + totalPenalty;
         validateThatCustomerCanLiquidateLoan(loan, totalOutstandingAmountOwed);
         String extraErrorMessage ;
         String postingProcessName = "";
@@ -300,9 +311,9 @@ public class LoanLiquidationService {
                 postPenaltyPaymentJournal(loan, totalPenalty, accessToken);
             }
 
-            if (totalInterestOwed > 0.00) {
+            if (totalInterestAccrued > 0.00) {
                 postingProcessName = "total outstanding interest";
-                postInterestPaymentJournal(loan, totalInterestOwed, accessToken);
+                postInterestPaymentJournal(loan, totalInterestAccrued, accessToken);
             }
 
             if (totalPrincipalOwed > 0.00) {
@@ -316,7 +327,7 @@ public class LoanLiquidationService {
             loanLiquidationModel.setApprovedByUserId(userProfileDto.getId());
             loanLiquidationModel.setTotalPaidPrincipal(BigDecimal.valueOf(totalPrincipalOwed));
             loanLiquidationModel.setTotalPaidPenalty(BigDecimal.valueOf(totalPenalty));
-            loanLiquidationModel.setTotalPaidInterest(BigDecimal.valueOf(totalInterestOwed));
+            loanLiquidationModel.setTotalPaidInterest(BigDecimal.valueOf(totalInterestAccrued));
             loanLiquidationModel.setTotalPaidFees(BigDecimal.valueOf(totalFeesAndTaxesOwed));
 
             loanLiquidationRepository.save(loanLiquidationModel);

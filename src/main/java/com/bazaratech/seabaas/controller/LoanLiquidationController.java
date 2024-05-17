@@ -92,7 +92,7 @@ public class LoanLiquidationController {
     })
 
     @PostMapping(value = "full-liquidation/approve/{loanLiquidationId}", produces = MediaType.APPLICATION_JSON_VALUE)
-    public ResponseEntity<ResponseBodyWrapperDto<String>> requestFullLoanLiquidation(@RequestHeader(value = "accessToken") String token,
+    public ResponseEntity<ResponseBodyWrapperDto<String>> approveFullLoanLiquidation(@RequestHeader(value = "accessToken") String token,
                                                                                      @PathVariable(value = "loanLiquidationId") UUID loanLiquidationId){
 
         UserProfileDto userProfile = CommonUtil.getUserDetails(retrieveUserDetailsService, token);

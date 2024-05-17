@@ -1,0 +1,16 @@
+package com.bazaratech.seabaas.repository;
+
+import com.bazaratech.seabaas.enums.RestructuringStatus;
+import com.bazaratech.seabaas.model.LoanRestructuring;
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.stereotype.Repository;
+
+import java.util.Optional;
+import java.util.UUID;
+
+@Repository
+public interface LoanRestructuringRepository extends JpaRepository<LoanRestructuring, Long> {
+    Optional<LoanRestructuring> findByLoanId(UUID loan);
+    Optional<LoanRestructuring> findByLoanIdAndStatus(UUID loanId, RestructuringStatus status);
+    Optional<LoanRestructuring> findByOldLoanIdAndStatus(UUID loanId, RestructuringStatus status);
+}
