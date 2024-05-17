@@ -155,7 +155,7 @@ public class CommonUtil {
 
     public static LoanModel populateDisbursementTranches(LoanModel loanModel, RequestBodyWrapperDto request, UserProfileDto userProfile) {
         Integer maxPercent = 100;
-        double principle = CommonUtil.getNetPrincipleAfterEquityDeduction(loanModel);
+        double disbursementAmount = CommonUtil.getNetPrincipleAfterEquityDeduction(loanModel);
         Collection<LoanDisbursementModel> disbursementModels = new ArrayList<>();
         if (loanModel.isTranchedDisbursementEnabled()) {
             disbursementModels = request.getLoan().getDisbursementTranches().stream()
