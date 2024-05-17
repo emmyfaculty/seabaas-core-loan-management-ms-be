@@ -418,7 +418,7 @@ public class LoanService {
 
         } else {
             //update the loan object and send the update loan object to "disbursementToCustomer" method. At this stage, we should persist the changes to DB until loan is fully disbursed
-            updatedLoan = changeLoanObjectStatusToApproved(request.getApprovalStatus(), request.getApproverComment(), userProfile, existingLoan, existingLoan, accessToken);
+            updatedLoan = changeLoanObjectStatusToApproved(request.getApprovalStatus(), request.getApproverComment(), userProfile, existingLoan, accessToken);
             loanDisbursementService.disburseLoanInTranchesToCustomer(updatedLoan, accessToken);
 
 
