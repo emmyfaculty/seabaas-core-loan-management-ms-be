@@ -87,6 +87,7 @@ public class CorporateLoanService {
     LocalDateTime startTime = LocalDateTime.now();
     ObjectMapper mapper = new ObjectMapper();
     private final PropConfigs propConfigs;
+    private final String LOAN_TYPE_NAME = "Corporate";
 
     @Autowired
     public CorporateLoanService(LoanRepository loanRepository,
@@ -129,7 +130,7 @@ public class CorporateLoanService {
         validateDisbursementTranchesInputs(request);
 
         if (disbursementMethodService.isDisbursementDateRequired(request.getLoan().getDisburseMethod()) &&
-                (request.getLoan().getDisburseDate()).compareTo(new Timestamp(System.currentTimeMillis())) <= 0) {
+                (request.getLoan().getDisburseDate()).compareTo(new Timestamp(System.currentTimeMillis())) < 0) {
             log.info("LoanService | createLoan | Error: {} cannot be scheduled in the past!", request.getLoan().getDisburseMethod());
             throw new BadRequestException(request.getLoan().getDisburseMethod() + " cannot be scheduled in the past. Revise the disbursement dates and try again!");
         }
@@ -586,7 +587,7 @@ public class CorporateLoanService {
         LoanResponseBodyDto loanResponse;
         try {
             draftLoan.setLoanAccount(null);
-
+            draftLoan.setProductName(LOAN_TYPE_NAME);
             LoanModel draft = loanRepository.save(draftLoan);
             loanResponse = getLoanResponseBodyDto(draft);
 
