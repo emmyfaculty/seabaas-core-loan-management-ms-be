@@ -70,6 +70,8 @@ public class LoanDto {
     private LoanCustomTenorPeriod customTenorDuration;
     private boolean tranchedDisbursementEnabled;
     private Collection<DisbursementTranche> disbursementTranches;
+    private InterestValueEffectiveDateEnum interestValueEffectiveDate;
+    private Timestamp interestValueScheduledDate;
 
     @Setter
     @Getter
