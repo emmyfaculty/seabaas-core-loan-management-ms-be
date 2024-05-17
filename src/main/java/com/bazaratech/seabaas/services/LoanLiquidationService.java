@@ -1,7 +1,7 @@
 package com.bazaratech.seabaas.services;
 
-import com.bazaratech.seabaas.client.account.AccountResponseDto;
-import com.bazaratech.seabaas.client.account.AccountRetrieverClient;
+import com.bazaratech.seabaas.client.account.retriever.AccountRetrieverClient;
+import com.bazaratech.seabaas.client.account.retriever.AccountRetrieverResponseDto;
 import com.bazaratech.seabaas.client.audit.AuditLogPublisherService;
 import com.bazaratech.seabaas.client.charge.ChargeDetailRetriever;
 import com.bazaratech.seabaas.client.product.RetrieveProductDetails;
@@ -127,7 +127,7 @@ public class LoanLiquidationService {
 
     private void validateThatCustomerCanLiquidateLoan(LoanModel loan, Double totaloutstandingLoanAmount) {
 
-        ResponseEntity<AccountResponseDto> accountDetails = accountRetrieverClient
+        ResponseEntity<AccountRetrieverResponseDto> accountDetails = accountRetrieverClient
                 .fetchAccountDetails(loan.getRepaymentAcct());
 
 

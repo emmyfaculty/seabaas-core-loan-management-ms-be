@@ -1,4 +1,4 @@
-package com.bazaratech.seabaas.client.account;
+package com.bazaratech.seabaas.client.account.retriever;
 import java.util.UUID;
 
 import lombok.Getter;
@@ -6,7 +6,7 @@ import lombok.Setter;
 
 @Getter
 @Setter
-public class AccountResponseDto {
+public class AccountRetrieverResponseDto {
     private Double totalBalance;
     private AccountValue value;
     private String requestId;
