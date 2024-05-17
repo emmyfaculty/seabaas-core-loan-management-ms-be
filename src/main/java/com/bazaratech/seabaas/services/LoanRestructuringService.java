@@ -105,10 +105,13 @@ public class LoanRestructuringService {
     }
 
     public ResponseBodyWrapperDto<List<LoanRestructureHistoryResponseDto>> fetchLoanRestructuring(UUID loanId) {
-        LoanRestructuring loanRestructuring = loanRestructuringRepository.findByLoanId(loanId).orElseThrow(() ->
-                new NotFoundException(String.format("Loan restructuring history for loan id %s could not be found", loanId)));
+        Optional<LoanRestructuring> loanRestructuring = loanRestructuringRepository.findByLoanId(loanId);
+        List<LoanRestructureHistoryResponseDto> response = new ArrayList<>();
+        if (loanRestructuring.isPresent()) {
+            response = Collections.singletonList(modelMapper.map(loanRestructuring, LoanRestructureHistoryResponseDto.class));
+        }
 
-        return  new ResponseBodyWrapperDto<>(createResponseStatusDto(),Collections.singletonList(modelMapper.map(loanRestructuring, LoanRestructureHistoryResponseDto.class)));
+        return  new ResponseBodyWrapperDto<>(createResponseStatusDto(), response);
 
     }
 
