@@ -9,7 +9,6 @@ import com.bazaratech.seabaas.dto.response.LoanResponseBodyDto;
 import com.bazaratech.seabaas.dto.response.LoanRestructureHistoryResponseDto;
 import com.bazaratech.seabaas.dto.response.ResponseBodyWrapperDto;
 import com.bazaratech.seabaas.dto.response.RestructuringLoanResponseDto;
-import com.bazaratech.seabaas.enums.LoanTypesEnum;
 import com.bazaratech.seabaas.services.LoanRestructuringService;
 import com.bazaratech.seabaas.util.CommonUtil;
 import io.swagger.v3.oas.annotations.Operation;
@@ -22,13 +21,13 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.propertyeditors.UUIDEditor;
-import org.springframework.data.repository.query.Param;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.WebDataBinder;
 import org.springframework.web.bind.annotation.*;
 
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
@@ -70,7 +69,6 @@ public class LoanRestructuringController {
 
     @PostMapping(value = "/request", produces = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<ResponseBodyWrapperDto<LoanResponseBodyDto>> requestLoanRestructuring(@RequestHeader("Authorization") String authorizationHeader,
-                                                                                                @Param("loanType") LoanTypesEnum loanType,
                                                                                                 @RequestBody @Valid LoanRestructureRequestDto loanRestructureRequestDto){
 
         String token = retrieveToken(authorizationHeader);
@@ -87,8 +85,8 @@ public class LoanRestructuringController {
     })
 
     @GetMapping(value = "/{loanId}", produces = MediaType.APPLICATION_JSON_VALUE)
-    public ResponseEntity<ResponseBodyWrapperDto<LoanRestructureHistoryResponseDto>> fetchLoanRestructuringHistory(@RequestHeader(value = "Authorization") String authorization,
-                                                                                                                   @PathVariable(value = "loanId") UUID loanId){
+    public ResponseEntity<ResponseBodyWrapperDto<List<LoanRestructureHistoryResponseDto>>> fetchLoanRestructuringHistory(@RequestHeader(value = "Authorization") String authorization,
+                                                                                                                         @PathVariable(value = "loanId") UUID loanId){
 
         String token = retrieveToken(authorization);
         CommonUtil.getUserDetails(retrieveUserDetailsService, token);
@@ -106,7 +104,6 @@ public class LoanRestructuringController {
     @GetMapping(value = "/retrieve-loan/{loanId}", produces = MediaType.APPLICATION_JSON_VALUE)
     public ResponseBodyWrapperDto<RestructuringLoanResponseDto> getLoanByLoanId(@PathVariable("loanId") UUID loanId,
                                                                                 @RequestHeader("Authorization") String authorizationHeader,
-                                                                                @RequestParam(value = "loanType", required = false) LoanTypesEnum loanType,
                                                                                 HttpServletRequest httpServletRequest) {
         token = retrieveToken(authorizationHeader);
         UserProfileDto userProfile = CommonUtil.getUserDetails(retrieveUserDetailsService, token);
@@ -125,7 +122,6 @@ public class LoanRestructuringController {
     @PostMapping(value = "/confirm-action/{loanId}", produces = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<ResponseBodyWrapperDto<LoanResponseBodyDto>> confirmAction(@PathVariable UUID loanId,
                                                                                      @RequestHeader("Authorization") String authorizationHeader,
-                                                                                     @RequestParam(value = "loanType", required = false) LoanTypesEnum loanType,
                                                                                      HttpServletRequest httpServletRequest,
                                                                                      @RequestBody LoanCheckerRequestDto request) {
         token = retrieveToken(authorizationHeader);
