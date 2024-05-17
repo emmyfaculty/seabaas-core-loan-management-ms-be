@@ -351,6 +351,13 @@ public class LoanModel implements Serializable {
     @Column(name = "is_tranches_enabled")
     private boolean isTranchedDisbursementEnabled;
 
+    @Column(name = "interest_value_effective_date")
+    @Enumerated(value = EnumType.STRING)
+    private InterestValueEffectiveDateEnum interestValueEffectiveDate;
+
+    @Column(name = "interest_value_scheduled_date")
+    private Timestamp interestValueScheduledDate;
+
     @JsonManagedReference
     @OneToMany(fetch = FetchType.EAGER,cascade= CascadeType.ALL, mappedBy = "loanId")
     private Collection<DisburseLoanDetailsModel> disburseLoanDetailsCollection;
