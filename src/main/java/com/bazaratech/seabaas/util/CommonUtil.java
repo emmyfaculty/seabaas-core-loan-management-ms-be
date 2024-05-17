@@ -33,6 +33,7 @@ import java.time.Duration;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
+import java.util.ArrayList;
 import java.util.Date;
 import java.util.Collection;
 import java.util.List;
@@ -148,7 +149,7 @@ public class CommonUtil {
     public static LoanModel populateDisbursementTranches(LoanModel loanModel, RequestBodyWrapperDto request, UserProfileDto userProfile) {
         Integer maxPercent = 100;
         double principle = CommonUtil.getNetPrincipleAfterEquityDeduction(loanModel);
-        Collection<LoanDisbursementModel> disbursementModels = null;
+        Collection<LoanDisbursementModel> disbursementModels = new ArrayList<>();
         if (loanModel.isTranchedDisbursementEnabled()) {
             disbursementModels = request.getLoan().getDisbursementTranches().stream()
                     .map((disbursementEntry) -> {
@@ -307,6 +308,7 @@ public class CommonUtil {
         accountOpeningRequestDto.setMaxOneTimeDebit(Integer.parseInt(propConfigs.getMaxOneTimeDebit()));
         accountOpeningRequestDto.setTenantId(loanModel.getTenantId());
         accountOpeningRequestDto.setFreezeCode(propConfigs.getFreezeCode());
+        accountOpeningRequestDto.setAccountCategory(Integer.parseInt(propConfigs.getAccountCategory()));
 
         return accountOpeningRequestDto;
     }

@@ -108,10 +108,9 @@ public class AccountOpeningRequestDto {
 
     @JsonProperty("referralCode")
     private String referralCode;
-
+*/
     @JsonProperty("accountCategory")
     private int accountCategory;
-*/
     @JsonProperty("dateApproved")
     private String dateApproved;
 

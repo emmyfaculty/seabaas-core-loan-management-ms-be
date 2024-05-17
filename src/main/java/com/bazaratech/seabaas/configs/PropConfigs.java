@@ -30,4 +30,7 @@ public class PropConfigs {
     @Value("${params.account-opening.min-balance}")
     String minBalance;
 
+    @Value("${params.account-opening.account-category}")
+    String accountCategory;
+
 }
