@@ -3,8 +3,8 @@ package com.bazaratech.seabaas.services;
 import static com.bazaratech.seabaas.constants.Constants.*;
 import static com.bazaratech.seabaas.util.DateTimeUtil.getUTCDateTimeStamp;
 
-import com.bazaratech.seabaas.client.account.AccountResponseDto;
-import com.bazaratech.seabaas.client.account.AccountRetrieverClient;
+import com.bazaratech.seabaas.client.account.retriever.AccountRetrieverClient;
+import com.bazaratech.seabaas.client.account.retriever.AccountRetrieverResponseDto;
 import com.bazaratech.seabaas.client.charge.ChargeDetailRetriever;
 import com.bazaratech.seabaas.client.journal.CustomerJournalCreatorClient;
 import com.bazaratech.seabaas.client.journal.JournalTransactionReversalClient;
@@ -171,7 +171,7 @@ public class LoanDisbursementService {
         if ((loan.getEquityContribution() != null && loan.getEquityContribution().intValue() > 0) && (equity.isEmpty() || !equity.get().isTransactionSuccess()) &&
                 isDisbursementToOtherCustomerAccount(loan)) {
             try {
-                ResponseEntity<AccountResponseDto> accountdetails = accountRetrieverClient.fetchAccountDetails(loan.getRepaymentAcct());
+                ResponseEntity<AccountRetrieverResponseDto> accountdetails = accountRetrieverClient.fetchAccountDetails(loan.getRepaymentAcct());
                 Double equityAmount = (loan.getPrincipal().doubleValue() * (loan.getEquityContribution().doubleValue() / 100));
 
                 if (accountdetails.getBody() == null || accountdetails.getBody().getValue() == null ||

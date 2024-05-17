@@ -1,7 +1,7 @@
 package com.bazaratech.seabaas.corporate.services;
 
-import com.bazaratech.seabaas.client.account.AccountResponseDto;
-import com.bazaratech.seabaas.client.account.AccountRetrieverClient;
+import com.bazaratech.seabaas.client.account.retriever.AccountRetrieverClient;
+import com.bazaratech.seabaas.client.account.retriever.AccountRetrieverResponseDto;
 import com.bazaratech.seabaas.client.audit.AuditLogPublisherService;
 import com.bazaratech.seabaas.client.product.RetrieveProductDetails;
 import com.bazaratech.seabaas.client.user.UserProfileDto;
@@ -271,7 +271,7 @@ public class CorporateEODService {
 
             if (schedule.getPaymentStatus() != LoanRepaymentStatus.PAID) {
 
-                ResponseEntity<AccountResponseDto> accountdetails = accountRetrieverClient
+                ResponseEntity<AccountRetrieverResponseDto> accountdetails = accountRetrieverClient
                         .fetchAccountDetails(loan.getRepaymentAcct());
 
                 if (Objects.requireNonNull(accountdetails.getBody()).getValue().getClearedBalance() == null
