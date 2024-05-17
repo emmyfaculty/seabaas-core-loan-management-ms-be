@@ -141,6 +141,7 @@ public class LoanDisbursementService {
                     });
             loanDisbursementsRepository.saveAll(updatedLoanDisbursementModels);
 
+            //TODO: This code block would never be null
             if (updatedLoanDisbursementModels != null) {
                 LoanModel updatedLoan = loanRepository.findByLoanId(loan.getLoanId()).get();
                 updatedLoan.setIsLoanRequest(false);
@@ -261,7 +262,7 @@ public class LoanDisbursementService {
                                 && entry.getEvent().equalsIgnoreCase(eventName.name()))
                         .forEach((charge) -> {
                             ChargeResponseBodyDto chargeResponseBodyDto = chargeDetailsRetriever.retrieveChargeDetails(charge.getEventId(), prependBearerToAccessToken(accessToken));
-                            double totalPayableCharge = calculateTotalPayableChargesOnLoan(chargeResponseBodyDto.getData().getCharge_value(), getNewPrincipleAfterEquityDeduction(loan));
+                            double totalPayableCharge = calculateTotalPayableChargesOnLoan(chargeResponseBodyDto.getData().getCharge_value(), CommonUtil.getNetPrincipleAfterEquityDeduction(loan));
 
                             // If charge is > 0 then create a journal for the charge
                             if (totalPayableCharge > 0) {
@@ -381,7 +382,7 @@ public class LoanDisbursementService {
                                 && entry.getEvent().equalsIgnoreCase(eventName.name()))
                         .forEach((tax) -> {
                             TaxResponseBodyDto taxResponseBodyDto = taxDetailRetriever.retrieveTaxDetails(tax.getEventId(), prependBearerToAccessToken(accessToken));
-                            double totalPayableTax = calculateTotalPayableTaxChargeOnLoan(taxResponseBodyDto.getData().getTax_values(), getNewPrincipleAfterEquityDeduction(loan));
+                            double totalPayableTax = calculateTotalPayableTaxChargeOnLoan(taxResponseBodyDto.getData().getTax_values(), CommonUtil.getNetPrincipleAfterEquityDeduction(loan));
 
                             // If totalPayableTax is > 0 then create a journal for the charge
                             if (totalPayableTax > 0) {
@@ -434,7 +435,7 @@ public class LoanDisbursementService {
         }
         if (chargeResponseBodyDto instanceof ChargeResponseBodyDto) {
             chargeModel.setDescription("Upfront " + charge.getChargeName()
-                    + " on loan disbursement of " + charge.getCurrency() + ". " + getNewPrincipleAfterEquityDeduction(loan));
+                    + " on loan disbursement of " + charge.getCurrency() + ". " + CommonUtil.getNetPrincipleAfterEquityDeduction(loan));
         } else if (chargeResponseBodyDto instanceof TaxResponseBodyDto) {
             chargeModel.setDescription("Tax charge for :" + ((TaxResponseBodyDto) chargeResponseBodyDto).getData().getName());
         }
@@ -802,11 +803,16 @@ public class LoanDisbursementService {
     public CustomerJournalDto createCustomerLoanDisbursementJournalDtoObject(final LoanModel loan, final String debitAccountNumber) {
 
         // minus equity contribution if the loan requires equity contribution
-        double principleAmount = getNewPrincipleAfterEquityDeduction(loan);
+        double principleAmount = CommonUtil.getNetPrincipleAfterEquityDeduction(loan);
 
         // deducting the equity contribution from the principal amount before disbursment
-        if(loan.getEquityContribution() != null && loan.getEquityContribution().intValue() > 0){
-            principleAmount = loan.getPrincipal().doubleValue() - ((loan.getEquityContribution().doubleValue() / 100.00) * loan.getPrincipal().doubleValue());
+        if (loan.getLoanRequestType().equals(LoanRequestType.RESTRUCTURING) && loan.getDisburseAmount() != null) {
+                principleAmount = loan.getDisburseAmount().doubleValue();
+        } else {
+
+            if(loan.getEquityContribution() != null && loan.getEquityContribution().intValue() > 0){
+                principleAmount = loan.getPrincipal().doubleValue() - ((loan.getEquityContribution().doubleValue() / 100.00) * loan.getPrincipal().doubleValue());
+            }
         }
 
         // We are crediting the customer's bank account
@@ -848,13 +854,6 @@ public class LoanDisbursementService {
         return customerJournalDto;
     }
 
-    public double getNewPrincipleAfterEquityDeduction(LoanModel loan) {
-        double principleAmount = loan.getPrincipal().doubleValue();
-        if (loan.getEquityContribution() != null && loan.getEquityContribution().intValue() > 0) {
-            principleAmount = loan.getPrincipal().doubleValue() - ((loan.getEquityContribution().doubleValue() / 100.00) * loan.getPrincipal().doubleValue());
-        }
-        return principleAmount;
-    }
 
     /**
      * Initiate the reversal of a journal transaction

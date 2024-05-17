@@ -90,6 +90,15 @@ public class GlobalExceptionHandler {
         return new ResponseEntity<>(new ErrorResponse(exception.getHttpStatus(),exception.getMessage()),exception.getHttpStatus());
     }
 
+    @ExceptionHandler(value = LoanRestructuringException.class)
+    public ResponseEntity<Object> exception(LoanRestructuringException exception) {
+        // converting the stack trace to String
+        StringWriter stringWriter = new StringWriter();
+        PrintWriter printWriter = new PrintWriter(stringWriter);
+        exception.printStackTrace(printWriter);
+        return new ResponseEntity<>(new ErrorResponse(exception.getHttpStatus(),exception.getMessage()),exception.getHttpStatus());
+    }
+
     @ExceptionHandler(value = UnAuthorizedAccess.class)
     public ResponseEntity<Object> exception(UnAuthorizedAccess exception) {
         HttpStatus status = HttpStatus.UNAUTHORIZED;

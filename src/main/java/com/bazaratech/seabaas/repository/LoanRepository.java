@@ -67,6 +67,11 @@ public interface LoanRepository extends JpaRepository<LoanModel, UUID> {
 
     @Transactional
     @Modifying
+    @Query("UPDATE LoanModel l SET l.status = :loanStatus WHERE l.loanId = :loanId ")
+    int updateLoanStatus(@Param("loanStatus") LoanStatus loanStatus, @Param("loanId") UUID loanId);
+
+    @Transactional
+    @Modifying
     @Query(value = "update \"loan\" set picked=:pickedStatus, disbursed=:disbursedStatus where picked='Y' and disbursed='N'", nativeQuery = true)
     void requeueUndisbursedLoans(String pickedStatus, String disbursedStatus);
 

@@ -75,6 +75,9 @@ public class LoanModel implements Serializable {
     @Column(name = "principal")
     private BigDecimal principal;
 
+    @Column(name = "disburse_amount")
+    private BigDecimal disburseAmount;
+
     //@NotNull
     @Column(name = "interest_rate")
     private Integer interestRate;
@@ -195,6 +198,10 @@ public class LoanModel implements Serializable {
     @Enumerated(EnumType.STRING)
     @Column(name = "request_status")
     private RequestStatusEnum requestStatus;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "loan_request_type")
+    private LoanRequestType loanRequestType;
 
     @Column(name = "equity_contribution")
     private BigInteger equityContribution;
