@@ -9,7 +9,7 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 
 
-@FeignClient(name = "account-api", url = "${client.integrations.account-management-endpoint}", configuration = FeignClientConfig.class)
+@FeignClient(name = "account-management", url = "${client.integrations.account-management-endpoint}", configuration = FeignClientConfig.class)
 public interface AccountManagementClient {
     @GetMapping(value = "${client.integrations.update-account-management-uri}?AccountNumber={accountNo}",produces = MediaType.APPLICATION_JSON_VALUE)
     ResponseEntity<AccountRetrieverResponseDto> fetchAccountDetails(@PathVariable("accountNo") String accountNo);
