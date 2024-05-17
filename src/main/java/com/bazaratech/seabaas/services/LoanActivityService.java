@@ -40,7 +40,7 @@ public class LoanActivityService {
 
         startTime = LocalDateTime.now();
         List<LoanActivityModel> loanActivity = loanActivityRepository.findByLoanIdOrderByDateCreatedAsc(loanId);
-        recordSystemsAuditEvent(null, loanId, httpServletRequest);
+        recordSystemsAuditEvent(userProfile, loanId, httpServletRequest);
         systemsAuditUtil.populateSuccessCall(auditLogPublisherService,token,userProfile,httpServletRequest,
                 "","",startTime,"retrieve-loan-activity-logs");
         //log.info("LoanActivityService | getLoanActivityByLoanId | AuditLog Response: {}", new Gson().toJson(responseDto));
