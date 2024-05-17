@@ -5,7 +5,6 @@ import com.bazaratech.seabaas.client.user.UserProfileDto;
 import com.bazaratech.seabaas.corporate.services.CorporateLoanLiquidationService;
 import com.bazaratech.seabaas.dto.request.LoanLiquidationDto;
 import com.bazaratech.seabaas.dto.response.ResponseBodyWrapperDto;
-import com.bazaratech.seabaas.enums.LoanTypesEnum;
 import com.bazaratech.seabaas.model.LoanLiquidationModel;
 import com.bazaratech.seabaas.services.LoanLiquidationService;
 import com.bazaratech.seabaas.util.CommonUtil;
@@ -67,16 +66,12 @@ public class LoanLiquidationController {
             @ApiResponse(responseCode = "401",description = "Unauthorized", content = { @Content(schema = @Schema()) })
     })
 
-    @PostMapping(value = "full-liquidation/request/", produces = MediaType.APPLICATION_JSON_VALUE)
+    @PostMapping(value = "full-liquidation/request", produces = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<ResponseBodyWrapperDto<String>> requestFullLoanLiquidation(@RequestHeader("Authorization") String authorizationHeader,
-                                                                                     @RequestParam(value = "loanType", required = false) LoanTypesEnum loanType,
                                                                                      @RequestBody @Valid LoanLiquidationDto loanLiquidationDto){
 
         String token = retrieveToken(authorizationHeader);
         UserProfileDto userProfile = CommonUtil.getUserDetails(retrieveUserDetailsService, token);
-        if(isCorporateLoan(loanType)){
-            return ResponseEntity.ok(corporateLoanLiquidationService.requestFullLoanLiquidation(loanLiquidationDto,userProfile, token,httpServletRequest));
-        }
 
         return ResponseEntity.ok(loanLiquidationService.requestFullLoanLiquidation(loanLiquidationDto, userProfile, token, httpServletRequest));
     }

@@ -36,9 +36,7 @@ import org.springframework.stereotype.Service;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
-import java.util.List;
-import java.util.Optional;
-import java.util.UUID;
+import java.util.*;
 
 import static com.bazaratech.seabaas.constants.Constants.*;
 import static com.bazaratech.seabaas.constants.Constants.SYSTEM_NAME;
@@ -106,11 +104,11 @@ public class LoanRestructuringService {
 
     }
 
-    public ResponseBodyWrapperDto<LoanRestructureHistoryResponseDto> fetchLoanRestructuring(UUID loanId) {
+    public ResponseBodyWrapperDto<List<LoanRestructureHistoryResponseDto>> fetchLoanRestructuring(UUID loanId) {
         LoanRestructuring loanRestructuring = loanRestructuringRepository.findByLoanId(loanId).orElseThrow(() ->
                 new NotFoundException(String.format("Loan restructuring history for loan id %s could not be found", loanId)));
 
-        return  new ResponseBodyWrapperDto<>(createResponseStatusDto(), modelMapper.map(loanRestructuring, LoanRestructureHistoryResponseDto.class));
+        return  new ResponseBodyWrapperDto<>(createResponseStatusDto(),Collections.singletonList(modelMapper.map(loanRestructuring, LoanRestructureHistoryResponseDto.class)));
 
     }
 
