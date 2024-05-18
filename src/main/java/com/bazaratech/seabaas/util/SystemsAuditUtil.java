@@ -206,7 +206,7 @@ public class SystemsAuditUtil {
                                                 UserProfileDto userProfile, HttpServletRequest httpServletRequest,
                                                 String request, String oldPayload, LocalDateTime startTime, String activityType){
         CompletableFuture<AuditResponseDto> responseDto = publishLogManagementEvents(auditLogPublisherService, token,userProfile,
-                startTime,activityType,"Success",httpServletRequest,oldPayload,getRequestBody(httpServletRequest));
+                startTime,activityType,"Success",httpServletRequest,oldPayload,request);
    return responseDto;
     }
 
@@ -214,7 +214,7 @@ public class SystemsAuditUtil {
                                                      UserProfileDto userProfile, HttpServletRequest httpServletRequest,
                                                      String request, String oldPayload, LocalDateTime startTime, String activityType){
         return publishLogManagementEvents(auditLogPublisherService, token,userProfile,
-                startTime,activityType,"Failed",httpServletRequest,oldPayload,getRequestBody(httpServletRequest));
+                startTime,activityType,"Failed",httpServletRequest,oldPayload,request);
     }
     public String getRequestBody(HttpServletRequest request) {
         StringBuilder requestBody = new StringBuilder();

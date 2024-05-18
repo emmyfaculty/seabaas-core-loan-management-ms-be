@@ -59,7 +59,6 @@ public class LoanRestructuringService {
     private final AuditLogPublisherService auditLogPublisherService;
     private final LoanOutstandingBalanceCalculator loanOutstandingBalanceCalculator;
     private final LoanDisbursementService loanDisbursementService;
-    private final SystemEventsAuditService systemEventsAuditService;
     private final TaxDetailRetriever taxDetailRetriever;
     private final RetrieveProductDetails productDetails;
     @PersistenceContext
