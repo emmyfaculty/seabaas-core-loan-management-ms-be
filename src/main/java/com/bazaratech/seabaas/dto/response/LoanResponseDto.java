@@ -70,6 +70,8 @@ public class LoanResponseDto {
     private Timestamp customStartDate;
     private String customTenor;
     private LoanCustomTenorPeriod customTenorDuration;
+    private InterestValueEffectiveDateEnum interestValueEffectiveDate;
+    private Timestamp interestValueScheduledDate;
     private boolean tranchedDisbursementEnabled;
     private Collection<DisbursementTranche> disbursementTranches;
 
@@ -78,11 +80,12 @@ public class LoanResponseDto {
     public static class DisbursementTranche {
         private UUID tranchId;
         private Integer percentage;
+        private BigDecimal amount;
         private String scheduledDisbursementDate;
         private String createdBy;
         private UUID createdById;
         private LocalDateTime dateCreated;
         private LocalDateTime disbursedDate;
-        private boolean isDisbursed;
+        private DisbursementStatusEnum disbursementStatus;
     }
 }

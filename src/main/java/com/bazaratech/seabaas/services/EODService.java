@@ -3,8 +3,8 @@ package com.bazaratech.seabaas.services;
 import static com.bazaratech.seabaas.constants.Constants.*;
 import static com.bazaratech.seabaas.util.DateTimeUtil.getUTCDateTimeStamp;
 
-import com.bazaratech.seabaas.client.account.AccountResponseDto;
-import com.bazaratech.seabaas.client.account.AccountRetrieverClient;
+import com.bazaratech.seabaas.client.account.retriever.AccountRetrieverClient;
+import com.bazaratech.seabaas.client.account.retriever.AccountRetrieverResponseDto;
 import com.bazaratech.seabaas.client.audit.AuditLogPublisherService;
 import com.bazaratech.seabaas.client.charge.ChargeDetailRetriever;
 import com.bazaratech.seabaas.client.product.RetrieveProductDetails;
@@ -34,7 +34,6 @@ import org.slf4j.LoggerFactory;
 import org.springframework.http.ResponseEntity;
 import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Service;
-import java.sql.Timestamp;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.*;
@@ -163,12 +162,12 @@ public class EODService {
                 .findAllByStatusInAndDisburseMethodAndLoanTypeName(Arrays.asList(LoanStatus.APPROVED),
                         DisbursementMethodEnum.SCHEDULED_DISBURSEMENT_DATE, LoanTypesEnum.INDIVIDUAL.name())
                 .stream()
-                .filter(loan -> loan.getDisburseDate().compareTo(new Timestamp(System.currentTimeMillis())) <= 0)
+                .filter(loan -> CommonUtil.hasAnyDueTranchDisbusement(loan))
                 .forEach(loan -> {
                     log.info("Processing Loan disbursement for Loan ID [" + loan.getLoanId() + "]");
 
                     try {
-                        loanDisbursementService.disburseLoanToCustomer(loan, accessToken);
+                        loanDisbursementService.disburseLoanInTranchesToCustomer(loan, accessToken);
                     } catch (Exception e) {
                         log.error(
                                 "EodActivitiesService | Error calculating interest for loan ID [" + loan.getLoanId()
@@ -178,10 +177,6 @@ public class EODService {
                     }
 
                 });
-    }
-
-    private boolean isAnyTranchDisbusementDue(LoanModel loan) {
-        return (loan.isTranchedDisbursementEnabled() && loan.getDisbursementTranches() != null && loan.getDisbursementTranches().stream().anyMatch(tranch -> (tranch.getScheduledDisbursementDate().toLocalDate().isEqual(LocalDate.now())) && !tranch.isDisbursed()));
     }
 
     private void processDisbursedLoans(String accessToken) {
@@ -289,7 +284,7 @@ public class EODService {
 
             if (schedule.getPaymentStatus() != LoanRepaymentStatus.PAID) {
 
-                ResponseEntity<AccountResponseDto> accountdetails = accountRetrieverClient
+                ResponseEntity<AccountRetrieverResponseDto> accountdetails = accountRetrieverClient
                         .fetchAccountDetails(loan.getRepaymentAcct());
 
                 if (accountdetails.getBody().getValue().getClearedBalance() == null
@@ -527,6 +522,7 @@ public class EODService {
                                         .initiatedBy(scheduleModel.getCreatedBy())
                                         .approvedBy(loan.getReviewedBy())
                                         .transactionCategory(TRANSACTION_CATEGORY)
+                                        .loanContractId(loan.getLoanId().toString())
                                         .transactionSource(TRANSACTION_SOURCE)
                                         .transactionSubSource(TRANSACTION_SUBSOURCE)
                                         .initiatedByBranchCode(loan.getInitiatorBranch())
@@ -567,6 +563,7 @@ public class EODService {
                                                         .initiatedBy(scheduleModel.getCreatedBy())
                                                         .approvedBy(loan.getReviewedBy())
                                                         .transactionCategory(TRANSACTION_CATEGORY)
+                                                        .loanContractId(loan.getLoanId().toString())
                                                         .transactionSource(TRANSACTION_SOURCE)
                                                         .transactionSubSource(TRANSACTION_SUBSOURCE)
                                                         .initiatedByBranchCode(loan.getInitiatorBranch())
@@ -625,6 +622,7 @@ public class EODService {
                                         .initiatedBy(scheduleModel.getCreatedBy())
                                         .approvedBy(loan.getReviewedBy())
                                         .transactionCategory(TRANSACTION_CATEGORY)
+                                        .loanContractId(loan.getLoanId().toString())
                                         .transactionSource(TRANSACTION_SOURCE)
                                         .transactionSubSource(TRANSACTION_SUBSOURCE)
                                         .initiatedByBranchCode(loan.getInitiatorBranch())
@@ -676,6 +674,7 @@ public class EODService {
                     .initiatedBy(loan.getCreatedBy())
                     .approvedBy(loan.getReviewedBy())
                     .transactionCategory(TRANSACTION_CATEGORY)
+                    .loanContractId(loan.getLoanId().toString())
                     .transactionSource(TRANSACTION_SOURCE)
                     .transactionSubSource(TRANSACTION_SUBSOURCE)
                     .initiatedByBranchCode(loan.getInitiatorBranch())
@@ -720,6 +719,7 @@ public class EODService {
                     .initiatedBy(loan.getCreatedBy())
                     .approvedBy(loan.getReviewedBy())
                     .transactionCategory(TRANSACTION_CATEGORY)
+                    .loanContractId(loan.getLoanId().toString())
                     .transactionSource(TRANSACTION_SOURCE)
                     .transactionSubSource(TRANSACTION_SUBSOURCE)
                     .initiatedByBranchCode(loan.getInitiatorBranch())
@@ -768,6 +768,7 @@ public class EODService {
                     .initiatedBy(loan.getCreatedBy())
                     .approvedBy(loan.getReviewedBy())
                     .transactionCategory(TRANSACTION_CATEGORY)
+                    .loanContractId(loan.getLoanId().toString())
                     .transactionSource(TRANSACTION_SOURCE)
                     .transactionSubSource(TRANSACTION_SUBSOURCE)
                     .initiatedByBranchCode(loan.getInitiatorBranch())
@@ -816,6 +817,7 @@ public class EODService {
                     .approvedBy(loan.getReviewedBy())
                     .transactionCategory(TRANSACTION_CATEGORY)
                     .transactionSource(TRANSACTION_SOURCE)
+                    .loanContractId(loan.getLoanId().toString())
                     .transactionSubSource(TRANSACTION_SUBSOURCE)
                     .initiatedByBranchCode(loan.getInitiatorBranch())
                     .approvedByBranchCode(loan.getReviewerBranch())
@@ -872,6 +874,7 @@ public class EODService {
                         .initiatedBy(loan.getCreatedBy())
                         .approvedBy(loan.getReviewedBy())
                         .transactionCategory(TRANSACTION_CATEGORY)
+                        .loanContractId(loan.getLoanId().toString())
                         .transactionSource(TRANSACTION_SOURCE)
                         .transactionSubSource(TRANSACTION_SUBSOURCE)
                         .initiatedByBranchCode(loan.getInitiatorBranch())
@@ -965,6 +968,7 @@ public class EODService {
                         .requestId(UUID.randomUUID().toString())
                         .initiatedBy(loan.getCreatedBy())
                         .approvedBy(loan.getReviewedBy())
+                        .loanContractId(loan.getLoanId().toString())
                         .transactionCategory(TRANSACTION_CATEGORY)
                         .transactionSource(TRANSACTION_SOURCE)
                         .transactionSubSource(TRANSACTION_SUBSOURCE)

@@ -22,8 +22,8 @@ public class ApplicationStageCountCriteria {
 
 
     public List<ApplicationStageCountDto> countAllByApplicationStage(UUID initiatedByOrCreatedByMe, UUID sentToOrApprovedByMe, String branch,
-                                                                     Boolean isRequest, Boolean isRecord) {
-         CriteriaBuilder cb = entityManager.getCriteriaBuilder();
+                                                                     Boolean isRequest, Boolean isRecord, String loanProductType) {
+        CriteriaBuilder cb = entityManager.getCriteriaBuilder();
         CriteriaQuery<ApplicationStageCountDto> cq = cb.createQuery(ApplicationStageCountDto.class);
         Root<LoanModel> loan = cq.from(LoanModel.class);
 
@@ -52,9 +52,24 @@ public class ApplicationStageCountCriteria {
             predicates.add(cb.equal(loan.get("isLoanRecord"), isRecord));
         }
 
+        // Filter by loanProductType
+        if (loanProductType != null && !loanProductType.isEmpty()) {
+            Predicate loanTypeNamePredicate;
+            if (loanProductType.equals("Individual")) {
+                loanTypeNamePredicate = cb.or(
+                        cb.equal(loan.get("loanTypeName"), "Individual"),
+                        cb.isNull(loan.get("loanTypeName"))
+                );
+            } else {
+                loanTypeNamePredicate = cb.equal(loan.get("loanTypeName"), loanProductType);
+            }
+            predicates.add(loanTypeNamePredicate);
+        }
+
         cq.where(cb.and(predicates.toArray(new Predicate[0])));
         cq.groupBy(loan.get("applicationStage"));
 
         return entityManager.createQuery(cq).getResultList();
     }
+
 }

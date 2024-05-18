@@ -15,6 +15,7 @@ import org.springframework.stereotype.Repository;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.sql.Timestamp;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -35,7 +36,7 @@ public interface LoanRepository extends JpaRepository<LoanModel, UUID> {
 
     Page<LoanModel> findAllByRequestStatus(Pageable pageable, RequestStatusEnum active);
 
-    Page<LoanModel> findAllByLastModifiedDateBetweenAndRequestStatusOrderByDateCreatedDesc(Timestamp lastModifiedDate, Timestamp lastModifiedDate2, RequestStatusEnum requestStatus, Pageable pageable);
+    Page<LoanModel> findAllByLastModifiedDateBetweenAndRequestStatusAndLoanTypeNameInOrderByDateCreatedDesc(Timestamp lastModifiedDate, Timestamp lastModifiedDate2, RequestStatusEnum requestStatus, Pageable pageable, Collection<String> loanTypes);
 
     Optional<LoanModel> findByLoanIdAndApplicationStageAndRequestStatusAndIsLoanRequestOrderByDateCreatedDesc(UUID loanId, LoanActivityState applicationStage, RequestStatusEnum active,boolean isLoanRequest);
 
@@ -53,9 +54,11 @@ public interface LoanRepository extends JpaRepository<LoanModel, UUID> {
 
     List<LoanModel> findAllByStatusInAndDisburseMethodAndLoanTypeName(List<LoanStatus> status, DisbursementMethodEnum disbursementMethod, String loanType);
 
+    List<LoanModel> findAllByStatusInAndLoanTypeName(List<LoanStatus> status, String loanType);
+
     Page<LoanModel> findAllByAcctNoAndStatusInAndRequestStatusAndApplicationStageIn(String acctNo, List<LoanStatus> statuses, RequestStatusEnum requestStatus, List<LoanActivityState> applicationStages, Pageable pageable);
 
-@Query("SELECT new com.bazaratech.seabaas.dto.response.LoanSuggestionDto(l.productName, l.loanId) FROM LoanModel l WHERE " +
+    @Query("SELECT new com.bazaratech.seabaas.dto.response.LoanSuggestionDto(l.productName, l.loanId) FROM LoanModel l WHERE " +
         "(LOWER(l.acctNo) LIKE CONCAT('%', LOWER(:acctNoOrCustomerName), '%') OR " +
         "LOWER(l.customerName) LIKE CONCAT('%', LOWER(:acctNoOrCustomerName), '%')) AND " +
         "l.isLoanRecord = :isLoanRecord")
@@ -64,8 +67,16 @@ public interface LoanRepository extends JpaRepository<LoanModel, UUID> {
 
     @Transactional
     @Modifying
+    @Query("UPDATE LoanModel l SET l.status = :loanStatus WHERE l.loanId = :loanId ")
+    int updateLoanStatus(@Param("loanStatus") LoanStatus loanStatus, @Param("loanId") UUID loanId);
+
+    @Transactional
+    @Modifying
     @Query(value = "update \"loan\" set picked=:pickedStatus, disbursed=:disbursedStatus where picked='Y' and disbursed='N'", nativeQuery = true)
     void requeueUndisbursedLoans(String pickedStatus, String disbursedStatus);
 
     List<LoanModel> findTop1000ByDisbursedAndPickedAndRetryCountLessThanEqualAndNextRetryTimeLessThanEqualAndIsLoanRequestAndApplicationStage(String disbursedStatus, String pickedStatus, long retryCount, long nextRetryTime, boolean isLoanRequest, LoanActivityState approved);
+
+    Optional<LoanModel> findByLoanAccount(String loanAccountNumber);
+
 }

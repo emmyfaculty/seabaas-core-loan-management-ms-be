@@ -64,6 +64,25 @@ client:
         fetch-transactions-by-date-uri: ${FETCH_TRANSACTIONS_URI:/Transactions/GetTransactionsByDate}
         audit-logs-endpoint: ${AUDIT_LOGS_ENDPOINT:https://audit-log-management-api.dev.bepeerless.co}
         audit-logs-uri: ${AUDIT_LOGS_URI:/api/v1/auditlog/create-audit-request}
+        internal-account-opening-endpoint: ${INTERNAL_ACCOUNT_OPENING_ENDPOINT:https://peerless-seabaas-accountopening.dev.bepeerless.co}
+        internal-account-opening-uri: ${INTERNAL_ACCOUNT_OPENING_URI:accountopening/openinternalAccount}
+        account-management-endpoint: ${ACCOUNT_MANAGEMENT_ENDPOINT:https://peerless-seabaas-accountmanagement.dev.bepeerless.co}
+        update-account-management-uri: ${ACCOUNT_MANAGEMENT_URI:/accountManager/updateAccountDetails}
+        account-management-endpoint: ${ACCOUNT_MANAGEMENT_ENDPOINT:https://peerless-seabaas-accountmanagement.dev.bepeerless.co}
+        update-account-management-uri: ${ACCOUNT_MANAGEMENT_URI:/accountManager/updateAccountDetails}
+
+params:
+    account-opening:
+        debit-bal-update-frequency: ${DEBIT_BAL_UPDATE_FREQUENCY:0} # 0=INSTANT, 1=THIRTYMINUTELY, 2=HOURLY, 3=DAILY
+        credit-bal-update-frequency: ${CREDIT_BAL_UPDATE_FREQUENCY:0}
+        freeze-code: ${FREEZE_CODE:000} # 000 - NO FREEZE, 001 - DEBIT FREEZE, 002 - CREDIT FREEZE, 003 - TOTAL FREEZE
+        account-type: ${ACCOUNT_TYPE:ASSETS} # 0=ASSETS, 1=LIABILITY, 2=EQUITY, 3=EXPENSE, 4=REVENUE
+        max-balance: ${MAX_BALANCE:-1}
+        max-daily-credit: ${MAX_DAILY_CREDIT:-1} # -1=NO LIMIT
+        max-daily-debit: ${MAX_DAILY_DEBIT:-1} # -1=NO LIMIT
+        max-one-time-debit: ${MAX_ONE_TIME_DEBIT:-1} # -1=NO LIMIT
+        min-balance: ${MIN_BALANCE:0}
+        account-category: ${ACCOUNT_CATEGORY:2} # 0=CASA, 2=LOAN, 1=INTERNAL,3=INVESTMNENT,4=TILLACCOUNT,5=VAULT
 
 job:
     schedules:
