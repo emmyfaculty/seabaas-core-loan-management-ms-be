@@ -23,7 +23,7 @@ CREATE TABLE IF NOT EXISTS overdraft_session (
       due_date timestamp without time zone,
       date_created timestamp without time zone DEFAULT CURRENT_TIMESTAMP);
 
-CREATE TABLE IF NOT EXISTS overdraft_tranasaction (
+CREATE TABLE IF NOT EXISTS overdraft_transaction (
       id uuid PRIMARY KEY,
       overdraft_id uuid NOT NULL,
       value numeric(19, 4) NOT NULL,
