@@ -1,5 +1,6 @@
 package com.bazaratech.seabaas.services;
 
+import java.util.List;
 import java.util.UUID;
 
 import org.slf4j.Logger;
@@ -11,18 +12,23 @@ import com.bazaratech.seabaas.client.product.RetrieveProductDetails;
 import com.bazaratech.seabaas.dto.ProductResponseDto;
 import com.bazaratech.seabaas.enums.ProductTypeEnum;
 import com.bazaratech.seabaas.exceptions.InternalErrorException;
+import com.bazaratech.seabaas.model.OverdraftContractModel;
+import com.bazaratech.seabaas.repository.OverdraftContactRepository;
 
 @Service
 public class OverdraftService {
     private final static Logger log = LoggerFactory.getLogger(LoanRepaymentScheduleService.class);
     private final RetrieveProductDetails productDetails;
+    private final OverdraftContactRepository overdraftContactRepository;
 
-    public OverdraftService(RetrieveProductDetails productDetails) {
+    @Autowired
+    public OverdraftService(RetrieveProductDetails productDetails, OverdraftContactRepository overdraftContactRepository) {
         this.productDetails = productDetails;
+        this.overdraftContactRepository = overdraftContactRepository;
     }
 
     
-    @Autowired
+
     public String CreateOverdraftContract(UUID customerID, UUID loanProductId,String AccountNumber, UUID AccountUUID, String token) {
 
         ProductResponseDto productResponseDto;
@@ -40,13 +46,18 @@ public class OverdraftService {
             log.error("Overdraft Create | Exception: product not an overdraft product");
             throw new InternalErrorException("Overdraft Create | Exception: product not an overdraft product");
         }
-        
-        
-
-
+          
         return token;
 
+    }
 
+
+    public List<OverdraftContractModel> getOverdraftContracts() {
+        return overdraftContactRepository.findAll();
+    }
+
+    public OverdraftContractModel getOverdraftContract(UUID AccountUUID) {
+        return overdraftContactRepository.findByAccountUUID(AccountUUID).orElse(null);
     }
 
     

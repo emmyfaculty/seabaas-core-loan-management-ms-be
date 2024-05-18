@@ -10,7 +10,7 @@ import lombok.Setter;
 import org.hibernate.annotations.GenericGenerator;
 
 @Entity
-@Table(name = "over_draft_contract")
+@Table(name = "overdraft_contract")
 @Getter
 @Setter
 public class OverdraftContractModel {

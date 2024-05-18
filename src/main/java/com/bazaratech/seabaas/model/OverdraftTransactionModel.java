@@ -12,7 +12,7 @@ import org.hibernate.annotations.GenericGenerator;
 import com.bazaratech.seabaas.enums.OverdraftTransactionTypeEnum;
 
 @Entity
-@Table(name = "over_draft_tranasaction")
+@Table(name = "overdraft_tranasaction")
 @Getter
 @Setter
 public class OverdraftTransactionModel {
@@ -29,8 +29,8 @@ public class OverdraftTransactionModel {
     @Column(name = "overdraft_id")
     private UUID overdraftId;
 
-    @Column(name = "amount")
-    private String amount;
+    @Column(name = "value")
+    private String value;
 
     @Enumerated(EnumType.STRING)
     @Column(name = "transaction_type") 

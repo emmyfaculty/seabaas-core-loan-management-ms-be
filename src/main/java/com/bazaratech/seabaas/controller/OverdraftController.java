@@ -2,12 +2,15 @@ package com.bazaratech.seabaas.controller;
 
 import com.bazaratech.seabaas.client.user.RetrieveUserDetailsService;
 import com.bazaratech.seabaas.client.user.UserProfileDto;
+import com.bazaratech.seabaas.dto.request.OverdraftContractDto;
 import com.bazaratech.seabaas.dto.response.ResponseBodyWrapperDto;
+import com.bazaratech.seabaas.model.OverdraftContractModel;
 import com.bazaratech.seabaas.services.OverdraftService;
 import com.bazaratech.seabaas.util.CommonUtil;
 
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.servlet.http.HttpServletRequest;
+import jakarta.validation.Valid;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -24,10 +27,16 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.util.List;
 import java.util.UUID;
 
 import static com.bazaratech.seabaas.util.CommonUtil.isCorporateLoan;
 import static com.bazaratech.seabaas.util.CommonUtil.retrieveToken;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+
 
 @Tag(name = "Overdraft", description = "Overdraft services API")
 @CrossOrigin
@@ -49,28 +58,45 @@ public class OverdraftController {
         binder.registerCustomEditor(UUID.class, new UUIDEditor());
     }
 
-    @GetMapping(value = "/create_contract",produces = MediaType.APPLICATION_JSON_VALUE)
-    public ResponseEntity<String> createOverdraftContract(
+    @PostMapping(value = "/create_contract", consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
+    public ResponseEntity<OverdraftContractModel> createOverdraftContract(
             @RequestHeader("Authorization") String authorizationHeader,
-            @RequestParam(value = "customerId", required = true) UUID customerID,
-            @RequestParam(value = "loanProductId", required = true) UUID loanProductId,
-            @RequestParam(value = "accountNumber", required = true) String accountNumber,
-            @RequestParam(value = "accountUUID", required = true) UUID accountUUID,
-            @RequestParam(value = "principal", required = true) String principal,
-            @RequestParam(value = "interestRate", required = true) String interestRate,
+            @RequestBody @Valid OverdraftContractDto overdraftContractDto,
             HttpServletRequest httpServletRequest) {
 
         String token = retrieveToken(authorizationHeader);
         UserProfileDto userProfile = CommonUtil.getUserDetails(retrieveUserDetailsService, token);
 
-
-
-        overdraftService.CreateOverdraftContract(customerID, loanProductId, accountNumber, accountUUID, userProfile, token);
-        
-                
-            return ResponseEntity.ok("Success");
-        // code here
+        //overdraftService.CreateOverdraftContract(customerID, loanProductId, accountNumber, accountUUID, userProfile, token);
+        return ResponseEntity.ok(new OverdraftContractModel());
+                   
     }
+
+    // @PutMapping(value = "/cancel_contract/{accountUUID}", produces = MediaType.APPLICATION_JSON_VALUE)
+    // public ResponseEntity<String> putMethodName(@PathVariable UUID accountUUID,  @RequestHeader("Authorization") String authorizationHeader) {
+    //     //TODO: process PUT request
+    //     return ResponseEntity.ok("Success");
+    // }
+
+
+    @GetMapping(value = "/get_all_overdrafts", produces = MediaType.APPLICATION_JSON_VALUE)
+    public ResponseEntity<List<OverdraftContractModel>> getAllOverDraft(@RequestHeader("Authorization") String authorizationHeader) {
+        String token = retrieveToken(authorizationHeader);
+        UserProfileDto userProfile = CommonUtil.getUserDetails(retrieveUserDetailsService, token);
+
+        return ResponseEntity.ok(overdraftService.getOverdraftContracts());
+    }
+
+    @GetMapping(value = "/get_overdraft_by_account_uuid", produces = MediaType.APPLICATION_JSON_VALUE)
+    public ResponseEntity<OverdraftContractModel> getOverDraftByAccountUUID(@RequestParam UUID accountUUID, @RequestHeader("Authorization") String authorizationHeader) {
+        String token = retrieveToken(authorizationHeader);
+        UserProfileDto userProfile = CommonUtil.getUserDetails(retrieveUserDetailsService, token);
+
+        return ResponseEntity.ok(overdraftService.getOverdraftContract(accountUUID)); 
+    }
+    
+
+
 
 
     

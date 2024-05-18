@@ -12,6 +12,5 @@ import java.util.UUID;
 
 @Repository
 public interface OverdraftContactRepository extends JpaRepository<OverdraftContractModel, UUID> {
-    
         Optional<OverdraftContractModel> findByAccountUUID(UUID AccountUUID);
 }
