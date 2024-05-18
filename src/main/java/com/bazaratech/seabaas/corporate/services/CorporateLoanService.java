@@ -122,7 +122,8 @@ public class CorporateLoanService {
             //userProfile = getUserDetails(retrieveUserDetailsService, token);
         } catch (Exception e) {
             systemsAuditUtil.populateUnsuccessfulCall(auditLogPublisherService,token,userProfile,httpServletRequest, mapper.writeValueAsString(request),"",startTime,"create-loan");
-            log.info("LoanService | createLoan | Exception: ", e);
+            log.info("CorporateLoanService | createLoan | Exception: ", e);
+
             throw new InternalErrorException("Oops! Something went wrong. Contact system administrator: " + e.getLocalizedMessage());
         }
 
@@ -131,7 +132,7 @@ public class CorporateLoanService {
 
         if (disbursementMethodService.isDisbursementDateRequired(request.getLoan().getDisburseMethod()) &&
                 (request.getLoan().getDisburseDate()).compareTo(new Timestamp(System.currentTimeMillis())) < 0) {
-            log.info("LoanService | createLoan | Error: {} cannot be scheduled in the past!", request.getLoan().getDisburseMethod());
+            log.info("CorporateLoanService | createLoan | Error: {} cannot be scheduled in the past!", request.getLoan().getDisburseMethod());
             throw new BadRequestException(request.getLoan().getDisburseMethod() + " cannot be scheduled in the past. Revise the disbursement dates and try again!");
         }
 
@@ -203,12 +204,12 @@ public class CorporateLoanService {
                 boolean disbursementStatus = disbursementMethodService.isDisbursementDateRequired(request.getLoan().getDisburseMethod());
 
                 if ((request.getLoan().getDisburseDate() == null || request.getLoan().getDisburseDate().toString().isEmpty()) && disbursementStatus) {
-                    log.info("LoanService | createLoan | Disbursement option selected requires disbursement date which is not provided!");
+                    log.info("CorporateLoanService | createLoan | Disbursement option selected requires disbursement date which is not provided!");
                     throw new BadRequestException("Disbursement option selected requires disbursement date which is not provided!");
                 }
 
                 if (!product.getResponseData().getCurrency().equalsIgnoreCase(request.getLoan().getCurrency())) {
-                    log.info("LoanService | createLoan | The currency of the selected product does not match the provided currency.");
+                    log.info("CorporateLoanService | createLoan | The currency of the selected product does not match the provided currency.");
                     throw new BadRequestException("The currency of the selected product does not match the provided currency.");
                 }
                 if (request.getLoan().getIsMoratoriumReq() && request.getLoan().getMoratoriumValue() <= 0)
@@ -227,20 +228,21 @@ public class CorporateLoanService {
                     }
                 } catch (Exception e) {
                     systemsAuditUtil.populateUnsuccessfulCall(auditLogPublisherService,token,userProfile,httpServletRequest, mapper.writeValueAsString(request),"",startTime,"create-loan");
-                    log.info("LoanService | createLoan | Exception: ", e);
+                    log.info("CorporateLoanService | createLoan | Exception: ", e);
+
                     throw new InternalErrorException("Oops! Something went wrong. Contact system administrator: " + e.getLocalizedMessage());
                 }
                 LoanResponseBodyDto loanResponse = getLoanResponseBodyDto(res);
                 systemsAuditUtil.populateSuccessCall(auditLogPublisherService,token,userProfile,httpServletRequest, mapper.writeValueAsString(request),mapper.writeValueAsString(loanResponse.getLoan()),startTime,"create-loan");
                 return new ResponseBodyWrapperDto<>(createResponseStatusDto(), loanResponse);
             } else {
-                systemsAuditUtil.populateUnsuccessfulCall(auditLogPublisherService,token,userProfile,httpServletRequest, mapper.writeValueAsString(request),"",startTime,"create-loan");
-                log.error("LoanService | createLoan | Loan tenor is outside the range of the product minimum and the product maximum");
+                systemsAuditUtil.populateUnsuccessfulCall(auditLogPublisherService,token,userProfile,httpServletRequest, "","",startTime,"create-loan");
+                log.error("CorporateLoanService | createLoan | Loan tenor is outside the range of the product minimum and the product maximum");
                 throw new BadRequestException("Loan tenor is outside the range of the product minimum and the product maximum");
             }
         } else {
-            systemsAuditUtil.populateUnsuccessfulCall(auditLogPublisherService,token,userProfile,httpServletRequest, mapper.writeValueAsString(request),"",startTime,"create-loan");
-            log.error("LoanService | createLoan | Loan amount is outside the range of the product minimum and the product maximum");
+            systemsAuditUtil.populateUnsuccessfulCall(auditLogPublisherService,token,userProfile,httpServletRequest, "","",startTime,"create-loan");
+            log.error("CorporateLoanService | createLoan | Loan amount is outside the range of the product minimum and the product maximum");
             throw new BadRequestException("Loan amount is outside the range of the product minimum and the product maximum");
         }
     }
@@ -249,7 +251,7 @@ public class CorporateLoanService {
         // checks validation of trenches disbursement inputs
         if (request.getLoan().isTranchedDisbursementEnabled() && !request.getLoan().getDisbursementTranches().isEmpty()) {
             if (request.getLoan().getDisbursementTranches() == null) {
-                log.error("LoanService | createLoan | Trenches Disbursement requires principal percentages and disbursement dates to be specified!");
+                log.error("CorporateLoanService | createLoan | Trenches Disbursement requires principal percentages and disbursement dates to be specified!");
                 throw new BadRequestException("Trenches Disbursement requires principal percentages and disbursement dates to be specified!");
             }
 
@@ -260,25 +262,25 @@ public class CorporateLoanService {
             LocalDate maxLoanTenorDate = LocalDate.now().plusDays(numberOfDays.longValue());
             // throw exception if schedule date falls out of the loan tenor period
             if (request.getLoan().getDisbursementTranches().stream()
-                    .filter(tranch -> !(request.getLoan().getDisburseMethod().equals(DisbursementMethodEnum.ON_APPROVAL) && tranch.getScheduledDisbursementDate() == null))
-                    .anyMatch(tranch -> tranch.getScheduledDisbursementDate().toLocalDateTime().toLocalDate().isAfter(maxLoanTenorDate))) {
-                log.error("LoanService | createLoan | All disbursements dates must be within the Loan Tenor Period!");
+                    .filter(tranch -> !(request.getLoan().getDisburseMethod().equals(DisbursementMethodEnum.ON_APPROVAL) && tranch.getTranchId() == 1))
+                    .anyMatch(tranch -> (tranch.getScheduledDisbursementDate() == null || tranch.getScheduledDisbursementDate().toLocalDateTime().toLocalDate().isAfter(maxLoanTenorDate)))) {
+                log.error("CorporateLoanService | createLoan | All disbursements dates must be within the Loan Tenor Period!");
                 throw new BadRequestException("All disbursements dates must be within the Loan Tenor Period!");
             }
 
             // throw exception if percentages specified across all trenches does not add up-to 100%
             if (request.getLoan().getDisbursementTranches().stream().mapToInt(tranch -> tranch.getPercentage()).sum() != 100) {
-                log.error("LoanService | createLoan | Total percentage value of all disbursement tranches must add up-to 100%");
+                log.error("CorporateLoanService | createLoan | Total percentage value of all disbursement tranches must add up-to 100%");
                 throw new BadRequestException("Total percentage value of all disbursement tranches must add up-to 100%!");
             }
-            // throw exception if equity amount exceeds the amount specified for the 1st trench disbursement.
+            // throw exception if equity amount exceeds the amouspecified for the 1st trench disbursement.
             if (request.getLoan().getEquityContribution() != null) {
                 LoanDto.DisbursementTranche firstDisbursementTranche = request.getLoan().getDisbursementTranches().stream().min(Comparator.comparing(LoanDto.DisbursementTranche::getTranchId)).get();
                 double firstTranchDisbursementAmount = (firstDisbursementTranche.getPercentage() / 100.00) * request.getLoan().getPrincipal().doubleValue();
                 double equityContributionAmount = (request.getLoan().getEquityContribution().doubleValue() / 100.00) * request.getLoan().getPrincipal().doubleValue();
                 if (firstTranchDisbursementAmount < equityContributionAmount) {
-                    log.error("LoanService | createLoan | Equity contribution amount cannot be more than amount specified for the 1st Trench disbursement!");
-                    throw new BadRequestException("Equity contribution amount cannot be more than amount specified for the 1st Trench disbursement!");
+                    log.error("CorporateLoanService | createLoan | Equity contribution amount cannot be more than amount specified for the 1st Trench disbursement!");
+                    throw new BadRequestException("Equity contributiont n amount cannot be more than amount specified for the 1st Trench disbursement!");
                 }
             }
         }
@@ -326,7 +328,7 @@ public class CorporateLoanService {
 
             return new ResponseBodyWrapperDto<>(createResponseStatusDto(), loanResponse);
         } else {
-            log.error("LoanService | requestLoanApproval | No loan with loan id: " + loanId + " in the requested state");
+            log.error("CorporateLoanService | requestLoanApproval | No loan with loan id: " + loanId + " in the requested state");
             throw new BadRequestException("No loan with loan id: " + loanId + " in the requested state");
         }
     }
@@ -341,8 +343,9 @@ public class CorporateLoanService {
         Optional<LoanModel> existingLoanOptional = loanRepository.findById(loanId);
 
         if (existingLoanOptional.isEmpty()) {
-            log.error("LoanService | updateLoan | Loan with Loan Id: {} not found", loanId);
+            log.error("CorporateLoanService | updateLoan | Loan with Loan Id: {} not found", loanId);
             throw new NotFoundException("Loan with Loan Id: " + loanId + " not found");
+
         }
         LoanModel existingLoan = existingLoanOptional.get();
 
@@ -358,18 +361,20 @@ public class CorporateLoanService {
 
                 if ((updatedLoan.getDisburseDate() == null || request.getLoan().getDisburseDate().toString().isEmpty()) && disbursementStatus) {
                     systemsAuditUtil.populateUnsuccessfulCall(auditLogPublisherService, token, userProfile, httpServletRequest, mapper.writeValueAsString(request), mapper.writeValueAsString(existingLoan), startTime, "update-loan");
-                    log.error("LoanService | updateLoan | Disbursement option selected requires disbursement date which is not provided!");
+                    log.error("CorporateLoanService | updateLoan | Disbursement option selected requires disbursement date which is not provided!");
+
                     throw new BadRequestException("Disbursement option selected requires disbursement date which is not provided!");
                 }
 
                 if (!product.getResponseData().getCurrency().equalsIgnoreCase(request.getLoan().getCurrency())) {
                     systemsAuditUtil.populateUnsuccessfulCall(auditLogPublisherService, token, userProfile, httpServletRequest, mapper.writeValueAsString(request), mapper.writeValueAsString(existingLoan), startTime, "update-loan");
-                    log.error("LoanService | updateLoan | The currency of the selected product does not match the provided currency.");
+                    log.error("CorporateLoanService | updateLoan | The currency of the selected product does not match the provided currency.");
                     throw new BadRequestException("The currency of the selected product does not match the provided currency.");
                 }
                 if (request.getLoan().getIsMoratoriumReq() && request.getLoan().getMoratoriumValue() <= 0) {
                     systemsAuditUtil.populateUnsuccessfulCall(auditLogPublisherService, token, userProfile, httpServletRequest, mapper.writeValueAsString(request), mapper.writeValueAsString(existingLoan), startTime, "update-loan");
-                    log.error("LoanService | updateLoan | The moratorium value must be greater than 0.");
+                    log.error("CorporateLoanService | updateLoan | The moratorium value must be greater than 0.");
+
                     throw new BadRequestException("The moratorium value must be greater than 0.");
                 }
 
@@ -399,12 +404,13 @@ public class CorporateLoanService {
 
             } else {
                 systemsAuditUtil.populateUnsuccessfulCall(auditLogPublisherService, token, userProfile, httpServletRequest, mapper.writeValueAsString(request), mapper.writeValueAsString(existingLoan), startTime, "update-loan");
-                log.error("LoanService | updateLoan | Loan tenor is outside the range of the product minimum and the product maximum.");
+                log.error("CorporateLoanService | updateLoan | Loan tenor is outside the range of the product minimum and the product maximum.");
                 throw new BadRequestException("Loan tenor is outside the range of the product minimum and the product maximum");
             }
         } else {
             systemsAuditUtil.populateUnsuccessfulCall(auditLogPublisherService, token, userProfile, httpServletRequest, mapper.writeValueAsString(request), mapper.writeValueAsString(existingLoan), startTime, "update-loan");
-            log.error("LoanService | updateLoan | Loan amount is outside the range of the product minimum and the product maximum.");
+            log.error("CorporateLoanService | updateLoan | Loan amount is outside the range of the product minimum and the product maximum.");
+
             throw new BadRequestException("Loan amount is outside the range of the product minimum and the product maximum");
         }
     }
@@ -499,13 +505,13 @@ public class CorporateLoanService {
         //create internal account
         AccountOpeningRequestDto accountOpeningRequestDto = formulateAccountOpeningRequest(existingLoan, propConfigs);
         try {
-            log.info("LoanService | confirmAction | changeLoanObjectStatusToApproved | InternalAccountOpening | Request: {}", mapper.writeValueAsString(accountOpeningRequestDto));
+            log.info("CorporateLoanService | confirmAction | changeLoanObjectStatusToApproved | InternalAccountOpening | Request: {}", mapper.writeValueAsString(accountOpeningRequestDto));
             AccountOpeningResponseDto accountOpeningResponse = accountOpeningClient.openInternalAccount(accountOpeningRequestDto, accessToken).getBody();
-            log.info("LoanService | confirmAction | changeLoanObjectStatusToApproved | InternalAccountOpening | Request: {}", mapper.writeValueAsString(accountOpeningRequestDto));
+            log.info("CorporateLoanService | confirmAction | changeLoanObjectStatusToApproved | InternalAccountOpening | Request: {}", mapper.writeValueAsString(accountOpeningRequestDto));
 
-            log.info("LoanService | confirmAction | changeLoanObjectStatusToApproved | InternalAccountOpening | Response: {}", mapper.writeValueAsString(accountOpeningResponse));
+            log.info("CorporateLoanService | confirmAction | changeLoanObjectStatusToApproved | InternalAccountOpening | Response: {}", mapper.writeValueAsString(accountOpeningResponse));
         }catch (Exception exception){
-            log.error("LoanService | confirmAction | changeLoanObjectStatusToApproved | InternalAccountOpening | Exception: {}", exception.getLocalizedMessage());
+            log.error("CorporateLoanService | confirmAction | changeLoanObjectStatusToApproved | InternalAccountOpening | Exception: {}", exception.getLocalizedMessage());
         }
 
         return existingLoan;
@@ -650,7 +656,8 @@ public class CorporateLoanService {
 
         } catch (Exception e) {
             systemsAuditUtil.populateUnsuccessfulCall(auditLogPublisherService,token,userProfile,httpServletRequest, "",mapper.writeValueAsString(originalRecord),startTime,"update-loan-draft");
-            log.info("LoanService | updateLoanDraft | Exception: " + e.getMessage());
+            log.info("CorporateLoanService | updateLoanDraft | Exception: " + e.getMessage());
+
             throw new InternalErrorException("Oops! Something went wrong. Please contact the system administrator: " + e.getLocalizedMessage());
         }
 
