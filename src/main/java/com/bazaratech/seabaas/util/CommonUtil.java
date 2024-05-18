@@ -3,7 +3,6 @@ package com.bazaratech.seabaas.util;
 import static com.bazaratech.seabaas.util.DateTimeUtil.getCurrentTimestamp;
 
 import com.bazaratech.seabaas.client.account.opening.AccountOpeningRequestDto;
-import com.bazaratech.seabaas.client.auth.AuthTokenValidatorService;
 import com.bazaratech.seabaas.client.user.DecodeDto;
 import com.bazaratech.seabaas.client.user.RetrieveUserDetailsService;
 import com.bazaratech.seabaas.client.user.UserProfileDto;
@@ -16,12 +15,9 @@ import com.bazaratech.seabaas.enums.*;
 import com.bazaratech.seabaas.exceptions.BadRequestException;
 import com.bazaratech.seabaas.model.LoanDisbursementModel;
 import com.bazaratech.seabaas.model.LoanModel;
-import com.bazaratech.seabaas.model.SystemEventsAuditModel;
 import com.bazaratech.seabaas.repository.LoanRepository;
-import com.bazaratech.seabaas.services.SystemEventsAuditService;
 import com.google.gson.Gson;
 import com.google.gson.JsonObject;
-import jakarta.servlet.http.HttpServletRequest;
 import lombok.extern.slf4j.Slf4j;
 import org.modelmapper.ModelMapper;
 import org.springframework.data.domain.PageRequest;
@@ -32,7 +28,6 @@ import java.math.BigDecimal;
 import java.time.Duration;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
-import java.util.*;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.Date;
@@ -40,7 +35,6 @@ import java.util.Collection;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
-import java.util.UUID;
 import java.util.stream.Collectors;
 
 @Slf4j
@@ -234,22 +228,6 @@ public class CommonUtil {
     }
     public static LoanResponseDto convertModelToDto(LoanModel loanModel) {
         return fromEntity(loanModel);
-    }
-
-    public static void recordSystemsAuditEvent(UserProfileDto userProfile, String eventName, UUID loanId, LoanActivityState eventType, HttpServletRequest httpServletRequest, SystemEventsAuditService systemEventsAuditService) {
-        SystemEventsAuditModel systemEventsAuditModel = new SystemEventsAuditModel();
-        systemEventsAuditModel.setDateCreated(getCurrentTimestamp());
-        systemEventsAuditModel.setEventDescription(eventName);
-        systemEventsAuditModel.setEventType(eventType);
-        systemEventsAuditModel.setLoanId(loanId);
-        systemEventsAuditModel.setDetails("");
-        systemEventsAuditModel.setActorId(userProfile.getId());
-        systemEventsAuditModel.setActorUsername(String.format("%s %s",userProfile.getFirstname(),userProfile.getLastname()));
-        systemEventsAuditModel.setCreatedBy(String.format("%s %s",userProfile.getFirstname(),userProfile.getLastname()));
-        systemEventsAuditModel.setAccessIpAddress(httpServletRequest.getRemoteAddr());
-        systemEventsAuditModel.setUserAgent(httpServletRequest.getHeader("User-Agent"));
-
-        systemEventsAuditService.createEvent(systemEventsAuditModel);
     }
 
     public static BigDecimal getTotalNumberOfDays(Integer value, LoanTenorPeriod duration) {
