@@ -1,8 +1,10 @@
 package com.bazaratech.seabaas.controller;
 
 import com.bazaratech.seabaas.client.user.RetrieveUserDetailsService;
+import com.bazaratech.seabaas.client.user.UserProfileDto;
 import com.bazaratech.seabaas.dto.response.ResponseBodyWrapperDto;
 import com.bazaratech.seabaas.services.OverdraftService;
+import com.bazaratech.seabaas.util.CommonUtil;
 
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.servlet.http.HttpServletRequest;
@@ -52,8 +54,19 @@ public class OverdraftController {
             @RequestHeader("Authorization") String authorizationHeader,
             @RequestParam(value = "customerId", required = true) UUID customerID,
             @RequestParam(value = "loanProductId", required = true) UUID loanProductId,
-            @RequestParam(value = "AccountNumber", required = true) String AccountNumber,
+            @RequestParam(value = "accountNumber", required = true) String accountNumber,
+            @RequestParam(value = "accountUUID", required = true) UUID accountUUID,
+            @RequestParam(value = "principal", required = true) String principal,
+            @RequestParam(value = "interestRate", required = true) String interestRate,
             HttpServletRequest httpServletRequest) {
+
+        String token = retrieveToken(authorizationHeader);
+        UserProfileDto userProfile = CommonUtil.getUserDetails(retrieveUserDetailsService, token);
+
+
+
+        overdraftService.CreateOverdraftContract(customerID, loanProductId, accountNumber, accountUUID, userProfile, token);
+        
                 
             return ResponseEntity.ok("Success");
         // code here

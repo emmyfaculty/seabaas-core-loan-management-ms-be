@@ -2,7 +2,6 @@ package com.bazaratech.seabaas.controller;
 
 import com.bazaratech.seabaas.client.user.RetrieveUserDetailsService;
 import com.bazaratech.seabaas.client.user.UserProfileDto;
-import com.bazaratech.seabaas.corporate.services.CorporateLoanLiquidationService;
 import com.bazaratech.seabaas.dto.request.LoanLiquidationDto;
 import com.bazaratech.seabaas.dto.response.ResponseBodyWrapperDto;
 import com.bazaratech.seabaas.enums.LoanTypesEnum;
@@ -40,7 +39,6 @@ import static com.bazaratech.seabaas.util.CommonUtil.retrieveToken;
 public class LoanLiquidationController {
 
     private final LoanLiquidationService loanLiquidationService;
-    private final CorporateLoanLiquidationService corporateLoanLiquidationService;
     private final RetrieveUserDetailsService retrieveUserDetailsService;
     private final HttpServletRequest httpServletRequest;
 
@@ -52,8 +50,7 @@ public class LoanLiquidationController {
 
     @Autowired
     public LoanLiquidationController(LoanLiquidationService loanLiquidationService,
-                                     CorporateLoanLiquidationService corporateLoanLiquidationService, RetrieveUserDetailsService retrieveUserDetailsService, HttpServletRequest httpServletRequest) {
-        this.corporateLoanLiquidationService = corporateLoanLiquidationService;
+                                    RetrieveUserDetailsService retrieveUserDetailsService, HttpServletRequest httpServletRequest) {
         this.retrieveUserDetailsService = retrieveUserDetailsService;
         this.httpServletRequest = httpServletRequest;
         this.loanLiquidationService = loanLiquidationService;
@@ -69,15 +66,10 @@ public class LoanLiquidationController {
 
     @PostMapping(value = "full-liquidation/request/", produces = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<ResponseBodyWrapperDto<String>> requestFullLoanLiquidation(@RequestHeader("Authorization") String authorizationHeader,
-                                                                                     @RequestParam(value = "loanType", required = false) LoanTypesEnum loanType,
                                                                                      @RequestBody @Valid LoanLiquidationDto loanLiquidationDto){
 
         String token = retrieveToken(authorizationHeader);
         UserProfileDto userProfile = CommonUtil.getUserDetails(retrieveUserDetailsService, token);
-        if(isCorporateLoan(loanType)){
-            return ResponseEntity.ok(corporateLoanLiquidationService.requestFullLoanLiquidation(loanLiquidationDto,userProfile, token,httpServletRequest));
-        }
-
         return ResponseEntity.ok(loanLiquidationService.requestFullLoanLiquidation(loanLiquidationDto, userProfile, token, httpServletRequest));
     }
 

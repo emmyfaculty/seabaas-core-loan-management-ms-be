@@ -38,7 +38,6 @@ import java.time.LocalDateTime;
 import java.util.*;
 
 import static com.bazaratech.seabaas.constants.Constants.*;
-import static com.bazaratech.seabaas.constants.Constants.SYSTEM_NAME;
 import static com.bazaratech.seabaas.util.DateTimeUtil.getUTCDateTimeStamp;
 
 @Service
@@ -83,7 +82,7 @@ public class LoanLiquidationService {
         }
 
         //Validate that customer can pay off total Outstanding Amount
-        validateThatCustomerCanLiquidateLoan(loan, loanRepaymentDetail.getTotalOutstandingLoanAmount());
+        validateThatCustomerCanLiquidateLoan(loan, loanRepaymentDetail.getTotalOutstandingLoanAmount(), token);
 
         LoanLiquidationModel liquidationModel = buildLoanLiquidationModel(loan, loanRepaymentDetail, userProfileDto, loanLiquidationDto);
         loanLiquidationRepository.save(liquidationModel);
@@ -125,10 +124,10 @@ public class LoanLiquidationService {
     }
 
 
-    private void validateThatCustomerCanLiquidateLoan(LoanModel loan, Double totaloutstandingLoanAmount) {
+    private void validateThatCustomerCanLiquidateLoan(LoanModel loan, Double totaloutstandingLoanAmount, String accessToken) {
 
         ResponseEntity<AccountRetrieverResponseDto> accountDetails = accountRetrieverClient
-                .fetchAccountDetails(loan.getRepaymentAcct());
+                .fetchAccountDetails(loan.getRepaymentAcct(), CommonUtil.prependBearerToAccessToken(accessToken));
 
 
         double clearedBalance = Optional.ofNullable(accountDetails.getBody())
@@ -277,7 +276,7 @@ public class LoanLiquidationService {
 
         //Post money to journals
         totalOutstandingAmountOwed = totalInterestAccrued + totalPrincipalOwed + totalFeesAndTaxesOwed + totalPenalty;
-        validateThatCustomerCanLiquidateLoan(loan, totalOutstandingAmountOwed);
+        validateThatCustomerCanLiquidateLoan(loan, totalOutstandingAmountOwed, accessToken);
         String extraErrorMessage ;
         String postingProcessName = "";
 
@@ -361,7 +360,7 @@ public class LoanLiquidationService {
                             TaxResponseBodyDto taxResponseBodyDto = taxResponsesCacheMap.get(tax.getEventId());
 
                             if (taxResponseBodyDto == null) {
-                                taxResponseBodyDto = taxDetailRetriever.retrieveTaxDetails(tax.getEventId(), loanDisbursementService.prependBearerToAccessToken(accessToken));
+                                taxResponseBodyDto = taxDetailRetriever.retrieveTaxDetails(tax.getEventId(), CommonUtil.prependBearerToAccessToken(accessToken));
                                 taxResponsesCacheMap.put(tax.getEventId(), taxResponseBodyDto);
                             }
 
@@ -423,7 +422,7 @@ public class LoanLiquidationService {
                             ChargeResponseBodyDto chargeResponseBodyDto = chargeResponseCacheMap.get(charge.getEventId());
 
                             if (chargeResponseBodyDto == null) {
-                                chargeResponseBodyDto = chargeDetailsRetriever.retrieveChargeDetails(charge.getEventId(), loanDisbursementService.prependBearerToAccessToken(accessToken));
+                                chargeResponseBodyDto = chargeDetailsRetriever.retrieveChargeDetails(charge.getEventId(), CommonUtil.prependBearerToAccessToken(accessToken));
                                 chargeResponseCacheMap.put(charge.getEventId(), chargeResponseBodyDto);
                             }
 
@@ -471,7 +470,7 @@ public class LoanLiquidationService {
                                 chargeResponseBodyDto.getData().getCharge_applicable_taxes().stream()
                                         .forEach((applicableTax) -> {
 
-                                            TaxResponseBodyDto taxResponseBodyDto = taxDetailRetriever.retrieveTaxDetails(applicableTax.getTax_id(), loanDisbursementService.prependBearerToAccessToken(accessToken));
+                                            TaxResponseBodyDto taxResponseBodyDto = taxDetailRetriever.retrieveTaxDetails(applicableTax.getTax_id(), CommonUtil.prependBearerToAccessToken(accessToken));
                                             Double totalPayableTax = loanDisbursementService.calculateTotalPayableTaxChargeOnLoan(taxResponseBodyDto.getData().getTax_values(), totalPayableCharge);
                                             postedTaxChargeResultMap.put(POSTED_TAX_AMOUNT, postedTaxChargeResultMap.getOrDefault(POSTED_TAX_AMOUNT, 0.00) + totalPayableTax);
 

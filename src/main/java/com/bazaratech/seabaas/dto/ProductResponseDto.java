@@ -47,6 +47,7 @@ public class ProductResponseDto {
         private boolean hasPenalty;
         private double minInterestRate;
         private double maxInterestRate;
+        private String customerCategory;
         private boolean allowMultipleReq;
         private boolean isDraft;
         private boolean isActive;
@@ -54,6 +55,7 @@ public class ProductResponseDto {
         private LocalDateTime lastModifiedDate;
         private boolean isDeleted;
         private UUID productCategoryId;
+        private String productCategoryName;
         private UUID productTypeId;
         private String productTypeName;
         @JsonProperty("accountingEntry")
