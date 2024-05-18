@@ -109,7 +109,7 @@ public class LoanDisbursementService {
             loan.getDisbursementTranches().stream()
                     .filter(disbursement -> (loan.getStatus().equals(LoanStatus.APPROVED) || loan.getStatus().equals(LoanStatus.DISBURSED)) && disbursement.getDisbursementStatus().equals(DisbursementStatusEnum.PENDING))
                     .filter(disbursement -> (loan.getDisburseMethod().equals(DisbursementMethodEnum.ON_APPROVAL) && disbursement.getTranchId() == 1) ||
-                            (disbursement.getScheduledDisbursementDate().toLocalDate().isBefore(LocalDate.now()) || disbursement.getScheduledDisbursementDate().toLocalDate().isEqual(LocalDate.now())))
+                            (LocalDate.now().isBefore(disbursement.getScheduledDisbursementDate().toLocalDate()) || disbursement.getScheduledDisbursementDate().toLocalDate().isEqual(LocalDate.now())))
                     .forEach(disbursement -> {
                         CustomerJournalDto customerJournalRequestDto = createCustomerLoanTrancheDisbursementJournalDtoObject(loan, disbursement.getAmount().doubleValue(), accountingEntry.getDebitLedger().getAccountNumber());
                         String customerJournalRequestString = getCustomerJournalString(customerJournalRequestDto);
@@ -870,15 +870,18 @@ public class LoanDisbursementService {
             ResponseEntity<String> journalReversalResponse = journalTransactionReversalClient.reverseJournalTransaction(journalTransactionReversalDto);
 
             JsonNode journalResponseNode = getJsonNode(journalReversalResponse);
+            String errorMessage = journalResponseNode.has("ErrorMessage") ? "ErrorMessage" : "errorMessage";
+            String value = journalResponseNode.has("Value") ? "Value" : "value";
+            String transactionId = journalResponseNode.has("TransactionId") ? "TransactionId" : "transactionId";
             String isSuccessLabel = journalResponseNode.has("IsSuccess") ? "IsSuccess" : "isSuccess";
             String errors = null;
             String journalTransactionId = null;
 
             if (journalResponseNode.get(isSuccessLabel).asBoolean()) {
-                journalTransactionId = journalResponseNode.get("value").get("transactionId").asText();
+                journalTransactionId = journalResponseNode.get(value).get(transactionId).asText();
                 log.info("Journal transaction reversal request for transactionId: {} was successful: Success code: {} Response Message Body: {}", journalTransactionReversalDto.getTransactionId(), journalReversalResponse.getStatusCode(), journalReversalResponse.getBody());
             } else {
-                errors = journalResponseNode.get("ErrorMessage").asText();
+                errors = journalResponseNode.get(errorMessage).asText();
             }
             journalResponseStatus = JournalResponseStatus.builder()
                     .transactionId(journalTransactionId)

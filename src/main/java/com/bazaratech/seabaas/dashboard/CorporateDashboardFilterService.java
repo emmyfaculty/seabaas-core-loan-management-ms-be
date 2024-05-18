@@ -20,7 +20,6 @@ import com.bazaratech.seabaas.model.LoanModel;
 import com.bazaratech.seabaas.model.criteriaquery.ApplicationStageCountCriteria;
 import com.bazaratech.seabaas.repository.LoanActivityRepository;
 import com.bazaratech.seabaas.repository.LoanRepository;
-import com.bazaratech.seabaas.services.SystemEventsAuditService;
 import com.bazaratech.seabaas.util.ModelMapperUtil;
 import com.bazaratech.seabaas.util.SystemsAuditUtil;
 import com.google.common.base.Strings;
@@ -66,7 +65,7 @@ public class CorporateDashboardFilterService {
     private final String PRODUCT_TYPE_NAME = "Corporate";
     List<String> LOAN_TYPES = List.of("Corporate");
 
-    public CorporateDashboardFilterService(LoanRepository loanRepository, SystemEventsAuditService systemEventsAuditService,
+    public CorporateDashboardFilterService(LoanRepository loanRepository,
                                            LoanActivityRepository loanActivityRepository, SystemsAuditUtil systemsAuditUtil,
                                            AuditLogPublisherService auditLogPublisherService, ApplicationStageCountCriteria applicationStageCountCriteria) {
         this.loanRepository = loanRepository;
@@ -103,13 +102,10 @@ public class CorporateDashboardFilterService {
         Page<LoanResponseBodyDto> loans = loanRepository.findAllByLastModifiedDateBetweenAndRequestStatusAndLoanTypeNameInOrderByDateCreatedDesc(fromDate, toDate, RequestStatusEnum.ACTIVE, pageable,LOAN_TYPES)
                 .map(model -> {
                     loanResponse = getLoanResponseBodyDto(model);
-
-                    systemsAuditUtil.populateSuccessCall(auditLogPublisherService,token,userProfile,httpServletRequest, "",""
-                            ,startTime,"dashboard-filter");
-                    //log.info("DashboardFilterService | getAllLoansByLastUpdatedOn | AuditLog Response: {}", new Gson().toJson(responseDto));
-                    //recordSystemsAuditEvent(request, "getAllLoansByLastUpdatedOn", model.getLoanId(), LoanActivityState.RETRIEVE, httpServletRequest);
                     return loanResponse;
                 });
+        systemsAuditUtil.populateSuccessCall(auditLogPublisherService,token,userProfile,httpServletRequest, "",""
+                ,startTime,"dashboard-filter");
         return new ResponseBodyWrapperDto<>(createResponseStatusDto(), loans);
     }
 
@@ -175,8 +171,6 @@ public class CorporateDashboardFilterService {
         requestDashboardSummaryDto.setAll(totalCount);
         systemsAuditUtil.populateSuccessCall(auditLogPublisherService,token,userProfile,httpServletRequest, "",""
                 ,startTime,"dashboard-filter-request-summary");
-        //log.info("DashboardFilterService | getRequestDashboardSummary | AuditLog Response: {}", new Gson().toJson(responseDto));
-        //recordSystemsAuditEvent(request, "fetchRequestLoanApplicationStageSummary", null, LoanActivityState.RETRIEVE, httpServletRequest);
 
         return new ResponseBodyWrapperDto<>(createResponseStatusDto(), requestDashboardSummaryDto);
     }
@@ -243,9 +237,7 @@ public class CorporateDashboardFilterService {
         //log loan activities
         systemsAuditUtil.populateSuccessCall(auditLogPublisherService,token,userProfile,httpServletRequest,
                 "","",startTime,"cancel-loan");
-        //log.info("DashboardFilterService | cancelLoan | AuditLog Response: {}", new Gson().toJson(responseDto));
         logLoanActivities(existingLoan, LoanActivityState.CANCELLED, "Individual loan booking cancelled by +"+String.format("%s %s",userProfile.getFirstname(), userProfile.getLastname()));
-        //recordSystemsAuditEvent(request, "cancelLoan", loanId, LoanActivityState.CANCELLED, httpServletRequest);
 
         return new ResponseBodyWrapperDto<>(createResponseStatusDto(), loanResponse);
     }
@@ -265,14 +257,10 @@ public class CorporateDashboardFilterService {
         // Convert entities to DTOs
         Page<LoanResponseBodyDto> loanDtoPage = loansPage.map(model -> {
             loanResponse = getLoanResponseBodyDto(model);
-
-            systemsAuditUtil.populateSuccessCall(auditLogPublisherService,token,userProfile,httpServletRequest,
-                    "","",startTime,"dashboard-loan-record-filters");
-            //log.info("DashboardFilterService | retrieveLoanActivityStates | AuditLog Response: {}", new Gson().toJson(responseDto));
-            //recordSystemsAuditEvent(request, "getAllLoansRecordsWithFilters", model.getLoanId(), LoanActivityState.RETRIEVE, httpServletRequest);
             return loanResponse;
         });
-
+        systemsAuditUtil.populateSuccessCall(auditLogPublisherService,token,userProfile,httpServletRequest,
+                "","",startTime,"dashboard-loan-record-filters");
         return new ResponseBodyWrapperDto<>(createResponseStatusDto(), loanDtoPage);
     }
 
@@ -390,11 +378,10 @@ public class CorporateDashboardFilterService {
         Page<LoanResponseBodyDto> loanDtoPage = loansPage.map(loanRequest -> {
             loanResponse = getLoanResponseBodyDto(loanRequest);
 
-            systemsAuditUtil.populateSuccessCall(auditLogPublisherService,token,userProfile,httpServletRequest,
-                    "","",startTime,"dashboard-loan-request-filter");
             return loanResponse;
         });
-
+        systemsAuditUtil.populateSuccessCall(auditLogPublisherService,token,userProfile,httpServletRequest,
+                "","",startTime,"dashboard-loan-request-filter");
         return new ResponseBodyWrapperDto<>(createResponseStatusDto(), loanDtoPage);
     }
 

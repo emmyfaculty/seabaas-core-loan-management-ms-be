@@ -36,9 +36,7 @@ import org.springframework.stereotype.Service;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
-import java.util.List;
-import java.util.Optional;
-import java.util.UUID;
+import java.util.*;
 
 import static com.bazaratech.seabaas.constants.Constants.*;
 import static com.bazaratech.seabaas.constants.Constants.SYSTEM_NAME;
@@ -61,7 +59,6 @@ public class LoanRestructuringService {
     private final AuditLogPublisherService auditLogPublisherService;
     private final LoanOutstandingBalanceCalculator loanOutstandingBalanceCalculator;
     private final LoanDisbursementService loanDisbursementService;
-    private final SystemEventsAuditService systemEventsAuditService;
     private final TaxDetailRetriever taxDetailRetriever;
     private final RetrieveProductDetails productDetails;
     @PersistenceContext
@@ -106,11 +103,14 @@ public class LoanRestructuringService {
 
     }
 
-    public ResponseBodyWrapperDto<LoanRestructureHistoryResponseDto> fetchLoanRestructuring(UUID loanId) {
-        LoanRestructuring loanRestructuring = loanRestructuringRepository.findByLoanId(loanId).orElseThrow(() ->
-                new NotFoundException(String.format("Loan restructuring history for loan id %s could not be found", loanId)));
+    public ResponseBodyWrapperDto<List<LoanRestructureHistoryResponseDto>> fetchLoanRestructuring(UUID loanId) {
+        Optional<LoanRestructuring> loanRestructuring = loanRestructuringRepository.findByLoanId(loanId);
+        List<LoanRestructureHistoryResponseDto> response = new ArrayList<>();
+        if (loanRestructuring.isPresent()) {
+            response = Collections.singletonList(modelMapper.map(loanRestructuring, LoanRestructureHistoryResponseDto.class));
+        }
 
-        return  new ResponseBodyWrapperDto<>(createResponseStatusDto(), modelMapper.map(loanRestructuring, LoanRestructureHistoryResponseDto.class));
+        return  new ResponseBodyWrapperDto<>(createResponseStatusDto(), response);
 
     }
 

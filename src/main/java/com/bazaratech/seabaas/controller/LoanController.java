@@ -513,7 +513,7 @@ public class LoanController {
         token = retrieveToken(authorizationHeader);
         userProfile = CommonUtil.getUserDetails(retrieveUserDetailsService, token);
         if (isCorporateLoan(loanType))
-            return ResponseEntity.ok(corporateLoanService.routingLoans(loanId,token,request,httpServletRequest,userProfile));
+            return ResponseEntity.ok(corporateLoanService.routingLoans(request,loanId,token,httpServletRequest,userProfile));
         return ResponseEntity.ok(loanService.routingLoans(request,loanId, token, httpServletRequest, userProfile));
     }
 
