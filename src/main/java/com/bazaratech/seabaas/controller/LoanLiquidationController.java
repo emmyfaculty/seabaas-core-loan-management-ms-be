@@ -2,7 +2,6 @@ package com.bazaratech.seabaas.controller;
 
 import com.bazaratech.seabaas.client.user.RetrieveUserDetailsService;
 import com.bazaratech.seabaas.client.user.UserProfileDto;
-import com.bazaratech.seabaas.corporate.services.CorporateLoanLiquidationService;
 import com.bazaratech.seabaas.dto.request.LoanLiquidationDto;
 import com.bazaratech.seabaas.dto.response.ResponseBodyWrapperDto;
 import com.bazaratech.seabaas.model.LoanLiquidationModel;
@@ -39,7 +38,6 @@ import static com.bazaratech.seabaas.util.CommonUtil.retrieveToken;
 public class LoanLiquidationController {
 
     private final LoanLiquidationService loanLiquidationService;
-    private final CorporateLoanLiquidationService corporateLoanLiquidationService;
     private final RetrieveUserDetailsService retrieveUserDetailsService;
     private final HttpServletRequest httpServletRequest;
 
@@ -51,8 +49,7 @@ public class LoanLiquidationController {
 
     @Autowired
     public LoanLiquidationController(LoanLiquidationService loanLiquidationService,
-                                     CorporateLoanLiquidationService corporateLoanLiquidationService, RetrieveUserDetailsService retrieveUserDetailsService, HttpServletRequest httpServletRequest) {
-        this.corporateLoanLiquidationService = corporateLoanLiquidationService;
+                                    RetrieveUserDetailsService retrieveUserDetailsService, HttpServletRequest httpServletRequest) {
         this.retrieveUserDetailsService = retrieveUserDetailsService;
         this.httpServletRequest = httpServletRequest;
         this.loanLiquidationService = loanLiquidationService;
@@ -72,7 +69,6 @@ public class LoanLiquidationController {
 
         String token = retrieveToken(authorizationHeader);
         UserProfileDto userProfile = CommonUtil.getUserDetails(retrieveUserDetailsService, token);
-
         return ResponseEntity.ok(loanLiquidationService.requestFullLoanLiquidation(loanLiquidationDto, userProfile, token, httpServletRequest));
     }
 

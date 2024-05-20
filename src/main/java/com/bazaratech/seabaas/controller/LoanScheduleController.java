@@ -2,7 +2,6 @@ package com.bazaratech.seabaas.controller;
 
 import com.bazaratech.seabaas.client.user.RetrieveUserDetailsService;
 import com.bazaratech.seabaas.client.user.UserProfileDto;
-import com.bazaratech.seabaas.corporate.services.CorporateLoanRepaymentScheduleService;
 import com.bazaratech.seabaas.enums.LoanTypesEnum;
 import jakarta.servlet.http.HttpServletRequest;
 
@@ -59,7 +58,7 @@ public class LoanScheduleController {
     @Autowired
     public LoanScheduleController(
                                   LoanRepaymentScheduleService loanRepaymentScheduleService,
-                                  CorporateLoanRepaymentScheduleService corporateLoanRepaymentScheduleService, RetrieveUserDetailsService retrieveUserDetailsService, HttpServletRequest httpServletRequest) {
+                                 RetrieveUserDetailsService retrieveUserDetailsService, HttpServletRequest httpServletRequest) {
         this.retrieveUserDetailsService = retrieveUserDetailsService;
         this.httpServletRequest = httpServletRequest;
         this.loanRepaymentScheduleService = loanRepaymentScheduleService;

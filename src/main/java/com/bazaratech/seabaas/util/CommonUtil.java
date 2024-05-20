@@ -42,7 +42,6 @@ public class CommonUtil {
 
     public static final String INVALID_OR_EXPIRED_TOKEN = "Invalid or expired token";
     static LoanResponseBodyDto loanResponse = new LoanResponseBodyDto();
-    public CommonUtil(){}
 
     public static AccountingEntryDto findAccountingEntryByEventName(List<AccountingEntryDto> accountingEntries, final AccountEventEnum accountEvent) {
         Optional<AccountingEntryDto> accountingEntryDto = accountingEntries.stream()
@@ -204,6 +203,7 @@ public class CommonUtil {
     public static boolean isCorporateLoan(LoanTypesEnum loanType){
         return loanType != null && loanType.equals(LoanTypesEnum.CORPORATE);
     }
+    
     public static  LoanResponseBodyDto getLoanResponseBodyDto(LoanModel existingLoan) {
         loanResponse = new LoanResponseBodyDto();
         loanResponse.setLoan(convertModelToDto(existingLoan));
@@ -222,10 +222,12 @@ public class CommonUtil {
         loanResponse.setRecordStatus(existingLoan.getRequestStatus());
         return loanResponse;
     }
+   
     public static LoanResponseDto fromEntity(LoanModel loanModel) {
         ModelMapper modelMapper = ModelMapperUtil.getModelMapper();
         return modelMapper.map(loanModel, LoanResponseDto.class);
     }
+   
     public static LoanResponseDto convertModelToDto(LoanModel loanModel) {
         return fromEntity(loanModel);
     }
@@ -270,6 +272,7 @@ public class CommonUtil {
             // If loan account number already exists, generate a new one and loop again
         }
     }
+   
     public static AccountOpeningRequestDto formulateAccountOpeningRequest(LoanModel loanModel, PropConfigs propConfigs){
         AccountOpeningRequestDto accountOpeningRequestDto =  new AccountOpeningRequestDto();
         accountOpeningRequestDto.setAccountNo(loanModel.getLoanAccount());
@@ -297,6 +300,7 @@ public class CommonUtil {
 
         return accountOpeningRequestDto;
     }
+   
     public static String convertDateString(String dateString) {
         // Define the input date format
         DateTimeFormatter inputFormatter = DateTimeFormatter.ofPattern("EEE MMM dd HH:mm:ss zzz yyyy", Locale.ENGLISH);
@@ -309,5 +313,9 @@ public class CommonUtil {
 
         // Format the LocalDateTime to the desired output format
         return dateTime.format(outputFormatter);
+    }
+
+    public static String prependBearerToAccessToken(String accessToken) {
+        return "Bearer " + accessToken;
     }
 }

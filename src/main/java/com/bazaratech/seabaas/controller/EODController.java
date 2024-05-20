@@ -2,7 +2,6 @@ package com.bazaratech.seabaas.controller;
 
 import com.bazaratech.seabaas.client.user.RetrieveUserDetailsService;
 import com.bazaratech.seabaas.client.user.UserProfileDto;
-import com.bazaratech.seabaas.corporate.services.CorporateEODService;
 import com.bazaratech.seabaas.dto.response.ResponseBodyWrapperDto;
 import com.bazaratech.seabaas.enums.LoanTypesEnum;
 import com.bazaratech.seabaas.services.EODService;
@@ -37,13 +36,11 @@ import static com.bazaratech.seabaas.util.CommonUtil.retrieveToken;
 @RequestMapping("/api/v1/EOD")
 public class EODController {
     private final EODService eodService;
-    private final CorporateEODService corporateEODService;
     private final RetrieveUserDetailsService retrieveUserDetailsService;
     private final Logger log = LoggerFactory.getLogger(this.getClass());
 
-    public EODController(EODService eodService, CorporateEODService corporateEODService, RetrieveUserDetailsService retrieveUserDetailsService) {
+    public EODController(EODService eodService, RetrieveUserDetailsService retrieveUserDetailsService) {
         this.eodService = eodService;
-        this.corporateEODService = corporateEODService;
         this.retrieveUserDetailsService = retrieveUserDetailsService;
     }
 
@@ -60,8 +57,6 @@ public class EODController {
 
        String token = retrieveToken(authorizationHeader);
        UserProfileDto userProfile = CommonUtil.getUserDetails(retrieveUserDetailsService, token);
-       if (isCorporateLoan(loanType))
-           corporateEODService.runEODService(httpServletRequest,token,userProfile);
 
         eodService.runEODService(httpServletRequest, token, userProfile);
         
