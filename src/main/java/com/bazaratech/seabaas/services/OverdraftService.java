@@ -21,7 +21,11 @@ import com.bazaratech.seabaas.dto.request.OverdraftContractDto;
 import com.bazaratech.seabaas.enums.ProductTypeEnum;
 import com.bazaratech.seabaas.exceptions.InternalErrorException;
 import com.bazaratech.seabaas.model.OverdraftContractModel;
+import com.bazaratech.seabaas.model.OverdraftSessionModel;
+import com.bazaratech.seabaas.model.OverdraftTransactionModel;
 import com.bazaratech.seabaas.repository.OverdraftContactRepository;
+import com.bazaratech.seabaas.repository.OverdraftSessionRepository;
+import com.bazaratech.seabaas.repository.OverdraftTransactionRepository;
 import com.bazaratech.seabaas.util.CommonUtil;
 import com.fasterxml.jackson.annotation.JsonProperty;
 
@@ -33,13 +37,17 @@ public class OverdraftService {
     private final static Logger log = LoggerFactory.getLogger(LoanRepaymentScheduleService.class);
     private final RetrieveProductDetails productDetails;
     private final OverdraftContactRepository overdraftContactRepository;
+    private final OverdraftSessionRepository overdraftSessionRepository;
+    private final OverdraftTransactionRepository overdraftTransactionRepository;
     private final AccountManagementClient accountManagementClient;
 
     @Autowired
-    public OverdraftService(RetrieveProductDetails productDetails, OverdraftContactRepository overdraftContactRepository, AccountManagementClient accountManagementClient) {
+    public OverdraftService(RetrieveProductDetails productDetails, OverdraftContactRepository overdraftContactRepository, AccountManagementClient accountManagementClient, OverdraftTransactionRepository overdraftTransactionRepository, OverdraftSessionRepository overdraftSessionRepository) {
         this.productDetails = productDetails;
         this.overdraftContactRepository = overdraftContactRepository;
         this.accountManagementClient = accountManagementClient;
+        this.overdraftTransactionRepository = overdraftTransactionRepository;
+        this.overdraftSessionRepository = overdraftSessionRepository;
     }
 
     
@@ -157,7 +165,6 @@ public class OverdraftService {
         }
     }
 
-
     public List<OverdraftContractModel> getOverdraftContracts() {
         return overdraftContactRepository.findAll();
     }
@@ -165,6 +172,32 @@ public class OverdraftService {
     public OverdraftContractModel getOverdraftContract(UUID AccountUUID) {
         return overdraftContactRepository.findByAccountUUID(AccountUUID).orElse(null);
     }
+
+    public List<OverdraftTransactionModel> getOverdraftTransactions(UUID AccountUUID) {
+        return overdraftTransactionRepository.findAllByAccountUUID(AccountUUID);
+    }
+
+
+    // public OverdraftSessionModel CreateOverdraftSession(UUID AccountUUID, String token, UserProfileDto userProfileDto) {
+    //     OverdraftContractModel overdraftContractModel = overdraftContactRepository.findByAccountUUIDAndStatus(AccountUUID, "ACTIVE").orElse(null);
+
+    //     if (overdraftContractModel == null) {
+    //         throw new InternalErrorException("Overdraft contract not found");
+    //     }
+
+    //     // OverdraftSessionModel overdraftSessionModel = new OverdraftSessionModel();
+    //     // overdraftSessionModel.setAccountUUID(AccountUUID);
+    //     // overdraftSessionModel.setOverdraftContractUUID(overdraftContractModel.getOverdraftContractUUID());
+    //     // overdraftSessionModel.setSessionUUID(UUID.randomUUID());
+    //     // overdraftSessionModel.setSessionStartDate(new Timestamp(System.currentTimeMillis()));
+    //     // overdraftSessionModel.setSessionEndDate(null);
+    //     // overdraftSessionModel.setSessionStatus("ACTIVE");
+    //     // overdraftSessionModel.setTotalPrincipal(overdraftContractModel.getTotalPrincipal());
+    //     // overdraftSessionModel.setTotalAccruedInterest(0.0);
+    //     // overdraftSessionModel.setTotalTaxesAndCharges(0.0);
+
+    //     // return overdraftContactRepository.save(overdraftSessionModel);
+    // }
 
     
 }
