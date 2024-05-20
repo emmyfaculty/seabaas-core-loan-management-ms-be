@@ -273,7 +273,6 @@ public class LoanService {
                 .orElseThrow(() -> new NotFoundException("No loan with loan id: " + loanId + " found"));
         LoanModel original = loanModel;
         LoanResponseBodyDto loanResponse;
-        //if (loanModel.getApplicationStage().equals(LoanActivityState.INITIATED)) {
             loanModel.setApplicationStage(LoanActivityState.IN_REVIEW);
 
             loanModel.setLastModifiedBy(String.format("%s %s", userProfile.getFirstname(), userProfile.getLastname()));
@@ -301,13 +300,6 @@ public class LoanService {
 
             return new ResponseBodyWrapperDto<>(createResponseStatusDto(), loanResponse);
 
-        /*} else {
-            systemsAuditUtil.populateUnsuccessfulCall(auditLogPublisherService, token, userProfile, httpServletRequest, "", mapper.writeValueAsString(original), startTime, "update-loan");
-            log.error("LoanService | requestLoanApproval | No loan with loan id: " + loanId + " in the requested state");
-            throw new BadRequestException("No loan with loan id: " + loanId + " in the requested state");
-        }
-
-         */
     }
 
     @SneakyThrows

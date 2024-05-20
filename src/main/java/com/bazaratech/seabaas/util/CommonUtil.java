@@ -40,7 +40,6 @@ import java.util.stream.Collectors;
 @Slf4j
 public class CommonUtil {
 
-    public static final String INVALID_OR_EXPIRED_TOKEN = "Invalid or expired token";
     static LoanResponseBodyDto loanResponse = new LoanResponseBodyDto();
 
     public static AccountingEntryDto findAccountingEntryByEventName(List<AccountingEntryDto> accountingEntries, final AccountEventEnum accountEvent) {

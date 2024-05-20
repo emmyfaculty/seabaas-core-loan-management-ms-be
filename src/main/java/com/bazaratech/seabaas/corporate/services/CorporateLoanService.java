@@ -301,7 +301,6 @@ public class CorporateLoanService {
 
         LoanResponseBodyDto loanResponse;
 
-       // if (loanModel.getApplicationStage().equals(LoanActivityState.INITIATED)) {
             loanModel.setApplicationStage(LoanActivityState.IN_REVIEW);
 
             loanModel.setLastModifiedBy(String.format("%s %s", userProfile.getFirstname(), userProfile.getLastname()));
@@ -327,12 +326,6 @@ public class CorporateLoanService {
             logLoanActivities(loanId, LoanActivityState.IN_REVIEW, "Corporate loan booking initiated by " + userProfile.getFirstname(), userProfile,"REVIEW");
 
             return new ResponseBodyWrapperDto<>(createResponseStatusDto(), loanResponse);
-        /*} else {
-            log.error("CorporateLoanService | requestLoanApproval | No loan with loan id: " + loanId + " in the requested state");
-            throw new BadRequestException("No loan with loan id: " + loanId + " in the requested state");
-        }
-
-         */
     }
 
     @SneakyThrows
