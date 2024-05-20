@@ -220,6 +220,7 @@ public class CommonUtil {
         loanResponse.setIsRecord(existingLoan.getIsLoanRecord());
         loanResponse.setIsRequest(existingLoan.getIsLoanRequest());
         loanResponse.setRecordStatus(existingLoan.getRequestStatus());
+        loanResponse.setUpdatedColumns(existingLoan.getChangedColumns());
         return loanResponse;
     }
    

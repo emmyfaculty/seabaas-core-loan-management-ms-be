@@ -301,7 +301,7 @@ public class CorporateLoanService {
 
         LoanResponseBodyDto loanResponse;
 
-        if (loanModel.getApplicationStage().equals(LoanActivityState.INITIATED)) {
+       // if (loanModel.getApplicationStage().equals(LoanActivityState.INITIATED)) {
             loanModel.setApplicationStage(LoanActivityState.IN_REVIEW);
 
             loanModel.setLastModifiedBy(String.format("%s %s", userProfile.getFirstname(), userProfile.getLastname()));
@@ -327,10 +327,12 @@ public class CorporateLoanService {
             logLoanActivities(loanId, LoanActivityState.IN_REVIEW, "Corporate loan booking initiated by " + userProfile.getFirstname(), userProfile,"REVIEW");
 
             return new ResponseBodyWrapperDto<>(createResponseStatusDto(), loanResponse);
-        } else {
+        /*} else {
             log.error("CorporateLoanService | requestLoanApproval | No loan with loan id: " + loanId + " in the requested state");
             throw new BadRequestException("No loan with loan id: " + loanId + " in the requested state");
         }
+
+         */
     }
 
     @SneakyThrows
@@ -348,7 +350,6 @@ public class CorporateLoanService {
 
         }
         LoanModel existingLoan = existingLoanOptional.get();
-
         // Capture the current state of the existing loan before updates
         LoanDto originalLoanDto = convertToLoanDto(existingLoan);
 
@@ -386,14 +387,14 @@ public class CorporateLoanService {
                 existingLoan.setProductName(product.getResponseData().getName());
                 existingLoan.setLoanTypeId(product.getResponseData().getProductTypeId());
                 existingLoan.setLoanTypeName(product.getResponseData().getProductTypeName());
-
-                LoanModel updated = loanRepository.save(existingLoan);
-
                 // Log changed fields
                 Map<String, String> changedFields = getChangedFields(originalLoanDto, updatedLoan);
                 if (!changedFields.isEmpty()) {
+                    existingLoan.setChangedColumns(changedFields.toString());
                     log.info("LoanService | updateLoan | Changed fields: {}", changedFields);
                 }
+
+                LoanModel updated = loanRepository.save(existingLoan);
 
                 LoanResponseBodyDto loanResponse = getLoanResponseBodyDto(updated);
 
@@ -629,6 +630,7 @@ public class CorporateLoanService {
             ProductResponseDto product = retrieveProductDetails.retrieveProductDetails(request.getLoan().getProductId(), token);
             existingLoan.setProductName(product.getResponseData().getName());
         }
+        LoanDto originalLoanDto = convertToLoanDto(existingLoan);
         // Copy non-null properties from updatedLoan to existingLoan
         assert updatedLoanDraft != null;
         BeanUtils.copyProperties(updatedLoanDraft, existingLoan, getNullPropertyNames(updatedLoanDraft));
@@ -646,6 +648,13 @@ public class CorporateLoanService {
         LoanResponseBodyDto loanResponse;
         try {
             existingLoan.setLoanAccount(null);
+
+            // Log changed fields
+            Map<String, String> changedFields = getChangedFields(originalLoanDto, mapper.convertValue(updatedLoanDraft,LoanDto.class));
+            if (!changedFields.isEmpty()) {
+                existingLoan.setChangedColumns(changedFields.toString());
+                log.info("LoanService | updateLoan | Changed fields: {}", changedFields);
+            }
 
             LoanModel draft = loanRepository.save(existingLoan);
             loanResponse = getLoanResponseBodyDto(draft);

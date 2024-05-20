@@ -28,4 +28,5 @@ public class LoanResponseBodyDto {
     private Boolean isDraft;
     private RequestStatusEnum recordStatus;
     private String createdBy;
+    private String updatedColumns;
 }
