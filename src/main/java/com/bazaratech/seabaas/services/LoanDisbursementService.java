@@ -102,7 +102,7 @@ public class LoanDisbursementService {
 
             // ensures that transfer of equity contribution happens only during the 1st tranch disbursement otherwise it's skipped
             if (loan.getStatus().equals(LoanStatus.APPROVED)) {
-                transferEquityContributionAmount(loan);
+                transferEquityContributionAmount(loan, accessToken);
             }
 
             Collection<LoanDisbursementModel> updatedLoanDisbursementModels = new HashSet<>();
@@ -164,14 +164,14 @@ public class LoanDisbursementService {
         }
     }
 
-    private void transferEquityContributionAmount(LoanModel loan) {
+    private void transferEquityContributionAmount(LoanModel loan, String accessToken) {
         log.info("CorporateLoanDisbursementService | transferEquityContributionAmount |  initiating equity contribution deductions for loan id [{}] ", loan.getLoanId());
         JournalResponseStatus journalResponse;
         Optional<EquityContributionModel> equity = equityContributionRepository.findEquityByLoanId(loan);
         if ((loan.getEquityContribution() != null && loan.getEquityContribution().intValue() > 0) && (equity.isEmpty() || !equity.get().isTransactionSuccess()) &&
                 isDisbursementToOtherCustomerAccount(loan)) {
             try {
-                ResponseEntity<AccountRetrieverResponseDto> accountdetails = accountRetrieverClient.fetchAccountDetails(loan.getRepaymentAcct());
+                ResponseEntity<AccountRetrieverResponseDto> accountdetails = accountRetrieverClient.fetchAccountDetails(loan.getRepaymentAcct(), CommonUtil.prependBearerToAccessToken(accessToken));
                 Double equityAmount = (loan.getPrincipal().doubleValue() * (loan.getEquityContribution().doubleValue() / 100));
 
                 if (accountdetails.getBody() == null || accountdetails.getBody().getValue() == null ||
@@ -261,7 +261,7 @@ public class LoanDisbursementService {
                         .filter((entry) -> entry.getApplicableType().equals(ChargeAndTaxApplicableType.Charges)
                                 && entry.getEvent().equalsIgnoreCase(eventName.name()))
                         .forEach((charge) -> {
-                            ChargeResponseBodyDto chargeResponseBodyDto = chargeDetailsRetriever.retrieveChargeDetails(charge.getEventId(), prependBearerToAccessToken(accessToken));
+                            ChargeResponseBodyDto chargeResponseBodyDto = chargeDetailsRetriever.retrieveChargeDetails(charge.getEventId(), CommonUtil.prependBearerToAccessToken(accessToken));
                             double totalPayableCharge = calculateTotalPayableChargesOnLoan(chargeResponseBodyDto.getData().getCharge_value(), CommonUtil.getNetPrincipleAfterEquityDeduction(loan));
 
                             // If charge is > 0 then create a journal for the charge
@@ -291,7 +291,7 @@ public class LoanDisbursementService {
                                 chargeResponseBodyDto.getData().getCharge_applicable_taxes().stream()
                                         .forEach((applicableTax) -> {
 
-                                            TaxResponseBodyDto taxResponseBodyDto = taxDetailRetriever.retrieveTaxDetails(applicableTax.getTax_id(), prependBearerToAccessToken(accessToken));
+                                            TaxResponseBodyDto taxResponseBodyDto = taxDetailRetriever.retrieveTaxDetails(applicableTax.getTax_id(), CommonUtil.prependBearerToAccessToken(accessToken));
                                             double totalPayableTax = calculateTotalPayableTaxChargeOnLoan(taxResponseBodyDto.getData().getTax_values(), totalPayableCharge);
 
                                             if (totalPayableTax > 0) {
@@ -381,7 +381,7 @@ public class LoanDisbursementService {
                         .filter((entry) -> entry.getApplicableType().equals(ChargeAndTaxApplicableType.Taxes)
                                 && entry.getEvent().equalsIgnoreCase(eventName.name()))
                         .forEach((tax) -> {
-                            TaxResponseBodyDto taxResponseBodyDto = taxDetailRetriever.retrieveTaxDetails(tax.getEventId(), prependBearerToAccessToken(accessToken));
+                            TaxResponseBodyDto taxResponseBodyDto = taxDetailRetriever.retrieveTaxDetails(tax.getEventId(), CommonUtil.prependBearerToAccessToken(accessToken));
                             double totalPayableTax = calculateTotalPayableTaxChargeOnLoan(taxResponseBodyDto.getData().getTax_values(), CommonUtil.getNetPrincipleAfterEquityDeduction(loan));
 
                             // If totalPayableTax is > 0 then create a journal for the charge
@@ -461,7 +461,7 @@ public class LoanDisbursementService {
                 totalPayableTax = chargeAndTaxResponseDto.getChargesTaxesPenalties().stream()
                         .filter((entry) -> entry.getApplicableType().equals(ChargeAndTaxApplicableType.Taxes) && entry.getEvent().equalsIgnoreCase(eventName))
                         .mapToDouble((tax) -> {
-                            TaxResponseBodyDto taxResponseBodyDto = taxDetailRetriever.retrieveTaxDetails(tax.getEventId(), prependBearerToAccessToken(accessToken));
+                            TaxResponseBodyDto taxResponseBodyDto = taxDetailRetriever.retrieveTaxDetails(tax.getEventId(), CommonUtil.prependBearerToAccessToken(accessToken));
                             double payableTax = calculateTotalPayableTaxChargeOnLoan(taxResponseBodyDto.getData().getTax_values(), amount);
                             return payableTax;
                         }).sum();
@@ -481,7 +481,7 @@ public class LoanDisbursementService {
                         .filter((entry) -> entry.getApplicableType().equals(ChargeAndTaxApplicableType.Charges)
                                 && entry.getEvent().equalsIgnoreCase(eventName))
                         .mapToDouble((charge) -> {
-                            ChargeResponseBodyDto chargeResponseBodyDto = chargeDetailsRetriever.retrieveChargeDetails(charge.getEventId(), prependBearerToAccessToken(accessToken));
+                            ChargeResponseBodyDto chargeResponseBodyDto = chargeDetailsRetriever.retrieveChargeDetails(charge.getEventId(), CommonUtil.prependBearerToAccessToken(accessToken));
                             double payableCharge = calculateTotalPayableChargesOnLoan(chargeResponseBodyDto.getData().getCharge_value(), amount);
                             return payableCharge;
                         })
@@ -502,11 +502,11 @@ public class LoanDisbursementService {
 
                 for (ChargesTaxesPenaltyDto charge : chargeAndTaxResponseDto.getChargesTaxesPenalties()) {
                     if (charge.getApplicableType().equals(ChargeAndTaxApplicableType.Charges) && charge.getEvent().equalsIgnoreCase(eventName)) {
-                        ChargeResponseBodyDto chargeResponseBodyDto = chargeDetailsRetriever.retrieveChargeDetails(charge.getEventId(), prependBearerToAccessToken(accessToken));
+                        ChargeResponseBodyDto chargeResponseBodyDto = chargeDetailsRetriever.retrieveChargeDetails(charge.getEventId(), CommonUtil.prependBearerToAccessToken(accessToken));
 
                         totalPayableTaxOnCharges = chargeResponseBodyDto.getData().getCharge_applicable_taxes().stream()
                                 .mapToDouble((applicableTax) -> {
-                                    TaxResponseBodyDto taxResponseBodyDto = taxDetailRetriever.retrieveTaxDetails(applicableTax.getTax_id(), prependBearerToAccessToken(accessToken));
+                                    TaxResponseBodyDto taxResponseBodyDto = taxDetailRetriever.retrieveTaxDetails(applicableTax.getTax_id(), CommonUtil.prependBearerToAccessToken(accessToken));
                                     double payableTax = calculateTotalPayableTaxChargeOnLoan(taxResponseBodyDto.getData().getTax_values(), amount);
                                     return payableTax;
                                 }).sum();
@@ -967,9 +967,7 @@ public class LoanDisbursementService {
         return disburseLoanDetailsModel;
     }
 
-    public String prependBearerToAccessToken(String accessToken) {
-        return "Bearer " + accessToken;
-    }
+
 
     private void addJournalTransactionIdAndRecordIdToMap(String transactionId, UUID disbursementId) {
         journalTransactionsMap.put(disbursementId, transactionId);

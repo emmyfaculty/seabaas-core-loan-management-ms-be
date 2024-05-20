@@ -1,19 +1,170 @@
 package com.bazaratech.seabaas.services;
 
+import java.sql.Timestamp;
+import java.util.List;
+import java.util.UUID;
+
+import org.hibernate.sql.ast.tree.expression.Over;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Service;
 
-import com.bazaratech.seabaas.repository.TempLoanRepository;
+import com.bazaratech.seabaas.client.account.management.AccountUpdateRequestDto;
+import com.bazaratech.seabaas.client.account.management.AccountUpdateResponseDto;
+import com.bazaratech.seabaas.client.product.RetrieveProductDetails;
+import com.bazaratech.seabaas.client.account.management.AccountManagementClient;
+import com.bazaratech.seabaas.client.user.UserProfileDto;
+import com.bazaratech.seabaas.dto.ProductResponseDto;
+import com.bazaratech.seabaas.dto.request.OverdraftContractDto;
+import com.bazaratech.seabaas.enums.ProductTypeEnum;
+import com.bazaratech.seabaas.exceptions.InternalErrorException;
+import com.bazaratech.seabaas.model.OverdraftContractModel;
+import com.bazaratech.seabaas.repository.OverdraftContactRepository;
+import com.bazaratech.seabaas.util.CommonUtil;
+import com.fasterxml.jackson.annotation.JsonProperty;
+
+import jakarta.persistence.Column;
+import jakarta.persistence.TemporalType;
 
 @Service
 public class OverdraftService {
-    // get product and validate that it is an overdraft product
+    private final static Logger log = LoggerFactory.getLogger(LoanRepaymentScheduleService.class);
+    private final RetrieveProductDetails productDetails;
+    private final OverdraftContactRepository overdraftContactRepository;
+    private final AccountManagementClient accountManagementClient;
 
-    
     @Autowired
-    public OverdraftService() {
+    public OverdraftService(RetrieveProductDetails productDetails, OverdraftContactRepository overdraftContactRepository, AccountManagementClient accountManagementClient) {
+        this.productDetails = productDetails;
+        this.overdraftContactRepository = overdraftContactRepository;
+        this.accountManagementClient = accountManagementClient;
     }
 
     
+
+    public OverdraftContractModel CreateOverdraftContract(OverdraftContractDto overdraftContractDto, UserProfileDto userProfileDto, String token) {
+
+        ProductResponseDto productResponseDto;
+
+        overdraftContactRepository.findByAccountUUIDAndStatus(overdraftContractDto.getAccountUUID(), "ACTIVE").ifPresent(overdraftContractModel -> {
+            throw new InternalErrorException("Overdraft contract already exists for account");
+        });
+       
+        try {
+            productResponseDto = productDetails.retrieveProductDetails(overdraftContractDto.getProductId(), token);
+        } catch (Exception e) {
+            log.info("Overdraft Create | Exception: ", e);
+            throw new InternalErrorException(" Error retreving loan product : " + e.getLocalizedMessage());
+        }
+        
+        log.info("Overdraft Product Response: {}", productResponseDto);
+
+        if(!productResponseDto.getResponseData().getProductTypeName().equals(ProductTypeEnum.Overdraft.toString())){
+            log.error("Overdraft Create | Exception: product not an overdraft product");
+            throw new InternalErrorException("Overdraft Create | Exception: product not an overdraft product");
+        }
+
+        if (productResponseDto.getResponseData().getMaxLoanPrincipal() < overdraftContractDto.getOverdraftLimit() || productResponseDto.getResponseData().getMinLoanPrincipal() > overdraftContractDto.getOverdraftLimit()){
+            log.error("Overdraft Create | Exception: overdraft limit not within product limit range");
+            throw new InternalErrorException("Overdraft Create | Exception: overdraft limit not within product limit range");
+        }
+
+        OverdraftContractModel overdraftContractModel = new OverdraftContractModel();
+        overdraftContractModel.setAccountNumber(overdraftContractDto.getAccountNumber());
+        overdraftContractModel.setAccountUUID(overdraftContractDto.getAccountUUID());
+        overdraftContractModel.setCustomerId(overdraftContractDto.getCustomerId());
+        overdraftContractModel.setProductId(overdraftContractDto.getProductId());
+        overdraftContractModel.setMaxPrincipalLimit(productResponseDto.getResponseData().getMaxLoanPrincipal());
+        overdraftContractModel.setMinPrincipalLimit(productResponseDto.getResponseData().getMinLoanPrincipal());
+        overdraftContractModel.setTotalPrincipal(overdraftContractDto.getOverdraftLimit());
+        overdraftContractModel.setInterestRate(overdraftContractDto.getInterestRate());
+        overdraftContractModel.setTotalAccruedInterest(0.0);
+        overdraftContractModel.setTotalTaxesAndCharges(0.0);
+        overdraftContractModel.setStatus("ACTIVE");
+
+       
+
+        //Update Account number, to include overdraft
+        AccountUpdateRequestDto accountUpdateRequestDto = new AccountUpdateRequestDto();
+        accountUpdateRequestDto.setAccountUuid(overdraftContractDto.getAccountUUID().toString());
+        accountUpdateRequestDto.setLedgerDescription("Overdraft Contract creation");
+        accountUpdateRequestDto.setIsProductLedger(true);
+        accountUpdateRequestDto.setIsSystemEntry(true);
+        accountUpdateRequestDto.setPnd(false);
+        accountUpdateRequestDto.setPnc(false);
+        accountUpdateRequestDto.setAccountStatus("ACTIVE");
+        accountUpdateRequestDto.setApprovedBy(userProfileDto.getFirstname() + " " + userProfileDto.getLastname());
+        accountUpdateRequestDto.setIsLocked(false);
+        accountUpdateRequestDto.setAccountType("OVERDRAFT");
+        accountUpdateRequestDto.setOverdraftLimit(overdraftContractDto.getOverdraftLimit());
+
+        try {
+
+            token = CommonUtil.prependBearerToAccessToken(token);
+            ResponseEntity<AccountUpdateResponseDto> response = accountManagementClient.updateAccount(accountUpdateRequestDto, token);
+
+            if (response.getStatusCode().is2xxSuccessful()) { // Create overdraft contract if account update is successful
+                return overdraftContactRepository.save(overdraftContractModel);
+            } else {
+                throw new InternalErrorException("An error occurred while updating account. Kindly contact systems administrato");
+            }
+            
+        } catch (Exception e) {
+            log.error("Overdraft Create | Exception: ", e);
+            throw new InternalErrorException(" Error updating account : " + e.getLocalizedMessage());
+        }
+    }
+
+    public void CancelOverdraftContract(UUID AccountUUID, String token, UserProfileDto userProfileDto) {
+        OverdraftContractModel overdraftContractModel = overdraftContactRepository.findByAccountUUID(AccountUUID).orElse(null);
+
+        if (overdraftContractModel == null) {
+            throw new InternalErrorException("Overdraft contract not found");
+        }
+
+        overdraftContractModel.setStatus("INACTIVE");
+
+        //Update Account number, to include overdraft
+        AccountUpdateRequestDto accountUpdateRequestDto = new AccountUpdateRequestDto();
+        accountUpdateRequestDto.setAccountUuid(AccountUUID.toString());
+        accountUpdateRequestDto.setLedgerDescription("Overdraft Contract creation");
+        accountUpdateRequestDto.setIsProductLedger(true);
+        accountUpdateRequestDto.setIsSystemEntry(true);
+        accountUpdateRequestDto.setPnd(false);
+        accountUpdateRequestDto.setPnc(false);
+        accountUpdateRequestDto.setAccountStatus("ACTIVE");
+        accountUpdateRequestDto.setApprovedBy(userProfileDto.getFirstname() + " " + userProfileDto.getLastname());
+        accountUpdateRequestDto.setIsLocked(false);
+        accountUpdateRequestDto.setAccountType("OVERDRAFT");
+        accountUpdateRequestDto.setOverdraftLimit(0.0);
+
+        try {
+            token = CommonUtil.prependBearerToAccessToken(token);
+            ResponseEntity<AccountUpdateResponseDto> response = accountManagementClient.updateAccount(accountUpdateRequestDto, token);
+
+            if (response.getStatusCode().is2xxSuccessful()) { // cancel overdraft contract if account update is successful
+                overdraftContactRepository.save(overdraftContractModel);
+            } else {
+                throw new InternalErrorException("An error occurred while updating account. Kindly contact systems administrato");
+            }
+            
+
+        } catch (Exception e) {
+            log.error("Overdraft Cancel | Exception: ", e);
+            throw new InternalErrorException(" Error cancelling overdraft contract : " + e.getLocalizedMessage());
+        }
+    }
+
+
+    public List<OverdraftContractModel> getOverdraftContracts() {
+        return overdraftContactRepository.findAll();
+    }
+
+    public OverdraftContractModel getOverdraftContract(UUID AccountUUID) {
+        return overdraftContactRepository.findByAccountUUID(AccountUUID).orElse(null);
+    }
+
     
 }

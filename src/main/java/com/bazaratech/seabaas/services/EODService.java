@@ -3,6 +3,9 @@ package com.bazaratech.seabaas.services;
 import static com.bazaratech.seabaas.constants.Constants.*;
 import static com.bazaratech.seabaas.util.DateTimeUtil.getUTCDateTimeStamp;
 
+import com.bazaratech.seabaas.client.account.management.AccountManagementClient;
+import com.bazaratech.seabaas.client.account.management.AccountUpdateRequestDto;
+import com.bazaratech.seabaas.client.account.management.AccountUpdateResponseDto;
 import com.bazaratech.seabaas.client.account.retriever.AccountRetrieverClient;
 import com.bazaratech.seabaas.client.account.retriever.AccountRetrieverResponseDto;
 import com.bazaratech.seabaas.client.audit.AuditLogPublisherService;
@@ -51,6 +54,7 @@ public class EODService {
     private final LoanDisbursementService loanDisbursementService;
     private final RetrieveProductDetails productDetails;
     private final AccountRetrieverClient accountRetrieverClient;
+    private final AccountManagementClient accountManagementClient;
     private final TaxDetailRetriever taxDetailRetriever;
     private final ChargeDetailRetriever chargeDetailsRetriever;
     private final SystemsAuditUtil systemsAuditUtil;
@@ -66,7 +70,7 @@ public class EODService {
     public EODService(LoanRepository loanRepository, LoanRepaymentScheduleRepository loanRepaymentScheduleRepository,
                       EODRecordRepository eodRecordRepository, LoanDisbursementService loanDisbursementService,
                       AccountRetrieverClient accountRetrieverClient, RetrieveProductDetails productDetails, SystemsAuditUtil systemsAuditUtil, AuditLogPublisherService auditLogPublisherService,
-                      TaxDetailRetriever taxDetailRetriever, ChargeDetailRetriever chargeDetailsRetriever) {
+                      TaxDetailRetriever taxDetailRetriever, ChargeDetailRetriever chargeDetailsRetriever, AccountManagementClient accountManagementClient) {
         this.loanRepository = loanRepository;
         this.loanRepaymentScheduleRepository = loanRepaymentScheduleRepository;
         this.eodRecordRepository = eodRecordRepository;
@@ -77,6 +81,7 @@ public class EODService {
         this.auditLogPublisherService = auditLogPublisherService;
         this.taxDetailRetriever = taxDetailRetriever;
         this.chargeDetailsRetriever = chargeDetailsRetriever;
+        this.accountManagementClient = accountManagementClient;
     }
 
     @Async
@@ -132,6 +137,15 @@ public class EODService {
         LoanModel loan = loanRepository.findById(schedule.getLoanId()).get();
         ProductResponseDto productResponseDto = productDetails.retrieveProductDetails(loan.getProductId(), accessToken);
 
+
+        // set account to post no debit
+        // AccountUpdateRequestDto accountUpdateRwquestDto = new AccountUpdateRequestDto();
+        // accountUpdateRwquestDto.setAccountUuid(loan.getRepaymentAcct());
+        // accountUpdateRwquestDto.setAllowDebit(false);
+
+
+        // AccountUpdateResponseDto accountUpdateResponseDto = accountManagementClient.updateAccount(, CommonUtil.prependBearerToAccessToken(accessToken));
+
         if (productResponseDto.getResponseData().isHasPenalty()) {
             log.info("EodActivitiesService | CALCULATING LATE PENALTIES | LOAN ID [" + schedule.getLoanId() + "]"
                     + " | SCHEDULE ID [" + schedule.getId() + "]");
@@ -181,7 +195,7 @@ public class EODService {
 
     private void processDisbursedLoans(String accessToken) {
 
-        loanRepository.findAllByStatusAndLoanTypeName(LoanStatus.DISBURSED, LoanTypesEnum.INDIVIDUAL.name()).forEach(loan -> {
+        loanRepository.findAllByStatus(LoanStatus.DISBURSED).forEach(loan -> {
 
             Optional<EODRecordModel> eodRecordOptional = eodRecordRepository.findByLoanIdAndRunDateAndStatus(
                     loan.getLoanId(), LocalDateTime.now().toLocalDate(), "SUCCESS");
@@ -285,7 +299,7 @@ public class EODService {
             if (schedule.getPaymentStatus() != LoanRepaymentStatus.PAID) {
 
                 ResponseEntity<AccountRetrieverResponseDto> accountdetails = accountRetrieverClient
-                        .fetchAccountDetails(loan.getRepaymentAcct());
+                        .fetchAccountDetails(loan.getRepaymentAcct(), CommonUtil.prependBearerToAccessToken(accessToken));
 
                 if (accountdetails.getBody().getValue().getClearedBalance() == null
                         || accountdetails.getBody().getValue().getClearedBalance() < 1) {
@@ -496,7 +510,7 @@ public class EODService {
                         .filter((entry) -> entry.getApplicableType().equals(ChargeAndTaxApplicableType.Charges)
                                 && entry.getEvent().equalsIgnoreCase(eventName))
                         .forEach((charge) -> {
-                            ChargeResponseBodyDto chargeResponseBodyDto = chargeDetailsRetriever.retrieveChargeDetails(charge.getEventId(), loanDisbursementService.prependBearerToAccessToken(accessToken));
+                            ChargeResponseBodyDto chargeResponseBodyDto = chargeDetailsRetriever.retrieveChargeDetails(charge.getEventId(), CommonUtil.prependBearerToAccessToken(accessToken));
                             Double totalPayableCharge = loanDisbursementService.calculateTotalPayableChargesOnLoan(chargeResponseBodyDto.getData().getCharge_value(), amount);
 
                             postedTaxChargeResultMap.put(POSTED_CHARGE_AMOUNT, postedTaxChargeResultMap.getOrDefault(POSTED_CHARGE_AMOUNT, 0.00) + totalPayableCharge);
@@ -541,7 +555,7 @@ public class EODService {
                                 chargeResponseBodyDto.getData().getCharge_applicable_taxes().stream()
                                         .forEach((applicableTax) -> {
 
-                                            TaxResponseBodyDto taxResponseBodyDto = taxDetailRetriever.retrieveTaxDetails(applicableTax.getTax_id(), loanDisbursementService.prependBearerToAccessToken(accessToken));
+                                            TaxResponseBodyDto taxResponseBodyDto = taxDetailRetriever.retrieveTaxDetails(applicableTax.getTax_id(), CommonUtil.prependBearerToAccessToken(accessToken));
                                             Double totalPayableTax = loanDisbursementService.calculateTotalPayableTaxChargeOnLoan(taxResponseBodyDto.getData().getTax_values(), totalPayableCharge);
                                             postedTaxChargeResultMap.put(POSTED_TAX_AMOUNT, postedTaxChargeResultMap.getOrDefault(POSTED_TAX_AMOUNT, 0.00) + totalPayableTax);
 
@@ -598,7 +612,7 @@ public class EODService {
                         .filter((entry) -> entry.getApplicableType().equals(ChargeAndTaxApplicableType.Taxes)
                                 && entry.getEvent().equalsIgnoreCase(eventName))
                         .forEach((tax) -> {
-                            TaxResponseBodyDto taxResponseBodyDto = taxDetailRetriever.retrieveTaxDetails(tax.getEventId(), loanDisbursementService.prependBearerToAccessToken(accessToken));
+                            TaxResponseBodyDto taxResponseBodyDto = taxDetailRetriever.retrieveTaxDetails(tax.getEventId(), CommonUtil.prependBearerToAccessToken(accessToken));
                             double taxAmt = loanDisbursementService.calculateTotalPayableTaxChargeOnLoan(taxResponseBodyDto.getData().getTax_values(), amount);
                             postedTaxChargeResultMap.put(POSTED_TAX_AMOUNT, postedTaxChargeResultMap.getOrDefault(POSTED_TAX_AMOUNT, 0.00) + taxAmt);
 

@@ -11,11 +11,12 @@ import com.bazaratech.seabaas.dto.response.ProductChargeAndTaxResponseBodyDto;
 import com.bazaratech.seabaas.dto.response.TaxResponseBodyDto;
 import com.bazaratech.seabaas.enums.ChargeAndTaxApplicableType;
 import com.bazaratech.seabaas.enums.LoanRepaymentStatus;
-import com.bazaratech.seabaas.exceptions.NotFoundException;
 import com.bazaratech.seabaas.model.LoanModel;
 import com.bazaratech.seabaas.model.LoanRepaymentScheduleModel;
 import com.bazaratech.seabaas.repository.LoanRepaymentScheduleRepository;
 import com.bazaratech.seabaas.repository.LoanRepository;
+import com.bazaratech.seabaas.util.CommonUtil;
+
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -37,9 +38,7 @@ public class LoanOutstandingBalanceCalculator {
 
 
 
-    public LoanOutstandingBalanceDto calculate(UUID loanId) {
-
-        LoanModel loan = loanRepository.findById(loanId).orElseThrow(() -> new NotFoundException("Loan not found"));
+    public LoanOutstandingBalanceDto calculate(LoanModel loan) {
 
         List<LoanRepaymentScheduleModel> loanRepaymentSchedule = loanRepaymentScheduleRepository
                 .findByLoanId(loan.getLoanId());
@@ -136,7 +135,7 @@ public class LoanOutstandingBalanceCalculator {
                             TaxResponseBodyDto taxResponseBodyDto = taxResponsesCacheMap.get(tax.getEventId());
 
                             if (taxResponseBodyDto == null) {
-                                taxResponseBodyDto = taxDetailRetriever.retrieveTaxDetails(tax.getEventId(), loanDisbursementService.prependBearerToAccessToken(accessToken));
+                                taxResponseBodyDto = taxDetailRetriever.retrieveTaxDetails(tax.getEventId(), CommonUtil.prependBearerToAccessToken(accessToken));
                                 taxResponsesCacheMap.put(tax.getEventId(), taxResponseBodyDto);
                             }
 
@@ -163,7 +162,7 @@ public class LoanOutstandingBalanceCalculator {
                             ChargeResponseBodyDto chargeResponseBodyDto = chargeResponseCacheMap.get(charge.getEventId());
 
                             if (chargeResponseBodyDto == null) {
-                                chargeResponseBodyDto = chargeDetailsRetriever.retrieveChargeDetails(charge.getEventId(), loanDisbursementService.prependBearerToAccessToken(accessToken));
+                                chargeResponseBodyDto = chargeDetailsRetriever.retrieveChargeDetails(charge.getEventId(), CommonUtil.prependBearerToAccessToken(accessToken));
                                 chargeResponseCacheMap.put(charge.getEventId(), chargeResponseBodyDto);
                             }
 

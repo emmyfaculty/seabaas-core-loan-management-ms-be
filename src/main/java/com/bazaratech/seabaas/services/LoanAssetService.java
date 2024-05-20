@@ -38,14 +38,12 @@ public class LoanAssetService {
     private final LoanAssetRepository loanAssetRepository;
     private final Logger log = LoggerFactory.getLogger(this.getClass());
     private final ModelMapper modelMapper;
-    private final SystemEventsAuditService systemEventsAuditService;
     private final SystemsAuditUtil systemsAuditUtil;
     private final AuditLogPublisherService auditLogPublisherService;
 @Autowired
-    public LoanAssetService(LoanAssetRepository loanAssetRepository, LoanRepository loanRepository, ModelMapper modelMapper, SystemEventsAuditService systemEventsAuditService, SystemsAuditUtil systemsAuditUtil, AuditLogPublisherService auditLogPublisherService) {
+    public LoanAssetService(LoanAssetRepository loanAssetRepository, LoanRepository loanRepository, ModelMapper modelMapper, SystemsAuditUtil systemsAuditUtil, AuditLogPublisherService auditLogPublisherService) {
         this.loanAssetRepository = loanAssetRepository;
     this.modelMapper = modelMapper;
-    this.systemEventsAuditService = systemEventsAuditService;
     this.systemsAuditUtil = systemsAuditUtil;
     this.auditLogPublisherService = auditLogPublisherService;
 }

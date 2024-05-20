@@ -2,7 +2,6 @@ package com.bazaratech.seabaas.services;
 
 import com.bazaratech.seabaas.client.audit.AuditLogPublisherService;
 import com.bazaratech.seabaas.client.user.UserProfileDto;
-import com.bazaratech.seabaas.dto.request.RequestBodyWrapperDto;
 import com.bazaratech.seabaas.dto.response.ResponseBodyWrapperDto;
 import com.bazaratech.seabaas.dto.response.ResponseStatusDto;
 import com.bazaratech.seabaas.enums.LoanActivityState;
@@ -10,7 +9,6 @@ import com.bazaratech.seabaas.model.LoanActivityModel;
 import com.bazaratech.seabaas.model.SystemEventsAuditModel;
 import com.bazaratech.seabaas.repository.LoanActivityRepository;
 import com.bazaratech.seabaas.util.SystemsAuditUtil;
-import com.google.gson.Gson;
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.scheduling.annotation.Async;
@@ -25,14 +23,12 @@ import java.util.UUID;
 @Slf4j
 public class LoanActivityService {
     private final LoanActivityRepository loanActivityRepository;
-    private final SystemEventsAuditService systemEventsAuditService;
     private final SystemsAuditUtil systemsAuditUtil;
     private final AuditLogPublisherService auditLogPublisherService;
     LocalDateTime startTime = LocalDateTime.now();
 
-    public LoanActivityService(LoanActivityRepository loanActivityRepository, SystemEventsAuditService systemEventsAuditService, SystemsAuditUtil systemsAuditUtil, AuditLogPublisherService auditLogPublisherService) {
+    public LoanActivityService(LoanActivityRepository loanActivityRepository, SystemsAuditUtil systemsAuditUtil, AuditLogPublisherService auditLogPublisherService) {
         this.loanActivityRepository = loanActivityRepository;
-        this.systemEventsAuditService = systemEventsAuditService;
         this.systemsAuditUtil = systemsAuditUtil;
         this.auditLogPublisherService = auditLogPublisherService;
     }
@@ -40,7 +36,6 @@ public class LoanActivityService {
 
         startTime = LocalDateTime.now();
         List<LoanActivityModel> loanActivity = loanActivityRepository.findByLoanIdOrderByDateCreatedAsc(loanId);
-        recordSystemsAuditEvent(userProfile, loanId, httpServletRequest);
         systemsAuditUtil.populateSuccessCall(auditLogPublisherService,token,userProfile,httpServletRequest,
                 "","",startTime,"retrieve-loan-activity-logs");
         //log.info("LoanActivityService | getLoanActivityByLoanId | AuditLog Response: {}", new Gson().toJson(responseDto));
@@ -60,20 +55,4 @@ public class LoanActivityService {
         return Timestamp.valueOf(localDateTime);
     }
 
-    @Async
-    protected void recordSystemsAuditEvent(UserProfileDto userProfile, UUID loanId, HttpServletRequest httpServletRequest) {
-        SystemEventsAuditModel systemEventsAuditModel = new SystemEventsAuditModel();
-        systemEventsAuditModel.setDateCreated(getCurrentTimestamp());
-        systemEventsAuditModel.setEventDescription("getLoanActivityByLoanId");
-        systemEventsAuditModel.setEventType(LoanActivityState.INITIATED);
-        systemEventsAuditModel.setLoanId(loanId);
-        systemEventsAuditModel.setDetails("");
-        systemEventsAuditModel.setActorId(userProfile.getId());
-        systemEventsAuditModel.setActorUsername(userProfile.getEmail());
-        systemEventsAuditModel.setCreatedBy(String.format("%s %s",userProfile.getFirstname(),userProfile.getLastname()));
-        systemEventsAuditModel.setAccessIpAddress(httpServletRequest.getRemoteAddr());
-        systemEventsAuditModel.setUserAgent(httpServletRequest.getHeader("User-Agent"));
-
-        systemEventsAuditService.createEvent(systemEventsAuditModel);
-    }
 }
