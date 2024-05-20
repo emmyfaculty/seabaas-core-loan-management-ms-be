@@ -39,7 +39,7 @@ spring:
         openfeign:
             client:
                 config:
-                    default:
+                    customer-journal-api:
                         logger-level: FULL
 
 springdoc:
