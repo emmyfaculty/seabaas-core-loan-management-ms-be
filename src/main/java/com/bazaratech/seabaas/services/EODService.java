@@ -195,7 +195,7 @@ public class EODService {
 
     private void processDisbursedLoans(String accessToken) {
 
-        loanRepository.findAllByStatusAndLoanTypeName(LoanStatus.DISBURSED, LoanTypesEnum.INDIVIDUAL.name()).forEach(loan -> {
+        loanRepository.findAllByStatus(LoanStatus.DISBURSED).forEach(loan -> {
 
             Optional<EODRecordModel> eodRecordOptional = eodRecordRepository.findByLoanIdAndRunDateAndStatus(
                     loan.getLoanId(), LocalDateTime.now().toLocalDate(), "SUCCESS");

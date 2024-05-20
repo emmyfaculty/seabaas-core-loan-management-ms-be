@@ -52,7 +52,6 @@ public class EODController {
     @GetMapping(value = "/run",produces = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<ResponseBodyWrapperDto<String>> getLoanActivityByLoanId(
             @RequestHeader("Authorization") String authorizationHeader,
-            @RequestParam(value = "loanType", required = false) LoanTypesEnum loanType,
             HttpServletRequest httpServletRequest) {
 
        String token = retrieveToken(authorizationHeader);
