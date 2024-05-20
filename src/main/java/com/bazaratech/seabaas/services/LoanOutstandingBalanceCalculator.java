@@ -11,7 +11,6 @@ import com.bazaratech.seabaas.dto.response.ProductChargeAndTaxResponseBodyDto;
 import com.bazaratech.seabaas.dto.response.TaxResponseBodyDto;
 import com.bazaratech.seabaas.enums.ChargeAndTaxApplicableType;
 import com.bazaratech.seabaas.enums.LoanRepaymentStatus;
-import com.bazaratech.seabaas.exceptions.NotFoundException;
 import com.bazaratech.seabaas.model.LoanModel;
 import com.bazaratech.seabaas.model.LoanRepaymentScheduleModel;
 import com.bazaratech.seabaas.repository.LoanRepaymentScheduleRepository;
@@ -39,9 +38,7 @@ public class LoanOutstandingBalanceCalculator {
 
 
 
-    public LoanOutstandingBalanceDto calculate(UUID loanId) {
-
-        LoanModel loan = loanRepository.findById(loanId).orElseThrow(() -> new NotFoundException("Loan not found"));
+    public LoanOutstandingBalanceDto calculate(LoanModel loan) {
 
         List<LoanRepaymentScheduleModel> loanRepaymentSchedule = loanRepaymentScheduleRepository
                 .findByLoanId(loan.getLoanId());
