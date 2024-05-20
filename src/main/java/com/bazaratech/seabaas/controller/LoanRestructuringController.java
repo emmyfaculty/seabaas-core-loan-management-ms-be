@@ -9,7 +9,6 @@ import com.bazaratech.seabaas.dto.response.LoanResponseBodyDto;
 import com.bazaratech.seabaas.dto.response.LoanRestructureHistoryResponseDto;
 import com.bazaratech.seabaas.dto.response.ResponseBodyWrapperDto;
 import com.bazaratech.seabaas.dto.response.RestructuringLoanResponseDto;
-import com.bazaratech.seabaas.enums.LoanTypesEnum;
 import com.bazaratech.seabaas.services.LoanRestructuringService;
 import com.bazaratech.seabaas.util.CommonUtil;
 import io.swagger.v3.oas.annotations.Operation;
@@ -32,7 +31,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
-import static com.bazaratech.seabaas.util.CommonUtil.isCorporateLoan;
 import static com.bazaratech.seabaas.util.CommonUtil.retrieveToken;
 
 @Tag(name = "Loan-Restructuring", description = "Loan Restructuring APIs")

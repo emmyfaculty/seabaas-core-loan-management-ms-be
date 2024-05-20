@@ -13,7 +13,6 @@ import com.bazaratech.seabaas.dto.request.RequestBodyWrapperDto;
 import com.bazaratech.seabaas.dto.response.*;
 import com.bazaratech.seabaas.enums.*;
 import com.bazaratech.seabaas.exceptions.LoanRestructuringException;
-import com.bazaratech.seabaas.exceptions.LoanRestructuringException;
 import com.bazaratech.seabaas.exceptions.NotFoundException;
 import com.bazaratech.seabaas.model.LoanActivityModel;
 import com.bazaratech.seabaas.model.LoanModel;
@@ -41,7 +40,6 @@ import java.util.*;
 import static com.bazaratech.seabaas.constants.Constants.*;
 import static com.bazaratech.seabaas.constants.Constants.SYSTEM_NAME;
 import static com.bazaratech.seabaas.util.CommonUtil.convertModelToDto;
-import static com.bazaratech.seabaas.util.CommonUtil.getLoanResponseBodyDto;
 import static com.bazaratech.seabaas.util.DateTimeUtil.getCurrentTimestamp;
 import static com.bazaratech.seabaas.util.DateTimeUtil.getUTCDateTimeStamp;
 
