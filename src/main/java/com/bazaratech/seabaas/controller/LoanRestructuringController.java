@@ -9,6 +9,7 @@ import com.bazaratech.seabaas.dto.response.LoanResponseBodyDto;
 import com.bazaratech.seabaas.dto.response.LoanRestructureHistoryResponseDto;
 import com.bazaratech.seabaas.dto.response.ResponseBodyWrapperDto;
 import com.bazaratech.seabaas.dto.response.RestructuringLoanResponseDto;
+import com.bazaratech.seabaas.enums.LoanTypesEnum;
 import com.bazaratech.seabaas.services.LoanRestructuringService;
 import com.bazaratech.seabaas.util.CommonUtil;
 import io.swagger.v3.oas.annotations.Operation;
@@ -31,6 +32,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
+import static com.bazaratech.seabaas.util.CommonUtil.isCorporateLoan;
 import static com.bazaratech.seabaas.util.CommonUtil.retrieveToken;
 
 @Tag(name = "Loan-Restructuring", description = "Loan Restructuring APIs")
@@ -129,6 +131,22 @@ public class LoanRestructuringController {
 
 
         return ResponseEntity.ok(loanRestructuringService.reviewLoanRestructuring(loanId, userProfile, request, token, httpServletRequest));
+    }
+
+
+    @Operation(summary = "Request for loan restructure approval")
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "Successful operation", content = {
+                    @Content(mediaType = "application/json", schema = @Schema(implementation = ResponseBodyWrapperDto.class)) }),
+            @ApiResponse(responseCode = "401",description = "Unauthorized", content = { @Content(schema = @Schema()) })
+    })
+    @PostMapping(value = "/request-approval/{loanId}", produces = MediaType.APPLICATION_JSON_VALUE)
+    public ResponseEntity<ResponseBodyWrapperDto<LoanResponseBodyDto>> requestApproval(@PathVariable UUID loanId, @RequestHeader("Authorization") String authorizationHeader
+                                                                                        , HttpServletRequest httpServletRequest){
+        token = retrieveToken(authorizationHeader);
+        UserProfileDto userProfile = CommonUtil.getUserDetails(retrieveUserDetailsService, token);
+
+        return ResponseEntity.ok(loanRestructuringService.requestLoanRestructureReview(loanId, token, httpServletRequest, userProfile));
     }
 
 

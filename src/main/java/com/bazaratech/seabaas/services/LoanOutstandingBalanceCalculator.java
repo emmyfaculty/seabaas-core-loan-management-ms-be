@@ -39,9 +39,9 @@ public class LoanOutstandingBalanceCalculator {
 
 
 
-    public LoanOutstandingBalanceDto calculate(UUID loanId) {
+    public LoanOutstandingBalanceDto calculate(LoanModel loan) {
 
-        LoanModel loan = loanRepository.findById(loanId).orElseThrow(() -> new NotFoundException("Loan not found"));
+//        LoanModel loan = loanRepository.findById(loanId).orElseThrow(() -> new NotFoundException(String.format("Loan with loanId: %s is not found.", loanId)));
 
         List<LoanRepaymentScheduleModel> loanRepaymentSchedule = loanRepaymentScheduleRepository
                 .findByLoanId(loan.getLoanId());
