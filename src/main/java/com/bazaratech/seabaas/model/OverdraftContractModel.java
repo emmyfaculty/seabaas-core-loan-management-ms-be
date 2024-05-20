@@ -37,22 +37,22 @@ public class OverdraftContractModel {
     private UUID accountUUID;
 
     @Column(name = "max_principal_limit")
-    private String maxPrincipalLimit;
+    private Double maxPrincipalLimit;
 
     @Column(name = "min_principal_limit")
-    private String minPrincipalLimit;
+    private Double minPrincipalLimit;
 
     @Column(name = "total_principal")
-    private String totalPrincipal;
+    private Double totalPrincipal;
 
     @Column(name = "total_accrued_interest")
-    private String totalAccruedInterest;
+    private Double totalAccruedInterest;
 
     @Column(name = "total_taxes_and_charges")
-    private String totalTaxesAndCharges;
+    private Double totalTaxesAndCharges;
 
     @Column(name = "interest_rate")
-    private String interestRate;
+    private Integer interestRate;
 
     @Column(name = "status")
     private String status;

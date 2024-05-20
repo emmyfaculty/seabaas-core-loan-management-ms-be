@@ -9,8 +9,13 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.List;
+
 
 @Repository
 public interface OverdraftContactRepository extends JpaRepository<OverdraftContractModel, UUID> {
+
         Optional<OverdraftContractModel> findByAccountUUID(UUID AccountUUID);
+
+        Optional<OverdraftContractModel> findByAccountUUIDAndStatus(UUID accountUUID, String status);      
 }
