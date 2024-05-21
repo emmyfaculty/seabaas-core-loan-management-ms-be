@@ -2,6 +2,7 @@ package com.bazaratech.seabaas.dto;
 
 import com.bazaratech.seabaas.dto.response.ProductChargeAndTaxResponseBodyDto;
 import com.bazaratech.seabaas.enums.LoanTenorPeriod;
+import com.bazaratech.seabaas.enums.LoanTypesEnum;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import lombok.Getter;
@@ -57,7 +58,7 @@ public class ProductResponseDto {
         private UUID productCategoryId;
         private String productCategoryName;
         private UUID productTypeId;
-        private String productTypeName;
+        private LoanTypesEnum productTypeName;
         @JsonProperty("accountingEntry")
         private List<AccountingEntryDto> accountingEntry;
         @JsonProperty("productEligibilityCriteria")

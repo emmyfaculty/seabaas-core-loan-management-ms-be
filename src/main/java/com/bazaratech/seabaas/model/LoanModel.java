@@ -350,7 +350,8 @@ public class LoanModel implements Serializable {
     private LoanCustomTenorPeriod customTenorDuration;
 
     @Column(name = "loan_type_name")
-    private String loanTypeName;
+    @Enumerated(value = EnumType.STRING)
+    private LoanTypesEnum loanTypeName;
 
     @Column(name = "loan_type_id")
     private UUID loanTypeId;
