@@ -58,7 +58,7 @@ public class ProductResponseDto {
         private UUID productCategoryId;
         private String productCategoryName;
         private UUID productTypeId;
-        private LoanTypesEnum productTypeName;
+        private String productTypeName;
         @JsonProperty("accountingEntry")
         private List<AccountingEntryDto> accountingEntry;
         @JsonProperty("productEligibilityCriteria")

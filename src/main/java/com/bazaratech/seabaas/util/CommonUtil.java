@@ -142,7 +142,7 @@ public class CommonUtil {
 
     public static boolean hasAnyDueTranchDisbusement(LoanModel loan) {
         return (loan.getDisbursementTranches().stream().anyMatch(tranch ->
-                (tranch.getScheduledDisbursementDate().toLocalDate().isEqual(LocalDate.now())) && tranch.getDisbursementStatus().equals(DisbursementStatusEnum.PENDING)));
+                (tranch != null && tranch.getScheduledDisbursementDate() != null && tranch.getScheduledDisbursementDate().toLocalDate().isEqual(LocalDate.now())) && tranch.getDisbursementStatus().equals(DisbursementStatusEnum.PENDING)));
     }
 
     public static LoanModel populateDisbursementTranches(LoanModel loanModel, RequestBodyWrapperDto request, UserProfileDto userProfile) {
