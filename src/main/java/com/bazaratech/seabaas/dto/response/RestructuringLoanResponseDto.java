@@ -21,7 +21,7 @@ public class RestructuringLoanResponseDto {
     private Timestamp updatedOn;
     private String reviewedBy;
     private UUID loanTypeId;
-    private String loanTypeName;
+    private LoanTypesEnum loanTypeName;
     private Boolean isRecord;
     private Boolean isRequest;
     private Boolean isDraft;
