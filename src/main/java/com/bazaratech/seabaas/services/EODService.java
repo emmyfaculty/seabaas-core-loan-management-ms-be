@@ -174,7 +174,7 @@ public class EODService {
 
     private void processScheduledDisbursement(String accessToken) {
         loanRepository
-                .findAllByStatusInAndLoanTypeNameIn(Arrays.asList(LoanStatus.APPROVED, LoanStatus.DISBURSED), Arrays.asList(LoanTypesEnum.CORPORATE, LoanTypesEnum.INDIVIDUAL))
+                .findAllByStatusInAndLoanTypeNameIn(Arrays.asList(LoanStatus.APPROVED, LoanStatus.DISBURSED), Arrays.asList(LoanTypesEnum.CORPORATE.name(), LoanTypesEnum.INDIVIDUAL.name()))
                 .stream()
                 .filter(loan -> CommonUtil.hasAnyDueTranchDisbusement(loan))
                 .forEach(loan -> {
