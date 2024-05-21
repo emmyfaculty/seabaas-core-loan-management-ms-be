@@ -63,6 +63,7 @@ public class LoanLiquidationService {
     public static final String INTEREST_REPAYMENT = "Interest Repayment";
     public static final String PRINCIPAL_REPAYMENT = "Principal Repayment";
     private JournalResponseStatus journalResponseStatus;
+    Map<String, String> changedFields = new HashMap<>();
     
 
     public ResponseBodyWrapperDto<String> requestFullLoanLiquidation(LoanLiquidationDto loanLiquidationDto, UserProfileDto userProfileDto,
@@ -95,7 +96,7 @@ public class LoanLiquidationService {
         }
 
         systemsAuditUtil.populateSuccessCall(auditLogPublisherService,token,userProfileDto,httpServletRequest, new Gson().toJson(loanLiquidationDto)
-                ,"",LocalDateTime.now(),"Request-loan-full-liquidation");
+                ,"",LocalDateTime.now(),"Request-loan-full-liquidation", changedFields.toString());
 
         return new ResponseBodyWrapperDto<>(createResponseStatusDto(), "Loan Liquidation request created Successfully");
     }
@@ -135,7 +136,7 @@ public class LoanLiquidationService {
         loanLiquidationRepository.save(loanLiquidationModel);
 
         systemsAuditUtil.populateSuccessCall(auditLogPublisherService,token,userProfileDto,httpServletRequest, new Gson().toJson(loanLiquidationId)
-                ,"",LocalDateTime.now(),"Approve-loan-full-liquidation");
+                ,"",LocalDateTime.now(),"Approve-loan-full-liquidation", changedFields.toString());
         return new ResponseBodyWrapperDto<>(createResponseStatusDto(), "Loan Liquidation approved and processed.");
     }
 
@@ -250,7 +251,7 @@ public class LoanLiquidationService {
 
         } catch (Exception ex) {
             systemsAuditUtil.populateUnsuccessfulCall(auditLogPublisherService,accessToken,userProfileDto,httpServletRequest, String.valueOf(loan.getLoanId())
-                    ,"",LocalDateTime.now(),"Approve-loan-restructuring");
+                    ,"",LocalDateTime.now(),"Approve-loan-restructuring",changedFields.toString());
             log.error("LoanLiquidationService | Error paying " + postingProcessName + " for loan ID ["
                     + loan.getLoanId() + "]", ex);
             extraErrorMessage = ex.getMessage().substring(ex.getMessage().lastIndexOf(":") + 1);

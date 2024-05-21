@@ -66,6 +66,7 @@ public class EODService {
     private String EodDumoData = "";
     private UUID CurrentLoanId = null;
     private JournalResponseStatus journalResponseStatus;
+    Map<String, String> changedFields = new HashMap<>();
 
     public EODService(LoanRepository loanRepository, LoanRepaymentScheduleRepository loanRepaymentScheduleRepository,
                       EODRecordRepository eodRecordRepository, LoanDisbursementService loanDisbursementService,
@@ -97,7 +98,7 @@ public class EODService {
         processDisbursedLoans(accessToken);
 
         systemsAuditUtil.populateSuccessCall(auditLogPublisherService,accessToken,userProfile,httpServletRequest, "",""
-                ,startTime,"run-eod-service");
+                ,startTime,"run-eod-service",changedFields.toString());
         //log.info("EODService | runEODService | AuditLog Response: {}", new Gson().toJson(responseDto));
         return EodMessage;
 

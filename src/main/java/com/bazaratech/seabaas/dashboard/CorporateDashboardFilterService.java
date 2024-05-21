@@ -64,6 +64,7 @@ public class CorporateDashboardFilterService {
     LocalDateTime startTime = LocalDateTime.now();
     private final String PRODUCT_TYPE_NAME = "Corporate";
     List<String> LOAN_TYPES = List.of("Corporate");
+    Map<String, String> changedFields = new HashMap<>();
 
     public CorporateDashboardFilterService(LoanRepository loanRepository,
                                            LoanActivityRepository loanActivityRepository, SystemsAuditUtil systemsAuditUtil,
@@ -105,7 +106,7 @@ public class CorporateDashboardFilterService {
                     return loanResponse;
                 });
         systemsAuditUtil.populateSuccessCall(auditLogPublisherService,token,userProfile,httpServletRequest, "",""
-                ,startTime,"dashboard-filter");
+                ,startTime,"dashboard-filter", changedFields.toString());
         return new ResponseBodyWrapperDto<>(createResponseStatusDto(), loans);
     }
 
@@ -170,7 +171,7 @@ public class CorporateDashboardFilterService {
         }
         requestDashboardSummaryDto.setAll(totalCount);
         systemsAuditUtil.populateSuccessCall(auditLogPublisherService,token,userProfile,httpServletRequest, "",""
-                ,startTime,"dashboard-filter-request-summary");
+                ,startTime,"dashboard-filter-request-summary", changedFields.toString());
 
         return new ResponseBodyWrapperDto<>(createResponseStatusDto(), requestDashboardSummaryDto);
     }
@@ -236,7 +237,7 @@ public class CorporateDashboardFilterService {
 
         //log loan activities
         systemsAuditUtil.populateSuccessCall(auditLogPublisherService,token,userProfile,httpServletRequest,
-                "","",startTime,"cancel-loan");
+                "","",startTime,"cancel-loan", changedFields.toString());
         logLoanActivities(existingLoan, LoanActivityState.CANCELLED, "Individual loan booking cancelled by +"+String.format("%s %s",userProfile.getFirstname(), userProfile.getLastname()));
 
         return new ResponseBodyWrapperDto<>(createResponseStatusDto(), loanResponse);
@@ -260,7 +261,7 @@ public class CorporateDashboardFilterService {
             return loanResponse;
         });
         systemsAuditUtil.populateSuccessCall(auditLogPublisherService,token,userProfile,httpServletRequest,
-                "","",startTime,"dashboard-loan-record-filters");
+                "","",startTime,"dashboard-loan-record-filters", changedFields.toString());
         return new ResponseBodyWrapperDto<>(createResponseStatusDto(), loanDtoPage);
     }
 
@@ -381,7 +382,7 @@ public class CorporateDashboardFilterService {
             return loanResponse;
         });
         systemsAuditUtil.populateSuccessCall(auditLogPublisherService,token,userProfile,httpServletRequest,
-                "","",startTime,"dashboard-loan-request-filter");
+                "","",startTime,"dashboard-loan-request-filter", changedFields.toString());
         return new ResponseBodyWrapperDto<>(createResponseStatusDto(), loanDtoPage);
     }
 
@@ -570,7 +571,7 @@ public class CorporateDashboardFilterService {
         }
         recordDashboardSummaryDto.setAll(totalCount);
         systemsAuditUtil.populateSuccessCall(auditLogPublisherService,token,userProfile,httpServletRequest, "",""
-                ,startTime,"dashboard-filter-record-summary");
+                ,startTime,"dashboard-filter-record-summary", changedFields.toString());
 
         return new ResponseBodyWrapperDto<>(createResponseStatusDto(), recordDashboardSummaryDto);
     }

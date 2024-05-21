@@ -70,6 +70,7 @@ public class LoanRestructuringService {
     private JournalResponseStatus journalResponseStatus;
     public static final String INTEREST_REPAYMENT = "Interest Repayment";
     public static final String PRINCIPAL_REPAYMENT = "Principal Repayment";
+    Map<String, String> changedFields = new HashMap<>();
 
 
     @Transactional(rollbackOn = Exception.class)
@@ -100,7 +101,7 @@ public class LoanRestructuringService {
 
 
         systemsAuditUtil.populateSuccessCall(auditLogPublisherService,token,userProfileDto,httpServletRequest, new Gson().toJson(request)
-                ,"", LocalDateTime.now(),"Request-loan-restructure");
+                ,"", LocalDateTime.now(),"Request-loan-restructure",changedFields.toString());
 
         return loanCreationResp;
 
@@ -124,7 +125,7 @@ public class LoanRestructuringService {
 
         RestructuringLoanResponseDto restructuringLoanResponseDto = buildRestructureLoanResponse(existingLoan);
 
-        systemsAuditUtil.populateSuccessCall(auditLogPublisherService,token,userProfile,httpServletRequest, "","",LocalDateTime.now(),"retrieve-by-loanId-for-restructuring");
+        systemsAuditUtil.populateSuccessCall(auditLogPublisherService,token,userProfile,httpServletRequest, "","",LocalDateTime.now(),"retrieve-by-loanId-for-restructuring", changedFields.toString());
         return new ResponseBodyWrapperDto<>(createResponseStatusDto(), restructuringLoanResponseDto);
 
     }
@@ -373,7 +374,7 @@ public class LoanRestructuringService {
 
             } catch (Exception ex) {
                 systemsAuditUtil.populateUnsuccessfulCall(auditLogPublisherService,accessToken,userProfileDto,httpServletRequest, new Gson().toJson(request)
-                        ,"",LocalDateTime.now(),"Approve-loan-restructuring");
+                        ,"",LocalDateTime.now(),"Approve-loan-restructuring",changedFields.toString());
                 log.error("LoanRestructuringService | Error paying " + postingProcessName + " for loan ID ["
                         + loan.getLoanId() + "]", ex);
                 extraErrorMessage = ex.getMessage().substring(ex.getMessage().lastIndexOf(":") + 1);
@@ -399,7 +400,7 @@ public class LoanRestructuringService {
 
             } catch (Exception ex) {
                 systemsAuditUtil.populateUnsuccessfulCall(auditLogPublisherService,accessToken,userProfileDto,httpServletRequest, new Gson().toJson(request)
-                        ,"",LocalDateTime.now(),"Approve-loan-restructuring");
+                        ,"",LocalDateTime.now(),"Approve-loan-restructuring",changedFields.toString());
                 log.error("LoanRestructuringService | Error paying " + postingProcessName + " for loan ID ["
                         + loan.getLoanId() + "]", ex);
                 extraErrorMessage = ex.getMessage().substring(ex.getMessage().lastIndexOf(":") + 1);
