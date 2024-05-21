@@ -80,4 +80,5 @@ public class LoanDraftDto {
     private LoanCustomTenorPeriod customTenorDuration;
     private InterestValueEffectiveDateEnum interestValueEffectiveDate;
     private Timestamp interestValueScheduledDate;
+    private String accountId;
 }

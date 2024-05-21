@@ -34,10 +34,10 @@ public class SystemsAuditUtil {
     public static CompletableFuture<AuditResponseDto> publishLogManagementEvents(
             AuditLogPublisherService auditLogPublisherService, String token, UserProfileDto userProfile,
             LocalDateTime startTime, String activityType, String status, HttpServletRequest httpServletRequest,
-            String oldPayload, String newPayload) {
+            String oldPayload, String newPayload, String affectedColumns) {
 
         AuditDto requestPayload = formulateAuditRequestPayload(userProfile, token, startTime, activityType,
-                status, httpServletRequest, oldPayload, newPayload);
+                status, httpServletRequest, oldPayload, newPayload, affectedColumns);
 
         CompletableFuture<AuditResponseDto> future = auditLogPublisherService.publishAuditLogsAsync(requestPayload, token);
 
@@ -59,7 +59,7 @@ public class SystemsAuditUtil {
     private static AuditDto formulateAuditRequestPayload(UserProfileDto userProfileDto,
                                                          String token, LocalDateTime startTime,
                                                          String activityType, String status, HttpServletRequest httpServletRequest,
-                                                         String oldPayload, String newPayload){
+                                                         String oldPayload, String newPayload, String affectedColumns){
         assert userProfileDto != null && userProfileDto.getBranch_code() != null;
         String branchCode = userProfileDto.getBranch_code().isEmpty() ? "HQ" : extractBranchCode(userProfileDto.getBranch_code().get(0));
         String branchName = userProfileDto.getBranch_code().isEmpty() ? "HQ" : extractBranchName(userProfileDto.getBranch_code().get(0));
@@ -100,7 +100,8 @@ public class SystemsAuditUtil {
         auditRequest.setModuleID(MICROSERVICE_ID);
         auditRequest.setOldValuesJson(oldPayload);
         auditRequest.setNewValuesJson(newPayload);
-        auditRequest.setSessionID(UUID.randomUUID().toString());
+        auditRequest.setSessionID(token);
+        auditRequest.setAffectedColumns(affectedColumns);
 
         log.info("SystemsAuditUtil | formulateAuditRequestPayload | Request: {}", new Gson().toJson(auditRequest));
         return auditRequest;
@@ -204,17 +205,17 @@ public class SystemsAuditUtil {
 
     public CompletableFuture<AuditResponseDto> populateSuccessCall(AuditLogPublisherService auditLogPublisherService, String token,
                                                 UserProfileDto userProfile, HttpServletRequest httpServletRequest,
-                                                String request, String oldPayload, LocalDateTime startTime, String activityType){
+                                                String request, String oldPayload, LocalDateTime startTime, String activityType, String affectedColumns){
         CompletableFuture<AuditResponseDto> responseDto = publishLogManagementEvents(auditLogPublisherService, token,userProfile,
-                startTime,activityType,"Success",httpServletRequest,oldPayload,request);
+                startTime,activityType,"Success",httpServletRequest,oldPayload,request, affectedColumns);
    return responseDto;
     }
 
     public CompletableFuture<AuditResponseDto> populateUnsuccessfulCall(AuditLogPublisherService auditLogPublisherService, String token,
                                                      UserProfileDto userProfile, HttpServletRequest httpServletRequest,
-                                                     String request, String oldPayload, LocalDateTime startTime, String activityType){
+                                                     String request, String oldPayload, LocalDateTime startTime, String activityType, String affectedColumns){
         return publishLogManagementEvents(auditLogPublisherService, token,userProfile,
-                startTime,activityType,"Failed",httpServletRequest,oldPayload,request);
+                startTime,activityType,"Failed",httpServletRequest,oldPayload,request, affectedColumns);
     }
     public String getRequestBody(HttpServletRequest request) {
         StringBuilder requestBody = new StringBuilder();

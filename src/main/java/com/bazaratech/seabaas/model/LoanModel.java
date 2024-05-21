@@ -365,6 +365,12 @@ public class LoanModel implements Serializable {
     @Column(name = "interest_value_scheduled_date")
     private Timestamp interestValueScheduledDate;
 
+    @Column(name = "changed_columns")
+    private String changedColumns;
+
+    @Column(name = "account_id")
+    private String accountId;
+
     @JsonManagedReference
     @OneToMany(fetch = FetchType.EAGER,cascade= CascadeType.ALL, mappedBy = "loanId")
     private Collection<DisburseLoanDetailsModel> disburseLoanDetailsCollection;
