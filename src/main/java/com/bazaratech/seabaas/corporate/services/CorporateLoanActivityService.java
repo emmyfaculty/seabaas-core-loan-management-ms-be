@@ -17,7 +17,9 @@ import org.springframework.stereotype.Service;
 
 import java.sql.Timestamp;
 import java.time.LocalDateTime;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 @Service
@@ -28,6 +30,7 @@ public class CorporateLoanActivityService {
     private final SystemsAuditUtil systemsAuditUtil;
     private final AuditLogPublisherService auditLogPublisherService;
     LocalDateTime startTime = LocalDateTime.now();
+    Map<String, String> changedFields = new HashMap<>();
 
     public CorporateLoanActivityService(LoanActivityRepository loanActivityRepository, CorporateSystemEventsAuditService systemEventsAuditService, SystemsAuditUtil systemsAuditUtil, AuditLogPublisherService auditLogPublisherService) {
         this.loanActivityRepository = loanActivityRepository;
@@ -41,8 +44,7 @@ public class CorporateLoanActivityService {
         List<LoanActivityModel> loanActivity = loanActivityRepository.findByLoanIdOrderByDateCreatedAsc(loanId);
         recordSystemsAuditEvent("", loanId, httpServletRequest, userProfile);
         systemsAuditUtil.populateSuccessCall(auditLogPublisherService,token,userProfile,httpServletRequest,
-                "","",startTime,"retrieve-loan-activity-logs");
-        //log.info("LoanActivityService | getLoanActivityByLoanId | AuditLog Response: {}", new Gson().toJson(responseDto));
+                "","",startTime,"retrieve-loan-activity-logs",changedFields.toString());
         return new ResponseBodyWrapperDto<>(createStatusResponse(), loanActivity);
     }
 

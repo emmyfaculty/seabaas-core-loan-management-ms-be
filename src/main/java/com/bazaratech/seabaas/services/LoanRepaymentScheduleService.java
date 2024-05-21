@@ -31,7 +31,9 @@ import java.sql.Date;
 import java.text.DecimalFormat;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -45,6 +47,7 @@ public class LoanRepaymentScheduleService {
     private final SystemsAuditUtil systemsAuditUtil;
     private final AuditLogPublisherService auditLogPublisherService;
     DecimalFormat decimalFormat = new DecimalFormat("##.00");
+    Map<String, String> changedFields = new HashMap<>();
 
     @Autowired
     public LoanRepaymentScheduleService(LoanRepository loanRepository,
@@ -296,18 +299,18 @@ public class LoanRepaymentScheduleService {
                 }
             } else {
                 systemsAuditUtil.populateUnsuccessfulCall(auditLogPublisherService,token,userProfile,httpServletRequest, loanId.toString(),""
-                        ,startTime,"generate-repayment-schedule");
+                        ,startTime,"generate-repayment-schedule",changedFields.toString());
                 throw new BadRequestException("Invalid loan repayment pattern");
             }
 
             systemsAuditUtil.populateSuccessCall(auditLogPublisherService,token,userProfile,httpServletRequest, loanId.toString(),""
-                    ,startTime,"generate-repayment-schedule");
+                    ,startTime,"generate-repayment-schedule",changedFields.toString());
             updateLoanRepaymentSchedule(loanId, finalLoanSchedule);
             return finalLoanSchedule;
 
         } else {
             systemsAuditUtil.populateUnsuccessfulCall(auditLogPublisherService,token,userProfile,httpServletRequest, "",""
-                    ,startTime,"generate-repayment-schedule");
+                    ,startTime,"generate-repayment-schedule",changedFields.toString());
             throw new BadRequestException("Loan with loan ID " + loanId + " not found");
         }
     }
@@ -480,7 +483,7 @@ public class LoanRepaymentScheduleService {
 
         LoanRepaymentScheduleResponseDto loanRepaymentScheduleResponseDto =  generateLoanRepaymentDetails(loan);
         systemsAuditUtil.populateSuccessCall(auditLogPublisherService,token,userProfile,httpServletRequest, "",""
-                ,startTime,"retrieve-repayment-schedule");
+                ,startTime,"retrieve-repayment-schedule",changedFields.toString());
         //log.info("LoanRepaymentScheduleService | getLoanRepaymentScheduleList | AuditLog Response: {}", new Gson().toJson(responseDto));
         return loanRepaymentScheduleResponseDto;
     }
