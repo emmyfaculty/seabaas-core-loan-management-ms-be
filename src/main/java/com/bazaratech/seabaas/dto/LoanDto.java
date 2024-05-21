@@ -79,6 +79,7 @@ public class LoanDto {
     private Collection<DisbursementTranche> disbursementTranches;
     private InterestValueEffectiveDateEnum interestValueEffectiveDate;
     private Timestamp interestValueScheduledDate;
+    private String accountId;
 
     @Setter
     @Getter
