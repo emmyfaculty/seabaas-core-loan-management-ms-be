@@ -177,14 +177,15 @@ public class CommonUtil {
 
             loanModel.setTranchedDisbursementEnabled(true);
         } else {
+            Integer percent = 100;
             LoanDisbursementModel disbursement = new LoanDisbursementModel();
             if (loanModel.getDisburseMethod().equals(DisbursementMethodEnum.SCHEDULED_DISBURSEMENT_DATE)) {
                 disbursement.setScheduledDisbursementDate(loanModel.getDisburseDate().toLocalDateTime());
             }
             if (loanModel.getEquityContribution() != null && loanModel.getEquityContribution().intValue() > 0) {
-                Integer percent = maxPercent - loanModel.getEquityContribution().intValue();
-                disbursement.setPercentage(percent);
+                percent = maxPercent - loanModel.getEquityContribution().intValue();
             }
+            disbursement.setPercentage(percent);
             disbursement.setDisburseMethod(loanModel.getDisburseMethod());
             disbursement.setAmount(BigDecimal.valueOf(disbursementAmount));
             disbursement.setTranchId(1); // default tranchId for normal corporate loan without tranches
