@@ -155,7 +155,7 @@ public class CorporateLoanService {
                 loanModel.setIsLoanRecord(false);
                 loanModel.setProductName(product.getResponseData().getName());
                 loanModel.setLoanTypeId(product.getResponseData().getProductTypeId());
-                loanModel.setLoanTypeName(product.getResponseData().getProductTypeName());
+                loanModel.setLoanTypeName(product.getResponseData().getProductTypeName().toUpperCase());
 
                 loanModel.setApplicationStage(LoanActivityState.INITIATED);
                 loanModel.setDisbursementAccountSource(request.getLoan().getDisbursementAccountSource());
@@ -381,7 +381,7 @@ public class CorporateLoanService {
                 existingLoan.setIsLoanDraft(false);
                 existingLoan.setProductName(product.getResponseData().getName());
                 existingLoan.setLoanTypeId(product.getResponseData().getProductTypeId());
-                existingLoan.setLoanTypeName(product.getResponseData().getProductTypeName());
+                existingLoan.setLoanTypeName(product.getResponseData().getProductTypeName().toUpperCase());
                 // Log changed fields
                 changedFields = getChangedFields(originalLoanDto, updatedLoan);
                 if (!changedFields.isEmpty()) {
