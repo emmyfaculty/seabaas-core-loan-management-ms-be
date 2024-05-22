@@ -14,10 +14,7 @@ import com.bazaratech.seabaas.dto.request.LoanCheckerRequestDto;
 import com.bazaratech.seabaas.dto.request.RequestBodyWrapperDraftDto;
 import com.bazaratech.seabaas.dto.request.RequestBodyWrapperDto;
 import com.bazaratech.seabaas.dto.request.RequestBodyWrapperLoanRoutingDto;
-import com.bazaratech.seabaas.dto.response.LoanResponseBodyDto;
-import com.bazaratech.seabaas.dto.response.LoanSuggestionDto;
-import com.bazaratech.seabaas.dto.response.ResponseBodyWrapperDto;
-import com.bazaratech.seabaas.dto.response.ResponseStatusDto;
+import com.bazaratech.seabaas.dto.response.*;
 import com.bazaratech.seabaas.enums.DisbursementMethodEnum;
 import com.bazaratech.seabaas.enums.LoanActivityState;
 import com.bazaratech.seabaas.enums.LoanActorTypeEnum;
@@ -29,10 +26,8 @@ import com.bazaratech.seabaas.exceptions.InternalErrorException;
 import com.bazaratech.seabaas.exceptions.NotFoundException;
 import com.bazaratech.seabaas.model.LoanActivityModel;
 import com.bazaratech.seabaas.model.LoanModel;
-import com.bazaratech.seabaas.repository.LoanActivityRepository;
-import com.bazaratech.seabaas.repository.LoanActorsRepository;
-import com.bazaratech.seabaas.repository.LoanAssetRepository;
-import com.bazaratech.seabaas.repository.LoanRepository;
+import com.bazaratech.seabaas.model.LoanRequestModel;
+import com.bazaratech.seabaas.repository.*;
 import com.bazaratech.seabaas.util.CommonUtil;
 import com.bazaratech.seabaas.util.ModelMapperUtil;
 import com.bazaratech.seabaas.util.SystemsAuditUtil;
@@ -72,16 +67,13 @@ import java.util.UUID;
 import java.util.stream.Collectors;
 
 import static com.bazaratech.seabaas.util.CommonLoanActorsRecorder.populateLoanActorObject;
-import static com.bazaratech.seabaas.util.CommonUtil.extractBranchCode;
-import static com.bazaratech.seabaas.util.CommonUtil.formulateAccountOpeningRequest;
-import static com.bazaratech.seabaas.util.CommonUtil.generateUniqueLoanAccountNumber;
-import static com.bazaratech.seabaas.util.CommonUtil.getLoanResponseBodyDto;
-import static com.bazaratech.seabaas.util.CommonUtil.updateGateKeeperFields;
+import static com.bazaratech.seabaas.util.CommonUtil.*;
 
 @Service
 @Slf4j
 public class LoanService {
     public static HashMap<String, String> tokenMap = new HashMap<>();
+    private final LoanRequestRepository loanRequestRepository;
     private final LoanRepository loanRepository;
     private final LoanActivityRepository loanActivityRepository;
     private final ModelMapper modelMapper;
@@ -103,7 +95,7 @@ public class LoanService {
     Map<String, String> changedFields = new HashMap<>();
 
     @Autowired
-    public LoanService(LoanRepository loanRepository,
+    public LoanService(LoanRepository loanRepository, LoanRequestRepository loanRequestRepository,
                        LoanActivityRepository loanActivityRepository,
                        ModelMapper modelMapper, DisbursementMethodService disbursementMethodService,
                        RetrieveProductDetails retrieveProductDetails, LoanDisbursementService loanDisbursementProcessor,
@@ -120,10 +112,11 @@ public class LoanService {
         this.systemsAuditUtil = systemsAuditUtil;
         this.accountOpeningClient = accountOpeningClient;
         this.propConfigs = propConfigs;
+        this.loanRequestRepository = loanRequestRepository;
     }
 
     @SneakyThrows
-    public ResponseBodyWrapperDto<LoanResponseBodyDto> createLoan(RequestBodyWrapperDto request, String token, HttpServletRequest httpServletRequest, UserProfileDto userProfile) {
+    public ResponseBodyWrapperDto<LoanRequestResponseBodyDto> createLoan(RequestBodyWrapperDto request, String token, HttpServletRequest httpServletRequest, UserProfileDto userProfile) {
 
         mapper.registerModule(new JavaTimeModule());
         //UserProfileDto userProfile;
@@ -152,23 +145,23 @@ public class LoanService {
         if (isPrincipalAmountWithinProductMinAndMax(request.getLoan(), product.getResponseData())) {
             //check if the loan tenor is within the product minimum and maximum loan tenor
             if (isLoanTenorWithinProductMinAndMax(request.getLoan(), product.getResponseData())) {
-                LoanModel loanModel = modelMapper.map(request.getLoan(), LoanModel.class);
-                loanModel.setTenorPeriod(LoanTenorPeriod.valueOf(String.valueOf(request.getLoan().getTenorPeriod())));
-                loanModel = CommonUtil.populateDisbursementTranches(loanModel, request, userProfile);
+                LoanRequestModel loanRequestModel = modelMapper.map(request.getLoan(), LoanRequestModel.class);
+                loanRequestModel.setTenorPeriod(LoanTenorPeriod.valueOf(String.valueOf(request.getLoan().getTenorPeriod())));
+                loanRequestModel.setSuperUser(userProfile.getIs_superuser());
+                loanRequestModel.setLoanAccount(null);
+                loanRequestModel.setIsLoanDraft(false);
+                loanRequestModel.setStatus(LoanStatus.PENDING_APPROVAL);
+                loanRequestModel.setIsLoanRequest(false);
+                loanRequestModel.setIsLoanRecord(false);
+                loanRequestModel.setProductName(product.getResponseData().getName());
+                loanRequestModel.setLoanTypeId(product.getResponseData().getProductTypeId());
+                loanRequestModel.setLoanTypeName(product.getResponseData().getProductTypeName().toUpperCase());
+                loanRequestModel.setTranchedDisbursementEnabled(false);
+                loanRequestModel.setDisbursementTranches(null);
 
-                loanModel.setSuperUser(userProfile.getIs_superuser());
-                loanModel.setLoanAccount(null);
-                loanModel.setIsLoanDraft(false);
-                loanModel.setStatus(LoanStatus.PENDING_APPROVAL);
-                loanModel.setIsLoanRequest(false);
-                loanModel.setIsLoanRecord(false);
-                loanModel.setProductName(product.getResponseData().getName());
-                loanModel.setLoanTypeId(product.getResponseData().getProductTypeId());
-                loanModel.setLoanTypeName(product.getResponseData().getProductTypeName().toUpperCase());
-
-                loanModel.setApplicationStage(LoanActivityState.INITIATED);
-                loanModel.setDisbursementAccountSource(request.getLoan().getDisbursementAccountSource());
-                updateGateKeeperFields(userProfile, loanModel);
+                loanRequestModel.setApplicationStage(LoanActivityState.INITIATED);
+                loanRequestModel.setDisbursementAccountSource(request.getLoan().getDisbursementAccountSource());
+                updateGateKeeperFields(userProfile, loanRequestModel);
 
                 // validate turnover and earnings requirement for loan booking
                 //TODO: We are disabling earning and turnover functionality for the time being
@@ -187,11 +180,11 @@ public class LoanService {
                     if ((earningType.equalsIgnoreCase(FIXED_EARNING_TYPE))) {
                         expectedEarnedAmount = earnValue.doubleValue();
                     } else if (earningType.equalsIgnoreCase(PERCENT_EARNING_TYPE)) {
-                        expectedEarnedAmount = (earnValue.doubleValue() / 100) * loanDisbursementService.getNewPrincipleAfterEquityDeduction(loanModel);
+                        expectedEarnedAmount = (earnValue.doubleValue() / 100) * loanDisbursementService.getNewPrincipleAfterEquityDeduction(loanRequestModel);
                     }
 
                     TransactionResponseBodyDto responseBodyDto = accountTransactionsRetriever.fetchAllTransactionsByAccountIdAndTransactionType(
-                            startDate, endDate, loanModel.getDisburseAcct(), "CR");
+                            startDate, endDate, loanRequestModel.getDisburseAcct(), "CR");
 
                     actualEarnedAmount = responseBodyDto.getTransactions().stream()
                             .filter(transaction -> transaction.getTransactionStatus().equalsIgnoreCase("successful"))
@@ -201,13 +194,13 @@ public class LoanService {
                     if (actualEarnedAmount < expectedEarnedAmount) {
                         throw new InsufficientFundsException(
                                 String.format("Insufficient TurnOver. Earnings/TurnOver for account number: " +
-                                        "%s  for the period: %s to %s is %s.%s which is less than required Turnover by: %s", loanModel.getDisburseAcct(), endDate, startDate, loanModel.getCurrency(), actualEarnedAmount, (expectedEarnedAmount - actualEarnedAmount)));
+                                        "%s  for the period: %s to %s is %s.%s which is less than required Turnover by: %s", loanRequestModel.getDisburseAcct(), endDate, startDate, loanRequestModel.getCurrency(), actualEarnedAmount, (expectedEarnedAmount - actualEarnedAmount)));
                     }
 
-                    loanModel.setEarningDuration(earnPeriodValue);
-                    loanModel.setTurnOverEarnPeriod(earnPeriod);
-                    loanModel.setEarningType(earningType);
-                    loanModel.setEarnValue(earnValue);
+                    loanRequestModel.setEarningDuration(earnPeriodValue);
+                    loanRequestModel.setTurnOverEarnPeriod(earnPeriod);
+                    loanRequestModel.setEarningType(earningType);
+                    loanRequestModel.setEarnValue(earnValue);
                 }
                  */
 
@@ -224,12 +217,12 @@ public class LoanService {
                     throw new BadRequestException("The currency of the selected product does not match the provided currency.");
                 }
                 if (request.getLoan().getIsMoratoriumReq() && request.getLoan().getMoratoriumValue() <= 0)
-                    loanModel.setMoratoriumValue(1);
+                    loanRequestModel.setMoratoriumValue(1);
 
-                loanModel.setRequestStatus(RequestStatusEnum.ACTIVE);
-                LoanModel res;
+                loanRequestModel.setRequestStatus(RequestStatusEnum.ACTIVE);
+                LoanRequestModel res;
                 try {
-                    res = loanRepository.save(loanModel);
+                    res = loanRequestRepository.save(loanRequestModel);
 
                     //persist loan actors
                     loanActorsRepository.save(populateLoanActorObject(userProfile, LoanActorTypeEnum.INITIATOR, res.getLoanId()));
@@ -242,10 +235,10 @@ public class LoanService {
                     log.info("LoanService | createLoan | Exception: ", e);
                     throw new InternalErrorException("Oops! Something went wrong. Contact system administrator: " + e.getLocalizedMessage());
                 }
-                LoanResponseBodyDto loanResponse = getLoanResponseBodyDto(res);
+                LoanRequestResponseBodyDto loanRequestResponse = getLoanRequestResponseBodyDto(res);
                 systemsAuditUtil.populateSuccessCall(auditLogPublisherService,token,userProfile,httpServletRequest, mapper.writeValueAsString(request),"",startTime,"create-loan",changedFields.toString());
 
-                return new ResponseBodyWrapperDto<>(createResponseStatusDto(), loanResponse);
+                return new ResponseBodyWrapperDto<>(createResponseStatusDto(), loanRequestResponse);
             } else {
                 systemsAuditUtil.populateUnsuccessfulCall(auditLogPublisherService,token,userProfile,httpServletRequest, mapper.writeValueAsString(request),"",startTime,"create-loan",changedFields.toString());
                 log.error("LoanService | createLoan | Loan tenor is outside the range of the product minimum and the product maximum");
@@ -555,9 +548,9 @@ public class LoanService {
     }
 
     @SneakyThrows
-    public ResponseBodyWrapperDto<LoanResponseBodyDto> createLoanDraft(RequestBodyWrapperDraftDto request, String token, HttpServletRequest httpServletRequest, UserProfileDto userProfile) {
+    public ResponseBodyWrapperDto<LoanRequestResponseBodyDto> createLoanDraft(RequestBodyWrapperDraftDto request, String token, HttpServletRequest httpServletRequest, UserProfileDto userProfile) {
         mapper.registerModule(new JavaTimeModule());
-        LoanModel draftLoan = toDraftEntity(request.getLoan());
+        LoanRequestModel draftLoan = toDraftEntity(request.getLoan());
         if (request.getLoan() != null && request.getLoan().getProductId() != null) {
             product = retrieveProductDetails.retrieveProductDetails(request.getLoan().getProductId(), token);
             draftLoan.setProductName(product.getResponseData().getName());
@@ -570,12 +563,12 @@ public class LoanService {
         draftLoan.setIsLoanDraft(true);
         draftLoan.setIsLoanRequest(true);
 
-        LoanResponseBodyDto loanResponse;
+        LoanRequestResponseBodyDto loanRequestResponse;
         try {
             draftLoan.setLoanAccount(null);
 
-            LoanModel draft = loanRepository.save(draftLoan);
-            loanResponse = getLoanResponseBodyDto(draft);
+            LoanRequestModel draft = loanRequestRepository.save(draftLoan);
+            loanRequestResponse = getLoanRequestResponseBodyDto(draft);
 
             loanActorsRepository.save(populateLoanActorObject(userProfile, LoanActorTypeEnum.INITIATOR, draft.getLoanId()));
 
@@ -586,7 +579,7 @@ public class LoanService {
             throw new InternalErrorException("Oops! Something went wrong. Contact system administrator. Error: " + e.getMessage());
         }
 
-        return new ResponseBodyWrapperDto<>(createResponseStatusDto(), loanResponse);
+        return new ResponseBodyWrapperDto<>(createResponseStatusDto(), loanRequestResponse);
     }
 
     @SneakyThrows
@@ -912,9 +905,9 @@ public class LoanService {
         return emptyNames.toArray(result);
     }
 
-    public LoanModel toDraftEntity(LoanDraftDto loanDraftDto) {
+    public LoanRequestModel toDraftEntity(LoanDraftDto loanDraftDto) {
         ModelMapper modelMapper = ModelMapperUtil.getModelMapper();
-        return modelMapper.map(loanDraftDto, LoanModel.class);
+        return modelMapper.map(loanDraftDto, LoanRequestModel.class);
     }
 
     /**
