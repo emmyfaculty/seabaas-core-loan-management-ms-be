@@ -7,10 +7,7 @@ import com.bazaratech.seabaas.dto.request.LoanCheckerRequestDto;
 import com.bazaratech.seabaas.dto.request.RequestBodyWrapperDraftDto;
 import com.bazaratech.seabaas.dto.request.RequestBodyWrapperDto;
 import com.bazaratech.seabaas.dto.request.RequestBodyWrapperLoanRoutingDto;
-import com.bazaratech.seabaas.dto.response.LoanResponseBodyDto;
-import com.bazaratech.seabaas.dto.response.LoanSuggestionDto;
-import com.bazaratech.seabaas.dto.response.ResponseBodyWrapperDto;
-import com.bazaratech.seabaas.dto.response.ResponseStatusDto;
+import com.bazaratech.seabaas.dto.response.*;
 import com.bazaratech.seabaas.enums.LoanActivityState;
 import com.bazaratech.seabaas.enums.LoanTypesEnum;
 import com.bazaratech.seabaas.services.LoanService;
@@ -89,8 +86,8 @@ public class LoanController {
         })
     @PostMapping(consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
     @ResponseBody
-    public ResponseEntity<ResponseBodyWrapperDto<LoanResponseBodyDto>> create(@RequestHeader("Authorization") String authorizationHeader,
-                                 @Valid @RequestBody RequestBodyWrapperDto request, BindingResult result, @RequestParam(value = "loanType", required = false) LoanTypesEnum loanType){
+    public ResponseEntity<ResponseBodyWrapperDto<LoanRequestResponseBodyDto>> create(@RequestHeader("Authorization") String authorizationHeader,
+                                                                                     @Valid @RequestBody RequestBodyWrapperDto request, BindingResult result, @RequestParam(value = "loanType", required = false) LoanTypesEnum loanType){
         token = retrieveToken(authorizationHeader);
         userProfile = CommonUtil.getUserDetails(retrieveUserDetailsService, token);
 
@@ -116,7 +113,7 @@ public class LoanController {
 
     @PostMapping(value = "/loan-drafts/save" ,consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
     @ResponseBody
-    public ResponseEntity<ResponseBodyWrapperDto<LoanResponseBodyDto>> createLoanDraft(@RequestHeader("Authorization") String authorizationHeader,
+    public ResponseEntity<ResponseBodyWrapperDto<LoanRequestResponseDto>> createLoanDraft(@RequestHeader("Authorization") String authorizationHeader,
                                                                                        @RequestParam(value = "loanType", required = false) LoanTypesEnum loanType,
                                                                                        @RequestBody RequestBodyWrapperDraftDto request, BindingResult result, HttpServletRequest httpServletRequest){
         token = retrieveToken(authorizationHeader);

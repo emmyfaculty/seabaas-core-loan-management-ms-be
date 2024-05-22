@@ -157,7 +157,7 @@ public class LoanService {
                 loanRequestModel.setLoanTypeId(product.getResponseData().getProductTypeId());
                 loanRequestModel.setLoanTypeName(product.getResponseData().getProductTypeName().toUpperCase());
                 loanRequestModel.setTranchedDisbursementEnabled(false);
-                loanRequestModel.setDisbursementTranches(null);
+                loanRequestModel.setTranches(null);
 
                 loanRequestModel.setApplicationStage(LoanActivityState.INITIATED);
                 loanRequestModel.setDisbursementAccountSource(request.getLoan().getDisbursementAccountSource());

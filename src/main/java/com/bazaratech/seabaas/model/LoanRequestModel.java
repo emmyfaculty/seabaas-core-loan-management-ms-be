@@ -15,19 +15,14 @@ import com.bazaratech.seabaas.enums.LoanTenorPeriod;
 import com.bazaratech.seabaas.enums.MoratoriumDuration;
 import com.bazaratech.seabaas.enums.RepaymentAccountSourceEnum;
 import com.bazaratech.seabaas.enums.RequestStatusEnum;
-import com.fasterxml.jackson.annotation.JsonManagedReference;
 import jakarta.persistence.Basic;
-import jakarta.persistence.CascadeType;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
-import jakarta.persistence.FetchType;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.Id;
 import jakarta.persistence.Lob;
-import jakarta.persistence.OneToMany;
-import jakarta.persistence.OneToOne;
 import jakarta.persistence.Table;
 import jakarta.persistence.Temporal;
 import jakarta.persistence.TemporalType;
@@ -44,7 +39,6 @@ import java.math.BigDecimal;
 import java.math.BigInteger;
 import java.sql.Timestamp;
 import java.util.Collection;
-import java.util.List;
 import java.util.UUID;
 
 /**
@@ -404,6 +398,6 @@ public class LoanRequestModel implements Serializable {
     @Lob
     @Column(name = "tranches", columnDefinition = "jsonb")
     @JdbcTypeCode(SqlTypes.JSON)
-    private Collection<LoanDto.DisbursementTranche> disbursementTranches;
+    private Collection<LoanDto.DisbursementTranche> tranches;
 }
 

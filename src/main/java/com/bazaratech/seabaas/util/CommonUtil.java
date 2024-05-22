@@ -8,6 +8,7 @@ import com.bazaratech.seabaas.client.user.RetrieveUserDetailsService;
 import com.bazaratech.seabaas.client.user.UserProfileDto;
 import com.bazaratech.seabaas.configs.PropConfigs;
 import com.bazaratech.seabaas.dto.AccountingEntryDto;
+import com.bazaratech.seabaas.dto.LoanDto;
 import com.bazaratech.seabaas.dto.request.RequestBodyWrapperDto;
 import com.bazaratech.seabaas.dto.response.LoanRequestResponseBodyDto;
 import com.bazaratech.seabaas.dto.response.LoanRequestResponseDto;
@@ -149,12 +150,12 @@ public class CommonUtil {
                 (tranch != null && tranch.getScheduledDisbursementDate() != null && tranch.getScheduledDisbursementDate().toLocalDate().isEqual(LocalDate.now())) && tranch.getDisbursementStatus().equals(DisbursementStatusEnum.PENDING)));
     }
 
-    public static LoanModel populateDisbursementTranches(LoanModel loanModel, RequestBodyWrapperDto request, UserProfileDto userProfile) {
+    public static LoanModel populateDisbursementTranches(LoanModel loanModel, Collection<LoanDto.DisbursementTranche> tranches, UserProfileDto userProfile) {
         Integer maxPercent = 100;
         double disbursementAmount = CommonUtil.getNetPrincipleAfterEquityDeduction(loanModel);
         Collection<LoanDisbursementModel> disbursementModels = new ArrayList<>();
         if (loanModel.isTranchedDisbursementEnabled()) {
-            disbursementModels = request.getLoan().getDisbursementTranches().stream()
+            disbursementModels = tranches.stream()
                     .map((disbursementEntry) -> {
                         LoanDisbursementModel disbursement = new LoanDisbursementModel();
                         if (disbursementEntry.getTranchId() > 1 && (disbursementEntry.getScheduledDisbursementDate() == null || LocalDateTime.now().isAfter(disbursementEntry.getScheduledDisbursementDate().toLocalDateTime()))) {
@@ -288,14 +289,14 @@ public class CommonUtil {
         return BigDecimal.valueOf(durationObj.toDays());
     }
 
-    public static String generateUniqueLoanAccountNumber(LoanModel existingLoan, LoanRepository loanRepository) {
+    public static String generateUniqueLoanAccountNumber(LoanRequestModel existingLoanRequest, LoanRepository loanRepository) {
         while (true) {
             String loanAccountNumber = LoanAccountNumberGenerator
-                    .generateLoanAccountNumber(existingLoan.getDateCreated(),
-                            existingLoan.getCustomerId(),
-                            existingLoan.getPrincipal(),
-                            existingLoan.getCurrency(),
-                            existingLoan.getProductId(), existingLoan.getLoanId());
+                    .generateLoanAccountNumber(existingLoanRequest.getDateCreated(),
+                            existingLoanRequest.getCustomerId(),
+                            existingLoanRequest.getPrincipal(),
+                            existingLoanRequest.getCurrency(),
+                            existingLoanRequest.getProductId(), existingLoanRequest.getLoanId());
 
             Optional<LoanModel> loanModelOptional = loanRepository.findByLoanAccount(loanAccountNumber);
             if (loanModelOptional.isEmpty()) {
