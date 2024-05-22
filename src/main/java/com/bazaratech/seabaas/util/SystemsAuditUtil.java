@@ -206,6 +206,7 @@ public class SystemsAuditUtil {
     public CompletableFuture<AuditResponseDto> populateSuccessCall(AuditLogPublisherService auditLogPublisherService, String token,
                                                 UserProfileDto userProfile, HttpServletRequest httpServletRequest,
                                                 String request, String oldPayload, LocalDateTime startTime, String activityType, String affectedColumns){
+                                                    
         CompletableFuture<AuditResponseDto> responseDto = publishLogManagementEvents(auditLogPublisherService, token,userProfile,
                 startTime,activityType,"Success",httpServletRequest,oldPayload,request, affectedColumns);
    return responseDto;
