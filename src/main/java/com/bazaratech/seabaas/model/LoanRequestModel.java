@@ -14,19 +14,17 @@ import com.bazaratech.seabaas.enums.LoanTenorPeriod;
 import com.bazaratech.seabaas.enums.MoratoriumDuration;
 import com.bazaratech.seabaas.enums.RepaymentAccountSourceEnum;
 import com.bazaratech.seabaas.enums.RequestStatusEnum;
-import com.fasterxml.jackson.annotation.JsonManagedReference;
+import com.fasterxml.jackson.annotation.JsonBackReference;
 import jakarta.persistence.Basic;
-import jakarta.persistence.CascadeType;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
-import jakarta.persistence.FetchType;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.Id;
+import jakarta.persistence.JoinColumn;
 import jakarta.persistence.Lob;
-import jakarta.persistence.OneToMany;
-import jakarta.persistence.OneToOne;
+import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
 import jakarta.persistence.Temporal;
 import jakarta.persistence.TemporalType;
@@ -40,7 +38,6 @@ import java.io.Serializable;
 import java.math.BigDecimal;
 import java.math.BigInteger;
 import java.sql.Timestamp;
-import java.util.Collection;
 import java.util.UUID;
 
 /**
@@ -49,7 +46,7 @@ import java.util.UUID;
  */
 @Data
 @Entity
-@Table(name = "loan_request")
+@Table(name = "loan_management_request")
 @Setter
 @Getter
 public class LoanRequestModel implements Serializable {
@@ -60,7 +57,7 @@ public class LoanRequestModel implements Serializable {
     @GeneratedValue(generator = "uuid2")
     @GenericGenerator(name = "uuid2", strategy = "uuid2")
     @Column(name = "id", columnDefinition = "BINARY(16)")
-    private UUID loanId;
+    private UUID requestId;
 
     @NotNull
     @Basic(optional = false)
@@ -397,6 +394,12 @@ public class LoanRequestModel implements Serializable {
 
     @Column(name = "account_id")
     private String accountId;
+
+    @JoinColumn(name = "loan_id", referencedColumnName = "id")
+    @JsonBackReference
+    @ManyToOne
+    @Column(name = "loanId")
+    private String loanId;
 /*
     @JsonManagedReference
     @OneToMany(fetch = FetchType.EAGER,cascade= CascadeType.ALL, mappedBy = "loanId")
