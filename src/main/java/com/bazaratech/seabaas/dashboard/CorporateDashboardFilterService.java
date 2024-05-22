@@ -63,8 +63,8 @@ public class CorporateDashboardFilterService {
     private final AuditLogPublisherService auditLogPublisherService;
     private final ApplicationStageCountCriteria applicationStageCountCriteria;
     LocalDateTime startTime = LocalDateTime.now();
-    private final String PRODUCT_TYPE_NAME = LoanTypesEnum.CORPORATE.name();
-    List<String> LOAN_TYPES = List.of(LoanTypesEnum.CORPORATE.name());
+    private final String PRODUCT_TYPE_NAME = LoanTypesEnum.CORPORATE.toString();
+    List<String> LOAN_TYPES = List.of(LoanTypesEnum.CORPORATE.toString());
     Map<String, String> changedFields = new HashMap<>();
 
     public CorporateDashboardFilterService(LoanRepository loanRepository,
