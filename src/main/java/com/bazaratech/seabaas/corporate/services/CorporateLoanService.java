@@ -85,7 +85,7 @@ public class CorporateLoanService {
     LocalDateTime startTime = LocalDateTime.now();
     ObjectMapper mapper = new ObjectMapper();
     private final PropConfigs propConfigs;
-    private final String LOAN_TYPE_NAME = "Corporate";
+    private final String LOAN_TYPE_NAME = LoanTypesEnum.CORPORATE.toString();
     ProductResponseDto product = new ProductResponseDto();
     LoanActivityModel loanActivityModel = new LoanActivityModel();
 
