@@ -51,8 +51,10 @@ public class CommonUtil {
         if (accountingEntryDto.isEmpty()) {
             throw new BadRequestException("Account Event 'Disbursement' is missing in the " +
                     " accountingEntries for the loan product");
+        } else if (accountingEntryDto.get().getDebitLedger() == null && accountingEntryDto.get().getCreditLedger() == null) {
+            throw new BadRequestException("Debit and/or Credit legder is missing in the " +
+                    " accountingEntries for the loan product");
         }
-
         return accountingEntryDto.get();
     }
     public static double getNetPrincipleAfterEquityDeduction(LoanModel loan) {
