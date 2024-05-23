@@ -86,7 +86,7 @@ public class LoanController {
         })
     @PostMapping(consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
     @ResponseBody
-    public ResponseEntity<ResponseBodyWrapperDto<LoanRequestResponseBodyDto>> create(@RequestHeader("Authorization") String authorizationHeader,
+    public ResponseEntity<ResponseBodyWrapperDto<LoanResponseBodyDto>> create(@RequestHeader("Authorization") String authorizationHeader,
                                                                                      @Valid @RequestBody RequestBodyWrapperDto request, BindingResult result, @RequestParam(value = "loanType", required = false) LoanTypesEnum loanType){
         token = retrieveToken(authorizationHeader);
         userProfile = CommonUtil.getUserDetails(retrieveUserDetailsService, token);
@@ -99,7 +99,7 @@ public class LoanController {
             return ResponseEntity.badRequest().body(new ResponseBodyWrapperDto<>(statusDto,null));
         }
         if (isCorporateLoan(loanType)){
-            return ResponseEntity.ok(corporateLoanService.createLoan(request,token,httpServletRequest,userProfile));
+            return ResponseEntity.ok(corporateLoanService.createLoanRequest(request,token,httpServletRequest,userProfile));
         }
         return ResponseEntity.ok(loanService.createLoan(request, token, httpServletRequest,userProfile));
     }
@@ -113,7 +113,7 @@ public class LoanController {
 
     @PostMapping(value = "/loan-drafts/save" ,consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
     @ResponseBody
-    public ResponseEntity<ResponseBodyWrapperDto<LoanRequestResponseDto>> createLoanDraft(@RequestHeader("Authorization") String authorizationHeader,
+    public ResponseEntity<ResponseBodyWrapperDto<LoanResponseBodyDto>> createLoanDraft(@RequestHeader("Authorization") String authorizationHeader,
                                                                                        @RequestParam(value = "loanType", required = false) LoanTypesEnum loanType,
                                                                                        @RequestBody RequestBodyWrapperDraftDto request, BindingResult result, HttpServletRequest httpServletRequest){
         token = retrieveToken(authorizationHeader);

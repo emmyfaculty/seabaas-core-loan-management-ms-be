@@ -9,9 +9,6 @@ import com.bazaratech.seabaas.client.user.UserProfileDto;
 import com.bazaratech.seabaas.configs.PropConfigs;
 import com.bazaratech.seabaas.dto.AccountingEntryDto;
 import com.bazaratech.seabaas.dto.LoanDto;
-import com.bazaratech.seabaas.dto.request.RequestBodyWrapperDto;
-import com.bazaratech.seabaas.dto.response.LoanRequestResponseBodyDto;
-import com.bazaratech.seabaas.dto.response.LoanRequestResponseDto;
 import com.bazaratech.seabaas.dto.response.LoanResponseBodyDto;
 import com.bazaratech.seabaas.dto.response.LoanResponseDto;
 import com.bazaratech.seabaas.enums.*;
@@ -45,7 +42,6 @@ import java.util.stream.Collectors;
 public class CommonUtil {
 
     static LoanResponseBodyDto loanResponse = new LoanResponseBodyDto();
-    static LoanRequestResponseBodyDto loanRequestResponse = new LoanRequestResponseBodyDto();
 
     public static AccountingEntryDto findAccountingEntryByEventName(List<AccountingEntryDto> accountingEntries, final AccountEventEnum accountEvent) {
         Optional<AccountingEntryDto> accountingEntryDto = accountingEntries.stream()
@@ -154,7 +150,7 @@ public class CommonUtil {
         Integer maxPercent = 100;
         double disbursementAmount = CommonUtil.getNetPrincipleAfterEquityDeduction(loanModel);
         Collection<LoanDisbursementModel> disbursementModels = new ArrayList<>();
-        if (loanModel.isTranchedDisbursementEnabled()) {
+        if (loanModel.isTranchedDisbursementEnabled() && tranches != null) {
             disbursementModels = tranches.stream()
                     .map((disbursementEntry) -> {
                         LoanDisbursementModel disbursement = new LoanDisbursementModel();
@@ -207,25 +203,6 @@ public class CommonUtil {
     public static boolean isCorporateLoan(LoanTypesEnum loanType){
         return loanType != null && loanType.equals(LoanTypesEnum.CORPORATE);
     }
-    public static  LoanRequestResponseBodyDto getLoanRequestResponseBodyDto(LoanRequestModel existingLoan) {
-        loanRequestResponse = new LoanRequestResponseBodyDto();
-        loanRequestResponse.setLoan(convertModelToDto(existingLoan));
-        loanRequestResponse.setLoanAccount(existingLoan.getLoanAccount());
-        loanRequestResponse.setLoanId(existingLoan.getLoanId());
-        loanRequestResponse.setLoanStatus(existingLoan.getApplicationStage());
-        loanRequestResponse.setProductName(existingLoan.getProductName());
-        loanRequestResponse.setUpdatedOn(existingLoan.getLastModifiedDate());
-        loanRequestResponse.setReviewedBy(existingLoan.getReviewedBy());
-        loanRequestResponse.setLoanTypeId(existingLoan.getLoanTypeId());
-        loanRequestResponse.setLoanTypeName(existingLoan.getLoanTypeName());
-        loanRequestResponse.setCreatedBy(existingLoan.getCreatedBy());
-        loanRequestResponse.setIsDraft(existingLoan.getIsLoanDraft());
-        loanRequestResponse.setIsRecord(existingLoan.getIsLoanRecord());
-        loanRequestResponse.setIsRequest(existingLoan.getIsLoanRequest());
-        loanRequestResponse.setRecordStatus(existingLoan.getRequestStatus());
-        loanRequestResponse.setUpdatedColumns(existingLoan.getChangedColumns());
-        return loanRequestResponse;
-    }
 
     public static  LoanResponseBodyDto getLoanResponseBodyDto(LoanModel existingLoan) {
         loanResponse = new LoanResponseBodyDto();
@@ -247,12 +224,32 @@ public class CommonUtil {
         return loanResponse;
     }
 
-    public static LoanRequestResponseDto fromEntity(LoanRequestModel loanRequestModel) {
-        ModelMapper modelMapper = ModelMapperUtil.getModelMapper();
-        return modelMapper.map(loanRequestModel, LoanRequestResponseDto.class);
+    public static  LoanResponseBodyDto getLoanResponseBodyDto(LoanRequestModel existingLoanRequest) {
+        loanResponse = new LoanResponseBodyDto();
+        loanResponse.setLoan(convertModelToDto(existingLoanRequest));
+        loanResponse.setLoanAccount(existingLoanRequest.getLoanAccount());
+        loanResponse.setLoanId(existingLoanRequest.getLoanId());
+        loanResponse.setLoanStatus(existingLoanRequest.getApplicationStage());
+        loanResponse.setProductName(existingLoanRequest.getProductName());
+        loanResponse.setUpdatedOn(existingLoanRequest.getLastModifiedDate());
+        loanResponse.setReviewedBy(existingLoanRequest.getReviewedBy());
+        loanResponse.setLoanTypeId(existingLoanRequest.getLoanTypeId());
+        loanResponse.setLoanTypeName(existingLoanRequest.getLoanTypeName());
+        loanResponse.setCreatedBy(existingLoanRequest.getCreatedBy());
+        loanResponse.setIsDraft(existingLoanRequest.getIsLoanDraft());
+        loanResponse.setIsRecord(existingLoanRequest.getIsLoanRecord());
+        loanResponse.setIsRequest(existingLoanRequest.getIsLoanRequest());
+        loanResponse.setRecordStatus(existingLoanRequest.getRequestStatus());
+        loanResponse.setUpdatedColumns(existingLoanRequest.getChangedColumns());
+        return loanResponse;
     }
 
-    public static LoanRequestResponseDto convertModelToDto(LoanRequestModel loanRequestModel) {
+    public static LoanResponseDto fromEntity(LoanRequestModel loanRequestModel) {
+        ModelMapper modelMapper = ModelMapperUtil.getModelMapper();
+        return modelMapper.map(loanRequestModel, LoanResponseDto.class);
+    }
+
+    public static LoanResponseDto convertModelToDto(LoanRequestModel loanRequestModel) {
         return fromEntity(loanRequestModel);
     }
    

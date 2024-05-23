@@ -5,11 +5,9 @@ import com.bazaratech.seabaas.client.user.UserProfileDto;
 import com.bazaratech.seabaas.dto.LoanAssetDto;
 import com.bazaratech.seabaas.dto.response.ResponseBodyWrapperDto;
 import com.bazaratech.seabaas.dto.response.ResponseStatusDto;
-import com.bazaratech.seabaas.enums.LoanActivityState;
 import com.bazaratech.seabaas.exceptions.BadRequestException;
 import com.bazaratech.seabaas.exceptions.InternalErrorException;
 import com.bazaratech.seabaas.model.LoanAssetModel;
-import com.bazaratech.seabaas.model.SystemEventsAuditModel;
 import com.bazaratech.seabaas.repository.LoanAssetRepository;
 import com.bazaratech.seabaas.util.SystemsAuditUtil;
 import com.google.gson.Gson;
@@ -19,18 +17,12 @@ import org.modelmapper.ModelMapper;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.sql.Timestamp;
 import java.time.LocalDateTime;
-import java.util.Base64;
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.Optional;
-import java.util.UUID;
+import java.util.*;
 import java.util.stream.Collectors;
 
 @Service
@@ -67,24 +59,30 @@ public class CorporateLoanAssetService {
     }
 
     public ResponseBodyWrapperDto<List<LoanAssetDto>> getAllLoanAssets(UUID loanId,
-                                                                       HttpServletRequest httpServletRequest, UserProfileDto userProfile, String token){
-    startTime = LocalDateTime.now();
-    try {
-            List<LoanAssetDto> loanAssetDto = loanAssetRepository.findByLoanId(loanId)
-                    .stream()
-                    .map(this::convertModelToDto)
-                    .toList();
+                                                                       HttpServletRequest httpServletRequest, UserProfileDto userProfile, String token) {
+        startTime = LocalDateTime.now();
+        try {
+            List<LoanAssetDto> loanAssetDto = new ArrayList<>();
+            if (loanAssetRepository.findAllByRequestId(loanId).size() > 0) {
+                loanAssetDto = loanAssetRepository.findAllByRequestId(loanId)
+                        .stream()
+                        .map(this::convertModelToDto)
+                        .toList();
+            } else {
+                loanAssetDto = loanAssetRepository.findAllByLoanId(loanId)
+                        .stream()
+                        .map(this::convertModelToDto)
+                        .toList();
+            }
 
-        systemsAuditUtil.populateSuccessCall(auditLogPublisherService,token,userProfile,httpServletRequest, "","",startTime,"retrieve-loan-assets",changedFields.toString());
+            systemsAuditUtil.populateSuccessCall(auditLogPublisherService, token, userProfile, httpServletRequest, "", "", startTime, "retrieve-loan-assets", changedFields.toString());
 
-        return new ResponseBodyWrapperDto<>(
-                    createResponseStatus(),
-                    loanAssetDto);
-        }catch (Exception e){
-             systemsAuditUtil.populateUnsuccessfulCall(auditLogPublisherService,token,userProfile,httpServletRequest, "","",startTime,"retrieve-loan-asset",changedFields.toString());
+            return new ResponseBodyWrapperDto<>(createResponseStatus(), loanAssetDto);
+        } catch (Exception e) {
+            systemsAuditUtil.populateUnsuccessfulCall(auditLogPublisherService, token, userProfile, httpServletRequest, "", "", startTime, "retrieve-loan-asset", changedFields.toString());
             //log.info("CorporateLoanAssetService | retrieveLoanAssets | AuditLog Response: {}", new Gson().toJson(responseDto));
-            log.error("CorporateLoanAssetService | retrieveLoanAssets | Error: Oops! Something went wrong. Contact system administrator: "+e.getMessage());
-            throw new InternalErrorException("Oops! Something went wrong. Contact system administrator: "+e.getMessage());
+            log.error("CorporateLoanAssetService | retrieveLoanAssets | Error: Oops! Something went wrong. Contact system administrator: " + e.getMessage());
+            throw new InternalErrorException("Oops! Something went wrong. Contact system administrator: " + e.getMessage());
         }
     }
 
