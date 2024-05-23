@@ -724,6 +724,9 @@ public class LoanDisbursementService {
             ResponseEntity<String> customerJournalDtoResponse = customerJournalCreatorClient.createCustomerJournalEntry(customerJournalDto);
 
             JsonNode journalResponseNode = getJsonNode(customerJournalDtoResponse);
+
+            log.info("postJournalEntry() received response: {}", customerJournalDtoResponse.getBody());
+
             String isSuccessLabel = journalResponseNode.has("IsSuccess") ? "IsSuccess" : "isSuccess";
             String errorMessage = journalResponseNode.has("ErrorMessage") ? "ErrorMessage" : "errorMessage";
             String value = journalResponseNode.has("Value") ? "Value" : "value";
