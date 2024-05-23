@@ -52,8 +52,8 @@ public class CommonUtil {
         if (accountingEntryDto.isEmpty()) {
             throw new BadRequestException("Account Event 'Disbursement' is missing in the " +
                     " accountingEntries for the loan product");
-        } else if (accountingEntryDto.get().getDebitLedger() == null || accountingEntryDto.get().getDebitLedger().getAccountNumber() == null) {
-            throw new BadRequestException("Debit Ledger or Debit AccountNumber is missing in the " +
+        } else if (accountingEntryDto.get().getDebitLedger() == null && accountingEntryDto.get().getCreditLedger() == null) {
+            throw new BadRequestException("Debit and/or Credit legder is missing in the " +
                     " accountingEntries for the loan product");
         }
         return accountingEntryDto.get();
@@ -178,14 +178,15 @@ public class CommonUtil {
 
             loanModel.setTranchedDisbursementEnabled(true);
         } else {
+            Integer percent = 100;
             LoanDisbursementModel disbursement = new LoanDisbursementModel();
             if (loanModel.getDisburseMethod().equals(DisbursementMethodEnum.SCHEDULED_DISBURSEMENT_DATE)) {
                 disbursement.setScheduledDisbursementDate(loanModel.getDisburseDate().toLocalDateTime());
             }
             if (loanModel.getEquityContribution() != null && loanModel.getEquityContribution().intValue() > 0) {
-                Integer percent = maxPercent - loanModel.getEquityContribution().intValue();
-                disbursement.setPercentage(percent);
+                percent = maxPercent - loanModel.getEquityContribution().intValue();
             }
+            disbursement.setPercentage(percent);
             disbursement.setDisburseMethod(loanModel.getDisburseMethod());
             disbursement.setAmount(BigDecimal.valueOf(disbursementAmount));
             disbursement.setTranchId(1); // default tranchId for normal corporate loan without tranches
