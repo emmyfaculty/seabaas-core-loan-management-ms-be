@@ -51,8 +51,7 @@ public class DashboardFilterService {
     private final AuditLogPublisherService auditLogPublisherService;
     private final ApplicationStageCountCriteria applicationStageCountCriteria;
     LocalDateTime startTime = LocalDateTime.now();
-    private final String PRODUCT_TYPE_NAME = "Individual";
-    List<String> LOAN_TYPES = Arrays.asList("Individual",null);
+    List<String> LOAN_TYPES = Arrays.asList(LoanTypesEnum.INDIVIDUAL.name(),null);
     Map<String, String> changedFields = new HashMap<>();
 
     public DashboardFilterService(LoanRepository loanRepository,
@@ -135,7 +134,7 @@ public class DashboardFilterService {
         RequestDashboardSummaryDto requestDashboardSummaryDto = new RequestDashboardSummaryDto();
         long totalCount = 0;
         //Run fetch and calculation operation on DB level
-        List<ApplicationStageCountDto> applicationStageCountDtos = retrieveApplicationStageCountDtos(sentTo,initiatedBy, userProfile.getId(), branch, true, null, PRODUCT_TYPE_NAME);
+        List<ApplicationStageCountDto> applicationStageCountDtos = retrieveApplicationStageCountDtos(sentTo,initiatedBy, userProfile.getId(), branch, true, null, LoanTypesEnum.INDIVIDUAL.name());
 
         for (ApplicationStageCountDto applicationStageCountDto: applicationStageCountDtos) {
             if (applicationStageCountDto.getApplicationStage() != null) {
@@ -173,11 +172,11 @@ public class DashboardFilterService {
             switch (initiatedByOrCreatedBy) {
                 case ME:
                     return applicationStageCountCriteria.countAllByApplicationStage(userId, null, null,
-                            isLoanRequest, isLoanRecord, PRODUCT_TYPE_NAME);
+                            isLoanRequest, isLoanRecord, LoanTypesEnum.INDIVIDUAL.name());
 
                 case MY_TEAM:
                     return applicationStageCountCriteria.countAllByApplicationStage(null, null, branch,
-                            isLoanRequest, isLoanRecord, PRODUCT_TYPE_NAME);
+                            isLoanRequest, isLoanRecord, LoanTypesEnum.INDIVIDUAL.name());
 
                 case SYSTEM_WIDE:
                     break;
@@ -189,10 +188,10 @@ public class DashboardFilterService {
             switch (sentToOrApprovedBy) {
                 case ME:
                     return applicationStageCountCriteria.countAllByApplicationStage(null, userId, null,
-                            isLoanRequest, isLoanRecord, PRODUCT_TYPE_NAME);
+                            isLoanRequest, isLoanRecord, LoanTypesEnum.INDIVIDUAL.name());
                 case MY_TEAM:
                     return applicationStageCountCriteria.countAllByApplicationStage(null, null, branch,
-                            isLoanRequest, isLoanRecord,PRODUCT_TYPE_NAME);
+                            isLoanRequest, isLoanRecord,LoanTypesEnum.INDIVIDUAL.name());
 
                 case SYSTEM_WIDE:
                     break;
@@ -200,7 +199,7 @@ public class DashboardFilterService {
         }
 
         return applicationStageCountCriteria.countAllByApplicationStage(null, null, null,
-                isLoanRequest, isLoanRecord, PRODUCT_TYPE_NAME);
+                isLoanRequest, isLoanRecord, LoanTypesEnum.INDIVIDUAL.name());
     }
 
     public ResponseBodyWrapperDto<LoanResponseBodyDto> cancelLoan(UUID loanId, HttpServletRequest httpServletRequest
@@ -347,7 +346,7 @@ public class DashboardFilterService {
                     root.get("applicationStage").in(loanStatuses));
         }
         spec = spec.and((root, query, criteriaBuilder) -> criteriaBuilder.or(
-                criteriaBuilder.equal(root.get("loanTypeName"), PRODUCT_TYPE_NAME),
+                criteriaBuilder.equal(root.get("loanTypeName"), LoanTypesEnum.INDIVIDUAL.name()),
                 criteriaBuilder.isNull(root.get("loanTypeName"))
         ));
         // Always filter for isLoanRecord = true
@@ -499,7 +498,7 @@ public class DashboardFilterService {
 
 
         spec = spec.and((root, query, criteriaBuilder) -> criteriaBuilder.or(
-                criteriaBuilder.equal(root.get("loanTypeName"), PRODUCT_TYPE_NAME),
+                criteriaBuilder.equal(root.get("loanTypeName") , LoanTypesEnum.INDIVIDUAL.name()),
                 criteriaBuilder.isNull(root.get("loanTypeName"))
         ));
 
@@ -543,7 +542,7 @@ public class DashboardFilterService {
         RecordDashboardSummaryDto recordDashboardSummaryDto = new RecordDashboardSummaryDto();
         long totalCount = 0;
         //Run fetch and calculation operation on DB level
-        List<ApplicationStageCountDto> applicationStageCountDtos = retrieveApplicationStageCountDtos(sentTo,initiatedBy, userProfile.getId(), branch, null, true, PRODUCT_TYPE_NAME);
+        List<ApplicationStageCountDto> applicationStageCountDtos = retrieveApplicationStageCountDtos(sentTo,initiatedBy, userProfile.getId(), branch, null, true, LoanTypesEnum.INDIVIDUAL.name());
 
         for (ApplicationStageCountDto applicationStageCountDto: applicationStageCountDtos) {
             if (applicationStageCountDto.getApplicationStage() != null) {
