@@ -3,7 +3,6 @@ package com.bazaratech.seabaas.controller;
 import com.bazaratech.seabaas.client.user.RetrieveUserDetailsService;
 import com.bazaratech.seabaas.client.user.UserProfileDto;
 import com.bazaratech.seabaas.corporate.services.CorporateLoanService;
-import com.bazaratech.seabaas.corporate.services.CorporateTaxesAndChargesService;
 import com.bazaratech.seabaas.dto.request.LoanCheckerRequestDto;
 import com.bazaratech.seabaas.dto.request.RequestBodyWrapperDraftDto;
 import com.bazaratech.seabaas.dto.request.RequestBodyWrapperDto;
@@ -14,10 +13,7 @@ import com.bazaratech.seabaas.dto.response.ResponseBodyWrapperDto;
 import com.bazaratech.seabaas.dto.response.ResponseStatusDto;
 import com.bazaratech.seabaas.enums.LoanActivityState;
 import com.bazaratech.seabaas.enums.LoanTypesEnum;
-import com.bazaratech.seabaas.exceptions.InternalErrorException;
-import com.bazaratech.seabaas.exceptions.NotFoundException;
 import com.bazaratech.seabaas.services.LoanService;
-import com.bazaratech.seabaas.services.TaxesAndChargesService;
 import com.bazaratech.seabaas.util.CommonUtil;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.media.Content;
@@ -31,8 +27,6 @@ import jakarta.validation.constraints.Pattern;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.propertyeditors.UUIDEditor;
 import org.springframework.data.domain.Page;
-import org.springframework.data.repository.query.Param;
-import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.validation.BindingResult;
@@ -68,8 +62,6 @@ import static com.bazaratech.seabaas.util.CommonUtil.retrieveToken;
 public class LoanController {
 
     private final LoanService loanService;
-    private final TaxesAndChargesService taxesAndChargesService;
-    private final CorporateTaxesAndChargesService corporateTaxesAndChargesService;
     private final HttpServletRequest httpServletRequest;
     private final RetrieveUserDetailsService retrieveUserDetailsService;
     private final CorporateLoanService corporateLoanService;
@@ -80,12 +72,9 @@ public class LoanController {
         binder.registerCustomEditor(UUID.class, new UUIDEditor());
     }
     @Autowired
-    public LoanController(LoanService loanService,
-                          final TaxesAndChargesService taxesAndChargesService, CorporateTaxesAndChargesService corporateTaxesAndChargesService, HttpServletRequest httpServletRequest, RetrieveUserDetailsService retrieveUserDetailsService, CorporateLoanService corporateLoanService) {
-        this.loanService = loanService;
-        this.corporateTaxesAndChargesService = corporateTaxesAndChargesService;
+    public LoanController(LoanService loanService, HttpServletRequest httpServletRequest, RetrieveUserDetailsService retrieveUserDetailsService, CorporateLoanService corporateLoanService) {
+            this.loanService = loanService;
         this.httpServletRequest = httpServletRequest;
-        this.taxesAndChargesService = taxesAndChargesService;
         this.retrieveUserDetailsService = retrieveUserDetailsService;
         this.corporateLoanService = corporateLoanService;
     }
@@ -482,30 +471,6 @@ public class LoanController {
         return ResponseEntity.ok(response);
     }
 
-    @Operation(summary = "Fetch taxes and charge", description = "Fetch taxes and charges for a specific disbursement by loan ID")
-    @ApiResponses({
-            @ApiResponse(responseCode = "200", description = "Successful operation", content = {
-                    @Content(mediaType = "application/json", schema = @Schema(implementation = Map.class)) }),
-            @ApiResponse(responseCode = "401", description = "Unauthorized", content = { @Content(schema = @Schema()) })
-    })
-    @GetMapping(value = "/{loanId}/charges-taxes", produces = MediaType.APPLICATION_JSON_VALUE)
-    public ResponseEntity<Map<String, Object>> fetchTaxesAndChargesByLoanId(@PathVariable("loanId") UUID loanId,@RequestHeader("Authorization") String authorizationHeader,
-                                                                            @RequestParam(value = "loanType", required = false) LoanTypesEnum loanType,
-                                                                            HttpServletRequest httpServletRequest){
-
-        token = retrieveToken(authorizationHeader);
-        userProfile = CommonUtil.getUserDetails(retrieveUserDetailsService, token);
-
-        Map<String, Object> response = new HashMap<>();
-        response.put("statusCode", "0");
-        response.put("statusDesc", "Success");
-        if (isCorporateLoan(loanType))
-            response.put("data",corporateTaxesAndChargesService.retrieveChargesAndTaxesByLoanId(loanId, token,httpServletRequest,userProfile));
-        response.put("data", taxesAndChargesService.retrieveChargesAndTaxesByLoanId(loanId, token,  httpServletRequest, userProfile));
-
-        return ResponseEntity.ok(response);
-    }
-
     @Operation(summary = "Fetch all loan statuses", description = "Retrieve all possible loan statuses")
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "Successful operation", content = {
@@ -548,7 +513,7 @@ public class LoanController {
         token = retrieveToken(authorizationHeader);
         userProfile = CommonUtil.getUserDetails(retrieveUserDetailsService, token);
         if (isCorporateLoan(loanType))
-            return ResponseEntity.ok(corporateLoanService.routingLoans(loanId,token,request,httpServletRequest,userProfile));
+            return ResponseEntity.ok(corporateLoanService.routingLoans(request,loanId,token,httpServletRequest,userProfile));
         return ResponseEntity.ok(loanService.routingLoans(request,loanId, token, httpServletRequest, userProfile));
     }
 

@@ -2,6 +2,7 @@ package com.bazaratech.seabaas.dto.response;
 
 import com.bazaratech.seabaas.dto.LoanDto;
 import com.bazaratech.seabaas.enums.LoanActivityState;
+import com.bazaratech.seabaas.enums.LoanTypesEnum;
 import com.bazaratech.seabaas.enums.RequestStatusEnum;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import lombok.Getter;
@@ -28,4 +29,5 @@ public class LoanResponseBodyDto {
     private Boolean isDraft;
     private RequestStatusEnum recordStatus;
     private String createdBy;
+    private String updatedColumns;
 }

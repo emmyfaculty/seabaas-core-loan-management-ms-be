@@ -2,7 +2,6 @@ package com.bazaratech.seabaas.controller;
 
 import com.bazaratech.seabaas.client.user.RetrieveUserDetailsService;
 import com.bazaratech.seabaas.client.user.UserProfileDto;
-import com.bazaratech.seabaas.corporate.services.CorporateLoanRepaymentScheduleService;
 import com.bazaratech.seabaas.enums.LoanTypesEnum;
 import jakarta.servlet.http.HttpServletRequest;
 
@@ -21,13 +20,7 @@ import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
-import com.bazaratech.seabaas.dto.LoanDto;
-import com.bazaratech.seabaas.dto.request.PermissionDto;
-import com.bazaratech.seabaas.dto.request.RequestBodyWrapperDto;
-import com.bazaratech.seabaas.dto.request.UserDto;
-import com.bazaratech.seabaas.enums.LoanScheduleType;
 import com.bazaratech.seabaas.services.LoanRepaymentScheduleService;
-import com.bazaratech.seabaas.services.LoanService;
 import com.bazaratech.seabaas.util.CommonUtil;
 
 import io.swagger.v3.oas.annotations.Operation;
@@ -65,7 +58,7 @@ public class LoanScheduleController {
     @Autowired
     public LoanScheduleController(
                                   LoanRepaymentScheduleService loanRepaymentScheduleService,
-                                  CorporateLoanRepaymentScheduleService corporateLoanRepaymentScheduleService, RetrieveUserDetailsService retrieveUserDetailsService, HttpServletRequest httpServletRequest) {
+                                 RetrieveUserDetailsService retrieveUserDetailsService, HttpServletRequest httpServletRequest) {
         this.retrieveUserDetailsService = retrieveUserDetailsService;
         this.httpServletRequest = httpServletRequest;
         this.loanRepaymentScheduleService = loanRepaymentScheduleService;
@@ -89,7 +82,7 @@ public class LoanScheduleController {
         Map<String, Object> response = new HashMap<>();
         response.put("statusCode", "0");
         response.put("statusDesc", "Success");
-        response.put("data", loanRepaymentScheduleService.generateLoanRepaymentSchedule(loanId, token, httpServletRequest, userProfile, LoanScheduleType.NEW));
+        response.put("data", loanRepaymentScheduleService.generateLoanRepaymentSchedule(loanId, token, httpServletRequest, userProfile));
 
         return ResponseEntity.ok(response);
     }

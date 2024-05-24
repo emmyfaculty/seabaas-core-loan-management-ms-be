@@ -57,15 +57,27 @@ public class LoanActivityLogController {
     @GetMapping(value = "/loan-activity-log/{loanId}", produces = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<ResponseBodyWrapperDto<List<LoanActivityModel>>> getLoanActivityByLoanId(
             @PathVariable UUID loanId,
-            @RequestHeader HttpHeaders headers,
+            @RequestHeader("Authorization") String authorizationHeader,
             @RequestParam(value = "loanType", required = false) LoanTypesEnum loanType,
             HttpServletRequest httpServletRequest) {
-        String authorizationHeader = headers.getFirst(HttpHeaders.AUTHORIZATION);
+
+        // Step 1: Retrieve the token
         String token = retrieveToken(authorizationHeader);
+
+        // Step 2: Get user profile details
         UserProfileDto userProfile = CommonUtil.getUserDetails(retrieveUserDetailsService, token);
-        if (isCorporateLoan(loanType))
-            return ResponseEntity.ok(corporateLoanActivityService.getLoanActivityByLoanId(loanId,httpServletRequest,userProfile,token));
-        return ResponseEntity.ok(loanActivityService.getLoanActivityByLoanId(loanId, httpServletRequest, userProfile, token));
+
+        // Ensure userProfile is not null
+        if (userProfile == null) {
+            throw new IllegalArgumentException("User profile cannot be null");
+        }
+
+        // Step 3: Check loan type and call the appropriate service method
+        if (isCorporateLoan(loanType)) {
+            return ResponseEntity.ok(corporateLoanActivityService.getLoanActivityByLoanId(loanId, httpServletRequest, userProfile, token));
+        } else {
+            return ResponseEntity.ok(loanActivityService.getLoanActivityByLoanId(loanId, httpServletRequest, userProfile, token));
+        }
     }
 
 }

@@ -18,6 +18,8 @@ import java.net.UnknownHostException;
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;
 import java.time.format.DateTimeFormatter;
+import java.util.Objects;
+import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.zip.CRC32;
 import java.util.zip.Checksum;
@@ -29,30 +31,52 @@ import static com.bazaratech.seabaas.util.CommonUtil.extractBranchName;
 @Service
 public class SystemsAuditUtil {
 
-    public static CompletableFuture<AuditResponseDto> publishLogManagementEvents(AuditLogPublisherService auditLogPublisherService, String token,
-                                                                                 UserProfileDto userProfile, LocalDateTime startTime,
-                                                                                 String activityType, String status, HttpServletRequest httpServletRequest
-    , String oldPayload, String newPayload){
-        AuditDto requestPayload = formulateAuditRequestPayload(userProfile, token, startTime, activityType,
-                status, httpServletRequest,oldPayload,newPayload);
+    public static CompletableFuture<AuditResponseDto> publishLogManagementEvents(
+            AuditLogPublisherService auditLogPublisherService, String token, UserProfileDto userProfile,
+            LocalDateTime startTime, String activityType, String status, HttpServletRequest httpServletRequest,
+            String oldPayload, String newPayload, String affectedColumns) {
 
-        ///return auditLogPublisherService.publishAuditLogs(requestPayload, token);
-        return auditLogPublisherService.publishAuditLogsAsync(requestPayload, token);
+        AuditDto requestPayload = formulateAuditRequestPayload(userProfile, token, startTime, activityType,
+                status, httpServletRequest, oldPayload, newPayload, affectedColumns);
+
+        CompletableFuture<AuditResponseDto> future = auditLogPublisherService.publishAuditLogsAsync(requestPayload, token);
+
+        future.thenAccept(auditResponseDto -> {
+            if (auditResponseDto.getResponseCode().equals("00")) {
+                log.info("Audit log successfully published for activity: {}", activityType);
+            } else {
+                log.error("Failed to publish audit log for activity: {}. Error: {}", activityType, auditResponseDto.getResponseMessage());
+            }
+        }).exceptionally(ex -> {
+            log.error("Error occurred while publishing audit log for activity: {}", activityType, ex);
+            return null;
+        });
+
+        return future;
     }
+
 
     private static AuditDto formulateAuditRequestPayload(UserProfileDto userProfileDto,
                                                          String token, LocalDateTime startTime,
                                                          String activityType, String status, HttpServletRequest httpServletRequest,
-                                                         String oldPayload, String newPayload){
+                                                         String oldPayload, String newPayload, String affectedColumns){
         assert userProfileDto != null && userProfileDto.getBranch_code() != null;
         String branchCode = userProfileDto.getBranch_code().isEmpty() ? "HQ" : extractBranchCode(userProfileDto.getBranch_code().get(0));
         String branchName = userProfileDto.getBranch_code().isEmpty() ? "HQ" : extractBranchName(userProfileDto.getBranch_code().get(0));
+        String role = "Admin"; // Default role
+
+
+        if (userProfileDto != null && !userProfileDto.getIs_superuser() && userProfileDto.getRoles() != null
+                && !userProfileDto.getRoles().isEmpty() && userProfileDto.getRoles().get(0) != null && !userProfileDto.getRoles().get(0).isEmpty()) {
+            role = userProfileDto.getRoles().get(0);
+        }
+        String MICROSERVICE_NAME = "Credit Management";
+        String MICROSERVICE_ID = "credit-mgt";
+
         AuditDto auditRequest = new AuditDto();
         auditRequest.setAuditID(generateAuditTraceNo(userProfileDto, token));
         auditRequest.setStartDate(String.valueOf(startTime));
         auditRequest.setRoleId(userProfileDto.getRoles().isEmpty() ? "" : userProfileDto.getRoles().get(0));
-        String MICROSERVICE_NAME = "Credit Management";
-        String MICROSERVICE_ID = "credit-mgt";
         auditRequest.setMicroserviceName(MICROSERVICE_NAME);
         auditRequest.setUserActivityType(activityType);
         auditRequest.setFullName(String.format("%s %s", userProfileDto.getFirstname(), userProfileDto.getLastname()));
@@ -61,7 +85,8 @@ public class SystemsAuditUtil {
         auditRequest.setIpAddress(getServerIPAddress());
         auditRequest.setLocation(httpServletRequest.getLocalName());
         auditRequest.setSourceIP(getClientIpAddress(httpServletRequest));
-        auditRequest.setRole(userProfileDto.getRoles().stream().toList().toString());
+        auditRequest.setRole(role);
+        auditRequest.setRoleId(role);
         auditRequest.setTimestamp(getFormattedDate());
         auditRequest.setEndpointName(httpServletRequest.getRequestURI());
         auditRequest.setClientInfo(getClientInfo(httpServletRequest));
@@ -70,11 +95,13 @@ public class SystemsAuditUtil {
         auditRequest.setBranchName(branchName);
         auditRequest.setBranchCode(branchCode);
         auditRequest.setUserID(String.valueOf(userProfileDto.getId()));
-        auditRequest.setUserName(userProfileDto.getUsername());
+        auditRequest.setUserName(userProfileDto.getEmail());
         auditRequest.setModule(MICROSERVICE_NAME);
         auditRequest.setModuleID(MICROSERVICE_ID);
         auditRequest.setOldValuesJson(oldPayload);
         auditRequest.setNewValuesJson(newPayload);
+        auditRequest.setSessionID(token);
+        auditRequest.setAffectedColumns(affectedColumns);
 
         log.info("SystemsAuditUtil | formulateAuditRequestPayload | Request: {}", new Gson().toJson(auditRequest));
         return auditRequest;
@@ -178,17 +205,18 @@ public class SystemsAuditUtil {
 
     public CompletableFuture<AuditResponseDto> populateSuccessCall(AuditLogPublisherService auditLogPublisherService, String token,
                                                 UserProfileDto userProfile, HttpServletRequest httpServletRequest,
-                                                String request, String oldPayload, LocalDateTime startTime, String activityType){
+                                                String request, String oldPayload, LocalDateTime startTime, String activityType, String affectedColumns){
+                                                    
         CompletableFuture<AuditResponseDto> responseDto = publishLogManagementEvents(auditLogPublisherService, token,userProfile,
-                startTime,activityType,"Success",httpServletRequest,oldPayload,getRequestBody(httpServletRequest));
+                startTime,activityType,"Success",httpServletRequest,oldPayload,request, affectedColumns);
    return responseDto;
     }
 
     public CompletableFuture<AuditResponseDto> populateUnsuccessfulCall(AuditLogPublisherService auditLogPublisherService, String token,
                                                      UserProfileDto userProfile, HttpServletRequest httpServletRequest,
-                                                     String request, String oldPayload, LocalDateTime startTime, String activityType){
+                                                     String request, String oldPayload, LocalDateTime startTime, String activityType, String affectedColumns){
         return publishLogManagementEvents(auditLogPublisherService, token,userProfile,
-                startTime,activityType,"Failed",httpServletRequest,oldPayload,getRequestBody(httpServletRequest));
+                startTime,activityType,"Failed",httpServletRequest,oldPayload,request, affectedColumns);
     }
     public String getRequestBody(HttpServletRequest request) {
         StringBuilder requestBody = new StringBuilder();

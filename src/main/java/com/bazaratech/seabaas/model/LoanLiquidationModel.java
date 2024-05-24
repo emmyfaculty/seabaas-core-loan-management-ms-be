@@ -39,14 +39,14 @@ public class LoanLiquidationModel implements Serializable {
     @Column(name = "principal")
     private BigDecimal principal;
 
-    @Column(name = "interest")
-    private BigDecimal interest;
+    @Column(name = "accrued_interest")
+    private BigDecimal accruedInterest;
 
-    @Column(name = "fee")
-    private BigDecimal fee;
+    @Column(name = "accrued_fee")
+    private BigDecimal accruedFee;
 
-    @Column(name = "penalty")
-    private BigDecimal penalty;
+    @Column(name = "accrued_penalty")
+    private BigDecimal accruedPenalty;
 
     @Column(name = "total_paid_fees")
     private BigDecimal totalPaidFees;
@@ -63,6 +63,12 @@ public class LoanLiquidationModel implements Serializable {
     @Column(name = "total_outstanding_loan_amount")
     private BigDecimal totalOutstandingLoanAmount;
 
+    @Column(name = "outstanding_principal")
+    private BigDecimal outstandingPrincipal;
+
+    @Column(name = "prepayment_amount")
+    private BigDecimal prepaymentAmount;
+
     @Enumerated(EnumType.STRING)
     @Column(name = "liquidation_status")
     private LiquidationStatus status;
@@ -73,17 +79,17 @@ public class LoanLiquidationModel implements Serializable {
     @Column(name = "created_by_user_id")
     private UUID createdByUserId;
 
-    @Column(name = "approved_by")
-    private String approvedBy; 
+    @Column(name = "reviewed_by")
+    private String reviewedBy;
 
-    @Column(name = "approved_by_user_id")
-    private UUID approvedByUserId;
+    @Column(name = "reviewed_by_user_id")
+    private UUID reviewedByUserId;
 
     @Column(name = "date_created")
     private LocalDateTime dateCreated;
 
-    @Column(name = "date_approved")
-    private LocalDateTime dateApproved;
+    @Column(name = "date_reviewed")
+    private LocalDateTime dateReviewed;
 
     @Column(name = "notify_customer")
     private Boolean notifyCustomer;

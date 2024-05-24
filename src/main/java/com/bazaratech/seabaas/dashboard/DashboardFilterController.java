@@ -3,6 +3,7 @@ package com.bazaratech.seabaas.dashboard;
 import com.bazaratech.seabaas.client.user.RetrieveUserDetailsService;
 import com.bazaratech.seabaas.client.user.UserProfileDto;
 import com.bazaratech.seabaas.dto.response.LoanResponseBodyDto;
+import com.bazaratech.seabaas.dto.response.RecordDashboardSummaryDto;
 import com.bazaratech.seabaas.dto.response.RequestDashboardSummaryDto;
 import com.bazaratech.seabaas.dto.response.ResponseBodyWrapperDto;
 import com.bazaratech.seabaas.enums.*;
@@ -141,6 +142,27 @@ public class DashboardFilterController {
 
     }
 
+    @Operation(summary = "Get all loan records application stage summary", description = "Retrieve the summary of loan records application stage")
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "Successful operation", content = {
+                    @Content(mediaType = "application/json", schema = @Schema(implementation = ResponseBodyWrapperDto.class)) }),
+            @ApiResponse(responseCode = "401",description = "Unauthorized", content = { @Content(schema = @Schema()) })
+    })
+    @GetMapping(value = "record/summary", produces = MediaType.APPLICATION_JSON_VALUE)
+    public ResponseEntity<ResponseBodyWrapperDto<RecordDashboardSummaryDto>> fetchRecordDashboardSummary(@RequestHeader("Authorization") String authorizationHeader,
+                                                                                                         @RequestParam(value = "loanType", required = false) LoanTypesEnum loanType,
+                                                                                                         @RequestParam(name = "sentTo", required = false) ApprovalByEnum sentTo,
+                                                                                                         @RequestParam(name = "initiatedBy", required = false) InitiatedByEnum initiatedBy,
+                                                                                                         @RequestParam(name = "branch", required = false) String branch) {
+        token = retrieveToken(authorizationHeader);
+        UserProfileDto userProfile = CommonUtil.getUserDetails(retrieveUserDetailsService, token);
+        if (isCorporateLoan(loanType))
+            return ResponseEntity.ok(corporateDashboardFilterService.getRecordDashboardSummary(httpServletRequest, userProfile, token, sentTo, initiatedBy, branch));
+
+        return ResponseEntity.ok(dashboardFilterService.getRecordDashboardSummary(httpServletRequest, userProfile, token, sentTo, initiatedBy, branch));
+
+    }
+
     @Operation(summary = "Get all loans updated within a specified date range")
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "Successful operation", content = {
@@ -159,7 +181,7 @@ public class DashboardFilterController {
         token = retrieveToken(authorizationHeader);
         UserProfileDto userProfile = CommonUtil.getUserDetails(retrieveUserDetailsService, token);
         if (isCorporateLoan(loanType))
-            return ResponseEntity.ok(dashboardFilterService.getAllLoansByLastUpdatedOn(startDate, endDate,CommonUtil.pageable(page, size)
+            return ResponseEntity.ok(corporateDashboardFilterService.getAllLoansByLastUpdatedOn(startDate, endDate,CommonUtil.pageable(page, size)
                     ,httpServletRequest, userProfile, token)).getBody();
 
         return ResponseEntity.ok(dashboardFilterService.getAllLoansByLastUpdatedOn(startDate, endDate,CommonUtil.pageable(page, size)
