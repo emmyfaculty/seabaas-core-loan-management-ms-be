@@ -20,6 +20,8 @@ public class LoanOutstandingBalanceDto {
     private Double totalFeesAndTaxesOwed;
     private Double totalInterestOwed;
     private Double totalPenalty;
+    private boolean aScheduledRepaymentDue;
+    private boolean aScheduledRepaymentLate;
     @JsonProperty(access = JsonProperty.Access.WRITE_ONLY)
     @Schema(hidden = true)
     private HashMap<String, TaxResponseBodyDto> taxResponsesCacheMap;
