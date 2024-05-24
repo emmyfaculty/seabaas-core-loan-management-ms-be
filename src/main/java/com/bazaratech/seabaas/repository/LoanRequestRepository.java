@@ -44,7 +44,7 @@ public interface LoanRequestRepository extends JpaRepository<LoanRequestModel, U
 
     Optional<LoanRequestModel> findByRequestIdAndApplicationStageAndRequestStatusAndIsLoanRequestOrderByDateCreatedDesc(UUID loanId, LoanActivityState applicationStage, RequestStatusEnum active, boolean isLoanRequest);
 
-    Optional<LoanRequestModel> findByLoanIdAndRequestStatusAndIsLoanRequestAndIsLoanRecordOrderByDateCreatedDesc(UUID loanId, RequestStatusEnum requestStatusEnum, boolean isLoanRequest, boolean isLoanRecord);
+    Optional<LoanRequestModel> findByRequestIdAndRequestStatusAndIsLoanRequestAndIsLoanRecordOrderByDateCreatedDesc(UUID loanId, RequestStatusEnum requestStatusEnum, boolean isLoanRequest, boolean isLoanRecord);
 
     List<LoanRequestModel> findAllByStatus(LoanStatus loanStatus);
 
@@ -52,7 +52,7 @@ public interface LoanRequestRepository extends JpaRepository<LoanRequestModel, U
 
     Page<LoanRequestModel> findAllByApplicationStageAndRequestStatusAndIsLoanRequestOrderByDateCreated(LoanActivityState loanActivityState, RequestStatusEnum status,boolean isLoanRequest, Pageable pageable);
 
-    Page<LoanRequestModel> findAll(Specification<LoanModel> spec, Pageable pageable);
+    Page<LoanRequestModel> findAll(Specification<LoanRequestModel> spec, Pageable pageable);
 
     List<LoanRequestModel> findAllByStatusAndDisburseMethod(LoanStatus status, DisbursementMethodEnum disbursementMethod);
 

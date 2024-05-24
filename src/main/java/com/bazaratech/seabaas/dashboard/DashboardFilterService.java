@@ -12,11 +12,14 @@ import com.bazaratech.seabaas.dto.response.ResponseStatusDto;
 import com.bazaratech.seabaas.enums.*;
 import com.bazaratech.seabaas.model.LoanActivityModel;
 import com.bazaratech.seabaas.model.LoanModel;
+import com.bazaratech.seabaas.model.LoanRequestModel;
 import com.bazaratech.seabaas.model.criteriaquery.ApplicationStageCountCriteria;
 import com.bazaratech.seabaas.repository.LoanActivityRepository;
 import com.bazaratech.seabaas.repository.LoanRepository;
+import com.bazaratech.seabaas.repository.LoanRequestRepository;
 import com.bazaratech.seabaas.util.ModelMapperUtil;
 import com.bazaratech.seabaas.util.SystemsAuditUtil;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.google.common.base.Strings;
 import jakarta.persistence.criteria.Predicate;
 import jakarta.servlet.http.HttpServletRequest;
@@ -43,6 +46,7 @@ import static com.bazaratech.seabaas.util.CommonUtil.getLoanResponseBodyDto;
 @Slf4j
 public class DashboardFilterService {
     private final LoanRepository loanRepository;
+    private final LoanRequestRepository loanRequestRepository;
     private final LoanActivityRepository loanActivityRepository;
     private final static String START_OF_DAY_DATE_FORMAT= "yyyy-MM-dd 00:00:00.0000";
     private final static String END_OF_DAY_DATE_FORMAT= "yyyy-MM-dd HH:mm:ss.SSSS";
@@ -56,9 +60,10 @@ public class DashboardFilterService {
     Map<String, String> changedFields = new HashMap<>();
 
     public DashboardFilterService(LoanRepository loanRepository,
-                                  LoanActivityRepository loanActivityRepository, SystemsAuditUtil systemsAuditUtil,
+                                  LoanRequestRepository loanRequestRepository, LoanActivityRepository loanActivityRepository, SystemsAuditUtil systemsAuditUtil,
                                   AuditLogPublisherService auditLogPublisherService, ApplicationStageCountCriteria applicationStageCountCriteria) {
         this.loanRepository = loanRepository;
+        this.loanRequestRepository = loanRequestRepository;
         this.loanActivityRepository = loanActivityRepository;
         this.systemsAuditUtil = systemsAuditUtil;
         this.auditLogPublisherService = auditLogPublisherService;
@@ -81,6 +86,7 @@ public class DashboardFilterService {
         return offsetDateTime.toLocalDate();
     }
 
+    //Todo: To confirm and ascertain the type of request this is meant for
     public ResponseBodyWrapperDto<Page<LoanResponseBodyDto>> getAllLoansByLastUpdatedOn(String startDate, String endDate, Pageable pageable
             , HttpServletRequest httpServletRequest, UserProfileDto userProfile, String token) {
 
@@ -135,7 +141,7 @@ public class DashboardFilterService {
         RequestDashboardSummaryDto requestDashboardSummaryDto = new RequestDashboardSummaryDto();
         long totalCount = 0;
         //Run fetch and calculation operation on DB level
-        List<ApplicationStageCountDto> applicationStageCountDtos = retrieveApplicationStageCountDtos(sentTo,initiatedBy, userProfile.getId(), branch, true, null, PRODUCT_TYPE_NAME);
+        List<ApplicationStageCountDto> applicationStageCountDtos = retrieveApplicationStageCountDtos(sentTo,initiatedBy, userProfile.getId(), branch, true, null);
 
         for (ApplicationStageCountDto applicationStageCountDto: applicationStageCountDtos) {
             if (applicationStageCountDto.getApplicationStage() != null) {
@@ -167,7 +173,7 @@ public class DashboardFilterService {
     }
 
     private List<ApplicationStageCountDto> retrieveApplicationStageCountDtos(ApprovalByEnum sentToOrApprovedBy, InitiatedByEnum initiatedByOrCreatedBy,
-                                                                             UUID userId, String branch, Boolean isLoanRequest, Boolean isLoanRecord,String loanProductType) {
+                                                                             UUID userId, String branch, Boolean isLoanRequest, Boolean isLoanRecord) {
 
         if (initiatedByOrCreatedBy != null) {
             switch (initiatedByOrCreatedBy) {
@@ -207,10 +213,10 @@ public class DashboardFilterService {
             , UserProfileDto userProfile, String token) {
         startTime = LocalDateTime.now();
 
-        Optional<LoanModel> existingLoanOptional = loanRepository.findByLoanIdAndRequestStatusAndIsLoanRequestAndIsLoanRecordOrderByDateCreatedDesc(loanId, RequestStatusEnum.ACTIVE, false, false);
+        Optional<LoanRequestModel> existingLoanOptional = loanRequestRepository.findByRequestIdAndRequestStatusAndIsLoanRequestAndIsLoanRecordOrderByDateCreatedDesc(loanId, RequestStatusEnum.ACTIVE, false, false);
         //.orElseThrow(() -> new NotFoundException("Loan with loan id: " + loanId + " not found"));
         assert existingLoanOptional.isPresent();
-        LoanModel existingLoan = existingLoanOptional.get();
+        LoanRequestModel existingLoan = existingLoanOptional.get();
 
         existingLoan.setRequestStatus(RequestStatusEnum.INACTIVE);
         existingLoan.setDeleteBy(String.format("%s %s",userProfile.getFirstname(), userProfile.getLastname()));
@@ -223,12 +229,12 @@ public class DashboardFilterService {
         loanResponse.setLoanAccount(null);
         loanResponse.setLoanId(null);
 
-        loanRepository.save(existingLoan);
+        loanRequestRepository.save(existingLoan);
 
         //log loan activities
         systemsAuditUtil.populateSuccessCall(auditLogPublisherService,token,userProfile,httpServletRequest,
                 "","",startTime,"cancel-loan", changedFields.toString());
-        logLoanActivities(existingLoan, LoanActivityState.CANCELLED, "Individual loan booking cancelled by +"+String.format("%s %s",userProfile.getFirstname(), userProfile.getLastname()));
+        logLoanActivities(new ObjectMapper().convertValue(existingLoan, LoanModel.class), LoanActivityState.CANCELLED, "Individual loan booking cancelled by +"+String.format("%s %s",userProfile.getFirstname(), userProfile.getLastname()));
 
         return new ResponseBodyWrapperDto<>(createResponseStatusDto(), loanResponse);
     }
@@ -367,7 +373,7 @@ public class DashboardFilterService {
 
         List<LoanActivityState> activityStates = retrieveLoanActivityStates(loanStatuses);
         // Apply filters based on the provided parameters
-        Page<LoanModel> loansPage = applyFilters(userProfile, activityStates, reviewers, branch, sentTo, initiatedBy,startDate,endDate, pageable);
+        Page<LoanRequestModel> loansPage = applyFilters(userProfile, activityStates, reviewers, branch, sentTo, initiatedBy,startDate,endDate, pageable);
 
         // Convert entities to DTOs
         Page<LoanResponseBodyDto> loanDtoPage = loansPage.map(loanRequest -> {
@@ -404,11 +410,11 @@ public class DashboardFilterService {
         return loanActivityStates;
     }
 
-    private Page<LoanModel> applyFilters(UserProfileDto userProfile, List<LoanActivityState> loanStatuses, String reviewers,
+    private Page<LoanRequestModel> applyFilters(UserProfileDto userProfile, List<LoanActivityState> loanStatuses, String reviewers,
                                          String branch, ApprovalByEnum sentTo, InitiatedByEnum initiatedBy,
                                          String startDate, String endDate,
                                          Pageable pageable) {
-        Specification<LoanModel> spec = Specification.where(null);
+        Specification<LoanRequestModel> spec = Specification.where(null);
         Timestamp fromDate;
         Timestamp toDate;
         if (startDate != null && endDate != null){
@@ -507,7 +513,7 @@ public class DashboardFilterService {
         spec = spec.and((root, query, criteriaBuilder) ->
                 criteriaBuilder.equal(root.get("isLoanRequest"), true));
 
-        return loanRepository.findAll(spec, pageable);
+        return loanRequestRepository.findAll(spec, pageable);
     }
 
     private Timestamp getFormattedDate(LocalDateTime startDate, String pattern) {
@@ -543,7 +549,7 @@ public class DashboardFilterService {
         RecordDashboardSummaryDto recordDashboardSummaryDto = new RecordDashboardSummaryDto();
         long totalCount = 0;
         //Run fetch and calculation operation on DB level
-        List<ApplicationStageCountDto> applicationStageCountDtos = retrieveApplicationStageCountDtos(sentTo,initiatedBy, userProfile.getId(), branch, null, true, PRODUCT_TYPE_NAME);
+        List<ApplicationStageCountDto> applicationStageCountDtos = retrieveApplicationStageCountDtos(sentTo,initiatedBy, userProfile.getId(), branch, null, true);
 
         for (ApplicationStageCountDto applicationStageCountDto: applicationStageCountDtos) {
             if (applicationStageCountDto.getApplicationStage() != null) {

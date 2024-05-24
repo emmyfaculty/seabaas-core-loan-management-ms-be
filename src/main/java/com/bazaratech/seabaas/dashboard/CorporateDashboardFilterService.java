@@ -18,9 +18,11 @@ import com.bazaratech.seabaas.enums.LoanTypesEnum;
 import com.bazaratech.seabaas.enums.RequestStatusEnum;
 import com.bazaratech.seabaas.model.LoanActivityModel;
 import com.bazaratech.seabaas.model.LoanModel;
+import com.bazaratech.seabaas.model.LoanRequestModel;
 import com.bazaratech.seabaas.model.criteriaquery.ApplicationStageCountCriteria;
 import com.bazaratech.seabaas.repository.LoanActivityRepository;
 import com.bazaratech.seabaas.repository.LoanRepository;
+import com.bazaratech.seabaas.repository.LoanRequestRepository;
 import com.bazaratech.seabaas.util.ModelMapperUtil;
 import com.bazaratech.seabaas.util.SystemsAuditUtil;
 import com.google.common.base.Strings;
@@ -55,6 +57,7 @@ import static com.bazaratech.seabaas.util.CommonUtil.getLoanResponseBodyDto;
 @Slf4j
 public class CorporateDashboardFilterService {
     private final LoanRepository loanRepository;
+    private final LoanRequestRepository loanRequestRepository;
     private final LoanActivityRepository loanActivityRepository;
     private final static String START_OF_DAY_DATE_FORMAT= "yyyy-MM-dd 00:00:00.0000";
     private final static String END_OF_DAY_DATE_FORMAT= "yyyy-MM-dd HH:mm:ss.SSSS";
@@ -68,9 +71,10 @@ public class CorporateDashboardFilterService {
     Map<String, String> changedFields = new HashMap<>();
 
     public CorporateDashboardFilterService(LoanRepository loanRepository,
-                                           LoanActivityRepository loanActivityRepository, SystemsAuditUtil systemsAuditUtil,
+                                           LoanRequestRepository loanRequestRepository, LoanActivityRepository loanActivityRepository, SystemsAuditUtil systemsAuditUtil,
                                            AuditLogPublisherService auditLogPublisherService, ApplicationStageCountCriteria applicationStageCountCriteria) {
         this.loanRepository = loanRepository;
+        this.loanRequestRepository = loanRequestRepository;
         this.loanActivityRepository = loanActivityRepository;
         this.systemsAuditUtil = systemsAuditUtil;
         this.auditLogPublisherService = auditLogPublisherService;
@@ -374,7 +378,7 @@ public class CorporateDashboardFilterService {
 
         List<LoanActivityState> activityStates = retrieveLoanActivityStates(loanStatuses);
         // Apply filters based on the provided parameters
-        Page<LoanModel> loansPage = applyFilters(userProfile, activityStates, reviewers, branch, sentTo, initiatedBy,startDate,endDate, pageable);
+        Page<LoanRequestModel> loansPage = applyFilters(userProfile, activityStates, reviewers, branch, sentTo, initiatedBy,startDate,endDate, pageable);
 
         // Convert entities to DTOs
         Page<LoanResponseBodyDto> loanDtoPage = loansPage.map(loanRequest -> {
@@ -412,11 +416,11 @@ public class CorporateDashboardFilterService {
         return loanActivityStates;
     }
 
-    private Page<LoanModel> applyFilters(UserProfileDto userProfile, List<LoanActivityState> loanStatuses, String reviewers,
+    private Page<LoanRequestModel> applyFilters(UserProfileDto userProfile, List<LoanActivityState> loanStatuses, String reviewers,
                                          String branch, ApprovalByEnum sentTo, InitiatedByEnum initiatedBy,
                                          String startDate, String endDate,
                                          Pageable pageable) {
-        Specification<LoanModel> spec = Specification.where(null);
+        Specification<LoanRequestModel> spec = Specification.where(null);
         Timestamp fromDate;
         Timestamp toDate;
         if (startDate != null && endDate != null){
@@ -510,7 +514,7 @@ public class CorporateDashboardFilterService {
         spec = spec.and((root, query, criteriaBuilder) ->
                 criteriaBuilder.equal(root.get("isLoanRequest"), true));
 
-        return loanRepository.findAll(spec, pageable);
+        return loanRequestRepository.findAll(spec, pageable);
     }
 
     private Timestamp getFormattedDate(LocalDateTime startDate, String pattern) {
