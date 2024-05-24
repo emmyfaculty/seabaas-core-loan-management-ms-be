@@ -1,5 +1,6 @@
 package com.bazaratech.seabaas.model;
 
+import com.bazaratech.seabaas.dto.LoanDto;
 import com.bazaratech.seabaas.enums.DisbursementAccountSourceEnum;
 import com.bazaratech.seabaas.enums.DisbursementMethodEnum;
 import com.bazaratech.seabaas.enums.InterestAccrualOptionEnum;
@@ -33,11 +34,14 @@ import lombok.Data;
 import lombok.Getter;
 import lombok.Setter;
 import org.hibernate.annotations.GenericGenerator;
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
 
 import java.io.Serializable;
 import java.math.BigDecimal;
 import java.math.BigInteger;
 import java.sql.Timestamp;
+import java.util.Collection;
 import java.util.UUID;
 
 /**
@@ -403,7 +407,7 @@ public class LoanRequestModel implements Serializable {
     @JsonBackReference
     @ManyToOne
     @Column(name = "loanId")
-    private String loanId;
+    private UUID loanId;
 /*
     @JsonManagedReference
     @OneToMany(fetch = FetchType.EAGER,cascade= CascadeType.ALL, mappedBy = "loanId")
