@@ -1,9 +1,8 @@
-create table if not exists "loan_request"
+create table if not exists "loan_management_request"
 (
-    id                             uuid                                                   not null
-    constraint "PK_LoanRequest"
-    primary key,
+    id                             uuid                                                   not null constraint "PK_LoanManagementRequest" primary key,
     product_id                     uuid,
+    loan_id                        uuid,
     customer_name                  varchar(100)                                           not null,
     customer_id                    varchar(100)                                           not null,
     acct_no                        varchar(20)                                            not null,
@@ -100,12 +99,11 @@ create table if not exists "loan_request"
     loan_request_type              varchar(50)    default 'BOOKING'::character varying,
     disburse_amount                numeric(19, 4),
     changed_columns                text,
-    supporting_document                text,
     account_id                     varchar(100)
     );
 
-create unique index if not exists "IX_LoanRequest_LoanAccount"
-    on "loan_request" (loan_account);
+create unique index if not exists "IX_LoanManagementRequest_LoanAccount"
+    on "loan_management_request" (loan_account);
 
-create index if not exists "IX_LoanRequest_ProductId"
-    on "loan_request" (product_id);
+create index if not exists "IX_LoanManagementRequest_ProductId"
+    on "loan_management_request" (product_id);

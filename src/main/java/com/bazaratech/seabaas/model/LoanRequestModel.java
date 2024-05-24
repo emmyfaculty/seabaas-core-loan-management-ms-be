@@ -1,6 +1,5 @@
 package com.bazaratech.seabaas.model;
 
-import com.bazaratech.seabaas.dto.LoanDto;
 import com.bazaratech.seabaas.enums.DisbursementAccountSourceEnum;
 import com.bazaratech.seabaas.enums.DisbursementMethodEnum;
 import com.bazaratech.seabaas.enums.InterestAccrualOptionEnum;
@@ -15,6 +14,7 @@ import com.bazaratech.seabaas.enums.LoanTenorPeriod;
 import com.bazaratech.seabaas.enums.MoratoriumDuration;
 import com.bazaratech.seabaas.enums.RepaymentAccountSourceEnum;
 import com.bazaratech.seabaas.enums.RequestStatusEnum;
+import com.fasterxml.jackson.annotation.JsonBackReference;
 import jakarta.persistence.Basic;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -22,7 +22,9 @@ import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.Id;
+import jakarta.persistence.JoinColumn;
 import jakarta.persistence.Lob;
+import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
 import jakarta.persistence.Temporal;
 import jakarta.persistence.TemporalType;
@@ -31,14 +33,11 @@ import lombok.Data;
 import lombok.Getter;
 import lombok.Setter;
 import org.hibernate.annotations.GenericGenerator;
-import org.hibernate.annotations.JdbcTypeCode;
-import org.hibernate.type.SqlTypes;
 
 import java.io.Serializable;
 import java.math.BigDecimal;
 import java.math.BigInteger;
 import java.sql.Timestamp;
-import java.util.Collection;
 import java.util.UUID;
 
 /**
@@ -47,7 +46,7 @@ import java.util.UUID;
  */
 @Data
 @Entity
-@Table(name = "loan_request")
+@Table(name = "loan_management_request")
 @Setter
 @Getter
 public class LoanRequestModel implements Serializable {
@@ -58,7 +57,7 @@ public class LoanRequestModel implements Serializable {
     @GeneratedValue(generator = "uuid2")
     @GenericGenerator(name = "uuid2", strategy = "uuid2")
     @Column(name = "id", columnDefinition = "BINARY(16)")
-    private UUID loanId;
+    private UUID requestId;
 
     @NotNull
     @Basic(optional = false)
@@ -399,5 +398,47 @@ public class LoanRequestModel implements Serializable {
     @Column(name = "tranches", columnDefinition = "jsonb")
     @JdbcTypeCode(SqlTypes.JSON)
     private Collection<LoanDto.DisbursementTranche> tranches;
+
+    @JoinColumn(name = "loan_id", referencedColumnName = "id")
+    @JsonBackReference
+    @ManyToOne
+    @Column(name = "loanId")
+    private String loanId;
+/*
+    @JsonManagedReference
+    @OneToMany(fetch = FetchType.EAGER,cascade= CascadeType.ALL, mappedBy = "loanId")
+    private Collection<DisburseLoanDetailsModel> disburseLoanDetailsCollection;
+
+    @JsonManagedReference
+    @OneToMany(fetch = FetchType.EAGER,cascade= CascadeType.ALL, mappedBy = "loanId")
+    private Collection<InterestAccrualActivityModel> interestAccrualActivityCollection;
+
+        @JsonManagedReference
+        @OneToMany(fetch = FetchType.EAGER,cascade= CascadeType.ALL, mappedBy = "loanId")
+        private Collection<LoanRepaymentActivityModel> loanRepaymentActivityCollection;
+
+    @JsonManagedReference
+    @OneToMany(fetch = FetchType.EAGER,cascade= CascadeType.ALL, mappedBy = "loanId")
+    private Collection<LoanActivityModel> loanActivityCollection;
+
+    @JsonManagedReference
+    @OneToMany(fetch = FetchType.EAGER,cascade= CascadeType.ALL, mappedBy = "loanId")
+    private Collection<LoanReconciliationActivityModel> loanReconciliationActivityCollection;
+
+    @JsonManagedReference
+    @OneToMany(fetch = FetchType.EAGER,cascade= CascadeType.ALL,mappedBy = "loanId")
+    private Collection<LoanRepaymentScheduleModel> loanRepaymentScheduleCollection;
+    @JsonManagedReference
+    @OneToMany(fetch = FetchType.EAGER,cascade= CascadeType.ALL, mappedBy = "loanId")
+    private Collection<LoanAssetModel> loanAssetCollection;
+
+        @JsonManagedReference
+        @OneToOne(fetch = FetchType.EAGER,cascade= CascadeType.ALL, mappedBy = "loanId")
+        private LoanDefaultersModel loanDefaulters;
+
+    @JsonManagedReference
+    @OneToMany(fetch = FetchType.EAGER, cascade = CascadeType.ALL, mappedBy = "loanId")
+    private Collection<LoanDisbursementModel> disbursementTranches;
+    */
 }
 
