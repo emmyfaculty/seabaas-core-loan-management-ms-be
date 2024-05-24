@@ -109,3 +109,10 @@ create unique index if not exists "IX_LoanManagementRequest_LoanAccount"
 
 create index if not exists "IX_LoanManagementRequest_ProductId"
     on "loan_management_request" (product_id);
+
+
+alter table "loan_activity"
+DROP CONSTRAINT if exists FK_LoanActivity_Loan_LoanId;
+
+alter table "loan_activity"
+     ALTER COLUMN loan_id DROP NOT NULL;

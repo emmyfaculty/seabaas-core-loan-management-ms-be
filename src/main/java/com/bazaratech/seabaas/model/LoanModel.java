@@ -7,6 +7,7 @@ import java.sql.Timestamp;
 import java.util.Collection;
 import java.util.UUID;
 import com.bazaratech.seabaas.enums.*;
+import com.bazaratech.seabaas.interfaces.LoanModelInterface;
 import com.fasterxml.jackson.annotation.JsonManagedReference;
 import jakarta.persistence.*;
 import jakarta.validation.constraints.NotNull;
@@ -25,7 +26,7 @@ import org.hibernate.annotations.Type;
 @NoArgsConstructor
 @AllArgsConstructor
 @Builder
-public class LoanModel implements Serializable {
+public class LoanModel implements LoanModelInterface {
     private static final long serialVersionUID = 1L;
     @Id
     @Basic(optional = false)

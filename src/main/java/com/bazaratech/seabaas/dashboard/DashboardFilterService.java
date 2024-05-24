@@ -17,6 +17,7 @@ import com.bazaratech.seabaas.model.criteriaquery.ApplicationStageCountCriteria;
 import com.bazaratech.seabaas.repository.LoanActivityRepository;
 import com.bazaratech.seabaas.repository.LoanRepository;
 import com.bazaratech.seabaas.repository.LoanRequestRepository;
+import com.bazaratech.seabaas.util.DashboardFiltersCommonUtil;
 import com.bazaratech.seabaas.util.ModelMapperUtil;
 import com.bazaratech.seabaas.util.SystemsAuditUtil;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -137,106 +138,19 @@ public class DashboardFilterService {
 
     public ResponseBodyWrapperDto<RequestDashboardSummaryDto> getRequestDashboardSummary(HttpServletRequest httpServletRequest
             , UserProfileDto userProfile, String token, ApprovalByEnum sentTo, InitiatedByEnum initiatedBy, String branch) {
-        startTime = LocalDateTime.now();
-        RequestDashboardSummaryDto requestDashboardSummaryDto = new RequestDashboardSummaryDto();
-        long totalCount = 0;
-        //Run fetch and calculation operation on DB level
-        List<ApplicationStageCountDto> applicationStageCountDtos = retrieveApplicationStageCountDtos(sentTo,initiatedBy, userProfile.getId(), branch, true, null);
-
-        for (ApplicationStageCountDto applicationStageCountDto: applicationStageCountDtos) {
-            if (applicationStageCountDto.getApplicationStage() != null) {
-                switch (applicationStageCountDto.getApplicationStage()) {
-                    case APPROVED :
-                        requestDashboardSummaryDto.setApproved(applicationStageCountDto.getCount());
-                        totalCount += applicationStageCountDto.getCount();
-                        break;
-                    case IN_REVIEW:
-                        requestDashboardSummaryDto.setInReview(applicationStageCountDto.getCount());
-                        totalCount += applicationStageCountDto.getCount();
-                        break;
-                    case IN_ISSUE:
-                        requestDashboardSummaryDto.setInIssue(applicationStageCountDto.getCount());
-                        totalCount += applicationStageCountDto.getCount();
-                        break;
-                    case DRAFT:
-                        requestDashboardSummaryDto.setDraft(applicationStageCountDto.getCount());
-                        totalCount += applicationStageCountDto.getCount();
-                        break;
-                }
-            }
-        }
-        requestDashboardSummaryDto.setAll(totalCount);
-        systemsAuditUtil.populateSuccessCall(auditLogPublisherService,token,userProfile,httpServletRequest, "",""
-                ,startTime,"dashboard-filter-request-summary", changedFields.toString());
-
-        return new ResponseBodyWrapperDto<>(createResponseStatusDto(), requestDashboardSummaryDto);
-    }
-
-    private List<ApplicationStageCountDto> retrieveApplicationStageCountDtos(ApprovalByEnum sentToOrApprovedBy, InitiatedByEnum initiatedByOrCreatedBy,
-                                                                             UUID userId, String branch, Boolean isLoanRequest, Boolean isLoanRecord) {
-
-        if (initiatedByOrCreatedBy != null) {
-            switch (initiatedByOrCreatedBy) {
-                case ME:
-                    return applicationStageCountCriteria.countAllByApplicationStage(userId, null, null,
-                            isLoanRequest, isLoanRecord, PRODUCT_TYPE_NAME);
-
-                case MY_TEAM:
-                    return applicationStageCountCriteria.countAllByApplicationStage(null, null, branch,
-                            isLoanRequest, isLoanRecord, PRODUCT_TYPE_NAME);
-
-                case SYSTEM_WIDE:
-                    break;
-            }
-        }
-
-        // Apply filtering logic based on sentTo
-        if (sentToOrApprovedBy != null) {
-            switch (sentToOrApprovedBy) {
-                case ME:
-                    return applicationStageCountCriteria.countAllByApplicationStage(null, userId, null,
-                            isLoanRequest, isLoanRecord, PRODUCT_TYPE_NAME);
-                case MY_TEAM:
-                    return applicationStageCountCriteria.countAllByApplicationStage(null, null, branch,
-                            isLoanRequest, isLoanRecord,PRODUCT_TYPE_NAME);
-
-                case SYSTEM_WIDE:
-                    break;
-            }
-        }
-
-        return applicationStageCountCriteria.countAllByApplicationStage(null, null, null,
-                isLoanRequest, isLoanRecord, PRODUCT_TYPE_NAME);
+        return DashboardFiltersCommonUtil.getRequestDashboardSummary(httpServletRequest, userProfile, token, sentTo, initiatedBy, branch, true, PRODUCT_TYPE_NAME, systemsAuditUtil, auditLogPublisherService, applicationStageCountCriteria);
     }
 
     public ResponseBodyWrapperDto<LoanResponseBodyDto> cancelLoan(UUID loanId, HttpServletRequest httpServletRequest
             , UserProfileDto userProfile, String token) {
-        startTime = LocalDateTime.now();
 
-        Optional<LoanRequestModel> existingLoanOptional = loanRequestRepository.findByRequestIdAndRequestStatusAndIsLoanRequestAndIsLoanRecordOrderByDateCreatedDesc(loanId, RequestStatusEnum.ACTIVE, false, false);
-        //.orElseThrow(() -> new NotFoundException("Loan with loan id: " + loanId + " not found"));
-        assert existingLoanOptional.isPresent();
-        LoanRequestModel existingLoan = existingLoanOptional.get();
-
-        existingLoan.setRequestStatus(RequestStatusEnum.INACTIVE);
-        existingLoan.setDeleteBy(String.format("%s %s",userProfile.getFirstname(), userProfile.getLastname()));
-        existingLoan.setDeletedById(userProfile.getId());
-        existingLoan.setDeletedDate(getCurrentTimestamp());
-        existingLoan.setApplicationStage(LoanActivityState.CANCELLED);
-
-        LoanResponseBodyDto loanResponse = new LoanResponseBodyDto();
-        loanResponse.setLoan(null);
-        loanResponse.setLoanAccount(null);
-        loanResponse.setLoanId(null);
-
-        loanRequestRepository.save(existingLoan);
-
-        //log loan activities
-        systemsAuditUtil.populateSuccessCall(auditLogPublisherService,token,userProfile,httpServletRequest,
-                "","",startTime,"cancel-loan", changedFields.toString());
-        logLoanActivities(new ObjectMapper().convertValue(existingLoan, LoanModel.class), LoanActivityState.CANCELLED, "Individual loan booking cancelled by +"+String.format("%s %s",userProfile.getFirstname(), userProfile.getLastname()));
-
-        return new ResponseBodyWrapperDto<>(createResponseStatusDto(), loanResponse);
+        return DashboardFiltersCommonUtil.cancelLoan(loanId,
+                httpServletRequest,
+                userProfile,
+                token,
+                loanRequestRepository,
+                 systemsAuditUtil,
+                 auditLogPublisherService, loanActivityRepository);
     }
 
     //FILTERING LOAN RECORDS
@@ -545,38 +459,6 @@ public class DashboardFilterService {
     }
 
     public ResponseBodyWrapperDto<RecordDashboardSummaryDto> getRecordDashboardSummary(HttpServletRequest httpServletRequest, UserProfileDto userProfile, String token, ApprovalByEnum sentTo, InitiatedByEnum initiatedBy, String branch) {
-        startTime = LocalDateTime.now();
-        RecordDashboardSummaryDto recordDashboardSummaryDto = new RecordDashboardSummaryDto();
-        long totalCount = 0;
-        //Run fetch and calculation operation on DB level
-        List<ApplicationStageCountDto> applicationStageCountDtos = retrieveApplicationStageCountDtos(sentTo,initiatedBy, userProfile.getId(), branch, null, true);
-
-        for (ApplicationStageCountDto applicationStageCountDto: applicationStageCountDtos) {
-            if (applicationStageCountDto.getApplicationStage() != null) {
-                switch (applicationStageCountDto.getApplicationStage()) {
-                    case APPROVED :
-                        recordDashboardSummaryDto.setApproved(applicationStageCountDto.getCount());
-                        totalCount += applicationStageCountDto.getCount();
-                        break;
-                    case PERFORMING:
-                        recordDashboardSummaryDto.setPerforming(applicationStageCountDto.getCount());
-                        totalCount += applicationStageCountDto.getCount();
-                        break;
-                    case NON_PERFORMING:
-                        recordDashboardSummaryDto.setNonPerforming(applicationStageCountDto.getCount());
-                        totalCount += applicationStageCountDto.getCount();
-                        break;
-                    case CLOSED:
-                        recordDashboardSummaryDto.setClosed(applicationStageCountDto.getCount());
-                        totalCount += applicationStageCountDto.getCount();
-                        break;
-                }
-            }
-        }
-        recordDashboardSummaryDto.setAll(totalCount);
-        systemsAuditUtil.populateSuccessCall(auditLogPublisherService,token,userProfile,httpServletRequest, "",""
-                ,startTime,"dashboard-filter-record-summary", changedFields.toString());
-
-        return new ResponseBodyWrapperDto<>(createResponseStatusDto(), recordDashboardSummaryDto);
+        return DashboardFiltersCommonUtil.getRecordDashboardSummary(httpServletRequest, userProfile, token, sentTo, initiatedBy, branch, true, PRODUCT_TYPE_NAME, systemsAuditUtil, auditLogPublisherService, applicationStageCountCriteria);
     }
 }

@@ -15,6 +15,7 @@ import com.bazaratech.seabaas.enums.LoanTenorPeriod;
 import com.bazaratech.seabaas.enums.MoratoriumDuration;
 import com.bazaratech.seabaas.enums.RepaymentAccountSourceEnum;
 import com.bazaratech.seabaas.enums.RequestStatusEnum;
+import com.bazaratech.seabaas.interfaces.LoanModelInterface;
 import com.fasterxml.jackson.annotation.JsonBackReference;
 import com.fasterxml.jackson.annotation.JsonManagedReference;
 import jakarta.persistence.Basic;
@@ -57,7 +58,7 @@ import java.util.UUID;
 @Table(name = "loan_management_request")
 @Setter
 @Getter
-public class LoanRequestModel implements Serializable {
+public class LoanRequestModel implements LoanModelInterface {
     private static final long serialVersionUID = 1L;
     @Id
     @Basic(optional = false)
