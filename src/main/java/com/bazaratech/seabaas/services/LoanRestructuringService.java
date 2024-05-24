@@ -266,7 +266,7 @@ public class LoanRestructuringService {
         restructuringLoanResponseDto.setUpdatedOn(existingLoan.getLastModifiedDate());
         restructuringLoanResponseDto.setReviewedBy(existingLoan.getReviewedBy());
         restructuringLoanResponseDto.setLoanTypeId(existingLoan.getLoanTypeId());
-        restructuringLoanResponseDto.setLoanTypeName(existingLoan.getLoanTypeName().toUpperCase());
+        restructuringLoanResponseDto.setLoanTypeName(existingLoan.getLoanTypeName());
         restructuringLoanResponseDto.setCreatedBy(existingLoan.getCreatedBy());
         restructuringLoanResponseDto.setIsDraft(existingLoan.getIsLoanDraft());
         restructuringLoanResponseDto.setIsRecord(existingLoan.getIsLoanRecord());

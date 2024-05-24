@@ -33,7 +33,7 @@ public interface LoanRequestRepository extends JpaRepository<LoanRequestModel, U
     List<LoanRequestModel> findByCreatedByIdAndApplicationStageAndRequestStatusOrderByDateCreatedDesc(UUID userId, LoanActivityState loanActivityState, RequestStatusEnum requestStatus);
     Optional<LoanRequestModel> findByLoanIdAndStatus(UUID id, LoanStatus status);
     Optional<LoanRequestModel> findByLoanId(UUID loanId);
-    Optional<LoanRequestModel> findByLoanIdAndRequestStatus(UUID loanId, RequestStatusEnum active);
+    Optional<LoanRequestModel> findByRequestIdAndRequestStatus(UUID loanId, RequestStatusEnum active);
 
     List<LoanRequestModel> findByIsLoanDraftAndRequestStatus(boolean status, RequestStatusEnum active);
     Page<LoanRequestModel> findByApplicationStageAndRequestStatusOrderByDateCreatedDesc(LoanActivityState loanActivityState, RequestStatusEnum active, Pageable pageable);
@@ -42,7 +42,7 @@ public interface LoanRequestRepository extends JpaRepository<LoanRequestModel, U
 
     Page<LoanRequestModel> findAllByLastModifiedDateBetweenAndRequestStatusAndLoanTypeNameInOrderByDateCreatedDesc(Timestamp lastModifiedDate, Timestamp lastModifiedDate2, RequestStatusEnum requestStatus, Pageable pageable, Collection<String> loanTypes);
 
-    Optional<LoanRequestModel> findByLoanIdAndApplicationStageAndRequestStatusAndIsLoanRequestOrderByDateCreatedDesc(UUID loanId, LoanActivityState applicationStage, RequestStatusEnum active,boolean isLoanRequest);
+    Optional<LoanRequestModel> findByRequestIdAndApplicationStageAndRequestStatusAndIsLoanRequestOrderByDateCreatedDesc(UUID loanId, LoanActivityState applicationStage, RequestStatusEnum active, boolean isLoanRequest);
 
     Optional<LoanRequestModel> findByLoanIdAndRequestStatusAndIsLoanRequestAndIsLoanRecordOrderByDateCreatedDesc(UUID loanId, RequestStatusEnum requestStatusEnum, boolean isLoanRequest, boolean isLoanRecord);
 

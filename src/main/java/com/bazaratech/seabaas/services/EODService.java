@@ -100,8 +100,8 @@ public class EODService {
         processScheduledDisbursement(accessToken);
         processDisbursedLoans(accessToken);
 
-        systemsAuditUtil.populateSuccessCall(auditLogPublisherService,accessToken,userProfile,httpServletRequest, "",""
-                ,startTime,"run-eod-service",changedFields.toString());
+        // systemsAuditUtil.populateSuccessCall(auditLogPublisherService,accessToken,userProfile,httpServletRequest, "",""
+        //         ,startTime,"run-eod-service",changedFields.toString());
         //log.info("EODService | runEODService | AuditLog Response: {}", new Gson().toJson(responseDto));
         return EodMessage;
 
@@ -179,7 +179,7 @@ public class EODService {
         loanRepository
                 .findAllByStatusInAndLoanTypeNameIn(Arrays.asList(LoanStatus.APPROVED, LoanStatus.DISBURSED), Arrays.asList(LoanTypesEnum.CORPORATE.name(), LoanTypesEnum.INDIVIDUAL.name()))
                 .stream()
-                .filter(loan -> CommonUtil.hasAnyDueTranchDisbusement(loan))
+                .filter(CommonUtil::hasAnyDueTranchDisbusement)
                 .forEach(loan -> {
                     log.info("Processing Loan disbursement for Loan ID [" + loan.getLoanId() + "]");
 
@@ -423,7 +423,7 @@ public class EODService {
                             schedule.setTotalAmountPaid(schedule.getTotalAmount());
                             schedule.setInterestPaid(schedule.getInterest());
                             schedule.setPrincipalPaid(schedule.getPrincipal());
-                            schedule.setPaymentStatus(LoanRepaymentStatus.PARTIALLY_PAID);
+                            schedule.setPaymentStatus(LoanRepaymentStatus.PAID);
                             
                             loanRepaymentScheduleRepository.save(schedule);
 

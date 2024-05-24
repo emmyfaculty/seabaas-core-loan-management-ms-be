@@ -2,7 +2,6 @@ create table if not exists "loan_management_request"
 (
     id                             uuid                                                   not null constraint "PK_LoanManagementRequest" primary key,
     product_id                     uuid,
-    loan_id                        uuid,
     customer_name                  varchar(100)                                           not null,
     customer_id                    varchar(100)                                           not null,
     acct_no                        varchar(20)                                            not null,
@@ -53,6 +52,7 @@ create table if not exists "loan_management_request"
     loan_account                   varchar(50),
     old_data                       text,
     is_notification_enabled        boolean        default false                           not null,
+    supporting_document            text,
     currency                       varchar(3),
     channel                        varchar(30),
     draft_level                    integer,
@@ -69,8 +69,8 @@ create table if not exists "loan_management_request"
     is_draft                       boolean        default false,
     reviewer_comment               text,
     product_name                   varchar(500),
-    is_request                     boolean        default false,
-    is_record                     boolean        default false,
+    is_request                     boolean        default true,
+    is_record                      boolean        default false,
     relationship_officer           varchar(200),
     is_super_user                  boolean        default false,
     is_staff                       boolean        default false,
@@ -93,12 +93,14 @@ create table if not exists "loan_management_request"
     product_type_id                uuid,
     loan_type_name                 varchar(200),
     loan_type_id                   uuid,
+    loan_id                         uuid,
     is_tranches_enabled            boolean        default false                           not null,
     interest_value_effective_date  varchar(20),
     interest_value_scheduled_date  timestamp,
     loan_request_type              varchar(50)    default 'BOOKING'::character varying,
     disburse_amount                numeric(19, 4),
     changed_columns                text,
+    tranches                text,
     account_id                     varchar(100)
     );
 

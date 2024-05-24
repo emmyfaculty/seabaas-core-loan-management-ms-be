@@ -1,7 +1,6 @@
 package com.bazaratech.seabaas.dto;
 
 import com.bazaratech.seabaas.enums.AccountEventEnum;
-import com.fasterxml.jackson.annotation.JsonBackReference;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import lombok.Getter;
 import lombok.Setter;

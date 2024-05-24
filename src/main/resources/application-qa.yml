@@ -9,6 +9,11 @@ logging:
         org:
             springframework:
                 web: DEBUG
+        com:
+            bazaratech:
+                seabaas:
+                    client:
+                        journal: DEBUG            
 server:
     port: 8082
     error:
@@ -35,6 +40,12 @@ spring:
             enabled: true
             max-file-size: 5MB
             max-request-size: 10MB
+    cloud:
+        openfeign:
+            client:
+                config:
+                    default:
+                        logger-level: FULL
 springdoc:
     api-docs:
         path: /loan-management-api-docs

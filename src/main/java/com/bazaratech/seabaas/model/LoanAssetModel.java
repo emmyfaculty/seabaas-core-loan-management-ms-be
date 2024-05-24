@@ -44,6 +44,8 @@ public class LoanAssetModel implements Serializable {
     @Basic(optional = false)
     @Column(name = "file_url")
     private String fileUrl;
+    @Column(name = "request_id")
+    private UUID requestId;
     @Column(name = "loan_id")
     private UUID loanId;
     @Column(name = "document_content")

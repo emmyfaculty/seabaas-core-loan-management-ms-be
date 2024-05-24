@@ -3,14 +3,11 @@ package com.bazaratech.seabaas.services;
 import com.bazaratech.seabaas.client.audit.AuditLogPublisherService;
 import com.bazaratech.seabaas.client.user.UserProfileDto;
 import com.bazaratech.seabaas.dto.LoanAssetDto;
-import com.bazaratech.seabaas.dto.request.RequestBodyWrapperDto;
 import com.bazaratech.seabaas.dto.response.ResponseBodyWrapperDto;
 import com.bazaratech.seabaas.dto.response.ResponseStatusDto;
-import com.bazaratech.seabaas.enums.LoanActivityState;
 import com.bazaratech.seabaas.exceptions.BadRequestException;
 import com.bazaratech.seabaas.exceptions.InternalErrorException;
 import com.bazaratech.seabaas.model.LoanAssetModel;
-import com.bazaratech.seabaas.model.SystemEventsAuditModel;
 import com.bazaratech.seabaas.repository.LoanAssetRepository;
 import com.bazaratech.seabaas.repository.LoanRepository;
 import com.bazaratech.seabaas.util.SystemsAuditUtil;
@@ -21,7 +18,6 @@ import org.modelmapper.ModelMapper;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
 
@@ -73,7 +69,7 @@ public class LoanAssetService {
                                                                        HttpServletRequest httpServletRequest, UserProfileDto userProfile, String token){
     LocalDateTime startTime = LocalDateTime.now();
     try {
-            List<LoanAssetDto> loanAssetDto = loanAssetRepository.findByLoanId(loanId)
+            List<LoanAssetDto> loanAssetDto = loanAssetRepository.findAllByRequestId(loanId)
                     .stream()
                     .map(model -> {
                          systemsAuditUtil.populateSuccessCall(auditLogPublisherService,token,userProfile,httpServletRequest, "","",startTime,"retrieve-loan-assets",changedFields.toString());

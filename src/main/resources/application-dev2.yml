@@ -8,7 +8,12 @@ logging:
     level:
         org:
             springframework:
-                web: DEBUG     
+                web: DEBUG    
+        com:
+            bazaratech:
+                seabaas:
+                    client:
+                        journal: DEBUG           
 server:
     port: 8082
     error:

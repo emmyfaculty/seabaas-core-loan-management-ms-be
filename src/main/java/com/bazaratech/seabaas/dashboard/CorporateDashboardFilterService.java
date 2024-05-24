@@ -14,6 +14,7 @@ import com.bazaratech.seabaas.enums.InitiatedByEnum;
 import com.bazaratech.seabaas.enums.LoanActivityState;
 import com.bazaratech.seabaas.enums.LoanFilterRecordStatus;
 import com.bazaratech.seabaas.enums.LoanFilterRequestStatus;
+import com.bazaratech.seabaas.enums.LoanTypesEnum;
 import com.bazaratech.seabaas.enums.RequestStatusEnum;
 import com.bazaratech.seabaas.model.LoanActivityModel;
 import com.bazaratech.seabaas.model.LoanModel;
@@ -62,8 +63,8 @@ public class CorporateDashboardFilterService {
     private final AuditLogPublisherService auditLogPublisherService;
     private final ApplicationStageCountCriteria applicationStageCountCriteria;
     LocalDateTime startTime = LocalDateTime.now();
-    private final String PRODUCT_TYPE_NAME = "Corporate";
-    List<String> LOAN_TYPES = List.of("Corporate");
+    private final String PRODUCT_TYPE_NAME = LoanTypesEnum.CORPORATE.toString();
+    List<String> LOAN_TYPES = List.of(LoanTypesEnum.CORPORATE.toString());
     Map<String, String> changedFields = new HashMap<>();
 
     public CorporateDashboardFilterService(LoanRepository loanRepository,
