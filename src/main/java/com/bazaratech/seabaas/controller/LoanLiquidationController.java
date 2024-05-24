@@ -3,7 +3,8 @@ package com.bazaratech.seabaas.controller;
 import com.bazaratech.seabaas.client.user.RetrieveUserDetailsService;
 import com.bazaratech.seabaas.client.user.UserProfileDto;
 import com.bazaratech.seabaas.dto.LoanOutstandingBalanceDto;
-import com.bazaratech.seabaas.dto.request.LoanLiquidationDto;
+import com.bazaratech.seabaas.dto.request.LoanLiquidationRequestDto;
+import com.bazaratech.seabaas.dto.request.LoanLiquidationReviewDto;
 import com.bazaratech.seabaas.dto.response.ResponseBodyWrapperDto;
 import com.bazaratech.seabaas.model.LoanLiquidationModel;
 import com.bazaratech.seabaas.services.LoanLiquidationService;
@@ -65,29 +66,64 @@ public class LoanLiquidationController {
 
     @PostMapping(value = "full-liquidation/request", produces = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<ResponseBodyWrapperDto<String>> requestFullLoanLiquidation(@RequestHeader("Authorization") String authorizationHeader,
-                                                                                     @RequestBody @Valid LoanLiquidationDto loanLiquidationDto){
+                                                                                     @RequestBody @Valid LoanLiquidationRequestDto loanLiquidationRequestDto){
 
         String token = retrieveToken(authorizationHeader);
         UserProfileDto userProfile = CommonUtil.getUserDetails(retrieveUserDetailsService, token);
-        return ResponseEntity.ok(loanLiquidationService.requestFullLoanLiquidation(loanLiquidationDto, userProfile, token, httpServletRequest));
+        return ResponseEntity.ok(loanLiquidationService.requestFullLoanLiquidation(loanLiquidationRequestDto, userProfile, token, httpServletRequest));
     }
 
 
-
-    @Operation(summary = "approve loan full liquidation", description = "approve loan full liquidation for a customer")
+    @Operation(summary = "Request partial loan liquidation", description = "Request to partially liquidate a customer's loan")
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "Successful operation", content = {
                     @Content(mediaType = "application/json", schema = @Schema(implementation = Map.class)) }),
             @ApiResponse(responseCode = "401",description = "Unauthorized", content = { @Content(schema = @Schema()) })
     })
 
-    @PostMapping(value = "full-liquidation/approve/{loanLiquidationId}", produces = MediaType.APPLICATION_JSON_VALUE)
-    public ResponseEntity<ResponseBodyWrapperDto<String>> approveFullLoanLiquidation(@RequestHeader(value = "accessToken") String token,
-                                                                                     @PathVariable(value = "loanLiquidationId") UUID loanLiquidationId){
+    @PostMapping(value = "partial-liquidation/request", produces = MediaType.APPLICATION_JSON_VALUE)
+    public ResponseEntity<ResponseBodyWrapperDto<String>> requestLoanPartialLiquidation(@RequestHeader("Authorization") String authorizationHeader,
+                                                                                     @RequestBody @Valid LoanLiquidationRequestDto loanLiquidationRequestDto){
 
+        String token = retrieveToken(authorizationHeader);
+        UserProfileDto userProfile = CommonUtil.getUserDetails(retrieveUserDetailsService, token);
+        return ResponseEntity.ok(loanLiquidationService.requestPartialLoanLiquidation(loanLiquidationRequestDto, userProfile, token, httpServletRequest));
+    }
+
+
+    @Operation(summary = "review loan full liquidation", description = "review loan full liquidation for a customer")
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "Successful operation", content = {
+                    @Content(mediaType = "application/json", schema = @Schema(implementation = Map.class)) }),
+            @ApiResponse(responseCode = "401",description = "Unauthorized", content = { @Content(schema = @Schema()) })
+    })
+
+    @PostMapping(value = "full-liquidation/review", produces = MediaType.APPLICATION_JSON_VALUE)
+    public ResponseEntity<ResponseBodyWrapperDto<String>> reviewFullLoanLiquidation(@RequestHeader("Authorization") String authorizationHeader,
+                                                                                     @RequestBody @Valid LoanLiquidationReviewDto loanLiquidationReviewDto){
+
+        String token = retrieveToken(authorizationHeader);
         UserProfileDto userProfile = CommonUtil.getUserDetails(retrieveUserDetailsService, token);
 
-        return ResponseEntity.ok(loanLiquidationService.approveFullLoanLiquidation(loanLiquidationId, userProfile, token,  httpServletRequest));
+        return ResponseEntity.ok(loanLiquidationService.reviewFullLoanLiquidation(loanLiquidationReviewDto, userProfile, token,  httpServletRequest));
+    }
+
+
+    @Operation(summary = "review loan full liquidation", description = "review loan full liquidation for a customer")
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "Successful operation", content = {
+                    @Content(mediaType = "application/json", schema = @Schema(implementation = Map.class)) }),
+            @ApiResponse(responseCode = "401",description = "Unauthorized", content = { @Content(schema = @Schema()) })
+    })
+
+    @PostMapping(value = "partial-liquidation/review", produces = MediaType.APPLICATION_JSON_VALUE)
+    public ResponseEntity<ResponseBodyWrapperDto<String>> reviewLoanPartialLiquidation(@RequestHeader("Authorization") String authorizationHeader,
+                                                                                    @RequestBody @Valid LoanLiquidationReviewDto loanLiquidationReviewDto){
+
+        String token = retrieveToken(authorizationHeader);
+        UserProfileDto userProfile = CommonUtil.getUserDetails(retrieveUserDetailsService, token);
+
+        return ResponseEntity.ok(loanLiquidationService.reviewPartialLoanLiquidation(loanLiquidationReviewDto, userProfile, token,  httpServletRequest));
     }
 
     @Operation(summary = "fetch all loan liquidation requests", description = "fetch all loan liquidation requests")
@@ -98,11 +134,12 @@ public class LoanLiquidationController {
     })
 
     @GetMapping(value = "", produces = MediaType.APPLICATION_JSON_VALUE)
-    public ResponseEntity<ResponseBodyWrapperDto<Page<LoanLiquidationModel>>> fetchAllLoanLiquidationRequests(@RequestHeader(value = "accessToken") String token,
+    public ResponseEntity<ResponseBodyWrapperDto<Page<LoanLiquidationModel>>> fetchAllLoanLiquidationRequests(@RequestHeader("Authorization") String authorizationHeader,
                                                                                                               @RequestParam(value = "page",  defaultValue = "0") int page,
                                                                                                               @RequestParam(value = "size", defaultValue = "50") int size){
 
-        CommonUtil.getUserDetails(retrieveUserDetailsService, token);
+        String token = retrieveToken(authorizationHeader);
+        UserProfileDto userProfile = CommonUtil.getUserDetails(retrieveUserDetailsService, token);
 
         return ResponseEntity.ok(loanLiquidationService.fetchAllLoanLiquidationRequest(page, size));
     }

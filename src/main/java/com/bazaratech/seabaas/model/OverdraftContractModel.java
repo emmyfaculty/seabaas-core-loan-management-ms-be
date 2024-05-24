@@ -9,6 +9,8 @@ import lombok.Getter;
 import lombok.Setter;
 import org.hibernate.annotations.GenericGenerator;
 
+import com.bazaratech.seabaas.enums.LoanTenorPeriod;
+
 @Entity
 @Table(name = "overdraft_contract")
 @Getter
@@ -56,6 +58,12 @@ public class OverdraftContractModel {
 
     @Column(name = "status")
     private String status;
+
+    @Column(name = "due_date_duration")
+    private LoanTenorPeriod dueDateDuration;
+
+    @Column(name = "due_date_duration_value")
+    private Integer dueDateDurationValue;
 
     @Column(name = "date_created")
     @Temporal(TemporalType.TIMESTAMP)
