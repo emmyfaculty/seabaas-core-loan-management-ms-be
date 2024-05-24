@@ -3,10 +3,12 @@ package com.bazaratech.seabaas.dto.request;
 import java.sql.Timestamp;
 import java.util.UUID;
 
+import com.bazaratech.seabaas.enums.LoanTenorPeriod;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.TemporalType;
+import jakarta.persistence.criteria.CriteriaBuilder.In;
 import lombok.Getter;
 import lombok.Setter;
 
@@ -21,5 +23,7 @@ public class OverdraftContractDto {
     private UUID accountUUID;
     private Integer interestRate;
     private Double overdraftLimit;
+    private Integer tenor; 
+    private LoanTenorPeriod tenorPeriod;
 
 }
