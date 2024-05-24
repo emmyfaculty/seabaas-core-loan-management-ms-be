@@ -9,6 +9,8 @@ import lombok.Getter;
 import lombok.Setter;
 import org.hibernate.annotations.GenericGenerator;
 
+import com.bazaratech.seabaas.enums.LoanTenorPeriod;
+
 @Entity
 @Table(name = "overdraft_session")
 @Getter
@@ -25,16 +27,16 @@ public class OverdraftSessionModel {
     private UUID id;
 
     @Column(name = "overdraft_id")
-    private UUID productId;
+    private UUID overdraftId;
 
     @Column(name = "principal")
-    private String principal;
+    private Double principal;
 
     @Column(name = "accrued_interest")
-    private String accruedInterest;
+    private Double accruedInterest;
 
     @Column(name = "taxes_and_charges")
-    private String taxesAndCharges;
+    private Double taxesAndCharges;
 
     @Column(name = "status")
     private String status;
