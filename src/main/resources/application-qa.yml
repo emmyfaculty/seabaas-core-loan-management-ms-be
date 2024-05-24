@@ -1,7 +1,7 @@
 lm:
     openapi:
         dev-url: http://localhost:8082
-        prod-url: https://loan-management-ms-be.dev.bepeerless.co
+        prod-url: https://loan-management-ms-be.qa.bepeerless.co
 logging:
     file:
         name: LOGS/loanManagement.log
@@ -13,7 +13,7 @@ logging:
             bazaratech:
                 seabaas:
                     client:
-                        journal: DEBUG            
+                        journal: DEBUG       
 server:
     port: 8082
     error:
