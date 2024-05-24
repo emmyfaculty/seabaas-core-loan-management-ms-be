@@ -493,7 +493,7 @@ public class LoanService {
 
     private LoanModel changeLoanObjectStatusToApproved(LoanActivityState loanActivityState, String comment, UserProfileDto user, LoanRequestModel existingLoanRequest, String accessToken) {
         mapper.registerModule(new JavaTimeModule());
-        LoanModel loanModel = null;
+        LoanModel loanModel = new LoanModel();
         BeanUtils.copyProperties(existingLoanRequest, loanModel);
         loanModel.setStatus(LoanStatus.CLOSED_REJECTED);
         String branchCode = "HQ";
@@ -891,7 +891,7 @@ public class LoanService {
         loanActivityModel.setCommentText(method);
         loanActivityModel.setTenantId(user.getTenant_id());
 
-        loanActivityRepository.save(loanActivityModel);
+        //loanActivityRepository.save(loanActivityModel);
         //}
     }
 
