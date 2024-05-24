@@ -395,11 +395,12 @@ public class LoanRequestModel implements Serializable {
     @Column(name = "account_id")
     private String accountId;
 
-    @JoinColumn(name = "loan_id", referencedColumnName = "id")
-    @JsonBackReference
-    @ManyToOne
-    @Column(name = "loanId")
-    private String loanId;
+    //@JoinColumn(name = "loan_id", referencedColumnName = "id")
+    //@JsonBackReference
+   // @ManyToOne
+    @Column(name = "loan_id")
+    private UUID loanId;
+
 /*
     @JsonManagedReference
     @OneToMany(fetch = FetchType.EAGER,cascade= CascadeType.ALL, mappedBy = "loanId")
