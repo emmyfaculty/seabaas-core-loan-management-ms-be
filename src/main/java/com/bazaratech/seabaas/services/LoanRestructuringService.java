@@ -83,8 +83,8 @@ public class LoanRestructuringService {
             throw  new LoanRestructuringException("There is a pending restructure request on this loan", HttpStatus.BAD_REQUEST);
         }
 
-        LoanModel  oldLoan = loanRepository.findByLoanId(request.getLoanId())
-                .orElseThrow(() -> new LoanRestructuringException("Loan cannot be found", HttpStatus.BAD_REQUEST));
+        LoanModel  oldLoan = loanRepository.findByLoanIdAndStatus(request.getLoanId(), LoanStatus.DISBURSED)
+                .orElseThrow(() -> new LoanRestructuringException("Loan has not been disbursed yet", HttpStatus.BAD_REQUEST));
 
         LoanOutstandingBalanceDto loanOutstandingBalanceDto = loanOutstandingBalanceCalculator.calculate(oldLoan);
 
@@ -131,6 +131,7 @@ public class LoanRestructuringService {
     }
 
 
+    @Transactional(rollbackOn = Exception.class)
     public ResponseBodyWrapperDto<LoanResponseBodyDto> reviewLoanRestructuring(UUID loanId, UserProfileDto userProfileDto, LoanCheckerRequestDto request,
                                                                                String token, HttpServletRequest httpServletRequest) {
 
@@ -146,6 +147,7 @@ public class LoanRestructuringService {
 
         //TODO: discuss what would happen when a restructured outstanding balance changes before the loan restructure request is approved
         LoanOutstandingBalanceDto loanOutstandingBalanceDto = loanOutstandingBalanceCalculator.calculate(oldLoan);
+
 
         if (loanOutstandingBalanceDto.getLoanRepaymentSchedule().isEmpty()) {
             throw new LoanRestructuringException("Loan has no repayment schedule", HttpStatus.NOT_ACCEPTABLE);
@@ -163,10 +165,6 @@ public class LoanRestructuringService {
 
         if (request.getApprovalStatus().equals(LoanActivityState.APPROVED)) {
 
-            //close old newLoan
-            oldLoan.setStatus(LoanStatus.CLOSED_RESCHEDULED);
-            loanRepository.save(oldLoan);
-
             BigDecimal amountToBeDisbursed = newLoan.getDisburseAmount() == null ? BigDecimal.ZERO : newLoan.getDisburseAmount();
 
             if (amountToBeDisbursed.compareTo(BigDecimal.ZERO) > 0) {
@@ -174,6 +172,11 @@ public class LoanRestructuringService {
             } else if (amountToBeDisbursed.compareTo(BigDecimal.ZERO) == 0) {
                 processPayment(loanRestructuring, oldLoan, token, userProfileDto, httpServletRequest, request, amountToBeDisbursed.doubleValue(), true);
             }
+
+            //close old newLoan
+            oldLoan.setStatus(LoanStatus.CLOSED_RESCHEDULED);
+            loanRepository.save(oldLoan);
+
             loanRestructuring.setStatus(RestructuringStatus.APPROVED);
 
             //TODO: There could be data inconsistency here
@@ -186,6 +189,7 @@ public class LoanRestructuringService {
         return  loanResponseDto;
     }
 
+    @Transactional(rollbackOn = Exception.class)
     public ResponseBodyWrapperDto<LoanResponseBodyDto> requestLoanRestructureReview(UUID loanId, String token,HttpServletRequest httpServletRequest, UserProfileDto userProfile) {
 
         LoanModel  loan = loanRepository.findByLoanId(loanId)
@@ -393,10 +397,10 @@ public class LoanRestructuringService {
                     postInterestPaymentJournal(loan, totalInterestAccrued, accessToken, productResponseDto, disburseAccountNumber);
                 }
 
-                if (amountToBeDisbursed > 0.00) {
-                    postingProcessName = "total outstanding principal";
-                    postPrincialPaymentJournal(loan, amountToBeDisbursed, accessToken, productResponseDto, disburseAccountNumber);
-                }
+//                if (amountToBeDisbursed > 0.00) {
+//                    postingProcessName = "total outstanding principal";
+//                    postPrincialPaymentJournal(loan, amountToBeDisbursed, accessToken, productResponseDto, disburseAccountNumber);
+//                }
 
             } catch (Exception ex) {
                 systemsAuditUtil.populateUnsuccessfulCall(auditLogPublisherService,accessToken,userProfileDto,httpServletRequest, new Gson().toJson(request)
