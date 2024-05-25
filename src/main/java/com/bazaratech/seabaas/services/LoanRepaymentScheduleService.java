@@ -61,22 +61,38 @@ public class LoanRepaymentScheduleService {
 
 
     public LoanRepaymentScheduleDto[] generateLoanRepaymentSchedule(UUID loanId, String token,
+    HttpServletRequest httpServletRequest, UserProfileDto userProfile) {
+
+        Optional<LoanModel> loanOptional = null;
+    
+        loanOptional = Optional.of(loanRepository.findById(loanId))
+                .orElseThrow(() -> new BadRequestException("Loan not found"));
+
+        if (loanOptional.isPresent()) { 
+
+            LoanModel loanDetails = loanOptional.get();
+            
+            if (loanDetails.getRepaymentPattern() == null || loanDetails.getRepaymentFrequency() == null
+                    || loanDetails.getTenorValue() == 0 || loanDetails.getTenorPeriod() == null) {
+                throw new BadRequestException("Invalid loan repayment pattern, frequency, tenor or tenor value");
+            }
+
+            return generateLoanRepaymentSchedule(loanDetails, token, httpServletRequest, userProfile);
+
+        }  else {
+            systemsAuditUtil.populateUnsuccessfulCall(auditLogPublisherService,token,userProfile,httpServletRequest, "",""
+                    ,startTime,"generate-repayment-schedule",changedFields.toString());
+            throw new BadRequestException("Loan with loan ID " +  loanId.toString()+ " not found");
+        }
+
+    }
+
+
+    public LoanRepaymentScheduleDto[] generateLoanRepaymentSchedule(LoanModel loanDetails, String token,
                                                                     HttpServletRequest httpServletRequest, UserProfileDto userProfile) {
 
         startTime = LocalDateTime.now();
 
-        Optional<LoanModel> loanOptional = null;
-    
-
-        loanOptional = Optional.of(loanRepository.findById(loanId))
-                .orElseThrow(() -> new BadRequestException("Loan not found"));
-
-
-
-
-        if (loanOptional.isPresent()) {
-
-            LoanModel loanDetails = loanOptional.get();
 
             if (loanDetails.getRepaymentPattern() == null || loanDetails.getRepaymentFrequency() == null
                     || loanDetails.getTenorValue() == 0 || loanDetails.getTenorPeriod() == null) {
@@ -169,7 +185,7 @@ public class LoanRepaymentScheduleService {
                     nextLoanSchedule.setLastModifiedBy(userProfile.getEmail());
                     nextLoanSchedule.setLastModifiedById(userProfile.getId());
                     nextLoanSchedule.setLastModifiedDate(LocalDateTime.now());
-                    nextLoanSchedule.setLoanId(loanId);
+                    nextLoanSchedule.setLoanId(loanDetails.getLoanId());
                     nextLoanSchedule.setCurrency(loanDetails.getCurrency());
                     nextLoanSchedule.setTenantId(userProfile.getTenant_id());
 
@@ -218,7 +234,7 @@ public class LoanRepaymentScheduleService {
                     nextLoanSchedule.setLastModifiedBy(String.format("%s %s",userProfile.getFirstname(),userProfile.getLastname()));
                     nextLoanSchedule.setLastModifiedById(userProfile.getId());
                     nextLoanSchedule.setLastModifiedDate(LocalDateTime.now());
-                    nextLoanSchedule.setLoanId(loanId);
+                    nextLoanSchedule.setLoanId(loanDetails.getLoanId());
                     nextLoanSchedule.setCurrency(loanDetails.getCurrency());
                     nextLoanSchedule.setTenantId("tenant-id");
 
@@ -291,28 +307,25 @@ public class LoanRepaymentScheduleService {
                     nextLoanSchedule.setLastModifiedBy(String.format("%s %s",userProfile.getFirstname(),userProfile.getLastname()));
                     nextLoanSchedule.setLastModifiedById(userProfile.getId());
                     nextLoanSchedule.setLastModifiedDate(LocalDateTime.now());
-                    nextLoanSchedule.setLoanId(loanId);
+                    nextLoanSchedule.setLoanId(loanDetails.getLoanId());
                     nextLoanSchedule.setCurrency(loanDetails.getCurrency());
                     nextLoanSchedule.setTenantId(userProfile.getTenant_id());
 
                     finalLoanSchedule[i] = nextLoanSchedule;
                 }
             } else {
-                systemsAuditUtil.populateUnsuccessfulCall(auditLogPublisherService,token,userProfile,httpServletRequest, loanId.toString(),""
+                systemsAuditUtil.populateUnsuccessfulCall(auditLogPublisherService,token,userProfile,httpServletRequest, loanDetails.getLoanId().toString(),""
                         ,startTime,"generate-repayment-schedule",changedFields.toString());
                 throw new BadRequestException("Invalid loan repayment pattern");
             }
 
-            systemsAuditUtil.populateSuccessCall(auditLogPublisherService,token,userProfile,httpServletRequest, loanId.toString(),""
+            systemsAuditUtil.populateSuccessCall(auditLogPublisherService,token,userProfile,httpServletRequest,  loanDetails.getLoanId().toString(),""
                     ,startTime,"generate-repayment-schedule",changedFields.toString());
-            updateLoanRepaymentSchedule(loanId, finalLoanSchedule);
+            
+            updateLoanRepaymentSchedule(loanDetails.getLoanId(), finalLoanSchedule);
             return finalLoanSchedule;
 
-        } else {
-            systemsAuditUtil.populateUnsuccessfulCall(auditLogPublisherService,token,userProfile,httpServletRequest, "",""
-                    ,startTime,"generate-repayment-schedule",changedFields.toString());
-            throw new BadRequestException("Loan with loan ID " + loanId + " not found");
-        }
+       
     }
 
     private RepaymentDateDto calculateFirstRepaymentDate(LoanModel loanDetails, int effectiveTenor) {
