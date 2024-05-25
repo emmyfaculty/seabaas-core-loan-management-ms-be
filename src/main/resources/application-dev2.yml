@@ -13,7 +13,7 @@ logging:
             bazaratech:
                 seabaas:
                     client:
-                        journal: DEBUG           
+                        journal: DEBUG   
 server:
     port: 8082
     error:
