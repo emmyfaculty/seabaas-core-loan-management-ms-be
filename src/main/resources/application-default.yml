@@ -80,8 +80,7 @@ client:
         fetch-transactions-by-date-uri: ${FETCH_TRANSACTIONS_URI:/Transactions/GetTransactionsByDate}
 
         internal-account-opening-endpoint: ${INTERNAL_ACCOUNT_OPENING_ENDPOINT:https://peerless-seabaas-accountopening.dev.bepeerless.co}
-        internal-account-opening-uri: ${INTERNAL_ACCOUNT_OPENING_URI:accountopening/openinternalAccount}
-
+        internal-account-opening-uri: ${INTERNAL_ACCOUNT_OPENING_URI:/accountopening/openinternalAccount}
         account-management-endpoint: ${ACCOUNT_MANAGEMENT_ENDPOINT:https://peerless-seabaas-accountmanagement.dev.bepeerless.co}
         update-account-management-uri: ${UPDATE_ACCOUNT_MANAGEMENT_URI:/accountManager/updateAccountDetails}
 
