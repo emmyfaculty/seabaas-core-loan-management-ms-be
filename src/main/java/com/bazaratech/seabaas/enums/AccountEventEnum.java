@@ -8,5 +8,8 @@ public enum AccountEventEnum {
     InterestAccrual,
     InterestRepayment,
     PenaltyAccrual,
-    PenaltyRepayment
+    PenaltyRepayment,
+    OverdraftUsage,
+    OverdraftMapping,
+    All
 }
