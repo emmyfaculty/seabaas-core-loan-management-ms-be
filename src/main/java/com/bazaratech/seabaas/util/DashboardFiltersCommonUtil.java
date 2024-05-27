@@ -214,7 +214,6 @@ public class DashboardFiltersCommonUtil {
         try {
             loanRepository.save(existingLoan);
         }catch (Exception e){
-            e.printStackTrace();
         }
         // log loan activities
         systemsAuditUtil.populateSuccessCall(auditLogPublisherService, token, userProfile, httpServletRequest,

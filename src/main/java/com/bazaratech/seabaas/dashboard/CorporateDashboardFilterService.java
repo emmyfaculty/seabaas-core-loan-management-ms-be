@@ -84,11 +84,6 @@ public class CorporateDashboardFilterService {
         this.applicationStageCountCriteria = applicationStageCountCriteria;
     }
 
-    public static LoanDto fromEntity(LoanModel loanModel) {
-        ModelMapper modelMapper = ModelMapperUtil.getModelMapper();
-        return modelMapper.map(loanModel, LoanDto.class);
-    }
-
     /**
      * Extracts the date part from the date String input provided
      * @param dateString

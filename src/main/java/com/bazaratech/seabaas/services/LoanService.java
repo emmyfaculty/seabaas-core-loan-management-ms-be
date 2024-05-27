@@ -127,6 +127,7 @@ public class LoanService {
             //userProfile = getUserDetails(retrieveUserDetailsService, token);
         } catch (Exception e) {
             try {
+                startTime = LocalDateTime.now();
                 systemsAuditUtil.populateUnsuccessfulCall(auditLogPublisherService,token,userProfile,httpServletRequest, mapper.writeValueAsString(request),"",startTime,"create-loan",changedFields.toString());
             } catch (JsonProcessingException ex) {
                 log.info("LoanService | createLoan | Exception: {}", ex.getLocalizedMessage());
@@ -267,33 +268,37 @@ public class LoanService {
                 .orElseThrow(() -> new NotFoundException("No loan request with loan id: " + loanId + " found"));
         LoanRequestModel original = loanRequestModel;
         LoanResponseBodyDto loanResponse;
-            loanRequestModel.setApplicationStage(LoanActivityState.IN_REVIEW);
+         startTime = LocalDateTime.now();
+        StringBuilder changedFields = new StringBuilder();
 
-            loanRequestModel.setLastModifiedBy(String.format("%s %s", userProfile.getFirstname(), userProfile.getLastname()));
-            loanRequestModel.setLastModifiedById(userProfile.getId());
+        updateLoanRequestForReview(loanRequestModel, userProfile);
 
-            loanRequestModel.setIsLoanRequest(true);
-            if (loanRequestModel.getSuperUser()) {
-                LoanCheckerRequestDto checkerRequestDto = new LoanCheckerRequestDto();
-                checkerRequestDto.setApprovalStatus(LoanActivityState.APPROVED);
-                checkerRequestDto.setApproverComment("Superuser approval");
+        if (loanRequestModel.getSuperUser()) {
+            LoanCheckerRequestDto checkerRequestDto = createCheckerRequestDto();
 
-                logLoanActivities(request, loanId, LoanActivityState.IN_REVIEW, "Individual loan request booking initiated by " + userProfile.getFirstname(), userProfile, "REVIEW");
+            logLoanActivity(request, loanId, userProfile, "Individual loan request booking initiated by " + userProfile.getFirstname());
 
-                loanResponse = initiateDisbursementAndApproval(loanRequestModel, userProfile, checkerRequestDto, httpServletRequest, token);
-                systemsAuditUtil.populateSuccessCall(auditLogPublisherService,token,userProfile,httpServletRequest, mapper.writeValueAsString(loanResponse),mapper.writeValueAsString(original),startTime,"create-individual-loan",changedFields.toString());
-
-                return new ResponseBodyWrapperDto<>(createResponseStatusDto(), loanResponse);
+            loanResponse = initiateDisbursementAndApproval(loanRequestModel, userProfile, checkerRequestDto, httpServletRequest, token);
+            try {
+                populateAuditLog(systemsAuditUtil, auditLogPublisherService, token, userProfile, httpServletRequest, loanResponse, original, startTime, changedFields);
+            } catch (JsonProcessingException e) {
+                log.error("Error while populating audit log: {}", e.getMessage());
             }
 
-            LoanRequestModel result = loanRequestRepository.save(loanRequestModel);
-            loanResponse = getLoanResponseBodyDto(result);
-
-            systemsAuditUtil.populateSuccessCall(auditLogPublisherService,token,userProfile,httpServletRequest, mapper.writeValueAsString(result),mapper.writeValueAsString(original),startTime,"create-individual-loan",changedFields.toString());
-            logLoanActivities(request, loanId, LoanActivityState.IN_REVIEW, "Individual loan booking initiated by " + userProfile.getFirstname(), userProfile,"REVIEW");
-
             return new ResponseBodyWrapperDto<>(createResponseStatusDto(), loanResponse);
+        }
 
+        LoanRequestModel result = loanRequestRepository.save(loanRequestModel);
+        loanResponse = getLoanResponseBodyDto(result);
+
+        try {
+            populateAuditLog(systemsAuditUtil, auditLogPublisherService, token, userProfile, httpServletRequest, result, original, startTime, changedFields);
+        } catch (JsonProcessingException e) {
+            log.error("Error while populating audit log: {}", e.getMessage());
+        }
+        logLoanActivity(request, loanId, userProfile, "Individual loan booking initiated by " + userProfile.getFirstname());
+
+        return new ResponseBodyWrapperDto<>(createResponseStatusDto(), loanResponse);
     }
 
     @SneakyThrows
@@ -490,12 +495,12 @@ public class LoanService {
 
     private void updatedLoanAssetsAndActorsRecords(LoanRequestModel loanModel, UserProfileDto userProfile) {
         // upon request approval, create a loan object and saves into the loan table.
-        loanActorsRepository.findAllByRequestId(loanModel.getLoanId()).stream()
+        loanActorsRepository.findAllByRequestId(loanModel.getLoanId())
                 .forEach(loanActorModel -> {
                     loanActorModel.setLoanId(loanModel.getLoanId());
                     loanActorsRepository.save(loanActorModel);
                 });
-        loanAssetRepository.findAllByRequestId(loanModel.getLoanId()).stream()
+        loanAssetRepository.findAllByRequestId(loanModel.getLoanId())
                 .forEach(loanAssetModel -> {
                     loanAssetModel.setLoanId(loanModel.getLoanId());
                     loanAssetRepository.save(loanAssetModel);
@@ -1026,5 +1031,27 @@ public class LoanService {
             log.error("Error accessing fields for change detection: ", e);
         }
         return changes;
+    }
+
+    private void updateLoanRequestForReview(LoanRequestModel loanRequestModel, UserProfileDto userProfile) {
+        loanRequestModel.setApplicationStage(LoanActivityState.IN_REVIEW);
+        loanRequestModel.setLastModifiedBy(String.format("%s %s", userProfile.getFirstname(), userProfile.getLastname()));
+        loanRequestModel.setLastModifiedById(userProfile.getId());
+        loanRequestModel.setIsLoanRequest(true);
+    }
+
+    private LoanCheckerRequestDto createCheckerRequestDto() {
+        LoanCheckerRequestDto checkerRequestDto = new LoanCheckerRequestDto();
+        checkerRequestDto.setApprovalStatus(LoanActivityState.APPROVED);
+        checkerRequestDto.setApproverComment("Superuser approval");
+        return checkerRequestDto;
+    }
+
+    private void logLoanActivity(RequestBodyWrapperDto request, UUID loanId, UserProfileDto userProfile, String activity) {
+        logLoanActivities(request, loanId, LoanActivityState.IN_REVIEW, activity, userProfile, "REVIEW");
+    }
+
+    private void populateAuditLog(SystemsAuditUtil systemsAuditUtil, AuditLogPublisherService auditLogPublisherService, String token, UserProfileDto userProfile, HttpServletRequest httpServletRequest, Object responseBody, Object original, LocalDateTime startTime, StringBuilder changedFields) throws JsonProcessingException {
+        systemsAuditUtil.populateSuccessCall(auditLogPublisherService, token, userProfile, httpServletRequest, mapper.writeValueAsString(responseBody), mapper.writeValueAsString(original), startTime, "create-individual-loan", changedFields.toString());
     }
 }
