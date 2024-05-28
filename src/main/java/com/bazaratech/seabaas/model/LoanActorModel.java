@@ -49,6 +49,8 @@ public class LoanActorModel {
     @Enumerated(EnumType.STRING)
     @Column(name = "loan_actor_type")
     private LoanActorTypeEnum loanActorType;
+    @Column(name = "request_Id")
+    private UUID requestId;
     @Column(name = "loan_Id")
     private UUID loanId;
 

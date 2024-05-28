@@ -184,7 +184,7 @@ public class EODService {
         loanRepository
                 .findAllByStatusInAndLoanTypeNameIn(Arrays.asList(LoanStatus.APPROVED, LoanStatus.DISBURSED), Arrays.asList(LoanTypesEnum.CORPORATE.name(), LoanTypesEnum.INDIVIDUAL.name()))
                 .stream()
-                .filter(loan -> CommonUtil.hasAnyDueTranchDisbusement(loan))
+                .filter(CommonUtil::hasAnyDueTranchDisbusement)
                 .forEach(loan -> {
                     log.info("Processing Loan disbursement for Loan ID [" + loan.getLoanId() + "]");
 

@@ -6,26 +6,27 @@ import java.math.BigInteger;
 import java.sql.Timestamp;
 import java.util.Collection;
 import java.util.UUID;
-
 import com.bazaratech.seabaas.enums.*;
+import com.bazaratech.seabaas.interfaces.LoanModelInterface;
 import com.fasterxml.jackson.annotation.JsonManagedReference;
 import jakarta.persistence.*;
 import jakarta.validation.constraints.NotNull;
-import lombok.Data;
-import lombok.Getter;
-import lombok.Setter;
+import lombok.*;
 import org.hibernate.annotations.GenericGenerator;
+import org.hibernate.annotations.Type;
 
 /**
  *
  * @author sakawabob
  */
-@Data
 @Entity
 @Table(name = "Loan")
 @Setter
 @Getter
-public class LoanModel implements Serializable {
+@NoArgsConstructor
+@AllArgsConstructor
+@Builder
+public class LoanModel implements LoanModelInterface {
     private static final long serialVersionUID = 1L;
     @Id
     @Basic(optional = false)
@@ -33,7 +34,8 @@ public class LoanModel implements Serializable {
     @GeneratedValue(generator = "uuid2")
     @GenericGenerator(name = "uuid2", strategy = "uuid2")
     @Column(name = "id", columnDefinition = "BINARY(16)")
-    private UUID loanId;
+    @Builder.Default
+    private UUID loanId = UUID.randomUUID();
 
     @NotNull
     @Basic(optional = false)
@@ -207,7 +209,7 @@ public class LoanModel implements Serializable {
     private BigInteger equityContribution;
 
     @Column(name = "is_equity_req")
-    private boolean isEquityContributionRequired = false;
+    private boolean isEquityContributionRequired;
 
     @Enumerated(EnumType.STRING)
     @Column(name = "repayment_frequency")

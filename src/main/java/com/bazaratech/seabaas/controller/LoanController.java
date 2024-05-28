@@ -7,10 +7,7 @@ import com.bazaratech.seabaas.dto.request.LoanCheckerRequestDto;
 import com.bazaratech.seabaas.dto.request.RequestBodyWrapperDraftDto;
 import com.bazaratech.seabaas.dto.request.RequestBodyWrapperDto;
 import com.bazaratech.seabaas.dto.request.RequestBodyWrapperLoanRoutingDto;
-import com.bazaratech.seabaas.dto.response.LoanResponseBodyDto;
-import com.bazaratech.seabaas.dto.response.LoanSuggestionDto;
-import com.bazaratech.seabaas.dto.response.ResponseBodyWrapperDto;
-import com.bazaratech.seabaas.dto.response.ResponseStatusDto;
+import com.bazaratech.seabaas.dto.response.*;
 import com.bazaratech.seabaas.enums.LoanActivityState;
 import com.bazaratech.seabaas.enums.LoanTypesEnum;
 import com.bazaratech.seabaas.services.LoanService;
@@ -90,7 +87,7 @@ public class LoanController {
     @PostMapping(consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
     @ResponseBody
     public ResponseEntity<ResponseBodyWrapperDto<LoanResponseBodyDto>> create(@RequestHeader("Authorization") String authorizationHeader,
-                                 @Valid @RequestBody RequestBodyWrapperDto request, BindingResult result, @RequestParam(value = "loanType", required = false) LoanTypesEnum loanType){
+                                                                                     @Valid @RequestBody RequestBodyWrapperDto request, BindingResult result, @RequestParam(value = "loanType", required = false) LoanTypesEnum loanType){
         token = retrieveToken(authorizationHeader);
         userProfile = CommonUtil.getUserDetails(retrieveUserDetailsService, token);
 
@@ -102,7 +99,7 @@ public class LoanController {
             return ResponseEntity.badRequest().body(new ResponseBodyWrapperDto<>(statusDto,null));
         }
         if (isCorporateLoan(loanType)){
-            return ResponseEntity.ok(corporateLoanService.createLoan(request,token,httpServletRequest,userProfile));
+            return ResponseEntity.ok(corporateLoanService.createLoanRequest(request,token,httpServletRequest,userProfile));
         }
         return ResponseEntity.ok(loanService.createLoan(request, token, httpServletRequest,userProfile));
     }
