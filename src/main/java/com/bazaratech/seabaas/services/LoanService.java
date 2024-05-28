@@ -479,7 +479,7 @@ public class LoanService {
             updatedLoanAssetsAndActorsRecords(updatedLoan, userProfile);
 
             LoanModel loanRecord = new ObjectMapper().convertValue(updatedLoan,LoanModel.class);
-
+            //Todo: Pending alignment on the disbursement flow.
             //updatedLoan = populateDisbursementTranches(loanRecord,  existingLoanRequest.getTranches(), userProfile);
             //loanDisbursementService.disburseLoanInTranchesToCustomer(updatedLoan, accessToken);
 
