@@ -54,6 +54,7 @@ public class LoanOutstandingBalanceCalculator {
         double totalInterestOwed = 0.00;
         double totalInterestAccrued = 0.00;
         double totalPrincipalOwed = 0.00;
+        int remainingTenor = 0;
 
         double totalPenalty = 0.00;
 
@@ -65,6 +66,8 @@ public class LoanOutstandingBalanceCalculator {
                     loanOutstandingBalanceDto.setAScheduledRepaymentDue(true);
                 } else if (schedule.getPaymentStatus().equals(LoanRepaymentStatus.LATE)) {
                     loanOutstandingBalanceDto.setAScheduledRepaymentLate(true);
+                } else if (schedule.getPaymentStatus().equals(LoanRepaymentStatus.NOT_DUE)) {
+                    remainingTenor++;
                 }
 
                 double totalInterestOwedPerSchedule = schedule.getInterest();
@@ -117,6 +120,7 @@ public class LoanOutstandingBalanceCalculator {
         loanOutstandingBalanceDto.setLoanRepaymentSchedule(loanRepaymentSchedule);
         loanOutstandingBalanceDto.setTotalInterestOwed(totalInterestOwed);
         loanOutstandingBalanceDto.setBalPaidPerScheduleDtoList(balPaidPerScheduleList);
+        loanOutstandingBalanceDto.setRemainingTenorCount(remainingTenor);
         return loanOutstandingBalanceDto;
     }
 

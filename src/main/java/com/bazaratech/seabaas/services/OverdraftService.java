@@ -1,5 +1,6 @@
 package com.bazaratech.seabaas.services;
 
+import java.math.BigDecimal;
 import java.sql.Timestamp;
 import java.util.List;
 import java.util.UUID;
@@ -202,9 +203,10 @@ public class OverdraftService {
             overdraftSessionModel.setAccruedInterest(0.0);
             overdraftSessionModel.setTaxesAndCharges(0.0);
             overdraftSessionModel.setStatus("ACTIVE");
-            overdraftSessionModel.setDueDate(new Timestamp(System.currentTimeMillis()));
             overdraftSessionModel.setDateCreated(new Timestamp(System.currentTimeMillis()));
-            //todo: calculate due date based on tenor
+
+            BigDecimal dayDiff =  CommonUtil.getTotalNumberOfDays(overdraftContract.getDueDateDurationValue(), overdraftContract.getDueDateDuration());
+            overdraftSessionModel.setDueDate(new Timestamp(System.currentTimeMillis() + dayDiff.longValue() * 24 * 60 * 60 * 1000));
             //todo: save transactions
             return overdraftSessionRepository.save(overdraftSessionModel);
 
