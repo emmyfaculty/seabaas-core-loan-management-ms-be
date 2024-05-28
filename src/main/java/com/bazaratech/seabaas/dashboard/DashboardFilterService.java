@@ -62,8 +62,8 @@ public class DashboardFilterService {
     private final AuditLogPublisherService auditLogPublisherService;
     private final ApplicationStageCountCriteria applicationStageCountCriteria;
     LocalDateTime startTime = LocalDateTime.now();
-    private final String PRODUCT_TYPE_NAME = "Individual";
-    List<String> LOAN_TYPES = Arrays.asList("Individual",null);
+    private final String PRODUCT_TYPE_NAME = LoanTypesEnum.INDIVIDUAL.name();
+    List<String> LOAN_TYPES = Arrays.asList(LoanTypesEnum.INDIVIDUAL.name(),null);
     Map<String, String> changedFields = new HashMap<>();
 
     public DashboardFilterService(LoanRepository loanRepository,
@@ -202,7 +202,6 @@ public class DashboardFilterService {
         }
         return loanActivityStates;
     }
-
 
 
     public Map<LoanFilterRequestStatus, LoanActivityState> getLoanRequestStatus() {

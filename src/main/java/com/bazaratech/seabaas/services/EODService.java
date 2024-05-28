@@ -32,6 +32,8 @@ import com.bazaratech.seabaas.repository.LoanRepaymentScheduleRepository;
 import com.bazaratech.seabaas.repository.LoanRepository;
 import com.bazaratech.seabaas.util.CommonUtil;
 import com.bazaratech.seabaas.util.SystemsAuditUtil;
+import com.fasterxml.jackson.databind.ObjectMapper;
+
 import jakarta.servlet.http.HttpServletRequest;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -61,6 +63,8 @@ public class EODService {
     private final SystemsAuditUtil systemsAuditUtil;
     private final AuditLogPublisherService auditLogPublisherService;
     private final LoanRepaymentScheduleService loanRepaymentScheduleService;
+    private final ObjectMapper objectMapper;
+
     LocalDateTime startTime = LocalDateTime.now();
 
     private String EodStatus = "";
@@ -73,7 +77,7 @@ public class EODService {
     public EODService(LoanRepository loanRepository, LoanRepaymentScheduleRepository loanRepaymentScheduleRepository,
                       EODRecordRepository eodRecordRepository, LoanDisbursementService loanDisbursementService,
                       AccountRetrieverClient accountRetrieverClient, RetrieveProductDetails productDetails, SystemsAuditUtil systemsAuditUtil, AuditLogPublisherService auditLogPublisherService,
-                      TaxDetailRetriever taxDetailRetriever, ChargeDetailRetriever chargeDetailsRetriever, AccountManagementClient accountManagementClient, LoanRepaymentScheduleService loanRepaymentScheduleService) {
+                      TaxDetailRetriever taxDetailRetriever, ObjectMapper objectMapper, ChargeDetailRetriever chargeDetailsRetriever, AccountManagementClient accountManagementClient, LoanRepaymentScheduleService loanRepaymentScheduleService) {
         this.loanRepository = loanRepository;
         this.loanRepaymentScheduleRepository = loanRepaymentScheduleRepository;
         this.eodRecordRepository = eodRecordRepository;
@@ -86,6 +90,7 @@ public class EODService {
         this.chargeDetailsRetriever = chargeDetailsRetriever;
         this.accountManagementClient = accountManagementClient;
         this.loanRepaymentScheduleService = loanRepaymentScheduleService;
+        this.objectMapper = objectMapper;
     }
 
     @Async
@@ -100,8 +105,8 @@ public class EODService {
         processScheduledDisbursement(accessToken);
         processDisbursedLoans(accessToken);
 
-        // systemsAuditUtil.populateSuccessCall(auditLogPublisherService,accessToken,userProfile,httpServletRequest, "",""
-        //         ,startTime,"run-eod-service",changedFields.toString());
+        systemsAuditUtil.populateSuccessCall(auditLogPublisherService,accessToken,userProfile,httpServletRequest, "",""
+                ,startTime,"run-eod-service",changedFields.toString());
         //log.info("EODService | runEODService | AuditLog Response: {}", new Gson().toJson(responseDto));
         return EodMessage;
 
@@ -916,7 +921,7 @@ public class EODService {
         });
     }
 
-    public void calculateInterestAccured(LoanModel loan, String accessToken) {
+    public void calculateInterestAccured(LoanModel loan, String accessToken) throws Exception {
         // calculate interest accured for the day
 
         log.info("EodActivitiesService | calculating Interest accured for loan | Loan ID: {}", loan.getLoanId());
@@ -953,17 +958,17 @@ public class EODService {
             EffectiveLoanDetailsDto effectiveLoanDetails =  LoanRepaymentScheduleService.getEffectiveLoanDetails(loan);
 
             if (loan.getRepaymentFrequency().equals(LoanRepaymentFrequency.DAILY)) {
-                accruedInterest = effectiveLoanDetails.getRate() * loanRepaymentSchedule.get(i).getPrincipal();
+                accruedInterest = effectiveLoanDetails.getRate() * loan.getPrincipal().doubleValue();
             } else if (loan.getRepaymentFrequency().equals(LoanRepaymentFrequency.WEEKLY)) {
-                accruedInterest = (effectiveLoanDetails.getRate() * loanRepaymentSchedule.get(i).getPrincipal()) / 7;
+                accruedInterest = (effectiveLoanDetails.getRate() * loan.getPrincipal().doubleValue()) / 7;
             } else if (loan.getRepaymentFrequency().equals(LoanRepaymentFrequency.MONTHLY)) {
-                accruedInterest = (effectiveLoanDetails.getRate() * loanRepaymentSchedule.get(i).getPrincipal()) / 30;
+                accruedInterest = (effectiveLoanDetails.getRate() * loan.getPrincipal().doubleValue()) / 30;
             } else if (loan.getRepaymentFrequency().equals(LoanRepaymentFrequency.QUARTERLY)) {
-                accruedInterest = (effectiveLoanDetails.getRate() * loanRepaymentSchedule.get(i).getPrincipal()) / (30 * 4);
+                accruedInterest = (effectiveLoanDetails.getRate() * loan.getPrincipal().doubleValue()) / (30 * 4);
             } else if (loan.getRepaymentFrequency().equals(LoanRepaymentFrequency.BI_ANNUALLY)) {
-                accruedInterest = (effectiveLoanDetails.getRate() * loanRepaymentSchedule.get(i).getPrincipal()) / (30 * 6 * 4);
+                accruedInterest = (effectiveLoanDetails.getRate() * loan.getPrincipal().doubleValue()) / (30 * 6 * 4);
             } else if (loan.getRepaymentFrequency().equals(LoanRepaymentFrequency.ANNUALLY)) {
-                accruedInterest = (effectiveLoanDetails.getRate() * loanRepaymentSchedule.get(i).getPrincipal()) / (30 * 12 * 4);
+                accruedInterest = (effectiveLoanDetails.getRate() * loan.getPrincipal().doubleValue()) / (30 * 12 * 4);
             }
 
             totalAccuredInterest = totalAccuredInterest + accruedInterest;
@@ -979,6 +984,9 @@ public class EODService {
                 // get loan product accounting entry details
                 ProductResponseDto productResponseDto = productDetails.retrieveProductDetails(
                         loan.getProductId(), accessToken);
+
+                log.info("EodActivitiesService | productResponseDto | {}",
+                objectMapper.writeValueAsString(productResponseDto.getResponseData()));
 
                 AccountingEntryDto accountingEntry = CommonUtil.findAccountingEntryByEventName(
                         productResponseDto.getResponseData().getAccountingEntry(),

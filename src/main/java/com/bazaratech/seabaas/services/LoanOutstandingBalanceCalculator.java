@@ -48,22 +48,33 @@ public class LoanOutstandingBalanceCalculator {
         HashMap<String, TaxResponseBodyDto> taxResponsesCacheMap = new HashMap<>();
         HashMap<String, ChargeResponseBodyDto> chargeResponseCacheMap = new HashMap<>();
 
-        Double totalOutstandingAmountOwed;
+        LoanOutstandingBalanceDto loanOutstandingBalanceDto = new LoanOutstandingBalanceDto();
+        double totalOutstandingAmountOwed;
 
-        Double totalInterestOwed = 0.00;
-        Double totalInterestAccrued = 0.00;
-        Double totalPrincipalOwed = 0.00;
+        double totalInterestOwed = 0.00;
+        double totalInterestAccrued = 0.00;
+        double totalPrincipalOwed = 0.00;
+        int remainingTenor = 0;
 
-        Double totalPenalty = 0.00;
+        double totalPenalty = 0.00;
 
         for (LoanRepaymentScheduleModel schedule : loanRepaymentSchedule) {
 
-            if (schedule.getPaymentStatus() != LoanRepaymentStatus.PAID) {
-                Double totalInterestOwedPerSchedule = schedule.getInterest();
-                Double totalPrincipalOwedPerSchedule = schedule.getPrincipal();
+            if (!schedule.getPaymentStatus().equals(LoanRepaymentStatus.PAID)) {
 
-                Double totalInterestAccruedPerSchedule = schedule.getInterestAccrued() == null ? 0.00 : schedule.getInterestAccrued();
-                Double totalPenaltyPerSchedule;
+                if (schedule.getPaymentStatus().equals(LoanRepaymentStatus.DUE)) {
+                    loanOutstandingBalanceDto.setAScheduledRepaymentDue(true);
+                } else if (schedule.getPaymentStatus().equals(LoanRepaymentStatus.LATE)) {
+                    loanOutstandingBalanceDto.setAScheduledRepaymentLate(true);
+                } else if (schedule.getPaymentStatus().equals(LoanRepaymentStatus.NOT_DUE)) {
+                    remainingTenor++;
+                }
+
+                double totalInterestOwedPerSchedule = schedule.getInterest();
+                double totalPrincipalOwedPerSchedule = schedule.getPrincipal();
+
+                double totalInterestAccruedPerSchedule = schedule.getInterestAccrued() == null ? 0.00 : schedule.getInterestAccrued();
+                double totalPenaltyPerSchedule;
 
                 if (LoanRepaymentStatus.PARTIALLY_PAID == schedule.getPaymentStatus()) {
                     totalInterestOwedPerSchedule = schedule.getInterest() - schedule.getInterestPaid();
@@ -94,18 +105,12 @@ public class LoanOutstandingBalanceCalculator {
 
                     balPaidPerScheduleList.add(balPaidPerScheduleDto);
 
-//                    schedule.setTotalAmountPaid(schedule.getPrincipal() + totalInterestAccruedPerSchedule);
-//                    schedule.setInterestPaid(totalInterestAccruedPerSchedule);
-//                    schedule.setPrincipalPaid(schedule.getPrincipal());
-//                    //Note that this has not been saved yet
-//                    schedule.setPaymentStatus(LoanRepaymentStatus.PAID);
-
 
             }
         }
         totalOutstandingAmountOwed = totalInterestAccrued + totalPrincipalOwed +  totalPenalty;
 
-        LoanOutstandingBalanceDto loanOutstandingBalanceDto = new LoanOutstandingBalanceDto();
+
         loanOutstandingBalanceDto.setTotalOutstandingAmountOwed(totalOutstandingAmountOwed);
         loanOutstandingBalanceDto.setTotalPenalty(totalPenalty);
         loanOutstandingBalanceDto.setTotalInterestAccrued(totalInterestAccrued);
@@ -115,6 +120,7 @@ public class LoanOutstandingBalanceCalculator {
         loanOutstandingBalanceDto.setLoanRepaymentSchedule(loanRepaymentSchedule);
         loanOutstandingBalanceDto.setTotalInterestOwed(totalInterestOwed);
         loanOutstandingBalanceDto.setBalPaidPerScheduleDtoList(balPaidPerScheduleList);
+        loanOutstandingBalanceDto.setRemainingTenorCount(remainingTenor);
         return loanOutstandingBalanceDto;
     }
 

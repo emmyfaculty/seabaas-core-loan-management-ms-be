@@ -36,23 +36,33 @@ public class SystemsAuditUtil {
             LocalDateTime startTime, String activityType, String status, HttpServletRequest httpServletRequest,
             String oldPayload, String newPayload, String affectedColumns) {
 
-        AuditDto requestPayload = formulateAuditRequestPayload(userProfile, token, startTime, activityType,
-                status, httpServletRequest, oldPayload, newPayload, affectedColumns);
+        CompletableFuture<AuditResponseDto> future = null;
+        
+        try {
 
-        CompletableFuture<AuditResponseDto> future = auditLogPublisherService.publishAuditLogsAsync(requestPayload, token);
+            AuditDto requestPayload = formulateAuditRequestPayload(userProfile, token, startTime, activityType,
+                    status, httpServletRequest, oldPayload, newPayload, affectedColumns);
 
-        future.thenAccept(auditResponseDto -> {
-            if (auditResponseDto.getResponseCode().equals("00")) {
-                log.info("Audit log successfully published for activity: {}", activityType);
-            } else {
-                log.error("Failed to publish audit log for activity: {}. Error: {}", activityType, auditResponseDto.getResponseMessage());
-            }
-        }).exceptionally(ex -> {
+            future = auditLogPublisherService.publishAuditLogsAsync(requestPayload, token);
+
+            future.thenAccept(auditResponseDto -> {
+                if (auditResponseDto.getResponseCode().equals("00")) {
+                    log.info("Audit log successfully published for activity: {}", activityType);
+                } else {
+                    log.error("Failed to publish audit log for activity: {}. Error: {}", activityType, auditResponseDto.getResponseMessage());
+                }
+            }).exceptionally(ex -> {
+                log.error("Error occurred while publishing audit log for activity: {}", activityType, ex);
+                return null;
+            });
+
+        } catch(Exception ex) {
             log.error("Error occurred while publishing audit log for activity: {}", activityType, ex);
-            return null;
-        });
 
-        return future;
+        } 
+        
+        return future;    
+        
     }
 
 
@@ -203,19 +213,18 @@ public class SystemsAuditUtil {
         return now.format(formatter);
     }
 
-    public CompletableFuture<AuditResponseDto> populateSuccessCall(AuditLogPublisherService auditLogPublisherService, String token,
+    public void populateSuccessCall(AuditLogPublisherService auditLogPublisherService, String token,
                                                 UserProfileDto userProfile, HttpServletRequest httpServletRequest,
                                                 String request, String oldPayload, LocalDateTime startTime, String activityType, String affectedColumns){
                                                     
-        CompletableFuture<AuditResponseDto> responseDto = publishLogManagementEvents(auditLogPublisherService, token,userProfile,
+        publishLogManagementEvents(auditLogPublisherService, token,userProfile,
                 startTime,activityType,"Success",httpServletRequest,oldPayload,request, affectedColumns);
-   return responseDto;
     }
 
-    public CompletableFuture<AuditResponseDto> populateUnsuccessfulCall(AuditLogPublisherService auditLogPublisherService, String token,
+    public void populateUnsuccessfulCall(AuditLogPublisherService auditLogPublisherService, String token,
                                                      UserProfileDto userProfile, HttpServletRequest httpServletRequest,
                                                      String request, String oldPayload, LocalDateTime startTime, String activityType, String affectedColumns){
-        return publishLogManagementEvents(auditLogPublisherService, token,userProfile,
+        publishLogManagementEvents(auditLogPublisherService, token,userProfile,
                 startTime,activityType,"Failed",httpServletRequest,oldPayload,request, affectedColumns);
     }
     public String getRequestBody(HttpServletRequest request) {
