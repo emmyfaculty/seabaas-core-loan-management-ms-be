@@ -29,6 +29,7 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 
 import com.bazaratech.seabaas.repository.LoanRepository;
+import org.modelmapper.ModelMapper;
 import org.springframework.data.domain.Page;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -61,6 +62,9 @@ public class LoanLiquidationService {
     public static final String POSTED_CHARGE_AMOUNT = "charge";
     public static final String INTEREST_REPAYMENT = "Interest Repayment";
     public static final String PRINCIPAL_REPAYMENT = "Principal Repayment";
+    public static final String LIQUIDATION_REQUEST_AUTHORITY = "BOOK_LOAN_OR_LIQUIDATE_LOAN_OR_WRITE_OFF_LOAN";
+    public static final String REVIEW_LIQUIDATION_REQUEST_AUTHORITY = "AUTORIZE_BOOKING_OR_RESTRUCTURING_REQUEST_OR_LIQUIDATION_OR_WRITE_OFF_REQUESTS";
+    private final ModelMapper modelMapper;
     private JournalResponseStatus journalResponseStatus;
     Map<String, String> changedFields = new HashMap<>();
 
@@ -68,6 +72,7 @@ public class LoanLiquidationService {
     public ResponseBodyWrapperDto<String> requestFullLoanLiquidation(LoanLiquidationRequestDto loanLiquidationRequestDto, UserProfileDto userProfileDto,
                                                                      String token, HttpServletRequest httpServletRequest) {
 
+        validateThatUserHasTheRightAuthority(userProfileDto, true);
         validatePendingApproval(loanLiquidationRequestDto, LiquidationEvent.FULL_LIQUIDATION);
 
         LoanModel loan = getLoan(loanLiquidationRequestDto.getLoanId());
@@ -90,7 +95,7 @@ public class LoanLiquidationService {
             loanLiquidationReviewDto.setReviewStatus(LoanRequestReview.APPROVED);
             loanLiquidationReviewDto.setLoanLiquidationId(liquidationModel.getId());
 
-           return automaticallyApproveLoanLiquidation(loanLiquidationReviewDto, userProfileDto, token, httpServletRequest);
+           return automaticallyApproveLoanLiquidation(loanLiquidationReviewDto, userProfileDto, token, httpServletRequest, LiquidationEvent.FULL_LIQUIDATION);
         }
 
         systemsAuditUtil.populateSuccessCall(auditLogPublisherService,token,userProfileDto,httpServletRequest, new Gson().toJson(loanLiquidationRequestDto)
@@ -104,6 +109,8 @@ public class LoanLiquidationService {
     public ResponseBodyWrapperDto<String> requestPartialLoanLiquidation(LoanLiquidationRequestDto loanLiquidationRequestDto, UserProfileDto userProfileDto,
                                                                         String token, HttpServletRequest httpServletRequest) {
 
+
+        validateThatUserHasTheRightAuthority(userProfileDto, true);
         validatePendingApproval(loanLiquidationRequestDto, LiquidationEvent.PARTIAL_LIQUIDATION);
 
         LoanModel loan = getLoan(loanLiquidationRequestDto.getLoanId());
@@ -117,7 +124,7 @@ public class LoanLiquidationService {
         //Validate that customer can pay off total Outstanding Amount
         validateThatCustomerCanLiquidateLoan(loan, loanOutstandingBalanceDto, token, loanLiquidationRequestDto.getPrepaymentAmount());
 
-        LoanLiquidationModel liquidationModel = buildLoanLiquidationModel(loan, loanOutstandingBalanceDto, userProfileDto, loanLiquidationRequestDto, LiquidationEvent.FULL_LIQUIDATION);
+        LoanLiquidationModel liquidationModel = buildLoanLiquidationModel(loan, loanOutstandingBalanceDto, userProfileDto, loanLiquidationRequestDto, LiquidationEvent.PARTIAL_LIQUIDATION);
         loanLiquidationRepository.save(liquidationModel);
 
         if (userProfileDto.getIs_superuser()) {
@@ -125,7 +132,7 @@ public class LoanLiquidationService {
             loanLiquidationReviewDto.setReviewStatus(LoanRequestReview.APPROVED);
             loanLiquidationReviewDto.setLoanLiquidationId(liquidationModel.getId());
 
-            return automaticallyApproveLoanLiquidation(loanLiquidationReviewDto, userProfileDto, token, httpServletRequest);
+            return automaticallyApproveLoanLiquidation(loanLiquidationReviewDto, userProfileDto, token, httpServletRequest, LiquidationEvent.PARTIAL_LIQUIDATION);
         }
 
         systemsAuditUtil.populateSuccessCall(auditLogPublisherService,token,userProfileDto,httpServletRequest, new Gson().toJson(loanLiquidationRequestDto)
@@ -139,6 +146,7 @@ public class LoanLiquidationService {
     public ResponseBodyWrapperDto<String> reviewFullLoanLiquidation(LoanLiquidationReviewDto loanLiquidationReviewDto, UserProfileDto userProfileDto,
                                                                     String token, HttpServletRequest httpServletRequest) {
 
+        validateThatUserHasTheRightAuthority(userProfileDto, false);
         String responseMessage = "";
         LoanLiquidationModel loanLiquidationModel = getLoanLiquidationModel(loanLiquidationReviewDto.getLoanLiquidationId());
 
@@ -183,6 +191,7 @@ public class LoanLiquidationService {
     public ResponseBodyWrapperDto<String> reviewPartialLoanLiquidation(LoanLiquidationReviewDto loanLiquidationReviewDto, UserProfileDto userProfileDto,
                                                                        String token, HttpServletRequest httpServletRequest) {
 
+        validateThatUserHasTheRightAuthority(userProfileDto, false);
         String responseMessage = "";
         LoanLiquidationModel loanLiquidationModel = getLoanLiquidationModel(loanLiquidationReviewDto.getLoanLiquidationId());
 
@@ -202,18 +211,21 @@ public class LoanLiquidationService {
             LoanOutstandingBalanceDto loanOutstandingBalanceDto = loanOutstandingBalanceCalculator.calculate(loan);
 
             RepaidAmountsDto repaidAmountsDto = processPayment(loanOutstandingBalanceDto,loan, token, userProfileDto, httpServletRequest, true, loanLiquidationModel.getPrepaymentAmount());
+            
+            //Get a copy of LoanModel for generating repayment schedule
+            LoanModel loanCopy = new LoanModel();
+            modelMapper.map(loan,loanCopy);
 
-            //TODO: Confirm from Mayowa if the old loan repayment schedule is deleted
-            //TODO: Here i should delete old repayment schedule and generate a new one based on remaining tenor, new principal, and  normal
-//            loanRepaymentScheduleService.generateLoanRepaymentDetails()
+            BigDecimal remainingOutstandingBal = BigDecimal.valueOf(loanOutstandingBalanceDto.getTotalOutstandingAmountOwed() - loanLiquidationModel.getPrepaymentAmount().doubleValue());
+            loanCopy.setPrincipal(remainingOutstandingBal);
+            loanCopy.setTenorValue(loanOutstandingBalanceDto.getRemainingTenorCount());
+            loanRepaymentScheduleService.generateLoanRepaymentSchedule(loanCopy, token, httpServletRequest, userProfileDto);
 
             loanLiquidationModel.setStatus(LiquidationStatus.APPROVED);
             loanLiquidationModel.setTotalPaidPrincipal(repaidAmountsDto.getRepaidPrincipal());
             loanLiquidationModel.setTotalPaidPenalty(repaidAmountsDto.getRepaidPenalty());
             loanLiquidationModel.setTotalPaidInterest(repaidAmountsDto.getRepaidInterest());
 
-            loan.setStatus(LoanStatus.CLOSED_PAID_OFF);
-            loanRepository.save(loan);
             responseMessage = "Partial Loan Prepayment request approved.";
         }
 
@@ -238,6 +250,28 @@ public class LoanLiquidationService {
         return new ResponseBodyWrapperDto<>(createResponseStatusDto(), loanOutstandingBalanceCalculator.calculate(loan));
     }
 
+    private void validateThatUserHasTheRightAuthority(UserProfileDto userProfileDto, boolean isARequest) {
+
+        if (userProfileDto.getIs_superuser()) {
+            return;
+        }
+
+        if (isARequest) {
+            for (String permission : userProfileDto.getPermissions()) {
+                if (permission.equals(LIQUIDATION_REQUEST_AUTHORITY)) {
+                    return;
+                }
+            }
+        } else {
+            for (String permission : userProfileDto.getPermissions()) {
+                if (permission.equals(REVIEW_LIQUIDATION_REQUEST_AUTHORITY)) {
+                    return;
+                }
+            }
+        }
+
+        throw new LoanLiquidationException("Access denied: insufficient permissions for this operation", HttpStatus.FORBIDDEN);
+    }
     private LoanModel getDisbursedLoan(UUID loanId) {
         return loanRepository.findByLoanIdAndStatus(loanId, LoanStatus.DISBURSED)
                 .orElseThrow(() -> new LoanLiquidationException("Loan has not been disbursed and as such cannot be liquidated", HttpStatus.BAD_REQUEST));
@@ -287,9 +321,16 @@ public class LoanLiquidationService {
 
 
     private ResponseBodyWrapperDto<String> automaticallyApproveLoanLiquidation(LoanLiquidationReviewDto loanLiquidationReviewDto, UserProfileDto userProfileDto,
-                                                                               String token, HttpServletRequest httpServletRequest) {
-        return reviewFullLoanLiquidation(loanLiquidationReviewDto, userProfileDto,
-                token, httpServletRequest);
+                                                                               String token, HttpServletRequest httpServletRequest, LiquidationEvent liquidationEvent) {
+
+        if (liquidationEvent.equals(LiquidationEvent.FULL_LIQUIDATION)) {
+
+            return reviewFullLoanLiquidation(loanLiquidationReviewDto, userProfileDto,
+                    token, httpServletRequest);
+        } else  {
+            return reviewPartialLoanLiquidation(loanLiquidationReviewDto, userProfileDto,
+                    token, httpServletRequest);
+        }
 
     }
 
@@ -446,6 +487,7 @@ public class LoanLiquidationService {
                 .initiatedBy(loan.getCreatedBy())
                 .approvedBy(loan.getReviewedBy())
                 .transactionCategory(TRANSACTION_CATEGORY)
+                .loanContractId(loan.getLoanId().toString())
                 .transactionSource(TRANSACTION_SOURCE)
                 .transactionSubSource(TRANSACTION_SUBSOURCE)
                 .initiatedByBranchCode(loan.getInitiatorBranch())
