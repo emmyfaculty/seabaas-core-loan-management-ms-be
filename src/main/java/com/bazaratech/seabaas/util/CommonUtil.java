@@ -8,14 +8,15 @@ import com.bazaratech.seabaas.client.user.RetrieveUserDetailsService;
 import com.bazaratech.seabaas.client.user.UserProfileDto;
 import com.bazaratech.seabaas.configs.PropConfigs;
 import com.bazaratech.seabaas.dto.AccountingEntryDto;
-import com.bazaratech.seabaas.dto.request.RequestBodyWrapperDto;
+import com.bazaratech.seabaas.dto.LoanDto;
 import com.bazaratech.seabaas.dto.response.LoanResponseBodyDto;
 import com.bazaratech.seabaas.dto.response.LoanResponseDto;
 import com.bazaratech.seabaas.enums.*;
 import com.bazaratech.seabaas.exceptions.BadRequestException;
 import com.bazaratech.seabaas.model.LoanDisbursementModel;
 import com.bazaratech.seabaas.model.LoanModel;
-import com.bazaratech.seabaas.repository.LoanRepository;
+import com.bazaratech.seabaas.model.LoanRequestModel;
+import com.bazaratech.seabaas.repository.LoanRequestRepository;
 import com.google.gson.Gson;
 import com.google.gson.JsonObject;
 import lombok.extern.slf4j.Slf4j;
@@ -85,7 +86,7 @@ public class CommonUtil {
         return pageable;
     }
 
-    public static LoanModel updateGateKeeperFields(UserProfileDto userProfile, LoanModel loanModel){
+    public static LoanRequestModel updateGateKeeperFields(UserProfileDto userProfile, LoanRequestModel loanRequestModel){
         String branch = "HQ";
         if (!userProfile.getBranch_code().isEmpty()){
             branch = extractBranchCode(userProfile.getBranch_code().get(0));
@@ -93,16 +94,16 @@ public class CommonUtil {
 
         String userFullName = String.format("%s %s", userProfile.getFirstname() == null ? "": userProfile.getFirstname(),
                 userProfile.getLastname() == null ? "": userProfile.getLastname());
-        loanModel.setCreatedById(userProfile.getId());
-        loanModel.setCreatedBy(userFullName);
-        loanModel.setLastModifiedBy(userFullName);
-        loanModel.setLastModifiedById(userProfile.getId());
-        loanModel.setLastModifiedDate(getCurrentTimestamp());
-        loanModel.setDateCreated(getCurrentTimestamp());
-        loanModel.setTenantId(userProfile.getTenant_id());
-        loanModel.setInitiatorBranch(branch == null ? "HQ" : branch);
+        loanRequestModel.setCreatedById(userProfile.getId());
+        loanRequestModel.setCreatedBy(userFullName);
+        loanRequestModel.setLastModifiedBy(userFullName);
+        loanRequestModel.setLastModifiedById(userProfile.getId());
+        loanRequestModel.setLastModifiedDate(getCurrentTimestamp());
+        loanRequestModel.setDateCreated(getCurrentTimestamp());
+        loanRequestModel.setTenantId(userProfile.getTenant_id());
+        loanRequestModel.setInitiatorBranch(branch == null ? "HQ" : branch);
 
-        return loanModel;
+        return loanRequestModel;
     }
     public static UserProfileDto getUserDetails(RetrieveUserDetailsService retrieveUserDetailsService, String token){
         DecodeDto decode = new DecodeDto();
@@ -146,12 +147,12 @@ public class CommonUtil {
                 (tranch != null && tranch.getScheduledDisbursementDate() != null && tranch.getScheduledDisbursementDate().toLocalDate().isEqual(LocalDate.now())) && tranch.getDisbursementStatus().equals(DisbursementStatusEnum.PENDING)));
     }
 
-    public static LoanModel populateDisbursementTranches(LoanModel loanModel, RequestBodyWrapperDto request, UserProfileDto userProfile) {
+    public static LoanModel populateDisbursementTranches(LoanModel loanModel, Collection<LoanDto.DisbursementTranche> tranches, UserProfileDto userProfile) {
         Integer maxPercent = 100;
         double disbursementAmount = CommonUtil.getNetPrincipleAfterEquityDeduction(loanModel);
         Collection<LoanDisbursementModel> disbursementModels = new ArrayList<>();
-        if (loanModel.isTranchedDisbursementEnabled()) {
-            disbursementModels = request.getLoan().getDisbursementTranches().stream()
+        if (loanModel.isTranchedDisbursementEnabled() && tranches != null) {
+            disbursementModels = tranches.stream()
                     .map((disbursementEntry) -> {
                         LoanDisbursementModel disbursement = new LoanDisbursementModel();
                         if (disbursementEntry.getTranchId() > 1 && (disbursementEntry.getScheduledDisbursementDate() == null || LocalDateTime.now().isAfter(disbursementEntry.getScheduledDisbursementDate().toLocalDateTime()))) {
@@ -204,7 +205,7 @@ public class CommonUtil {
     public static boolean isCorporateLoan(LoanTypesEnum loanType){
         return loanType != null && loanType.equals(LoanTypesEnum.CORPORATE);
     }
-    
+
     public static  LoanResponseBodyDto getLoanResponseBodyDto(LoanModel existingLoan) {
         loanResponse = new LoanResponseBodyDto();
         loanResponse.setLoan(convertModelToDto(existingLoan));
@@ -223,6 +224,35 @@ public class CommonUtil {
         loanResponse.setRecordStatus(existingLoan.getRequestStatus());
         loanResponse.setUpdatedColumns(existingLoan.getChangedColumns());
         return loanResponse;
+    }
+
+    public static  LoanResponseBodyDto getLoanResponseBodyDto(LoanRequestModel existingLoanRequest) {
+        loanResponse = new LoanResponseBodyDto();
+        loanResponse.setLoan(convertModelToDto(existingLoanRequest));
+        loanResponse.setLoanAccount(existingLoanRequest.getLoanAccount());
+        loanResponse.setLoanId(existingLoanRequest.getRequestId());
+        loanResponse.setLoanStatus(existingLoanRequest.getApplicationStage());
+        loanResponse.setProductName(existingLoanRequest.getProductName());
+        loanResponse.setUpdatedOn(existingLoanRequest.getLastModifiedDate());
+        loanResponse.setReviewedBy(existingLoanRequest.getReviewedBy());
+        loanResponse.setLoanTypeId(existingLoanRequest.getLoanTypeId());
+        loanResponse.setLoanTypeName(existingLoanRequest.getLoanTypeName());
+        loanResponse.setCreatedBy(existingLoanRequest.getCreatedBy());
+        loanResponse.setIsDraft(existingLoanRequest.getIsLoanDraft());
+        loanResponse.setIsRecord(existingLoanRequest.getIsLoanRecord());
+        loanResponse.setIsRequest(existingLoanRequest.getIsLoanRequest());
+        loanResponse.setRecordStatus(existingLoanRequest.getRequestStatus());
+        loanResponse.setUpdatedColumns(existingLoanRequest.getChangedColumns());
+        return loanResponse;
+    }
+
+    public static LoanResponseDto fromEntity(LoanRequestModel loanRequestModel) {
+        ModelMapper modelMapper = ModelMapperUtil.getModelMapper();
+        return modelMapper.map(loanRequestModel, LoanResponseDto.class);
+    }
+
+    public static LoanResponseDto convertModelToDto(LoanRequestModel loanRequestModel) {
+        return fromEntity(loanRequestModel);
     }
    
     public static LoanResponseDto fromEntity(LoanModel loanModel) {
@@ -258,16 +288,16 @@ public class CommonUtil {
         return BigDecimal.valueOf(durationObj.toDays());
     }
 
-    public static String generateUniqueLoanAccountNumber(LoanModel existingLoan, LoanRepository loanRepository) {
+    public static String generateUniqueLoanAccountNumber(LoanRequestModel existingLoanRequest, LoanRequestRepository loanRepository) {
         while (true) {
             String loanAccountNumber = LoanAccountNumberGenerator
-                    .generateLoanAccountNumber(existingLoan.getDateCreated(),
-                            existingLoan.getCustomerId(),
-                            existingLoan.getPrincipal(),
-                            existingLoan.getCurrency(),
-                            existingLoan.getProductId(), existingLoan.getLoanId());
+                    .generateLoanAccountNumber(existingLoanRequest.getDateCreated(),
+                            existingLoanRequest.getCustomerId(),
+                            existingLoanRequest.getPrincipal(),
+                            existingLoanRequest.getCurrency(),
+                            existingLoanRequest.getProductId(), existingLoanRequest.getLoanId());
 
-            Optional<LoanModel> loanModelOptional = loanRepository.findByLoanAccount(loanAccountNumber);
+            Optional<LoanRequestModel> loanModelOptional = loanRepository.findByLoanAccount(loanAccountNumber);
             if (loanModelOptional.isEmpty()) {
                 return loanAccountNumber; // Unique loan account number found
             }
@@ -275,7 +305,7 @@ public class CommonUtil {
         }
     }
    
-    public static AccountOpeningRequestDto formulateAccountOpeningRequest(LoanModel loanModel, PropConfigs propConfigs){
+    public static AccountOpeningRequestDto formulateAccountOpeningRequest(LoanRequestModel loanModel, PropConfigs propConfigs){
         AccountOpeningRequestDto accountOpeningRequestDto =  new AccountOpeningRequestDto();
         accountOpeningRequestDto.setAccountNo(loanModel.getLoanAccount());
         accountOpeningRequestDto.setAccountName(String.format("%s - %s",loanModel.getCustomerName(),loanModel.getLoanAccount()));
@@ -299,6 +329,7 @@ public class CommonUtil {
         accountOpeningRequestDto.setTenantId(loanModel.getTenantId());
         accountOpeningRequestDto.setFreezeCode(propConfigs.getFreezeCode());
         accountOpeningRequestDto.setAccountCategory(Integer.parseInt(propConfigs.getAccountCategory()));
+        accountOpeningRequestDto.setParentLedgerId(loanModel.getDisbursementAccountLedgerId());
 
         return accountOpeningRequestDto;
     }

@@ -2,6 +2,7 @@ package com.bazaratech.seabaas.model.criteriaquery;
 
 import com.bazaratech.seabaas.dto.ApplicationStageCountDto;
 import com.bazaratech.seabaas.model.LoanModel;
+import com.bazaratech.seabaas.model.LoanRequestModel;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.PersistenceContext;
 import jakarta.persistence.criteria.CriteriaBuilder;
@@ -25,7 +26,13 @@ public class ApplicationStageCountCriteria {
                                                                      Boolean isRequest, Boolean isRecord, String loanProductType) {
         CriteriaBuilder cb = entityManager.getCriteriaBuilder();
         CriteriaQuery<ApplicationStageCountDto> cq = cb.createQuery(ApplicationStageCountDto.class);
-        Root<LoanModel> loan = cq.from(LoanModel.class);
+        Root<?> loan = null;
+        if (isRecord != null && isRecord) {
+            loan = cq.from(LoanModel.class);
+        }
+        if (isRequest != null && isRequest) {
+            loan = cq.from(LoanRequestModel.class);
+        }
 
         // Construct select with constructor expression
         cq.select(cb.construct(
