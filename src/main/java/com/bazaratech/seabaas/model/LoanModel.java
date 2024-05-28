@@ -402,4 +402,34 @@ public class LoanModel implements LoanModelInterface {
     @JsonManagedReference
     @OneToMany(fetch = FetchType.EAGER, cascade = CascadeType.ALL, mappedBy = "loanId")
     private Collection<LoanDisbursementModel> disbursementTranches;
+
+    @Override
+    public String getRepaymentFrequencyPeriod() {
+        return null;
+    }
+
+    @Override
+    public void setRepaymentFrequencyPeriod(String repaymentFrequencyPeriod) {
+
+    }
+
+    @Override
+    public String getRepaymentFrequencyStartDate() {
+        return null;
+    }
+
+    @Override
+    public void setRepaymentFrequencyStartDate(String repaymentFrequencyStartDate) {
+
+    }
+
+    @Override
+    public String getRepaymentFrequencyValue() {
+        return null;
+    }
+
+    @Override
+    public void setRepaymentFrequencyValue(String repaymentFrequencyValue) {
+
+    }
 }
