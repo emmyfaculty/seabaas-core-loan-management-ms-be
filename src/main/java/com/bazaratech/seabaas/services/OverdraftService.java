@@ -5,8 +5,7 @@ import java.sql.Timestamp;
 import java.util.List;
 import java.util.UUID;
 
-import org.checkerframework.checker.units.qual.t;
-import org.hibernate.sql.ast.tree.expression.Over;
+
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -30,10 +29,7 @@ import com.bazaratech.seabaas.repository.OverdraftContactRepository;
 import com.bazaratech.seabaas.repository.OverdraftSessionRepository;
 import com.bazaratech.seabaas.repository.OverdraftTransactionRepository;
 import com.bazaratech.seabaas.util.CommonUtil;
-import com.fasterxml.jackson.annotation.JsonProperty;
 
-import jakarta.persistence.Column;
-import jakarta.persistence.TemporalType;
 
 @Service
 public class OverdraftService {
@@ -178,8 +174,8 @@ public class OverdraftService {
         return overdraftContactRepository.findByAccountUUID(AccountUUID).orElse(null);
     }
 
-    public List<OverdraftTransactionModel> getOverdraftTransactions(UUID AccountUUID) {
-        return overdraftTransactionRepository.findAllByAccountUUID(AccountUUID);
+    public List<OverdraftTransactionModel> getOverdraftTransactions(UUID OverdraftId) {
+        return overdraftTransactionRepository.findAllByOverdraftId(OverdraftId);
     }
 
 
