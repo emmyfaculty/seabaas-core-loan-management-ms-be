@@ -35,6 +35,9 @@ public class ProductEligibilityCriteriaDto implements Serializable {
     @JsonProperty("eligibilityCriteriaSecurityDocs")
     private Collection<EligibilityCriteriaSecurityDocs> eligibilityCriteriaSecurityDocs;
 
+    @Getter
+    @Setter
+    @JsonIgnoreProperties(ignoreUnknown = true)
     public static class EligibilityCriteriaSecurityDocs{
 
         private UUID id;
