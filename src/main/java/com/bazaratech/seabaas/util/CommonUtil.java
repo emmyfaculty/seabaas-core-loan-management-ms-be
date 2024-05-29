@@ -179,7 +179,7 @@ public class CommonUtil {
 
             loanModel.setTranchedDisbursementEnabled(true);
         } else {
-            Integer percent = 100;
+            int percent = 100;
             LoanDisbursementModel disbursement = new LoanDisbursementModel();
             if (loanModel.getDisburseMethod().equals(DisbursementMethodEnum.SCHEDULED_DISBURSEMENT_DATE)) {
                 disbursement.setScheduledDisbursementDate(loanModel.getDisburseDate().toLocalDateTime());
