@@ -20,7 +20,12 @@ public class LoanOutstandingBalanceDto {
     private Double totalFeesAndTaxesOwed;
     private Double totalInterestOwed;
     private Double totalPenalty;
+    private int remainingTenorCount;
+    @JsonProperty(access = JsonProperty.Access.WRITE_ONLY)
+    @Schema(hidden = true)
     private boolean aScheduledRepaymentDue;
+    @JsonProperty(access = JsonProperty.Access.WRITE_ONLY)
+    @Schema(hidden = true)
     private boolean aScheduledRepaymentLate;
     @JsonProperty(access = JsonProperty.Access.WRITE_ONLY)
     @Schema(hidden = true)

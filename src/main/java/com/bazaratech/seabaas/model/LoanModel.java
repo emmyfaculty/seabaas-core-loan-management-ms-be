@@ -213,15 +213,6 @@ public class LoanModel implements Serializable {
     @Column(name = "repayment_frequency")
     private LoanRepaymentFrequency repaymentFrequency;
 
-    @Column(name = "repayment_frequency_period")
-    private String repaymentFrequencyPeriod;
-
-    @Column(name = "repayment_frequency_start_date")
-    private String repaymentFrequencyStartDate;
-
-    @Column(name = "repayment_frequency_value")
-    private String repaymentFrequencyValue;
-
     @Enumerated(EnumType.STRING)
     @Column(name = "repayment_pattern")
     private LoanRepaymentPattern repaymentPattern;

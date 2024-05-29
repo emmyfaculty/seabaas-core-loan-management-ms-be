@@ -65,7 +65,7 @@ client:
         audit-logs-endpoint: ${AUDIT_LOGS_ENDPOINT:https://audit-log-management-api.dev.bepeerless.co}
         audit-logs-uri: ${AUDIT_LOGS_URI:/api/v1/auditlog/create-audit-request}
         internal-account-opening-endpoint: ${INTERNAL_ACCOUNT_OPENING_ENDPOINT:https://peerless-seabaas-accountopening.dev.bepeerless.co}
-        internal-account-opening-uri: ${INTERNAL_ACCOUNT_OPENING_URI:accountopening/openinternalAccount}
+        internal-account-opening-uri: ${INTERNAL_ACCOUNT_OPENING_URI:/accountopening/openinternalAccount}
         account-management-endpoint: ${ACCOUNT_MANAGEMENT_ENDPOINT:https://peerless-seabaas-accountmanagement.dev.bepeerless.co}
         update-account-management-uri: ${ACCOUNT_MANAGEMENT_URI:/accountManager/updateAccountDetails}
 params:

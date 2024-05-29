@@ -57,6 +57,7 @@ public class CommonUtil {
         }
         return accountingEntryDto.get();
     }
+    
     public static double getNetPrincipleAfterEquityDeduction(LoanModel loan) {
         double principleAmount;
         if (loan.getLoanRequestType().equals(LoanRequestType.RESTRUCTURING) && loan.getDisburseAmount() != null) {
@@ -298,6 +299,7 @@ public class CommonUtil {
         accountOpeningRequestDto.setTenantId(loanModel.getTenantId());
         accountOpeningRequestDto.setFreezeCode(propConfigs.getFreezeCode());
         accountOpeningRequestDto.setAccountCategory(Integer.parseInt(propConfigs.getAccountCategory()));
+        accountOpeningRequestDto.setParentLedgerId(loanModel.getDisbursementAccountLedgerId());
 
         return accountOpeningRequestDto;
     }
