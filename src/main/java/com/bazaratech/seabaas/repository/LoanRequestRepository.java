@@ -6,7 +6,7 @@ import com.bazaratech.seabaas.enums.LoanActivityState;
 import com.bazaratech.seabaas.enums.LoanStatus;
 import com.bazaratech.seabaas.enums.LoanTypesEnum;
 import com.bazaratech.seabaas.enums.RequestStatusEnum;
-import com.bazaratech.seabaas.model.LoanModel;
+
 import com.bazaratech.seabaas.model.LoanRequestModel;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -32,7 +32,9 @@ public interface LoanRequestRepository extends JpaRepository<LoanRequestModel, U
 
     List<LoanRequestModel> findByCreatedByIdAndApplicationStageAndRequestStatusOrderByDateCreatedDesc(UUID userId, LoanActivityState loanActivityState, RequestStatusEnum requestStatus);
     Optional<LoanRequestModel> findByLoanIdAndStatus(UUID id, LoanStatus status);
+
     Optional<LoanRequestModel> findByLoanId(UUID loanId);
+
     Optional<LoanRequestModel> findByRequestIdAndRequestStatus(UUID loanId, RequestStatusEnum active);
 
     List<LoanRequestModel> findByIsLoanDraftAndRequestStatus(boolean status, RequestStatusEnum active);

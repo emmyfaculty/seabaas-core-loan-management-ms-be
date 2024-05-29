@@ -5,7 +5,7 @@ import java.sql.Timestamp;
 import java.util.List;
 import java.util.UUID;
 
-import org.hibernate.sql.ast.tree.expression.Over;
+
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -29,10 +29,7 @@ import com.bazaratech.seabaas.repository.OverdraftContactRepository;
 import com.bazaratech.seabaas.repository.OverdraftSessionRepository;
 import com.bazaratech.seabaas.repository.OverdraftTransactionRepository;
 import com.bazaratech.seabaas.util.CommonUtil;
-import com.fasterxml.jackson.annotation.JsonProperty;
 
-import jakarta.persistence.Column;
-import jakarta.persistence.TemporalType;
 
 @Service
 public class OverdraftService {
@@ -177,11 +174,12 @@ public class OverdraftService {
         return overdraftContactRepository.findByAccountUUID(AccountUUID).orElse(null);
     }
 
-    public List<OverdraftTransactionModel> getOverdraftTransactions(UUID AccountUUID) {
-        return overdraftTransactionRepository.findAllByAccountUUID(AccountUUID);
+    public List<OverdraftTransactionModel> getOverdraftTransactions(UUID OverdraftId) {
+        return overdraftTransactionRepository.findAllByOverdraftId(OverdraftId);
     }
 
 
+    
     public OverdraftSessionModel overdraftSession(OverdraftSessionDto overdraftSession, String token, UserProfileDto userProfileDto) {
         OverdraftContractModel overdraftContract = overdraftContactRepository.findByAccountUUIDAndStatus(overdraftSession.getAccountUUID(), "ACTIVE").orElse(null);
 
@@ -204,13 +202,24 @@ public class OverdraftService {
             overdraftSessionModel.setTaxesAndCharges(0.0);
             overdraftSessionModel.setStatus("ACTIVE");
             overdraftSessionModel.setDateCreated(new Timestamp(System.currentTimeMillis()));
-
             BigDecimal dayDiff =  CommonUtil.getTotalNumberOfDays(overdraftContract.getDueDateDurationValue(), overdraftContract.getDueDateDuration());
             overdraftSessionModel.setDueDate(new Timestamp(System.currentTimeMillis() + dayDiff.longValue() * 24 * 60 * 60 * 1000));
-            //todo: save transactions
+            
+            OverdraftTransactionModel overdraftTransactionModel = new OverdraftTransactionModel();
+            overdraftTransactionModel.setOverdraftId(overdraftContract.getId());
+            overdraftTransactionModel.setValue(overdraftSession.getAmount().toString());
+            overdraftTransactionModel.setTransactionType(overdraftSession.getTransactionType());
+            overdraftTransactionModel.setDateCreated(new Timestamp(System.currentTimeMillis()));
+            overdraftTransactionRepository.save(overdraftTransactionModel);
+
+            // journal entrys
+
             return overdraftSessionRepository.save(overdraftSessionModel);
 
-       // } else if (overdraftSession.getTransactionType().equals("Repayment")) {
+    //    } else if (overdraftSession.getTransactionType().equals("Repayment")) {
+            
+            //repayment calculation / Journal entrys
+
             // if (overdraftContract.getTotalPrincipal() < overdraftSession.getAmount()) {
             //     throw new InternalErrorException("Customer overdraft limit exceeded");
             // } 
@@ -226,7 +235,10 @@ public class OverdraftService {
             // overdraftSessionModel.setStatus("ACTIVE");
             // overdraftSessionModel.setDueDate(new Timestamp(System.currentTimeMillis()));
             // overdraftSessionModel.setDateCreated(new Timestamp(System.currentTimeMillis()));
-            // return overdraftContactRepository.save(overdraftSessionModel);
+            // return overdraftSessionRepository.save(overdraftSessionModel);
+
+
+
         } else {
             throw new InternalErrorException("Invalid transaction type");
         }

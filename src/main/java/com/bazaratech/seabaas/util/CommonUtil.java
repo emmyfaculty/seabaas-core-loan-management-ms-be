@@ -52,7 +52,7 @@ public class CommonUtil {
         if (accountingEntryDto.isEmpty()) {
             throw new BadRequestException("Account Event 'Disbursement' is missing in the " +
                     " accountingEntries for the loan product");
-        } else if (accountingEntryDto.get().getDebitLedger() == null && accountingEntryDto.get().getCreditLedger() == null) {
+        } else if (accountingEntryDto.get().getDebitLedger().getAccountNumber() == null && accountingEntryDto.get().getCreditLedger().getAccountNumber() == null) {
             throw new BadRequestException("Debit and/or Credit legder is missing in the " +
                     " accountingEntries for the loan product");
         }

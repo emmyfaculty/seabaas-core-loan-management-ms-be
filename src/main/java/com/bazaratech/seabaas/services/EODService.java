@@ -976,6 +976,10 @@ public class EODService {
             loanRepaymentSchedule.get(i).setInterestAccrued(totalAccuredInterest);
             loanRepaymentScheduleRepository.save(loanRepaymentSchedule.get(i));
 
+            if (totalAccuredInterest == 0.0) {
+                return;
+            }
+
             log.info(
                     "EodActivitiesService | calculated Interest accured for loan | Loan ID: {} | Interest [{}]",
                     loan.getLoanId(), accruedInterest);
