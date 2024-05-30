@@ -15,13 +15,16 @@ import com.bazaratech.seabaas.exceptions.BadRequestException;
 import com.bazaratech.seabaas.exceptions.NotFoundException;
 import com.bazaratech.seabaas.model.LoanModel;
 import com.bazaratech.seabaas.model.LoanRepaymentScheduleModel;
+import com.bazaratech.seabaas.model.LoanRequestModel;
 import com.bazaratech.seabaas.repository.LoanRepaymentScheduleRepository;
 import com.bazaratech.seabaas.repository.LoanRepository;
-import com.bazaratech.seabaas.repository.TempLoanRepository;
+import com.bazaratech.seabaas.repository.LoanRequestRepository;
 import com.bazaratech.seabaas.util.SystemsAuditUtil;
 import jakarta.servlet.http.HttpServletRequest;
 
 import java.util.ArrayList;
+
+import org.modelmapper.ModelMapper;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -41,7 +44,7 @@ import java.util.UUID;
 public class LoanRepaymentScheduleService {
     private final static Logger log = LoggerFactory.getLogger(LoanRepaymentScheduleService.class);
     private final LoanRepository loanRepository;
-    private final TempLoanRepository tempLoanRepository;
+    private final LoanRequestRepository loanRequestRepository;
     private final LoanRepaymentScheduleRepository loanRepaymentScheduleRepository;
     LocalDateTime startTime = LocalDateTime.now();
     private final SystemsAuditUtil systemsAuditUtil;
@@ -51,22 +54,33 @@ public class LoanRepaymentScheduleService {
 
     @Autowired
     public LoanRepaymentScheduleService(LoanRepository loanRepository,
-                                        LoanRepaymentScheduleRepository loanRepaymentScheduleRepository, SystemsAuditUtil systemsAuditUtil, AuditLogPublisherService auditLogPublisherService, TempLoanRepository tempLoanRepository) {
+                                        LoanRepaymentScheduleRepository loanRepaymentScheduleRepository, SystemsAuditUtil systemsAuditUtil, AuditLogPublisherService auditLogPublisherService, LoanRequestRepository loanRequestRepository) {
         this.loanRepository = loanRepository;
         this.loanRepaymentScheduleRepository = loanRepaymentScheduleRepository;
         this.systemsAuditUtil = systemsAuditUtil;
         this.auditLogPublisherService = auditLogPublisherService;
-        this.tempLoanRepository = tempLoanRepository;
+        this.loanRequestRepository = loanRequestRepository;
     }
 
 
     public LoanRepaymentScheduleDto[] generateLoanRepaymentSchedule(UUID loanId, String token,
-    HttpServletRequest httpServletRequest, UserProfileDto userProfile) {
+    HttpServletRequest httpServletRequest, UserProfileDto userProfile, Boolean isLoanRequest) {
 
         Optional<LoanModel> loanOptional = null;
-    
-        loanOptional = Optional.of(loanRepository.findById(loanId))
+        Optional<LoanRequestModel> reqOptional = null;
+
+        if (isLoanRequest) {
+           reqOptional = Optional.of(loanRequestRepository.findById(loanId))
+                    .orElseThrow(() -> new BadRequestException("Loan not found"));
+
+            
+
+        } else { 
+            loanOptional = Optional.of(loanRepository.findById(loanId))
                 .orElseThrow(() -> new BadRequestException("Loan not found"));
+        }
+    
+
 
         if (loanOptional.isPresent()) { 
 
@@ -77,7 +91,18 @@ public class LoanRepaymentScheduleService {
                 throw new BadRequestException("Invalid loan repayment pattern, frequency, tenor or tenor value");
             }
 
-            return generateLoanRepaymentSchedule(loanDetails, token, httpServletRequest, userProfile);
+            return generateLoanRepaymentSchedule(loanDetails, token, httpServletRequest, userProfile, isLoanRequest);
+        } else if (reqOptional.isPresent()) {
+
+            ModelMapper modelMapper = new ModelMapper();
+            LoanModel loanDetails = modelMapper.map(loanOptional.get(), LoanModel.class);
+
+            if (loanDetails.getRepaymentPattern() == null || loanDetails.getRepaymentFrequency() == null
+                    || loanDetails.getTenorValue() == 0 || loanDetails.getTenorPeriod() == null) {
+                throw new BadRequestException("Invalid loan repayment pattern, frequency, tenor or tenor value");
+            }
+
+            return generateLoanRepaymentSchedule(loanDetails, token, httpServletRequest, userProfile, isLoanRequest);
 
         }  else {
             systemsAuditUtil.populateUnsuccessfulCall(auditLogPublisherService,token,userProfile,httpServletRequest, "",""
@@ -89,7 +114,7 @@ public class LoanRepaymentScheduleService {
 
 
     public LoanRepaymentScheduleDto[] generateLoanRepaymentSchedule(LoanModel loanDetails, String token,
-                                                                    HttpServletRequest httpServletRequest, UserProfileDto userProfile) {
+                                                                    HttpServletRequest httpServletRequest, UserProfileDto userProfile, Boolean isLoanRequest) {
 
         startTime = LocalDateTime.now();
 
@@ -322,7 +347,10 @@ public class LoanRepaymentScheduleService {
             systemsAuditUtil.populateSuccessCall(auditLogPublisherService,token,userProfile,httpServletRequest,  loanDetails.getLoanId().toString(),""
                     ,startTime,"generate-repayment-schedule",changedFields.toString());
             
-            updateLoanRepaymentSchedule(loanDetails.getLoanId(), finalLoanSchedule);
+            if(!isLoanRequest){
+                updateLoanRepaymentSchedule(loanDetails.getLoanId(), finalLoanSchedule);
+            } 
+            
             return finalLoanSchedule;
 
        
