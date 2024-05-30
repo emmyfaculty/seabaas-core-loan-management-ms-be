@@ -1,6 +1,5 @@
 package com.bazaratech.seabaas.model;
 
-import java.io.Serializable;
 import java.math.BigDecimal;
 import java.math.BigInteger;
 import java.sql.Timestamp;
@@ -13,7 +12,6 @@ import jakarta.persistence.*;
 import jakarta.validation.constraints.NotNull;
 import lombok.*;
 import org.hibernate.annotations.GenericGenerator;
-import org.hibernate.annotations.Type;
 
 /**
  *
@@ -34,8 +32,7 @@ public class LoanModel implements LoanModelInterface {
     @GeneratedValue(generator = "uuid2")
     @GenericGenerator(name = "uuid2", strategy = "uuid2")
     @Column(name = "id", columnDefinition = "BINARY(16)")
-    @Builder.Default
-    private UUID loanId = UUID.randomUUID();
+    private UUID loanId;
 
     @NotNull
     @Basic(optional = false)
@@ -183,7 +180,6 @@ public class LoanModel implements LoanModelInterface {
     private UUID reviewedById;
 
     @Column(name = "reviewed_date")
-    //@Temporal(TemporalType.TIMESTAMP)
     private Timestamp reviewedDate;
 
     @Column(name = "deleted_date")
@@ -219,7 +215,6 @@ public class LoanModel implements LoanModelInterface {
     @Column(name = "repayment_pattern")
     private LoanRepaymentPattern repaymentPattern;
 
-    //@NotNull
     @Column(name = "disbursement_account_ledger_id")
     private String disbursementAccountLedgerId;
 
@@ -233,7 +228,6 @@ public class LoanModel implements LoanModelInterface {
     @Column(name = "old_data")
     private String oldData;
 
-    //@NotNull
     @Basic(optional = false)
     @Column(name = "is_notification_enabled")
     private boolean isNotificationEnabled;
@@ -241,7 +235,6 @@ public class LoanModel implements LoanModelInterface {
     @Column(name = "supporting_document")
     private String supportingDocument;
 
-    //@NotNull
     @Column(name = "currency")
     private String currency;
 
@@ -256,30 +249,16 @@ public class LoanModel implements LoanModelInterface {
     private LoanActivityState applicationStage;
 
     @Enumerated(EnumType.STRING)
-    //@NotNull
     @Column(name = "disbursement_account_source")
     private DisbursementAccountSourceEnum disbursementAccountSource;
 
     @Enumerated(EnumType.STRING)
-    //@NotNull
     @Column(name = "interest_accrual_option")
     private InterestAccrualOptionEnum interestAccrualOption;
-    /*
-    @OneToMany(fetch = FetchType.EAGER,cascade= CascadeType.MERGE, mappedBy = "loanId")
-    private Collection<SystemEventsAuditModel> systemEventsAuditCollection;
 
-     */
-    /*
-    @JoinColumn(name = "product_id", referencedColumnName = "id")
-    @JsonBackReference
-    @ManyToOne
-
-     */
-    //@NotNull
     @Column(name = "product_id")
     private UUID productId;
 
-    //@NotNull
     @Column(name = "product_type")
     private UUID productType;
 
@@ -366,22 +345,11 @@ public class LoanModel implements LoanModelInterface {
 
     @JsonManagedReference
     @OneToMany(fetch = FetchType.EAGER,cascade= CascadeType.ALL, mappedBy = "loanId")
-    private Collection<DisburseLoanDetailsModel> disburseLoanDetailsCollection;
-
-    @JsonManagedReference
-    @OneToMany(fetch = FetchType.EAGER,cascade= CascadeType.ALL, mappedBy = "loanId")
     private Collection<InterestAccrualActivityModel> interestAccrualActivityCollection;
 
     @JsonManagedReference
     @OneToMany(fetch = FetchType.EAGER,cascade= CascadeType.ALL, mappedBy = "loanId")
     private Collection<LoanRepaymentActivityModel> loanRepaymentActivityCollection;
-
-/*
-    @JsonManagedReference
-    @OneToMany(fetch = FetchType.EAGER,cascade= CascadeType.ALL, mappedBy = "loanId")
-    private Collection<LoanActivityModel> loanActivityCollection;
-
- */
 
     @JsonManagedReference
     @OneToMany(fetch = FetchType.EAGER,cascade= CascadeType.ALL, mappedBy = "loanId")
@@ -398,10 +366,6 @@ public class LoanModel implements LoanModelInterface {
     @JsonManagedReference
     @OneToOne(fetch = FetchType.EAGER,cascade= CascadeType.ALL, mappedBy = "loanId")
     private LoanDefaultersModel loanDefaulters;
-
-    @JsonManagedReference
-    @OneToMany(fetch = FetchType.EAGER, cascade = CascadeType.ALL, mappedBy = "loanId")
-    private Collection<LoanDisbursementModel> disbursementTranches;
 
     @Override
     public String getRepaymentFrequencyPeriod() {
