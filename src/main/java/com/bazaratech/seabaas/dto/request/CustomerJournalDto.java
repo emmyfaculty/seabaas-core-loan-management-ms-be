@@ -26,6 +26,7 @@ public class CustomerJournalDto {
     private String valueDate;
     private String reconciliationRemarks;
     private boolean isFuture;
+    private boolean isCrossCurrency;
     private int transactionCategory;
     private int transactionSource;
     private int transactionSubSource;

@@ -16,7 +16,6 @@ import com.bazaratech.seabaas.enums.MoratoriumDuration;
 import com.bazaratech.seabaas.enums.RepaymentAccountSourceEnum;
 import com.bazaratech.seabaas.enums.RequestStatusEnum;
 import com.bazaratech.seabaas.interfaces.LoanModelInterface;
-import com.fasterxml.jackson.annotation.JsonBackReference;
 import com.fasterxml.jackson.annotation.JsonManagedReference;
 import jakarta.persistence.Basic;
 import jakarta.persistence.CascadeType;
@@ -27,9 +26,7 @@ import jakarta.persistence.Enumerated;
 import jakarta.persistence.FetchType;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.Id;
-import jakarta.persistence.JoinColumn;
 import jakarta.persistence.Lob;
-import jakarta.persistence.ManyToOne;
 import jakarta.persistence.OneToMany;
 import jakarta.persistence.Table;
 import jakarta.persistence.Temporal;
@@ -42,7 +39,6 @@ import org.hibernate.annotations.GenericGenerator;
 import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.type.SqlTypes;
 
-import java.io.Serializable;
 import java.math.BigDecimal;
 import java.math.BigInteger;
 import java.sql.Timestamp;
@@ -407,9 +403,6 @@ public class LoanRequestModel implements LoanModelInterface {
     @Column(name = "tranches", columnDefinition = "jsonb")
     @JdbcTypeCode(SqlTypes.JSON)
     private Collection<LoanDto.DisbursementTranche> tranches;
-    //@JoinColumn(name = "loan_id", referencedColumnName = "id")
-    //@JsonBackReference
-   // @ManyToOne
     @Column(name = "loan_id")
     private UUID loanId;
 
@@ -445,9 +438,9 @@ public class LoanRequestModel implements LoanModelInterface {
         @OneToOne(fetch = FetchType.EAGER,cascade= CascadeType.ALL, mappedBy = "loanId")
         private LoanDefaultersModel loanDefaulters;
 
+   */
     @JsonManagedReference
-    @OneToMany(fetch = FetchType.EAGER, cascade = CascadeType.ALL, mappedBy = "loanId")
-    private Collection<LoanDisbursementModel> disbursementTranches;
-    */
+    @OneToMany(fetch = FetchType.EAGER, cascade = CascadeType.ALL, mappedBy = "requestId")
+    private Collection<LoanDisbursementModel> disbursements;
 }
 
