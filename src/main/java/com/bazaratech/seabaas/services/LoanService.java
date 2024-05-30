@@ -25,6 +25,7 @@ import com.bazaratech.seabaas.exceptions.BadRequestException;
 import com.bazaratech.seabaas.exceptions.InternalErrorException;
 import com.bazaratech.seabaas.exceptions.NotFoundException;
 import com.bazaratech.seabaas.model.LoanActivityModel;
+import com.bazaratech.seabaas.model.LoanDisbursementModel;
 import com.bazaratech.seabaas.model.LoanModel;
 import com.bazaratech.seabaas.model.LoanRequestModel;
 import com.bazaratech.seabaas.repository.*;
@@ -56,14 +57,7 @@ import java.time.Duration;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
-import java.util.Arrays;
-import java.util.HashMap;
-import java.util.HashSet;
-import java.util.List;
-import java.util.Map;
-import java.util.Optional;
-import java.util.Set;
-import java.util.UUID;
+import java.util.*;
 import java.util.stream.Collectors;
 
 import static com.bazaratech.seabaas.util.CommonLoanActorsRecorder.populateLoanActorObject;
@@ -432,65 +426,62 @@ public class LoanService {
 
     }
 
-    //Todo: To be reviewed and adjusted to fit the new refactoring
     private LoanResponseBodyDto initiateDisbursementAndApproval(LoanRequestModel existingLoanRequest, UserProfileDto userProfile, LoanCheckerRequestDto request, HttpServletRequest httpServletRequest, String accessToken) {
         mapper.registerModule(new JavaTimeModule());
         UUID loanId = existingLoanRequest.getLoanId();
         loanActorsRepository.save(populateLoanActorObject(userProfile, LoanActorTypeEnum.REVIEWER, loanId));
         LoanResponseBodyDto loanResponse;
-        LoanRequestModel updatedLoan;
-
+        LoanRequestModel updatedLoanRequest;
+        UUID requestId = existingLoanRequest.getRequestId();
+        Collection<LoanDisbursementModel> disbursements;
         // check if loan disbursement is set to disbursed on SCHEDULED_DISBURSEMENT_DATE or upon approval
+        try {
+            if (disbursementMethodService.isDisbursementDateRequired(existingLoanRequest.getDisburseMethod()) &&
+                    (existingLoanRequest.getDisburseDate()).compareTo(Timestamp.valueOf(LocalDateTime.now())) > 0) {
+                existingLoanRequest.setDisburseDate(Timestamp.valueOf(existingLoanRequest.getDisburseDate().toString()));
+                updatedLoanRequest = changeLoanObjectStatusToApproved(request.getApprovalStatus(), request.getApproverComment(), userProfile, existingLoanRequest, accessToken);
+                updatedLoanAssetsAndActorsRecords(updatedLoanRequest, userProfile);
 
-        if (disbursementMethodService.isDisbursementDateRequired(existingLoanRequest.getDisburseMethod()) &&
-                (existingLoanRequest.getDisburseDate()).compareTo(Timestamp.valueOf(LocalDateTime.now())) > 0) {
-            existingLoanRequest.setDisburseDate(Timestamp.valueOf(existingLoanRequest.getDisburseDate().toString()));
-            updatedLoan = changeLoanObjectStatusToApproved(request.getApprovalStatus(), request.getApproverComment(), userProfile, existingLoanRequest, accessToken);
-            updatedLoanAssetsAndActorsRecords(updatedLoan, userProfile);
+                disbursements = populateDisbursementTranches(updatedLoanRequest, existingLoanRequest.getTranches(), userProfile);
+                updatedLoanRequest.setDisbursements(disbursements);
+                loanRequestRepository.save(updatedLoanRequest);
 
-            //ToDo: To be reviewed by Harrison and Obiora
-            //updatedLoan = populateDisbursementTranches(updatedLoan,  existingLoanRequest.getTranches(), userProfile);
+                loanResponse = getLoanResponseBodyDto(updatedLoanRequest);
+                RequestBodyWrapperDto requestBodyWrapperDto = new RequestBodyWrapperDto();
 
-            loanRequestRepository.save(updatedLoan);
-            //ToDo: create a loan record upon disbursement and close the loan-request
+                logLoanActivities(requestBodyWrapperDto, loanId, request.getApprovalStatus(), "Individual loan booking reviewed by " + userProfile.getFirstname(), userProfile, "DISBURSEMENT");
 
+            } else if (existingLoanRequest.getDisburseMethod().equals(DisbursementMethodEnum.NO_DISBURSEMENT)) {
+                updatedLoanRequest = changeLoanObjectStatusToApproved(request.getApprovalStatus(), request.getApproverComment(), userProfile, existingLoanRequest, accessToken);
+                updatedLoanAssetsAndActorsRecords(updatedLoanRequest, userProfile);
+                loanRequestRepository.save(updatedLoanRequest);
+                loanResponse = getLoanResponseBodyDto(updatedLoanRequest);
+                RequestBodyWrapperDto requestBodyWrapperDto = new RequestBodyWrapperDto();
 
-            //loanRepository.save(updatedLoan);
+                logLoanActivities(requestBodyWrapperDto, loanId, request.getApprovalStatus(), "Individual loan " + updatedLoanRequest.getLoanRequestType().toString() + " reviewed by " + userProfile.getFirstname(), userProfile, "DISBURSEMENT");
+            } else {
+                updatedLoanRequest = changeLoanObjectStatusToApproved(request.getApprovalStatus(), request.getApproverComment(), userProfile, existingLoanRequest, accessToken);
+                updatedLoanAssetsAndActorsRecords(updatedLoanRequest, userProfile);
 
-            loanResponse = getLoanResponseBodyDto(updatedLoan);
-            RequestBodyWrapperDto requestBodyWrapperDto = new RequestBodyWrapperDto();
+                disbursements = populateDisbursementTranches(updatedLoanRequest, existingLoanRequest.getTranches(), userProfile);
+                disbursements.stream().forEach((disbursement) -> disbursement.setScheduledDisbursementDate(LocalDateTime.now()));
+                updatedLoanRequest.setDisbursements(disbursements);
+                loanRequestRepository.save(updatedLoanRequest);
 
-            logLoanActivities(requestBodyWrapperDto, loanId, request.getApprovalStatus(), "Individual loan booking reviewed by " + userProfile.getFirstname(), userProfile,"DISBURSEMENT");
-
-        } else if (existingLoanRequest.getDisburseMethod().equals(DisbursementMethodEnum.NO_DISBURSEMENT)) {
-            updatedLoan = changeLoanObjectStatusToApproved(request.getApprovalStatus(), request.getApproverComment(), userProfile, existingLoanRequest, accessToken);
-            updatedLoanAssetsAndActorsRecords(updatedLoan, userProfile);
-            loanRequestRepository.save(updatedLoan);
-            //ToDo: create a loan record upon disbursement and close the loan-request
-            loanResponse = getLoanResponseBodyDto(updatedLoan);
-            RequestBodyWrapperDto requestBodyWrapperDto = new RequestBodyWrapperDto();
-
-            //TODO: Based on loan type set proper message
-            logLoanActivities(requestBodyWrapperDto, loanId, request.getApprovalStatus(), "Individual loan " + updatedLoan.getLoanRequestType().toString() +" reviewed by " + userProfile.getFirstname(), userProfile,"DISBURSEMENT");
+                loanDisbursementService.disburseLoanToCustomer(updatedLoanRequest, accessToken);
+                loanResponse = getLoanResponseBodyDto(updatedLoanRequest);
+                RequestBodyWrapperDto requestBodyWrapperDto = new RequestBodyWrapperDto();
+                logLoanActivities(requestBodyWrapperDto, loanId, LoanActivityState.PERFORMING, "Individual loan approved and disbursed by " + userProfile.getFirstname(), userProfile, "");
+            }
+            return loanResponse;
+        } catch (Exception exception) {
+            log.error("Exception occurred while approving loan request id: {} ", requestId);
+            LoanRequestModel loanRequestModel = loanRequestRepository.findById(requestId).get();
+            loanRequestModel.setStatus(LoanStatus.PENDING_APPROVAL);
+            loanRequestModel.setApplicationStage(LoanActivityState.IN_REVIEW);
+            loanRequestRepository.save(loanRequestModel);
         }
-        else {
-            //update the loan object and send the update loan object to "disburseLoanInTranchesToCustomer" method. At this stage, we should persist the changes to DB until loan is fully disbursed
-            updatedLoan = changeLoanObjectStatusToApproved(request.getApprovalStatus(), request.getApproverComment(), userProfile, existingLoanRequest, accessToken);
-            updatedLoanAssetsAndActorsRecords(updatedLoan, userProfile);
-
-            LoanModel loanRecord = new ObjectMapper().convertValue(updatedLoan,LoanModel.class);
-            //Todo: Pending alignment on the disbursement flow.
-            //updatedLoan = populateDisbursementTranches(loanRecord,  existingLoanRequest.getTranches(), userProfile);
-            //loanDisbursementService.disburseLoanInTranchesToCustomer(updatedLoan, accessToken);
-
-            loanResponse = getLoanResponseBodyDto(updatedLoan);
-            RequestBodyWrapperDto requestBodyWrapperDto = new RequestBodyWrapperDto();
-
-            logLoanActivities(requestBodyWrapperDto, loanId, LoanActivityState.PERFORMING, "Individual loan approved and disbursed by " + userProfile.getFirstname(), userProfile,"");
-
-        }
-
-        return loanResponse;
+        return new LoanResponseBodyDto();
     }
 
     private void updatedLoanAssetsAndActorsRecords(LoanRequestModel loanModel, UserProfileDto userProfile) {

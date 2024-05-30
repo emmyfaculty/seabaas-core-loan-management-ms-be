@@ -7,8 +7,11 @@ import java.io.Serializable;
 import java.math.BigDecimal;
 import java.util.UUID;
 
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+
 @Getter
 @Setter
+@JsonIgnoreProperties(ignoreUnknown = true)
 public class EligibilityCriteriaSecurityDocDto implements Serializable {
     private static final long serialVersionUID = 1L;
 

@@ -105,9 +105,11 @@ public class LoanDisbursementModel implements Serializable {
     private boolean isTransactionReversed = false;
     @Column(name = "is_disbursed")
     private boolean isDisbursed = false;
-    @JsonBackReference
-    @JoinColumn(name = "loan_id", referencedColumnName = "id")
-    @ManyToOne(optional = false)
-    private LoanModel loanId;
+
+    @Column(name = "request_id")
+    private UUID requestId;
+
+    @Column(name = "loan_id")
+    private UUID loanId;
 }
 

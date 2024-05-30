@@ -66,9 +66,14 @@ public class EquityContributionModel implements Serializable {
     private boolean isTransactionReversed = false;
     @Column(name = "is_transaction_success")
     private boolean isTransactionSuccess = false;
+
+    @JsonBackReference
+    @JoinColumn(name = "request_id", referencedColumnName = "id")
+    private UUID requestId;
+
     @JsonBackReference
     @JoinColumn(name = "loan_id", referencedColumnName = "id")
-    @ManyToOne(optional = false)
-    private LoanModel loanId;
+    private UUID loanId;
+
 }
 
