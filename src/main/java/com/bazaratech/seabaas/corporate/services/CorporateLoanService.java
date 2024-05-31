@@ -148,6 +148,7 @@ public class CorporateLoanService {
                 loanRequestModel.setProductName(product.getResponseData().getName());
                 loanRequestModel.setLoanTypeId(product.getResponseData().getProductTypeId());
                 loanRequestModel.setLoanTypeName(product.getResponseData().getProductTypeName().toUpperCase());
+                loanRequestModel.setLoanId(null);
 
                 loanRequestModel.setApplicationStage(LoanActivityState.INITIATED);
                 loanRequestModel.setDisbursementAccountSource(request.getLoan().getDisbursementAccountSource());
@@ -215,10 +216,10 @@ public class CorporateLoanService {
                     res = loanRequestRepository.save(loanRequestModel);
 
                     //persist loan actors
-                    loanActorsRepository.save(populateLoanActorObject(userProfile, LoanActorTypeEnum.INITIATOR, res.getLoanId()));
+                    loanActorsRepository.save(populateLoanActorObject(userProfile, LoanActorTypeEnum.INITIATOR, res.getRequestId()));
 
                     if (request.getCollateral() != null && !request.getCollateral().isEmpty()) {
-                        associateCollateralsWithLoan(request, res.getLoanId());
+                        associateCollateralsWithLoan(request, res.getRequestId());
                     }
                 } catch (Exception e) {
                     systemsAuditUtil.populateUnsuccessfulCall(auditLogPublisherService,token,userProfile,httpServletRequest, mapper.writeValueAsString(request),"",startTime,"create-loan",changedFields.toString());
@@ -332,6 +333,7 @@ public class CorporateLoanService {
         LoanResponseBodyDto loanResponse = new LoanResponseBodyDto();
         LoanDto originalLoanDto = new LoanDto();
         Optional<LoanRequestModel> existingLoanRequestOptional = loanRequestRepository.findById(loanId);
+
         Optional<LoanModel> existingLoanOptional = loanRepository.findById(loanId);
 
         if (existingLoanOptional.isEmpty() && existingLoanRequestOptional.isEmpty()) {
