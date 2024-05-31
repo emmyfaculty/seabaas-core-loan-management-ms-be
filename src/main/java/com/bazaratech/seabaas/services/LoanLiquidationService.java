@@ -24,7 +24,6 @@ import com.bazaratech.seabaas.util.CommonUtil;
 import com.bazaratech.seabaas.util.SystemsAuditUtil;
 import com.google.gson.Gson;
 import jakarta.servlet.http.HttpServletRequest;
-import jakarta.transaction.Transactional;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 
@@ -34,6 +33,7 @@ import org.springframework.data.domain.Page;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
@@ -68,7 +68,7 @@ public class LoanLiquidationService {
     private JournalResponseStatus journalResponseStatus;
     Map<String, String> changedFields = new HashMap<>();
 
-    @Transactional(rollbackOn = Exception.class)
+    @Transactional
     public ResponseBodyWrapperDto<String> requestFullLoanLiquidation(LoanLiquidationRequestDto loanLiquidationRequestDto, UserProfileDto userProfileDto,
                                                                      String token, HttpServletRequest httpServletRequest) {
 
@@ -105,7 +105,7 @@ public class LoanLiquidationService {
     }
 
 
-    @Transactional(rollbackOn = Exception.class)
+    @Transactional
     public ResponseBodyWrapperDto<String> requestPartialLoanLiquidation(LoanLiquidationRequestDto loanLiquidationRequestDto, UserProfileDto userProfileDto,
                                                                         String token, HttpServletRequest httpServletRequest) {
 
@@ -142,7 +142,7 @@ public class LoanLiquidationService {
     }
 
 
-    @Transactional(rollbackOn = Exception.class)
+    @Transactional
     public ResponseBodyWrapperDto<String> reviewFullLoanLiquidation(LoanLiquidationReviewDto loanLiquidationReviewDto, UserProfileDto userProfileDto,
                                                                     String token, HttpServletRequest httpServletRequest) {
 
@@ -187,7 +187,7 @@ public class LoanLiquidationService {
     }
 
 
-    @Transactional(rollbackOn = Exception.class)
+    @Transactional
     public ResponseBodyWrapperDto<String> reviewPartialLoanLiquidation(LoanLiquidationReviewDto loanLiquidationReviewDto, UserProfileDto userProfileDto,
                                                                        String token, HttpServletRequest httpServletRequest) {
 

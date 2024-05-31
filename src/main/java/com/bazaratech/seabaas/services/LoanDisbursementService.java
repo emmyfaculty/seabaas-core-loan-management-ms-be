@@ -29,7 +29,6 @@ import com.bazaratech.seabaas.util.CommonUtil;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import jakarta.servlet.http.HttpServletRequest;
 import jakarta.transaction.Transactional;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang.StringUtils;
@@ -248,6 +247,8 @@ public class LoanDisbursementService {
                     // logs the transaction in equity_contribution table
                     EquityContributionModel equityContributionModel = new EquityContributionModel();
                     equityContributionModel.setRequestId(loanRequest.getRequestId());
+
+                    //equityContributionModel.setLoanId(loan);//ToDo: Harrison to confirm relationship
                     equityContributionModel.setJournal_request_body(getCustomerJournalString(customerJournalDto));
                     equityContributionModel.setJournal_response_body(journalResponse.getJournal_response_body());
                     equityContributionModel.setDateCreated(LocalDateTime.now());
