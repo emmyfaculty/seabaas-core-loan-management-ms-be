@@ -459,7 +459,7 @@ public class CorporateLoanService {
     private LoanResponseBodyDto initiateDisbursementAndApproval(LoanRequestModel existingLoanRequest, UserProfileDto userProfile, LoanCheckerRequestDto request, HttpServletRequest httpServletRequest, String accessToken, PropConfigs propConfigs) {
         UUID loanId = existingLoanRequest.getLoanId();
         loanActorsRepository.save(populateLoanActorObject(userProfile, LoanActorTypeEnum.REVIEWER, loanId));
-        LoanResponseBodyDto loanResponse;
+        LoanResponseBodyDto loanResponse = new LoanResponseBodyDto();
         LoanRequestModel updatedLoanRequest = existingLoanRequest;
         LoanModel createdLoan;
         UUID requestId = existingLoanRequest.getRequestId();
@@ -501,8 +501,9 @@ public class CorporateLoanService {
             loanRequestModel.setStatus(LoanStatus.PENDING_APPROVAL);
             loanRequestModel.setApplicationStage(LoanActivityState.IN_REVIEW);
             loanRequestRepository.save(loanRequestModel);
+
+            throw new InternalErrorException(exception.getLocalizedMessage());
         }
-        return new LoanResponseBodyDto();
     }
 
     private LoanRequestModel changeLoanObjectStatusToApproved(LoanActivityState loanActivityState, String comment, UserProfileDto user, LoanRequestModel existingLoanRequest, String accessToken, PropConfigs propConfigs) {
