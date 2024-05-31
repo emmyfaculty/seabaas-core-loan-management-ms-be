@@ -25,13 +25,13 @@ import com.google.gson.Gson;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.PersistenceContext;
 import jakarta.servlet.http.HttpServletRequest;
-import jakarta.transaction.Transactional;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.modelmapper.ModelMapper;
 import org.springframework.http.HttpStatus;
 import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
@@ -72,7 +72,7 @@ public class LoanRestructuringService {
     Map<String, String> changedFields = new HashMap<>();
 
 
-    @Transactional(rollbackOn = Exception.class)
+    @Transactional
     public ResponseBodyWrapperDto<LoanResponseBodyDto>requestLoanRestructuring(LoanRestructureRequestDto request, UserProfileDto userProfileDto,
                                                                               String token, HttpServletRequest httpServletRequest) {
 
@@ -130,7 +130,7 @@ public class LoanRestructuringService {
     }
 
 
-    @Transactional(rollbackOn = Exception.class)
+    @Transactional
     public ResponseBodyWrapperDto<LoanResponseBodyDto> reviewLoanRestructuring(UUID loanId, UserProfileDto userProfileDto, LoanCheckerRequestDto request,
                                                                                String token, HttpServletRequest httpServletRequest) {
 
@@ -188,7 +188,7 @@ public class LoanRestructuringService {
         return  loanResponseDto;
     }
 
-    @Transactional(rollbackOn = Exception.class)
+    @Transactional
     public ResponseBodyWrapperDto<LoanResponseBodyDto> requestLoanRestructureReview(UUID loanId, String token,HttpServletRequest httpServletRequest, UserProfileDto userProfile) {
 
         LoanModel  loan = loanRepository.findByLoanId(loanId)

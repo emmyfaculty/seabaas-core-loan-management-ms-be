@@ -29,13 +29,16 @@ import com.bazaratech.seabaas.util.CommonUtil;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import jakarta.transaction.Transactional;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang.StringUtils;
 import org.springframework.beans.BeanUtils;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Service;
+<<<<<<< HEAD
+=======
+import org.springframework.transaction.annotation.Transactional;
+>>>>>>> 516a175 (remocing jakarta transaction annotations)
 
 import java.sql.Timestamp;
 import java.time.LocalDate;
@@ -234,7 +237,11 @@ public class LoanDisbursementService {
                     journalResponse = postJournalEntry(customerJournalDto);
                     // logs the transaction in equity_contribution table
                     EquityContributionModel equityContributionModel = new EquityContributionModel();
+<<<<<<< HEAD
                     equityContributionModel.setRequestId(loanRequest.getRequestId());
+=======
+                    //equityContributionModel.setLoanId(loan);//ToDo: Harrison to confirm relationship
+>>>>>>> 516a175 (remocing jakarta transaction annotations)
                     equityContributionModel.setJournal_request_body(getCustomerJournalString(customerJournalDto));
                     equityContributionModel.setJournal_response_body(journalResponse.getJournal_response_body());
                     equityContributionModel.setDateCreated(LocalDateTime.now());
