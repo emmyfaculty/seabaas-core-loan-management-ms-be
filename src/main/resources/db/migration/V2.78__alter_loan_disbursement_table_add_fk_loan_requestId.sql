@@ -1,3 +1,9 @@
+ALTER TABLE "loan_disbursements"
+    DROP CONSTRAINT IF EXISTS fk_Loan_LoanID cascade;
+
+
+ALTER TABLE "loan_disbursements"
+    DROP CONSTRAINT IF EXISTS fk_loanRequest_id cascade;
 
 ALTER TABLE "loan_disbursements"
     ADD COLUMN IF NOT EXISTS "request_id" uuid;

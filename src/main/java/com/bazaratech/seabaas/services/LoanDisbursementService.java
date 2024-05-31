@@ -29,6 +29,7 @@ import com.bazaratech.seabaas.util.CommonUtil;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.google.gson.Gson;
 import jakarta.transaction.Transactional;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang.StringUtils;
@@ -163,7 +164,7 @@ public class LoanDisbursementService {
                 loanModel.setDisburseDate(Timestamp.valueOf(LocalDateTime.now()));
                 LoanModel updatedLoanModel = loanRepository.save(loanModel);
 
-                loanRequest.setLoanId(loanModel.getLoanId());
+                loanRequest.setLoanId(updatedLoanModel.getLoanId());
                 loanRequestRepository.save(loanRequest);
 
                 //upon successful disbursement generate repayment schedule
@@ -279,6 +280,7 @@ public class LoanDisbursementService {
         if (productResponseDto.getResponseData().getChargeAndTaxResponse() != null) {
             ProductChargeAndTaxResponseBodyDto chargeAndTaxResponseDto = productResponseDto.getResponseData().getChargeAndTaxResponse();
             if (!chargeAndTaxResponseDto.getChargesTaxesPenalties().isEmpty()) {
+                log.info("LoanDisbursementService | applyUpfrontChargeDeductionsOnLoanDisbursed | chargeAndTaxResponseDto | object: {}",new Gson().toJson(chargeAndTaxResponseDto));
                 chargeAndTaxResponseDto.getChargesTaxesPenalties().stream()
                         .filter((entry) -> entry.getApplicableType().equals(ChargeAndTaxApplicableType.Charges) && entry.getEvent().equalsIgnoreCase(eventName.name()))
                         .forEach((charge) -> {
@@ -287,6 +289,7 @@ public class LoanDisbursementService {
 
                             // If charge is > 0 then create a journal for the charge
                             if (totalPayableCharge > 0) {
+                                log.info("LoanDisbursementService | applyUpfrontChargeDeductionsOnLoanDisbursed | totalPayableCharge | object: {}", new Gson().toJson(chargeResponseBodyDto));
                                 String currency = chargeResponseBodyDto.getData().getCurrency();
                                 CustomerJournalDto.CreditEntries chargeCreditEntry = CustomerJournalDto.CreditEntries.builder()
                                         .creditAmount(totalPayableCharge)
