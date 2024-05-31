@@ -36,6 +36,7 @@ import org.apache.commons.lang.StringUtils;
 import org.springframework.beans.BeanUtils;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.ResponseEntity;
+import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Service;
 
 import java.sql.Timestamp;
@@ -167,8 +168,7 @@ public class LoanDisbursementService {
                 loanRequest.setLoanId(loanModel.getLoanId());
                 loanRequestRepository.save(loanRequest);
 
-                //upon disbursement generate repayment schedule
-                //UUID loanId, String token,HttpServletRequest httpServletRequest, UserProfileDto userProfile, Boolean isLoanRequest
+                //upon successful disbursement generate repayment schedule
                 generateRepaymentSchedule(updatedLoanModel.getLoanId(), accessToken, userProfile);
 
                 loanDisbursements.stream()
@@ -185,7 +185,8 @@ public class LoanDisbursementService {
         }
     }
 
-    private void generateRepaymentSchedule(UUID loanId, String accessToken, UserProfileDto userProfile) {
+    @Async
+    protected void generateRepaymentSchedule(UUID loanId, String accessToken, UserProfileDto userProfile) {
         loanRepaymentScheduleService.generateLoanRepaymentSchedule(loanId, accessToken,null,userProfile, false);
     }
 
