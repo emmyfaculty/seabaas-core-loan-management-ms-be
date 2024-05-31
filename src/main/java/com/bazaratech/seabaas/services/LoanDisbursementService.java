@@ -88,7 +88,6 @@ public class LoanDisbursementService {
         this.retrieveUserDetailsService = retrieveUserDetailsService;
         this.loanDisbursementsRepository = loanDisbursementsRepository;
         this.loanRequestRepository = loanRequestRepository;
-        this.loanModel = loanModel;
         this.loanRepaymentScheduleService = loanRepaymentScheduleService;
     }
 
