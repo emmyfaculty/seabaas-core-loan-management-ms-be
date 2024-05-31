@@ -52,7 +52,7 @@ public class CommonUtil {
         }
         return accountingEntryDto.get();
     }
-    
+
     public static double getNetPrincipleAfterEquityDeduction(LoanRequestModel loanRequest) {
         double principleAmount;
         if (loanRequest.getLoanRequestType().equals(LoanRequestType.RESTRUCTURING) && loanRequest.getDisburseAmount() != null) {
@@ -166,7 +166,7 @@ public class CommonUtil {
             JsonObject jsonObject = new Gson().fromJson(jsonString, JsonObject.class);
             branchCode = jsonObject.get("code").getAsString();
         } catch (Exception e) {
-           log.error("CommonUtil | extractBranchCode | Exception: "+e.getMessage());
+            log.error("CommonUtil | extractBranchCode | Exception: "+e.getMessage());
         }
         return branchCode;
     }
@@ -248,12 +248,12 @@ public class CommonUtil {
     public static LoanResponseDto convertModelToDto(LoanRequestModel loanRequestModel) {
         return fromEntity(loanRequestModel);
     }
-   
+
     public static LoanResponseDto fromEntity(LoanModel loanModel) {
         ModelMapper modelMapper = ModelMapperUtil.getModelMapper();
         return modelMapper.map(loanModel, LoanResponseDto.class);
     }
-   
+
     public static LoanResponseDto convertModelToDto(LoanModel loanModel) {
         return fromEntity(loanModel);
     }
@@ -298,7 +298,7 @@ public class CommonUtil {
             // If loan account number already exists, generate a new one and loop again
         }
     }
-   
+
     public static AccountOpeningRequestDto formulateAccountOpeningRequest(LoanRequestModel loanModel, PropConfigs propConfigs){
         AccountOpeningRequestDto accountOpeningRequestDto =  new AccountOpeningRequestDto();
         accountOpeningRequestDto.setAccountNo(loanModel.getLoanAccount());
@@ -327,7 +327,7 @@ public class CommonUtil {
 
         return accountOpeningRequestDto;
     }
-   
+
     public static String convertDateString(String dateString) {
         // Define the input date format
         DateTimeFormatter inputFormatter = DateTimeFormatter.ofPattern("EEE MMM dd HH:mm:ss zzz yyyy", Locale.ENGLISH);

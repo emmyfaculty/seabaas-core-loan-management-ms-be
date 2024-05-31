@@ -73,11 +73,14 @@ public class LoanScheduleController {
     })
 
     @GetMapping(value = "generate-schedule/{loanId}", produces = MediaType.APPLICATION_JSON_VALUE)
-    public ResponseEntity<Map<String, Object>> generateRepaymentSchedule(@PathVariable("loanId") UUID loanId, @PathVariable("isRequest") Boolean isRequest,  @RequestHeader("Authorization") String authorizationHeader,
+    public ResponseEntity<Map<String, Object>> generateRepaymentSchedule(@PathVariable("loanId") UUID loanId, @RequestParam( value = "isRequest", required = false) Boolean isRequest,  @RequestHeader("Authorization") String authorizationHeader,
                                                                          @RequestParam(value = "loanType", required = false) LoanTypesEnum loanType){
 
         token = retrieveToken(authorizationHeader);
         UserProfileDto userProfile = CommonUtil.getUserDetails(retrieveUserDetailsService, token);
+
+        if (isRequest == null)
+            isRequest = false;
 
         Map<String, Object> response = new HashMap<>();
         response.put("statusCode", "0");
