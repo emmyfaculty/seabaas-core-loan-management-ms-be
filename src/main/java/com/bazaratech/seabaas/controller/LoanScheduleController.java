@@ -80,7 +80,7 @@ public class LoanScheduleController {
         UserProfileDto userProfile = CommonUtil.getUserDetails(retrieveUserDetailsService, token);
 
         if (isRequest == null)
-            isRequest = false;
+            isRequest = true;
 
         Map<String, Object> response = new HashMap<>();
         response.put("statusCode", "0");

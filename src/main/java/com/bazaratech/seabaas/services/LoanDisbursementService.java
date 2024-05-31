@@ -29,6 +29,7 @@ import com.bazaratech.seabaas.util.CommonUtil;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.transaction.Transactional;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang.StringUtils;
@@ -66,13 +67,14 @@ public class LoanDisbursementService {
     Map<UUID, String> journalTransactionsMap = new ConcurrentHashMap<>();
     private AccountRetrieverClient accountRetrieverClient;
     private LoanModel loanModel;
+    private final LoanRepaymentScheduleService loanRepaymentScheduleService;
 
     @Autowired
     public LoanDisbursementService(final LoanRepository loanRepository, final RetrieveProductDetails productDetails, final ChargeDetailRetriever chargeDetailsRetriever,
                                    final CustomerJournalCreatorClient customerJournalCreatorClient, final ObjectMapper objectMapper, final LoanRequestRepository loanRequestRepository,
                                    final TaxDetailRetriever taxDetailRetriever, final ChargesAndTaxesRepository chargesAndTaxesRepository, final AccountRetrieverClient accountRetrieverClient,
                                    final JournalTransactionReversalClient journalTransactionReversalClient, final EquityContributionRepository equityContributionRepository,
-                                   final RetrieveUserDetailsService retrieveUserDetailsService, final LoanDisbursementsRepository loanDisbursementsRepository) {
+                                   final RetrieveUserDetailsService retrieveUserDetailsService, final LoanDisbursementsRepository loanDisbursementsRepository, LoanRepaymentScheduleService loanRepaymentScheduleService) {
         this.loanRepository = loanRepository;
         this.productDetails = productDetails;
         this.objectMapper = objectMapper;
@@ -86,6 +88,8 @@ public class LoanDisbursementService {
         this.retrieveUserDetailsService = retrieveUserDetailsService;
         this.loanDisbursementsRepository = loanDisbursementsRepository;
         this.loanRequestRepository = loanRequestRepository;
+        this.loanModel = loanModel;
+        this.loanRepaymentScheduleService = loanRepaymentScheduleService;
     }
 
     public void disburseLoanToCustomer(LoanRequestModel loanRequest, String accessToken) {
@@ -163,6 +167,10 @@ public class LoanDisbursementService {
                 loanRequest.setLoanId(loanModel.getLoanId());
                 loanRequestRepository.save(loanRequest);
 
+                //upon disbursement generate repayment schedule
+                //UUID loanId, String token,HttpServletRequest httpServletRequest, UserProfileDto userProfile, Boolean isLoanRequest
+                generateRepaymentSchedule(updatedLoanModel.getLoanId(), accessToken, userProfile);
+
                 loanDisbursements.stream()
                         .filter(disbursement -> disbursement.getRequestId().equals(loanRequest.getRequestId()))
                         .forEach(disbursement -> {
@@ -175,6 +183,10 @@ public class LoanDisbursementService {
             initiateJournalTransactionsReversal();
             throw new InternalErrorException(exception.getMessage());
         }
+    }
+
+    private void generateRepaymentSchedule(UUID loanId, String accessToken, UserProfileDto userProfile) {
+        loanRepaymentScheduleService.generateLoanRepaymentSchedule(loanId, accessToken,null,userProfile, false);
     }
 
     private void transferEquityContributionAmount(LoanRequestModel loanRequest, String accessToken) {
