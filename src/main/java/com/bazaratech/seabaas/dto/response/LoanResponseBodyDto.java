@@ -1,8 +1,7 @@
 package com.bazaratech.seabaas.dto.response;
 
-import com.bazaratech.seabaas.dto.LoanDto;
 import com.bazaratech.seabaas.enums.LoanActivityState;
-import com.bazaratech.seabaas.enums.LoanTypesEnum;
+import com.bazaratech.seabaas.enums.LoanRequestType;
 import com.bazaratech.seabaas.enums.RequestStatusEnum;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import lombok.Getter;
@@ -15,10 +14,12 @@ import java.util.UUID;
 @Setter
 @JsonIgnoreProperties(ignoreUnknown = true)
 public class LoanResponseBodyDto {
+    private UUID requestId;
     private UUID loanId;
     private String loanAccount;
     private LoanActivityState loanStatus;
     private LoanResponseDto loan;
+    private LoanRequestType loanRequestType;
     private String productName;
     private Timestamp updatedOn;
     private String reviewedBy;

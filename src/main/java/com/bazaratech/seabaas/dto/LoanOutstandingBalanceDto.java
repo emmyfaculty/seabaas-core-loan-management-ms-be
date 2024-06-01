@@ -8,18 +8,19 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Getter;
 import lombok.Setter;
 
+import java.math.BigDecimal;
 import java.util.HashMap;
 import java.util.List;
 
 @Getter
 @Setter
 public class LoanOutstandingBalanceDto {
-    private Double totalOutstandingAmountOwed;
-    private Double totalInterestAccrued;
-    private Double totalPrincipalOwed;
-    private Double totalFeesAndTaxesOwed;
-    private Double totalInterestOwed;
-    private Double totalPenalty;
+    private BigDecimal totalOutstandingAmountOwed;
+    private BigDecimal totalInterestAccrued;
+    private BigDecimal totalPrincipalOwed;
+    private BigDecimal totalFeesAndTaxesOwed;
+    private BigDecimal totalInterestOwed;
+    private BigDecimal totalPenalty;
     private int remainingTenorCount;
     @JsonProperty(access = JsonProperty.Access.WRITE_ONLY)
     @Schema(hidden = true)
