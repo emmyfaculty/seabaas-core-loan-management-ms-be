@@ -829,6 +829,43 @@ public class CorporateLoanService {
         return new ResponseBodyWrapperDto<>(createResponseStatusDto(), loanDtoPage);
     }
 
+
+    public ResponseBodyWrapperDto<Page<LoanResponseBodyDto>> fetchLoansTiedToACustomerId(String customerId, Pageable pageable,
+                                                                                         HttpServletRequest httpServletRequest, String token,
+                                                                                         UserProfileDto userProfile, LoanFetchType fetchType) {
+        mapper.registerModule(new JavaTimeModule());
+
+
+        Page<LoanModel> loanModels;
+        if (fetchType.equals(LoanFetchType.ACTIVE)) {
+
+            //Fetch Active loans tied to a customer account number
+            List<LoanStatus> loanStatuses = List.of(LoanStatus.DISBURSED);
+            List<LoanActivityState> loanActivityStates = List.of(LoanActivityState.APPROVED, LoanActivityState.NON_PERFORMING, LoanActivityState.PERFORMING);
+            loanModels = loanRepository.findAllByCustomerIdAndStatusInAndRequestStatusAndApplicationStageIn(customerId,
+                    loanStatuses, RequestStatusEnum.ACTIVE, loanActivityStates, pageable);
+        } else {
+            loanModels = loanRepository.findAllByCustomerId(customerId, pageable);
+        }
+
+        Page<LoanResponseBodyDto> loanDtoPage = loanModels.map(model -> {
+            LoanResponseBodyDto loanResponse = new LoanResponseBodyDto();
+            loanResponse.setLoan(CommonUtil.convertModelToDto(model));
+            loanResponse.setLoanAccount(model.getLoanAccount());
+            loanResponse.setLoanId(model.getLoanId());
+            loanResponse.setLoanStatus(model.getApplicationStage());
+            loanResponse.setProductName(model.getProductName());
+            loanResponse.setUpdatedOn(model.getLastModifiedDate());
+
+            systemsAuditUtil.populateSuccessCall(auditLogPublisherService,token,userProfile,httpServletRequest, "","",startTime,"list-all-active-loans",changedFields.toString());
+
+            return loanResponse;
+        });
+
+        return new ResponseBodyWrapperDto<>(createResponseStatusDto(), loanDtoPage);
+    }
+
+
     public ResponseBodyWrapperDto<List<LoanSuggestionDto>> fetchLoanSuggestionByCustomerNameOrAccountNumber(String customerNameOrAccountNumber, Boolean isLoanRecord, UserProfileDto userProfile, HttpServletRequest httpServletRequest) {
         mapper.registerModule(new JavaTimeModule());
         List<LoanSuggestionDto> loanSuggestions = loanRepository.findAllByAcctNoLikeOrCustomerNameLike(customerNameOrAccountNumber.trim().toLowerCase(), isLoanRecord);
