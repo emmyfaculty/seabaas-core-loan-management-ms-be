@@ -25,6 +25,7 @@ import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.time.Duration;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -224,7 +225,8 @@ public class CommonUtil {
         loanResponse = new LoanResponseBodyDto();
         loanResponse.setLoan(convertModelToDto(existingLoanRequest));
         loanResponse.setLoanAccount(existingLoanRequest.getLoanAccount());
-        loanResponse.setLoanId(existingLoanRequest.getRequestId());
+        loanResponse.setRequestId(existingLoanRequest.getRequestId());
+        loanResponse.setLoanId(existingLoanRequest.getLoanId());
         loanResponse.setLoanStatus(existingLoanRequest.getApplicationStage());
         loanResponse.setProductName(existingLoanRequest.getProductName());
         loanResponse.setUpdatedOn(existingLoanRequest.getLastModifiedDate());
@@ -237,6 +239,7 @@ public class CommonUtil {
         loanResponse.setIsRequest(existingLoanRequest.getIsLoanRequest());
         loanResponse.setRecordStatus(existingLoanRequest.getRequestStatus());
         loanResponse.setUpdatedColumns(existingLoanRequest.getChangedColumns());
+        loanResponse.setLoanRequestType(existingLoanRequest.getLoanRequestType());
         return loanResponse;
     }
 
@@ -252,6 +255,10 @@ public class CommonUtil {
     public static LoanResponseDto fromEntity(LoanModel loanModel) {
         ModelMapper modelMapper = ModelMapperUtil.getModelMapper();
         return modelMapper.map(loanModel, LoanResponseDto.class);
+    }
+
+    public static BigDecimal roundBigDecimalAmount(BigDecimal amount) {
+        return amount.setScale(2, RoundingMode.HALF_UP);
     }
 
     public static LoanResponseDto convertModelToDto(LoanModel loanModel) {
@@ -289,7 +296,7 @@ public class CommonUtil {
                             existingLoanRequest.getCustomerId(),
                             existingLoanRequest.getPrincipal(),
                             existingLoanRequest.getCurrency(),
-                            existingLoanRequest.getProductId(), existingLoanRequest.getLoanId());
+                            existingLoanRequest.getProductId(), existingLoanRequest.getRequestId());
 
             Optional<LoanRequestModel> loanModelOptional = loanRepository.findByLoanAccount(loanAccountNumber);
             if (loanModelOptional.isEmpty()) {
@@ -298,7 +305,7 @@ public class CommonUtil {
             // If loan account number already exists, generate a new one and loop again
         }
     }
-
+   
     public static AccountOpeningRequestDto formulateAccountOpeningRequest(LoanRequestModel loanModel, PropConfigs propConfigs){
         AccountOpeningRequestDto accountOpeningRequestDto =  new AccountOpeningRequestDto();
         accountOpeningRequestDto.setAccountNo(loanModel.getLoanAccount());
