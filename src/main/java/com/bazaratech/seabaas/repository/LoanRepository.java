@@ -57,6 +57,8 @@ public interface LoanRepository extends JpaRepository<LoanModel, UUID> {
     List<LoanModel> findAllByStatusInAndLoanTypeNameIn(List<LoanStatus> statuses, List<String> loanTypes);
 
     Page<LoanModel> findAllByAcctNoAndStatusInAndRequestStatusAndApplicationStageIn(String acctNo, List<LoanStatus> statuses, RequestStatusEnum requestStatus, List<LoanActivityState> applicationStages, Pageable pageable);
+    Page<LoanModel> findAllByCustomerIdAndStatusInAndRequestStatusAndApplicationStageIn(String customerId, List<LoanStatus> statuses, RequestStatusEnum requestStatus, List<LoanActivityState> applicationStages, Pageable pageable);
+    Page<LoanModel> findAllByCustomerId(String customerId, Pageable pageable);
 
     @Query("SELECT new com.bazaratech.seabaas.dto.response.LoanSuggestionDto(l.productName, l.loanId) FROM LoanModel l WHERE " +
         "(LOWER(l.acctNo) LIKE CONCAT('%', LOWER(:acctNoOrCustomerName), '%') OR " +

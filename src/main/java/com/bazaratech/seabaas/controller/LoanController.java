@@ -9,6 +9,7 @@ import com.bazaratech.seabaas.dto.request.RequestBodyWrapperDto;
 import com.bazaratech.seabaas.dto.request.RequestBodyWrapperLoanRoutingDto;
 import com.bazaratech.seabaas.dto.response.*;
 import com.bazaratech.seabaas.enums.LoanActivityState;
+import com.bazaratech.seabaas.enums.LoanFetchType;
 import com.bazaratech.seabaas.enums.LoanTypesEnum;
 import com.bazaratech.seabaas.services.LoanService;
 import com.bazaratech.seabaas.util.CommonUtil;
@@ -422,6 +423,35 @@ public class LoanController {
             return ResponseEntity.ok(corporateLoanService.fetchActiveLoansTiedToAnAccountNumber(accountNumber, CommonUtil.pageable(page,size),httpServletRequest,token,userProfile )).getBody();
         return ResponseEntity.ok(loanService.fetchActiveLoansTiedToAnAccountNumber(accountNumber, CommonUtil.pageable(page, size),httpServletRequest, token, userProfile)).getBody();
     }
+
+
+    @Operation(summary = "Get all loan record by customer id", description = "Retrieve a paginated list of all loan records attached to a customer id")
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "Successful operation", content = {
+                    @Content(mediaType = "application/json", schema = @Schema(implementation = ResponseBodyWrapperDto.class)) }),
+            @ApiResponse(responseCode = "401",description = "Unauthorized", content = { @Content(schema = @Schema()) })
+    })
+    @GetMapping(value = "/customers/{customerId}/loan-details", produces = MediaType.APPLICATION_JSON_VALUE)
+    public ResponseBodyWrapperDto<Page<LoanResponseBodyDto>> fetchApprovedLoansByAccountNumber(@RequestHeader("Authorization") String authorizationHeader,
+                                                                                               @RequestParam(value = "loanType", required = false) LoanTypesEnum loanType,
+                                                                                               @RequestParam(value = "fetchType", defaultValue = "ALL") LoanFetchType fetchType,
+                                                                                               HttpServletRequest httpServletRequest,
+                                                                                               @PathVariable(value = "customerId") String customerId,
+                                                                                               @RequestParam(name = "page", defaultValue = "0") int page,
+                                                                                               @RequestParam(name = "size", defaultValue = "50") int size) {
+
+
+        token = retrieveToken(authorizationHeader);
+        userProfile = CommonUtil.getUserDetails(retrieveUserDetailsService, token);
+
+        if (isCorporateLoan(loanType)){
+
+            return ResponseEntity.ok(corporateLoanService.fetchLoansTiedToACustomerId(customerId.trim(), CommonUtil.pageable(page,size),httpServletRequest,token,userProfile , fetchType)).getBody();
+        }
+
+        return ResponseEntity.ok(loanService.fetchLoansTiedToACustomerId(customerId.trim(), CommonUtil.pageable(page, size),httpServletRequest, token, userProfile, fetchType)).getBody();
+    }
+
     @Operation(summary = "Loan product name and loan ID suggestions", description = "Fetch loan product name and loan id suggestion tied to a customer account name or account number")
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "Successful operation", content = {

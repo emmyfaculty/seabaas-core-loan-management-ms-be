@@ -15,12 +15,7 @@ import com.bazaratech.seabaas.dto.request.RequestBodyWrapperDraftDto;
 import com.bazaratech.seabaas.dto.request.RequestBodyWrapperDto;
 import com.bazaratech.seabaas.dto.request.RequestBodyWrapperLoanRoutingDto;
 import com.bazaratech.seabaas.dto.response.*;
-import com.bazaratech.seabaas.enums.DisbursementMethodEnum;
-import com.bazaratech.seabaas.enums.LoanActivityState;
-import com.bazaratech.seabaas.enums.LoanActorTypeEnum;
-import com.bazaratech.seabaas.enums.LoanStatus;
-import com.bazaratech.seabaas.enums.LoanTenorPeriod;
-import com.bazaratech.seabaas.enums.RequestStatusEnum;
+import com.bazaratech.seabaas.enums.*;
 import com.bazaratech.seabaas.exceptions.BadRequestException;
 import com.bazaratech.seabaas.exceptions.InternalErrorException;
 import com.bazaratech.seabaas.exceptions.NotFoundException;
@@ -797,6 +792,42 @@ public class LoanService {
 
         Page<LoanModel> loanModels = loanRepository.findAllByAcctNoAndStatusInAndRequestStatusAndApplicationStageIn(accountNumber,
                 loanStatuses, RequestStatusEnum.ACTIVE, loanActivityStates, pageable);
+
+        Page<LoanResponseBodyDto> loanDtoPage = loanModels.map(model -> {
+            LoanResponseBodyDto loanResponse = new LoanResponseBodyDto();
+            loanResponse.setLoan(CommonUtil.convertModelToDto(model));
+            loanResponse.setLoanAccount(model.getLoanAccount());
+            loanResponse.setLoanId(model.getLoanId());
+            loanResponse.setLoanStatus(model.getApplicationStage());
+            loanResponse.setProductName(model.getProductName());
+            loanResponse.setUpdatedOn(model.getLastModifiedDate());
+
+            systemsAuditUtil.populateSuccessCall(auditLogPublisherService,token,userProfile,httpServletRequest, "","",startTime,"list-all-active-loans",changedFields.toString());
+
+            return loanResponse;
+        });
+
+        return new ResponseBodyWrapperDto<>(createResponseStatusDto(), loanDtoPage);
+    }
+
+
+    public ResponseBodyWrapperDto<Page<LoanResponseBodyDto>> fetchLoansTiedToACustomerId(String customerId, Pageable pageable,
+                                                                                               HttpServletRequest httpServletRequest, String token,
+                                                                                               UserProfileDto userProfile, LoanFetchType fetchType) {
+        mapper.registerModule(new JavaTimeModule());
+
+
+        Page<LoanModel> loanModels;
+        if (fetchType.equals(LoanFetchType.ACTIVE)) {
+
+            //Fetch Active loans tied to a customer account number
+            List<LoanStatus> loanStatuses = List.of(LoanStatus.DISBURSED);
+            List<LoanActivityState> loanActivityStates = List.of(LoanActivityState.APPROVED, LoanActivityState.NON_PERFORMING, LoanActivityState.PERFORMING);
+            loanModels = loanRepository.findAllByCustomerIdAndStatusInAndRequestStatusAndApplicationStageIn(customerId,
+                    loanStatuses, RequestStatusEnum.ACTIVE, loanActivityStates, pageable);
+        } else {
+            loanModels = loanRepository.findAllByCustomerId(customerId, pageable);
+        }
 
         Page<LoanResponseBodyDto> loanDtoPage = loanModels.map(model -> {
             LoanResponseBodyDto loanResponse = new LoanResponseBodyDto();
