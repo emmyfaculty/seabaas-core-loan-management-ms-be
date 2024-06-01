@@ -1,6 +1,7 @@
 package com.bazaratech.seabaas.services;
 
 import static com.bazaratech.seabaas.constants.Constants.*;
+import static com.bazaratech.seabaas.util.DateTimeUtil.getCurrentTimestamp;
 import static com.bazaratech.seabaas.util.DateTimeUtil.getUTCDateTimeStamp;
 
 import com.bazaratech.seabaas.client.account.retriever.AccountRetrieverClient;
@@ -53,6 +54,7 @@ public class LoanDisbursementService {
 
     private final LoanRepository loanRepository;
     private final LoanRequestRepository loanRequestRepository;
+    private final LoanRestructuringRepository loanRestructuringRepository;
     private final LoanDisbursementsRepository loanDisbursementsRepository;
     private final RetrieveProductDetails productDetails;
     private final CustomerJournalCreatorClient customerJournalCreatorClient;
@@ -71,12 +73,13 @@ public class LoanDisbursementService {
     private final LoanRepaymentScheduleService loanRepaymentScheduleService;
 
     @Autowired
-    public LoanDisbursementService(final LoanRepository loanRepository, final RetrieveProductDetails productDetails, final ChargeDetailRetriever chargeDetailsRetriever,
+    public LoanDisbursementService(final LoanRepository loanRepository, LoanRestructuringRepository loanRestructuringRepository, final RetrieveProductDetails productDetails, final ChargeDetailRetriever chargeDetailsRetriever,
                                    final CustomerJournalCreatorClient customerJournalCreatorClient, final ObjectMapper objectMapper, final LoanRequestRepository loanRequestRepository,
                                    final TaxDetailRetriever taxDetailRetriever, final ChargesAndTaxesRepository chargesAndTaxesRepository, final AccountRetrieverClient accountRetrieverClient,
                                    final JournalTransactionReversalClient journalTransactionReversalClient, final EquityContributionRepository equityContributionRepository,
                                    final RetrieveUserDetailsService retrieveUserDetailsService, final LoanDisbursementsRepository loanDisbursementsRepository, LoanRepaymentScheduleService loanRepaymentScheduleService) {
         this.loanRepository = loanRepository;
+        this.loanRestructuringRepository = loanRestructuringRepository;
         this.productDetails = productDetails;
         this.objectMapper = objectMapper;
         this.chargeDetailsRetriever = chargeDetailsRetriever;
@@ -163,6 +166,7 @@ public class LoanDisbursementService {
                 loanModel.setIsLoanRecord(true);
                 loanModel.setDisburseDate(Timestamp.valueOf(LocalDateTime.now()));
                 LoanModel updatedLoanModel = loanRepository.save(loanModel);
+                updateLoanRestructureWithLoanId(loanRequest, updatedLoanModel, userProfile);
 
                 loanRequest.setLoanId(updatedLoanModel.getLoanId());
                 loanRequestRepository.save(loanRequest);
@@ -182,6 +186,24 @@ public class LoanDisbursementService {
             initiateJournalTransactionsReversal();
             throw new InternalErrorException(exception.getMessage());
         }
+    }
+
+
+    private void updateLoanRestructureWithLoanId(LoanRequestModel loanRequestModel, LoanModel loanModel, UserProfileDto userProfile){
+
+        Optional<LoanRestructuring> optionalLoanRestructuring = loanRestructuringRepository.findByLoanRequestId(loanRequestModel.getRequestId());
+        if (optionalLoanRestructuring.isEmpty()) {
+            log.error("LoanRestructuring not found for loanRequestId: {}", loanRequestModel.getRequestId());
+            return;
+        }
+
+        String modifier = String.format("%s %s", userProfile.getFirstname(), userProfile.getLastname());
+        LoanRestructuring loanRestructuring = optionalLoanRestructuring.get();
+        loanRestructuring.setLoanId(loanModel.getLoanId());
+        loanRestructuring.setLastModifiedBy(modifier);
+        loanRestructuring.setLastModifiedDate(getCurrentTimestamp());
+        loanRestructuring.setLastModifiedById(userProfile.getId());
+        loanRestructuringRepository.save(loanRestructuring);
     }
 
     @Async
