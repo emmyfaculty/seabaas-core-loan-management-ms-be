@@ -490,7 +490,6 @@ public class LoanService {
         return new LoanResponseBodyDto();
     }
 
-    //TODO: When is repayment schedule created?
     private void createLoanRecordWithoutDisbursement(LoanRequestModel loanRequest, String token, UserProfileDto userProfile) {
         LoanModel loanModel = new LoanModel();
         BeanUtils.copyProperties(loanRequest, loanModel);
