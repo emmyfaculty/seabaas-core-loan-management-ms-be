@@ -11,6 +11,8 @@ import java.util.UUID;
 @Repository
 public interface LoanRestructuringRepository extends JpaRepository<LoanRestructuring, Long > {
     Optional<LoanRestructuring> findByLoanId(UUID loan);
+    Optional<LoanRestructuring> findByLoanRequestId(UUID loanRequestId);
     Optional<LoanRestructuring> findByLoanIdAndStatus(UUID loanId, RestructuringStatus status);
+    Optional<LoanRestructuring> findByLoanRequestIdAndStatus(UUID loanRequestId, RestructuringStatus status);
     Optional<LoanRestructuring> findByOldLoanIdAndStatus(UUID loanId, RestructuringStatus status);
 }

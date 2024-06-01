@@ -13,8 +13,8 @@ import java.util.UUID;
 @Setter
 @ToString
 public class LoanLiquidationReviewDto {
-    @NotNull(message = "loan liquidation id cannot be null")
-    private UUID loanLiquidationId;
+    @NotNull(message = "loan request id cannot be null")
+    private UUID loanRequestId;
     @NotBlank(message = "review status cannot be null or empty")
     private LoanRequestReview reviewStatus;
 }

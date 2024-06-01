@@ -36,6 +36,10 @@ public class LoanLiquidationModel implements Serializable {
     @Column(name = "loan_id")
     private UUID loanId;
 
+    @Basic(optional = false)
+    @Column(name = "loan_request_id")
+    private UUID loanRequestId;
+
     @Column(name = "principal")
     private BigDecimal principal;
 

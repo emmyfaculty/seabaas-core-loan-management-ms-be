@@ -816,7 +816,7 @@ public class CorporateLoanService {
             LoanResponseBodyDto loanResponse = new LoanResponseBodyDto();
             loanResponse.setLoan(CommonUtil.convertModelToDto(model));
             loanResponse.setLoanAccount(model.getLoanAccount());
-            loanResponse.setLoanId(model.getLoanId());
+            loanResponse.setRequestId(model.getLoanId());
             loanResponse.setLoanStatus(model.getApplicationStage());
             loanResponse.setProductName(model.getProductName());
             loanResponse.setUpdatedOn(model.getLastModifiedDate());

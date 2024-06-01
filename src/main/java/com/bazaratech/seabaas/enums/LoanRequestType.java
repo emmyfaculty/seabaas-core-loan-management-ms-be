@@ -1,5 +1,5 @@
 package com.bazaratech.seabaas.enums;
 
 public enum LoanRequestType {
-    BOOKING,RESTRUCTURING
+    BOOKING,RESTRUCTURING,FULL_LIQUIDATION, PARTIAL_LIQUIDATION
 }

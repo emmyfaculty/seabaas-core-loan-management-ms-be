@@ -74,6 +74,7 @@ public class LoanService {
     private final AuditLogPublisherService auditLogPublisherService;
     private final SystemsAuditUtil systemsAuditUtil;
     private final AccountOpeningClient accountOpeningClient;
+    private final LoanRepaymentScheduleService loanRepaymentScheduleService;
 
     LocalDateTime startTime = LocalDateTime.now();
     RequestBodyWrapperDto request = new RequestBodyWrapperDto();
@@ -88,7 +89,7 @@ public class LoanService {
                        LoanActivityRepository loanActivityRepository,
                        ModelMapper modelMapper, DisbursementMethodService disbursementMethodService,
                        RetrieveProductDetails retrieveProductDetails, LoanDisbursementService loanDisbursementProcessor,
-                       LoanActorsRepository loanActorsRepository, LoanAssetRepository loanAssetRepository, AuditLogPublisherService auditLogPublisherService, SystemsAuditUtil systemsAuditUtil, AccountOpeningClient accountOpeningClient, PropConfigs propConfigs) {
+                       LoanActorsRepository loanActorsRepository, LoanAssetRepository loanAssetRepository, AuditLogPublisherService auditLogPublisherService, SystemsAuditUtil systemsAuditUtil, AccountOpeningClient accountOpeningClient, LoanRepaymentScheduleService loanRepaymentScheduleService, PropConfigs propConfigs) {
         this.loanRepository = loanRepository;
         this.loanActivityRepository = loanActivityRepository;
         this.modelMapper = modelMapper;
@@ -100,6 +101,7 @@ public class LoanService {
         this.auditLogPublisherService = auditLogPublisherService;
         this.systemsAuditUtil = systemsAuditUtil;
         this.accountOpeningClient = accountOpeningClient;
+        this.loanRepaymentScheduleService = loanRepaymentScheduleService;
         this.propConfigs = propConfigs;
         this.loanRequestRepository = loanRequestRepository;
     }
@@ -422,9 +424,10 @@ public class LoanService {
 
     }
 
-    private LoanResponseBodyDto initiateDisbursementAndApproval(LoanRequestModel existingLoanRequest, UserProfileDto userProfile, LoanCheckerRequestDto request, HttpServletRequest httpServletRequest, String accessToken) {
+    public LoanResponseBodyDto initiateDisbursementAndApproval(LoanRequestModel existingLoanRequest, UserProfileDto userProfile, LoanCheckerRequestDto request, HttpServletRequest httpServletRequest, String accessToken) {
         mapper.registerModule(new JavaTimeModule());
-
+        UUID loanId = existingLoanRequest.getLoanId();
+        loanActorsRepository.save(populateLoanActorObject(userProfile, LoanActorTypeEnum.REVIEWER, loanId));
         LoanResponseBodyDto loanResponse;
         LoanRequestModel updatedLoanRequest;
         UUID requestId = existingLoanRequest.getRequestId();
@@ -450,6 +453,7 @@ public class LoanService {
             } else if (existingLoanRequest.getDisburseMethod().equals(DisbursementMethodEnum.NO_DISBURSEMENT)) {
                 updatedLoanRequest = changeLoanObjectStatusToApproved(request.getApprovalStatus(), request.getApproverComment(), userProfile, existingLoanRequest, accessToken);
                 updatedLoanAssetsAndActorsRecords(updatedLoanRequest, userProfile);
+                createLoanRecordWithoutDisbursement(updatedLoanRequest, accessToken, userProfile);
                 loanRequestRepository.save(updatedLoanRequest);
                 loanResponse = getLoanResponseBodyDto(updatedLoanRequest);
                 RequestBodyWrapperDto requestBodyWrapperDto = new RequestBodyWrapperDto();
@@ -479,6 +483,24 @@ public class LoanService {
 
         }
         return new LoanResponseBodyDto();
+    }
+
+    private void createLoanRecordWithoutDisbursement(LoanRequestModel loanRequest, String token, UserProfileDto userProfile) {
+        LoanModel loanModel = new LoanModel();
+        BeanUtils.copyProperties(loanRequest, loanModel);
+        loanModel.setStatus(LoanStatus.DISBURSED);
+        loanModel.setDateCreated(Timestamp.valueOf(LocalDateTime.now()));
+        loanModel.setApplicationStage(LoanActivityState.PERFORMING);
+        loanModel.setIsLoanRecord(true);
+        LoanModel createdLoan = loanRepository.save(loanModel);
+        generateRepaymentSchedule(createdLoan.getLoanId(), token, userProfile);
+
+        loanRequest.setLoanId(loanModel.getLoanId());
+    }
+
+    @Async
+    protected void generateRepaymentSchedule(UUID loanId, String accessToken, UserProfileDto userProfile) {
+        loanRepaymentScheduleService.generateLoanRepaymentSchedule(loanId, accessToken,null,userProfile, false);
     }
 
     private void updatedLoanAssetsAndActorsRecords(LoanRequestModel loanModel, UserProfileDto userProfile) {

@@ -47,13 +47,16 @@ public class LoanRestructuring implements Serializable {
     @Column(name = "bvn")
     private String bvn;
 
-    @NotNull
     @Column(name = "loan_id")
     private UUID loanId;
 
     @NotNull
     @Column(name = "old_loan_id")
     private UUID oldLoanId;
+
+    @NotNull
+    @Column(name = "loan_request_id")
+    private UUID loanRequestId;
 
     @NotNull
     @Column(name = "old_principal")
