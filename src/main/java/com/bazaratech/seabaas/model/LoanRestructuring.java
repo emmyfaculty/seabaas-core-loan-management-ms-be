@@ -74,6 +74,9 @@ public class LoanRestructuring implements Serializable {
     @Column(name = "total_interest_accrued")
     private BigDecimal totalInterestAccrued;
 
+    @Column(name = "total_principal_owed")
+    private BigDecimal totalPrincipalOwed;
+
     @Column(name = "old_interest_rate")
     private Integer oldInterestRate;
 
