@@ -77,8 +77,8 @@ public class LoanRepaymentScheduleService {
             loanOptional = Optional.of(loanRepository.findById(loanId))
                 .orElseThrow(() -> new BadRequestException("Loan not found"));
         }
-
-        if (loanOptional.isPresent()) { 
+    
+        if (!(loanOptional == null) && loanOptional.isPresent()) { 
 
             LoanModel loanDetails = loanOptional.get();
             
@@ -88,13 +88,13 @@ public class LoanRepaymentScheduleService {
             }
 
             return generateLoanRepaymentSchedule(loanDetails, token, httpServletRequest, userProfile, isLoanRequest);
-        } else if (reqOptional.isPresent()) {
+
+        } else if (!(reqOptional==null) && reqOptional.isPresent()) {
             LoanModel loanDetails = new LoanModel();
             LoanRequestModel loanRequest = reqOptional.get();
 
             BeanUtils.copyProperties(loanRequest, loanDetails);
             loanDetails.setLoanId(loanRequest.getRequestId());
-
 
             if (loanDetails.getRepaymentPattern() == null || loanDetails.getRepaymentFrequency() == null
                     || loanDetails.getTenorValue() == 0 || loanDetails.getTenorPeriod() == null) {
