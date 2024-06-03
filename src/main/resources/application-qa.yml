@@ -48,7 +48,7 @@ spring:
                         logger-level: FULL
     flyway:
         baselineOnMigrate: true
-        baselineVersion: 0.0
+        baselineVersion: 0
 springdoc:
     api-docs:
         path: /loan-management-api-docs
