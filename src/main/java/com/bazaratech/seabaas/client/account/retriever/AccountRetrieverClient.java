@@ -11,6 +11,6 @@ import org.springframework.web.bind.annotation.RequestHeader;
 
 @FeignClient(name = "account-api", url = "${client.integrations.customer-account-endpoint}", configuration = FeignClientConfig.class)
 public interface AccountRetrieverClient {
-    @GetMapping(value = "${client.integrations.customer-account-uri}?AccountNumber={accountNo}", consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
+    @GetMapping(value = "${client.integrations.customer-account-balance-uri}?AccountNumber={accountNo}", consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
     ResponseEntity<AccountRetrieverResponseDto> fetchAccountDetails(@PathVariable("accountNo") String accountNo, @RequestHeader("Authorization") String token);
 }

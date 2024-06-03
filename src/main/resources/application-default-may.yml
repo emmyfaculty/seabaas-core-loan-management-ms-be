@@ -65,7 +65,8 @@ client:
         token-validator-endpoint: ${TOKEN_VALIDATOR_ENDPOINT:https://dev2-retailcore-auth-api.dev.bepeerless.co/api/v1}
         token-validator-uri: ${TOKEN_VALIDATOR_URI:/auth/token/verify/}
         customer-account-endpoint: ${CUSTOMER_ACCOUNT_ENDPOINT:https://dev2-peerless-seabaas-accountenquiries.dev.bepeerless.co}
-        customer-account-uri: ${CUSTOMER_ACCOUNT_URL:/Accounts/DoBalanceEnquiryByAccountNo}
+        customer-account-balance-uri: ${CUSTOMER_ACCOUNT_URL:/Accounts/DoBalanceEnquiryByAccountNo}
+        customer-account-name-enquiry-uri: ${CUSTOMER_ACCOUNT_URL:/Accounts/DoNameEnquiryByAccountNo}
         fetch-chargeAndTaxes-endpoint: ${FETCH_CHARGEANDTAXES_ENDPOINT:https://dev2-product-mgt-api.dev.bepeerless.co/v1}
         fetch-charge-uri: ${FETCH_CHARGE_URI:/charges}
         fetch-tax-uri: ${FETCH_TAX_URI:/tax}

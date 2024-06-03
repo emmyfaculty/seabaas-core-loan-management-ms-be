@@ -38,6 +38,15 @@ public class OverdraftSessionModel {
     @Column(name = "taxes_and_charges")
     private Double taxesAndCharges;
 
+    @Column(name = "principal_paid")
+    private Double principalPaid;
+
+    @Column(name = "interest_paid")
+    private Double interestPaid;
+
+    @Column(name = "taxes_and_charges_paid")
+    private Double taxesAndChargesPaid;
+
     @Column(name = "status")
     private String status;
 
