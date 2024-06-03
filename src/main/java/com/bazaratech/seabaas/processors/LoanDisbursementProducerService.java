@@ -33,7 +33,7 @@ public class LoanDisbursementProducerService extends Thread{
         log.info("LoanDisbursementProducerService | Retrieving records");
         while(true) {
             //fetch records for processing
-            retrievePendingRecords(disbursementQ);
+            //retrievePendingRecords(disbursementQ);
         }
     }
 

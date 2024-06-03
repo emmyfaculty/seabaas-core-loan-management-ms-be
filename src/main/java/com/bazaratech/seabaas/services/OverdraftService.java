@@ -14,6 +14,8 @@ import org.springframework.stereotype.Service;
 
 import com.bazaratech.seabaas.client.account.management.AccountUpdateRequestDto;
 import com.bazaratech.seabaas.client.account.management.AccountUpdateResponseDto;
+import com.bazaratech.seabaas.client.account.retriever.AccountRetrieverClient;
+import com.bazaratech.seabaas.client.account.retriever.AccountRetrieverResponseDto;
 import com.bazaratech.seabaas.client.product.RetrieveProductDetails;
 import com.bazaratech.seabaas.client.account.management.AccountManagementClient;
 import com.bazaratech.seabaas.client.user.UserProfileDto;
@@ -39,14 +41,16 @@ public class OverdraftService {
     private final OverdraftSessionRepository overdraftSessionRepository;
     private final OverdraftTransactionRepository overdraftTransactionRepository;
     private final AccountManagementClient accountManagementClient;
+        private final AccountRetrieverClient accountRetrieverClient;
 
     @Autowired
-    public OverdraftService(RetrieveProductDetails productDetails, OverdraftContactRepository overdraftContactRepository, AccountManagementClient accountManagementClient, OverdraftTransactionRepository overdraftTransactionRepository, OverdraftSessionRepository overdraftSessionRepository) {
+    public OverdraftService(RetrieveProductDetails productDetails, OverdraftContactRepository overdraftContactRepository, AccountManagementClient accountManagementClient, OverdraftTransactionRepository overdraftTransactionRepository, OverdraftSessionRepository overdraftSessionRepository, AccountRetrieverClient accountRetrieverClient) {
         this.productDetails = productDetails;
         this.overdraftContactRepository = overdraftContactRepository;
         this.accountManagementClient = accountManagementClient;
         this.overdraftTransactionRepository = overdraftTransactionRepository;
         this.overdraftSessionRepository = overdraftSessionRepository;
+        this.accountRetrieverClient = accountRetrieverClient;
     }
 
     
@@ -54,8 +58,9 @@ public class OverdraftService {
     public OverdraftContractModel CreateOverdraftContract(OverdraftContractDto overdraftContractDto, UserProfileDto userProfileDto, String token) {
 
         ProductResponseDto productResponseDto;
+        OverdraftContractModel overdraftContractModel = new OverdraftContractModel();
 
-        overdraftContactRepository.findByAccountUUIDAndStatus(overdraftContractDto.getAccountUUID(), "ACTIVE").ifPresent(overdraftContractModel -> {
+        overdraftContactRepository.findByAccountUUIDAndStatus(overdraftContractDto.getAccountUUID(), "ACTIVE").ifPresent(overdraftResponse -> {
             throw new InternalErrorException("Overdraft contract already exists for account");
         });
        
@@ -78,24 +83,34 @@ public class OverdraftService {
             throw new InternalErrorException("Overdraft Create | Exception: overdraft limit not within product limit range");
         }
 
-        OverdraftContractModel overdraftContractModel = new OverdraftContractModel();
-        overdraftContractModel.setAccountNumber(overdraftContractDto.getAccountNumber());
-        overdraftContractModel.setAccountUUID(overdraftContractDto.getAccountUUID());
-        overdraftContractModel.setCustomerId(overdraftContractDto.getCustomerId());
-        overdraftContractModel.setProductId(overdraftContractDto.getProductId());
-        overdraftContractModel.setMaxPrincipalLimit(productResponseDto.getResponseData().getMaxLoanPrincipal());
-        overdraftContractModel.setMinPrincipalLimit(productResponseDto.getResponseData().getMinLoanPrincipal());
-        overdraftContractModel.setTotalPrincipal(overdraftContractDto.getOverdraftLimit());
-        overdraftContractModel.setInterestRate(overdraftContractDto.getInterestRate());
-        overdraftContractModel.setTotalAccruedInterest(0.0);
-        overdraftContractModel.setTotalTaxesAndCharges(0.0);
-        overdraftContractModel.setStatus("ACTIVE");
-        overdraftContractModel.setDueDateDuration(overdraftContractDto.getTenorPeriod());
-        overdraftContractModel.setDueDateDurationValue(overdraftContractDto.getTenor());
+        try {
+            // get account details
+            ResponseEntity<AccountRetrieverResponseDto> accountdetails = accountRetrieverClient
+                    .fetchAccountDetails(overdraftContractDto.getAccountNumber(), CommonUtil.prependBearerToAccessToken(token));
 
+                   
+                    overdraftContractModel.setAccountNumber(overdraftContractDto.getAccountNumber());
+                    overdraftContractModel.setAccountName(accountdetails.getBody().getValue().getAccountName());
+                    overdraftContractModel.setAccountUUID(overdraftContractDto.getAccountUUID());
+                    overdraftContractModel.setCustomerId(overdraftContractDto.getCustomerId());
+                    overdraftContractModel.setProductId(overdraftContractDto.getProductId());
+                    overdraftContractModel.setMaxPrincipalLimit(productResponseDto.getResponseData().getMaxLoanPrincipal());
+                    overdraftContractModel.setMinPrincipalLimit(productResponseDto.getResponseData().getMinLoanPrincipal());
+                    overdraftContractModel.setTotalPrincipal(overdraftContractDto.getOverdraftLimit());
+                    overdraftContractModel.setInterestRate(overdraftContractDto.getInterestRate());
+                    overdraftContractModel.setTotalAccruedInterest(0.0);
+                    overdraftContractModel.setTotalTaxesAndCharges(0.0);
+                    overdraftContractModel.setStatus("ACTIVE");
+                    overdraftContractModel.setDueDateDuration(overdraftContractDto.getTenorPeriod());
+                    overdraftContractModel.setDueDateDurationValue(overdraftContractDto.getTenor());
+
+        } catch (Exception e) {
+            log.error("Overdraft Create | Exception: ", e);
+            throw new InternalErrorException(" Error retreving account details : " + e.getLocalizedMessage());
+        }
        
 
-        //Update Account number, to include overdraft
+        //Update Account, to include overdraft
         AccountUpdateRequestDto accountUpdateRequestDto = new AccountUpdateRequestDto();
         accountUpdateRequestDto.setAccountUuid(overdraftContractDto.getAccountUUID().toString());
         accountUpdateRequestDto.setLedgerDescription("Overdraft Contract creation");
@@ -178,9 +193,7 @@ public class OverdraftService {
         return overdraftTransactionRepository.findAllByOverdraftId(OverdraftId);
     }
 
-
-    
-    public OverdraftSessionModel overdraftSession(OverdraftSessionDto overdraftSession, String token, UserProfileDto userProfileDto) {
+    public OverdraftSessionModel createOverdraftSession(OverdraftSessionDto overdraftSession, String token, UserProfileDto userProfileDto) {
         OverdraftContractModel overdraftContract = overdraftContactRepository.findByAccountUUIDAndStatus(overdraftSession.getAccountUUID(), "ACTIVE").orElse(null);
 
         if (overdraftContract == null) {
