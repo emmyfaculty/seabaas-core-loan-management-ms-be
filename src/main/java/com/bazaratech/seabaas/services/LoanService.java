@@ -604,6 +604,19 @@ public class LoanService {
         return new ResponseBodyWrapperDto<>(createResponseStatusDto(), loanResponse);
     }
 
+    public ResponseBodyWrapperDto<LoanResponseBodyDto> retrieveLoanRequestByRequestId(UUID requestId, String token, HttpServletRequest httpServletRequest, UserProfileDto userProfile) {
+        mapper.registerModule(new JavaTimeModule());
+        LoanRequestModel loanRequestModel = loanRequestRepository.findByRequestId(requestId).orElseThrow(
+                () -> new NotFoundException("request with request id: " + requestId + " not found"));
+
+        LoanResponseBodyDto loanResponse = getLoanResponseBodyDto(loanRequestModel);
+
+        systemsAuditUtil.populateSuccessCall(auditLogPublisherService,token,userProfile,httpServletRequest, "","",startTime,"retrieve-by-requestId",changedFields.toString());
+
+        return new ResponseBodyWrapperDto<>(createResponseStatusDto(), loanResponse);
+    }
+
+
     public ResponseBodyWrapperDto<List<LoanResponseBodyDto>> retrieveLoanByProductId(UUID productId, String token, HttpServletRequest httpServletRequest, UserProfileDto userProfile) {
         mapper.registerModule(new JavaTimeModule());
         List<LoanResponseBodyDto> existingLoan = loanRepository.findByProductIdAndRequestStatusOrderByDateCreatedDesc(productId, RequestStatusEnum.ACTIVE)
