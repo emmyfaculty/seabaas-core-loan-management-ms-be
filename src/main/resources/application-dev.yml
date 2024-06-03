@@ -44,8 +44,7 @@ logging:
         com:
             bazaratech:
                 seabaas:
-                    client:
-                        journal: DEBUG
+                    client: DEBUG
         org:
             springframework:
                 web: DEBUG

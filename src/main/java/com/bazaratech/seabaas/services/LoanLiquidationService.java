@@ -530,7 +530,7 @@ public class LoanLiquidationService {
                 .build();
 
         CustomerJournalDto.CreditEntries creditEntries = CustomerJournalDto.CreditEntries.builder()
-                .creditAccountNumber(accountingEntry.getCreditLedger().getAccountNumber())
+                .creditAccountNumber(loan.getLoanAccount())
                 .creditNarration(String.format("%s | Loan ID [%s]", accountingEntry.getAccountEvent().name(), loan.getLoanId()))
                 .creditAmount(amountPaid)
                 .build();

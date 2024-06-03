@@ -467,8 +467,9 @@ public class LoanService {
                 disbursements.stream().forEach((disbursement) -> disbursement.setScheduledDisbursementDate(LocalDateTime.now()));
                 updatedLoanRequest.setDisbursements(disbursements);
                 loanRequestRepository.save(updatedLoanRequest);
+                if (request.getApprovalStatus().equals(LoanActivityState.APPROVED))
+                    loanDisbursementService.disburseLoanToCustomer(updatedLoanRequest, accessToken);
 
-                loanDisbursementService.disburseLoanToCustomer(updatedLoanRequest, accessToken);
                 loanResponse = getLoanResponseBodyDto(updatedLoanRequest);
                 RequestBodyWrapperDto requestBodyWrapperDto = new RequestBodyWrapperDto();
                 logLoanActivities(requestBodyWrapperDto, requestId, LoanActivityState.PERFORMING, "Individual loan approved and disbursed by " + userProfile.getFirstname(), userProfile, "");
@@ -519,41 +520,44 @@ public class LoanService {
 
     private LoanRequestModel changeLoanObjectStatusToApproved(LoanActivityState loanActivityState, String comment, UserProfileDto user, LoanRequestModel existingLoanRequest, String accessToken) {
         mapper.registerModule(new JavaTimeModule());
-        existingLoanRequest.setStatus(LoanStatus.CLOSED_REJECTED);
         String branchCode = "HQ";
         if (user.getBranch_code() != null && !user.getBranch_code().isEmpty()){
             branchCode = extractBranchCode(user.getBranch_code().get(0));
         }
+
+        String userFullname = String.format("%s %s",user.getFirstname(), user.getLastname());
+
+        existingLoanRequest.setStatus(LoanStatus.CLOSED_REJECTED);
+        existingLoanRequest.setLastModifiedBy(userFullname);
+        existingLoanRequest.setLastModifiedById(user.getId());
+        existingLoanRequest.setLastModifiedDate(getCurrentTimestamp());
+        existingLoanRequest.setApplicationStage(loanActivityState);
+
         if (loanActivityState.equals(LoanActivityState.APPROVED)) {
 
             String loanAccountNumber = generateUniqueLoanAccountNumber(existingLoanRequest, loanRequestRepository);
 
             existingLoanRequest.setLoanAccount(loanAccountNumber);
             existingLoanRequest.setStatus(LoanStatus.APPROVED);
-
-            String userFullname = String.format("%s %s",user.getFirstname(), user.getLastname());
             existingLoanRequest.setReviewedBy(userFullname);
             existingLoanRequest.setReviewedById(user.getId());
             existingLoanRequest.setReviewedDate(getCurrentTimestamp());
             existingLoanRequest.setReviewerBranch(branchCode);
             existingLoanRequest.setReviewerComment(comment);
-            existingLoanRequest.setLastModifiedBy(userFullname);
-            existingLoanRequest.setLastModifiedById(user.getId());
-            existingLoanRequest.setLastModifiedDate(getCurrentTimestamp());
-            existingLoanRequest.setApplicationStage(loanActivityState);
+
+            //create internal account
+            AccountOpeningRequestDto accountOpeningRequestDto = formulateAccountOpeningRequest(existingLoanRequest, propConfigs);
+            try {
+                log.info("LoanService | confirmAction | changeLoanObjectStatusToApproved | InternalAccountOpening | Request: {}", mapper.writeValueAsString(accountOpeningRequestDto));
+                AccountOpeningResponseDto accountOpeningResponse = accountOpeningClient.openInternalAccount(accountOpeningRequestDto, accessToken).getBody();
+                log.info("LoanService | confirmAction | changeLoanObjectStatusToApproved | InternalAccountOpening | Request: {}", mapper.writeValueAsString(accountOpeningRequestDto));
+
+                log.info("LoanService | confirmAction | changeLoanObjectStatusToApproved | InternalAccountOpening | Response: {}", mapper.writeValueAsString(accountOpeningResponse));
+            }catch (Exception exception){
+                log.error("LoanService | confirmAction | changeLoanObjectStatusToApproved | InternalAccountOpening | Exception: {}", exception.getLocalizedMessage());
+            }
         }
 
-        //create internal account
-        AccountOpeningRequestDto accountOpeningRequestDto = formulateAccountOpeningRequest(existingLoanRequest, propConfigs);
-        try {
-            log.info("LoanService | confirmAction | changeLoanObjectStatusToApproved | InternalAccountOpening | Request: {}", mapper.writeValueAsString(accountOpeningRequestDto));
-            AccountOpeningResponseDto accountOpeningResponse = accountOpeningClient.openInternalAccount(accountOpeningRequestDto, accessToken).getBody();
-            log.info("LoanService | confirmAction | changeLoanObjectStatusToApproved | InternalAccountOpening | Request: {}", mapper.writeValueAsString(accountOpeningRequestDto));
-
-            log.info("LoanService | confirmAction | changeLoanObjectStatusToApproved | InternalAccountOpening | Response: {}", mapper.writeValueAsString(accountOpeningResponse));
-        }catch (Exception exception){
-            log.error("LoanService | confirmAction | changeLoanObjectStatusToApproved | InternalAccountOpening | Exception: {}", exception.getLocalizedMessage());
-        }
         return existingLoanRequest;
     }
 

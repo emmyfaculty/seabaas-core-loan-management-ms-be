@@ -143,7 +143,6 @@ public class LoanRestructuringService {
 
         LoanOutstandingBalanceDto loanOutstandingBalanceDto = loanOutstandingBalanceCalculator.calculate(oldLoan);
 
-
         if (loanOutstandingBalanceDto.getLoanRepaymentSchedule().isEmpty()) {
             throw new LoanRestructuringException("Loan has no repayment schedule", HttpStatus.NOT_ACCEPTABLE);
         }
@@ -153,6 +152,7 @@ public class LoanRestructuringService {
         if (loanResponse.getRequestId() == null) {
             throw new LoanRestructuringException("Loan cannot be restructured at this time.", HttpStatus.INTERNAL_SERVER_ERROR);
         }
+
         loanRestructuring.setReviewedBy(String.format("%s %s", userProfileDto.getFirstname(), userProfileDto.getLastname()));
         loanRestructuring.setReviewedById(userProfileDto.getId());
         loanRestructuring.setLastModifiedById(userProfileDto.getId());
@@ -162,13 +162,7 @@ public class LoanRestructuringService {
 
         if (request.getApprovalStatus().equals(LoanActivityState.APPROVED)) {
 
-            BigDecimal amountToBeDisbursed = loanRequestModel.getDisburseAmount() == null ? BigDecimal.ZERO : loanRequestModel.getDisburseAmount();
-
-            if (amountToBeDisbursed.compareTo(BigDecimal.ZERO) > 0) {
-                processPayment(loanRestructuring, oldLoan, token, userProfileDto, httpServletRequest, request, amountToBeDisbursed.doubleValue(), false);
-            } else if (amountToBeDisbursed.compareTo(BigDecimal.ZERO) == 0) {
-                processPayment(loanRestructuring, oldLoan, token, userProfileDto, httpServletRequest, request, amountToBeDisbursed.doubleValue(), true);
-            }
+            processPayment(loanRestructuring, oldLoan, loanResponse.getLoanAccount(), token, userProfileDto, httpServletRequest, request);
 
             //close old newLoan
             oldLoan.setStatus(LoanStatus.CLOSED_RESCHEDULED);
@@ -362,6 +356,7 @@ public class LoanRestructuringService {
         loanRestructuring.setCreatedById(userProfileDto.getId());
         loanRestructuring.setTotalInterestAccrued(loanOutstandingBalanceDto.getTotalInterestAccrued());
         loanRestructuring.setTotalPenaltyAccrued(loanOutstandingBalanceDto.getTotalPenalty());
+        loanRestructuring.setTotalPrincipalOwed(loanOutstandingBalanceDto.getTotalPrincipalOwed());
 
         return loanRestructuring;
     }
@@ -394,13 +389,14 @@ public class LoanRestructuringService {
         //}
     }
 
-    private void processPayment(LoanRestructuring loanRestructuring, LoanModel loan, String accessToken, UserProfileDto userProfileDto,
-                                HttpServletRequest httpServletRequest, LoanCheckerRequestDto request, Double amountToBeDisbursed, boolean processInterestAndPenaltyOnly) {
+    private void processPayment(LoanRestructuring loanRestructuring, LoanModel oldLoan, String newLoanAccountNumber,String accessToken, UserProfileDto userProfileDto,
+                                HttpServletRequest httpServletRequest, LoanCheckerRequestDto request) {
 
         Double totalPenalty = loanRestructuring.getTotalPenaltyAccrued().doubleValue();
         Double totalInterestAccrued = loanRestructuring.getTotalInterestAccrued().doubleValue();
+        Double principalOwed = loanRestructuring.getTotalPrincipalOwed().doubleValue();
 
-        ProductResponseDto productResponseDto = productDetails.retrieveProductDetails(loan.getProductId(), accessToken);
+        ProductResponseDto productResponseDto = productDetails.retrieveProductDetails(oldLoan.getProductId(), accessToken);
 
         AccountingEntryDto accountingEntry = CommonUtil.findAccountingEntryByEventName(productResponseDto.getResponseData().getAccountingEntry(),
                 AccountEventEnum.Disbursement);
@@ -410,62 +406,40 @@ public class LoanRestructuringService {
         String extraErrorMessage ;
         String postingProcessName = "";
 
-        if (processInterestAndPenaltyOnly) {
-            try {
+        try {
 
-                if (totalPenalty > 0) {
-                    postingProcessName = "total outstanding penalty";
-                    postPenaltyPaymentJournal(loan, totalPenalty, accessToken, productResponseDto, disburseAccountNumber);
-                }
-
-                if (totalInterestAccrued > 0.00) {
-                    postingProcessName = "total outstanding interest";
-                    postInterestPaymentJournal(loan, totalInterestAccrued, accessToken, productResponseDto, disburseAccountNumber);
-                }
-
-            } catch (Exception ex) {
-                systemsAuditUtil.populateUnsuccessfulCall(auditLogPublisherService,accessToken,userProfileDto,httpServletRequest, new Gson().toJson(request)
-                        ,"",LocalDateTime.now(),"Approve-loan-restructuring",changedFields.toString());
-                log.error("LoanRestructuringService | Error paying " + postingProcessName + " for loan ID ["
-                        + loan.getLoanId() + "]", ex);
-                extraErrorMessage = ex.getMessage().substring(ex.getMessage().lastIndexOf(":") + 1);
-                throw new LoanRestructuringException(String.format("Oops! We encountered an error while paying %s for this loan ID - %s", postingProcessName,  extraErrorMessage), HttpStatus.INTERNAL_SERVER_ERROR);
+            if (totalPenalty > 0.00) {
+                postingProcessName = "total outstanding penalty";
+                postPenaltyPaymentJournal(oldLoan, newLoanAccountNumber, totalPenalty, accessToken, productResponseDto);
             }
-        } else {
-            try {
 
-                if (totalPenalty > 0) {
-                    postingProcessName = "total outstanding penalty";
-                    postPenaltyPaymentJournal(loan, totalPenalty, accessToken, productResponseDto, disburseAccountNumber);
-                }
-
-                if (totalInterestAccrued > 0.00) {
-                    postingProcessName = "total outstanding interest";
-                    postInterestPaymentJournal(loan, totalInterestAccrued, accessToken, productResponseDto, disburseAccountNumber);
-                }
-
-//                if (amountToBeDisbursed > 0.00) {
-//                    postingProcessName = "total outstanding principal";
-//                    postPrincialPaymentJournal(loan, amountToBeDisbursed, accessToken, productResponseDto, disburseAccountNumber);
-//                }
-
-            } catch (Exception ex) {
-                systemsAuditUtil.populateUnsuccessfulCall(auditLogPublisherService,accessToken,userProfileDto,httpServletRequest, new Gson().toJson(request)
-                        ,"",LocalDateTime.now(),"Approve-loan-restructuring",changedFields.toString());
-                log.error("LoanRestructuringService | Error paying " + postingProcessName + " for loan ID ["
-                        + loan.getLoanId() + "]", ex);
-                extraErrorMessage = ex.getMessage().substring(ex.getMessage().lastIndexOf(":") + 1);
-                throw new LoanRestructuringException(String.format("Oops! We encountered an error while paying %s for this loan ID - %s", postingProcessName,  extraErrorMessage), HttpStatus.INTERNAL_SERVER_ERROR);
+            if (totalInterestAccrued > 0.00) {
+                postingProcessName = "total outstanding interest";
+                postInterestPaymentJournal(oldLoan, newLoanAccountNumber,  totalInterestAccrued, accessToken, productResponseDto);
             }
+
+            if (principalOwed > 0.00) {
+                postingProcessName = "total outstanding principal";
+                postPrincipalPaymentJournal(oldLoan, newLoanAccountNumber, principalOwed, accessToken, productResponseDto);
+            }
+
+        } catch (Exception ex) {
+            systemsAuditUtil.populateUnsuccessfulCall(auditLogPublisherService,accessToken,userProfileDto,httpServletRequest, new Gson().toJson(request)
+                    ,"",LocalDateTime.now(),"Approve-loan-restructuring",changedFields.toString());
+            log.error("LoanRestructuringService | Error paying " + postingProcessName + " for loan ID ["
+                    + oldLoan.getLoanId() + "]", ex);
+            extraErrorMessage = ex.getMessage().substring(ex.getMessage().lastIndexOf(":") + 1);
+            throw new LoanRestructuringException(String.format("Oops! We encountered an error while paying %s for this loan ID - %s", postingProcessName,  extraErrorMessage), HttpStatus.INTERNAL_SERVER_ERROR);
         }
+
     }
 
 
 
-    private void postInterestPaymentJournal(LoanModel loan, Double amountPaid, String accessToken, ProductResponseDto productResponseDto, String disburseAccountNumber) {
+    private void postInterestPaymentJournal(LoanModel oldLoan, String newLoanAccountNumber,  Double amountPaid, String accessToken, ProductResponseDto productResponseDto) {
 
         log.info("LoanRestructuringService | Processing full loan liquidation interest payment for Approver branch [{}]",
-                loan.getReviewerBranch());
+                oldLoan.getReviewerBranch());
 
         try {
             AccountingEntryDto accountingEntry = CommonUtil.findAccountingEntryByEventName(
@@ -473,28 +447,28 @@ public class LoanRestructuringService {
                     AccountEventEnum.InterestRepayment);
 
             CustomerJournalDto.DebitEntries debitEntries = CustomerJournalDto.DebitEntries.builder()
-                    .debitAccountNumber(disburseAccountNumber)
-                    .debitNarration("Interest Payment | Loan ID [" + loan.getLoanId() + "]")
+                    .debitAccountNumber(newLoanAccountNumber)
+                    .debitNarration("Interest Payment | Loan ID [" + oldLoan.getLoanId() + "]")
                     .debitAmount(amountPaid)
                     .build();
 
             CustomerJournalDto.CreditEntries creditEntries = CustomerJournalDto.CreditEntries.builder()
                     .creditAccountNumber(accountingEntry.getCreditLedger().getAccountNumber())
-                    .creditNarration("Interest Payment | Loan ID [" + loan.getLoanId() + "]")
+                    .creditNarration("Interest Payment | Loan ID [" + oldLoan.getLoanId() + "]")
                     .creditAmount(amountPaid)
                     .build();
 
             CustomerJournalDto customerJournalDto = CustomerJournalDto.builder()
                     .requestId(UUID.randomUUID().toString())
-                    .initiatedBy(loan.getCreatedBy())
-                    .approvedBy(loan.getReviewedBy())
+                    .initiatedBy(oldLoan.getCreatedBy())
+                    .approvedBy(oldLoan.getReviewedBy())
                     .transactionCategory(TRANSACTION_CATEGORY)
                     .transactionSource(TRANSACTION_SOURCE)
                     .transactionSubSource(TRANSACTION_SUBSOURCE)
-                    .initiatedByBranchCode(loan.getInitiatorBranch())
-                    .approvedByBranchCode(loan.getReviewerBranch())
+                    .initiatedByBranchCode(oldLoan.getInitiatorBranch())
+                    .approvedByBranchCode(oldLoan.getReviewerBranch())
                     .thirdPartySource(SYSTEM_NAME)
-                    .currencyCode(loan.getCurrency())
+                    .currencyCode(oldLoan.getCurrency())
                     .approvedDate(getUTCDateTimeStamp())
                     .initiatedDate(getUTCDateTimeStamp())
                     .valueDate(getUTCDateTimeStamp())
@@ -512,35 +486,35 @@ public class LoanRestructuringService {
 
     }
 
-    private void postPrincialPaymentJournal(LoanModel loan, Double amountPaid, String accessToken, ProductResponseDto productResponseDto, String disburseAccountNumber) {
+    private void postPrincipalPaymentJournal(LoanModel oldLoan, String newLoanAccountNumber, Double amountPaid, String accessToken, ProductResponseDto productResponseDto) {
         try {
-            AccountingEntryDto accountingEntry = CommonUtil.findAccountingEntryByEventName(
-                    productResponseDto.getResponseData().getAccountingEntry(),
-                    AccountEventEnum.PrincipalRepayment);
+//            AccountingEntryDto accountingEntry = CommonUtil.findAccountingEntryByEventName(
+//                    productResponseDto.getResponseData().getAccountingEntry(),
+//                    AccountEventEnum.PrincipalRepayment);
 
             CustomerJournalDto.DebitEntries debitEntries = CustomerJournalDto.DebitEntries.builder()
-                    .debitAccountNumber(disburseAccountNumber)
-                    .debitNarration("Principal Payment | Loan ID [" + loan.getLoanId() + "]")
+                    .debitAccountNumber(newLoanAccountNumber)
+                    .debitNarration("Principal Payment | Loan ID [" + oldLoan.getLoanId() + "]")
                     .debitAmount(amountPaid)
                     .build();
 
             CustomerJournalDto.CreditEntries creditEntries = CustomerJournalDto.CreditEntries.builder()
-                    .creditAccountNumber(accountingEntry.getCreditLedger().getAccountNumber())
-                    .creditNarration("Principal Payment | Loan ID [" + loan.getLoanId() + "]")
+                    .creditAccountNumber(oldLoan.getLoanAccount())
+                    .creditNarration("Principal Payment | Loan ID [" + oldLoan.getLoanId() + "]")
                     .creditAmount(amountPaid)
                     .build();
 
             CustomerJournalDto customerJournalDto = CustomerJournalDto.builder()
                     .requestId(UUID.randomUUID().toString())
-                    .initiatedBy(loan.getCreatedBy())
-                    .approvedBy(loan.getReviewedBy())
+                    .initiatedBy(oldLoan.getCreatedBy())
+                    .approvedBy(oldLoan.getReviewedBy())
                     .transactionCategory(TRANSACTION_CATEGORY)
                     .transactionSource(TRANSACTION_SOURCE)
                     .transactionSubSource(TRANSACTION_SUBSOURCE)
-                    .initiatedByBranchCode(loan.getInitiatorBranch())
-                    .approvedByBranchCode(loan.getReviewerBranch())
+                    .initiatedByBranchCode(oldLoan.getInitiatorBranch())
+                    .approvedByBranchCode(oldLoan.getReviewerBranch())
                     .thirdPartySource(SYSTEM_NAME)
-                    .currencyCode(loan.getCurrency())
+                    .currencyCode(oldLoan.getCurrency())
                     .approvedDate(getUTCDateTimeStamp())
                     .initiatedDate(getUTCDateTimeStamp())
                     .valueDate(getUTCDateTimeStamp())
@@ -559,7 +533,7 @@ public class LoanRestructuringService {
     }
 
 
-    private void postPenaltyPaymentJournal(LoanModel loan, Double penalty, String accessToken, ProductResponseDto productResponseDto, String disburseAccountNumber) {
+    private void postPenaltyPaymentJournal(LoanModel oldLoan, String newLoanAccountNumber, Double penalty, String accessToken, ProductResponseDto productResponseDto) {
 
         try {
 
@@ -568,28 +542,28 @@ public class LoanRestructuringService {
                     AccountEventEnum.PenaltyRepayment);
 
             CustomerJournalDto.DebitEntries debitEntries = CustomerJournalDto.DebitEntries.builder()
-                    .debitAccountNumber(disburseAccountNumber)
-                    .debitNarration("Penalty Repayment | Loan ID [" + loan.getLoanId() + "]")
+                    .debitAccountNumber(newLoanAccountNumber)
+                    .debitNarration("Penalty Repayment | Loan ID [" + oldLoan.getLoanId() + "]")
                     .debitAmount(penalty)
                     .build();
 
             CustomerJournalDto.CreditEntries creditEntries = CustomerJournalDto.CreditEntries.builder()
                     .creditAccountNumber(accountingEntry.getCreditLedger().getAccountNumber())
-                    .creditNarration("Penalty Repayment | Loan ID [" + loan.getLoanId() + "]")
+                    .creditNarration("Penalty Repayment | Loan ID [" + oldLoan.getLoanId() + "]")
                     .creditAmount(penalty)
                     .build();
 
             CustomerJournalDto customerJournalDto = CustomerJournalDto.builder()
                     .requestId(UUID.randomUUID().toString())
-                    .initiatedBy(loan.getCreatedBy())
-                    .approvedBy(loan.getReviewedBy())
+                    .initiatedBy(oldLoan.getCreatedBy())
+                    .approvedBy(oldLoan.getReviewedBy())
                     .transactionCategory(TRANSACTION_CATEGORY)
                     .transactionSource(TRANSACTION_SOURCE)
                     .transactionSubSource(TRANSACTION_SUBSOURCE)
-                    .initiatedByBranchCode(loan.getInitiatorBranch())
-                    .approvedByBranchCode(loan.getReviewerBranch())
+                    .initiatedByBranchCode(oldLoan.getInitiatorBranch())
+                    .approvedByBranchCode(oldLoan.getReviewerBranch())
                     .thirdPartySource(SYSTEM_NAME)
-                    .currencyCode(loan.getCurrency())
+                    .currencyCode(oldLoan.getCurrency())
                     .approvedDate(getUTCDateTimeStamp())
                     .initiatedDate(getUTCDateTimeStamp())
                     .valueDate(getUTCDateTimeStamp())
