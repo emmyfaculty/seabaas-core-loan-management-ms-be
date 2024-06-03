@@ -27,6 +27,7 @@ import java.util.ArrayList;
 import org.modelmapper.ModelMapper;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.BeanUtils;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
@@ -66,21 +67,16 @@ public class LoanRepaymentScheduleService {
     public LoanRepaymentScheduleDto[] generateLoanRepaymentSchedule(UUID loanId, String token,
     HttpServletRequest httpServletRequest, UserProfileDto userProfile, Boolean isLoanRequest) {
 
-        Optional<LoanModel> loanOptional = null;
-        Optional<LoanRequestModel> reqOptional = null;
+        Optional<LoanModel> loanOptional = Optional.empty();
+        Optional<LoanRequestModel> reqOptional = Optional.empty();
 
         if (isLoanRequest) {
            reqOptional = Optional.of(loanRequestRepository.findById(loanId))
                     .orElseThrow(() -> new BadRequestException("Loan not found"));
-
-            
-
         } else { 
             loanOptional = Optional.of(loanRepository.findById(loanId))
                 .orElseThrow(() -> new BadRequestException("Loan not found"));
         }
-    
-
 
         if (loanOptional.isPresent()) { 
 
@@ -93,9 +89,12 @@ public class LoanRepaymentScheduleService {
 
             return generateLoanRepaymentSchedule(loanDetails, token, httpServletRequest, userProfile, isLoanRequest);
         } else if (reqOptional.isPresent()) {
+            LoanModel loanDetails = new LoanModel();
+            LoanRequestModel loanRequest = reqOptional.get();
 
-            ModelMapper modelMapper = new ModelMapper();
-            LoanModel loanDetails = modelMapper.map(loanOptional.get(), LoanModel.class);
+            BeanUtils.copyProperties(loanRequest, loanDetails);
+            loanDetails.setLoanId(loanRequest.getRequestId());
+
 
             if (loanDetails.getRepaymentPattern() == null || loanDetails.getRepaymentFrequency() == null
                     || loanDetails.getTenorValue() == 0 || loanDetails.getTenorPeriod() == null) {
@@ -107,7 +106,7 @@ public class LoanRepaymentScheduleService {
         }  else {
             systemsAuditUtil.populateUnsuccessfulCall(auditLogPublisherService,token,userProfile,httpServletRequest, "",""
                     ,startTime,"generate-repayment-schedule",changedFields.toString());
-            throw new BadRequestException("Loan with loan ID " +  loanId.toString()+ " not found");
+            throw new BadRequestException("Loan with loan ID " + loanId + " not found");
         }
 
     }
