@@ -32,6 +32,9 @@ public class OverdraftContractModel {
     @Column(name = "customer_id")
     private UUID customerId;
 
+    @Column(name = "account_name")
+    private String accountName;
+
     @Column(name = "account_number")
     private String accountNumber;
     

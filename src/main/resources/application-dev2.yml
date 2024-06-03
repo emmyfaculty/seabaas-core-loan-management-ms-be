@@ -4,7 +4,8 @@ client:
         audit-logs-endpoint: ${AUDIT_LOGGER_API_URL:https://audit-log-management-api.dev.bepeerless.co}
         audit-logs-uri: ${AUDIT_LOGS_URI:/api/v1/auditlog/create-audit-request}
         customer-account-endpoint: ${CAMS_ACCOUNT_ENQUIRIES_API_URL:https://dev2-peerless-seabaas-accountenquiries.dev.bepeerless.co}
-        customer-account-uri: ${CUSTOMER_ACCOUNT_URL:/Accounts/DoBalanceEnquiryByAccountNo}
+        customer-account-balance-uri: ${CUSTOMER_ACCOUNT_URL:/Accounts/DoBalanceEnquiryByAccountNo}
+        customer-account-name-enquiry-uri: ${CUSTOMER_ACCOUNT_URL:/Accounts/DoNameEnquiryByAccountNo}
         customer-bulk-journal-creation-uri: ${CUSTOMER_JOURNAL_ENTRY_CREATION_URI:/postjournalBulk}
         customer-journal-entry-creation-endpoint: ${CAMS_POST_JOURNAL_API_URL:https://dev2-peerless-seabaas-centraljournalposting.dev.bepeerless.co}
         customer-journal-entry-creation-uri: ${CUSTOMER_JOURNAL_ENTRY_CREATION_URI:/postjournal/internal}
