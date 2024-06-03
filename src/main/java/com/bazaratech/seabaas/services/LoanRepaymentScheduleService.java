@@ -82,7 +82,7 @@ public class LoanRepaymentScheduleService {
     
 
 
-        if (loanOptional.isPresent()) { 
+        if (!(loanOptional == null) && loanOptional.isPresent()) { 
 
             LoanModel loanDetails = loanOptional.get();
             
@@ -92,7 +92,7 @@ public class LoanRepaymentScheduleService {
             }
 
             return generateLoanRepaymentSchedule(loanDetails, token, httpServletRequest, userProfile, isLoanRequest);
-        } else if (reqOptional.isPresent()) {
+        } else if (!(reqOptional==null) && reqOptional.isPresent()) {
 
             ModelMapper modelMapper = new ModelMapper();
             LoanModel loanDetails = modelMapper.map(loanOptional.get(), LoanModel.class);
