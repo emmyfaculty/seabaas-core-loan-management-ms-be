@@ -343,6 +343,10 @@ public class LoanModel implements LoanModelInterface {
     @Column(name = "account_id")
     private String accountId;
 
+    @Column(name = "maturity_date")
+    @Temporal(TemporalType.TIMESTAMP)
+    private Timestamp loanMaturityDate;
+
     @JsonManagedReference
     @OneToMany(fetch = FetchType.EAGER,cascade= CascadeType.ALL, mappedBy = "loanId")
     private Collection<InterestAccrualActivityModel> interestAccrualActivityCollection;

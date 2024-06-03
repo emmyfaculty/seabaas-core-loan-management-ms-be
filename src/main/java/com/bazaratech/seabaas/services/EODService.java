@@ -37,7 +37,6 @@ import jakarta.servlet.http.HttpServletRequest;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.ResponseEntity;
-import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Service;
 
 import java.time.LocalDateTime;
@@ -99,12 +98,12 @@ public class EODService {
     // @Scheduled(cron = "${job.schedules.loan-disbursement-cron}") // run midnight
     // every day
 
-    public String runEODService(HttpServletRequest httpServletRequest, String accessToken, UserProfileDto userProfile) {
+    public String runEODService(HttpServletRequest httpServletRequest, String accessToken, UserProfileDto userProfile, Map<String, String> loanMap) {
         startTime = LocalDateTime.now();
         log.info("EodActivitiesService | STARTED");
 
         updateLoanRepaymentStatus(accessToken);
-        processScheduledDisbursement(accessToken);
+        processScheduledDisbursement(accessToken, loanMap);
         processDisbursedLoans(accessToken);
 
         systemsAuditUtil.populateSuccessCall(auditLogPublisherService,accessToken,userProfile,httpServletRequest, "",""
@@ -182,14 +181,14 @@ public class EODService {
 
     }
 
-    private void processScheduledDisbursement(String accessToken) {
+    private void processScheduledDisbursement(String accessToken, Map<String, String> loanMap) {
         loanRequestRepository.findAllByStatusInAndLoanTypeNameIn(Arrays.asList(LoanStatus.APPROVED), Arrays.asList(LoanTypesEnum.CORPORATE.name(), LoanTypesEnum.INDIVIDUAL.name()))
                 .stream()
                 .filter(CommonUtil::hasAnyDueDisbusement)
                 .forEach(loanRequest -> {
                     log.info("Processing Loan disbursement for Loan Request ID [" + loanRequest.getRequestId() + "]");
                     try {
-                        loanDisbursementService.disburseLoanToCustomer(loanRequest, accessToken);
+                        loanDisbursementService.disburseLoanToCustomer(loanRequest, accessToken, loanMap);
                     } catch (Exception e) {
                         log.error(
                                 "EodActivitiesService | Error disbursing loan for Loan Request ID [" + loanRequest.getLoanId() + "]",

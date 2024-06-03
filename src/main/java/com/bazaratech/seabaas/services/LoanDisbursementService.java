@@ -71,13 +71,14 @@ public class LoanDisbursementService {
     private AccountRetrieverClient accountRetrieverClient;
     private LoanModel loanModel;
     private final LoanRepaymentScheduleService loanRepaymentScheduleService;
+    private final LoanRepaymentScheduleRepository loanRepaymentScheduleRepository;
 
     @Autowired
     public LoanDisbursementService(final LoanRepository loanRepository, LoanRestructuringRepository loanRestructuringRepository, final RetrieveProductDetails productDetails, final ChargeDetailRetriever chargeDetailsRetriever,
                                    final CustomerJournalCreatorClient customerJournalCreatorClient, final ObjectMapper objectMapper, final LoanRequestRepository loanRequestRepository,
                                    final TaxDetailRetriever taxDetailRetriever, final ChargesAndTaxesRepository chargesAndTaxesRepository, final AccountRetrieverClient accountRetrieverClient,
                                    final JournalTransactionReversalClient journalTransactionReversalClient, final EquityContributionRepository equityContributionRepository,
-                                   final RetrieveUserDetailsService retrieveUserDetailsService, final LoanDisbursementsRepository loanDisbursementsRepository, LoanRepaymentScheduleService loanRepaymentScheduleService) {
+                                   final RetrieveUserDetailsService retrieveUserDetailsService, final LoanDisbursementsRepository loanDisbursementsRepository, LoanRepaymentScheduleService loanRepaymentScheduleService, LoanRepaymentScheduleRepository loanRepaymentScheduleRepository) {
         this.loanRepository = loanRepository;
         this.loanRestructuringRepository = loanRestructuringRepository;
         this.productDetails = productDetails;
@@ -93,9 +94,10 @@ public class LoanDisbursementService {
         this.loanDisbursementsRepository = loanDisbursementsRepository;
         this.loanRequestRepository = loanRequestRepository;
         this.loanRepaymentScheduleService = loanRepaymentScheduleService;
+        this.loanRepaymentScheduleRepository = loanRepaymentScheduleRepository;
     }
 
-    public void disburseLoanToCustomer(LoanRequestModel loanRequest, String accessToken) {
+    public void disburseLoanToCustomer(LoanRequestModel loanRequest, String accessToken, Map<String, String> loanMap) {
 
         UserProfileDto userProfile = CommonUtil.getUserDetails(retrieveUserDetailsService, accessToken);
         AccountEventEnum eventName = AccountEventEnum.Disbursement;
@@ -176,7 +178,7 @@ public class LoanDisbursementService {
                 loanRequestRepository.save(loanRequest);
 
                 //upon successful disbursement generate repayment schedule
-                generateRepaymentSchedule(updatedLoanModel.getLoanId(), accessToken, userProfile);
+                generateRepaymentSchedule(updatedLoanModel.getLoanId(), accessToken, userProfile, loanMap);
 
                 loanDisbursements.stream()
                         .filter(disbursement -> disbursement.getRequestId().equals(loanRequest.getRequestId()))
@@ -211,10 +213,29 @@ public class LoanDisbursementService {
     }
 
     @Async
-    protected void generateRepaymentSchedule(UUID loanId, String accessToken, UserProfileDto userProfile) {
+    protected void generateRepaymentSchedule(UUID loanId, String accessToken, UserProfileDto userProfile, Map<String, String> loanMap) {
         loanRepaymentScheduleService.generateLoanRepaymentSchedule(loanId, accessToken,null,userProfile, false);
-    }
 
+        Collection<LoanRepaymentScheduleModel> repaymentScheduleModelCollection = loanRepaymentScheduleRepository.findByLoanId(loanId);
+        LocalDateTime dueDate = getLongestDueDateForLoanId(repaymentScheduleModelCollection, loanId);
+        loanMap.put("MaturityDate", Timestamp.valueOf(dueDate).toString());
+
+        Optional<LoanModel> loanOptional = loanRepository.findByLoanId(loanId);
+        if (loanOptional.isPresent()){
+            LoanModel loan = loanOptional.get();
+            loan.setLoanMaturityDate(Timestamp.valueOf(dueDate));
+
+            loanRepository.save(loan);
+        }
+
+    }
+    private LocalDateTime getLongestDueDateForLoanId(Collection<LoanRepaymentScheduleModel> repaymentScheduleModelCollection, UUID loanId) {
+        Optional<LoanRepaymentScheduleModel> result = repaymentScheduleModelCollection.stream()
+                .filter(repaymentSchedule -> repaymentSchedule.getLoanId().equals(loanId))
+                .max(Comparator.comparing(LoanRepaymentScheduleModel::getDueDate));
+
+        return result.map(LoanRepaymentScheduleModel::getDueDate).orElse(null);
+    }
     private void transferEquityContributionAmount(LoanRequestModel loanRequest, String accessToken) {
         log.info("LoanDisbursementService | transferEquityContributionAmount |  initiating equity contribution deductions for loan request id [{}] ", loanRequest.getRequestId());
         JournalResponseStatus journalResponse;
