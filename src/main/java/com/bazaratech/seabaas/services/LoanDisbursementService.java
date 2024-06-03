@@ -164,11 +164,15 @@ public class LoanDisbursementService {
                 loanModel.setDateCreated(Timestamp.valueOf(LocalDateTime.now()));
                 loanModel.setApplicationStage(LoanActivityState.PERFORMING);
                 loanModel.setIsLoanRecord(true);
+                loanModel.setIsLoanRequest(false);
                 loanModel.setDisburseDate(Timestamp.valueOf(LocalDateTime.now()));
                 LoanModel updatedLoanModel = loanRepository.save(loanModel);
                 updateLoanRestructureWithLoanId(loanRequest, updatedLoanModel, userProfile);
 
                 loanRequest.setLoanId(updatedLoanModel.getLoanId());
+                loanRequest.setIsLoanRequest(false);
+                loanRequest.setIsLoanRecord(false);
+                loanRequest.setIsLoanDraft(false);
                 loanRequestRepository.save(loanRequest);
 
                 //upon successful disbursement generate repayment schedule
