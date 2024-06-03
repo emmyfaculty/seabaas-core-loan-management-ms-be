@@ -59,7 +59,7 @@ public interface LoanRequestRepository extends JpaRepository<LoanRequestModel, U
 
     List<LoanRequestModel> findAllByStatusInAndDisburseMethodAndLoanTypeName(List<LoanStatus> status, DisbursementMethodEnum disbursementMethod, String loanType);
 
-    List<LoanRequestModel> findAllByStatusInAndLoanTypeNameIn(List<LoanStatus> statuses, List<LoanTypesEnum> loanTypes);
+    List<LoanRequestModel> findAllByStatusInAndLoanTypeNameIn(List<LoanStatus> statuses, List<String> loanTypes);
 
     Page<LoanRequestModel> findAllByAcctNoAndStatusInAndRequestStatusAndApplicationStageIn(String acctNo, List<LoanStatus> statuses, RequestStatusEnum requestStatus, List<LoanActivityState> applicationStages, Pageable pageable);
 

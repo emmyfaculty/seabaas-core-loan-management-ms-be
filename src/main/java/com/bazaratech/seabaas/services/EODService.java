@@ -95,7 +95,7 @@ public class EODService {
         this.loanRequestRepository = loanRequestRepository;
     }
 
-    @Async
+    //@Async
     // @Scheduled(cron = "${job.schedules.loan-disbursement-cron}") // run midnight
     // every day
 
@@ -183,7 +183,7 @@ public class EODService {
     }
 
     private void processScheduledDisbursement(String accessToken) {
-        loanRequestRepository.findAllByStatusInAndLoanTypeNameIn(Arrays.asList(LoanStatus.APPROVED), Arrays.asList(LoanTypesEnum.CORPORATE, LoanTypesEnum.INDIVIDUAL))
+        loanRequestRepository.findAllByStatusInAndLoanTypeNameIn(Arrays.asList(LoanStatus.APPROVED), Arrays.asList(LoanTypesEnum.CORPORATE.name(), LoanTypesEnum.INDIVIDUAL.name()))
                 .stream()
                 .filter(CommonUtil::hasAnyDueDisbusement)
                 .forEach(loanRequest -> {
