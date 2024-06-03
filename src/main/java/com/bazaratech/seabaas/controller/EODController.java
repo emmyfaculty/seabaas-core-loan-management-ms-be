@@ -50,7 +50,7 @@ public class EODController {
     }
 
     @GetMapping(value = "/run",produces = MediaType.APPLICATION_JSON_VALUE)
-    public ResponseEntity<ResponseBodyWrapperDto<String>> getLoanActivityByLoanId(
+    public ResponseEntity<ResponseBodyWrapperDto<String>> runEodSerivce(
             @RequestHeader("Authorization") String authorizationHeader,
             HttpServletRequest httpServletRequest) {
 
