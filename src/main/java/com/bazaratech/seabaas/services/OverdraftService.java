@@ -152,7 +152,7 @@ public class OverdraftService {
         }
     }
 
-    public ResponseEntity<String> CancelOverdraftContract(UUID AccountUUID, String token, UserProfileDto userProfileDto) {
+    public void CancelOverdraftContract(UUID AccountUUID, String token, UserProfileDto userProfileDto) {
         OverdraftContractModel overdraftContractModel = overdraftContactRepository.findByAccountUUID(AccountUUID).orElse(null);
 
         if (overdraftContractModel == null) {
