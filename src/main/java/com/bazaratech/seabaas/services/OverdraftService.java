@@ -24,6 +24,7 @@ import com.bazaratech.seabaas.dto.request.OverdraftContractDto;
 import com.bazaratech.seabaas.dto.request.OverdraftSessionDto;
 import com.bazaratech.seabaas.enums.ProductTypeEnum;
 import com.bazaratech.seabaas.exceptions.InternalErrorException;
+import com.bazaratech.seabaas.exceptions.NotFoundException;
 import com.bazaratech.seabaas.model.OverdraftContractModel;
 import com.bazaratech.seabaas.model.OverdraftSessionModel;
 import com.bazaratech.seabaas.model.OverdraftTransactionModel;
@@ -59,13 +60,13 @@ public class OverdraftService {
 
         ProductResponseDto productResponseDto;
         OverdraftContractModel overdraftContractModel = new OverdraftContractModel();
-        UUID overdraftId = null;
+        UUID accountUUID = null;
 
         try {
             productResponseDto = productDetails.retrieveProductDetails(overdraftContractDto.getProductId(), token);
         } catch (Exception e) {
             log.info("Overdraft Create | Exception: ", e);
-            throw new InternalErrorException(" Error retreving loan product : " + e.getLocalizedMessage());
+            throw new NotFoundException(" Error retreving loan product : " + e.getLocalizedMessage());
         }
 
         try {
@@ -74,20 +75,20 @@ public class OverdraftService {
                     .fetchAccountDetails(overdraftContractDto.getAccountNumber(), CommonUtil.prependBearerToAccessToken(token));
 
                     if (accountdetails.getBody().getValue() == null) {
-                        throw new InternalErrorException("Account not found");
+                        throw new NotFoundException("Account not found");
                     }
 
-                    overdraftId = accountdetails.getBody().getValue().getAccountUUID();
+                    accountUUID = accountdetails.getBody().getValue().getAccountUUID();
 
                     // check if overdraft contract already exists
-                    overdraftContactRepository.findByAccountUUIDAndStatus(overdraftId, "ACTIVE").ifPresent(overdraftResponse -> {
+                    overdraftContactRepository.findByAccountUUIDAndStatus(accountUUID, "ACTIVE").ifPresent(overdraftResponse -> {
                         throw new InternalErrorException("Overdraft contract already exists for account");
                     });
 
                    
                     overdraftContractModel.setAccountNumber(overdraftContractDto.getAccountNumber());
                     overdraftContractModel.setAccountName(accountdetails.getBody().getValue().getAccountName());
-                    overdraftContractModel.setAccountUUID(overdraftId);
+                    overdraftContractModel.setAccountUUID(accountUUID);
                     overdraftContractModel.setCustomerId(overdraftContractDto.getCustomerId());
                     overdraftContractModel.setProductId(overdraftContractDto.getProductId());
                     overdraftContractModel.setMaxPrincipalLimit(productResponseDto.getResponseData().getMaxLoanPrincipal());
@@ -122,7 +123,7 @@ public class OverdraftService {
 
         //Update Account, to include overdraft
         AccountUpdateRequestDto accountUpdateRequestDto = new AccountUpdateRequestDto();
-        accountUpdateRequestDto.setAccountUuid(overdraftId.toString());
+        accountUpdateRequestDto.setAccountUuid(accountUUID.toString());
         accountUpdateRequestDto.setLedgerDescription("Overdraft Contract creation");
         accountUpdateRequestDto.setIsProductLedger(true);
         accountUpdateRequestDto.setIsSystemEntry(true);
@@ -151,7 +152,7 @@ public class OverdraftService {
         }
     }
 
-    public void CancelOverdraftContract(UUID AccountUUID, String token, UserProfileDto userProfileDto) {
+    public ResponseEntity<String> CancelOverdraftContract(UUID AccountUUID, String token, UserProfileDto userProfileDto) {
         OverdraftContractModel overdraftContractModel = overdraftContactRepository.findByAccountUUID(AccountUUID).orElse(null);
 
         if (overdraftContractModel == null) {

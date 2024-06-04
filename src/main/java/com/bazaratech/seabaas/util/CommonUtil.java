@@ -190,9 +190,12 @@ public class CommonUtil {
 
     public static String retrieveToken(String authorizationHeader){
         String token = "token";
-        if (authorizationHeader != null && authorizationHeader.startsWith("Bearer ")) {
-            token = authorizationHeader.substring(7);
+
+        String[] tokens = authorizationHeader.split(" ");
+        if (tokens.length > 1) {
+            token = tokens[1];
         }
+        
         return token;
     }
 
