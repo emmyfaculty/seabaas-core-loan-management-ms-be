@@ -87,9 +87,14 @@ public class OverdraftController {
         String token = retrieveToken(authorizationHeader);
         UserProfileDto userProfile = CommonUtil.getUserDetails(retrieveUserDetailsService, token);
 
- 
-        return overdraftService.CancelOverdraftContract(accountUUID, authorizationHeader, userProfile);
-
+        try {
+            overdraftService.CancelOverdraftContract(accountUUID, authorizationHeader, userProfile);
+        } catch (Exception e) {
+            log.error("Error cancelling overdraft contract: ", e);
+            return ResponseEntity.badRequest().build();
+        }
+        //TODO: process PUT request
+        return ResponseEntity.ok("Success");
     }
 
 
