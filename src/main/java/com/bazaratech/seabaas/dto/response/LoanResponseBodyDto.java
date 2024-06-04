@@ -31,4 +31,5 @@ public class LoanResponseBodyDto {
     private RequestStatusEnum recordStatus;
     private String createdBy;
     private String updatedColumns;
+    private Timestamp loanMaturityDate;
 }

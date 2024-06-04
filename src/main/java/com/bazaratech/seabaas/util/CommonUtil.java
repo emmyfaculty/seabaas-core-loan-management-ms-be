@@ -16,6 +16,7 @@ import com.bazaratech.seabaas.exceptions.BadRequestException;
 import com.bazaratech.seabaas.model.LoanDisbursementModel;
 import com.bazaratech.seabaas.model.LoanModel;
 import com.bazaratech.seabaas.model.LoanRequestModel;
+import com.bazaratech.seabaas.repository.LoanRepository;
 import com.bazaratech.seabaas.repository.LoanRequestRepository;
 import com.google.gson.Gson;
 import com.google.gson.JsonObject;
@@ -24,8 +25,11 @@ import org.modelmapper.ModelMapper;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
+import org.springframework.scheduling.annotation.Async;
+
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import java.sql.Timestamp;
 import java.time.Duration;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -218,6 +222,7 @@ public class CommonUtil {
         loanResponse.setIsRequest(existingLoan.getIsLoanRequest());
         loanResponse.setRecordStatus(existingLoan.getRequestStatus());
         loanResponse.setUpdatedColumns(existingLoan.getChangedColumns());
+        loanResponse.setLoanMaturityDate(existingLoan.getLoanMaturityDate());
         return loanResponse;
     }
 
@@ -305,7 +310,7 @@ public class CommonUtil {
             // If loan account number already exists, generate a new one and loop again
         }
     }
-   
+
     public static AccountOpeningRequestDto formulateAccountOpeningRequest(LoanRequestModel loanModel, PropConfigs propConfigs){
         AccountOpeningRequestDto accountOpeningRequestDto =  new AccountOpeningRequestDto();
         accountOpeningRequestDto.setAccountNo(loanModel.getLoanAccount());

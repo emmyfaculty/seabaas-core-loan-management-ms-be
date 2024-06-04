@@ -82,7 +82,7 @@ public class LoanService {
     LoanActivityModel loanActivityModel = new LoanActivityModel();
     ObjectMapper mapper = new ObjectMapper();
     private final PropConfigs propConfigs;
-    Map<String, String> changedFields = new HashMap<>();
+    Map<String, String> loanMap = new HashMap<>();
 
     @Autowired
     public LoanService(LoanRepository loanRepository, LoanRequestRepository loanRequestRepository,
@@ -119,7 +119,7 @@ public class LoanService {
         } catch (Exception e) {
             try {
                 startTime = LocalDateTime.now();
-                systemsAuditUtil.populateUnsuccessfulCall(auditLogPublisherService,token,userProfile,httpServletRequest, mapper.writeValueAsString(request),"",startTime,"create-loan",changedFields.toString());
+                systemsAuditUtil.populateUnsuccessfulCall(auditLogPublisherService,token,userProfile,httpServletRequest, mapper.writeValueAsString(request),"",startTime,"create-loan", loanMap.toString());
             } catch (JsonProcessingException ex) {
                 log.info("LoanService | createLoan | Exception: {}", ex.getLocalizedMessage());
             }
@@ -224,21 +224,21 @@ public class LoanService {
                         associateCollateralsWithLoan(request, res.getLoanId());
                     }
                 } catch (Exception e) {
-                    systemsAuditUtil.populateUnsuccessfulCall(auditLogPublisherService,token,userProfile,httpServletRequest, mapper.writeValueAsString(request),"",startTime,"create-loan",changedFields.toString());
+                    systemsAuditUtil.populateUnsuccessfulCall(auditLogPublisherService,token,userProfile,httpServletRequest, mapper.writeValueAsString(request),"",startTime,"create-loan", loanMap.toString());
                     log.info("LoanService | createLoan | Exception: ", e);
                     throw new InternalErrorException("Oops! Something went wrong. Contact system administrator: " + e.getLocalizedMessage());
                 }
                 LoanResponseBodyDto loanRequestResponse = getLoanResponseBodyDto(res);
-                systemsAuditUtil.populateSuccessCall(auditLogPublisherService,token,userProfile,httpServletRequest, mapper.writeValueAsString(request),"",startTime,"create-loan",changedFields.toString());
+                systemsAuditUtil.populateSuccessCall(auditLogPublisherService,token,userProfile,httpServletRequest, mapper.writeValueAsString(request),"",startTime,"create-loan", loanMap.toString());
 
                 return new ResponseBodyWrapperDto<>(createResponseStatusDto(), loanRequestResponse);
             } else {
-                systemsAuditUtil.populateUnsuccessfulCall(auditLogPublisherService,token,userProfile,httpServletRequest, mapper.writeValueAsString(request),"",startTime,"create-loan",changedFields.toString());
+                systemsAuditUtil.populateUnsuccessfulCall(auditLogPublisherService,token,userProfile,httpServletRequest, mapper.writeValueAsString(request),"",startTime,"create-loan", loanMap.toString());
                 log.error("LoanService | createLoan | Loan tenor is outside the range of the product minimum and the product maximum");
                 throw new BadRequestException("Loan tenor is outside the range of the product minimum and the product maximum");
             }
         } else {
-            systemsAuditUtil.populateUnsuccessfulCall(auditLogPublisherService,token,userProfile,httpServletRequest, mapper.writeValueAsString(request),"",startTime,"create-loan",changedFields.toString());
+            systemsAuditUtil.populateUnsuccessfulCall(auditLogPublisherService,token,userProfile,httpServletRequest, mapper.writeValueAsString(request),"",startTime,"create-loan", loanMap.toString());
             log.error("LoanService | createLoan | Loan amount is outside the range of the product minimum and the product maximum");
             throw new BadRequestException("Loan amount is outside the range of the product minimum and the product maximum");
         }
@@ -331,18 +331,18 @@ public class LoanService {
                 boolean disbursementStatus = disbursementMethodService.isDisbursementDateRequired(updatedLoan.getDisburseMethod());
 
                 if ((updatedLoan.getDisburseDate() == null || request.getLoan().getDisburseDate().toString().isEmpty()) && disbursementStatus) {
-                    systemsAuditUtil.populateUnsuccessfulCall(auditLogPublisherService, token, userProfile, httpServletRequest, mapper.writeValueAsString(request), mapper.writeValueAsString(existingLoanOptional.isPresent() ? existingLoan : existingLoanRequest), startTime, "update-loan",changedFields.toString());
+                    systemsAuditUtil.populateUnsuccessfulCall(auditLogPublisherService, token, userProfile, httpServletRequest, mapper.writeValueAsString(request), mapper.writeValueAsString(existingLoanOptional.isPresent() ? existingLoan : existingLoanRequest), startTime, "update-loan", loanMap.toString());
                     log.error("LoanService | updateLoan | Disbursement option selected requires disbursement date which is not provided!");
                     throw new BadRequestException("Disbursement option selected requires disbursement date which is not provided!");
                 }
 
                 if (!product.getResponseData().getCurrency().equalsIgnoreCase(request.getLoan().getCurrency())) {
-                    systemsAuditUtil.populateUnsuccessfulCall(auditLogPublisherService, token, userProfile, httpServletRequest, mapper.writeValueAsString(request), mapper.writeValueAsString(existingLoanOptional.isPresent() ? existingLoan : existingLoanRequest), startTime, "update-loan",changedFields.toString());
+                    systemsAuditUtil.populateUnsuccessfulCall(auditLogPublisherService, token, userProfile, httpServletRequest, mapper.writeValueAsString(request), mapper.writeValueAsString(existingLoanOptional.isPresent() ? existingLoan : existingLoanRequest), startTime, "update-loan", loanMap.toString());
                     log.error("LoanService | updateLoan | The currency of the selected product does not match the provided currency.");
                     throw new BadRequestException("The currency of the selected product does not match the provided currency.");
                 }
                 if (request.getLoan().getIsMoratoriumReq() && request.getLoan().getMoratoriumValue() <= 0) {
-                    systemsAuditUtil.populateUnsuccessfulCall(auditLogPublisherService, token, userProfile, httpServletRequest, mapper.writeValueAsString(request), mapper.writeValueAsString(existingLoanOptional.isPresent() ? existingLoan : existingLoanRequest), startTime, "update-loan",changedFields.toString());
+                    systemsAuditUtil.populateUnsuccessfulCall(auditLogPublisherService, token, userProfile, httpServletRequest, mapper.writeValueAsString(request), mapper.writeValueAsString(existingLoanOptional.isPresent() ? existingLoan : existingLoanRequest), startTime, "update-loan", loanMap.toString());
                     log.error("LoanService | updateLoan | The moratorium value must be greater than 0.");
                     throw new BadRequestException("The moratorium value must be greater than 0.");
                 }
@@ -357,13 +357,13 @@ public class LoanService {
                 existingLoanRequest.setLoanTypeId(product.getResponseData().getProductTypeId());
                 existingLoanRequest.setLoanTypeName(product.getResponseData().getProductTypeName().toUpperCase());
 
-                    changedFields = getChangedFields(originalLoanDto, updatedLoan);
-                    if (!changedFields.isEmpty()) {
-                        existingLoanRequest.setChangedColumns(changedFields.toString());
-                        log.info("LoanService | updateLoan | Changed fields: {}", changedFields);
+                    loanMap = getChangedFields(originalLoanDto, updatedLoan);
+                    if (!loanMap.isEmpty()) {
+                        existingLoanRequest.setChangedColumns(loanMap.toString());
+                        log.info("LoanService | updateLoan | Changed fields: {}", loanMap);
                     }
                     loanResponse = getLoanResponseBodyDto(loanRequestRepository.save(existingLoanRequest));
-                    systemsAuditUtil.populateSuccessCall(auditLogPublisherService, token, userProfile, httpServletRequest, mapper.writeValueAsString(request), mapper.writeValueAsString(existingLoanOptional.isPresent() ? existingLoan : existingLoanRequest), startTime, "update-loan-request",changedFields.toString());
+                    systemsAuditUtil.populateSuccessCall(auditLogPublisherService, token, userProfile, httpServletRequest, mapper.writeValueAsString(request), mapper.writeValueAsString(existingLoanOptional.isPresent() ? existingLoan : existingLoanRequest), startTime, "update-loan-request", loanMap.toString());
                     logLoanActivities(request, loanId, LoanActivityState.UPDATED, "Individual Loan Request booking updated by " + userProfile.getFirstname(), userProfile, "REVIEW");
                 } else {
                     existingLoan.setLastModifiedBy(String.format("%s %s", userProfile.getFirstname(), userProfile.getLastname()));
@@ -375,24 +375,24 @@ public class LoanService {
                     existingLoan.setLoanTypeId(product.getResponseData().getProductTypeId());
                     existingLoan.setLoanTypeName(product.getResponseData().getProductTypeName().toUpperCase());
                     // Log changed fields
-                    changedFields = getChangedFields(originalLoanDto, updatedLoan);
-                    if (!changedFields.isEmpty()) {
-                        existingLoan.setChangedColumns(changedFields.toString());
-                        log.info("LoanService | updateLoan | Changed fields: {}", changedFields);
+                    loanMap = getChangedFields(originalLoanDto, updatedLoan);
+                    if (!loanMap.isEmpty()) {
+                        existingLoan.setChangedColumns(loanMap.toString());
+                        log.info("LoanService | updateLoan | Changed fields: {}", loanMap);
                     }
                     loanResponse = getLoanResponseBodyDto(loanRepository.save(existingLoan));
-                    systemsAuditUtil.populateSuccessCall(auditLogPublisherService, token, userProfile, httpServletRequest, mapper.writeValueAsString(request), mapper.writeValueAsString(existingLoanOptional.isPresent() ? existingLoan : existingLoanRequest), startTime, "update-loan",changedFields.toString());
+                    systemsAuditUtil.populateSuccessCall(auditLogPublisherService, token, userProfile, httpServletRequest, mapper.writeValueAsString(request), mapper.writeValueAsString(existingLoanOptional.isPresent() ? existingLoan : existingLoanRequest), startTime, "update-loan", loanMap.toString());
                     logLoanActivities(request, loanId, LoanActivityState.UPDATED, "Individual Loan updated by " + userProfile.getFirstname(), userProfile, "REVIEW");
                 }
                 return new ResponseBodyWrapperDto<>(createResponseStatusDto(), loanResponse);
 
             } else {
-                systemsAuditUtil.populateUnsuccessfulCall(auditLogPublisherService, token, userProfile, httpServletRequest, mapper.writeValueAsString(request), mapper.writeValueAsString(existingLoanOptional.isPresent() ? existingLoan : existingLoanRequest), startTime, "update-loan",changedFields.toString());
+                systemsAuditUtil.populateUnsuccessfulCall(auditLogPublisherService, token, userProfile, httpServletRequest, mapper.writeValueAsString(request), mapper.writeValueAsString(existingLoanOptional.isPresent() ? existingLoan : existingLoanRequest), startTime, "update-loan", loanMap.toString());
                 log.error("LoanService | updateLoan | Loan Request tenor is outside the range of the product minimum and the product maximum.");
                 throw new BadRequestException("Loan Request tenor is outside the range of the product minimum and the product maximum");
             }
         } else {
-            systemsAuditUtil.populateUnsuccessfulCall(auditLogPublisherService, token, userProfile, httpServletRequest, mapper.writeValueAsString(request), mapper.writeValueAsString(existingLoanOptional.isPresent() ? existingLoan : existingLoanRequest), startTime, "update-loan",changedFields.toString());
+            systemsAuditUtil.populateUnsuccessfulCall(auditLogPublisherService, token, userProfile, httpServletRequest, mapper.writeValueAsString(request), mapper.writeValueAsString(existingLoanOptional.isPresent() ? existingLoan : existingLoanRequest), startTime, "update-loan", loanMap.toString());
             log.error("LoanService | updateLoan | Loan Request amount is outside the range of the product minimum and the product maximum.");
             throw new BadRequestException("Loan Request amount is outside the range of the product minimum and the product maximum");
         }
@@ -419,7 +419,7 @@ public class LoanService {
 
         loanResponse = initiateDisbursementAndApproval(existingLoanRequest, userProfile, request, httpServletRequest, accessToken);
 
-        systemsAuditUtil.populateSuccessCall(auditLogPublisherService,accessToken,userProfile,httpServletRequest, mapper.writeValueAsString(loanResponse.getLoan()),mapper.writeValueAsString(existingLoanRequest),startTime,"loan-review",changedFields.toString());
+        systemsAuditUtil.populateSuccessCall(auditLogPublisherService,accessToken,userProfile,httpServletRequest, mapper.writeValueAsString(loanResponse.getLoan()),mapper.writeValueAsString(existingLoanRequest),startTime,"loan-review", loanMap.toString());
         return new ResponseBodyWrapperDto<>(createResponseStatusDto(), loanResponse);
 
     }
@@ -468,12 +468,13 @@ public class LoanService {
                 updatedLoanRequest.setDisbursements(disbursements);
                 loanRequestRepository.save(updatedLoanRequest);
                 if (request.getApprovalStatus().equals(LoanActivityState.APPROVED))
-                    loanDisbursementService.disburseLoanToCustomer(updatedLoanRequest, accessToken);
+                    loanDisbursementService.disburseLoanToCustomer(updatedLoanRequest, accessToken, loanMap);
 
                 loanResponse = getLoanResponseBodyDto(updatedLoanRequest);
                 RequestBodyWrapperDto requestBodyWrapperDto = new RequestBodyWrapperDto();
                 logLoanActivities(requestBodyWrapperDto, requestId, LoanActivityState.PERFORMING, "Individual loan approved and disbursed by " + userProfile.getFirstname(), userProfile, "");
             }
+            loanResponse.setLoanMaturityDate(Timestamp.valueOf(loanMap.get("MaturityDate")));
             return loanResponse;
         } catch (Exception exception) {
             log.error("Exception occurred while approving loan request id: {} ", requestId);
@@ -482,8 +483,9 @@ public class LoanService {
             loanRequestModel.setApplicationStage(LoanActivityState.IN_REVIEW);
             loanRequestRepository.save(loanRequestModel);
 
+            throw new InternalErrorException("An error occurred: "+ exception.getLocalizedMessage());
+
         }
-        return new LoanResponseBodyDto();
     }
 
     private void createLoanRecordWithoutDisbursement(LoanRequestModel loanRequest, String token, UserProfileDto userProfile) {
@@ -497,6 +499,7 @@ public class LoanService {
         generateRepaymentSchedule(createdLoan.getLoanId(), token, userProfile);
 
         loanRequest.setLoanId(loanModel.getLoanId());
+        loanRequest.setLoanMaturityDate(loanModel.getLoanMaturityDate());
     }
 
     @Async
@@ -581,12 +584,12 @@ public class LoanService {
             existingLoan.setIsLoanRequest(false);
             existingLoan.setIsLoanRecord(false);
 
-            systemsAuditUtil.populateSuccessCall(auditLogPublisherService,token,userProfile,httpServletRequest, "",mapper.writeValueAsString(originalLoan),startTime,"delete-loan",changedFields.toString());
+            systemsAuditUtil.populateSuccessCall(auditLogPublisherService,token,userProfile,httpServletRequest, "",mapper.writeValueAsString(originalLoan),startTime,"delete-loan", loanMap.toString());
             logLoanActivities(request, loanId, LoanActivityState.CANCELLED, "Individual loan booking deleted by " + userProfile.getFirstname(), userProfile, "");
 
             return new ResponseBodyWrapperDto<>(createResponseStatusDto(), null);
         }else{
-            systemsAuditUtil.populateUnsuccessfulCall(auditLogPublisherService,token,userProfile,httpServletRequest, "",mapper.writeValueAsString(originalLoan),startTime,"delete-loan",changedFields.toString());
+            systemsAuditUtil.populateUnsuccessfulCall(auditLogPublisherService,token,userProfile,httpServletRequest, "",mapper.writeValueAsString(originalLoan),startTime,"delete-loan", loanMap.toString());
             throw new BadRequestException("Deletion denied! You cannot delete a loan that you did not initiate.");
         }
 
@@ -599,7 +602,7 @@ public class LoanService {
 
         LoanResponseBodyDto loanResponse = getLoanResponseBodyDto(existingLoan);
 
-        systemsAuditUtil.populateSuccessCall(auditLogPublisherService,token,userProfile,httpServletRequest, "","",startTime,"retrieve-by-loanId",changedFields.toString());
+        systemsAuditUtil.populateSuccessCall(auditLogPublisherService,token,userProfile,httpServletRequest, "","",startTime,"retrieve-by-loanId", loanMap.toString());
 
         return new ResponseBodyWrapperDto<>(createResponseStatusDto(), loanResponse);
     }
@@ -611,7 +614,7 @@ public class LoanService {
 
         LoanResponseBodyDto loanResponse = getLoanResponseBodyDto(loanRequestModel);
 
-        systemsAuditUtil.populateSuccessCall(auditLogPublisherService,token,userProfile,httpServletRequest, "","",startTime,"retrieve-by-requestId",changedFields.toString());
+        systemsAuditUtil.populateSuccessCall(auditLogPublisherService,token,userProfile,httpServletRequest, "","",startTime,"retrieve-by-requestId", loanMap.toString());
 
         return new ResponseBodyWrapperDto<>(createResponseStatusDto(), loanResponse);
     }
@@ -622,14 +625,14 @@ public class LoanService {
         List<LoanResponseBodyDto> existingLoan = loanRepository.findByProductIdAndRequestStatusOrderByDateCreatedDesc(productId, RequestStatusEnum.ACTIVE)
                 .stream().map(model -> {
                     LoanResponseBodyDto loanResponse = getLoanResponseBodyDto(model);
-                    systemsAuditUtil.populateSuccessCall(auditLogPublisherService,token,userProfile,httpServletRequest, "","",startTime,"retrieve-by-productId",changedFields.toString());
+                    systemsAuditUtil.populateSuccessCall(auditLogPublisherService,token,userProfile,httpServletRequest, "","",startTime,"retrieve-by-productId", loanMap.toString());
 
                     return loanResponse;
                 }).toList();
 
 
         if (existingLoan.isEmpty()) {
-            systemsAuditUtil.populateUnsuccessfulCall(auditLogPublisherService,token,userProfile,httpServletRequest, "","",startTime,"retrieve-by-productId",changedFields.toString());
+            systemsAuditUtil.populateUnsuccessfulCall(auditLogPublisherService,token,userProfile,httpServletRequest, "","",startTime,"retrieve-by-productId", loanMap.toString());
             throw new NotFoundException("Loan with product id: " + productId + " not found");
         }
 
@@ -662,9 +665,9 @@ public class LoanService {
             loanActorsRepository.save(populateLoanActorObject(userProfile, LoanActorTypeEnum.INITIATOR, draft.getLoanId()));
 
             logLoanActivities(new Gson().fromJson("",RequestBodyWrapperDto.class), draft.getLoanId(), LoanActivityState.DRAFT, "Individual loan draft initiated  by " + userProfile.getFirstname(), userProfile, "");
-            systemsAuditUtil.populateSuccessCall(auditLogPublisherService,token,userProfile,httpServletRequest, mapper.writeValueAsString(request),"",startTime,"create-loan-draft",changedFields.toString());
+            systemsAuditUtil.populateSuccessCall(auditLogPublisherService,token,userProfile,httpServletRequest, mapper.writeValueAsString(request),"",startTime,"create-loan-draft", loanMap.toString());
         } catch (Exception e) {
-            systemsAuditUtil.populateUnsuccessfulCall(auditLogPublisherService,token,userProfile,httpServletRequest, mapper.writeValueAsString(request),"",startTime,"create-loan-draft",changedFields.toString());
+            systemsAuditUtil.populateUnsuccessfulCall(auditLogPublisherService,token,userProfile,httpServletRequest, mapper.writeValueAsString(request),"",startTime,"create-loan-draft", loanMap.toString());
             throw new InternalErrorException("Oops! Something went wrong. Contact system administrator. Error: " + e.getMessage());
         }
 
@@ -710,20 +713,20 @@ public class LoanService {
             existingLoan.setLoanAccount(null);
 
             // Log changed fields
-            changedFields = getChangedFields(originalLoanDto, updatedLoanDto);
-            if (!changedFields.isEmpty()) {
-                existingLoan.setChangedColumns(changedFields.toString());
-                log.info("LoanService | updateLoan | Changed fields: {}", changedFields);
+            loanMap = getChangedFields(originalLoanDto, updatedLoanDto);
+            if (!loanMap.isEmpty()) {
+                existingLoan.setChangedColumns(loanMap.toString());
+                log.info("LoanService | updateLoan | Changed fields: {}", loanMap);
             }
             LoanRequestModel draft = loanRequestRepository.save(existingLoan);
             loanResponse = getLoanResponseBodyDto(draft);
 
             logLoanActivities(new Gson().fromJson("",RequestBodyWrapperDto.class), draft.getLoanId(), LoanActivityState.DRAFT, "Individual loan draft updated by " + userProfile.getFirstname(), userProfile,"book-loan");
 
-            systemsAuditUtil.populateSuccessCall(auditLogPublisherService,token,userProfile,httpServletRequest, mapper.writeValueAsString(request),mapper.writeValueAsString(originalRecord),startTime,"update-loan-draft",changedFields.toString());
+            systemsAuditUtil.populateSuccessCall(auditLogPublisherService,token,userProfile,httpServletRequest, mapper.writeValueAsString(request),mapper.writeValueAsString(originalRecord),startTime,"update-loan-draft", loanMap.toString());
 
         } catch (Exception e) {
-            systemsAuditUtil.populateUnsuccessfulCall(auditLogPublisherService,token,userProfile,httpServletRequest, "",mapper.writeValueAsString(originalRecord),startTime,"update-loan-draft",changedFields.toString());
+            systemsAuditUtil.populateUnsuccessfulCall(auditLogPublisherService,token,userProfile,httpServletRequest, "",mapper.writeValueAsString(originalRecord),startTime,"update-loan-draft", loanMap.toString());
             log.info("LoanService | updateLoanDraft | Exception: " + e.getMessage());
             throw new InternalErrorException("Oops! Something went wrong. Please contact the system administrator: " + e.getLocalizedMessage());
         }
@@ -738,7 +741,7 @@ public class LoanService {
                 .map(loanDraft -> {
                     LoanResponseBodyDto loanResponse = getLoanResponseBodyDto(loanDraft);
                     try {
-                        systemsAuditUtil.populateSuccessCall(auditLogPublisherService,token,userProfile,httpServletRequest, "",mapper.writeValueAsString(loanDraft),startTime,"fetch-all-loan-drafts",changedFields.toString());
+                        systemsAuditUtil.populateSuccessCall(auditLogPublisherService,token,userProfile,httpServletRequest, "",mapper.writeValueAsString(loanDraft),startTime,"fetch-all-loan-drafts", loanMap.toString());
                     } catch (JsonProcessingException e) {
                         log.error("LoanService | fetchAllLoanDrafts | Exception: {}", e.getLocalizedMessage());
                     }
@@ -746,7 +749,7 @@ public class LoanService {
                     return loanResponse;
                 }).collect(Collectors.toList());
         if (existingLoanDraft.isEmpty()) {
-            systemsAuditUtil.populateUnsuccessfulCall(auditLogPublisherService,token,userProfile,httpServletRequest, "","",startTime,"fetch-all-loan-drafts",changedFields.toString());
+            systemsAuditUtil.populateUnsuccessfulCall(auditLogPublisherService,token,userProfile,httpServletRequest, "","",startTime,"fetch-all-loan-drafts", loanMap.toString());
             throw new NotFoundException("No loan draft found");
         }
 
@@ -760,10 +763,10 @@ public class LoanService {
                 .map(CommonUtil::getLoanResponseBodyDto)
                 .toList();
         if (loanList.isEmpty()) {
-            systemsAuditUtil.populateSuccessCall(auditLogPublisherService,token,userProfile,httpServletRequest, "","",startTime,"filter-loans",changedFields.toString());
+            systemsAuditUtil.populateSuccessCall(auditLogPublisherService,token,userProfile,httpServletRequest, "","",startTime,"filter-loans", loanMap.toString());
             throw new NotFoundException("There are no loans for the productId or loanId provided");
         }
-        systemsAuditUtil.populateSuccessCall(auditLogPublisherService,token,userProfile,httpServletRequest, "","",startTime,"filterLoans",changedFields.toString());
+        systemsAuditUtil.populateSuccessCall(auditLogPublisherService,token,userProfile,httpServletRequest, "","",startTime,"filterLoans", loanMap.toString());
         return new ResponseBodyWrapperDto<>(createResponseStatusDto(), loanList);
     }
 
@@ -771,7 +774,7 @@ public class LoanService {
         mapper.registerModule(new JavaTimeModule());
         Page<LoanResponseBodyDto> loanBody = loanRepository.findAllByRequestStatus(pageable, RequestStatusEnum.ACTIVE)
                 .map(CommonUtil::getLoanResponseBodyDto);
-        systemsAuditUtil.populateSuccessCall(auditLogPublisherService,token,userProfile,httpServletRequest, "","",startTime,"fetch-all-loan",changedFields.toString());
+        systemsAuditUtil.populateSuccessCall(auditLogPublisherService,token,userProfile,httpServletRequest, "","",startTime,"fetch-all-loan", loanMap.toString());
 
         return new ResponseBodyWrapperDto<>(createResponseStatusDto(), loanBody);
     }
@@ -781,10 +784,10 @@ public class LoanService {
         List<LoanResponseBodyDto> loans = loanRepository.findByCreatedByIdAndApplicationStageAndRequestStatusOrderByDateCreatedDesc(userId, LoanActivityState.DRAFT, RequestStatusEnum.ACTIVE)
                 .stream().map(CommonUtil::getLoanResponseBodyDto).toList();
         if (loans.isEmpty()) {
-            systemsAuditUtil.populateUnsuccessfulCall(auditLogPublisherService,token,userProfile,httpServletRequest, "","",startTime,"find-loan-drafts-by-userId",changedFields.toString());
+            systemsAuditUtil.populateUnsuccessfulCall(auditLogPublisherService,token,userProfile,httpServletRequest, "","",startTime,"find-loan-drafts-by-userId", loanMap.toString());
             throw new NotFoundException("No loan drafts for user: " + userId + " found");
         }
-        systemsAuditUtil.populateSuccessCall(auditLogPublisherService,token,userProfile,httpServletRequest, "","",startTime,"find-loan-drafts-by-userId",changedFields.toString());
+        systemsAuditUtil.populateSuccessCall(auditLogPublisherService,token,userProfile,httpServletRequest, "","",startTime,"find-loan-drafts-by-userId", loanMap.toString());
         return new ResponseBodyWrapperDto<>(createResponseStatusDto(), loans);
     }
 
@@ -793,7 +796,7 @@ public class LoanService {
         Page<LoanResponseBodyDto> loans = loanRepository.findByApplicationStageAndRequestStatusOrderByDateCreatedDesc(LoanActivityState.IN_REVIEW, RequestStatusEnum.ACTIVE, pageable)
                 .map(CommonUtil::getLoanResponseBodyDto);
 
-        systemsAuditUtil.populateSuccessCall(auditLogPublisherService,token,userProfile,httpServletRequest, "","",startTime,"list-all-pending-loans",changedFields.toString());
+        systemsAuditUtil.populateSuccessCall(auditLogPublisherService,token,userProfile,httpServletRequest, "","",startTime,"list-all-pending-loans", loanMap.toString());
 
         return new ResponseBodyWrapperDto<>(createResponseStatusDto(), loans);
     }
@@ -804,12 +807,12 @@ public class LoanService {
                 .map(model -> {
                     LoanResponseBodyDto loanResponse = getLoanResponseBodyDto(model);
 
-                    systemsAuditUtil.populateSuccessCall(auditLogPublisherService,token,userProfile,httpServletRequest, "","",startTime,"list-all-pending-loans",changedFields.toString());
+                    systemsAuditUtil.populateSuccessCall(auditLogPublisherService,token,userProfile,httpServletRequest, "","",startTime,"list-all-pending-loans", loanMap.toString());
 
                     return loanResponse;
                 });
         if (loanBody.isEmpty()) {
-            systemsAuditUtil.populateUnsuccessfulCall(auditLogPublisherService,token,userProfile,httpServletRequest, "","",startTime,"list-all-pending-loans",changedFields.toString());
+            systemsAuditUtil.populateUnsuccessfulCall(auditLogPublisherService,token,userProfile,httpServletRequest, "","",startTime,"list-all-pending-loans", loanMap.toString());
 
             throw new NotFoundException("No loan record(s) with status: " + loanStatus + " found");
         }
@@ -818,7 +821,7 @@ public class LoanService {
 
     public ResponseBodyWrapperDto<List<LoanActivityState>> fetchAllLoanStatuses(String token, HttpServletRequest httpServletRequest, UserProfileDto userProfile) {
         mapper.registerModule(new JavaTimeModule());
-        systemsAuditUtil.populateSuccessCall(auditLogPublisherService,token,userProfile,httpServletRequest, "","",startTime,"list-all-pending-loans",changedFields.toString());
+        systemsAuditUtil.populateSuccessCall(auditLogPublisherService,token,userProfile,httpServletRequest, "","",startTime,"list-all-pending-loans", loanMap.toString());
         return new ResponseBodyWrapperDto<>(createResponseStatusDto(), Arrays.asList(LoanActivityState.values()));
     }
 
@@ -841,7 +844,7 @@ public class LoanService {
             loanResponse.setProductName(model.getProductName());
             loanResponse.setUpdatedOn(model.getLastModifiedDate());
 
-            systemsAuditUtil.populateSuccessCall(auditLogPublisherService,token,userProfile,httpServletRequest, "","",startTime,"list-all-active-loans",changedFields.toString());
+            systemsAuditUtil.populateSuccessCall(auditLogPublisherService,token,userProfile,httpServletRequest, "","",startTime,"list-all-active-loans", loanMap.toString());
 
             return loanResponse;
         });
@@ -877,7 +880,7 @@ public class LoanService {
             loanResponse.setProductName(model.getProductName());
             loanResponse.setUpdatedOn(model.getLastModifiedDate());
 
-            systemsAuditUtil.populateSuccessCall(auditLogPublisherService,token,userProfile,httpServletRequest, "","",startTime,"list-all-active-loans",changedFields.toString());
+            systemsAuditUtil.populateSuccessCall(auditLogPublisherService,token,userProfile,httpServletRequest, "","",startTime,"list-all-active-loans", loanMap.toString());
 
             return loanResponse;
         });
@@ -921,7 +924,7 @@ public class LoanService {
         LoanResponseBodyDto loanResponse = getLoanResponseBodyDto(reroutedLoan);
 
         try {
-            systemsAuditUtil.populateSuccessCall(auditLogPublisherService,token,userProfile,httpServletRequest, mapper.writeValueAsString(request),mapper.writeValueAsString(existingLoan),startTime,"routing-loans",changedFields.toString());
+            systemsAuditUtil.populateSuccessCall(auditLogPublisherService,token,userProfile,httpServletRequest, mapper.writeValueAsString(request),mapper.writeValueAsString(existingLoan),startTime,"routing-loans", loanMap.toString());
         } catch (JsonProcessingException e) {
             log.error("LoanService | RoutingLoans | Exception: {}",e.getLocalizedMessage());
         }

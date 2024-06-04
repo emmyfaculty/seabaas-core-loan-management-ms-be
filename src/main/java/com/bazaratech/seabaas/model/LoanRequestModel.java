@@ -405,6 +405,9 @@ public class LoanRequestModel implements LoanModelInterface {
     private Collection<LoanDto.DisbursementTranche> tranches;
     @Column(name = "loan_id")
     private UUID loanId;
+    @Column(name = "maturity_date")
+    @Temporal(TemporalType.TIMESTAMP)
+    private Timestamp loanMaturityDate;
 
 /*
     @JsonManagedReference
