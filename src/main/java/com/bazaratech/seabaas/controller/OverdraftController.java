@@ -68,16 +68,17 @@ public class OverdraftController {
             @RequestBody @Valid OverdraftContractDto overdraftContractDto,
             HttpServletRequest httpServletRequest) {
 
+        
+
         String token = retrieveToken(authorizationHeader);
+        log.info("gotten Token: {}", token);
+        log.info("authorization Token: {}", authorizationHeader);
         UserProfileDto userProfile = CommonUtil.getUserDetails(retrieveUserDetailsService, token);
         
 
-        try {
-            return ResponseEntity.ok(overdraftService.CreateOverdraftContract(overdraftContractDto, userProfile, token));
-        } catch (Exception e) {
-            log.error("Error creating overdraft contract: ", e);
-            return ResponseEntity.badRequest().build();
-        }
+ 
+        return ResponseEntity.ok(overdraftService.CreateOverdraftContract(overdraftContractDto, userProfile, token));
+       
                    
     }
 
@@ -86,30 +87,19 @@ public class OverdraftController {
         String token = retrieveToken(authorizationHeader);
         UserProfileDto userProfile = CommonUtil.getUserDetails(retrieveUserDetailsService, token);
 
-        try {
-            overdraftService.CancelOverdraftContract(accountUUID, authorizationHeader, userProfile);
-        } catch (Exception e) {
-            log.error("Error cancelling overdraft contract: ", e);
-            return ResponseEntity.badRequest().build();
-        }
-        //TODO: process PUT request
-        return ResponseEntity.ok("Success");
+ 
+        return overdraftService.CancelOverdraftContract(accountUUID, authorizationHeader, userProfile);
+
     }
 
 
     @GetMapping(value = "/get-all-overdrafts", produces = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<List<OverdraftContractModel>> getAllOverDraft(@RequestHeader("Authorization") String authorizationHeader) {
-        String token = retrieveToken(authorizationHeader);
-        UserProfileDto userProfile = CommonUtil.getUserDetails(retrieveUserDetailsService, token);
-
         return ResponseEntity.ok(overdraftService.getOverdraftContracts());
     }
 
     @GetMapping(value = "/get-overdraft-by-account-uuid", produces = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<OverdraftContractModel> getOverDraftByAccountUUID(@RequestParam UUID accountUUID, @RequestHeader("Authorization") String authorizationHeader) {
-        String token = retrieveToken(authorizationHeader);
-        UserProfileDto userProfile = CommonUtil.getUserDetails(retrieveUserDetailsService, token);
-
         return ResponseEntity.ok(overdraftService.getOverdraftContract(accountUUID)); 
     }
 
@@ -123,8 +113,6 @@ public class OverdraftController {
 
     @GetMapping(value = "/transaction-history", produces = MediaType.APPLICATION_JSON_VALUE) 
     public ResponseEntity<List<OverdraftTransactionModel>> getTransactions(@RequestParam UUID accountUUID, @RequestHeader("Authorization") String authorizationHeader) {
-        String token = retrieveToken(authorizationHeader);
-        UserProfileDto userProfile = CommonUtil.getUserDetails(retrieveUserDetailsService, token);
         return ResponseEntity.ok(overdraftService.getOverdraftTransactions(accountUUID));
     }
 

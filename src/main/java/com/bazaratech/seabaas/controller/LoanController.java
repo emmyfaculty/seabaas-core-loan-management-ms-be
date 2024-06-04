@@ -338,28 +338,6 @@ public class LoanController {
         return loanService.retrieveLoanByLoanId(loanId, token,httpServletRequest,userProfile);
     }
 
-
-    @Operation(summary = "Retrieve loan request by request ID", description = "Retrieve loan request details by request ID")
-    @ApiResponses({
-            @ApiResponse(responseCode = "200", description = "Successful operation", content = {
-                    @Content(mediaType = "application/json", schema = @Schema(implementation = ResponseBodyWrapperDto.class)) }),
-            @ApiResponse(responseCode = "401",description = "Unauthorized", content = { @Content(schema = @Schema()) })
-    })
-    @GetMapping(value = "/request/{requestId}", produces = MediaType.APPLICATION_JSON_VALUE)
-    public ResponseBodyWrapperDto<LoanResponseBodyDto> getLoanRequestByRequestId(@PathVariable("requestId") UUID requestId,
-                                                                       @RequestHeader("Authorization") String authorizationHeader,
-                                                                       @RequestParam(value = "loanType", required = false) LoanTypesEnum loanType,
-                                                                       HttpServletRequest httpServletRequest) {
-        token = retrieveToken(authorizationHeader);
-        userProfile = CommonUtil.getUserDetails(retrieveUserDetailsService, token);
-
-        if (isCorporateLoan(loanType)){
-            return corporateLoanService.retrieveLoanByLoanId(requestId,token,httpServletRequest,userProfile);
-        }
-        return loanService.retrieveLoanRequestByRequestId(requestId, token,httpServletRequest,userProfile);
-    }
-
-
     @GetMapping(value = "/all", produces = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<ResponseBodyWrapperDto<Page<LoanResponseBodyDto>>> getAllLoans(
             @RequestParam(name = "page", defaultValue = "0") int page,

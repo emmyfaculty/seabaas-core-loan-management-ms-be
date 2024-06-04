@@ -24,6 +24,7 @@ import com.bazaratech.seabaas.dto.request.OverdraftContractDto;
 import com.bazaratech.seabaas.dto.request.OverdraftSessionDto;
 import com.bazaratech.seabaas.enums.ProductTypeEnum;
 import com.bazaratech.seabaas.exceptions.InternalErrorException;
+import com.bazaratech.seabaas.exceptions.NotFoundException;
 import com.bazaratech.seabaas.model.OverdraftContractModel;
 import com.bazaratech.seabaas.model.OverdraftSessionModel;
 import com.bazaratech.seabaas.model.OverdraftTransactionModel;
@@ -59,28 +60,13 @@ public class OverdraftService {
 
         ProductResponseDto productResponseDto;
         OverdraftContractModel overdraftContractModel = new OverdraftContractModel();
+        UUID accountUUID = null;
 
-        overdraftContactRepository.findByAccountUUIDAndStatus(overdraftContractDto.getAccountUUID(), "ACTIVE").ifPresent(overdraftResponse -> {
-            throw new InternalErrorException("Overdraft contract already exists for account");
-        });
-       
         try {
             productResponseDto = productDetails.retrieveProductDetails(overdraftContractDto.getProductId(), token);
         } catch (Exception e) {
             log.info("Overdraft Create | Exception: ", e);
-            throw new InternalErrorException(" Error retreving loan product : " + e.getLocalizedMessage());
-        }
-        
-        log.info("Overdraft Product Response: {}", productResponseDto);
-
-        if(!productResponseDto.getResponseData().getProductTypeName().equals(ProductTypeEnum.Overdraft.toString())){
-            log.error("Overdraft Create | Exception: product not an overdraft product");
-            throw new InternalErrorException("Overdraft Create | Exception: product not an overdraft product");
-        }
-
-        if (productResponseDto.getResponseData().getMaxLoanPrincipal() < overdraftContractDto.getOverdraftLimit() || productResponseDto.getResponseData().getMinLoanPrincipal() > overdraftContractDto.getOverdraftLimit()){
-            log.error("Overdraft Create | Exception: overdraft limit not within product limit range");
-            throw new InternalErrorException("Overdraft Create | Exception: overdraft limit not within product limit range");
+            throw new NotFoundException(" Error retreving loan product : " + e.getLocalizedMessage());
         }
 
         try {
@@ -88,10 +74,21 @@ public class OverdraftService {
             ResponseEntity<AccountRetrieverResponseDto> accountdetails = accountRetrieverClient
                     .fetchAccountDetails(overdraftContractDto.getAccountNumber(), CommonUtil.prependBearerToAccessToken(token));
 
+                    if (accountdetails.getBody().getValue() == null) {
+                        throw new NotFoundException("Account not found");
+                    }
+
+                    accountUUID = accountdetails.getBody().getValue().getAccountUUID();
+
+                    // check if overdraft contract already exists
+                    overdraftContactRepository.findByAccountUUIDAndStatus(accountUUID, "ACTIVE").ifPresent(overdraftResponse -> {
+                        throw new InternalErrorException("Overdraft contract already exists for account");
+                    });
+
                    
                     overdraftContractModel.setAccountNumber(overdraftContractDto.getAccountNumber());
                     overdraftContractModel.setAccountName(accountdetails.getBody().getValue().getAccountName());
-                    overdraftContractModel.setAccountUUID(overdraftContractDto.getAccountUUID());
+                    overdraftContractModel.setAccountUUID(accountUUID);
                     overdraftContractModel.setCustomerId(overdraftContractDto.getCustomerId());
                     overdraftContractModel.setProductId(overdraftContractDto.getProductId());
                     overdraftContractModel.setMaxPrincipalLimit(productResponseDto.getResponseData().getMaxLoanPrincipal());
@@ -110,9 +107,23 @@ public class OverdraftService {
         }
        
 
+        
+        log.info("Overdraft Product Response: {}", productResponseDto);
+
+        if(!productResponseDto.getResponseData().getProductTypeName().equals(ProductTypeEnum.Overdraft.toString())){
+            log.error("Overdraft Create | Exception: product not an overdraft product");
+            throw new InternalErrorException("Overdraft Create | Exception: product not an overdraft product");
+        }
+
+        if (productResponseDto.getResponseData().getMaxLoanPrincipal() < overdraftContractDto.getOverdraftLimit() || productResponseDto.getResponseData().getMinLoanPrincipal() > overdraftContractDto.getOverdraftLimit()){
+            log.error("Overdraft Create | Exception: overdraft limit not within product limit range");
+            throw new InternalErrorException("Overdraft Create | Exception: overdraft limit not within product limit range");
+        }
+
+
         //Update Account, to include overdraft
         AccountUpdateRequestDto accountUpdateRequestDto = new AccountUpdateRequestDto();
-        accountUpdateRequestDto.setAccountUuid(overdraftContractDto.getAccountUUID().toString());
+        accountUpdateRequestDto.setAccountUuid(accountUUID.toString());
         accountUpdateRequestDto.setLedgerDescription("Overdraft Contract creation");
         accountUpdateRequestDto.setIsProductLedger(true);
         accountUpdateRequestDto.setIsSystemEntry(true);
@@ -141,7 +152,7 @@ public class OverdraftService {
         }
     }
 
-    public void CancelOverdraftContract(UUID AccountUUID, String token, UserProfileDto userProfileDto) {
+    public ResponseEntity<String> CancelOverdraftContract(UUID AccountUUID, String token, UserProfileDto userProfileDto) {
         OverdraftContractModel overdraftContractModel = overdraftContactRepository.findByAccountUUID(AccountUUID).orElse(null);
 
         if (overdraftContractModel == null) {
