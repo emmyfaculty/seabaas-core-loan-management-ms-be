@@ -62,6 +62,9 @@ public class OverdraftContractModel {
     @Column(name = "status")
     private String status;
 
+    @Column(name = "currency")
+    private String currency;
+
     @Column(name = "due_date_duration")
     private LoanTenorPeriod dueDateDuration;
 

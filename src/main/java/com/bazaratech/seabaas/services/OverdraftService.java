@@ -1,10 +1,12 @@
 package com.bazaratech.seabaas.services;
 
+import static com.bazaratech.seabaas.constants.Constants.*;
+import static com.bazaratech.seabaas.util.DateTimeUtil.getUTCDateTimeStamp;
+
 import java.math.BigDecimal;
 import java.sql.Timestamp;
 import java.util.List;
 import java.util.UUID;
-
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -19,12 +21,19 @@ import com.bazaratech.seabaas.client.account.retriever.AccountRetrieverResponseD
 import com.bazaratech.seabaas.client.product.RetrieveProductDetails;
 import com.bazaratech.seabaas.client.account.management.AccountManagementClient;
 import com.bazaratech.seabaas.client.user.UserProfileDto;
+import com.bazaratech.seabaas.dto.AccountingEntryDto;
 import com.bazaratech.seabaas.dto.ProductResponseDto;
+import com.bazaratech.seabaas.dto.request.CustomerJournalDto;
+import com.bazaratech.seabaas.dto.request.CustomerJournalDto.CreditEntries;
+import com.bazaratech.seabaas.dto.request.CustomerJournalDto.DebitEntries;
 import com.bazaratech.seabaas.dto.request.OverdraftContractDto;
 import com.bazaratech.seabaas.dto.request.OverdraftSessionDto;
+import com.bazaratech.seabaas.dto.response.JournalResponseStatus;
+import com.bazaratech.seabaas.enums.AccountEventEnum;
 import com.bazaratech.seabaas.enums.ProductTypeEnum;
 import com.bazaratech.seabaas.exceptions.InternalErrorException;
 import com.bazaratech.seabaas.exceptions.NotFoundException;
+import com.bazaratech.seabaas.model.LoanModel;
 import com.bazaratech.seabaas.model.OverdraftContractModel;
 import com.bazaratech.seabaas.model.OverdraftSessionModel;
 import com.bazaratech.seabaas.model.OverdraftTransactionModel;
@@ -32,26 +41,34 @@ import com.bazaratech.seabaas.repository.OverdraftContactRepository;
 import com.bazaratech.seabaas.repository.OverdraftSessionRepository;
 import com.bazaratech.seabaas.repository.OverdraftTransactionRepository;
 import com.bazaratech.seabaas.util.CommonUtil;
+import com.bazaratech.seabaas.util.SystemsAuditUtil;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.google.gson.Gson;
+import com.google.gson.GsonBuilder;
 
 
 @Service
 public class OverdraftService {
-    private final static Logger log = LoggerFactory.getLogger(LoanRepaymentScheduleService.class);
+    private final static Logger log = LoggerFactory.getLogger(OverdraftService.class);
     private final RetrieveProductDetails productDetails;
     private final OverdraftContactRepository overdraftContactRepository;
     private final OverdraftSessionRepository overdraftSessionRepository;
     private final OverdraftTransactionRepository overdraftTransactionRepository;
     private final AccountManagementClient accountManagementClient;
-        private final AccountRetrieverClient accountRetrieverClient;
+    private final LoanDisbursementService loanDisbursementService;
+    private final AccountRetrieverClient accountRetrieverClient;
+    private final ObjectMapper objectMapper;
 
     @Autowired
-    public OverdraftService(RetrieveProductDetails productDetails, OverdraftContactRepository overdraftContactRepository, AccountManagementClient accountManagementClient, OverdraftTransactionRepository overdraftTransactionRepository, OverdraftSessionRepository overdraftSessionRepository, AccountRetrieverClient accountRetrieverClient) {
+    public OverdraftService(RetrieveProductDetails productDetails, ObjectMapper objectMapper, LoanDisbursementService loanDisbursementService,  OverdraftContactRepository overdraftContactRepository, AccountManagementClient accountManagementClient, OverdraftTransactionRepository overdraftTransactionRepository, OverdraftSessionRepository overdraftSessionRepository, AccountRetrieverClient accountRetrieverClient) {
         this.productDetails = productDetails;
         this.overdraftContactRepository = overdraftContactRepository;
         this.accountManagementClient = accountManagementClient;
         this.overdraftTransactionRepository = overdraftTransactionRepository;
         this.overdraftSessionRepository = overdraftSessionRepository;
         this.accountRetrieverClient = accountRetrieverClient;
+        this.objectMapper = objectMapper;
+        this.loanDisbursementService = loanDisbursementService;
     }
 
     
@@ -98,18 +115,19 @@ public class OverdraftService {
                     overdraftContractModel.setTotalAccruedInterest(0.0);
                     overdraftContractModel.setTotalTaxesAndCharges(0.0);
                     overdraftContractModel.setStatus("ACTIVE");
+                    overdraftContractModel.setCurrency(productResponseDto.getResponseData().getCurrency());
                     overdraftContractModel.setDueDateDuration(overdraftContractDto.getTenorPeriod());
                     overdraftContractModel.setDueDateDurationValue(overdraftContractDto.getTenor());
+
+                    log.info("Overdraft Product Response: {}", objectMapper.writeValueAsString(productResponseDto));
+
 
         } catch (Exception e) {
             log.error("Overdraft Create | Exception: ", e);
             throw new InternalErrorException(" Error retreving account details : " + e.getLocalizedMessage());
         }
        
-
-        
-        log.info("Overdraft Product Response: {}", productResponseDto);
-
+   
         if(!productResponseDto.getResponseData().getProductTypeName().equals(ProductTypeEnum.Overdraft.toString())){
             log.error("Overdraft Create | Exception: product not an overdraft product");
             throw new InternalErrorException("Overdraft Create | Exception: product not an overdraft product");
@@ -120,29 +138,44 @@ public class OverdraftService {
             throw new InternalErrorException("Overdraft Create | Exception: overdraft limit not within product limit range");
         }
 
+       
 
-        //Update Account, to include overdraft
-        AccountUpdateRequestDto accountUpdateRequestDto = new AccountUpdateRequestDto();
-        accountUpdateRequestDto.setAccountUuid(accountUUID.toString());
-        accountUpdateRequestDto.setLedgerDescription("Overdraft Contract creation");
-        accountUpdateRequestDto.setIsProductLedger(true);
-        accountUpdateRequestDto.setIsSystemEntry(true);
-        accountUpdateRequestDto.setPnd(false);
-        accountUpdateRequestDto.setPnc(false);
-        accountUpdateRequestDto.setAccountStatus("ACTIVE");
-        accountUpdateRequestDto.setApprovedBy(userProfileDto.getFirstname() + " " + userProfileDto.getLastname());
-        accountUpdateRequestDto.setIsLocked(false);
-        accountUpdateRequestDto.setAccountType("OVERDRAFT");
-        accountUpdateRequestDto.setOverdraftLimit(overdraftContractDto.getOverdraftLimit());
+        try {
+            // post journal entry for overdraft mapping
+            postJournalOverDraftmapping(overdraftContractModel, token, userProfileDto);
+        } catch (Exception e) {
+            log.error("Overdraft Create | Exception: ", e);
+            throw new InternalErrorException(" Error posting journal for overdraft contract : " + e.getLocalizedMessage());
+        }
+
+
 
         try {
 
-            token = CommonUtil.prependBearerToAccessToken(token);
+            //Update Account, to include overdraft
+            AccountUpdateRequestDto accountUpdateRequestDto = new AccountUpdateRequestDto();
+            accountUpdateRequestDto.setAccountUuid(accountUUID.toString());
+            accountUpdateRequestDto.setLedgerDescription("Overdraft Contract creation");
+            accountUpdateRequestDto.setIsProductLedger(true);
+            accountUpdateRequestDto.setIsSystemEntry(true);
+            accountUpdateRequestDto.setPnd(false);
+            accountUpdateRequestDto.setPnc(false);
+            accountUpdateRequestDto.setAccountStatus("ACTIVE");
+            accountUpdateRequestDto.setApprovedBy(userProfileDto.getFirstname() + " " + userProfileDto.getLastname());
+            accountUpdateRequestDto.setIsLocked(false);
+            accountUpdateRequestDto.setAccountType("OVERDRAFT");
+            accountUpdateRequestDto.setOverdraftLimit(overdraftContractDto.getOverdraftLimit());
+
+            //token = CommonUtil.prependBearerToAccessToken(token);
+            log.info("Overdraft Create | Account Update Request: {}", objectMapper.writeValueAsString(accountUpdateRequestDto));
             ResponseEntity<AccountUpdateResponseDto> response = accountManagementClient.updateAccount(accountUpdateRequestDto, token);
+
+            log.info("Overdraft Create | Account Update Response: {}", response);
 
             if (response.getStatusCode().is2xxSuccessful()) { // Create overdraft contract if account update is successful
                 return overdraftContactRepository.save(overdraftContractModel);
             } else {
+                // reverse journal transaction
                 throw new InternalErrorException("An error occurred while updating account. Kindly contact systems administrato");
             }
             
@@ -270,4 +303,55 @@ public class OverdraftService {
     }
 
     
+    private void postJournalOverDraftmapping(OverdraftContractModel overdraft, String accessToken, UserProfileDto userProfileDto) {
+
+        try {
+            // get loan product accounting entry details
+            ProductResponseDto productResponseDto = productDetails.retrieveProductDetails(overdraft.getProductId(),
+                    accessToken);
+            AccountingEntryDto accountingEntry = CommonUtil.findAccountingEntryByEventName(
+                    productResponseDto.getResponseData().getAccountingEntry(),
+                    AccountEventEnum.OverdraftMapping);
+
+            DebitEntries debitEntries = DebitEntries.builder()
+                    .debitAccountNumber(accountingEntry.getDebitLedger().getAccountNumber())
+                    .debitNarration("Overdraft mapping | Account number [" + overdraft.getAccountNumber() + "]")
+                    .debitAmount(overdraft.getMaxPrincipalLimit())
+                    .build();
+
+            CreditEntries creditEntries = CreditEntries.builder()
+                    .creditAccountNumber(accountingEntry.getCreditLedger().getAccountNumber())
+                    .creditNarration("Overdraft mapping | Account number [" + overdraft.getAccountNumber()  + "]")
+                    .creditAmount(overdraft.getMaxPrincipalLimit())
+                    .build();
+
+            CustomerJournalDto customerJournalDto = CustomerJournalDto.builder()
+                    .requestId(UUID.randomUUID().toString())
+                    .initiatedBy(userProfileDto.getFirstname() + " " + userProfileDto.getLastname())
+                    .approvedBy(userProfileDto.getFirstname() + " " + userProfileDto.getLastname())
+                    .transactionCategory(TRANSACTION_CATEGORY)
+                    .loanContractId( overdraft.getAccountNumber())
+                    .transactionSource(TRANSACTION_SOURCE)
+                    .transactionSubSource(TRANSACTION_SUBSOURCE)
+                    .initiatedByBranchCode(userProfileDto.getBranch())
+                    .approvedByBranchCode(userProfileDto.getBranch())
+                    .thirdPartySource(SYSTEM_NAME)
+                    .currencyCode(overdraft.getCurrency())
+                    .approvedDate(getUTCDateTimeStamp())
+                    .initiatedDate(getUTCDateTimeStamp())
+                    .valueDate(getUTCDateTimeStamp())
+                    .isFuture(false)
+                    .isCrossCurrency(true)
+                    .creditEntries(List.of(creditEntries))
+                    .debitEntries(List.of(debitEntries))
+                    .build();
+
+            JournalResponseStatus response = loanDisbursementService.postJournalEntry(customerJournalDto);
+            log.info("Overdraft Creation | Overdraft mapping journal posted | ", response);
+        } catch (Exception e) {
+            log.error("Overdraft Creation | Overdraft mapping journal  | " + overdraft.getMaxPrincipalLimit() + " ", e);
+            throw e;
+        }
+    }
+
 }

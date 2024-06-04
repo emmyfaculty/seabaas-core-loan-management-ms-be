@@ -26,7 +26,7 @@ public class AccountUpdateResponseDto {
         private Boolean isSystemEntry;
         private Boolean pnd;
         private Boolean pnc;
-        private Double freezeCode;
+        private String freezeCode;
         private Double maximumAllowableBalance;
         private Double minimumAllowableBalance;
         private String accountStatus;
