@@ -15,6 +15,6 @@ import java.util.UUID;
 public class LoanLiquidationReviewDto {
     @NotNull(message = "loan request id cannot be null")
     private UUID loanRequestId;
-    @NotBlank(message = "review status cannot be null or empty")
-    private LoanRequestReview reviewStatus;
+    @NotBlank(message = "approval status cannot be null or empty")
+    private LoanRequestReview approvalStatus;
 }
