@@ -241,6 +241,11 @@ public class OverdraftService {
         return overdraftTransactionRepository.findAllByOverdraftId(OverdraftId);
     }
 
+    public List<OverdraftContractModel> getOverdraftTransactionsPerCustomer(UUID CustomerID) {
+        return overdraftContactRepository.findAllByCustomerId(CustomerID);
+    }
+
+
     public OverdraftSessionModel createOverdraftSession(OverdraftSessionDto overdraftSession, String token, UserProfileDto userProfileDto) {
         OverdraftContractModel overdraftContract = overdraftContactRepository.findByAccountUUIDAndStatus(overdraftSession.getAccountUUID(), "ACTIVE").orElse(null);
 

@@ -18,4 +18,5 @@ import java.util.List;
 public interface OverdraftTransactionRepository extends JpaRepository<OverdraftTransactionModel, UUID> {
 
         List<OverdraftTransactionModel> findAllByOverdraftId(UUID overdraftId);      
+
 }
