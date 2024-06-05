@@ -1,7 +1,6 @@
 package com.bazaratech.seabaas.dto.request;
 
 import com.bazaratech.seabaas.enums.LoanRequestReview;
-import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import lombok.Getter;
 import lombok.Setter;
@@ -15,6 +14,6 @@ import java.util.UUID;
 public class LoanLiquidationReviewDto {
     @NotNull(message = "loan request id cannot be null")
     private UUID loanRequestId;
-    @NotBlank(message = "approval status cannot be null or empty")
+    @NotNull(message = "approval status cannot be null")
     private LoanRequestReview approvalStatus;
 }
