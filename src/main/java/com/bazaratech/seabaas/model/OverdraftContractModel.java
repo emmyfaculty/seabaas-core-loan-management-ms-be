@@ -29,6 +29,9 @@ public class OverdraftContractModel {
     @Column(name = "product_id")
     private UUID productId;
 
+    @Column(name = "product_name")
+    private String productName;
+
     @Column(name = "customer_id")
     private UUID customerId;
 
@@ -74,5 +77,9 @@ public class OverdraftContractModel {
     @Column(name = "date_created")
     @Temporal(TemporalType.TIMESTAMP)
     private Timestamp dateCreated;
+
+    @Column(name = "date_updated")
+    @Temporal(TemporalType.TIMESTAMP)
+    private Timestamp dateUpdated;
 
 }
