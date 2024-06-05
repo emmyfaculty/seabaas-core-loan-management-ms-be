@@ -72,7 +72,8 @@ public class LoanResponseDto {
     private LoanCustomTenorPeriod customTenorDuration;
     private InterestValueEffectiveDateEnum interestValueEffectiveDate;
     private Timestamp interestValueScheduledDate;
-    private String accountId;
+    private String accountUUID;
+    private String customerBranch;
     private boolean tranchedDisbursementEnabled;
     private Collection<DisbursementTranche> disbursementTranches;
 
