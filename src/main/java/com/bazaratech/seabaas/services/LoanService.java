@@ -405,6 +405,10 @@ public class LoanService {
         LoanRequestModel existingLoanRequest = loanRequestRepository.findByRequestIdAndApplicationStageAndRequestStatusAndIsLoanRequestOrderByDateCreatedDesc(loanId, LoanActivityState.IN_REVIEW, RequestStatusEnum.ACTIVE, true)
                 .orElseThrow(() -> new NotFoundException("Loan request with Application State[IN_REVIEW] and Loan Id:" + loanId + " not found"));
 
+        if (!existingLoanRequest.getLoanRequestType().equals(LoanRequestType.BOOKING)) {
+            throw new BadRequestException("Loan Request Type is not Booking");
+        }
+
         String branchCode = "HQ";
         if (userProfile != null && userProfile.getBranch_code() != null){
             branchCode = extractBranchCode(userProfile.getBranch_code().get(0));
