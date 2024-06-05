@@ -108,6 +108,7 @@ public class OverdraftService {
                     overdraftContractModel.setAccountUUID(accountUUID);
                     overdraftContractModel.setCustomerId(overdraftContractDto.getCustomerId());
                     overdraftContractModel.setProductId(overdraftContractDto.getProductId());
+                    overdraftContractModel.setProductName(productResponseDto.getResponseData().getName());
                     overdraftContractModel.setMaxPrincipalLimit(productResponseDto.getResponseData().getMaxLoanPrincipal());
                     overdraftContractModel.setMinPrincipalLimit(productResponseDto.getResponseData().getMinLoanPrincipal());
                     overdraftContractModel.setTotalPrincipal(overdraftContractDto.getOverdraftLimit());
@@ -118,6 +119,9 @@ public class OverdraftService {
                     overdraftContractModel.setCurrency(productResponseDto.getResponseData().getCurrency());
                     overdraftContractModel.setDueDateDuration(overdraftContractDto.getTenorPeriod());
                     overdraftContractModel.setDueDateDurationValue(overdraftContractDto.getTenor());
+                    overdraftContractModel.setDateCreated(new Timestamp(System.currentTimeMillis()));
+                    overdraftContractModel.setDateUpdated(new Timestamp(System.currentTimeMillis()));
+
 
                     log.info("Overdraft Product Response: {}", objectMapper.writeValueAsString(productResponseDto));
 
@@ -142,7 +146,7 @@ public class OverdraftService {
 
         try {
             // post journal entry for overdraft mapping
-            postJournalOverDraftmapping(overdraftContractModel, token, userProfileDto);
+            postJournalMapping(overdraftContractModel, token, userProfileDto);
         } catch (Exception e) {
             log.error("Overdraft Create | Exception: ", e);
             throw new InternalErrorException(" Error posting journal for overdraft contract : " + e.getLocalizedMessage());
@@ -271,28 +275,37 @@ public class OverdraftService {
 
             // journal entrys
 
+            try {
+                // post journal entry for overdraft mapping
+                postJournalWithdrawal(overdraftContract, token, userProfileDto);
+            } catch (Exception e) {
+                log.error("Overdraft Create | Exception: ", e);
+                throw new InternalErrorException(" Error posting journal for overdraft contract : " + e.getLocalizedMessage());
+            }
+    
+
             return overdraftSessionRepository.save(overdraftSessionModel);
 
     //    } else if (overdraftSession.getTransactionType().equals("Repayment")) {
             
-            //repayment calculation / Journal entrys
+    //         repayment calculation / Journal entrys
 
-            // if (overdraftContract.getTotalPrincipal() < overdraftSession.getAmount()) {
-            //     throw new InternalErrorException("Customer overdraft limit exceeded");
-            // } 
+    //         if (overdraftContract.getTotalPrincipal() < overdraftSession.getAmount()) {
+    //             throw new InternalErrorException("Customer overdraft limit exceeded");
+    //         } 
 
-            // overdraftContract.setTotalPrincipal(overdraftContract.getTotalPrincipal() - overdraftSession.getAmount());
-            // overdraftContactRepository.save(overdraftContract);
+    //         overdraftContract.setTotalPrincipal(overdraftContract.getTotalPrincipal() - overdraftSession.getAmount());
+    //         overdraftContactRepository.save(overdraftContract);
 
-            // OverdraftSessionModel overdraftSessionModel = new OverdraftSessionModel();
-            // overdraftSessionModel.setOverdraftId(overdraftContract.getId());
-            // overdraftSessionModel.setPrincipal(overdraftSession.getAmount());
-            // overdraftSessionModel.setAccruedInterest(0.0);
-            // overdraftSessionModel.setTaxesAndCharges(0.0);
-            // overdraftSessionModel.setStatus("ACTIVE");
-            // overdraftSessionModel.setDueDate(new Timestamp(System.currentTimeMillis()));
-            // overdraftSessionModel.setDateCreated(new Timestamp(System.currentTimeMillis()));
-            // return overdraftSessionRepository.save(overdraftSessionModel);
+    //         OverdraftSessionModel overdraftSessionModel = new OverdraftSessionModel();
+    //         overdraftSessionModel.setOverdraftId(overdraftContract.getId());
+    //         overdraftSessionModel.setPrincipal(overdraftSession.getAmount());
+    //         overdraftSessionModel.setAccruedInterest(0.0);
+    //         overdraftSessionModel.setTaxesAndCharges(0.0);
+    //         overdraftSessionModel.setStatus("ACTIVE");
+    //         overdraftSessionModel.setDueDate(new Timestamp(System.currentTimeMillis()));
+    //         overdraftSessionModel.setDateCreated(new Timestamp(System.currentTimeMillis()));
+    //         return overdraftSessionRepository.save(overdraftSessionModel);
 
 
 
@@ -302,8 +315,9 @@ public class OverdraftService {
 
     }
 
+
     
-    private void postJournalOverDraftmapping(OverdraftContractModel overdraft, String accessToken, UserProfileDto userProfileDto) {
+    private void postJournalMapping(OverdraftContractModel overdraft, String accessToken, UserProfileDto userProfileDto) {
 
         try {
             // get loan product accounting entry details
@@ -350,6 +364,210 @@ public class OverdraftService {
             log.info("Overdraft Creation | Overdraft mapping journal posted | ", response);
         } catch (Exception e) {
             log.error("Overdraft Creation | Overdraft mapping journal  | " + overdraft.getMaxPrincipalLimit() + " ", e);
+            throw e;
+        }
+    }
+
+    private void postJournalWithdrawal(OverdraftContractModel overdraft, String accessToken, UserProfileDto userProfileDto) {
+
+        try {
+            // get loan product accounting entry details
+            ProductResponseDto productResponseDto = productDetails.retrieveProductDetails(overdraft.getProductId(),
+                    accessToken);
+            AccountingEntryDto accountingEntry = CommonUtil.findAccountingEntryByEventName(
+                    productResponseDto.getResponseData().getAccountingEntry(),
+                    AccountEventEnum.OverdraftUsage);
+
+            DebitEntries debitEntries = DebitEntries.builder()
+                    .debitAccountNumber(accountingEntry.getDebitLedger().getAccountNumber())
+                    .debitNarration("Overdraft withdrawal | Account number [" + overdraft.getAccountNumber() + "]")
+                    .debitAmount(overdraft.getMaxPrincipalLimit())
+                    .build();
+
+            CreditEntries creditEntries = CreditEntries.builder()
+                    .creditAccountNumber(accountingEntry.getCreditLedger().getAccountNumber())
+                    .creditNarration("Overdraft withdrawal | Account number [" + overdraft.getAccountNumber()  + "]")
+                    .creditAmount(overdraft.getMaxPrincipalLimit())
+                    .build();
+
+            CustomerJournalDto customerJournalDto = CustomerJournalDto.builder()
+                    .requestId(UUID.randomUUID().toString())
+                    .initiatedBy(userProfileDto.getFirstname() + " " + userProfileDto.getLastname())
+                    .approvedBy(userProfileDto.getFirstname() + " " + userProfileDto.getLastname())
+                    .transactionCategory(TRANSACTION_CATEGORY)
+                    .loanContractId( overdraft.getAccountNumber())
+                    .transactionSource(TRANSACTION_SOURCE)
+                    .transactionSubSource(TRANSACTION_SUBSOURCE)
+                    .initiatedByBranchCode(userProfileDto.getBranch())
+                    .approvedByBranchCode(userProfileDto.getBranch())
+                    .thirdPartySource(SYSTEM_NAME)
+                    .currencyCode(overdraft.getCurrency())
+                    .approvedDate(getUTCDateTimeStamp())
+                    .initiatedDate(getUTCDateTimeStamp())
+                    .valueDate(getUTCDateTimeStamp())
+                    .isFuture(false)
+                    .isCrossCurrency(true)
+                    .creditEntries(List.of(creditEntries))
+                    .debitEntries(List.of(debitEntries))
+                    .build();
+
+            JournalResponseStatus response = loanDisbursementService.postJournalEntry(customerJournalDto);
+            log.info("Overdraft Creation | Overdraft withdrawal journal posted | ", response);
+        } catch (Exception e) {
+            log.error("Overdraft Creation | Overdraft withdrawal journal  | " + overdraft.getMaxPrincipalLimit() + " ", e);
+            throw e;
+        }
+    }
+
+    private void postJournalPrincipalRepayment(OverdraftContractModel overdraft, String accessToken, UserProfileDto userProfileDto) {
+
+        try {
+            // get loan product accounting entry details
+            ProductResponseDto productResponseDto = productDetails.retrieveProductDetails(overdraft.getProductId(),
+                    accessToken);
+            AccountingEntryDto accountingEntry = CommonUtil.findAccountingEntryByEventName(
+                    productResponseDto.getResponseData().getAccountingEntry(),
+                    AccountEventEnum.OverdraftUsage);
+
+            DebitEntries debitEntries = DebitEntries.builder()
+                    .debitAccountNumber(accountingEntry.getDebitLedger().getAccountNumber())
+                    .debitNarration("Overdraft withdrawal | Account number [" + overdraft.getAccountNumber() + "]")
+                    .debitAmount(overdraft.getMaxPrincipalLimit())
+                    .build();
+
+            CreditEntries creditEntries = CreditEntries.builder()
+                    .creditAccountNumber(accountingEntry.getCreditLedger().getAccountNumber())
+                    .creditNarration("Overdraft withdrawal | Account number [" + overdraft.getAccountNumber()  + "]")
+                    .creditAmount(overdraft.getMaxPrincipalLimit())
+                    .build();
+
+            CustomerJournalDto customerJournalDto = CustomerJournalDto.builder()
+                    .requestId(UUID.randomUUID().toString())
+                    .initiatedBy(userProfileDto.getFirstname() + " " + userProfileDto.getLastname())
+                    .approvedBy(userProfileDto.getFirstname() + " " + userProfileDto.getLastname())
+                    .transactionCategory(TRANSACTION_CATEGORY)
+                    .loanContractId( overdraft.getAccountNumber())
+                    .transactionSource(TRANSACTION_SOURCE)
+                    .transactionSubSource(TRANSACTION_SUBSOURCE)
+                    .initiatedByBranchCode(userProfileDto.getBranch())
+                    .approvedByBranchCode(userProfileDto.getBranch())
+                    .thirdPartySource(SYSTEM_NAME)
+                    .currencyCode(overdraft.getCurrency())
+                    .approvedDate(getUTCDateTimeStamp())
+                    .initiatedDate(getUTCDateTimeStamp())
+                    .valueDate(getUTCDateTimeStamp())
+                    .isFuture(false)
+                    .isCrossCurrency(true)
+                    .creditEntries(List.of(creditEntries))
+                    .debitEntries(List.of(debitEntries))
+                    .build();
+
+            JournalResponseStatus response = loanDisbursementService.postJournalEntry(customerJournalDto);
+            log.info("Overdraft Creation | Overdraft withdrawal journal posted | ", response);
+        } catch (Exception e) {
+            log.error("Overdraft Creation | Overdraft withdrawal journal  | " + overdraft.getMaxPrincipalLimit() + " ", e);
+            throw e;
+        }
+    }
+
+    private void postJournalInterestRepayment(OverdraftContractModel overdraft, String accessToken, UserProfileDto userProfileDto) {
+
+        try {
+            // get loan product accounting entry details
+            ProductResponseDto productResponseDto = productDetails.retrieveProductDetails(overdraft.getProductId(),
+                    accessToken);
+            AccountingEntryDto accountingEntry = CommonUtil.findAccountingEntryByEventName(
+                    productResponseDto.getResponseData().getAccountingEntry(),
+                    AccountEventEnum.OverdraftUsage);
+
+            DebitEntries debitEntries = DebitEntries.builder()
+                    .debitAccountNumber(accountingEntry.getDebitLedger().getAccountNumber())
+                    .debitNarration("Overdraft withdrawal | Account number [" + overdraft.getAccountNumber() + "]")
+                    .debitAmount(overdraft.getMaxPrincipalLimit())
+                    .build();
+
+            CreditEntries creditEntries = CreditEntries.builder()
+                    .creditAccountNumber(accountingEntry.getCreditLedger().getAccountNumber())
+                    .creditNarration("Overdraft withdrawal | Account number [" + overdraft.getAccountNumber()  + "]")
+                    .creditAmount(overdraft.getMaxPrincipalLimit())
+                    .build();
+
+            CustomerJournalDto customerJournalDto = CustomerJournalDto.builder()
+                    .requestId(UUID.randomUUID().toString())
+                    .initiatedBy(userProfileDto.getFirstname() + " " + userProfileDto.getLastname())
+                    .approvedBy(userProfileDto.getFirstname() + " " + userProfileDto.getLastname())
+                    .transactionCategory(TRANSACTION_CATEGORY)
+                    .loanContractId( overdraft.getAccountNumber())
+                    .transactionSource(TRANSACTION_SOURCE)
+                    .transactionSubSource(TRANSACTION_SUBSOURCE)
+                    .initiatedByBranchCode(userProfileDto.getBranch())
+                    .approvedByBranchCode(userProfileDto.getBranch())
+                    .thirdPartySource(SYSTEM_NAME)
+                    .currencyCode(overdraft.getCurrency())
+                    .approvedDate(getUTCDateTimeStamp())
+                    .initiatedDate(getUTCDateTimeStamp())
+                    .valueDate(getUTCDateTimeStamp())
+                    .isFuture(false)
+                    .isCrossCurrency(true)
+                    .creditEntries(List.of(creditEntries))
+                    .debitEntries(List.of(debitEntries))
+                    .build();
+
+            JournalResponseStatus response = loanDisbursementService.postJournalEntry(customerJournalDto);
+            log.info("Overdraft Creation | Overdraft withdrawal journal posted | ", response);
+        } catch (Exception e) {
+            log.error("Overdraft Creation | Overdraft withdrawal journal  | " + overdraft.getMaxPrincipalLimit() + " ", e);
+            throw e;
+        }
+    }
+
+    private void postJournalPenaltyRepayment(OverdraftContractModel overdraft, String accessToken, UserProfileDto userProfileDto) {
+
+        try {
+            // get loan product accounting entry details
+            ProductResponseDto productResponseDto = productDetails.retrieveProductDetails(overdraft.getProductId(),
+                    accessToken);
+            AccountingEntryDto accountingEntry = CommonUtil.findAccountingEntryByEventName(
+                    productResponseDto.getResponseData().getAccountingEntry(),
+                    AccountEventEnum.OverdraftUsage);
+
+            DebitEntries debitEntries = DebitEntries.builder()
+                    .debitAccountNumber(accountingEntry.getDebitLedger().getAccountNumber())
+                    .debitNarration("Overdraft withdrawal | Account number [" + overdraft.getAccountNumber() + "]")
+                    .debitAmount(overdraft.getMaxPrincipalLimit())
+                    .build();
+
+            CreditEntries creditEntries = CreditEntries.builder()
+                    .creditAccountNumber(accountingEntry.getCreditLedger().getAccountNumber())
+                    .creditNarration("Overdraft withdrawal | Account number [" + overdraft.getAccountNumber()  + "]")
+                    .creditAmount(overdraft.getMaxPrincipalLimit())
+                    .build();
+
+            CustomerJournalDto customerJournalDto = CustomerJournalDto.builder()
+                    .requestId(UUID.randomUUID().toString())
+                    .initiatedBy(userProfileDto.getFirstname() + " " + userProfileDto.getLastname())
+                    .approvedBy(userProfileDto.getFirstname() + " " + userProfileDto.getLastname())
+                    .transactionCategory(TRANSACTION_CATEGORY)
+                    .loanContractId( overdraft.getAccountNumber())
+                    .transactionSource(TRANSACTION_SOURCE)
+                    .transactionSubSource(TRANSACTION_SUBSOURCE)
+                    .initiatedByBranchCode(userProfileDto.getBranch())
+                    .approvedByBranchCode(userProfileDto.getBranch())
+                    .thirdPartySource(SYSTEM_NAME)
+                    .currencyCode(overdraft.getCurrency())
+                    .approvedDate(getUTCDateTimeStamp())
+                    .initiatedDate(getUTCDateTimeStamp())
+                    .valueDate(getUTCDateTimeStamp())
+                    .isFuture(false)
+                    .isCrossCurrency(true)
+                    .creditEntries(List.of(creditEntries))
+                    .debitEntries(List.of(debitEntries))
+                    .build();
+
+            JournalResponseStatus response = loanDisbursementService.postJournalEntry(customerJournalDto);
+            log.info("Overdraft Creation | Overdraft withdrawal journal posted | ", response);
+        } catch (Exception e) {
+            log.error("Overdraft Creation | Overdraft withdrawal journal  | " + overdraft.getMaxPrincipalLimit() + " ", e);
             throw e;
         }
     }
