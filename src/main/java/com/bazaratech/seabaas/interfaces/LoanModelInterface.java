@@ -57,8 +57,8 @@ public interface LoanModelInterface {
         BigDecimal getDisburseAmount();
         void setDisburseAmount(BigDecimal disburseAmount);
 
-        Integer getInterestRate();
-        void setInterestRate(Integer interestRate);
+        BigDecimal getInterestRate();
+        void setInterestRate(BigDecimal interestRate);
 
         Integer getTenorValue();
         void setTenorValue(Integer tenorValue);

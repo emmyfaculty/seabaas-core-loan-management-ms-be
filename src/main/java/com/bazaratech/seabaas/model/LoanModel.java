@@ -1,5 +1,6 @@
 package com.bazaratech.seabaas.model;
 
+import java.io.Serializable;
 import java.math.BigDecimal;
 import java.math.BigInteger;
 import java.sql.Timestamp;
@@ -24,7 +25,7 @@ import org.hibernate.annotations.GenericGenerator;
 @NoArgsConstructor
 @AllArgsConstructor
 @Builder
-public class LoanModel implements LoanModelInterface {
+public class LoanModel implements LoanModelInterface, Serializable {
     private static final long serialVersionUID = 1L;
     @Id
     @Basic(optional = false)
@@ -79,7 +80,7 @@ public class LoanModel implements LoanModelInterface {
 
     //@NotNull
     @Column(name = "interest_rate")
-    private Integer interestRate;
+    private BigDecimal interestRate;
 
     @Column(name = "tenor_value")
     private Integer tenorValue;

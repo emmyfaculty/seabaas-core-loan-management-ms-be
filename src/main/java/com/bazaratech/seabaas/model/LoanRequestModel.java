@@ -39,6 +39,7 @@ import org.hibernate.annotations.GenericGenerator;
 import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.type.SqlTypes;
 
+import java.io.Serializable;
 import java.math.BigDecimal;
 import java.math.BigInteger;
 import java.sql.Timestamp;
@@ -54,7 +55,7 @@ import java.util.UUID;
 @Table(name = "loan_management_request")
 @Setter
 @Getter
-public class LoanRequestModel implements LoanModelInterface {
+public class LoanRequestModel implements LoanModelInterface, Serializable {
     private static final long serialVersionUID = 1L;
     @Id
     @Basic(optional = false)
@@ -109,7 +110,7 @@ public class LoanRequestModel implements LoanModelInterface {
 
     //@NotNull
     @Column(name = "interest_rate")
-    private Integer interestRate;
+    private BigDecimal interestRate;
 
     @Column(name = "tenor_value")
     private Integer tenorValue;

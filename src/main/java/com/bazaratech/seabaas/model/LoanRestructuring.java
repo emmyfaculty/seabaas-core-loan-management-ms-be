@@ -78,10 +78,10 @@ public class LoanRestructuring implements Serializable {
     private BigDecimal totalPrincipalOwed;
 
     @Column(name = "old_interest_rate")
-    private Integer oldInterestRate;
+    private BigDecimal oldInterestRate;
 
     @Column(name = "new_interest_rate")
-    private Integer newInterestRate;
+    private BigDecimal newInterestRate;
 
     @Column(name = "old_tenor_value")
     private Integer oldTenorValue;
