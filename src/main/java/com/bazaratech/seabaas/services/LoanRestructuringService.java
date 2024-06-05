@@ -127,15 +127,15 @@ public class LoanRestructuringService {
 
 
     @Transactional
-    public ResponseBodyWrapperDto<LoanResponseBodyDto> reviewLoanRestructuring(UUID loanRequestId, UserProfileDto userProfileDto, LoanCheckerRequestDto request,
+    public ResponseBodyWrapperDto<LoanResponseBodyDto> reviewLoanRestructuring(UserProfileDto userProfileDto, LoanCheckerRequestDto request,
                                                                                String token, HttpServletRequest httpServletRequest) {
 
 
         validateThatUserHasTheRightAuthority(userProfileDto, false);
-        LoanRestructuring loanRestructuring = loanRestructuringRepository.findByLoanRequestIdAndStatus(loanRequestId, RestructuringStatus.PENDING).orElseThrow(() ->
-                new NotFoundException(String.format("There is no Pending restructure request for  request id: %s.", loanRequestId)));
+        LoanRestructuring loanRestructuring = loanRestructuringRepository.findByLoanRequestIdAndStatus(request.getRequestId(), RestructuringStatus.PENDING).orElseThrow(() ->
+                new NotFoundException(String.format("There is no Pending restructure request for  request id: %s.", request.getRequestId())));
 
-        LoanRequestModel  loanRequestModel = loanRequestRepository.findByRequestIdAndStatus(loanRequestId, LoanStatus.PENDING_APPROVAL)
+        LoanRequestModel  loanRequestModel = loanRequestRepository.findByRequestIdAndStatus(request.getRequestId(), LoanStatus.PENDING_APPROVAL)
                 .orElseThrow(() -> new LoanRestructuringException("Loan cannot be restructured", HttpStatus.BAD_REQUEST));
 
         LoanModel  oldLoan = loanRepository.findByLoanIdAndStatus(loanRestructuring.getOldLoanId(), LoanStatus.DISBURSED)
@@ -197,7 +197,7 @@ public class LoanRestructuringService {
 
             logLoanActivities(new RequestBodyWrapperDto(), loanRequestId, LoanActivityState.IN_REVIEW, "Individual loan restructuring initiated by " + userProfile.getFirstname(), userProfile, "REVIEW");
 
-            return reviewLoanRestructuring(loanRequestId, userProfile,  checkerRequestDto, token, httpServletRequest);
+            return reviewLoanRestructuring(userProfile,  checkerRequestDto, token, httpServletRequest);
         }
 
         return loanService.requestLoanReview(loanRequestId, token, httpServletRequest, userProfile);

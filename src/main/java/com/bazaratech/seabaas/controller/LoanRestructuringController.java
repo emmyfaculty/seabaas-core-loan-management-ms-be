@@ -119,16 +119,15 @@ public class LoanRestructuringController {
                     @Content(schema = @Schema(implementation = RequestBodyWrapperDto.class), mediaType = "application/json") }),
             @ApiResponse(responseCode = "401",description = "Unauthorized", content = { @Content(schema = @Schema()) }),
             @ApiResponse(responseCode = "500", content = { @Content(schema = @Schema()) }) })
-    @PostMapping(value = "/confirm-action/{requestId}", produces = MediaType.APPLICATION_JSON_VALUE)
-    public ResponseEntity<ResponseBodyWrapperDto<LoanResponseBodyDto>> confirmAction(@PathVariable UUID requestId,
-                                                                                     @RequestHeader("Authorization") String authorizationHeader,
+    @PostMapping(value = "/confirm-action", produces = MediaType.APPLICATION_JSON_VALUE)
+    public ResponseEntity<ResponseBodyWrapperDto<LoanResponseBodyDto>> confirmAction(@RequestHeader("Authorization") String authorizationHeader,
                                                                                      HttpServletRequest httpServletRequest,
                                                                                      @RequestBody LoanCheckerRequestDto request) {
         token = retrieveToken(authorizationHeader);
         UserProfileDto userProfile = CommonUtil.getUserDetails(retrieveUserDetailsService, token);
 
 
-        return ResponseEntity.ok(loanRestructuringService.reviewLoanRestructuring(requestId, userProfile, request, token, httpServletRequest));
+        return ResponseEntity.ok(loanRestructuringService.reviewLoanRestructuring(userProfile, request, token, httpServletRequest));
     }
 
 

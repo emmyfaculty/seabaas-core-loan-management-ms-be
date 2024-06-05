@@ -167,9 +167,8 @@ public class LoanController {
                     @Content(schema = @Schema(implementation = RequestBodyWrapperDto.class), mediaType = "application/json") }),
             @ApiResponse(responseCode = "401",description = "Unauthorized", content = { @Content(schema = @Schema()) }),
             @ApiResponse(responseCode = "500", content = { @Content(schema = @Schema()) }) })
-    @PostMapping(value = "/confirm-action/{loanId}", produces = MediaType.APPLICATION_JSON_VALUE)
-    public ResponseEntity<ResponseBodyWrapperDto<LoanResponseBodyDto>> confirmAction(@PathVariable UUID loanId,
-                                                                                     @RequestHeader("Authorization") String authorizationHeader,
+    @PostMapping(value = "/confirm-action", produces = MediaType.APPLICATION_JSON_VALUE)
+    public ResponseEntity<ResponseBodyWrapperDto<LoanResponseBodyDto>> confirmAction(@RequestHeader("Authorization") String authorizationHeader,
                                                                                      @RequestParam(value = "loanType", required = false) LoanTypesEnum loanType,
                                                                                      HttpServletRequest httpServletRequest,
                                                                                      @RequestBody LoanCheckerRequestDto request) {
@@ -177,9 +176,9 @@ public class LoanController {
         userProfile = CommonUtil.getUserDetails(retrieveUserDetailsService, token);
 
         if (isCorporateLoan(loanType)){
-            return ResponseEntity.ok(corporateLoanService.confirmLoanAction(loanId,request,httpServletRequest, token,userProfile));
+            return ResponseEntity.ok(corporateLoanService.confirmLoanAction(request,httpServletRequest, token,userProfile));
         }
-        return ResponseEntity.ok(loanService.confirmLoanAction(loanId,request, httpServletRequest, token, userProfile));
+        return ResponseEntity.ok(loanService.confirmLoanAction(request, httpServletRequest, token, userProfile));
     }
 
     @Operation(summary = "Request for loan approval")
