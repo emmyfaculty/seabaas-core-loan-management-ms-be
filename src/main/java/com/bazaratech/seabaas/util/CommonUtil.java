@@ -248,6 +248,8 @@ public class CommonUtil {
         loanResponse.setRecordStatus(existingLoanRequest.getRequestStatus());
         loanResponse.setUpdatedColumns(existingLoanRequest.getChangedColumns());
         loanResponse.setLoanRequestType(existingLoanRequest.getLoanRequestType());
+        loanResponse.setCreatedOn(existingLoanRequest.getDateCreated());
+        loanResponse.setReviewedOn(existingLoanRequest.getReviewedDate());
         return loanResponse;
     }
 

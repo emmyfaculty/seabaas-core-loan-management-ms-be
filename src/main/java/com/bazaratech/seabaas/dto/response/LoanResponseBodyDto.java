@@ -32,4 +32,7 @@ public class LoanResponseBodyDto {
     private String createdBy;
     private String updatedColumns;
     private Timestamp loanMaturityDate;
+    private Timestamp createdOn;
+    private Timestamp reviewedOn;
+
 }
