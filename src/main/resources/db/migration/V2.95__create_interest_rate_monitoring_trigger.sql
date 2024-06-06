@@ -17,13 +17,12 @@ DECLARE
     field_name TEXT;
     old_rate DECIMAL;
     new_rate DECIMAL;
-    loan_id uuid;
 BEGIN
     -- Loop through each column in the row to check for changes
     FOR field_name IN 
         SELECT column_name 
         FROM information_schema.columns 
-        WHERE table_name = 'loan' 
+        WHERE table_name = 'loan' OR 'overdraft_contract'
         AND column_name = 'interest_rate'
     LOOP
         -- Get the old and new values of the column
@@ -42,9 +41,36 @@ END;
 $$ LANGUAGE plpgsql;    
 
 
------------ CREATE TRIGGER 
+----------- CREATE TRIGGERS
 
-CREATE TRIGGER cm_log_loan_interest_rate_changes
-AFTER UPDATE ON loan
-FOR EACH ROW
-EXECUTE FUNCTION log_interest_rate_changes();
+DO $$
+BEGIN
+    IF NOT EXISTS (
+        SELECT 1
+        FROM pg_trigger
+        WHERE tgname = 'cm_log_loan_interest_rate_changes'
+    ) THEN
+        CREATE TRIGGER cm_log_loan_interest_rate_changes
+        AFTER UPDATE ON loan 
+        FOR EACH ROW
+        EXECUTE FUNCTION log_interest_rate_changes();
+    END IF;
+END;
+$$;
+
+
+DO $$
+BEGIN
+    IF NOT EXISTS (
+        SELECT 1
+        FROM pg_trigger
+        WHERE tgname = 'cm_log_overdraft_contract_interest_rate_changes'
+    ) THEN
+        CREATE TRIGGER cm_log_overdraft_contract_interest_rate_changes
+        AFTER UPDATE ON overdraft_contract 
+        FOR EACH ROW
+        EXECUTE FUNCTION log_interest_rate_changes();
+    END IF;
+END;
+$$;
+
