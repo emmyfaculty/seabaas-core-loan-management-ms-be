@@ -348,6 +348,9 @@ public class LoanModel implements LoanModelInterface, Serializable {
     @Temporal(TemporalType.TIMESTAMP)
     private Timestamp loanMaturityDate;
 
+    @Column(name = "customer_branch")
+    private String customerBranch;
+
     @JsonManagedReference
     @OneToMany(fetch = FetchType.EAGER,cascade= CascadeType.ALL, mappedBy = "loanId")
     private Collection<InterestAccrualActivityModel> interestAccrualActivityCollection;

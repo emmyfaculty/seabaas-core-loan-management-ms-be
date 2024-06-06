@@ -13,11 +13,14 @@ import com.bazaratech.seabaas.dto.response.LoanResponseBodyDto;
 import com.bazaratech.seabaas.dto.response.LoanResponseDto;
 import com.bazaratech.seabaas.enums.*;
 import com.bazaratech.seabaas.exceptions.BadRequestException;
+import com.bazaratech.seabaas.model.LoanActivityModel;
 import com.bazaratech.seabaas.model.LoanDisbursementModel;
 import com.bazaratech.seabaas.model.LoanModel;
 import com.bazaratech.seabaas.model.LoanRequestModel;
+import com.bazaratech.seabaas.repository.LoanActivityRepository;
 import com.bazaratech.seabaas.repository.LoanRepository;
 import com.bazaratech.seabaas.repository.LoanRequestRepository;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.google.gson.Gson;
 import com.google.gson.JsonObject;
 import lombok.extern.slf4j.Slf4j;
@@ -248,6 +251,8 @@ public class CommonUtil {
         loanResponse.setRecordStatus(existingLoanRequest.getRequestStatus());
         loanResponse.setUpdatedColumns(existingLoanRequest.getChangedColumns());
         loanResponse.setLoanRequestType(existingLoanRequest.getLoanRequestType());
+        loanResponse.setCreatedOn(existingLoanRequest.getDateCreated());
+        loanResponse.setReviewedOn(existingLoanRequest.getReviewedDate());
         return loanResponse;
     }
 
@@ -359,5 +364,28 @@ public class CommonUtil {
 
     public static String prependBearerToAccessToken(String accessToken) {
         return "Bearer " + accessToken;
+    }
+
+    public static void logLoanActivities(UUID loanId, String state, String comment, UserProfileDto user, String nextAction, LoanActivityRepository loanActivityRepository) {
+        try {
+            LoanActivityModel loanActivityModel = new LoanActivityModel();
+            loanActivityModel.setCreatedBy(user.getFirstname() + " " + user.getLastname());
+            loanActivityModel.setLoanId(loanId);
+            loanActivityModel.setDateCreated(getCurrentTimestamp());
+            loanActivityModel.setAction(state);
+            loanActivityModel.setNextAction(nextAction);
+            loanActivityModel.setCreatedById(user.getId());
+            loanActivityModel.setLastModifiedBy(user.getUsername());
+            loanActivityModel.setLastModifiedById(user.getId());
+            loanActivityModel.setLastModifiedDate(getCurrentTimestamp());
+            loanActivityModel.setCommentText(comment);
+            loanActivityModel.setTenantId(user.getTenant_id());
+
+            LoanActivityModel response = loanActivityRepository.save(loanActivityModel);
+            log.info("CommonUtil | logLoanActivities | Persisted | object: {}", new ObjectMapper().writeValueAsString(response));
+        }catch (Exception e){
+            e.printStackTrace();
+        }
+
     }
 }

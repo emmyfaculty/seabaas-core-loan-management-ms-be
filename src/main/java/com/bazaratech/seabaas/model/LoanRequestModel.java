@@ -409,6 +409,8 @@ public class LoanRequestModel implements LoanModelInterface, Serializable {
     @Column(name = "maturity_date")
     @Temporal(TemporalType.TIMESTAMP)
     private Timestamp loanMaturityDate;
+    @Column(name = "customer_branch")
+    private String customerBranch;
 
 /*
     @JsonManagedReference

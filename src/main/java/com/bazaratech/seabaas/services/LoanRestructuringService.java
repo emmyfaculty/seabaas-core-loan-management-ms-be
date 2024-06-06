@@ -25,7 +25,6 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.modelmapper.ModelMapper;
 import org.springframework.http.HttpStatus;
-import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -127,15 +126,15 @@ public class LoanRestructuringService {
 
 
     @Transactional
-    public ResponseBodyWrapperDto<LoanResponseBodyDto> reviewLoanRestructuring(UUID loanRequestId, UserProfileDto userProfileDto, LoanCheckerRequestDto request,
+    public ResponseBodyWrapperDto<LoanResponseBodyDto> reviewLoanRestructuring(UserProfileDto userProfileDto, LoanCheckerRequestDto request,
                                                                                String token, HttpServletRequest httpServletRequest) {
 
 
         validateThatUserHasTheRightAuthority(userProfileDto, false);
-        LoanRestructuring loanRestructuring = loanRestructuringRepository.findByLoanRequestIdAndStatus(loanRequestId, RestructuringStatus.PENDING).orElseThrow(() ->
-                new NotFoundException(String.format("There is no Pending restructure request for  request id: %s.", loanRequestId)));
+        LoanRestructuring loanRestructuring = loanRestructuringRepository.findByLoanRequestIdAndStatus(request.getRequestId(), RestructuringStatus.PENDING).orElseThrow(() ->
+                new NotFoundException(String.format("There is no Pending restructure request for  request id: %s.", request.getRequestId())));
 
-        LoanRequestModel  loanRequestModel = loanRequestRepository.findByRequestIdAndStatus(loanRequestId, LoanStatus.PENDING_APPROVAL)
+        LoanRequestModel  loanRequestModel = loanRequestRepository.findByRequestIdAndStatus(request.getRequestId(), LoanStatus.PENDING_APPROVAL)
                 .orElseThrow(() -> new LoanRestructuringException("Loan cannot be restructured", HttpStatus.BAD_REQUEST));
 
         LoanModel  oldLoan = loanRepository.findByLoanIdAndStatus(loanRestructuring.getOldLoanId(), LoanStatus.DISBURSED)
@@ -195,9 +194,9 @@ public class LoanRestructuringService {
             checkerRequestDto.setApprovalStatus(LoanActivityState.APPROVED);
             checkerRequestDto.setApproverComment("Superuser approval");
 
-            logLoanActivities(new RequestBodyWrapperDto(), loanRequestId, LoanActivityState.IN_REVIEW, "Individual loan restructuring initiated by " + userProfile.getFirstname(), userProfile, "REVIEW");
+            logLoanActivities(loanRequestId, "INITIATED", "Individual loan restructuring initiated by " + userProfile.getFirstname(), userProfile, "REVIEW",loanActivityRepository);
 
-            return reviewLoanRestructuring(loanRequestId, userProfile,  checkerRequestDto, token, httpServletRequest);
+            return reviewLoanRestructuring(userProfile,  checkerRequestDto, token, httpServletRequest);
         }
 
         return loanService.requestLoanReview(loanRequestId, token, httpServletRequest, userProfile);
@@ -217,6 +216,16 @@ public class LoanRestructuringService {
         loanRequestModel.setReviewedDate(getCurrentTimestamp());
         loanRequestModel.setReviewer(String.format("%s %s", userProfile.getFirstname(), userProfile.getLastname()));
         loanRequestModel.setReviewerBranch(branchCode);
+
+        if (request.getApprovalStatus().equals(LoanActivityState.IN_ISSUE)) {
+            loanRequestModel.setApplicationStage(LoanActivityState.IN_ISSUE);
+            loanRequestModel.setStatus(LoanStatus.CLOSED_REJECTED);
+            loanRequestModel.setLastModifiedBy(String.format("%s %s",userProfile.getFirstname(), userProfile.getLastname()));
+            loanRequestModel.setLastModifiedById(userProfile.getId());
+            loanRequestModel.setLastModifiedDate(getCurrentTimestamp());
+            LoanRequestModel updatedLoanRequest = loanRequestRepository.save(loanRequestModel);
+            return getLoanResponseBodyDto(updatedLoanRequest);
+        }
 
         return loanService.initiateDisbursementAndApproval(loanRequestModel, userProfile, request, httpServletRequest, token);
     }
@@ -367,26 +376,6 @@ public class LoanRestructuringService {
         status.setStatusDesc("Success");
         status.setStatusCode("0");
         return status;
-    }
-
-    @Async
-    protected void logLoanActivities(RequestBodyWrapperDto request, UUID loanId, LoanActivityState state, String method, UserProfileDto user, String nextAction) {
-
-        LoanActivityModel loanActivityModel = new LoanActivityModel();
-        loanActivityModel.setCreatedBy(user.getEmail());
-        loanActivityModel.setLoanId(loanId);
-        loanActivityModel.setDateCreated(getCurrentTimestamp());
-        loanActivityModel.setAction(state);
-        loanActivityModel.setNextAction(nextAction);
-        loanActivityModel.setCreatedById(user.getId());
-        loanActivityModel.setLastModifiedBy(user.getUsername());
-        loanActivityModel.setLastModifiedById(user.getId());
-        loanActivityModel.setLastModifiedDate(getCurrentTimestamp());
-        loanActivityModel.setCommentText(method);
-        loanActivityModel.setTenantId(user.getTenant_id());
-
-        loanActivityRepository.save(loanActivityModel);
-        //}
     }
 
     private void processPayment(LoanRestructuring loanRestructuring, LoanModel oldLoan, String newLoanAccountNumber,String accessToken, UserProfileDto userProfileDto,

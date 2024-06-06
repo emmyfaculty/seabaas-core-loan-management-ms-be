@@ -29,9 +29,8 @@ public class LoanActivityModel implements Serializable {
     private UUID id;
     @Column(name = "comment_text")
     private String commentText;
-    @Enumerated(EnumType.STRING)
     @Column(name = "action")
-    private LoanActivityState action;
+    private String action;
     @Basic(optional = false)
     @Lob
     @Column(name = "created_by_id")
