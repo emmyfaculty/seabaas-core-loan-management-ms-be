@@ -252,7 +252,7 @@ public class OverdraftService {
         return overdraftSessionRepository.findAllByOverdraftId(OverdraftId);
     }
 
-    public void createOverdraftSession(OverdraftSessionDto overdraftSession, String token, UserProfileDto userProfileDto) {
+    public OverdraftContractModel createOverdraftSession(OverdraftSessionDto overdraftSession, String token, UserProfileDto userProfileDto) {
 
         Optional<OverdraftContractModel> overdraftContractPromise = overdraftContactRepository.findByAccountNumberAndStatus(overdraftSession.getAccountNumber(), "ACTIVE");
 
@@ -298,8 +298,8 @@ public class OverdraftService {
                 }
         
 
-                overdraftContactRepository.save(overdraftContract);
                 overdraftSessionRepository.save(overdraftSessionModel);
+                return overdraftContactRepository.save(overdraftContract);
 
            } else if (overdraftSession.getTransactionType().equals("Repayment")) {
 
@@ -407,7 +407,7 @@ public class OverdraftService {
 
                 
                 // overdraftSessionRepository.save(overdraftSessionModel);
-                overdraftContactRepository.save(overdraftContract);
+                return overdraftContactRepository.save(overdraftContract);
                 
 
             } else {
