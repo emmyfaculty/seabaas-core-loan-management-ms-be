@@ -195,7 +195,7 @@ public class LoanRestructuringService {
             checkerRequestDto.setApprovalStatus(LoanActivityState.APPROVED);
             checkerRequestDto.setApproverComment("Superuser approval");
 
-            logLoanActivities(new RequestBodyWrapperDto(), loanRequestId, LoanActivityState.IN_REVIEW, "Individual loan restructuring initiated by " + userProfile.getFirstname(), userProfile, "REVIEW");
+            logLoanActivities(loanRequestId, "INITIATED", "Individual loan restructuring initiated by " + userProfile.getFirstname(), userProfile, "REVIEW",loanActivityRepository);
 
             return reviewLoanRestructuring(userProfile,  checkerRequestDto, token, httpServletRequest);
         }
@@ -367,26 +367,6 @@ public class LoanRestructuringService {
         status.setStatusDesc("Success");
         status.setStatusCode("0");
         return status;
-    }
-
-    @Async
-    protected void logLoanActivities(RequestBodyWrapperDto request, UUID loanId, LoanActivityState state, String method, UserProfileDto user, String nextAction) {
-
-        LoanActivityModel loanActivityModel = new LoanActivityModel();
-        loanActivityModel.setCreatedBy(user.getEmail());
-        loanActivityModel.setLoanId(loanId);
-        loanActivityModel.setDateCreated(getCurrentTimestamp());
-        loanActivityModel.setAction(state);
-        loanActivityModel.setNextAction(nextAction);
-        loanActivityModel.setCreatedById(user.getId());
-        loanActivityModel.setLastModifiedBy(user.getUsername());
-        loanActivityModel.setLastModifiedById(user.getId());
-        loanActivityModel.setLastModifiedDate(getCurrentTimestamp());
-        loanActivityModel.setCommentText(method);
-        loanActivityModel.setTenantId(user.getTenant_id());
-
-        loanActivityRepository.save(loanActivityModel);
-        //}
     }
 
     private void processPayment(LoanRestructuring loanRestructuring, LoanModel oldLoan, String newLoanAccountNumber,String accessToken, UserProfileDto userProfileDto,
