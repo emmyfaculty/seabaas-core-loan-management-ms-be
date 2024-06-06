@@ -6,6 +6,7 @@ import static com.bazaratech.seabaas.util.DateTimeUtil.getUTCDateTimeStamp;
 import java.math.BigDecimal;
 import java.sql.Timestamp;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 
 import org.slf4j.Logger;
@@ -247,76 +248,83 @@ public class OverdraftService {
 
 
     public OverdraftSessionModel createOverdraftSession(OverdraftSessionDto overdraftSession, String token, UserProfileDto userProfileDto) {
-        OverdraftContractModel overdraftContract = overdraftContactRepository.findByAccountUUIDAndStatus(overdraftSession.getAccountUUID(), "ACTIVE").orElse(null);
 
-        if (overdraftContract == null) {
-            throw new InternalErrorException("Overdraft contract not found");
-        }
+        Optional<OverdraftContractModel> overdraftContractPromise = overdraftContactRepository.findByAccountNumberAndStatus(overdraftSession.getAccountNumber(), "ACTIVE");
 
-        if (overdraftSession.getTransactionType().equals("Withdrawal")) {
-            if (overdraftContract.getMaxPrincipalLimit() < (overdraftContract.getTotalPrincipal() + overdraftSession.getAmount())) {
-                throw new InternalErrorException("Customer overdraft limit exceeded");
-            } 
+        if (overdraftContractPromise.isPresent()) {
 
-            overdraftContract.setTotalPrincipal(overdraftContract.getTotalPrincipal() + overdraftSession.getAmount());
-            overdraftContactRepository.save(overdraftContract);
-
-            OverdraftSessionModel overdraftSessionModel = new OverdraftSessionModel();
-            overdraftSessionModel.setOverdraftId(overdraftContract.getId());
-            overdraftSessionModel.setPrincipal(overdraftSession.getAmount());
-            overdraftSessionModel.setAccruedInterest(0.0);
-            overdraftSessionModel.setTaxesAndCharges(0.0);
-            overdraftSessionModel.setStatus("ACTIVE");
-            overdraftSessionModel.setDateCreated(new Timestamp(System.currentTimeMillis()));
-            BigDecimal dayDiff =  CommonUtil.getTotalNumberOfDays(overdraftContract.getDueDateDurationValue(), overdraftContract.getDueDateDuration());
-            overdraftSessionModel.setDueDate(new Timestamp(System.currentTimeMillis() + dayDiff.longValue() * 24 * 60 * 60 * 1000));
+            OverdraftContractModel overdraftContract = overdraftContractPromise.get();
             
-            OverdraftTransactionModel overdraftTransactionModel = new OverdraftTransactionModel();
-            overdraftTransactionModel.setOverdraftId(overdraftContract.getId());
-            overdraftTransactionModel.setValue(overdraftSession.getAmount().toString());
-            overdraftTransactionModel.setTransactionType(overdraftSession.getTransactionType());
-            overdraftTransactionModel.setDateCreated(new Timestamp(System.currentTimeMillis()));
-            overdraftTransactionRepository.save(overdraftTransactionModel);
+            log.info("Overdraft Session: {}", overdraftSession);
 
-            // journal entrys
+            if (overdraftSession.getTransactionType().toString().equals("Withdrawal")) {
+                if (overdraftContract.getMaxPrincipalLimit() < (overdraftContract.getTotalPrincipal() + overdraftSession.getAmount())) {
+                    throw new InternalErrorException("Customer overdraft limit exceeded");
+                } 
 
-            try {
-                // post journal entry for overdraft mapping
-                postJournalWithdrawal(overdraftContract, token, userProfileDto);
-            } catch (Exception e) {
-                log.error("Overdraft Create | Exception: ", e);
-                throw new InternalErrorException(" Error posting journal for overdraft contract : " + e.getLocalizedMessage());
+                overdraftContract.setTotalPrincipal(overdraftContract.getTotalPrincipal() + overdraftSession.getAmount());
+                overdraftContactRepository.save(overdraftContract);
+
+                OverdraftSessionModel overdraftSessionModel = new OverdraftSessionModel();
+                overdraftSessionModel.setOverdraftId(overdraftContract.getId());
+                overdraftSessionModel.setPrincipal(overdraftSession.getAmount());
+                overdraftSessionModel.setAccruedInterest(0.0);
+                overdraftSessionModel.setTaxesAndCharges(0.0);
+                overdraftSessionModel.setStatus("ACTIVE");
+                overdraftSessionModel.setDateCreated(new Timestamp(System.currentTimeMillis()));
+                BigDecimal dayDiff =  CommonUtil.getTotalNumberOfDays(overdraftContract.getDueDateDurationValue(), overdraftContract.getDueDateDuration());
+                overdraftSessionModel.setDueDate(new Timestamp(System.currentTimeMillis() + dayDiff.longValue() * 24 * 60 * 60 * 1000));
+                
+                OverdraftTransactionModel overdraftTransactionModel = new OverdraftTransactionModel();
+                overdraftTransactionModel.setOverdraftId(overdraftContract.getId());
+                overdraftTransactionModel.setValue(overdraftSession.getAmount().toString());
+                overdraftTransactionModel.setTransactionType(overdraftSession.getTransactionType());
+                overdraftTransactionModel.setDateCreated(new Timestamp(System.currentTimeMillis()));
+                overdraftTransactionRepository.save(overdraftTransactionModel);
+
+                // journal entrys
+
+                try {
+                    // post journal entry for overdraft mapping
+                    postJournalWithdrawal(overdraftContract, token, userProfileDto);
+                } catch (Exception e) {
+                    log.error("Overdraft Create | Exception: ", e);
+                    throw new InternalErrorException(" Error posting journal for overdraft contract : " + e.getLocalizedMessage());
+                }
+        
+
+                return overdraftSessionRepository.save(overdraftSessionModel);
+
+        //    } else if (overdraftSession.getTransactionType().equals("Repayment")) {
+                
+        //         repayment calculation / Journal entrys
+
+        //         if (overdraftContract.getTotalPrincipal() < overdraftSession.getAmount()) {
+        //             throw new InternalErrorException("Customer overdraft limit exceeded");
+        //         } 
+
+        //         overdraftContract.setTotalPrincipal(overdraftContract.getTotalPrincipal() - overdraftSession.getAmount());
+        //         overdraftContactRepository.save(overdraftContract);
+
+        //         OverdraftSessionModel overdraftSessionModel = new OverdraftSessionModel();
+        //         overdraftSessionModel.setOverdraftId(overdraftContract.getId());
+        //         overdraftSessionModel.setPrincipal(overdraftSession.getAmount());
+        //         overdraftSessionModel.setAccruedInterest(0.0);
+        //         overdraftSessionModel.setTaxesAndCharges(0.0);
+        //         overdraftSessionModel.setStatus("ACTIVE");
+        //         overdraftSessionModel.setDueDate(new Timestamp(System.currentTimeMillis()));
+        //         overdraftSessionModel.setDateCreated(new Timestamp(System.currentTimeMillis()));
+        //         return overdraftSessionRepository.save(overdraftSessionModel);
+
+
+
+            } else {
+                throw new InternalErrorException("Invalid transaction type");
             }
-    
-
-            return overdraftSessionRepository.save(overdraftSessionModel);
-
-    //    } else if (overdraftSession.getTransactionType().equals("Repayment")) {
-            
-    //         repayment calculation / Journal entrys
-
-    //         if (overdraftContract.getTotalPrincipal() < overdraftSession.getAmount()) {
-    //             throw new InternalErrorException("Customer overdraft limit exceeded");
-    //         } 
-
-    //         overdraftContract.setTotalPrincipal(overdraftContract.getTotalPrincipal() - overdraftSession.getAmount());
-    //         overdraftContactRepository.save(overdraftContract);
-
-    //         OverdraftSessionModel overdraftSessionModel = new OverdraftSessionModel();
-    //         overdraftSessionModel.setOverdraftId(overdraftContract.getId());
-    //         overdraftSessionModel.setPrincipal(overdraftSession.getAmount());
-    //         overdraftSessionModel.setAccruedInterest(0.0);
-    //         overdraftSessionModel.setTaxesAndCharges(0.0);
-    //         overdraftSessionModel.setStatus("ACTIVE");
-    //         overdraftSessionModel.setDueDate(new Timestamp(System.currentTimeMillis()));
-    //         overdraftSessionModel.setDateCreated(new Timestamp(System.currentTimeMillis()));
-    //         return overdraftSessionRepository.save(overdraftSessionModel);
-
-
-
+        
         } else {
-            throw new InternalErrorException("Invalid transaction type");
-        }
+            throw new InternalErrorException("Overdraft contract not found");
+        }  
 
     }
 
