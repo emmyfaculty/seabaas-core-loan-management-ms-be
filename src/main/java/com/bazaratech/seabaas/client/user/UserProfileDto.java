@@ -51,3 +51,4 @@ public class UserProfileDto {
     private String tenant_id;
     private List<String> permissions;
 }
+
