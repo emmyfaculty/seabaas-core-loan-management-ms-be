@@ -18,13 +18,7 @@ import com.bazaratech.seabaas.dto.response.LoanResponseBodyDto;
 import com.bazaratech.seabaas.dto.response.LoanSuggestionDto;
 import com.bazaratech.seabaas.dto.response.ResponseBodyWrapperDto;
 import com.bazaratech.seabaas.dto.response.ResponseStatusDto;
-import com.bazaratech.seabaas.enums.DisbursementMethodEnum;
-import com.bazaratech.seabaas.enums.LoanActivityState;
-import com.bazaratech.seabaas.enums.LoanActorTypeEnum;
-import com.bazaratech.seabaas.enums.LoanFetchType;
-import com.bazaratech.seabaas.enums.LoanStatus;
-import com.bazaratech.seabaas.enums.LoanTenorPeriod;
-import com.bazaratech.seabaas.enums.RequestStatusEnum;
+import com.bazaratech.seabaas.enums.*;
 import com.bazaratech.seabaas.exceptions.BadRequestException;
 import com.bazaratech.seabaas.exceptions.InternalErrorException;
 import com.bazaratech.seabaas.exceptions.NotFoundException;
@@ -448,6 +442,17 @@ public class LoanService {
         existingLoanRequest.setReviewerBranch(branchCode);
         LoanResponseBodyDto loanResponse;
 
+        if (request.getApprovalStatus().equals(LoanActivityState.IN_ISSUE)) {
+            existingLoanRequest.setApplicationStage(LoanActivityState.IN_ISSUE);
+            existingLoanRequest.setStatus(LoanStatus.CLOSED_REJECTED);
+            existingLoanRequest.setLastModifiedBy(String.format("%s %s",userProfile.getFirstname(), userProfile.getLastname()));
+            existingLoanRequest.setLastModifiedById(userProfile.getId());
+            existingLoanRequest.setLastModifiedDate(getCurrentTimestamp());
+            LoanRequestModel updatedLoanRequest = loanRequestRepository.save(existingLoanRequest);
+            loanResponse = getLoanResponseBodyDto(updatedLoanRequest);
+            return new ResponseBodyWrapperDto<>(createResponseStatusDto(), loanResponse);
+        }
+
         loanResponse = initiateDisbursementAndApproval(existingLoanRequest, userProfile, request, httpServletRequest, accessToken);
 
         systemsAuditUtil.populateSuccessCall(auditLogPublisherService,accessToken,userProfile,httpServletRequest, mapper.writeValueAsString(loanResponse.getLoan()),mapper.writeValueAsString(existingLoanRequest),startTime,"loan-review", loanMap.toString());
@@ -559,7 +564,6 @@ public class LoanService {
 
         String userFullname = String.format("%s %s",user.getFirstname(), user.getLastname());
 
-        existingLoanRequest.setStatus(LoanStatus.CLOSED_REJECTED);
         existingLoanRequest.setLastModifiedBy(userFullname);
         existingLoanRequest.setLastModifiedById(user.getId());
         existingLoanRequest.setLastModifiedDate(getCurrentTimestamp());
