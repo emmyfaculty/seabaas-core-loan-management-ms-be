@@ -118,12 +118,12 @@ public class OverdraftController {
         return ResponseEntity.ok(overdraftService.getOverdraftSessionPreOverdraft(overdraftId)); 
     }
 
-    @PostMapping(value = "/overdraft-transaction",consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
-    public OverdraftSessionModel postOverdraftWithdrawal(@RequestBody OverdraftSessionDto overdraftSession, @RequestHeader("Authorization") String authorizationHeader) {
-        String token = retrieveToken(authorizationHeader);
-        UserProfileDto userProfile = CommonUtil.getUserDetails(retrieveUserDetailsService, token);
-        return overdraftService.createOverdraftSession(overdraftSession, token, userProfile);
-    }
+    // @PostMapping(value = "/overdraft-transaction",consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
+    // public OverdraftSessionModel postOverdraftWithdrawal(@RequestBody OverdraftSessionDto overdraftSession, @RequestHeader("Authorization") String authorizationHeader) {
+    //     String token = retrieveToken(authorizationHeader);
+    //     UserProfileDto userProfile = CommonUtil.getUserDetails(retrieveUserDetailsService, token);
+    //     return overdraftService.createOverdraftSession(overdraftSession, token, userProfile);
+    // }
 
     @GetMapping(value = "/transaction-history", produces = MediaType.APPLICATION_JSON_VALUE) 
     public ResponseEntity<List<OverdraftTransactionModel>> getTransactions(@RequestParam UUID accountUUID, @RequestHeader("Authorization") String authorizationHeader) {
