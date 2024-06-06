@@ -40,6 +40,7 @@ import java.util.Optional;
 import java.util.UUID;
 import java.util.stream.Collectors;
 
+import static com.bazaratech.seabaas.util.CommonUtil.logLoanActivities;
 import static com.bazaratech.seabaas.util.DateTimeUtil.getCurrentTimestamp;
 
 public class DashboardFiltersCommonUtil {
@@ -218,8 +219,8 @@ public class DashboardFiltersCommonUtil {
         // log loan activities
         systemsAuditUtil.populateSuccessCall(auditLogPublisherService, token, userProfile, httpServletRequest,
                 "", "", startTime, "cancel-loan", "");
-        logLoanActivities(existingLoan, LoanActivityState.CANCELLED, "Individual loan booking cancelled by " +
-                String.format("%s %s", userProfile.getFirstname(), userProfile.getLastname()), loanActivityRepository);
+        logLoanActivities(existingLoan.getLoanId(), "CANCELLED", "Individual loan booking cancelled by " +
+                String.format("%s %s", userProfile.getFirstname(), userProfile.getLastname()),userProfile,"", loanActivityRepository);
 
         return new ResponseBodyWrapperDto<>(createResponseStatusDto(), loanResponse);
     }
@@ -426,20 +427,6 @@ public class DashboardFiltersCommonUtil {
                 criteriaBuilder.equal(root.get("isLoanRequest"), true));
 
         return loanRequestRepository.findAll(spec, pageable);
-    }
-
-    private static void logLoanActivities(LoanModelInterface loan, LoanActivityState state, String message, LoanActivityRepository loanActivityRepository) {
-        LoanActivityModel loanActivityModel = new LoanActivityModel();
-        loanActivityModel.setCreatedBy(loan.getCreatedBy());
-        loanActivityModel.setLoanId(loan.getLoanId());
-        loanActivityModel.setDateCreated(getCurrentTimestamp());
-        loanActivityModel.setAction(state); //The state depends on the loan approval level
-        loanActivityModel.setCreatedById(loan.getCreatedById());
-        loanActivityModel.setCommentText(message);
-        loanActivityModel.setTenantId(loan.getTenantId());
-        loanActivityModel.setLoanId(loan.getLoanId());
-
-        loanActivityRepository.save(loanActivityModel);
     }
 
     public static LocalDate extractDatePartFromString(String dateString) {
