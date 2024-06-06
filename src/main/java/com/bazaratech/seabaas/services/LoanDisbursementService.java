@@ -31,6 +31,7 @@ import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.google.gson.Gson;
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.transaction.Transactional;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang.StringUtils;
@@ -97,7 +98,7 @@ public class LoanDisbursementService {
         this.loanRepaymentScheduleRepository = loanRepaymentScheduleRepository;
     }
 
-    public void disburseLoanToCustomer(LoanRequestModel loanRequest, String accessToken, Map<String, String> loanMap) {
+    public void disburseLoanToCustomer(LoanRequestModel loanRequest, String accessToken, Map<String, String> loanMap, HttpServletRequest httpServletRequest) {
 
         UserProfileDto userProfile = CommonUtil.getUserDetails(retrieveUserDetailsService, accessToken);
         AccountEventEnum eventName = AccountEventEnum.Disbursement;
@@ -178,7 +179,7 @@ public class LoanDisbursementService {
                 loanRequestRepository.save(loanRequest);
 
                 //upon successful disbursement generate repayment schedule
-                generateRepaymentSchedule(updatedLoanModel.getLoanId(), accessToken, userProfile, loanMap);
+                generateRepaymentSchedule(updatedLoanModel.getLoanId(), accessToken, userProfile, loanMap, httpServletRequest);
 
                 loanDisbursements.stream()
                         .filter(disbursement -> disbursement.getRequestId().equals(loanRequest.getRequestId()))
@@ -213,8 +214,8 @@ public class LoanDisbursementService {
     }
 
     @Async
-    protected void generateRepaymentSchedule(UUID loanId, String accessToken, UserProfileDto userProfile, Map<String, String> loanMap) {
-        loanRepaymentScheduleService.generateLoanRepaymentSchedule(loanId, accessToken,null,userProfile, false);
+    protected void generateRepaymentSchedule(UUID loanId, String accessToken, UserProfileDto userProfile, Map<String, String> loanMap, HttpServletRequest httpServletRequest) {
+        loanRepaymentScheduleService.generateLoanRepaymentSchedule(loanId, accessToken,httpServletRequest,userProfile, false);
 
         Collection<LoanRepaymentScheduleModel> repaymentScheduleModelCollection = loanRepaymentScheduleRepository.findByLoanId(loanId);
         LocalDateTime dueDate = getLongestDueDateForLoanId(repaymentScheduleModelCollection, loanId);

@@ -18,7 +18,6 @@ public class OverdraftSessionDto {
     
     private UUID customerId;
     private String accountNumber;
-    private UUID accountUUID;
     private Double amount;
     private OverdraftTransactionTypeEnum transactionType;
 

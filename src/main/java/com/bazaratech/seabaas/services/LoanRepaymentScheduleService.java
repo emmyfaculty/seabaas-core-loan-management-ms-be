@@ -22,6 +22,7 @@ import com.bazaratech.seabaas.repository.LoanRequestRepository;
 import com.bazaratech.seabaas.util.SystemsAuditUtil;
 import jakarta.servlet.http.HttpServletRequest;
 
+import java.math.BigDecimal;
 import java.util.ArrayList;
 
 import org.modelmapper.ModelMapper;
@@ -494,11 +495,13 @@ public class LoanRepaymentScheduleService {
                 denominator = 100;
             }
 
-            if(loanDetails.getInterestRate() != 0.0 || loanDetails.getInterestRate() != null){ 
-                rate = (double) loanDetails.getInterestRate() / denominator;
-            }
+        BigDecimal interestRate = loanDetails.getInterestRate();
 
-        
+        if (interestRate != null && interestRate.compareTo(BigDecimal.ZERO) != 0) {
+            rate = interestRate.doubleValue() / denominator;
+        }
+
+
 
         EffectiveLoanDetailsDto effectiveLoanDetails = new EffectiveLoanDetailsDto();
         effectiveLoanDetails.setRate(rate);
