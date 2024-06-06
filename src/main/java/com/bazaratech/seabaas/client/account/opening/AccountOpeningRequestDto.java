@@ -5,6 +5,8 @@ import com.fasterxml.jackson.annotation.JsonProperty;
 import lombok.Getter;
 import lombok.Setter;
 
+import java.math.BigDecimal;
+
 @Getter
 @Setter
 @JsonIgnoreProperties(ignoreUnknown = true)
@@ -110,22 +112,22 @@ public class AccountOpeningRequestDto {
     private String referralCode;
 */
     @JsonProperty("accountCategory")
-    private int accountCategory;
+    private BigDecimal accountCategory;
     @JsonProperty("dateApproved")
     private String dateApproved;
 
     @JsonProperty("minBalance")
-    private int minBalance;
+    private BigDecimal minBalance;
 
     @JsonProperty("maxBalance")
-    private int maxBalance;
+    private BigDecimal maxBalance;
 
     @JsonProperty("maxDailyCredit")
-    private int maxDailyCredit;
+    private BigDecimal maxDailyCredit;
 
     @JsonProperty("maxDailyDebit")
-    private int maxDailyDebit;
+    private BigDecimal maxDailyDebit;
 
     @JsonProperty("maxOneTimeDebit")
-    private int maxOneTimeDebit;
+    private BigDecimal maxOneTimeDebit;
 }

@@ -335,14 +335,14 @@ public class CommonUtil {
         accountOpeningRequestDto.setBranchCodeOfInitiator(loanModel.getInitiatorBranch());
         accountOpeningRequestDto.setBranchCodeOfApprover(loanModel.getReviewerBranch());
         accountOpeningRequestDto.setDateApproved(convertDateString(new Date().toString()));
-        accountOpeningRequestDto.setMinBalance(Integer.parseInt(propConfigs.getMinBalance()));
-        accountOpeningRequestDto.setMaxBalance(Integer.parseInt(propConfigs.getMaxBalance()));
-        accountOpeningRequestDto.setMaxDailyCredit(Integer.parseInt(propConfigs.getMaxDailyCredit()));
-        accountOpeningRequestDto.setMaxDailyDebit(Integer.parseInt(propConfigs.getMaxDailyDebit()));
-        accountOpeningRequestDto.setMaxOneTimeDebit(Integer.parseInt(propConfigs.getMaxOneTimeDebit()));
+        accountOpeningRequestDto.setMinBalance(BigDecimal.valueOf(Long.parseLong(propConfigs.getMinBalance())));
+        accountOpeningRequestDto.setMaxBalance(BigDecimal.valueOf(Long.parseLong(propConfigs.getMaxBalance())));
+        accountOpeningRequestDto.setMaxDailyCredit(BigDecimal.valueOf(Long.parseLong(propConfigs.getMaxDailyCredit())));
+        accountOpeningRequestDto.setMaxDailyDebit(BigDecimal.valueOf(Long.parseLong(propConfigs.getMaxDailyDebit())));
+        accountOpeningRequestDto.setMaxOneTimeDebit(BigDecimal.valueOf(Long.parseLong(propConfigs.getMaxOneTimeDebit())));
         accountOpeningRequestDto.setTenantId(loanModel.getTenantId());
         accountOpeningRequestDto.setFreezeCode(propConfigs.getFreezeCode());
-        accountOpeningRequestDto.setAccountCategory(Integer.parseInt(propConfigs.getAccountCategory()));
+        accountOpeningRequestDto.setAccountCategory(BigDecimal.valueOf(Long.parseLong(propConfigs.getAccountCategory())));
         accountOpeningRequestDto.setParentLedgerId(loanModel.getDisbursementAccountLedgerId());
 
         return accountOpeningRequestDto;
@@ -384,7 +384,7 @@ public class CommonUtil {
             LoanActivityModel response = loanActivityRepository.save(loanActivityModel);
             log.info("CommonUtil | logLoanActivities | Persisted | object: {}", new ObjectMapper().writeValueAsString(response));
         }catch (Exception e){
-            e.printStackTrace();
+            log.error("CommonUtil | logLoanActivities | Exception: {}",e.getLocalizedMessage());
         }
 
     }

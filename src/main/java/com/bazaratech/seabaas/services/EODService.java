@@ -103,7 +103,7 @@ public class EODService {
         log.info("EodActivitiesService | STARTED");
 
         updateLoanRepaymentStatus(accessToken);
-        processScheduledDisbursement(accessToken, loanMap);
+        processScheduledDisbursement(accessToken, loanMap, httpServletRequest);
         processDisbursedLoans(accessToken);
 
         systemsAuditUtil.populateSuccessCall(auditLogPublisherService,accessToken,userProfile,httpServletRequest, "",""
@@ -181,14 +181,14 @@ public class EODService {
 
     }
 
-    private void processScheduledDisbursement(String accessToken, Map<String, String> loanMap) {
+    private void processScheduledDisbursement(String accessToken, Map<String, String> loanMap, HttpServletRequest httpServletRequest) {
         loanRequestRepository.findAllByStatusInAndLoanTypeNameIn(Arrays.asList(LoanStatus.APPROVED), Arrays.asList(LoanTypesEnum.CORPORATE.name(), LoanTypesEnum.INDIVIDUAL.name()))
                 .stream()
                 .filter(CommonUtil::hasAnyDueDisbusement)
                 .forEach(loanRequest -> {
                     log.info("Processing Loan disbursement for Loan Request ID [" + loanRequest.getRequestId() + "]");
                     try {
-                        loanDisbursementService.disburseLoanToCustomer(loanRequest, accessToken, loanMap);
+                        loanDisbursementService.disburseLoanToCustomer(loanRequest, accessToken, loanMap, httpServletRequest);
                     } catch (Exception e) {
                         log.error(
                                 "EodActivitiesService | Error disbursing loan for Loan Request ID [" + loanRequest.getLoanId() + "]",
