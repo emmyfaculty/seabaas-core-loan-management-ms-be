@@ -51,6 +51,7 @@ public class LoanDraftDto {
     private Boolean isDisburseNotReq;
     private String notificationChannel;
     private String repaymentChannel;
+    private String email;
     private RepaymentAccountSourceEnum repaymentSource;
     private String repaymentAcct;
     private LoanStatus status;

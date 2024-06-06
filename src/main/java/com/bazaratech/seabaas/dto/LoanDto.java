@@ -63,6 +63,7 @@ public class LoanDto {
     private String supportingDocument;
     private String currency;
     private String channel;
+    private String email;
     private DisbursementAccountSourceEnum disbursementAccountSource;
     private InterestAccrualOptionEnum interestAccrualOption;
     private UUID productId;
