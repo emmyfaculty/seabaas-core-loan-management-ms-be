@@ -47,6 +47,8 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
 
+import static com.bazaratech.seabaas.util.CommonUtil.extractBranchCode;
+
 
 @Service
 public class OverdraftService {
@@ -332,6 +334,11 @@ public class OverdraftService {
     
     private void postJournalMapping(OverdraftContractModel overdraft, String accessToken, UserProfileDto userProfileDto) {
 
+        String branchCode = "HQ";
+        if (userProfileDto != null && userProfileDto.getBranch_code() != null){
+            branchCode = extractBranchCode(userProfileDto.getBranch_code().get(0));
+        }
+
         try {
             // get loan product accounting entry details
             ProductResponseDto productResponseDto = productDetails.retrieveProductDetails(overdraft.getProductId(),
@@ -360,8 +367,8 @@ public class OverdraftService {
                     .loanContractId( overdraft.getAccountNumber())
                     .transactionSource(TRANSACTION_SOURCE)
                     .transactionSubSource(TRANSACTION_SUBSOURCE)
-                    .initiatedByBranchCode(userProfileDto.getBranch())
-                    .approvedByBranchCode(userProfileDto.getBranch())
+                    .initiatedByBranchCode(branchCode)
+                    .approvedByBranchCode(branchCode)
                     .thirdPartySource(SYSTEM_NAME)
                     .currencyCode(overdraft.getCurrency())
                     .approvedDate(getUTCDateTimeStamp())
@@ -382,6 +389,11 @@ public class OverdraftService {
     }
 
     private void postJournalWithdrawal(OverdraftContractModel overdraft, String accessToken, UserProfileDto userProfileDto) {
+
+        String branchCode = "HQ";
+        if (userProfileDto != null && userProfileDto.getBranch_code() != null){
+            branchCode = extractBranchCode(userProfileDto.getBranch_code().get(0));
+        }
 
         try {
             // get loan product accounting entry details
@@ -411,8 +423,8 @@ public class OverdraftService {
                     .loanContractId( overdraft.getAccountNumber())
                     .transactionSource(TRANSACTION_SOURCE)
                     .transactionSubSource(TRANSACTION_SUBSOURCE)
-                    .initiatedByBranchCode(userProfileDto.getBranch())
-                    .approvedByBranchCode(userProfileDto.getBranch())
+                    .initiatedByBranchCode(branchCode)
+                    .approvedByBranchCode(branchCode)
                     .thirdPartySource(SYSTEM_NAME)
                     .currencyCode(overdraft.getCurrency())
                     .approvedDate(getUTCDateTimeStamp())
