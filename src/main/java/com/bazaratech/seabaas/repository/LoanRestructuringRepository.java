@@ -9,7 +9,7 @@ import java.util.Optional;
 import java.util.UUID;
 
 @Repository
-public interface LoanRestructuringRepository extends JpaRepository<LoanRestructuring, Long > {
+public interface LoanRestructuringRepository extends JpaRepository<LoanRestructuring, UUID > {
     Optional<LoanRestructuring> findByLoanId(UUID loan);
     Optional<LoanRestructuring> findByLoanRequestId(UUID loanRequestId);
     Optional<LoanRestructuring> findByLoanIdAndStatus(UUID loanId, RestructuringStatus status);

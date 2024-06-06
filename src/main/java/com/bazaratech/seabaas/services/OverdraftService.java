@@ -248,6 +248,9 @@ public class OverdraftService {
         return overdraftContactRepository.findAllByCustomerId(CustomerID);
     }
 
+    public List<OverdraftSessionModel> getOverdraftSessionPreOverdraft(UUID OverdraftId) {
+        return overdraftSessionRepository.findAllByOverdraftId(OverdraftId);
+    }
 
     public OverdraftSessionModel createOverdraftSession(OverdraftSessionDto overdraftSession, String token, UserProfileDto userProfileDto) {
 
@@ -329,8 +332,6 @@ public class OverdraftService {
         }  
 
     }
-
-
     
     private void postJournalMapping(OverdraftContractModel overdraft, String accessToken, UserProfileDto userProfileDto) {
 
