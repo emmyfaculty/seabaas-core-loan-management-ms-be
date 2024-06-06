@@ -101,7 +101,7 @@ public class LoanLiquidationService {
 
             LoanLiquidationReviewDto loanLiquidationReviewDto = new LoanLiquidationReviewDto();
             loanLiquidationReviewDto.setApprovalStatus(LoanRequestReview.APPROVED);
-            loanLiquidationReviewDto.setLoanRequestId(liquidationModel.getLoanRequestId());
+            loanLiquidationReviewDto.setRequestId(liquidationModel.getLoanRequestId());
 
            return automaticallyApproveLoanLiquidation(loanLiquidationReviewDto, userProfileDto, token, httpServletRequest, LiquidationEvent.FULL_LIQUIDATION);
         }
@@ -141,7 +141,7 @@ public class LoanLiquidationService {
         if (userProfileDto.getIs_superuser()) {
             LoanLiquidationReviewDto loanLiquidationReviewDto = new LoanLiquidationReviewDto();
             loanLiquidationReviewDto.setApprovalStatus(LoanRequestReview.APPROVED);
-            loanLiquidationReviewDto.setLoanRequestId(liquidationModel.getLoanRequestId());
+            loanLiquidationReviewDto.setRequestId(liquidationModel.getLoanRequestId());
 
             return automaticallyApproveLoanLiquidation(loanLiquidationReviewDto, userProfileDto, token, httpServletRequest, LiquidationEvent.PARTIAL_LIQUIDATION);
         }
@@ -159,7 +159,7 @@ public class LoanLiquidationService {
 
         validateThatUserHasTheRightAuthority(userProfileDto, false);
         String responseMessage = "";
-        LoanLiquidationModel loanLiquidationModel = getLoanLiquidationModel(loanLiquidationReviewDto.getLoanRequestId());
+        LoanLiquidationModel loanLiquidationModel = getLoanLiquidationModel(loanLiquidationReviewDto.getRequestId());
 
         LoanModel loan = getDisbursedLoan(loanLiquidationModel.getLoanId());
 
@@ -207,7 +207,7 @@ public class LoanLiquidationService {
 
         validateThatUserHasTheRightAuthority(userProfileDto, false);
         String responseMessage = "";
-        LoanLiquidationModel loanLiquidationModel = getLoanLiquidationModel(loanLiquidationReviewDto.getLoanRequestId());
+        LoanLiquidationModel loanLiquidationModel = getLoanLiquidationModel(loanLiquidationReviewDto.getRequestId());
 
         LoanModel loan = getDisbursedLoan(loanLiquidationModel.getLoanId());
 
