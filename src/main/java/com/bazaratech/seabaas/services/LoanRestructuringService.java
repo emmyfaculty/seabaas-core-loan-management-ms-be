@@ -25,7 +25,6 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.modelmapper.ModelMapper;
 import org.springframework.http.HttpStatus;
-import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -217,6 +216,16 @@ public class LoanRestructuringService {
         loanRequestModel.setReviewedDate(getCurrentTimestamp());
         loanRequestModel.setReviewer(String.format("%s %s", userProfile.getFirstname(), userProfile.getLastname()));
         loanRequestModel.setReviewerBranch(branchCode);
+
+        if (request.getApprovalStatus().equals(LoanActivityState.IN_ISSUE)) {
+            loanRequestModel.setApplicationStage(LoanActivityState.IN_ISSUE);
+            loanRequestModel.setStatus(LoanStatus.CLOSED_REJECTED);
+            loanRequestModel.setLastModifiedBy(String.format("%s %s",userProfile.getFirstname(), userProfile.getLastname()));
+            loanRequestModel.setLastModifiedById(userProfile.getId());
+            loanRequestModel.setLastModifiedDate(getCurrentTimestamp());
+            LoanRequestModel updatedLoanRequest = loanRequestRepository.save(loanRequestModel);
+            return getLoanResponseBodyDto(updatedLoanRequest);
+        }
 
         return loanService.initiateDisbursementAndApproval(loanRequestModel, userProfile, request, httpServletRequest, token);
     }
