@@ -13,7 +13,7 @@ import java.util.UUID;
 @ToString
 public class LoanLiquidationReviewDto {
     @NotNull(message = "loan request id cannot be null")
-    private UUID loanRequestId;
+    private UUID requestId;
     @NotNull(message = "approval status cannot be null")
     private LoanRequestReview approvalStatus;
 }
