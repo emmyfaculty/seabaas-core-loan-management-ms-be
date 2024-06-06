@@ -53,11 +53,26 @@ public class OverdraftContractModel {
     @Column(name = "total_principal")
     private Double totalPrincipal;
 
+    @Column(name = "total_penalty")
+    private Double totalPenalty;
+
     @Column(name = "total_accrued_interest")
     private Double totalAccruedInterest;
 
     @Column(name = "total_taxes_and_charges")
     private Double totalTaxesAndCharges;
+
+    @Column(name = "total_principal_paid")
+    private Double totalPrincipalPaid;
+
+    @Column(name = "total_interest_paid")
+    private Double totalInterestPaid;
+
+    @Column(name = "total_taxes_and_charges_paid")
+    private Double totalTaxesAndChargesPaid;
+
+    @Column(name = "total_penalty_paid")
+    private Double totalPenaltyPaid;
 
     @Column(name = "interest_rate")
     private Integer interestRate;
