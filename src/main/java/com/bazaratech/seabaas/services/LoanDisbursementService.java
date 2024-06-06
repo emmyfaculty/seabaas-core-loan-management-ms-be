@@ -402,6 +402,9 @@ public class LoanDisbursementService {
         chargeAndTaxModel.setLastModifiedDate(LocalDateTime.now());
         chargeAndTaxModel.setLastModifiedBy(SYSTEM_NAME);
         chargeAndTaxModel.setCreatedById(loanDetailDto.getCreatedById());
+        if (!loanDetailDto.isRequest()) {
+            chargeAndTaxModel.setLoanId(loanDetailDto.getId());
+        }
         ChargeAndTaxModel updatedChargeAndTaxModel = chargesAndTaxesRepository.save(chargeAndTaxModel);
         addJournalTransactionIdAndRecordIdToMap(responseStatus.getTransactionId(), updatedChargeAndTaxModel.getId());
         return responseStatus;
@@ -506,10 +509,13 @@ public class LoanDisbursementService {
         chargeModel.setInitiateChargeDeduction(true);
         chargeModel.setJournalPosted(false);
         chargeModel.setChargeTaxRequestJson(journalRequestJson);
-        chargeModel.setDisbursementTranchId(disbursementModel);
+        chargeModel.setDisbursementId(disbursementModel);
         chargeModel.setCreatedBy(SYSTEM_NAME);
         chargeModel.setCreatedById(loanDetailDto.getCreatedById());
         chargeModel.setDateCreated(LocalDateTime.now());
+        if (disbursementModel.getLoanId() != null) {
+            chargeModel.setLoanId(disbursementModel.getLoanId());
+        }
         ChargeAndTaxModel chargeAndTaxModel = chargesAndTaxesRepository.save(chargeModel);
 
         return chargeAndTaxModel;

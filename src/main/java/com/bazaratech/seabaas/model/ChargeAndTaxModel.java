@@ -116,9 +116,9 @@ public class ChargeAndTaxModel implements Serializable {
     private String deleteBy;
 
     @JsonBackReference
-    @JoinColumn(name = "tranch_id", referencedColumnName = "id")
+    @JoinColumn(name = "disbursement_id", referencedColumnName = "id")
     @ManyToOne()
-    private LoanDisbursementModel disbursementTranchId;
+    private LoanDisbursementModel disbursementId;
 
     @Column(name = "loan_id")
     private UUID loanId;
