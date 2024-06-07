@@ -908,6 +908,7 @@ public class LoanService {
             loanResponse.setLoanStatus(model.getApplicationStage());
             loanResponse.setProductName(model.getProductName());
             loanResponse.setUpdatedOn(model.getLastModifiedDate());
+            loanResponse.setCreatedOn(model.getDateCreated());
 
             systemsAuditUtil.populateSuccessCall(auditLogPublisherService,token,userProfile,httpServletRequest, "","",startTime,"list-all-active-loans", loanMap.toString());
 
