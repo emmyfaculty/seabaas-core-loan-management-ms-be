@@ -173,6 +173,9 @@ public class LoanDisbursementService {
                 updateLoanRestructureWithLoanId(loanRequest, updatedLoanModel, userProfile);
 
                 loanRequest.setLoanId(loanModel.getLoanId());
+                loanRequest.setIsLoanRequest(false);
+                loanRequest.setIsLoanRecord(false);
+                loanRequest.setIsLoanDraft(false);
                 loanRequestRepository.save(loanRequest);
 
                 //upon successful disbursement generate repayment schedule
