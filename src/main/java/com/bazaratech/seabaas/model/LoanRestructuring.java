@@ -47,13 +47,16 @@ public class LoanRestructuring implements Serializable {
     @Column(name = "bvn")
     private String bvn;
 
-    @NotNull
     @Column(name = "loan_id")
     private UUID loanId;
 
     @NotNull
     @Column(name = "old_loan_id")
     private UUID oldLoanId;
+
+    @NotNull
+    @Column(name = "loan_request_id")
+    private UUID loanRequestId;
 
     @NotNull
     @Column(name = "old_principal")
@@ -71,11 +74,14 @@ public class LoanRestructuring implements Serializable {
     @Column(name = "total_interest_accrued")
     private BigDecimal totalInterestAccrued;
 
+    @Column(name = "total_principal_owed")
+    private BigDecimal totalPrincipalOwed;
+
     @Column(name = "old_interest_rate")
-    private Integer oldInterestRate;
+    private BigDecimal oldInterestRate;
 
     @Column(name = "new_interest_rate")
-    private Integer newInterestRate;
+    private BigDecimal newInterestRate;
 
     @Column(name = "old_tenor_value")
     private Integer oldTenorValue;

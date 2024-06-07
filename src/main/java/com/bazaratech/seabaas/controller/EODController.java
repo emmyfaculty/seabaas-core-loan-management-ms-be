@@ -25,6 +25,8 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.util.HashMap;
+import java.util.Map;
 import java.util.UUID;
 
 import static com.bazaratech.seabaas.util.CommonUtil.isCorporateLoan;
@@ -50,14 +52,14 @@ public class EODController {
     }
 
     @GetMapping(value = "/run",produces = MediaType.APPLICATION_JSON_VALUE)
-    public ResponseEntity<ResponseBodyWrapperDto<String>> getLoanActivityByLoanId(
+    public ResponseEntity<ResponseBodyWrapperDto<String>> runEodSerivce(
             @RequestHeader("Authorization") String authorizationHeader,
             HttpServletRequest httpServletRequest) {
 
        String token = retrieveToken(authorizationHeader);
        UserProfileDto userProfile = CommonUtil.getUserDetails(retrieveUserDetailsService, token);
-
-        eodService.runEODService(httpServletRequest, token, userProfile);
+        Map<String, String> loanMap = new HashMap<>();
+        eodService.runEODService(httpServletRequest, token, userProfile,loanMap);
         
         return ResponseEntity.ok().build();
     }

@@ -7,11 +7,9 @@ import com.bazaratech.seabaas.dto.request.LoanCheckerRequestDto;
 import com.bazaratech.seabaas.dto.request.RequestBodyWrapperDraftDto;
 import com.bazaratech.seabaas.dto.request.RequestBodyWrapperDto;
 import com.bazaratech.seabaas.dto.request.RequestBodyWrapperLoanRoutingDto;
-import com.bazaratech.seabaas.dto.response.LoanResponseBodyDto;
-import com.bazaratech.seabaas.dto.response.LoanSuggestionDto;
-import com.bazaratech.seabaas.dto.response.ResponseBodyWrapperDto;
-import com.bazaratech.seabaas.dto.response.ResponseStatusDto;
+import com.bazaratech.seabaas.dto.response.*;
 import com.bazaratech.seabaas.enums.LoanActivityState;
+import com.bazaratech.seabaas.enums.LoanFetchType;
 import com.bazaratech.seabaas.enums.LoanTypesEnum;
 import com.bazaratech.seabaas.services.LoanService;
 import com.bazaratech.seabaas.util.CommonUtil;
@@ -90,7 +88,7 @@ public class LoanController {
     @PostMapping(consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
     @ResponseBody
     public ResponseEntity<ResponseBodyWrapperDto<LoanResponseBodyDto>> create(@RequestHeader("Authorization") String authorizationHeader,
-                                 @Valid @RequestBody RequestBodyWrapperDto request, BindingResult result, @RequestParam(value = "loanType", required = false) LoanTypesEnum loanType){
+                                                                                     @Valid @RequestBody RequestBodyWrapperDto request, BindingResult result, @RequestParam(value = "loanType", required = false) LoanTypesEnum loanType){
         token = retrieveToken(authorizationHeader);
         userProfile = CommonUtil.getUserDetails(retrieveUserDetailsService, token);
 
@@ -102,7 +100,7 @@ public class LoanController {
             return ResponseEntity.badRequest().body(new ResponseBodyWrapperDto<>(statusDto,null));
         }
         if (isCorporateLoan(loanType)){
-            return ResponseEntity.ok(corporateLoanService.createLoan(request,token,httpServletRequest,userProfile));
+            return ResponseEntity.ok(corporateLoanService.createLoanRequest(request,token,httpServletRequest,userProfile));
         }
         return ResponseEntity.ok(loanService.createLoan(request, token, httpServletRequest,userProfile));
     }
@@ -169,9 +167,8 @@ public class LoanController {
                     @Content(schema = @Schema(implementation = RequestBodyWrapperDto.class), mediaType = "application/json") }),
             @ApiResponse(responseCode = "401",description = "Unauthorized", content = { @Content(schema = @Schema()) }),
             @ApiResponse(responseCode = "500", content = { @Content(schema = @Schema()) }) })
-    @PostMapping(value = "/confirm-action/{loanId}", produces = MediaType.APPLICATION_JSON_VALUE)
-    public ResponseEntity<ResponseBodyWrapperDto<LoanResponseBodyDto>> confirmAction(@PathVariable UUID loanId,
-                                                                                     @RequestHeader("Authorization") String authorizationHeader,
+    @PostMapping(value = "/confirm-action", produces = MediaType.APPLICATION_JSON_VALUE)
+    public ResponseEntity<ResponseBodyWrapperDto<LoanResponseBodyDto>> confirmAction(@RequestHeader("Authorization") String authorizationHeader,
                                                                                      @RequestParam(value = "loanType", required = false) LoanTypesEnum loanType,
                                                                                      HttpServletRequest httpServletRequest,
                                                                                      @RequestBody LoanCheckerRequestDto request) {
@@ -179,9 +176,9 @@ public class LoanController {
         userProfile = CommonUtil.getUserDetails(retrieveUserDetailsService, token);
 
         if (isCorporateLoan(loanType)){
-            return ResponseEntity.ok(corporateLoanService.confirmLoanAction(loanId,request,httpServletRequest, token,userProfile));
+            return ResponseEntity.ok(corporateLoanService.confirmLoanAction(request,httpServletRequest, token,userProfile));
         }
-        return ResponseEntity.ok(loanService.confirmLoanAction(loanId,request, httpServletRequest, token, userProfile));
+        return ResponseEntity.ok(loanService.confirmLoanAction(request, httpServletRequest, token, userProfile));
     }
 
     @Operation(summary = "Request for loan approval")
@@ -340,6 +337,26 @@ public class LoanController {
         return loanService.retrieveLoanByLoanId(loanId, token,httpServletRequest,userProfile);
     }
 
+    @Operation(summary = "Retrieve loan request by request ID", description = "Retrieve loan request details by request ID")
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "Successful operation", content = {
+                    @Content(mediaType = "application/json", schema = @Schema(implementation = ResponseBodyWrapperDto.class)) }),
+            @ApiResponse(responseCode = "401",description = "Unauthorized", content = { @Content(schema = @Schema()) })
+    })
+    @GetMapping(value = "/request/{requestId}", produces = MediaType.APPLICATION_JSON_VALUE)
+    public ResponseBodyWrapperDto<LoanResponseBodyDto> getLoanRequestByRequestId(@PathVariable("requestId") UUID requestId,
+                                                                                 @RequestHeader("Authorization") String authorizationHeader,
+                                                                                 @RequestParam(value = "loanType", required = false) LoanTypesEnum loanType,
+                                                                                 HttpServletRequest httpServletRequest) {
+        token = retrieveToken(authorizationHeader);
+        userProfile = CommonUtil.getUserDetails(retrieveUserDetailsService, token);
+
+        if (isCorporateLoan(loanType)){
+            return corporateLoanService.retrieveLoanByLoanId(requestId,token,httpServletRequest,userProfile);
+        }
+        return loanService.retrieveLoanRequestByRequestId(requestId, token,httpServletRequest,userProfile);
+    }
+
     @GetMapping(value = "/all", produces = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<ResponseBodyWrapperDto<Page<LoanResponseBodyDto>>> getAllLoans(
             @RequestParam(name = "page", defaultValue = "0") int page,
@@ -425,6 +442,35 @@ public class LoanController {
             return ResponseEntity.ok(corporateLoanService.fetchActiveLoansTiedToAnAccountNumber(accountNumber, CommonUtil.pageable(page,size),httpServletRequest,token,userProfile )).getBody();
         return ResponseEntity.ok(loanService.fetchActiveLoansTiedToAnAccountNumber(accountNumber, CommonUtil.pageable(page, size),httpServletRequest, token, userProfile)).getBody();
     }
+
+
+    @Operation(summary = "Get all loan record by customer id", description = "Retrieve a paginated list of all loan records attached to a customer id")
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "Successful operation", content = {
+                    @Content(mediaType = "application/json", schema = @Schema(implementation = ResponseBodyWrapperDto.class)) }),
+            @ApiResponse(responseCode = "401",description = "Unauthorized", content = { @Content(schema = @Schema()) })
+    })
+    @GetMapping(value = "/customers/{customerId}/loan-details", produces = MediaType.APPLICATION_JSON_VALUE)
+    public ResponseBodyWrapperDto<Page<LoanResponseBodyDto>> fetchApprovedLoansByAccountNumber(@RequestHeader("Authorization") String authorizationHeader,
+                                                                                               @RequestParam(value = "loanType", required = false) LoanTypesEnum loanType,
+                                                                                               @RequestParam(value = "fetchType", defaultValue = "ALL") LoanFetchType fetchType,
+                                                                                               HttpServletRequest httpServletRequest,
+                                                                                               @PathVariable(value = "customerId") String customerId,
+                                                                                               @RequestParam(name = "page", defaultValue = "0") int page,
+                                                                                               @RequestParam(name = "size", defaultValue = "50") int size) {
+
+
+        token = retrieveToken(authorizationHeader);
+        userProfile = CommonUtil.getUserDetails(retrieveUserDetailsService, token);
+
+        if (isCorporateLoan(loanType)){
+
+            return ResponseEntity.ok(corporateLoanService.fetchLoansTiedToACustomerId(customerId.trim(), CommonUtil.pageable(page,size),httpServletRequest,token,userProfile , fetchType)).getBody();
+        }
+
+        return ResponseEntity.ok(loanService.fetchLoansTiedToACustomerId(customerId.trim(), CommonUtil.pageable(page, size),httpServletRequest, token, userProfile, fetchType)).getBody();
+    }
+
     @Operation(summary = "Loan product name and loan ID suggestions", description = "Fetch loan product name and loan id suggestion tied to a customer account name or account number")
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "Successful operation", content = {

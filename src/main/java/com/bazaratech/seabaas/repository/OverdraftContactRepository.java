@@ -17,5 +17,10 @@ public interface OverdraftContactRepository extends JpaRepository<OverdraftContr
 
         Optional<OverdraftContractModel> findByAccountUUID(UUID AccountUUID);
 
-        Optional<OverdraftContractModel> findByAccountUUIDAndStatus(UUID accountUUID, String status);      
+        Optional<OverdraftContractModel> findByAccountUUIDAndStatus(UUID accountUUID, String status);    
+        
+        List<OverdraftContractModel> findAllByCustomerId(UUID customerId);
+
+        Optional<OverdraftContractModel> findByAccountNumberAndStatus(String accountNumber, String status);
+
 }

@@ -119,16 +119,15 @@ public class LoanRestructuringController {
                     @Content(schema = @Schema(implementation = RequestBodyWrapperDto.class), mediaType = "application/json") }),
             @ApiResponse(responseCode = "401",description = "Unauthorized", content = { @Content(schema = @Schema()) }),
             @ApiResponse(responseCode = "500", content = { @Content(schema = @Schema()) }) })
-    @PostMapping(value = "/confirm-action/{loanId}", produces = MediaType.APPLICATION_JSON_VALUE)
-    public ResponseEntity<ResponseBodyWrapperDto<LoanResponseBodyDto>> confirmAction(@PathVariable UUID loanId,
-                                                                                     @RequestHeader("Authorization") String authorizationHeader,
+    @PostMapping(value = "/confirm-action", produces = MediaType.APPLICATION_JSON_VALUE)
+    public ResponseEntity<ResponseBodyWrapperDto<LoanResponseBodyDto>> confirmAction(@RequestHeader("Authorization") String authorizationHeader,
                                                                                      HttpServletRequest httpServletRequest,
                                                                                      @RequestBody LoanCheckerRequestDto request) {
         token = retrieveToken(authorizationHeader);
         UserProfileDto userProfile = CommonUtil.getUserDetails(retrieveUserDetailsService, token);
 
 
-        return ResponseEntity.ok(loanRestructuringService.reviewLoanRestructuring(loanId, userProfile, request, token, httpServletRequest));
+        return ResponseEntity.ok(loanRestructuringService.reviewLoanRestructuring(userProfile, request, token, httpServletRequest));
     }
 
 
@@ -138,13 +137,13 @@ public class LoanRestructuringController {
                     @Content(mediaType = "application/json", schema = @Schema(implementation = ResponseBodyWrapperDto.class)) }),
             @ApiResponse(responseCode = "401",description = "Unauthorized", content = { @Content(schema = @Schema()) })
     })
-    @PostMapping(value = "/request-approval/{loanId}", produces = MediaType.APPLICATION_JSON_VALUE)
-    public ResponseEntity<ResponseBodyWrapperDto<LoanResponseBodyDto>> requestApproval(@PathVariable UUID loanId, @RequestHeader("Authorization") String authorizationHeader
+    @PostMapping(value = "/request-approval/{requestId}", produces = MediaType.APPLICATION_JSON_VALUE)
+    public ResponseEntity<ResponseBodyWrapperDto<LoanResponseBodyDto>> requestApproval(@PathVariable UUID requestId, @RequestHeader("Authorization") String authorizationHeader
                                                                                         , HttpServletRequest httpServletRequest){
         token = retrieveToken(authorizationHeader);
         UserProfileDto userProfile = CommonUtil.getUserDetails(retrieveUserDetailsService, token);
 
-        return ResponseEntity.ok(loanRestructuringService.requestLoanRestructureReview(loanId, token, httpServletRequest, userProfile));
+        return ResponseEntity.ok(loanRestructuringService.requestLoanRestructureReview(requestId, token, httpServletRequest, userProfile));
     }
 
 

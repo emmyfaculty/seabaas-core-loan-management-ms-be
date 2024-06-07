@@ -23,6 +23,7 @@ public class AccountRetrieverResponseDto {
     public class AccountValue {
         private int accountId;
         private UUID accountUUID;
+        private String accountName;
         private Double unClearedBalance;
         private Double clearedBalance;
         private Double lienAmount;

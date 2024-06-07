@@ -4,8 +4,6 @@ import static com.bazaratech.seabaas.constants.Constants.*;
 import static com.bazaratech.seabaas.util.DateTimeUtil.getUTCDateTimeStamp;
 
 import com.bazaratech.seabaas.client.account.management.AccountManagementClient;
-import com.bazaratech.seabaas.client.account.management.AccountUpdateRequestDto;
-import com.bazaratech.seabaas.client.account.management.AccountUpdateResponseDto;
 import com.bazaratech.seabaas.client.account.retriever.AccountRetrieverClient;
 import com.bazaratech.seabaas.client.account.retriever.AccountRetrieverResponseDto;
 import com.bazaratech.seabaas.client.audit.AuditLogPublisherService;
@@ -30,6 +28,7 @@ import com.bazaratech.seabaas.model.LoanRepaymentScheduleModel;
 import com.bazaratech.seabaas.repository.EODRecordRepository;
 import com.bazaratech.seabaas.repository.LoanRepaymentScheduleRepository;
 import com.bazaratech.seabaas.repository.LoanRepository;
+import com.bazaratech.seabaas.repository.LoanRequestRepository;
 import com.bazaratech.seabaas.util.CommonUtil;
 import com.bazaratech.seabaas.util.SystemsAuditUtil;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -38,9 +37,8 @@ import jakarta.servlet.http.HttpServletRequest;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.ResponseEntity;
-import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Service;
-import java.time.LocalDate;
+
 import java.time.LocalDateTime;
 import java.util.*;
 
@@ -64,6 +62,7 @@ public class EODService {
     private final AuditLogPublisherService auditLogPublisherService;
     private final LoanRepaymentScheduleService loanRepaymentScheduleService;
     private final ObjectMapper objectMapper;
+    private final LoanRequestRepository loanRequestRepository;
 
     LocalDateTime startTime = LocalDateTime.now();
 
@@ -76,6 +75,7 @@ public class EODService {
 
     public EODService(LoanRepository loanRepository, LoanRepaymentScheduleRepository loanRepaymentScheduleRepository,
                       EODRecordRepository eodRecordRepository, LoanDisbursementService loanDisbursementService,
+                      final LoanRequestRepository loanRequestRepository,
                       AccountRetrieverClient accountRetrieverClient, RetrieveProductDetails productDetails, SystemsAuditUtil systemsAuditUtil, AuditLogPublisherService auditLogPublisherService,
                       TaxDetailRetriever taxDetailRetriever, ObjectMapper objectMapper, ChargeDetailRetriever chargeDetailsRetriever, AccountManagementClient accountManagementClient, LoanRepaymentScheduleService loanRepaymentScheduleService) {
         this.loanRepository = loanRepository;
@@ -91,18 +91,19 @@ public class EODService {
         this.accountManagementClient = accountManagementClient;
         this.loanRepaymentScheduleService = loanRepaymentScheduleService;
         this.objectMapper = objectMapper;
+        this.loanRequestRepository = loanRequestRepository;
     }
 
-    @Async
+    //@Async
     // @Scheduled(cron = "${job.schedules.loan-disbursement-cron}") // run midnight
     // every day
 
-    public String runEODService(HttpServletRequest httpServletRequest, String accessToken, UserProfileDto userProfile) {
+    public String runEODService(HttpServletRequest httpServletRequest, String accessToken, UserProfileDto userProfile, Map<String, String> loanMap) {
         startTime = LocalDateTime.now();
         log.info("EodActivitiesService | STARTED");
 
         updateLoanRepaymentStatus(accessToken);
-        processScheduledDisbursement(accessToken);
+        processScheduledDisbursement(accessToken, loanMap, httpServletRequest);
         processDisbursedLoans(accessToken);
 
         systemsAuditUtil.populateSuccessCall(auditLogPublisherService,accessToken,userProfile,httpServletRequest, "",""
@@ -180,24 +181,20 @@ public class EODService {
 
     }
 
-    private void processScheduledDisbursement(String accessToken) {
-        loanRepository
-                .findAllByStatusInAndLoanTypeNameIn(Arrays.asList(LoanStatus.APPROVED, LoanStatus.DISBURSED), Arrays.asList(LoanTypesEnum.CORPORATE.name(), LoanTypesEnum.INDIVIDUAL.name()))
+    private void processScheduledDisbursement(String accessToken, Map<String, String> loanMap, HttpServletRequest httpServletRequest) {
+        loanRequestRepository.findAllByStatusInAndLoanTypeNameIn(Arrays.asList(LoanStatus.APPROVED), Arrays.asList(LoanTypesEnum.CORPORATE.name(), LoanTypesEnum.INDIVIDUAL.name()))
                 .stream()
-                .filter(loan -> CommonUtil.hasAnyDueTranchDisbusement(loan))
-                .forEach(loan -> {
-                    log.info("Processing Loan disbursement for Loan ID [" + loan.getLoanId() + "]");
-
+                .filter(CommonUtil::hasAnyDueDisbusement)
+                .forEach(loanRequest -> {
+                    log.info("Processing Loan disbursement for Loan Request ID [" + loanRequest.getRequestId() + "]");
                     try {
-                        loanDisbursementService.disburseLoanInTranchesToCustomer(loan, accessToken);
+                        loanDisbursementService.disburseLoanToCustomer(loanRequest, accessToken, loanMap, httpServletRequest);
                     } catch (Exception e) {
                         log.error(
-                                "EodActivitiesService | Error calculating interest for loan ID [" + loan.getLoanId()
-                                        + "]",
+                                "EodActivitiesService | Error disbursing loan for Loan Request ID [" + loanRequest.getLoanId() + "]",
                                 e);
                         return;
                     }
-
                 });
     }
 
@@ -554,6 +551,9 @@ public class EODService {
                                         .approvedDate(getUTCDateTimeStamp())
                                         .initiatedDate(getUTCDateTimeStamp())
                                         .valueDate(getUTCDateTimeStamp())
+                                        .loanContractId(loan.getLoanAccount())
+                                        .isFuture(false)
+                                        .isCrossCurrency(true)
                                         .creditEntries(List.of(chargeCreditEntry))
                                         .debitEntries(List.of(chargeDebitEntry))
                                         .build();
@@ -595,6 +595,9 @@ public class EODService {
                                                         .approvedDate(getUTCDateTimeStamp())
                                                         .initiatedDate(getUTCDateTimeStamp())
                                                         .valueDate(getUTCDateTimeStamp())
+                                                        .loanContractId(loan.getLoanAccount())
+                                                        .isFuture(false)
+                                                        .isCrossCurrency(true)
                                                         .creditEntries(List.of(taxCreditEntry))
                                                         .debitEntries(List.of(taxDebitEntry))
                                                         .build();
@@ -654,6 +657,9 @@ public class EODService {
                                         .approvedDate(getUTCDateTimeStamp())
                                         .initiatedDate(getUTCDateTimeStamp())
                                         .valueDate(getUTCDateTimeStamp())
+                                        .loanContractId(loan.getLoanAccount())
+                                        .isFuture(false)
+                                        .isCrossCurrency(true)
                                         .creditEntries(List.of(taxCreditEntry))
                                         .debitEntries(List.of(taxDebitEntry))
                                         .build();
@@ -706,6 +712,9 @@ public class EODService {
                     .approvedDate(getUTCDateTimeStamp())
                     .initiatedDate(getUTCDateTimeStamp())
                     .valueDate(getUTCDateTimeStamp())
+                    .loanContractId(loan.getLoanAccount())
+                    .isFuture(false)
+                    .isCrossCurrency(true)
                     .creditEntries(List.of(creditEntries))
                     .debitEntries(List.of(debitEntries))
                     .build();
@@ -751,6 +760,9 @@ public class EODService {
                     .approvedDate(getUTCDateTimeStamp())
                     .initiatedDate(getUTCDateTimeStamp())
                     .valueDate(getUTCDateTimeStamp())
+                    .loanContractId(loan.getLoanAccount())
+                    .isFuture(false)
+                    .isCrossCurrency(true)
                     .creditEntries(List.of(creditEntries))
                     .debitEntries(List.of(debitEntries))
                     .build();
@@ -800,6 +812,9 @@ public class EODService {
                     .approvedDate(getUTCDateTimeStamp())
                     .initiatedDate(getUTCDateTimeStamp())
                     .valueDate(getUTCDateTimeStamp())
+                    .loanContractId(loan.getLoanAccount())
+                    .isFuture(false)
+                    .isCrossCurrency(true)
                     .creditEntries(List.of(creditEntries))
                     .debitEntries(List.of(debitEntries))
                     .build();
@@ -815,11 +830,12 @@ public class EODService {
     private void postPrincialPaymentJournal(LoanModel loan, Double amountPaid, String accessToken) {
         try {
             // get loan product accounting entry details
-            ProductResponseDto productResponseDto = productDetails.retrieveProductDetails(loan.getProductId(),
+            /* ProductResponseDto productResponseDto = productDetails.retrieveProductDetails(loan.getProductId(),
                     accessToken);
             AccountingEntryDto accountingEntry = CommonUtil.findAccountingEntryByEventName(
                     productResponseDto.getResponseData().getAccountingEntry(),
                     AccountEventEnum.PrincipalRepayment);
+             */
 
             DebitEntries debitEntries = DebitEntries.builder()
                     .debitAccountNumber(loan.getRepaymentAcct())
@@ -828,7 +844,7 @@ public class EODService {
                     .build();
 
             CreditEntries creditEntries = CreditEntries.builder()
-                    .creditAccountNumber(accountingEntry.getCreditLedger().getAccountNumber())
+                    .creditAccountNumber(loan.getLoanAccount())
                     .creditNarration("Principal Payment | Loan ID [" + loan.getLoanId() + "]")
                     .creditAmount(amountPaid)
                     .build();
@@ -848,6 +864,9 @@ public class EODService {
                     .approvedDate(getUTCDateTimeStamp())
                     .initiatedDate(getUTCDateTimeStamp())
                     .valueDate(getUTCDateTimeStamp())
+                    .loanContractId(loan.getLoanAccount())
+                    .isFuture(false)
+                    .isCrossCurrency(true)
                     .creditEntries(List.of(creditEntries))
                     .debitEntries(List.of(debitEntries))
                     .build();
@@ -906,6 +925,9 @@ public class EODService {
                         .approvedDate(getUTCDateTimeStamp())
                         .initiatedDate(getUTCDateTimeStamp())
                         .valueDate(getUTCDateTimeStamp())
+                        .loanContractId(loan.getLoanAccount())
+                        .isFuture(false)
+                        .isCrossCurrency(true)
                         .creditEntries(List.of(creditEntries))
                         .debitEntries(List.of(debitEntries))
                         .build();
@@ -976,6 +998,10 @@ public class EODService {
             loanRepaymentSchedule.get(i).setInterestAccrued(totalAccuredInterest);
             loanRepaymentScheduleRepository.save(loanRepaymentSchedule.get(i));
 
+            if (totalAccuredInterest == 0.0) {
+                return;
+            }
+
             log.info(
                     "EodActivitiesService | calculated Interest accured for loan | Loan ID: {} | Interest [{}]",
                     loan.getLoanId(), accruedInterest);
@@ -1019,6 +1045,9 @@ public class EODService {
                         .approvedDate(getUTCDateTimeStamp())
                         .initiatedDate(getUTCDateTimeStamp())
                         .valueDate(getUTCDateTimeStamp())
+                        .loanContractId(loan.getLoanAccount())
+                        .isFuture(false)
+                        .isCrossCurrency(true)
                         .creditEntries(List.of(creditEntries))
                         .debitEntries(List.of(debitEntries))
                         .build();

@@ -1,3 +1,38 @@
+client:
+    integrations:
+        account-management-endpoint: ${CAMS_ACCOUNT_MGMT_API_URL:https://peerless-seabaas-accountmanagement.dev.bepeerless.co}
+        audit-logs-endpoint: ${AUDIT_LOGGER_API_URL:https://audit-log-management-api.dev.bepeerless.co}
+        audit-logs-uri: ${AUDIT_LOGS_URI:/api/v1/auditlog/create-audit-request}
+        customer-account-endpoint: ${CAMS_ACCOUNT_ENQUIRIES_API_URL:https://peerless-seabaas-accountenquiries.dev.bepeerless.co}
+        customer-account-balance-uri: ${CUSTOMER_ACCOUNT_URL:/Accounts/DoBalanceEnquiryByAccountNo}
+        customer-account-name-enquiry-uri: ${CUSTOMER_ACCOUNT_URL:/Accounts/DoNameEnquiryByAccountNo}
+        customer-bulk-journal-creation-uri: ${CUSTOMER_JOURNAL_ENTRY_CREATION_URI:/postjournalBulk}
+        customer-journal-entry-creation-endpoint: ${CAMS_POST_JOURNAL_API_URL:https://peerless-seabaas-centraljournalposting.dev.bepeerless.co}
+        customer-journal-entry-creation-uri: ${CUSTOMER_JOURNAL_ENTRY_CREATION_URI:/postjournal/internal}
+        fetch-charge-uri: ${FETCH_CHARGE_URI:/v1/charges}
+        fetch-chargeAndTaxes-endpoint: ${PRODUCT_MGMT_API_URL:https://product-mgt-api.dev.bepeerless.co}
+        fetch-product-endpoint: ${CREDIT_FACTORY_API_URL:https://loan-credit-factory-msa-be.dev.bepeerless.co}
+        fetch-product-uri: ${FETCH_PRODUCT_URI:/api/products/getproductbyid}
+        fetch-tax-uri: ${FETCH_TAX_URI:/v1/tax}
+        fetch-transactions-by-date-uri: ${FETCH_TRANSACTIONS_URI:/Transactions/GetTransactionsByDate}
+        internal-account-opening-endpoint: ${CAMS_ACCOUNT_OPENING_API_URL:https://peerless-seabaas-accountopening.dev.bepeerless.co}
+        internal-account-opening-uri: ${INTERNAL_ACCOUNT_OPENING_URI:/accountopening/openinternalAccount}
+        journal-reversal-uri: ${JOURNAL_REVERSAL_URI:/postjournal/reversal}
+        token-decode-endpoint: ${AUTH_SERVICE_API_URL:https://retailcore-auth-api.dev.bepeerless.co}
+        token-decode-uri: ${TOKEN_DECODE_URI:/api/v1/auth/decode}
+        token-validator-endpoint: ${AUTH_SERVICE_API_URL:https://retailcore-auth-api.dev.bepeerless.co}
+        token-validator-uri: ${TOKEN_VALIDATOR_URI:/api/v1/auth/token/verify/}
+        transaction-enquiries-endpoint: ${CAMS_TRANSACTIONS_API_URL:https://peerless-seabaas-transactionenquiries.dev.bepeerless.co}
+        update-account-management-uri: ${ACCOUNT_MANAGEMENT_URI:/accountManager/updateAccountDetails}
+feign:
+    client:
+        config:
+            default:
+                connectTimeout: 10000
+                readTimeout: 10000
+job:
+    schedules:
+        loan-disbursement-cron: '* */5 * * * *'
 lm:
     openapi:
         dev-url: http://localhost:8082
@@ -9,15 +44,48 @@ logging:
         org:
             springframework:
                 web: DEBUG
+params:
+    account-opening:
+        account-category: ${ACCOUNT_CATEGORY:2}
+        account-type: ${ACCOUNT_TYPE:ASSETS}
+        credit-bal-update-frequency: ${CREDIT_BAL_UPDATE_FREQUENCY:0}
+        debit-bal-update-frequency: ${DEBIT_BAL_UPDATE_FREQUENCY:0}
+        freeze-code: ${FREEZE_CODE:000}
+        max-balance: ${MAX_BALANCE:1000000}
+        max-daily-credit: ${MAX_DAILY_CREDIT:1000000}
+        max-daily-debit: ${MAX_DAILY_DEBIT:1000000}
+        max-one-time-debit: ${MAX_ONE_TIME_DEBIT:1000000}
+        min-balance: ${MIN_BALANCE:-1}
+proc:
+    consumer-delay: ${CONSUMER_DELAY:10000}
+    disbursedStatus: N
+    pickedStatus: N
+    queue-size: ${QUEUE_SIZE:10}
+    requestTimeoutsInSeconds: 180
+    retry-count: ${MAX_RETRY_COUNT:5}
+    retry-duration: ${RETRY_DURATION_IN_MINUTES:5}
+    threading-enabled: ${PROC_THREADING:YES}
+    threads: ${THREAD_SIZE:10}
 server:
-    port: 8082
     error:
-        include-message: always
         include-binding-errors: always
+        include-message: always
         include-stacktrace: always
+    port: 8082
 spring:
     datasource:
         driver-class-name: org.postgresql.Driver
+        hikari:
+            connection-timeout: 30000
+            data-source-properties:
+                cachePrepStmts: true
+                prepStmtCacheSize: 250
+                prepStmtCacheSqlLimit: 2048
+                useServerPrepStmts: true
+            idle-timeout: 30000
+            max-lifetime: 1800000
+            maximum-pool-size: 10
+            minimum-idle: 5
         password: ${DB_PASSWORD:postgres}
         url: jdbc:postgresql://${DB_HOST:localhost}:${DB_PORT:5432}/${DB_NAME:seaDev}
         username: ${DB_USER:postgres}
@@ -42,60 +110,3 @@ springdoc:
         filter: true
         path: /loan-management-documentation
         tryItOutEnabled: true
-
-client:
-    integrations:
-        fetch-product-endpoint: ${FETCH_PRODUCT_ENDPOINT:https://loan-credit-factory-msa-be.dev.bepeerless.co}
-        fetch-product-uri: ${FETCH_PRODUCT_URI:/api/products/getproductbyid}
-        customer-journal-entry-creation-endpoint: ${CUSTOMER_JOURNAL_ENTRY_CREATION_ENDPOINT:https://peerless-seabaas-centraljournalposting.dev.bepeerless.co}
-        customer-journal-entry-creation-uri: ${CUSTOMER_JOURNAL_ENTRY_CREATION_URI:/postjournal/internal}
-        customer-bulk-journal-creation-uri: ${CUSTOMER_JOURNAL_ENTRY_CREATION_URI:/postjournalBulk}
-        token-validator-endpoint: ${TOKEN_VALIDATOR_ENDPOINT:https://retailcore-auth-api.dev.bepeerless.co/api/v1}
-        token-validator-uri: ${TOKEN_VALIDATOR_URI:/auth/token/verify/}
-        customer-account-endpoint: ${CUSTOMER_ACCOUNT_ENDPOINT:https://peerless-seabaas-accountenquiries.dev.bepeerless.co}
-        customer-account-uri: ${CUSTOMER_ACCOUNT_URL:/Accounts/DoBalanceEnquiryByAccountNo}
-        fetch-chargeAndTaxes-endpoint: ${FETCH_CHARGEANDTAXES_ENDPOINT:https://product-mgt-api.dev.bepeerless.co/v1}
-        fetch-charge-uri: ${FETCH_CHARGE_URI:/charges}
-        fetch-tax-uri: ${FETCH_TAX_URI:/tax}
-        journal-reversal-uri: ${JOURNAL_REVERSAL_URI:/postjournal/reversal}
-        token-decode-endpoint: ${TOKEN_DECODE_ENDPOINT:https://retailcore-auth-api.dev.bepeerless.co}
-        token-decode-uri: ${TOKEN_DECODE_URI:/api/v1/auth/decode}
-        transaction-enquiries-endpoint: ${FETCH_TRANSACTIONS_ENDPOINT:https://peerless-seabaas-transactionenquiries.dev.bepeerless.co}
-        fetch-transactions-by-date-uri: ${FETCH_TRANSACTIONS_URI:/Transactions/GetTransactionsByDate}
-        audit-logs-endpoint: ${AUDIT_LOGS_ENDPOINT:https://audit-log-management-api.dev.bepeerless.co}
-        audit-logs-uri: ${AUDIT_LOGS_URI:/api/v1/auditlog/create-audit-request}
-        internal-account-opening-endpoint: ${INTERNAL_ACCOUNT_OPENING_ENDPOINT:https://peerless-seabaas-accountopening.dev.bepeerless.co}
-        internal-account-opening-uri: ${INTERNAL_ACCOUNT_OPENING_URI:/accountopening/openinternalAccount}
-        account-management-endpoint: ${ACCOUNT_MANAGEMENT_ENDPOINT:https://peerless-seabaas-accountmanagement.dev.bepeerless.co}
-        update-account-management-uri: ${ACCOUNT_MANAGEMENT_URI:/accountManager/updateAccountDetails}
-params:
-    account-opening:
-        debit-bal-update-frequency: ${DEBIT_BAL_UPDATE_FREQUENCY:0} # 0=INSTANT, 1=THIRTYMINUTELY, 2=HOURLY, 3=DAILY
-        credit-bal-update-frequency: ${CREDIT_BAL_UPDATE_FREQUENCY:0}
-        freeze-code: ${FREEZE_CODE:000} # 000 - NO FREEZE, 001 - DEBIT FREEZE, 002 - CREDIT FREEZE, 003 - TOTAL FREEZE
-        account-type: ${ACCOUNT_TYPE:ASSETS} # 0=ASSETS, 1=LIABILITY, 2=EQUITY, 3=EXPENSE, 4=REVENUE
-        max-balance: ${MAX_BALANCE:-1}
-        max-daily-credit: ${MAX_DAILY_CREDIT:-1} # -1=NO LIMIT
-        max-daily-debit: ${MAX_DAILY_DEBIT:-1} # -1=NO LIMIT
-        max-one-time-debit: ${MAX_ONE_TIME_DEBIT:-1} # -1=NO LIMIT
-        min-balance: ${MIN_BALANCE:0}
-        account-category: ${ACCOUNT_CATEGORY:2} # 0=CASA, 2=LOAN, 1=INTERNAL,3=INVESTMNENT,4=TILLACCOUNT,5=VAULT
-job:
-    schedules:
-        loan-disbursement-cron: "* */5 * * * *"
-proc:
-    threads: ${THREAD_SIZE:10}
-    queue-size: ${QUEUE_SIZE:10}
-    consumer-delay: ${CONSUMER_DELAY:10000}
-    threading-enabled: ${PROC_THREADING:YES}
-    retry-count: ${MAX_RETRY_COUNT:5}
-    retry-duration: ${RETRY_DURATION_IN_MINUTES:5}
-    pickedStatus: N
-    disbursedStatus: N
-    requestTimeoutsInSeconds: 180
-feign:
-    client:
-        config:
-            default:
-                connectTimeout: 10000  # Increase the connect timeout in milliseconds
-                readTimeout: 10000     # Increase the read timeout in milliseconds

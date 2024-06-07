@@ -1,25 +1,61 @@
 package com.bazaratech.seabaas.model;
 
-import com.bazaratech.seabaas.enums.*;
-import jakarta.persistence.*;
+import com.bazaratech.seabaas.dto.LoanDto;
+import com.bazaratech.seabaas.enums.DisbursementAccountSourceEnum;
+import com.bazaratech.seabaas.enums.DisbursementMethodEnum;
+import com.bazaratech.seabaas.enums.InterestAccrualOptionEnum;
+import com.bazaratech.seabaas.enums.InterestValueEffectiveDateEnum;
+import com.bazaratech.seabaas.enums.LoanActivityState;
+import com.bazaratech.seabaas.enums.LoanCustomTenorPeriod;
+import com.bazaratech.seabaas.enums.LoanRepaymentFrequency;
+import com.bazaratech.seabaas.enums.LoanRepaymentPattern;
+import com.bazaratech.seabaas.enums.LoanRequestType;
+import com.bazaratech.seabaas.enums.LoanStatus;
+import com.bazaratech.seabaas.enums.LoanTenorPeriod;
+import com.bazaratech.seabaas.enums.MoratoriumDuration;
+import com.bazaratech.seabaas.enums.RepaymentAccountSourceEnum;
+import com.bazaratech.seabaas.enums.RequestStatusEnum;
+import com.bazaratech.seabaas.interfaces.LoanModelInterface;
+import com.fasterxml.jackson.annotation.JsonManagedReference;
+import jakarta.persistence.Basic;
+import jakarta.persistence.CascadeType;
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
+import jakarta.persistence.FetchType;
+import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.Id;
+import jakarta.persistence.Lob;
+import jakarta.persistence.OneToMany;
+import jakarta.persistence.Table;
+import jakarta.persistence.Temporal;
+import jakarta.persistence.TemporalType;
 import jakarta.validation.constraints.NotNull;
 import lombok.Data;
 import lombok.Getter;
 import lombok.Setter;
 import org.hibernate.annotations.GenericGenerator;
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
 
 import java.io.Serializable;
 import java.math.BigDecimal;
 import java.math.BigInteger;
 import java.sql.Timestamp;
+import java.util.Collection;
 import java.util.UUID;
 
+/**
+ *
+ * @author sakawabob
+ */
 @Data
 @Entity
-@Table(name = "temp_loan")
+@Table(name = "loan_management_request")
 @Setter
 @Getter
-public class TempLoan implements Serializable {
+public class LoanRequestModel implements LoanModelInterface, Serializable {
     private static final long serialVersionUID = 1L;
     @Id
     @Basic(optional = false)
@@ -27,7 +63,7 @@ public class TempLoan implements Serializable {
     @GeneratedValue(generator = "uuid2")
     @GenericGenerator(name = "uuid2", strategy = "uuid2")
     @Column(name = "id", columnDefinition = "BINARY(16)")
-    private UUID loanId;
+    private UUID requestId;
 
     @NotNull
     @Basic(optional = false)
@@ -54,7 +90,7 @@ public class TempLoan implements Serializable {
 
     @Column(name = "turnover_earning_type")
     private String earningType;
-    
+
     @Column(name = "turnover_duration")
     private Integer earningDuration;
 
@@ -69,9 +105,12 @@ public class TempLoan implements Serializable {
     @Column(name = "principal")
     private BigDecimal principal;
 
+    @Column(name = "disburse_amount")
+    private BigDecimal disburseAmount;
+
     //@NotNull
     @Column(name = "interest_rate")
-    private Integer interestRate;
+    private BigDecimal interestRate;
 
     @Column(name = "tenor_value")
     private Integer tenorValue;
@@ -105,7 +144,7 @@ public class TempLoan implements Serializable {
 
     @Enumerated(EnumType.STRING)
     @Basic(optional = false)
-    @Column(name = "disburse_method")
+    @Column(name = "disburse_methd")
     private DisbursementMethodEnum disburseMethod;
 
     @Column(name = "disburse_acct")
@@ -123,6 +162,9 @@ public class TempLoan implements Serializable {
 
     @Column(name = "notification_channel")
     private String notificationChannel;
+
+    @Column(name = "email")
+    private String email;
 
     @Column(name = "repayment_channel")
     private String repaymentChannel;
@@ -189,6 +231,10 @@ public class TempLoan implements Serializable {
     @Enumerated(EnumType.STRING)
     @Column(name = "request_status")
     private RequestStatusEnum requestStatus;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "loan_request_type")
+    private LoanRequestType loanRequestType;
 
     @Column(name = "equity_contribution")
     private BigInteger equityContribution;
@@ -258,7 +304,17 @@ public class TempLoan implements Serializable {
     //@NotNull
     @Column(name = "interest_accrual_option")
     private InterestAccrualOptionEnum interestAccrualOption;
+    /*
+    @OneToMany(fetch = FetchType.EAGER,cascade= CascadeType.MERGE, mappedBy = "loanId")
+    private Collection<SystemEventsAuditModel> systemEventsAuditCollection;
 
+     */
+    /*
+    @JoinColumn(name = "product_id", referencedColumnName = "id")
+    @JsonBackReference
+    @ManyToOne
+
+     */
     //@NotNull
     @Column(name = "product_id")
     private UUID productId;
@@ -332,5 +388,68 @@ public class TempLoan implements Serializable {
     @Column(name = "loan_type_id")
     private UUID loanTypeId;
 
+    @Column(name = "is_tranches_enabled")
+    private boolean isTranchedDisbursementEnabled;
 
+    @Column(name = "interest_value_effective_date")
+    @Enumerated(value = EnumType.STRING)
+    private InterestValueEffectiveDateEnum interestValueEffectiveDate;
+
+    @Column(name = "interest_value_scheduled_date")
+    private Timestamp interestValueScheduledDate;
+
+    @Column(name = "changed_columns")
+    private String changedColumns;
+
+    @Column(name = "account_id")
+    private String accountId;
+    @Lob
+    @Column(name = "tranches", columnDefinition = "jsonb")
+    @JdbcTypeCode(SqlTypes.JSON)
+    private Collection<LoanDto.DisbursementTranche> tranches;
+    @Column(name = "loan_id")
+    private UUID loanId;
+    @Column(name = "maturity_date")
+    @Temporal(TemporalType.TIMESTAMP)
+    private Timestamp loanMaturityDate;
+    @Column(name = "customer_branch")
+    private String customerBranch;
+
+/*
+    @JsonManagedReference
+    @OneToMany(fetch = FetchType.EAGER,cascade= CascadeType.ALL, mappedBy = "loanId")
+    private Collection<DisburseLoanDetailsModel> disburseLoanDetailsCollection;
+
+    @JsonManagedReference
+    @OneToMany(fetch = FetchType.EAGER,cascade= CascadeType.ALL, mappedBy = "loanId")
+    private Collection<InterestAccrualActivityModel> interestAccrualActivityCollection;
+
+        @JsonManagedReference
+        @OneToMany(fetch = FetchType.EAGER,cascade= CascadeType.ALL, mappedBy = "loanId")
+        private Collection<LoanRepaymentActivityModel> loanRepaymentActivityCollection;
+
+    @JsonManagedReference
+    @OneToMany(fetch = FetchType.EAGER,cascade= CascadeType.ALL, mappedBy = "loanId")
+    private Collection<LoanActivityModel> loanActivityCollection;
+
+    @JsonManagedReference
+    @OneToMany(fetch = FetchType.EAGER,cascade= CascadeType.ALL, mappedBy = "loanId")
+    private Collection<LoanReconciliationActivityModel> loanReconciliationActivityCollection;
+
+    @JsonManagedReference
+    @OneToMany(fetch = FetchType.EAGER,cascade= CascadeType.ALL,mappedBy = "loanId")
+    private Collection<LoanRepaymentScheduleModel> loanRepaymentScheduleCollection;
+    @JsonManagedReference
+    @OneToMany(fetch = FetchType.EAGER,cascade= CascadeType.ALL, mappedBy = "loanId")
+    private Collection<LoanAssetModel> loanAssetCollection;
+
+        @JsonManagedReference
+        @OneToOne(fetch = FetchType.EAGER,cascade= CascadeType.ALL, mappedBy = "loanId")
+        private LoanDefaultersModel loanDefaulters;
+
+   */
+    @JsonManagedReference
+    @OneToMany(fetch = FetchType.EAGER, cascade = CascadeType.ALL, mappedBy = "requestId")
+    private Collection<LoanDisbursementModel> disbursements;
 }
+

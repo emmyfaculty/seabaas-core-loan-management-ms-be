@@ -6,26 +6,26 @@ import java.math.BigInteger;
 import java.sql.Timestamp;
 import java.util.Collection;
 import java.util.UUID;
-
 import com.bazaratech.seabaas.enums.*;
+import com.bazaratech.seabaas.interfaces.LoanModelInterface;
 import com.fasterxml.jackson.annotation.JsonManagedReference;
 import jakarta.persistence.*;
 import jakarta.validation.constraints.NotNull;
-import lombok.Data;
-import lombok.Getter;
-import lombok.Setter;
+import lombok.*;
 import org.hibernate.annotations.GenericGenerator;
 
 /**
  *
  * @author sakawabob
  */
-@Data
 @Entity
 @Table(name = "Loan")
 @Setter
 @Getter
-public class LoanModel implements Serializable {
+@NoArgsConstructor
+@AllArgsConstructor
+@Builder
+public class LoanModel implements LoanModelInterface, Serializable {
     private static final long serialVersionUID = 1L;
     @Id
     @Basic(optional = false)
@@ -80,7 +80,7 @@ public class LoanModel implements Serializable {
 
     //@NotNull
     @Column(name = "interest_rate")
-    private Integer interestRate;
+    private BigDecimal interestRate;
 
     @Column(name = "tenor_value")
     private Integer tenorValue;
@@ -133,6 +133,9 @@ public class LoanModel implements Serializable {
     @Column(name = "notification_channel")
     private String notificationChannel;
 
+    @Column(name = "email")
+    private String email;
+
     @Column(name = "repayment_channel")
     private String repaymentChannel;
 
@@ -181,7 +184,6 @@ public class LoanModel implements Serializable {
     private UUID reviewedById;
 
     @Column(name = "reviewed_date")
-    //@Temporal(TemporalType.TIMESTAMP)
     private Timestamp reviewedDate;
 
     @Column(name = "deleted_date")
@@ -207,7 +209,7 @@ public class LoanModel implements Serializable {
     private BigInteger equityContribution;
 
     @Column(name = "is_equity_req")
-    private boolean isEquityContributionRequired = false;
+    private boolean isEquityContributionRequired;
 
     @Enumerated(EnumType.STRING)
     @Column(name = "repayment_frequency")
@@ -217,7 +219,6 @@ public class LoanModel implements Serializable {
     @Column(name = "repayment_pattern")
     private LoanRepaymentPattern repaymentPattern;
 
-    //@NotNull
     @Column(name = "disbursement_account_ledger_id")
     private String disbursementAccountLedgerId;
 
@@ -231,7 +232,6 @@ public class LoanModel implements Serializable {
     @Column(name = "old_data")
     private String oldData;
 
-    //@NotNull
     @Basic(optional = false)
     @Column(name = "is_notification_enabled")
     private boolean isNotificationEnabled;
@@ -239,7 +239,6 @@ public class LoanModel implements Serializable {
     @Column(name = "supporting_document")
     private String supportingDocument;
 
-    //@NotNull
     @Column(name = "currency")
     private String currency;
 
@@ -254,30 +253,16 @@ public class LoanModel implements Serializable {
     private LoanActivityState applicationStage;
 
     @Enumerated(EnumType.STRING)
-    //@NotNull
     @Column(name = "disbursement_account_source")
     private DisbursementAccountSourceEnum disbursementAccountSource;
 
     @Enumerated(EnumType.STRING)
-    //@NotNull
     @Column(name = "interest_accrual_option")
     private InterestAccrualOptionEnum interestAccrualOption;
-    /*
-    @OneToMany(fetch = FetchType.EAGER,cascade= CascadeType.MERGE, mappedBy = "loanId")
-    private Collection<SystemEventsAuditModel> systemEventsAuditCollection;
 
-     */
-    /*
-    @JoinColumn(name = "product_id", referencedColumnName = "id")
-    @JsonBackReference
-    @ManyToOne
-
-     */
-    //@NotNull
     @Column(name = "product_id")
     private UUID productId;
 
-    //@NotNull
     @Column(name = "product_type")
     private UUID productType;
 
@@ -362,9 +347,12 @@ public class LoanModel implements Serializable {
     @Column(name = "account_id")
     private String accountId;
 
-    @JsonManagedReference
-    @OneToMany(fetch = FetchType.EAGER,cascade= CascadeType.ALL, mappedBy = "loanId")
-    private Collection<DisburseLoanDetailsModel> disburseLoanDetailsCollection;
+    @Column(name = "maturity_date")
+    @Temporal(TemporalType.TIMESTAMP)
+    private Timestamp loanMaturityDate;
+
+    @Column(name = "customer_branch")
+    private String customerBranch;
 
     @JsonManagedReference
     @OneToMany(fetch = FetchType.EAGER,cascade= CascadeType.ALL, mappedBy = "loanId")
@@ -373,13 +361,6 @@ public class LoanModel implements Serializable {
     @JsonManagedReference
     @OneToMany(fetch = FetchType.EAGER,cascade= CascadeType.ALL, mappedBy = "loanId")
     private Collection<LoanRepaymentActivityModel> loanRepaymentActivityCollection;
-
-/*
-    @JsonManagedReference
-    @OneToMany(fetch = FetchType.EAGER,cascade= CascadeType.ALL, mappedBy = "loanId")
-    private Collection<LoanActivityModel> loanActivityCollection;
-
- */
 
     @JsonManagedReference
     @OneToMany(fetch = FetchType.EAGER,cascade= CascadeType.ALL, mappedBy = "loanId")
@@ -397,7 +378,33 @@ public class LoanModel implements Serializable {
     @OneToOne(fetch = FetchType.EAGER,cascade= CascadeType.ALL, mappedBy = "loanId")
     private LoanDefaultersModel loanDefaulters;
 
-    @JsonManagedReference
-    @OneToMany(fetch = FetchType.EAGER, cascade = CascadeType.ALL, mappedBy = "loanId")
-    private Collection<LoanDisbursementModel> disbursementTranches;
+    @Override
+    public String getRepaymentFrequencyPeriod() {
+        return null;
+    }
+
+    @Override
+    public void setRepaymentFrequencyPeriod(String repaymentFrequencyPeriod) {
+
+    }
+
+    @Override
+    public String getRepaymentFrequencyStartDate() {
+        return null;
+    }
+
+    @Override
+    public void setRepaymentFrequencyStartDate(String repaymentFrequencyStartDate) {
+
+    }
+
+    @Override
+    public String getRepaymentFrequencyValue() {
+        return null;
+    }
+
+    @Override
+    public void setRepaymentFrequencyValue(String repaymentFrequencyValue) {
+
+    }
 }

@@ -2,6 +2,7 @@ package com.bazaratech.seabaas.dto;
 
 import com.bazaratech.seabaas.enums.*;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+import jakarta.persistence.Column;
 import jakarta.validation.constraints.NotNull;
 import lombok.Getter;
 import lombok.Setter;
@@ -62,6 +63,7 @@ public class LoanDto {
     private String supportingDocument;
     private String currency;
     private String channel;
+    private String email;
     private DisbursementAccountSourceEnum disbursementAccountSource;
     private InterestAccrualOptionEnum interestAccrualOption;
     private UUID productId;
@@ -79,7 +81,8 @@ public class LoanDto {
     private Collection<DisbursementTranche> disbursementTranches;
     private InterestValueEffectiveDateEnum interestValueEffectiveDate;
     private Timestamp interestValueScheduledDate;
-    private String accountId;
+    private String accountUUID;
+    private String customerBranch;
 
     @Setter
     @Getter

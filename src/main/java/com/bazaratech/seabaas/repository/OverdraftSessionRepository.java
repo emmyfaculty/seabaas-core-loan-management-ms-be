@@ -16,4 +16,6 @@ import java.util.List;
 
 @Repository
 public interface OverdraftSessionRepository extends JpaRepository<OverdraftSessionModel, UUID> {  
+
+    List<OverdraftSessionModel> findAllByOverdraftId(UUID overdraftId);
 }
