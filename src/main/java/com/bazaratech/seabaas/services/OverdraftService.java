@@ -279,12 +279,12 @@ public class OverdraftService {
                 BigDecimal dayDiff =  CommonUtil.getTotalNumberOfDays(overdraftContract.getDueDateDurationValue(), overdraftContract.getDueDateDuration());
                 overdraftSessionModel.setDueDate(new Timestamp(System.currentTimeMillis() + dayDiff.longValue() * 24 * 60 * 60 * 1000));
                 
-                OverdraftTransactionModel overdraftTransactionModel = new OverdraftTransactionModel();
-                overdraftTransactionModel.setOverdraftId(overdraftContract.getId());
-                overdraftTransactionModel.setValue(overdraftSession.getAmount().toString());
-                overdraftTransactionModel.setTransactionType(overdraftSession.getTransactionType());
-                overdraftTransactionModel.setDateCreated(new Timestamp(System.currentTimeMillis()));
-                overdraftTransactionRepository.save(overdraftTransactionModel);
+                // OverdraftTransactionModel overdraftTransactionModel = new OverdraftTransactionModel();
+                // overdraftTransactionModel.setOverdraftId(overdraftContract.getId());
+                // overdraftTransactionModel.setValue(overdraftSession.getAmount().toString());
+                // overdraftTransactionModel.setTransactionType(overdraftSession.getTransactionType());
+                // overdraftTransactionModel.setDateCreated(new Timestamp(System.currentTimeMillis()));
+                // overdraftTransactionRepository.save(overdraftTransactionModel);
 
                 
 
