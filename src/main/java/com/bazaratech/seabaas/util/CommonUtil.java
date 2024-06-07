@@ -229,6 +229,7 @@ public class CommonUtil {
         loanResponse.setRecordStatus(existingLoan.getRequestStatus());
         loanResponse.setUpdatedColumns(existingLoan.getChangedColumns());
         loanResponse.setLoanMaturityDate(existingLoan.getLoanMaturityDate());
+        loanResponse.setCreatedOn(existingLoan.getDateCreated());
         return loanResponse;
     }
 
