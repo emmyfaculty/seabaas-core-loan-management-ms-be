@@ -32,7 +32,6 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.google.gson.Gson;
 import jakarta.servlet.http.HttpServletRequest;
-import jakarta.transaction.Transactional;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang.StringUtils;
 import org.springframework.beans.BeanUtils;
@@ -40,6 +39,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.ResponseEntity;
 import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.sql.Timestamp;
 import java.time.LocalDate;
@@ -680,76 +680,78 @@ public class LoanDisbursementService {
         double totalTax = 0.0000;
 
         for (TaxResponseBodyDto.TaxData.TaxValue taxValue : applicableTaxValues) {
-            String taxType = taxValue.getTax_type().toLowerCase();
-            ChargeType applicableAmountType = taxValue.getTax_amount_type();
-            switch (taxType) {
-                case FIXED_TAX_TYPE -> {
-                    if (applicableAmountType.equals(ChargeType.Percent)) {
-                        double percentageValue = Double.parseDouble(taxValue.getTax_amount()) / 100;
+            if(taxValue.getTax_amount() != null) {
+                String taxType = taxValue.getTax_type().toLowerCase();
+                ChargeType applicableAmountType = taxValue.getTax_amount_type();
+                switch (taxType) {
+                    case FIXED_TAX_TYPE -> {
+                        if (applicableAmountType.equals(ChargeType.Percent)) {
+                            double percentageValue = Double.parseDouble(taxValue.getTax_amount()) / 100;
 
-                        if (taxValue.isTax_interval()) {
-                            double perIntervalTaxAmount = Double.parseDouble(taxValue.getTax_interval_value());
-                            int totalIntervals = (int) (principleAmount / perIntervalTaxAmount);
-                            totalTax += IntStream.range(0, totalIntervals)
-                                    .mapToDouble(interval -> perIntervalTaxAmount * percentageValue)
-                                    .sum();
+                            if (taxValue.isTax_interval()) {
+                                double perIntervalTaxAmount = taxValue.getTax_interval_value() != null ? Double.parseDouble(taxValue.getTax_interval_value()) : 0.0;
+                                int totalIntervals = (int) (principleAmount / perIntervalTaxAmount);
+                                totalTax += IntStream.range(0, totalIntervals)
+                                        .mapToDouble(interval -> perIntervalTaxAmount * percentageValue)
+                                        .sum();
 
-                            totalTax += (principleAmount % perIntervalTaxAmount) * percentageValue;
-                        } else {
-                            totalTax += percentageValue * principleAmount;
-                        }
-                    } else {
-                        if (taxValue.isTax_interval()) {
-                            double perIntervalTaxAmount = Double.parseDouble(taxValue.getTax_interval_value());
-                            int totalIntervals = (int) (principleAmount / perIntervalTaxAmount);
-                            totalTax += totalIntervals * perIntervalTaxAmount;
-                        } else {
-                            totalTax += Double.parseDouble(taxValue.getTax_amount());
-                        }
-                    }
-                }
-                case VARIABLE_TAX_TYPE -> {
-                    if (principleAmount <= Double.parseDouble(taxValue.getMinimum_transaction_value())) {
-                        continue;
-                    }
-
-                    double perIntervalTaxAmount = Double.parseDouble(taxValue.getTax_amount());
-                    double maximum_transaction_value = Double.parseDouble(taxValue.getMaximum_transaction_value());
-                    double minimum_transaction_value = Double.parseDouble(taxValue.getMinimum_transaction_value());
-                    if (applicableAmountType.equals(ChargeType.Percent)) {
-                        double percentageValue = Double.parseDouble(taxValue.getTax_amount()) / 100;
-                        if (taxValue.isTax_interval()) {
-                            int totalIntervals = 0;
-                            if (principleAmount > maximum_transaction_value) {
-                                totalIntervals = (int) ((maximum_transaction_value - minimum_transaction_value) / perIntervalTaxAmount);
-                            } else if ((principleAmount > minimum_transaction_value) && (principleAmount < maximum_transaction_value)) {
-                                totalIntervals = (int) ((principleAmount - minimum_transaction_value) / perIntervalTaxAmount);
+                                totalTax += (principleAmount % perIntervalTaxAmount) * percentageValue;
+                            } else {
+                                totalTax += percentageValue * principleAmount;
                             }
-                            totalTax += IntStream.range(0, totalIntervals)
-                                    .mapToDouble(interval -> minimum_transaction_value * percentageValue)
-                                    .sum();
                         } else {
-                            totalTax += percentageValue * (maximum_transaction_value - minimum_transaction_value);
-                        }
-                    } else {
-
-                        if (taxValue.isTax_interval()) {
-                            int totalIntervals = 0;
-                            if (principleAmount > maximum_transaction_value) {
-                                totalIntervals = (int) ((maximum_transaction_value - minimum_transaction_value) / perIntervalTaxAmount);
-                            } else if ((principleAmount > minimum_transaction_value) && (principleAmount < maximum_transaction_value)) {
-                                totalIntervals = (int) ((principleAmount - minimum_transaction_value) / perIntervalTaxAmount);
+                            if (taxValue.isTax_interval()) {
+                                double perIntervalTaxAmount =  taxValue.getTax_interval_value() != null ? Double.parseDouble(taxValue.getTax_interval_value()) : 0.0;
+                                int totalIntervals = (int) (principleAmount / perIntervalTaxAmount);
+                                totalTax += totalIntervals * perIntervalTaxAmount;
+                            } else {
+                                totalTax += Double.parseDouble(taxValue.getTax_amount());
                             }
-                            totalTax += totalIntervals * perIntervalTaxAmount;
-                        } else {
-                            totalTax += Double.parseDouble(taxValue.getTax_amount());
                         }
                     }
-                }
-                case COMPARE_TAX_TYPE -> {
-                    double percentageValue = Double.parseDouble(taxValue.getCompare_tax_percentage_value()) / 100;
-                    double computedPercentageCharge = (percentageValue * principleAmount);
-                    totalTax += Math.max(computedPercentageCharge, Double.parseDouble(taxValue.getTax_amount()));
+                    case VARIABLE_TAX_TYPE -> {
+                        if (principleAmount <= (taxValue.getMinimum_transaction_value() != null ? Double.parseDouble(taxValue.getMinimum_transaction_value()) : 0.0)) {
+                            continue;
+                        }
+
+                        double perIntervalTaxAmount = Double.parseDouble(taxValue.getTax_amount());
+                        double maximum_transaction_value = taxValue.getMaximum_transaction_value() != null ? Double.parseDouble(taxValue.getMaximum_transaction_value()) : 0.0;
+                        double minimum_transaction_value = taxValue.getMinimum_transaction_value() != null ? Double.parseDouble(taxValue.getMinimum_transaction_value()) : 0.0;
+                        if (applicableAmountType.equals(ChargeType.Percent)) {
+                            double percentageValue = Double.parseDouble(taxValue.getTax_amount()) / 100;
+                            if (taxValue.isTax_interval()) {
+                                int totalIntervals = 0;
+                                if (principleAmount > maximum_transaction_value) {
+                                    totalIntervals = (int) ((maximum_transaction_value - minimum_transaction_value) / perIntervalTaxAmount);
+                                } else if ((principleAmount > minimum_transaction_value) && (principleAmount < maximum_transaction_value)) {
+                                    totalIntervals = (int) ((principleAmount - minimum_transaction_value) / perIntervalTaxAmount);
+                                }
+                                totalTax += IntStream.range(0, totalIntervals)
+                                        .mapToDouble(interval -> minimum_transaction_value * percentageValue)
+                                        .sum();
+                            } else {
+                                totalTax += percentageValue * (maximum_transaction_value - minimum_transaction_value);
+                            }
+                        } else {
+
+                            if (taxValue.isTax_interval()) {
+                                int totalIntervals = 0;
+                                if (principleAmount > maximum_transaction_value) {
+                                    totalIntervals = (int) ((maximum_transaction_value - minimum_transaction_value) / perIntervalTaxAmount);
+                                } else if ((principleAmount > minimum_transaction_value) && (principleAmount < maximum_transaction_value)) {
+                                    totalIntervals = (int) ((principleAmount - minimum_transaction_value) / perIntervalTaxAmount);
+                                }
+                                totalTax += totalIntervals * perIntervalTaxAmount;
+                            } else {
+                                totalTax += Double.parseDouble(taxValue.getTax_amount());
+                            }
+                        }
+                    }
+                    case COMPARE_TAX_TYPE -> {
+                        double percentageValue = (taxValue.getCompare_tax_percentage_value() != null ? Double.parseDouble(taxValue.getCompare_tax_percentage_value()) : 0.0) / 100;
+                        double computedPercentageCharge = (percentageValue * principleAmount);
+                        totalTax += Math.max(computedPercentageCharge, Double.parseDouble(taxValue.getTax_amount()));
+                    }
                 }
             }
         }
