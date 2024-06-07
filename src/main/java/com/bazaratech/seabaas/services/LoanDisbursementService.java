@@ -172,7 +172,7 @@ public class LoanDisbursementService {
                 LoanModel updatedLoanModel = loanRepository.save(loanModel);
                 updateLoanRestructureWithLoanId(loanRequest, updatedLoanModel, userProfile);
 
-                loanRequest.setLoanId(loanModel.getLoanId());
+                loanRequest.setLoanId(updatedLoanModel.getLoanId());
                 loanRequest.setIsLoanRequest(false);
                 loanRequest.setIsLoanRecord(false);
                 loanRequest.setIsLoanDraft(false);
