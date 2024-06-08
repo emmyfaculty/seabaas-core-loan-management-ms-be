@@ -121,12 +121,6 @@ public class CorporateDashboardFilterService {
         return statusDto;
     }
 
-    private Timestamp getCurrentTimestamp() {
-        LocalDateTime localDateTime = LocalDateTime.now();
-
-        return Timestamp.valueOf(localDateTime);
-    }
-
     public ResponseBodyWrapperDto<RequestDashboardSummaryDto> getRequestDashboardSummary(HttpServletRequest httpServletRequest
             , UserProfileDto userProfile, String token, ApprovalByEnum sentTo, InitiatedByEnum initiatedBy, String branch) {
         return DashboardFiltersCommonUtil.getRequestDashboardSummary(httpServletRequest, userProfile, token, sentTo, initiatedBy, branch, true, PRODUCT_TYPE_NAME, systemsAuditUtil, auditLogPublisherService, applicationStageCountCriteria);
