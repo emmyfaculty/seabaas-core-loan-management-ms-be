@@ -312,6 +312,8 @@ public class CommonUtil {
                             existingLoanRequest.getCurrency(),
                             existingLoanRequest.getProductId(), existingLoanRequest.getRequestId());
 
+            loanAccountNumber = String.format("%s%s", "LM", loanAccountNumber);
+
             Optional<LoanRequestModel> loanModelOptional = loanRepository.findByLoanAccount(loanAccountNumber);
             if (loanModelOptional.isEmpty()) {
                 return loanAccountNumber; // Unique loan account number found
