@@ -4,6 +4,7 @@ import com.bazaratech.seabaas.client.user.RetrieveUserDetailsService;
 import com.bazaratech.seabaas.client.user.UserProfileDto;
 import com.bazaratech.seabaas.dto.request.OverdraftContractDto;
 import com.bazaratech.seabaas.dto.request.OverdraftSessionDto;
+import com.bazaratech.seabaas.dto.response.OverDraftResponseDto;
 import com.bazaratech.seabaas.dto.response.ResponseBodyWrapperDto;
 import com.bazaratech.seabaas.model.OverdraftContractModel;
 import com.bazaratech.seabaas.model.OverdraftSessionModel;
@@ -99,12 +100,15 @@ public class OverdraftController {
     }
 
     @GetMapping(value = "/get-overdraft-by-account-uuid", produces = MediaType.APPLICATION_JSON_VALUE)
-    public ResponseEntity<OverdraftContractModel> getOverDraftByAccountUUID(@RequestParam UUID accountUUID, @RequestHeader("Authorization") String authorizationHeader) {
+    public ResponseEntity<OverDraftResponseDto> getOverDraftByAccountUUID(@RequestParam UUID accountUUID, @RequestHeader("Authorization") String authorizationHeader) {
         String token = retrieveToken(authorizationHeader);
         UserProfileDto userProfile = CommonUtil.getUserDetails(retrieveUserDetailsService, token);
-        overdraftService.getOverdraftContract(accountUUID);
 
-        return ResponseEntity.ok(overdraftService.getOverdraftContract(accountUUID)); 
+        OverDraftResponseDto response = new OverDraftResponseDto();
+        response.setData(overdraftService.getOverdraftContract(accountUUID));
+        response.setActiveSession(overdraftService.getActiveOverdraftSession(accountUUID));
+
+        return ResponseEntity.ok(response); 
     }
 
     @GetMapping(value = "/get-overdraft-by-customer-uuid", produces = MediaType.APPLICATION_JSON_VALUE)

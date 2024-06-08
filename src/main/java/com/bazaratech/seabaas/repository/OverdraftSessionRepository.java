@@ -19,5 +19,7 @@ public interface OverdraftSessionRepository extends JpaRepository<OverdraftSessi
 
     List<OverdraftSessionModel> findAllByOverdraftId(UUID overdraftId);
 
+    List<OverdraftSessionModel> findAllByStatus(String status);
+
     Optional<OverdraftSessionModel> findByOverdraftIdAndStatus(UUID id, String string);
 }
