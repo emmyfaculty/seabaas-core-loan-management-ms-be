@@ -38,6 +38,9 @@ public class OverdraftSessionModel {
     @Column(name = "taxes_and_charges")
     private Double taxesAndCharges;
 
+    @Column(name = "penalty")
+    private Double penalty;
+
     @Column(name = "principal_paid")
     private Double principalPaid;
 
@@ -46,6 +49,9 @@ public class OverdraftSessionModel {
 
     @Column(name = "taxes_and_charges_paid")
     private Double taxesAndChargesPaid;
+
+    @Column(name = "penalty_paid")
+    private Double penaltyPaid;
 
     @Column(name = "status")
     private String status;
@@ -57,4 +63,9 @@ public class OverdraftSessionModel {
     @Column(name = "date_created")
     @Temporal(TemporalType.TIMESTAMP)
     private Timestamp dateCreated;
+
+    @Column(name = "date_updated")
+    @Temporal(TemporalType.TIMESTAMP)
+    private Timestamp dateUpdated;
+
 }
