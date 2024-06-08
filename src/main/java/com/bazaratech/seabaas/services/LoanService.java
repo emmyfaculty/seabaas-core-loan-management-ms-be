@@ -25,6 +25,7 @@ import com.bazaratech.seabaas.enums.LoanFetchType;
 import com.bazaratech.seabaas.enums.LoanRequestType;
 import com.bazaratech.seabaas.enums.LoanStatus;
 import com.bazaratech.seabaas.enums.LoanTenorPeriod;
+import com.bazaratech.seabaas.enums.LoanTypesEnum;
 import com.bazaratech.seabaas.enums.RequestStatusEnum;
 import com.bazaratech.seabaas.exceptions.BadRequestException;
 import com.bazaratech.seabaas.exceptions.InternalErrorException;
@@ -683,6 +684,7 @@ public class LoanService {
         draftLoan.setRequestStatus(RequestStatusEnum.ACTIVE);
         draftLoan.setIsLoanDraft(true);
         draftLoan.setIsLoanRequest(true);
+        draftLoan.setLoanTypeName(LoanTypesEnum.INDIVIDUAL.name());
 
         LoanResponseBodyDto loanRequestResponse;
         try {
@@ -728,6 +730,7 @@ public class LoanService {
         BeanUtils.copyProperties(updatedLoanDraft, existingLoan, getNullPropertyNames(updatedLoanDraft));
 
         existingLoan.setApplicationStage(LoanActivityState.DRAFT);
+        existingLoan.setLoanTypeName(LoanTypesEnum.INDIVIDUAL.name());
 
         existingLoan.setLastModifiedDate(getCurrentTimestamp());
         existingLoan.setLastModifiedBy(String.format("%s %s",userProfile.getFirstname(), userProfile.getLastname()));
