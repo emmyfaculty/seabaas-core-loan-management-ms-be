@@ -1,14 +1,3 @@
-CREATE TABLE IF NOT EXISTS "cm_loan_interest_rate_changes" (
-    id SERIAL PRIMARY KEY,
-    loan_id uuid NOT NULL,
-    old_rate DECIMAL,
-    new_rate DECIMAL,
-    initiatedBy character varying(100) NOT NULL,
-    initiatorId uuid,
-    approvedBy character varying(100),
-    approverId uuid,
-    update_time TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-);
 
 ------ DEFINE TRIGGER FUNCTION
 
@@ -22,7 +11,7 @@ BEGIN
     FOR field_name IN 
         SELECT column_name 
         FROM information_schema.columns 
-        WHERE table_name = 'loan' OR 'overdraft_contract'
+        WHERE table_name IN ('loan','overdraft_contract')
         AND column_name = 'interest_rate'
     LOOP
         -- Get the old and new values of the column
