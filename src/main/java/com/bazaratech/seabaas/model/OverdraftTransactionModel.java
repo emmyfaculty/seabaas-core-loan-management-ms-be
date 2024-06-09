@@ -26,11 +26,11 @@ public class OverdraftTransactionModel {
     @Column(name = "id", columnDefinition = "BINARY(16)")
     private UUID id;
 
-    @Column(name = "overdraft_id")
-    private UUID overdraftId;
+    @Column(name = "overdraft_session_id")
+    private UUID overdraftSessionId;
 
     @Column(name = "value")
-    private String value;
+    private Double value;
 
     @Enumerated(EnumType.STRING)
     @Column(name = "transaction_type") 

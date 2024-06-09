@@ -192,6 +192,7 @@ public class LoanRestructuringService {
         if (userProfile.getIs_superuser()) {
             LoanCheckerRequestDto checkerRequestDto = new LoanCheckerRequestDto();
             checkerRequestDto.setApprovalStatus(LoanActivityState.APPROVED);
+            checkerRequestDto.setRequestId(loanRequestId);
             checkerRequestDto.setApproverComment("Superuser approval");
 
             logLoanActivities(loanRequestId, "INITIATED", "Individual loan restructuring initiated by " + userProfile.getFirstname(), userProfile, "REVIEW",loanActivityRepository);

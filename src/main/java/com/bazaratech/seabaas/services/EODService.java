@@ -34,6 +34,8 @@ import com.bazaratech.seabaas.util.SystemsAuditUtil;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
 import jakarta.servlet.http.HttpServletRequest;
+
+import org.hibernate.sql.ast.tree.expression.Over;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.ResponseEntity;
@@ -63,6 +65,7 @@ public class EODService {
     private final LoanRepaymentScheduleService loanRepaymentScheduleService;
     private final ObjectMapper objectMapper;
     private final LoanRequestRepository loanRequestRepository;
+    private final OverdraftService overdraftService;
 
     LocalDateTime startTime = LocalDateTime.now();
 
@@ -77,7 +80,8 @@ public class EODService {
                       EODRecordRepository eodRecordRepository, LoanDisbursementService loanDisbursementService,
                       final LoanRequestRepository loanRequestRepository,
                       AccountRetrieverClient accountRetrieverClient, RetrieveProductDetails productDetails, SystemsAuditUtil systemsAuditUtil, AuditLogPublisherService auditLogPublisherService,
-                      TaxDetailRetriever taxDetailRetriever, ObjectMapper objectMapper, ChargeDetailRetriever chargeDetailsRetriever, AccountManagementClient accountManagementClient, LoanRepaymentScheduleService loanRepaymentScheduleService) {
+                      TaxDetailRetriever taxDetailRetriever, ObjectMapper objectMapper, ChargeDetailRetriever chargeDetailsRetriever, AccountManagementClient accountManagementClient, LoanRepaymentScheduleService loanRepaymentScheduleService,
+                      OverdraftService overdraftService) {
         this.loanRepository = loanRepository;
         this.loanRepaymentScheduleRepository = loanRepaymentScheduleRepository;
         this.eodRecordRepository = eodRecordRepository;
@@ -92,6 +96,7 @@ public class EODService {
         this.loanRepaymentScheduleService = loanRepaymentScheduleService;
         this.objectMapper = objectMapper;
         this.loanRequestRepository = loanRequestRepository;
+        this.overdraftService = overdraftService;
     }
 
     //@Async
@@ -106,9 +111,11 @@ public class EODService {
         processScheduledDisbursement(accessToken, loanMap, httpServletRequest);
         processDisbursedLoans(accessToken);
 
+        overdraftService.OverDraftEODActivites(accessToken, userProfile);
+
         systemsAuditUtil.populateSuccessCall(auditLogPublisherService,accessToken,userProfile,httpServletRequest, "",""
                 ,startTime,"run-eod-service",changedFields.toString());
-        //log.info("EODService | runEODService | AuditLog Response: {}", new Gson().toJson(responseDto));
+  
         return EodMessage;
 
     }

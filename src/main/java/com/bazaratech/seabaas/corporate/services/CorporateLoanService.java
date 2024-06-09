@@ -652,6 +652,7 @@ public class CorporateLoanService {
         draftLoan.setRequestStatus(RequestStatusEnum.ACTIVE);
         draftLoan.setIsLoanDraft(true);
         draftLoan.setIsLoanRequest(true);
+        draftLoan.setLoanTypeName(LoanTypesEnum.CORPORATE.name());
 
         LoanResponseBodyDto loanRequestResponse;
         try {
@@ -693,6 +694,7 @@ public class CorporateLoanService {
         BeanUtils.copyProperties(updatedLoanDraft, existingLoan, getNullPropertyNames(updatedLoanDraft));
 
         existingLoan.setApplicationStage(LoanActivityState.DRAFT);
+        existingLoan.setLoanTypeName(LoanTypesEnum.INDIVIDUAL.name());
 
         existingLoan.setLastModifiedDate(getCurrentTimestamp());
         existingLoan.setLastModifiedBy(String.format("%s %s",userProfile.getFirstname(), userProfile.getLastname()));
