@@ -33,6 +33,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
 import java.sql.Date;
+import java.sql.Timestamp;
 import java.text.DecimalFormat;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -348,7 +349,7 @@ public class LoanRepaymentScheduleService {
                     ,startTime,"generate-repayment-schedule",changedFields.toString());
             
             if(!isLoanRequest){
-                updateLoanRepaymentSchedule(loanDetails.getLoanId(), finalLoanSchedule);
+                updateLoanRepaymentSchedule(loanDetails.getLoanId(), finalLoanSchedule, loanDetails,repaymentDateDto.getStartDate());
             } 
             
             return finalLoanSchedule;
@@ -714,7 +715,7 @@ public class LoanRepaymentScheduleService {
         return tenor;
     }
 
-    private void updateLoanRepaymentSchedule(UUID loanId, LoanRepaymentScheduleDto[] loanRepaymentSchedule) {
+    private void updateLoanRepaymentSchedule(UUID loanId, LoanRepaymentScheduleDto[] loanRepaymentSchedule, LoanModel loanDetails, String startDate) {
 
         // empty old loan schedule
             this.loanRepaymentScheduleRepository.deleteByLoanId(loanId);
@@ -738,6 +739,13 @@ public class LoanRepaymentScheduleService {
                 loanRepaymentScheduleModel.setCurrency(LoanRepaymentScheduleDto.getCurrency());
                 loanRepaymentScheduleModel.setTenantId(LoanRepaymentScheduleDto.getTenantId());
                 this.loanRepaymentScheduleRepository.save(loanRepaymentScheduleModel);
+
+                if(loanDetails.getIsMoratoriumReq()){
+                    Timestamp startDateTimestamp = Timestamp.valueOf(startDate);
+                    loanDetails.setMoratoriumExpiryDate(startDateTimestamp);
+                    this.loanRepository.save(loanDetails);
+                }
+                
 
         }
 
