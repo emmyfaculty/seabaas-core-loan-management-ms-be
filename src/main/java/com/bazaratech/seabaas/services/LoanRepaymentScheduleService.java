@@ -120,240 +120,238 @@ public class LoanRepaymentScheduleService {
         startTime = LocalDateTime.now();
 
 
-            if (loanDetails.getRepaymentPattern() == null || loanDetails.getRepaymentFrequency() == null
-                    || loanDetails.getTenorValue() == 0 || loanDetails.getTenorPeriod() == null) {
-                throw new BadRequestException("Invalid loan repayment pattern, frequency, tenor or tenor value");
+        if (loanDetails.getRepaymentPattern() == null || loanDetails.getRepaymentFrequency() == null
+                || loanDetails.getTenorValue() == 0 || loanDetails.getTenorPeriod() == null) {
+            throw new BadRequestException("Invalid loan repayment pattern, frequency, tenor or tenor value");
+        }
+
+        // calculate interest on the loan
+        BigDecimal totalInterestOnLoan;
+        BigDecimal periodicRepaymentAmount;
+        BigDecimal loanPrincipal; // loan principal declared here
+
+        EffectiveLoanDetailsDto effectiveInterestRatePerPeriod = getEffectiveLoanDetails(loanDetails);
+        RepaymentDateDto repaymentDateDto = calculateFirstRepaymentDate(loanDetails,
+                effectiveInterestRatePerPeriod.getTenor());
+        LoanRepaymentScheduleDto[] finalLoanSchedule = new LoanRepaymentScheduleDto[repaymentDateDto
+                .getRemainTenure()];
+
+        // calculate loan principal by factoring in equity contribution
+        // TODO: refactor this to a method to use the isEquityContribution flag once done from frontend 
+        if (loanDetails.getEquityContribution() != null) {
+            BigDecimal equityContribution = loanDetails.getPrincipal()
+                .multiply(new BigDecimal(loanDetails.getEquityContribution()))
+                .divide(new BigDecimal(100));
+
+            loanPrincipal = loanDetails.getPrincipal().subtract(equityContribution);
+        } else {
+            loanPrincipal = loanDetails.getPrincipal();
+        }
+
+        if (loanPrincipal.doubleValue() <= 0) {
+            throw new BadRequestException("Invalid loan principal: Principal cannot be less than or equal to 0.0");
             }
 
-            // calculate interest on the loan
-            double totalInterestOnLoan = 0.0;
-            double periodicRepaymentAmount = 0.0;
-            double loanPrincipal = 0.0; // loan principal declared here
+        if (loanDetails.getRepaymentPattern().equals(LoanRepaymentPattern.REDUCING_BALANCE)) {
 
-            EffectiveLoanDetailsDto effectiveInterestRatePerPeriod = getEffectiveLoanDetails(loanDetails);
-            RepaymentDateDto repaymentDateDto = calculateFirstRepaymentDate(loanDetails,
-                    effectiveInterestRatePerPeriod.getTenor());
-            LoanRepaymentScheduleDto[] finalLoanSchedule = new LoanRepaymentScheduleDto[repaymentDateDto
-                    .getRemainTenure()];
+            BigDecimal installmentInterest = BigDecimal.ZERO;
+            BigDecimal installmentPrincipal;
+            BigDecimal outstandingPrincipal = loanPrincipal;
 
-            // calculate loan principal by factoring in equity contribution
-            // TODO: refactor this to a method to use the isEquityContribution flag once done from frontend 
-            if (loanDetails.getEquityContribution() != null) {
-                loanPrincipal = loanDetails.getPrincipal().doubleValue() - (loanDetails.getPrincipal().doubleValue()
-                        * (loanDetails.getEquityContribution().doubleValue() / 100));
+            if(effectiveInterestRatePerPeriod.getRate()==0.0 ){
+                periodicRepaymentAmount = outstandingPrincipal.subtract(new BigDecimal(repaymentDateDto.getRemainTenure()));
             } else {
-                loanPrincipal = loanDetails.getPrincipal().doubleValue();
+                periodicRepaymentAmount = outstandingPrincipal
+                    .multiply(BigDecimal.valueOf(effectiveInterestRatePerPeriod.getRate() * Math.pow((1 + effectiveInterestRatePerPeriod.getRate()), repaymentDateDto.getRemainTenure())))
+                    .subtract(BigDecimal.valueOf(Math.pow((1 + effectiveInterestRatePerPeriod.getRate()), repaymentDateDto.getRemainTenure()) - 1));
             }
+            
+            int graceperiodAddition = getGracePeriodInDays(loanDetails); // get grace period in days
+            LocalDate repaymentDate = LocalDate.parse(repaymentDateDto.getStartDate());
 
-            if (loanPrincipal <= 0) {
-                throw new BadRequestException("Invalid loan principal: Principal cannot be less than or equal to 0.0");
-            }
+            for (int i = 0; i < repaymentDateDto.getRemainTenure(); i++) {
 
-            if (loanDetails.getRepaymentPattern().equals(LoanRepaymentPattern.REDUCING_BALANCE)) {
-
-                double installmentInterest = 0.0;
-                double installmentPrincipal = 0.0;
-                double outstandingPrincipal = loanPrincipal;
-
-                if(effectiveInterestRatePerPeriod.getRate()==0.0 ){
-                    periodicRepaymentAmount = outstandingPrincipal / repaymentDateDto.getRemainTenure();
-                } else {
-                    periodicRepaymentAmount = outstandingPrincipal
-                        * (effectiveInterestRatePerPeriod.getRate() * Math.pow(
-                                (1 + effectiveInterestRatePerPeriod.getRate()), repaymentDateDto.getRemainTenure()))
-                        / (Math.pow((1 + effectiveInterestRatePerPeriod.getRate()), repaymentDateDto.getRemainTenure())
-                                - 1);
-                }
-                
-                int graceperiodAddition = getGracePeriodInDays(loanDetails); // get grace period in days
-                LocalDate repaymentDate = LocalDate.parse(repaymentDateDto.getStartDate());
-
-                for (int i = 0; i < repaymentDateDto.getRemainTenure(); i++) {
-
-                    log.info("outstandingPrincipal: {}", outstandingPrincipal);
-                    log.info("effectiveInterestRatePerPeriod: {}", effectiveInterestRatePerPeriod.getRate());
-
-                    LoanRepaymentScheduleDto nextLoanSchedule = new LoanRepaymentScheduleDto();
-                    LocalDateTime dueDate = getRepayemntDueDate(loanDetails, i + 1, repaymentDate);
-
-                    // set opening principal balance before repayment.
-                    nextLoanSchedule
-                            .setOpeningPrincialBalance(Double.parseDouble(decimalFormat.format(outstandingPrincipal)));
-
-                    if(effectiveInterestRatePerPeriod.getRate()==0.0 ){
-                        installmentInterest = 0.0;
-                        installmentPrincipal = periodicRepaymentAmount;
-                        outstandingPrincipal = outstandingPrincipal - installmentPrincipal;
-                    } else {
-                        installmentInterest = outstandingPrincipal * effectiveInterestRatePerPeriod.getRate();
-                        installmentPrincipal = periodicRepaymentAmount - installmentInterest;
-                        outstandingPrincipal = outstandingPrincipal - installmentPrincipal;
-                    }
-
-                    // set balance principal after repayment.
-                    nextLoanSchedule.setOutstandingPrincialBalance(
-                            Double.parseDouble(decimalFormat.format(outstandingPrincipal)));
-
-                    log.info("periodicRepaymentAmount: {}", periodicRepaymentAmount);
-                    log.info("installmentInterest: {}", installmentInterest);
-
-                    nextLoanSchedule.setDueDate(dueDate);
-                    nextLoanSchedule.setGracePeriod(dueDate.plusDays(graceperiodAddition));
-
-                    nextLoanSchedule.setTotalAmount(Double.parseDouble(decimalFormat.format(periodicRepaymentAmount)));
-                    nextLoanSchedule.setPrincipal(Double.parseDouble(decimalFormat.format(installmentPrincipal)));
-                    nextLoanSchedule.setInterest(Double.parseDouble(decimalFormat.format(installmentInterest)));
-
-                    nextLoanSchedule.setPaymentStatus(LoanRepaymentStatus.NOT_DUE);
-                    nextLoanSchedule.setCreatedBy(String.format("%s %s",userProfile.getFirstname(), userProfile.getLastname()));
-                    nextLoanSchedule.setCreatedById(userProfile.getId());
-                    nextLoanSchedule.setDateCreated(LocalDateTime.now());
-                    nextLoanSchedule.setLastModifiedBy(userProfile.getEmail());
-                    nextLoanSchedule.setLastModifiedById(userProfile.getId());
-                    nextLoanSchedule.setLastModifiedDate(LocalDateTime.now());
-                    nextLoanSchedule.setLoanId(loanDetails.getLoanId());
-                    nextLoanSchedule.setCurrency(loanDetails.getCurrency());
-                    nextLoanSchedule.setTenantId(userProfile.getTenant_id());
-
-                    log.info("array count: {}", i);
-                    finalLoanSchedule[i] = nextLoanSchedule;
-                }
-
-            } else if (loanDetails.getRepaymentPattern().equals(LoanRepaymentPattern.FIXED)) {
-
-
-                if(effectiveInterestRatePerPeriod.getRate()==0.0 ){
-                    totalInterestOnLoan = 0.0;
-                } else {
-                    totalInterestOnLoan = effectiveInterestRatePerPeriod.getRate() * loanPrincipal
-                            * effectiveInterestRatePerPeriod.getTenor();
-                }
-
-                log.info("outstandingPrincipal: {}", loanPrincipal);
+                log.info("outstandingPrincipal: {}", outstandingPrincipal);
                 log.info("effectiveInterestRatePerPeriod: {}", effectiveInterestRatePerPeriod.getRate());
-                log.info("effectiveTenure: {}", effectiveInterestRatePerPeriod.getTenor());
-                log.info("totalInterestOnLoan: {}", totalInterestOnLoan);
 
-                periodicRepaymentAmount = (loanPrincipal + totalInterestOnLoan) / repaymentDateDto.getRemainTenure();
-                Double outstandingPrincipal = loanPrincipal;
-                Double installmentPrincipal = loanPrincipal / repaymentDateDto.getRemainTenure();
-                Double installmentInterest = totalInterestOnLoan / repaymentDateDto.getRemainTenure();
-                int graceperiodAddition = getGracePeriodInDays(loanDetails); // get grace period in days
+                LoanRepaymentScheduleDto nextLoanSchedule = new LoanRepaymentScheduleDto();                
+                LocalDateTime dueDate = getRepayemntDueDate(loanDetails, i + 1, repaymentDate);
+
+                // set opening principal balance before repayment.
+                nextLoanSchedule
+                        .setOpeningPrincialBalance(Double.parseDouble(decimalFormat.format(outstandingPrincipal)));
+
+                if(effectiveInterestRatePerPeriod.getRate()==0.0 ){
+                    installmentPrincipal = periodicRepaymentAmount;
+                    outstandingPrincipal = outstandingPrincipal.subtract(installmentPrincipal);
+                } else {
+                    installmentInterest = outstandingPrincipal.multiply(BigDecimal.valueOf(effectiveInterestRatePerPeriod.getRate()));
+                    installmentPrincipal = periodicRepaymentAmount.subtract(installmentInterest);
+                    outstandingPrincipal = outstandingPrincipal.subtract(installmentPrincipal);
+                }
+
+                // set balance principal after repayment.
+                nextLoanSchedule.setOutstandingPrincialBalance(
+                        Double.parseDouble(decimalFormat.format(outstandingPrincipal)));
 
                 log.info("periodicRepaymentAmount: {}", periodicRepaymentAmount);
+                log.info("installmentInterest: {}", installmentInterest);
 
-                for (int i = 0; i < repaymentDateDto.getRemainTenure(); i++) {
-                    LoanRepaymentScheduleDto nextLoanSchedule = new LoanRepaymentScheduleDto();
-                    LocalDate repaymentDate = LocalDate.parse(repaymentDateDto.getStartDate());
-                    LocalDateTime dueDate = getRepayemntDueDate(loanDetails, i + 1, repaymentDate);
+                nextLoanSchedule.setDueDate(dueDate);
+                nextLoanSchedule.setGracePeriod(dueDate.plusDays(graceperiodAddition));
 
-                    nextLoanSchedule.setDueDate(dueDate);
-                    nextLoanSchedule.setGracePeriod(dueDate.plusDays(graceperiodAddition));
+                nextLoanSchedule.setTotalAmount(Double.parseDouble(decimalFormat.format(periodicRepaymentAmount)));
+                nextLoanSchedule.setPrincipal(Double.parseDouble(decimalFormat.format(installmentPrincipal)));
+                nextLoanSchedule.setInterest(Double.parseDouble(decimalFormat.format(installmentInterest)));
 
-                    nextLoanSchedule.setTotalAmount(Double.parseDouble(decimalFormat.format(periodicRepaymentAmount)));
-                    nextLoanSchedule.setPrincipal(Double.parseDouble(decimalFormat.format(installmentPrincipal)));
-                    nextLoanSchedule.setInterest(Double.parseDouble(decimalFormat.format(installmentInterest)));
-                    nextLoanSchedule.setPaymentStatus(LoanRepaymentStatus.NOT_DUE);
-                    nextLoanSchedule.setCreatedBy(String.format("%s %s",userProfile.getFirstname(),userProfile.getLastname()));
-                    nextLoanSchedule.setCreatedById(userProfile.getId());
-                    nextLoanSchedule.setDateCreated(LocalDateTime.now());
-                    nextLoanSchedule.setLastModifiedBy(String.format("%s %s",userProfile.getFirstname(),userProfile.getLastname()));
-                    nextLoanSchedule.setLastModifiedById(userProfile.getId());
-                    nextLoanSchedule.setLastModifiedDate(LocalDateTime.now());
-                    nextLoanSchedule.setLoanId(loanDetails.getLoanId());
-                    nextLoanSchedule.setCurrency(loanDetails.getCurrency());
-                    nextLoanSchedule.setTenantId("tenant-id");
+                nextLoanSchedule.setPaymentStatus(LoanRepaymentStatus.NOT_DUE);
+                nextLoanSchedule.setCreatedBy(String.format("%s %s",userProfile.getFirstname(), userProfile.getLastname()));
+                nextLoanSchedule.setCreatedById(userProfile.getId());
+                nextLoanSchedule.setDateCreated(LocalDateTime.now());
+                nextLoanSchedule.setLastModifiedBy(userProfile.getEmail());
+                nextLoanSchedule.setLastModifiedById(userProfile.getId());
+                nextLoanSchedule.setLastModifiedDate(LocalDateTime.now());
+                nextLoanSchedule.setLoanId(loanDetails.getLoanId());
+                nextLoanSchedule.setCurrency(loanDetails.getCurrency());
+                nextLoanSchedule.setTenantId(userProfile.getTenant_id());
 
-                    // set opening principal balance before repayment.
-                    nextLoanSchedule
-                            .setOpeningPrincialBalance(Double.parseDouble(decimalFormat.format(outstandingPrincipal)));
-
-                    outstandingPrincipal = outstandingPrincipal - installmentPrincipal;
-
-                    // set balance principal after repayment.
-                    nextLoanSchedule.setOutstandingPrincialBalance(
-                            Double.parseDouble(decimalFormat.format(outstandingPrincipal)));
-
-                    finalLoanSchedule[i] = nextLoanSchedule;
-                }
-
-            } else if (loanDetails.getRepaymentPattern().equals(LoanRepaymentPattern.BULLET)) {
-
-                totalInterestOnLoan = effectiveInterestRatePerPeriod.getRate() * loanPrincipal
-                        * effectiveInterestRatePerPeriod.getTenor();
-
-                
-                if(effectiveInterestRatePerPeriod.getRate()==0.0 ){
-                    totalInterestOnLoan = 0.0;
-                } else {
-                    totalInterestOnLoan = effectiveInterestRatePerPeriod.getRate() * loanPrincipal
-                                    * effectiveInterestRatePerPeriod.getTenor();
-                }
-                
-
-                log.info("outstandingPrincipal: {}", loanPrincipal);
-                log.info("effectiveInterestRatePerPeriod: {}", effectiveInterestRatePerPeriod.getRate());
-                log.info("effectiveTenure: {}", effectiveInterestRatePerPeriod.getTenor());
-                log.info("totalInterestOnLoan: {}", totalInterestOnLoan);
-
-                Double princpalPerSchedule = 0.0; // no principal is paid until the end of the loan tenor for bullet
-                                                  // repayment
-                Double outstandingPrincipal = loanPrincipal;
-                periodicRepaymentAmount = totalInterestOnLoan / repaymentDateDto.getRemainTenure();
-                int graceperiodAddition = getGracePeriodInDays(loanDetails); // get grace period in days
-
-                for (int i = 0; i < repaymentDateDto.getRemainTenure(); i++) {
-                    LoanRepaymentScheduleDto nextLoanSchedule = new LoanRepaymentScheduleDto();
-                    LocalDate repaymentDate = LocalDate.parse(repaymentDateDto.getStartDate());
-                    LocalDateTime dueDate = getRepayemntDueDate(loanDetails, i + 1, repaymentDate);
-
-                    if (i == repaymentDateDto.getRemainTenure() - 1) {
-                        periodicRepaymentAmount = periodicRepaymentAmount + loanPrincipal;
-                        princpalPerSchedule = loanPrincipal;
-                        outstandingPrincipal = 0.0;
-                    }
-
-                    nextLoanSchedule
-                            .setOpeningPrincialBalance(Double.parseDouble(decimalFormat.format(princpalPerSchedule)));
-                    nextLoanSchedule.setOutstandingPrincialBalance(
-                            Double.parseDouble(decimalFormat.format(outstandingPrincipal)));
-
-                    nextLoanSchedule.setDueDate(dueDate);
-                    assert dueDate != null;
-                    nextLoanSchedule.setGracePeriod(dueDate.plusDays(graceperiodAddition));
-
-                    nextLoanSchedule.setTotalAmount(Double.parseDouble(decimalFormat.format(periodicRepaymentAmount)));
-                    nextLoanSchedule.setPrincipal(Double.parseDouble(decimalFormat.format(princpalPerSchedule)));
-                    nextLoanSchedule.setInterest(Double.parseDouble(
-                            decimalFormat.format(totalInterestOnLoan / repaymentDateDto.getRemainTenure())));
-                    nextLoanSchedule.setPaymentStatus(LoanRepaymentStatus.NOT_DUE);
-                    nextLoanSchedule.setCreatedBy(String.format("%s %s",userProfile.getFirstname(),userProfile.getLastname()));
-                    nextLoanSchedule.setCreatedById(userProfile.getId());
-                    nextLoanSchedule.setDateCreated(LocalDateTime.now());
-                    nextLoanSchedule.setLastModifiedBy(String.format("%s %s",userProfile.getFirstname(),userProfile.getLastname()));
-                    nextLoanSchedule.setLastModifiedById(userProfile.getId());
-                    nextLoanSchedule.setLastModifiedDate(LocalDateTime.now());
-                    nextLoanSchedule.setLoanId(loanDetails.getLoanId());
-                    nextLoanSchedule.setCurrency(loanDetails.getCurrency());
-                    nextLoanSchedule.setTenantId(userProfile.getTenant_id());
-
-                    finalLoanSchedule[i] = nextLoanSchedule;
-                }
-            } else {
-                systemsAuditUtil.populateUnsuccessfulCall(auditLogPublisherService,token,userProfile,httpServletRequest, loanDetails.getLoanId().toString(),""
-                        ,startTime,"generate-repayment-schedule",changedFields.toString());
-                throw new BadRequestException("Invalid loan repayment pattern");
+                log.info("array count: {}", i);
+                finalLoanSchedule[i] = nextLoanSchedule;
             }
 
-            systemsAuditUtil.populateSuccessCall(auditLogPublisherService,token,userProfile,httpServletRequest,  loanDetails.getLoanId().toString(),""
-                    ,startTime,"generate-repayment-schedule",changedFields.toString());
+        } else if (loanDetails.getRepaymentPattern().equals(LoanRepaymentPattern.FIXED)) {
+
+
+            if(effectiveInterestRatePerPeriod.getRate()==0.0 ){
+                totalInterestOnLoan = BigDecimal.ZERO;
+            } else {
+                totalInterestOnLoan = loanPrincipal.multiply(BigDecimal.valueOf(
+                    effectiveInterestRatePerPeriod.getRate() * effectiveInterestRatePerPeriod.getTenor()));
+            }
+
+            log.info("outstandingPrincipal: {}", loanPrincipal);
+            log.info("effectiveInterestRatePerPeriod: {}", effectiveInterestRatePerPeriod.getRate());
+            log.info("effectiveTenure: {}", effectiveInterestRatePerPeriod.getTenor());
+            log.info("totalInterestOnLoan: {}", totalInterestOnLoan);
+
+            periodicRepaymentAmount = loanPrincipal.add(totalInterestOnLoan).divide(BigDecimal.valueOf(repaymentDateDto.getRemainTenure()));
+            BigDecimal outstandingPrincipal = loanPrincipal;
+            BigDecimal installmentPrincipal = loanPrincipal.divide(BigDecimal.valueOf(repaymentDateDto.getRemainTenure()));
+            BigDecimal installmentInterest = totalInterestOnLoan.divide(BigDecimal.valueOf(repaymentDateDto.getRemainTenure()));
+            int graceperiodAddition = getGracePeriodInDays(loanDetails); // get grace period in days
+
+            log.info("periodicRepaymentAmount: {}", periodicRepaymentAmount);
+
+            for (int i = 0; i < repaymentDateDto.getRemainTenure(); i++) {
+                LoanRepaymentScheduleDto nextLoanSchedule = new LoanRepaymentScheduleDto();
+                LocalDate repaymentDate = LocalDate.parse(repaymentDateDto.getStartDate());
+                LocalDateTime dueDate = getRepayemntDueDate(loanDetails, i + 1, repaymentDate);
+
+                nextLoanSchedule.setDueDate(dueDate);
+                nextLoanSchedule.setGracePeriod(dueDate.plusDays(graceperiodAddition));
+
+                nextLoanSchedule.setTotalAmount(Double.parseDouble(decimalFormat.format(periodicRepaymentAmount)));
+                nextLoanSchedule.setPrincipal(Double.parseDouble(decimalFormat.format(installmentPrincipal)));
+                nextLoanSchedule.setInterest(Double.parseDouble(decimalFormat.format(installmentInterest)));
+                nextLoanSchedule.setPaymentStatus(LoanRepaymentStatus.NOT_DUE);
+                nextLoanSchedule.setCreatedBy(String.format("%s %s",userProfile.getFirstname(),userProfile.getLastname()));
+                nextLoanSchedule.setCreatedById(userProfile.getId());
+                nextLoanSchedule.setDateCreated(LocalDateTime.now());
+                nextLoanSchedule.setLastModifiedBy(String.format("%s %s",userProfile.getFirstname(),userProfile.getLastname()));
+                nextLoanSchedule.setLastModifiedById(userProfile.getId());
+                nextLoanSchedule.setLastModifiedDate(LocalDateTime.now());
+                nextLoanSchedule.setLoanId(loanDetails.getLoanId());
+                nextLoanSchedule.setCurrency(loanDetails.getCurrency());
+                nextLoanSchedule.setTenantId("tenant-id");
+
+                // set opening principal balance before repayment.
+                nextLoanSchedule
+                        .setOpeningPrincialBalance(Double.parseDouble(decimalFormat.format(outstandingPrincipal)));
+
+                outstandingPrincipal = outstandingPrincipal.subtract(installmentPrincipal);
+
+                // set balance principal after repayment.
+                nextLoanSchedule.setOutstandingPrincialBalance(
+                        Double.parseDouble(decimalFormat.format(outstandingPrincipal)));
+
+                finalLoanSchedule[i] = nextLoanSchedule;
+            }
+
+        } else if (loanDetails.getRepaymentPattern().equals(LoanRepaymentPattern.BULLET)) {
+
+            totalInterestOnLoan = loanPrincipal.multiply(BigDecimal.valueOf(effectiveInterestRatePerPeriod.getRate() * effectiveInterestRatePerPeriod.getTenor()));
+
             
-            if(!isLoanRequest){
+            if(effectiveInterestRatePerPeriod.getRate() == 0.0 ){
+                totalInterestOnLoan = BigDecimal.ZERO;
+            } else {
+                totalInterestOnLoan = loanPrincipal.multiply(BigDecimal.valueOf(effectiveInterestRatePerPeriod.getRate() * effectiveInterestRatePerPeriod.getTenor()));
+            }
+            
+
+            log.info("outstandingPrincipal: {}", loanPrincipal);
+            log.info("effectiveInterestRatePerPeriod: {}", effectiveInterestRatePerPeriod.getRate());
+            log.info("effectiveTenure: {}", effectiveInterestRatePerPeriod.getTenor());
+            log.info("totalInterestOnLoan: {}", totalInterestOnLoan);
+
+            BigDecimal princpalPerSchedule = BigDecimal.ZERO; // no principal is paid until the end of the loan tenor for bullet
+                                                // repayment
+            BigDecimal outstandingPrincipal = loanPrincipal;
+            periodicRepaymentAmount = totalInterestOnLoan.divide(BigDecimal.valueOf(repaymentDateDto.getRemainTenure()));
+            int graceperiodAddition = getGracePeriodInDays(loanDetails); // get grace period in days
+
+            for (int i = 0; i < repaymentDateDto.getRemainTenure(); i++) {
+                LoanRepaymentScheduleDto nextLoanSchedule = new LoanRepaymentScheduleDto();
+                LocalDate repaymentDate = LocalDate.parse(repaymentDateDto.getStartDate());
+                LocalDateTime dueDate = getRepayemntDueDate(loanDetails, i + 1, repaymentDate);
+
+                if (i == repaymentDateDto.getRemainTenure() - 1) {
+                    periodicRepaymentAmount = periodicRepaymentAmount.add(loanPrincipal);
+                    
+                    princpalPerSchedule = loanPrincipal;
+                    outstandingPrincipal = BigDecimal.ZERO;
+                }
+
+                nextLoanSchedule
+                        .setOpeningPrincialBalance(Double.parseDouble(decimalFormat.format(princpalPerSchedule)));
+                nextLoanSchedule.setOutstandingPrincialBalance(
+                        Double.parseDouble(decimalFormat.format(outstandingPrincipal)));
+
+                nextLoanSchedule.setDueDate(dueDate);
+                assert dueDate != null;
+                nextLoanSchedule.setGracePeriod(dueDate.plusDays(graceperiodAddition));
+
+                nextLoanSchedule.setTotalAmount(Double.parseDouble(decimalFormat.format(periodicRepaymentAmount)));
+                nextLoanSchedule.setPrincipal(Double.parseDouble(decimalFormat.format(princpalPerSchedule)));
+                nextLoanSchedule.setInterest(Double.parseDouble(
+                        decimalFormat.format(totalInterestOnLoan.divide(BigDecimal.valueOf(repaymentDateDto.getRemainTenure())))));
+                nextLoanSchedule.setPaymentStatus(LoanRepaymentStatus.NOT_DUE);
+                nextLoanSchedule.setCreatedBy(String.format("%s %s",userProfile.getFirstname(),userProfile.getLastname()));
+                nextLoanSchedule.setCreatedById(userProfile.getId());
+                nextLoanSchedule.setDateCreated(LocalDateTime.now());
+                nextLoanSchedule.setLastModifiedBy(String.format("%s %s",userProfile.getFirstname(),userProfile.getLastname()));
+                nextLoanSchedule.setLastModifiedById(userProfile.getId());
+                nextLoanSchedule.setLastModifiedDate(LocalDateTime.now());
+                nextLoanSchedule.setLoanId(loanDetails.getLoanId());
+                nextLoanSchedule.setCurrency(loanDetails.getCurrency());
+                nextLoanSchedule.setTenantId(userProfile.getTenant_id());
+
+                finalLoanSchedule[i] = nextLoanSchedule;
+            }
+        } else {
+            systemsAuditUtil.populateUnsuccessfulCall(auditLogPublisherService,token,userProfile,httpServletRequest, loanDetails.getLoanId().toString(),""
+                    ,startTime,"generate-repayment-schedule",changedFields.toString());
+            throw new BadRequestException("Invalid loan repayment pattern");
+        }
+
+        systemsAuditUtil.populateSuccessCall(auditLogPublisherService,token,userProfile,httpServletRequest,  loanDetails.getLoanId().toString(),""
+                ,startTime,"generate-repayment-schedule",changedFields.toString());
+        
+           if(!isLoanRequest){
                 updateLoanRepaymentSchedule(loanDetails.getLoanId(), finalLoanSchedule, loanDetails,repaymentDateDto.getStartDate());
             } 
-            
-            return finalLoanSchedule;
-
+        
+        return finalLoanSchedule;
        
     }
 
