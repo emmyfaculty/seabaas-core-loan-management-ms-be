@@ -127,12 +127,18 @@ public class LoanRestructuringService {
 
     @Transactional
     public ResponseBodyWrapperDto<LoanResponseBodyDto> reviewLoanRestructuring(UserProfileDto userProfileDto, LoanCheckerRequestDto request,
-                                                                               String token, HttpServletRequest httpServletRequest) {
+                                                                               String token, HttpServletRequest httpServletRequest, boolean byASuperUser) {
 
 
         validateThatUserHasTheRightAuthority(userProfileDto, false);
-        LoanRestructuring loanRestructuring = loanRestructuringRepository.findByLoanRequestIdAndStatus(request.getRequestId(), RestructuringStatus.PENDING).orElseThrow(() ->
-                new NotFoundException(String.format("There is no Pending restructure request for  request id: %s.", request.getRequestId())));
+        LoanRestructuring loanRestructuring = null;
+        if (byASuperUser) {
+            loanRestructuring = loanRestructuringRepository.findByLoanRequestIdAndStatus(request.getRequestId(), RestructuringStatus.INITIATED).orElseThrow(() ->
+                    new NotFoundException(String.format("There is no Pending restructure request for  request id: %s.", request.getRequestId())));
+        } else {
+            loanRestructuring = loanRestructuringRepository.findByLoanRequestIdAndStatus(request.getRequestId(), RestructuringStatus.PENDING).orElseThrow(() ->
+                    new NotFoundException(String.format("There is no Pending restructure request for  request id: %s.", request.getRequestId())));
+        }
 
         LoanRequestModel  loanRequestModel = loanRequestRepository.findByRequestIdAndStatus(request.getRequestId(), LoanStatus.PENDING_APPROVAL)
                 .orElseThrow(() -> new LoanRestructuringException("Loan cannot be restructured", HttpStatus.BAD_REQUEST));
@@ -197,10 +203,20 @@ public class LoanRestructuringService {
 
             logLoanActivities(loanRequestId, "INITIATED", "Individual loan restructuring initiated by " + userProfile.getFirstname(), userProfile, "REVIEW",loanActivityRepository);
 
-            return reviewLoanRestructuring(userProfile,  checkerRequestDto, token, httpServletRequest);
+            return reviewLoanRestructuring(userProfile,  checkerRequestDto, token, httpServletRequest, true);
         }
 
+        fetchAndUpdateLoanRestructuringStatus(loanRequestId);
+
         return loanService.requestLoanReview(loanRequestId, token, httpServletRequest, userProfile);
+    }
+
+    private void fetchAndUpdateLoanRestructuringStatus(UUID loanRequestId) {
+        LoanRestructuring loanRestructuring = loanRestructuringRepository.findByLoanRequestIdAndStatus(loanRequestId, RestructuringStatus.INITIATED).orElseThrow(() ->
+                new NotFoundException(String.format("There is no loan restructure request in INITIATED mode for  request id: %s.", loanRequestId)));
+
+        loanRestructuring.setStatus(RestructuringStatus.PENDING);
+        loanRestructuringRepository.save(loanRestructuring);
     }
 
     private LoanResponseBodyDto setupRequestAndReviewRequest(LoanRequestModel  loanRequestModel, UserProfileDto userProfile,
@@ -358,7 +374,7 @@ public class LoanRestructuringService {
         loanRestructuring.setNewInterestRate(loanRequestModel.getInterestRate());
         loanRestructuring.setOldTenorValue(oldLoanModel.getTenorValue());
         loanRestructuring.setNewTenorValue(loanRequestModel.getTenorValue());
-        loanRestructuring.setStatus(RestructuringStatus.PENDING);
+        loanRestructuring.setStatus(RestructuringStatus.INITIATED);
         loanRestructuring.setTotalOutstandingBalance(request.getOutstandingBalance());
         loanRestructuring.setOldLoanId(initialLoanId);
         loanRestructuring.setDateCreated(getCurrentTimestamp());

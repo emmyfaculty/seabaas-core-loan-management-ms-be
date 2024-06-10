@@ -1,5 +1,5 @@
 package com.bazaratech.seabaas.enums;
 
 public enum RestructuringStatus {
-    PENDING, APPROVED, REJECTED
+    INITIATED,PENDING, APPROVED, REJECTED
 }

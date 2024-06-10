@@ -127,7 +127,7 @@ public class LoanRestructuringController {
         UserProfileDto userProfile = CommonUtil.getUserDetails(retrieveUserDetailsService, token);
 
 
-        return ResponseEntity.ok(loanRestructuringService.reviewLoanRestructuring(userProfile, request, token, httpServletRequest));
+        return ResponseEntity.ok(loanRestructuringService.reviewLoanRestructuring(userProfile, request, token, httpServletRequest, false));
     }
 
 
