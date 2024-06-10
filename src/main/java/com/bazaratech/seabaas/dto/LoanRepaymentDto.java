@@ -1,0 +1,30 @@
+package com.bazaratech.seabaas.dto;
+
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+import lombok.Builder;
+import lombok.Getter;
+import lombok.Setter;
+
+import java.sql.Timestamp;
+import java.time.LocalDateTime;
+
+@Setter
+@Getter
+@Builder
+@JsonIgnoreProperties(ignoreUnknown = true)
+public class LoanRepaymentDto {
+
+    private Double totalPrinciple;
+    private Double totalPrinciplePaid;
+    private Double totalPrincipleBalance;
+    private Double totalInterest;
+    private Double totalInterestPaid;
+    private Double totalInterestBalance;
+    private Double totalPenalty;
+    private Double totalPenaltyPaid;
+    private Double totalPenaltyBalance;
+    private Timestamp moratoriumExpiryDate;
+    private LocalDateTime nextRepaymentDate;
+    private boolean isMoratoriumPeriodActive;
+
+}

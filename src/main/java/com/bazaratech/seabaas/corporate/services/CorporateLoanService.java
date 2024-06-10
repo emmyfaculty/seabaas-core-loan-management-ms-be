@@ -8,6 +8,7 @@ import com.bazaratech.seabaas.client.product.RetrieveProductDetails;
 import com.bazaratech.seabaas.client.user.UserProfileDto;
 import com.bazaratech.seabaas.configs.PropConfigs;
 
+import com.bazaratech.seabaas.dto.LoanRepaymentDto;
 import com.bazaratech.seabaas.dto.response.*;
 import com.bazaratech.seabaas.enums.*;
 import com.bazaratech.seabaas.dto.LoanDraftDto;
@@ -68,6 +69,7 @@ import static com.bazaratech.seabaas.util.CommonUtil.updateGateKeeperFields;
 public class CorporateLoanService {
     public static HashMap<String, String> tokenMap = new HashMap<>();
     private final LoanRequestRepository loanRequestRepository;
+    private final LoanRepaymentScheduleRepository repaymentScheduleRepository;
     private final LoanRepository loanRepository;
     private final LoanActivityRepository loanActivityRepository;
     private final ModelMapper modelMapper;
@@ -94,6 +96,7 @@ public class CorporateLoanService {
     @Autowired
     public CorporateLoanService(LoanRepository loanRepository, LoanRequestRepository loanRequestRepository,
                                 LoanActivityRepository loanActivityRepository,
+                                LoanRepaymentScheduleRepository repaymentScheduleRepository,
                                 ModelMapper modelMapper, CorporateDisbursementMethodService disbursementMethodService,
                                 RetrieveProductDetails retrieveProductDetails, LoanDisbursementsRepository loanDisbursementsRepository,
                                 LoanDisbursementService loanDisbursementService, LoanActorsRepository loanActorsRepository, LoanAssetRepository loanAssetRepository, AuditLogPublisherService auditLogPublisherService, SystemsAuditUtil systemsAuditUtil, AccountOpeningClient accountOpeningClient, PropConfigs propConfigs, LoanRepaymentScheduleService loanRepaymentScheduleService) {
@@ -112,6 +115,7 @@ public class CorporateLoanService {
         this.loanRequestRepository = loanRequestRepository;
         this.loanDisbursementsRepository = loanDisbursementsRepository;
         this.loanRepaymentScheduleService = loanRepaymentScheduleService;
+        this.repaymentScheduleRepository =repaymentScheduleRepository;
     }
 
 
@@ -870,8 +874,64 @@ public class CorporateLoanService {
         }
 
         Page<LoanResponseBodyDto> loanDtoPage = loanModels.map(model -> {
+
+            List<LoanRepaymentScheduleModel> repaymentSchedules = repaymentScheduleRepository.findByLoanId(model.getLoanId());
+
+            Double totalPrinciple = repaymentSchedules.stream()
+                    .mapToDouble(LoanRepaymentScheduleModel::getPrincipal)
+                    .sum();
+
+            Double totalPrinciplePaid = repaymentSchedules.stream()
+                    .mapToDouble(LoanRepaymentScheduleModel::getPrincipalPaid)
+                    .sum();
+
+            Double totalInterest = repaymentSchedules.stream()
+                    .mapToDouble(LoanRepaymentScheduleModel::getInterest)
+                    .sum();
+
+            Double totalInterestPaid = repaymentSchedules.stream()
+                    .mapToDouble(LoanRepaymentScheduleModel::getInterestPaid)
+                    .sum();
+
+            Double totalPenalty = repaymentSchedules.stream()
+                    .mapToDouble(LoanRepaymentScheduleModel::getPenalty)
+                    .sum();
+
+            Double totalPenaltyPaid = repaymentSchedules.stream()
+                    .mapToDouble(LoanRepaymentScheduleModel::getPenaltyPaid)
+                    .sum();
+
+            Optional<LoanRepaymentScheduleModel> nextScheduledRepayment = repaymentSchedules.stream()
+                    .filter(repaymentSchedule -> repaymentSchedule.getDueDate().toLocalDate().isAfter(LocalDate.now()))
+                    .findFirst();
+
+            boolean isMoratoriumActive = false;
+            if (model.getIsMoratoriumReq()) {
+                if (model.getMoratoriumExpiryDate() != null && model.getMoratoriumExpiryDate().toLocalDateTime() != null) {
+                    if (model.getMoratoriumExpiryDate().toLocalDateTime().toLocalDate().isAfter(LocalDate.now())) {
+                        isMoratoriumActive = true;
+                    }
+                }
+            }
+
+            LoanRepaymentDto loanRepaymentDto = LoanRepaymentDto.builder()
+                    .totalPrinciple(totalPrinciple)
+                    .totalPrincipleBalance(totalPrinciple - totalPrinciplePaid)
+                    .totalPrinciplePaid(totalPrinciplePaid)
+                    .totalInterest(totalInterest)
+                    .totalInterestPaid(totalInterestPaid)
+                    .totalInterestBalance(totalInterest - totalInterestPaid)
+                    .totalPenalty(totalPenalty)
+                    .totalPenaltyPaid(totalPenaltyPaid)
+                    .totalPenaltyBalance(totalPenalty - totalPenaltyPaid)
+                    .moratoriumExpiryDate(model.getMoratoriumExpiryDate())
+                    .isMoratoriumPeriodActive(isMoratoriumActive)
+                    .nextRepaymentDate(nextScheduledRepayment.get().getDueDate())
+                    .build();
+
             LoanResponseBodyDto loanResponse = new LoanResponseBodyDto();
             loanResponse.setLoan(CommonUtil.convertModelToDto(model));
+            loanResponse.setLoanRepayments(loanRepaymentDto);
             loanResponse.setLoanAccount(model.getLoanAccount());
             loanResponse.setLoanId(model.getLoanId());
             loanResponse.setLoanStatus(model.getApplicationStage());

@@ -1,5 +1,6 @@
 package com.bazaratech.seabaas.dto.response;
 
+import com.bazaratech.seabaas.dto.LoanRepaymentDto;
 import com.bazaratech.seabaas.enums.LoanActivityState;
 import com.bazaratech.seabaas.enums.LoanRequestType;
 import com.bazaratech.seabaas.enums.RequestStatusEnum;
@@ -19,6 +20,7 @@ public class LoanResponseBodyDto {
     private String loanAccount;
     private LoanActivityState loanStatus;
     private LoanResponseDto loan;
+    private LoanRepaymentDto loanRepayments;
     private LoanRequestType loanRequestType;
     private String productName;
     private Timestamp updatedOn;
