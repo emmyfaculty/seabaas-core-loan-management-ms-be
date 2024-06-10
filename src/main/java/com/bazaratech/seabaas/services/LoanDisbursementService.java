@@ -130,7 +130,7 @@ public class LoanDisbursementService {
             loanDisbursements.stream()
                     .filter(disbursement -> (loanRequest.getStatus().equals(LoanStatus.APPROVED) || loanRequest.getStatus().equals(LoanStatus.DISBURSED)) && disbursement.getDisbursementStatus().equals(DisbursementStatusEnum.PENDING))
                     .filter(disbursement -> (loanRequest.getDisburseMethod().equals(DisbursementMethodEnum.ON_APPROVAL) && disbursement.getTranchId() == 1) ||
-                            (LocalDate.now().isBefore(disbursement.getScheduledDisbursementDate().toLocalDate()) || disbursement.getScheduledDisbursementDate().toLocalDate().isEqual(LocalDate.now())))
+                            (LocalDate.now().isAfter(disbursement.getScheduledDisbursementDate().toLocalDate()) || disbursement.getScheduledDisbursementDate().toLocalDate().isEqual(LocalDate.now())))
                     .forEach(disbursement -> {
                         CustomerJournalDto customerJournalRequestDto = createCustomerLoanTrancheDisbursementJournalDtoObject(loanRequest, disbursement.getAmount().doubleValue(), accountingEntry.getDebitLedger().getAccountNumber());
                         String customerJournalRequestString = getCustomerJournalString(customerJournalRequestDto);
@@ -184,7 +184,11 @@ public class LoanDisbursementService {
                 loanDisbursements.stream()
                         .filter(disbursement -> disbursement.getRequestId().equals(loanRequest.getRequestId()))
                         .forEach(disbursement -> {
-                            disbursement.setLoanId(updatedLoanModel.getLoanId());
+                            loanDisbursementsRepository.save(disbursement);
+                        });
+            } else {
+                loanDisbursements.stream()
+                        .forEach(disbursement -> {
                             loanDisbursementsRepository.save(disbursement);
                         });
             }
