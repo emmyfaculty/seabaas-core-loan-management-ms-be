@@ -899,6 +899,7 @@ public class CorporateLoanService {
             if (model.getIsMoratoriumReq()) {
                 if (model.getMoratoriumExpiryDate() != null && model.getMoratoriumExpiryDate() != null) {
                     if (model.getMoratoriumExpiryDate().isAfter(LocalDate.now())) {
+                        
                         isMoratoriumActive = true;
                     }
                 }
