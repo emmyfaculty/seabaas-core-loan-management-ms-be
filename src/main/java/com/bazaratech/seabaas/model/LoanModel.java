@@ -122,8 +122,7 @@ public class LoanModel implements LoanModelInterface, Serializable {
     private Timestamp disburseDate;
 
     @Column(name = "lm_moratorium_expiry_date")
-    @Temporal(TemporalType.TIMESTAMP)
-    private Timestamp moratoriumExpiryDate;
+    private LocalDate moratoriumExpiryDate;
 
     @Column(name = "lm_other_acct_no")
     private String otherAcctNo;

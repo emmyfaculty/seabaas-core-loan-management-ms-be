@@ -259,7 +259,7 @@ CREATE TABLE IF NOT EXISTS lm_loan (
                          lm_disburse_method VARCHAR(255) NOT NULL,
                          lm_disburse_acct VARCHAR(255),
                          lm_disburse_date TIMESTAMP,
-                         lm_moratorium_expiry_date TIMESTAMP,
+                         lm_moratorium_expiry_date date,
                          lm_other_acct_no VARCHAR(255),
                          lm_is_disburse_not_req BOOLEAN,
                          lm_notification_channel VARCHAR(255),
