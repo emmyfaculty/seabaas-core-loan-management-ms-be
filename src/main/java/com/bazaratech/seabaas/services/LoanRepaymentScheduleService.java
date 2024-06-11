@@ -170,6 +170,7 @@ public class LoanRepaymentScheduleService {
             int graceperiodAddition = getGracePeriodInDays(loanDetails); // get grace period in days
             LocalDate repaymentDate = repaymentDateDto.getStartDate();
 
+
             for (int i = 0; i < repaymentDateDto.getRemainTenure(); i++) {
 
                 log.info("outstandingPrincipal: {}", outstandingPrincipal);
@@ -246,6 +247,7 @@ public class LoanRepaymentScheduleService {
             for (int i = 0; i < repaymentDateDto.getRemainTenure(); i++) {
                 LoanRepaymentScheduleDto nextLoanSchedule = new LoanRepaymentScheduleDto();
                 LocalDate repaymentDate = repaymentDateDto.getStartDate();
+
                 LocalDateTime dueDate = getRepayemntDueDate(loanDetails, i + 1, repaymentDate);
 
                 nextLoanSchedule.setDueDate(dueDate);

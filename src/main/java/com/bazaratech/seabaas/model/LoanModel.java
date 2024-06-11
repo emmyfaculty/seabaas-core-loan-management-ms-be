@@ -129,6 +129,7 @@ public class LoanModel implements LoanModelInterface, Serializable {
     @Column(name = "moratorium_expiry_date")
     private LocalDate moratoriumExpiryDate;
 
+
     @Column(name = "other_acct_no")
     private String otherAcctNo;
 
