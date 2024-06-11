@@ -882,7 +882,7 @@ public class CorporateLoanService {
                     .sum();
 
             Double totalPrinciplePaid = repaymentSchedules.stream()
-                    .mapToDouble(LoanRepaymentScheduleModel::getPrincipalPaid)
+                    .mapToDouble(schedule -> Optional.ofNullable(schedule.getPrincipalPaid()).orElse(0.0))
                     .sum();
 
             Double totalInterest = repaymentSchedules.stream()
@@ -890,15 +890,15 @@ public class CorporateLoanService {
                     .sum();
 
             Double totalInterestPaid = repaymentSchedules.stream()
-                    .mapToDouble(LoanRepaymentScheduleModel::getInterestPaid)
+                    .mapToDouble(schedule -> Optional.ofNullable(schedule.getInterestPaid()).orElse(0.0))
                     .sum();
 
             Double totalPenalty = repaymentSchedules.stream()
-                    .mapToDouble(LoanRepaymentScheduleModel::getPenalty)
+                    .mapToDouble(schedule -> Optional.ofNullable(schedule.getPenalty()).orElse(0.0))
                     .sum();
 
             Double totalPenaltyPaid = repaymentSchedules.stream()
-                    .mapToDouble(LoanRepaymentScheduleModel::getPenaltyPaid)
+                    .mapToDouble(schedule -> Optional.ofNullable(schedule.getPenaltyPaid()).orElse(0.0))
                     .sum();
 
             Optional<LoanRepaymentScheduleModel> nextScheduledRepayment = repaymentSchedules.stream()
