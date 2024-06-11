@@ -24,6 +24,7 @@ public class LoanRepaymentDto {
     private Double totalPenaltyPaid;
     private Double totalPenaltyBalance;
     private Timestamp moratoriumExpiryDate;
+    private String loanAccount;
     private LocalDateTime nextRepaymentDate;
     private boolean isMoratoriumPeriodActive;
 

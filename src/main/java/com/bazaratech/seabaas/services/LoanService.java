@@ -906,6 +906,7 @@ public class LoanService {
 
             LoanRepaymentDto loanRepaymentDto = LoanRepaymentDto.builder()
                     .totalPrinciple(totalPrinciple)
+                    .loanAccount(model.getLoanAccount())
                     .totalPrincipleBalance(totalPrinciple - totalPrinciplePaid)
                     .totalPrinciplePaid(totalPrinciplePaid)
                     .totalInterest(totalInterest)
