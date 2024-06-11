@@ -159,11 +159,11 @@ public class LoanRepaymentScheduleService {
             BigDecimal outstandingPrincipal = loanPrincipal;
 
             if(effectiveInterestRatePerPeriod.getRate()==0.0 ){
-                periodicRepaymentAmount = outstandingPrincipal.subtract(new BigDecimal(repaymentDateDto.getRemainTenure()));
+                periodicRepaymentAmount = outstandingPrincipal.divide(new BigDecimal(repaymentDateDto.getRemainTenure()));
             } else {
                 periodicRepaymentAmount = outstandingPrincipal
                     .multiply(BigDecimal.valueOf(effectiveInterestRatePerPeriod.getRate() * Math.pow((1 + effectiveInterestRatePerPeriod.getRate()), repaymentDateDto.getRemainTenure())))
-                    .subtract(BigDecimal.valueOf(Math.pow((1 + effectiveInterestRatePerPeriod.getRate()), repaymentDateDto.getRemainTenure()) - 1));
+                    .divide(BigDecimal.valueOf(Math.pow((1 + effectiveInterestRatePerPeriod.getRate()), repaymentDateDto.getRemainTenure()) - 1));
             }
             
             int graceperiodAddition = getGracePeriodInDays(loanDetails); // get grace period in days
