@@ -263,14 +263,16 @@ public class LoanDisbursementService {
 
                     CustomerJournalDto.CreditEntries creditEntry = CustomerJournalDto.CreditEntries.builder()
                             .creditAmount(equityAmount)
-                            .creditNarration("Received as equity contribution for loanRequest applied by customer : " + loanRequest.getCustomerName() + " of account number: " + loanRequest.getRepaymentAcct())
+                            .creditNarration("Equity contribution |  For Loan Request ["+loanRequest.getRequestId()+"] | Applied by customer : "
+                                    + loanRequest.getCustomerName() + " | Deducted from Account Number: "
+                                    + loanRequest.getRepaymentAcct())
                             .creditAccountNumber(loanRequest.getOtherAcctNo())
                             .build();
 
                     // create debit entry - with amount to be deducted from customer's repayment account.
                     CustomerJournalDto.DebitEntries debitEntry = CustomerJournalDto.DebitEntries.builder()
                             .debitAmount(equityAmount)
-                            .debitNarration("Equity contribution amount for loanRequest product: " + loanRequest.getProductName())
+                            .debitNarration("Equity contribution Deduction | Loan product applied : " + loanRequest.getProductName())
                             .debitAccountNumber(loanRequest.getRepaymentAcct())
                             .build();
 
@@ -345,16 +347,16 @@ public class LoanDisbursementService {
                                 String currency = chargeResponseBodyDto.getData().getCurrency();
                                 CustomerJournalDto.CreditEntries chargeCreditEntry = CustomerJournalDto.CreditEntries.builder()
                                         .creditAmount(totalPayableCharge)
-                                        .creditNarration("Upfront charges for :" + charge.getChargeName()
-                                                + " on loan disbursement of " + currency + ". " + loanDisbursement.getAmount())
+                                        .creditNarration(eventName +" | Upfront charge [" + charge.getChargeName()
+                                                + "]  | LoanRequest ID["+ loanDisbursement.getRequestId()+"] | on loan disbursement of " + currency + ". " + loanDisbursement.getAmount())
                                         .creditAccountNumber(chargeResponseBodyDto.getData().getCharge_impacted_ledgers().get(0).getLedger_code())
                                         .build();
 
                                 // create debit entry - that will later be posted to the journal
                                 CustomerJournalDto.DebitEntries chargeDebitEntry = CustomerJournalDto.DebitEntries.builder()
                                         .debitAmount(totalPayableCharge)
-                                        .debitNarration("Upfront charge deduction for :" + charge.getChargeName()
-                                                + " on loan disbursed of " + currency + ". " + loanDisbursement.getAmount())
+                                        .debitNarration(eventName +" | Upfront charge deduction for [" + charge.getChargeName()
+                                                + "] | LoanRequest ID["+ loanDisbursement.getRequestId()+"]| Of amount " + currency + ". " + loanDisbursement.getAmount())
                                         .debitAccountNumber(loanDetailDto.getDisbursementAcct())
                                         .build();
 
@@ -373,17 +375,18 @@ public class LoanDisbursementService {
                                             if (totalPayableTax > 0) {
                                                 CustomerJournalDto.CreditEntries taxCreditEntry = CustomerJournalDto.CreditEntries.builder()
                                                         .creditAmount(totalPayableTax)
-                                                        .creditNarration("Tax Payable for the charge:" + charge.getChargeName()
-                                                                + " of total amount of " + taxResponseBodyDto.getData().getCurrency() + ". " + totalPayableCharge +
-                                                                " on loan disbursement of " + taxResponseBodyDto.getData().getCurrency() + ". " + loanDisbursement.getAmount())
+                                                        .creditNarration(eventName +"| Tax charge on charge [" + charge.getChargeName()
+                                                                + "]  | LoanRequest ID["+ loanDisbursement.getRequestId()+"] | Of total charge amount of [" + taxResponseBodyDto.getData().getCurrency() + ". " + totalPayableCharge +
+                                                                "] | on loan disbursement of amount " + taxResponseBodyDto.getData().getCurrency() + ". " + loanDisbursement.getAmount())
                                                         .creditAccountNumber(taxResponseBodyDto.getData().getTax_impacted_ledgers().get(0).getLedger_code())
                                                         .build();
 
                                                 CustomerJournalDto.DebitEntries taxDebitEntry = CustomerJournalDto.DebitEntries.builder()
                                                         .debitAmount(totalPayableTax)
-                                                        .debitNarration("Upfront tax for Charge :" + charge.getChargeName()
-                                                                + " of total amount of " + taxResponseBodyDto.getData().getCurrency() + ". " + totalPayableCharge)
-                                                        .debitAccountNumber(loanDetailDto.getDisbursementAcct())
+                                                        .debitNarration(eventName +"| Tax charge on for Charge  [" + charge.getChargeName()+"]  |" +
+                                                                " LoanRequest ID["+ loanDisbursement.getRequestId()+"] " +
+                                                                "| Of of total amount of " + taxResponseBodyDto.getData().getCurrency() + ". " + totalPayableCharge)
+                                                        .debitAccountNumber(chargeResponseBodyDto.getData().getCharge_impacted_ledgers().get(0).getLedger_code())
                                                         .build();
 
                                                 // create a tax object representing the transaction that will later be logged into the database
@@ -460,15 +463,15 @@ public class LoanDisbursementService {
                                 String currency = taxResponseBodyDto.getData().getCurrency();
                                 CustomerJournalDto.CreditEntries taxCreditEntry = CustomerJournalDto.CreditEntries.builder()
                                         .creditAmount(totalPayableTax)
-                                        .creditNarration("Tax Payable:" + tax.getChargeName()
-                                                + " on loan disbursement of " + currency + ". " + disbursementModel.getAmount())
+                                        .creditNarration(eventName +"| Tax charge for  [" + tax.getChargeName()+"]  |" +
+                                                " Loan ID["+ loanDetailDto.getId()+"] | on loan disbursement of " + currency + ". " + disbursementModel.getAmount())
                                         .creditAccountNumber(taxResponseBodyDto.getData().getTax_impacted_ledgers().get(0).getLedger_code())
                                         .build();
 
                                 CustomerJournalDto.DebitEntries taxDebitEntry = CustomerJournalDto.DebitEntries.builder()
                                         .debitAmount(totalPayableTax)
-                                        .debitNarration("Upfront tax charge for :" + tax.getChargeName()
-                                                + " on loan disbursed of " + currency + ". " + disbursementModel.getAmount())
+                                        .debitNarration(eventName +"| Tax charge for  [" + tax.getChargeName()+"]  |" +
+                                                " Loan ID["+ loanDetailDto.getId()+"]")
                                         .debitAccountNumber(loanDetailDto.getDisbursementAcct())
                                         .build();
 
@@ -850,66 +853,6 @@ public class LoanDisbursementService {
         }
     }
 
-
-    /**
-    public CustomerJournalDto createCustomerLoanDisbursementJournalDtoObject(final LoanModel loan, final String debitAccountNumber) {
-
-        // minus equity contribution if the loan requires equity contribution
-        double principleAmount = CommonUtil.getNetPrincipleAfterEquityDeduction(loan);
-
-        // deducting the equity contribution from the principal amount before disbursment
-        if (loan.getLoanRequestType().equals(LoanRequestType.RESTRUCTURING) && loan.getDisburseAmount() != null) {
-                principleAmount = loan.getDisburseAmount().doubleValue();
-        } else {
-
-            if(loan.getEquityContribution() != null && loan.getEquityContribution().intValue() > 0){
-                principleAmount = loan.getPrincipal().doubleValue() - ((loan.getEquityContribution().doubleValue() / 100.00) * loan.getPrincipal().doubleValue());
-            }
-        }
-
-        // We are crediting the customer's bank account
-        String receipientAccountNumber = isDisbursementToOtherCustomerAccount(loan) ? loan.getOtherAcctNo() : loan.getDisburseAcct();
-        CustomerJournalDto.CreditEntries creditEntries = CustomerJournalDto.CreditEntries.builder()
-                .creditAmount(principleAmount)
-                .creditAccountNumber(receipientAccountNumber)
-                .creditNarration("Receiving loan amount of " + loan.getCurrency() + ". " + principleAmount + " " +
-                        " for loan applied")
-                .build();
-
-        // We are debiting the bank's account
-        CustomerJournalDto.DebitEntries debitEntries = CustomerJournalDto.DebitEntries.builder()
-                .debitAmount(principleAmount)
-                .debitAccountNumber(debitAccountNumber)
-                .debitNarration("Loan disbursement of amount " + loan.getCurrency() + ". " + principleAmount + " to customer " +
-                        "-Name:" + (isDisbursementToOtherCustomerAccount(loan) ? loan.getDisbursementAccountSource().name() : loan.getCustomerName()) + " accountNumber: " + receipientAccountNumber)
-                .build();
-
-        CustomerJournalDto customerJournalDto = CustomerJournalDto.builder()
-                .requestId(UUID.randomUUID().toString())
-                .initiatedBy(loan.getCreatedBy())
-                .approvedBy(loan.getReviewedBy())
-                .transactionCategory(TRANSACTION_CATEGORY)
-                .transactionSource(TRANSACTION_SOURCE)
-                .loanContractId(loan.getLoanId().toString())
-                .transactionSubSource(TRANSACTION_SUBSOURCE)
-                .initiatedByBranchCode(loan.getInitiatorBranch())
-                .approvedByBranchCode(loan.getReviewerBranch())
-                .thirdPartySource(SYSTEM_NAME)
-                .initiatedDate(getUTCDateTimeStamp())
-                .currencyCode(loan.getCurrency())
-                .approvedDate(getUTCDateTimeStamp())
-                .valueDate(getUTCDateTimeStamp())
-                .loanContractId(loan.getLoanAccount())
-                .isFuture(false)
-                .isCrossCurrency(true)
-                .creditEntries(List.of(creditEntries))
-                .debitEntries(List.of(debitEntries))
-                .build();
-
-        return customerJournalDto;
-    }
-    **/
-
     /**
      * Initiate the reversal of a journal transaction
      *
@@ -959,14 +902,14 @@ public class LoanDisbursementService {
         CustomerJournalDto.CreditEntries creditEntries = CustomerJournalDto.CreditEntries.builder()
                 .creditAmount(tranchPrincipalAmt)
                 .creditAccountNumber(recipientAccountNumber)
-                .creditNarration("Tranches Disbursement | For Loan ID "+loanRequestModel.getLoanId()+" | Loan amount: " + loanRequestModel.getCurrency() + ". " + tranchPrincipalAmt)
+                .creditNarration("Tranches Disbursement | For LoanRequest ID "+loanRequestModel.getRequestId()+" | Loan amount: " + loanRequestModel.getCurrency() + ". " + tranchPrincipalAmt)
                 .build();
 
         // We are debiting the bank's account
         CustomerJournalDto.DebitEntries debitEntries = CustomerJournalDto.DebitEntries.builder()
                 .debitAmount(tranchPrincipalAmt)
                 .debitAccountNumber(loanRequestModel.getLoanAccount())
-                .debitNarration("Tranches Disbursement | For Loan ID "+loanRequestModel.getLoanId()+" | Loan amount:" + loanRequestModel.getCurrency() + ". " + tranchPrincipalAmt + " to customer:" + (isDisbursementToOtherCustomerAccount(loanRequestModel) ? loanRequestModel.getDisbursementAccountSource().name() : loanRequestModel.getCustomerName()) + " accountNumber: " + recipientAccountNumber)
+                .debitNarration("Tranches Disbursement | For LoanRequest ID "+loanRequestModel.getRequestId()+" | Loan amount:" + loanRequestModel.getCurrency() + ". " + tranchPrincipalAmt + " to customer:" + (isDisbursementToOtherCustomerAccount(loanRequestModel) ? loanRequestModel.getDisbursementAccountSource().name() : loanRequestModel.getCustomerName()) + " accountNumber: " + recipientAccountNumber)
                 .build();
 
         CustomerJournalDto customerJournalDto = CustomerJournalDto.builder()

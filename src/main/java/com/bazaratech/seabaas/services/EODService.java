@@ -665,7 +665,8 @@ public class EODService {
                                                         .debitAmount(totalPayableTax)
                                                         .debitNarration(eventName + " | Tax charged on "
                                                                 + charge.getChargeName())
-                                                        .debitAccountNumber(loan.getDisburseAcct())
+                                                        .debitAccountNumber(chargeResponseBodyDto.getData()
+                                                                .getCharge_impacted_ledgers().get(0).getLedger_code())
                                                         .build();
 
                                                 CustomerJournalDto customerTaxJournalDto = CustomerJournalDto.builder()
