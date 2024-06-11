@@ -31,7 +31,7 @@ public class LoanResponseBodyDto {
     private Boolean isRequest;
     private Boolean isDraft;
     private RequestStatusEnum recordStatus;
-    private String createdBy;
+    private String initiatedBy;
     private String updatedColumns;
     private Timestamp loanMaturityDate;
     private Timestamp createdOn;

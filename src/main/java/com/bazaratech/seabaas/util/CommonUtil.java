@@ -235,7 +235,7 @@ public class CommonUtil {
         loanResponse.setReviewedBy(existingLoan.getReviewedBy());
         loanResponse.setLoanTypeId(existingLoan.getLoanTypeId());
         loanResponse.setLoanTypeName(existingLoan.getLoanTypeName());
-        loanResponse.setCreatedBy(existingLoan.getCreatedBy());
+        loanResponse.setInitiatedBy(existingLoan.getCreatedBy());
         loanResponse.setIsDraft(existingLoan.getIsLoanDraft());
         loanResponse.setIsRecord(existingLoan.getIsLoanRecord());
         loanResponse.setIsRequest(existingLoan.getIsLoanRequest());
@@ -258,7 +258,7 @@ public class CommonUtil {
         loanResponse.setReviewedBy(existingLoanRequest.getReviewedBy());
         loanResponse.setLoanTypeId(existingLoanRequest.getLoanTypeId());
         loanResponse.setLoanTypeName(existingLoanRequest.getLoanTypeName());
-        loanResponse.setCreatedBy(existingLoanRequest.getCreatedBy());
+        loanResponse.setInitiatedBy(existingLoanRequest.getCreatedBy());
         loanResponse.setIsDraft(existingLoanRequest.getIsLoanDraft());
         loanResponse.setIsRecord(existingLoanRequest.getIsLoanRecord());
         loanResponse.setIsRequest(existingLoanRequest.getIsLoanRequest());

@@ -580,7 +580,7 @@ public class CorporateLoanService {
             existingLoanRequest.setDeletedById(userProfile.getId());
             existingLoanRequest.setDeletedDate(getCurrentTimestamp());
             existingLoanRequest.setApplicationStage(LoanActivityState.DELETED);
-            existingLoanRequest.setLastModifiedBy(userProfile.getUsername());
+            existingLoanRequest.setLastModifiedBy(String.format("%s %s", userProfile.getFirstname(), userProfile.getLastname()));
             existingLoanRequest.setLastModifiedById(userProfile.getId());
             existingLoanRequest.setLastModifiedDate(getCurrentTimestamp());
             existingLoanRequest.setIsLoanRequest(false);
@@ -965,7 +965,7 @@ public class CorporateLoanService {
         existingLoan.setReviewedDate(getCurrentTimestamp());
         existingLoan.setReviewerComment(request.getRoutingComment());
         existingLoan.setLastModifiedById(userProfile.getId());
-        existingLoan.setLastModifiedBy(userProfile.getUsername());
+        existingLoan.setLastModifiedBy(String.format("%s %s", userProfile.getFirstname(), userProfile.getLastname()));
         existingLoan.setLastModifiedDate(getCurrentTimestamp());
 
         existingLoan.setApplicationStage(request.getApprovalCode());
