@@ -20,33 +20,30 @@ import java.sql.Timestamp;
 import java.util.UUID;
 
 @Entity
-@Table(name = "overdraft_tranasaction")
+@Table(name = "lm_overdraft_transaction")
 @Getter
 @Setter
 public class OverdraftTransactionModel {
     private static final long serialVersionUID = 1L;
-    
+
     @Id
-    @Basic(optional = false)
-    @Lob
     @GeneratedValue(generator = "uuid2")
     @GenericGenerator(name = "uuid2", strategy = "uuid2")
-    @Column(name = "id", columnDefinition = "BINARY(16)")
+    @Column(name = "lm_id", columnDefinition = "BINARY(16)")
     private UUID id;
 
-    @Column(name = "overdraft_session_id")
+    @Column(name = "lm_overdraft_session_id")
     private UUID overdraftSessionId;
 
-    @Column(name = "value")
+    @Column(name = "lm_value")
     private Double value;
 
     @Enumerated(EnumType.STRING)
-    @Column(name = "transaction_type") 
+    @Column(name = "lm_transaction_type")
     private OverdraftTransactionTypeEnum transactionType;
 
-    @Column(name = "date_created")
+    @Column(name = "lm_date_created")
     @Temporal(TemporalType.TIMESTAMP)
     private Timestamp dateCreated;
-
-
 }
+

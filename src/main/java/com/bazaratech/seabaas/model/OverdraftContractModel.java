@@ -1,79 +1,80 @@
 package com.bazaratech.seabaas.model;
 
-import java.io.Serializable;
-import java.sql.Timestamp;
-import java.util.UUID;
-
-import jakarta.persistence.*;
+import com.bazaratech.seabaas.enums.LoanTenorPeriod;
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.Id;
+import jakarta.persistence.Table;
+import jakarta.persistence.Temporal;
+import jakarta.persistence.TemporalType;
 import lombok.Getter;
 import lombok.Setter;
 import org.hibernate.annotations.GenericGenerator;
 
-import com.bazaratech.seabaas.enums.LoanTenorPeriod;
-
+import java.sql.Timestamp;
+import java.util.UUID;
 @Entity
-@Table(name = "overdraft_contract")
+@Table(name = "lm_overdraft_contract")
 @Getter
 @Setter
 public class OverdraftContractModel {
     private static final long serialVersionUID = 1L;
-    
+
     @Id
-    @Basic(optional = false)
-    @Lob
     @GeneratedValue(generator = "uuid2")
     @GenericGenerator(name = "uuid2", strategy = "uuid2")
-    @Column(name = "id", columnDefinition = "BINARY(16)")
+    @Column(name = "lm_id", columnDefinition = "BINARY(16)")
     private UUID id;
 
-    @Column(name = "product_id")
+    @Column(name = "lm_product_id")
     private UUID productId;
 
-    @Column(name = "product_name")
+    @Column(name = "lm_product_name")
     private String productName;
 
-    @Column(name = "customer_id")
+    @Column(name = "lm_customer_id")
     private UUID customerId;
 
-    @Column(name = "account_name")
+    @Column(name = "lm_account_name")
     private String accountName;
 
-    @Column(name = "account_number")
+    @Column(name = "lm_account_number")
     private String accountNumber;
-    
-    @Column(name = "account_uuid")
+
+    @Column(name = "lm_account_uuid")
     private UUID accountUUID;
 
-    @Column(name = "max_principal_limit")
+    @Column(name = "lm_max_principal_limit")
     private Double maxPrincipalLimit;
 
-    @Column(name = "min_principal_limit")
+    @Column(name = "lm_min_principal_limit")
     private Double minPrincipalLimit;
 
-    @Column(name = "total_principal")
+    @Column(name = "lm_total_principal")
     private Double totalPrincipal;
 
-    @Column(name = "interest_rate")
+    @Column(name = "lm_interest_rate")
     private Integer interestRate;
 
-    @Column(name = "status")
+    @Column(name = "lm_status")
     private String status;
 
-    @Column(name = "currency")
+    @Column(name = "lm_currency")
     private String currency;
 
-    @Column(name = "due_date_duration")
+    @Column(name = "lm_due_date_duration")
     private LoanTenorPeriod dueDateDuration;
 
-    @Column(name = "due_date_duration_value")
+    @Column(name = "lm_due_date_duration_value")
     private Integer dueDateDurationValue;
 
-    @Column(name = "date_created")
+    @Column(name = "lm_date_created")
     @Temporal(TemporalType.TIMESTAMP)
     private Timestamp dateCreated;
 
-    @Column(name = "date_updated")
+    @Column(name = "lm_date_updated")
     @Temporal(TemporalType.TIMESTAMP)
     private Timestamp dateUpdated;
-
 }
+

@@ -12,150 +12,142 @@ import java.math.BigDecimal;
 import java.sql.Timestamp;
 import java.time.LocalDateTime;
 import java.util.UUID;
-
 @Entity
-@Table(name = "loan_restructuring")
+@Table(name = "lm_loan_restructuring")
 @Setter
 @Getter
 public class LoanRestructuring implements Serializable {
     private static final long serialVersionUID = 1L;
+
     @Id
-    @Basic(optional = false)
-    @Lob
     @GeneratedValue(generator = "uuid2")
     @GenericGenerator(name = "uuid2", strategy = "uuid2")
-    @Column(name = "id", columnDefinition = "BINARY(16)")
+    @Column(name = "lm_id", columnDefinition = "BINARY(16)")
     private UUID id;
 
     @NotNull
-    @Basic(optional = false)
-    @Column(name = "customer_name")
+    @Column(name = "lm_customer_name")
     private String customerName;
 
     @NotNull
-    @Basic(optional = false)
-    @Column(name = "customer_id")
+    @Column(name = "lm_customer_id")
     private String customerId;
 
     @NotNull
-    @Basic(optional = false)
-    @Column(name = "acct_no")
+    @Column(name = "lm_acct_no")
     private String acctNo;
 
     @NotNull
-    @Basic(optional = false)
-    @Column(name = "bvn")
+    @Column(name = "lm_bvn")
     private String bvn;
 
-    @Column(name = "loan_id")
+    @Column(name = "lm_loan_id")
     private UUID loanId;
 
     @NotNull
-    @Column(name = "old_loan_id")
+    @Column(name = "lm_old_loan_id")
     private UUID oldLoanId;
 
     @NotNull
-    @Column(name = "loan_request_id")
+    @Column(name = "lm_loan_request_id")
     private UUID loanRequestId;
 
     @NotNull
-    @Column(name = "old_principal")
+    @Column(name = "lm_old_principal")
     private BigDecimal oldPrincipal;
 
-    @Column(name = "new_principal")
+    @Column(name = "lm_new_principal")
     private BigDecimal newPrincipal;
 
-    @Column(name = "total_outstanding_balance")
+    @Column(name = "lm_total_outstanding_balance")
     private BigDecimal totalOutstandingBalance;
 
-    @Column(name = "total_penalty_accrued")
+    @Column(name = "lm_total_penalty_accrued")
     private BigDecimal totalPenaltyAccrued;
 
-    @Column(name = "total_interest_accrued")
+    @Column(name = "lm_total_interest_accrued")
     private BigDecimal totalInterestAccrued;
 
-    @Column(name = "total_principal_owed")
+    @Column(name = "lm_total_principal_owed")
     private BigDecimal totalPrincipalOwed;
 
-    @Column(name = "old_interest_rate")
+    @Column(name = "lm_old_interest_rate")
     private BigDecimal oldInterestRate;
 
-    @Column(name = "new_interest_rate")
+    @Column(name = "lm_new_interest_rate")
     private BigDecimal newInterestRate;
 
-    @Column(name = "old_tenor_value")
+    @Column(name = "lm_old_tenor_value")
     private Integer oldTenorValue;
 
-    @Column(name = "new_tenor_value")
+    @Column(name = "lm_new_tenor_value")
     private Integer newTenorValue;
 
     @Enumerated(EnumType.STRING)
-    @Column(name = "old_tenor_period")
+    @Column(name = "lm_old_tenor_period")
     private LoanTenorPeriod oldTenorPeriod;
 
     @Enumerated(EnumType.STRING)
-    @Column(name = "new_tenor_period")
+    @Column(name = "lm_new_tenor_period")
     private LoanTenorPeriod newTenorPeriod;
 
     @Column
     @Enumerated(EnumType.STRING)
-    private RestructuringStatus status;  //
+    private RestructuringStatus status;
 
-    @Column(name = "approved_date")
+    @Column(name = "lm_approved_date")
     private LocalDateTime approvalDate;
 
-    @Column(name = "created_by")
+    @Column(name = "lm_created_by")
     private String createdBy;
 
     @Lob
-    @Column(name = "created_by_id")
+    @Column(name = "lm_created_by_id")
     private UUID createdById;
 
-    @Column(name = "date_created")
+    @Column(name = "lm_date_created")
     @Temporal(TemporalType.TIMESTAMP)
     private Timestamp dateCreated;
 
     @Lob
-    @Column(name = "last_modified_by_id")
+    @Column(name = "lm_last_modified_by_id")
     private UUID lastModifiedById;
 
-    @Column(name = "last_modified_by")
+    @Column(name = "lm_last_modified_by")
     private String lastModifiedBy;
 
-    @Column(name = "last_modified_date")
+    @Column(name = "lm_last_modified_date")
     @Temporal(TemporalType.TIMESTAMP)
     private Timestamp lastModifiedDate;
 
-    @Column(name = "reviewed_by")
+    @Column(name = "lm_reviewed_by")
     private String reviewedBy;
 
     @Lob
-    @Column(name = "reviewed_by_id")
+    @Column(name = "lm_reviewed_by_id")
     private UUID reviewedById;
 
-    @Column(name = "reviewed_date")
+    @Column(name = "lm_reviewed_date")
     private Timestamp reviewedDate;
 
-    @Column(name = "deleted_date")
+    @Column(name = "lm_deleted_date")
     @Temporal(TemporalType.TIMESTAMP)
     private Timestamp deletedDate;
 
     @Lob
-    @Column(name = "deleted_by_id")
+    @Column(name = "lm_deleted_by_id")
     private UUID deletedById;
 
-    @Column(name = "delete_by")
+    @Column(name = "lm_delete_by")
     private String deleteBy;
 
-    @Column(name = "initiator_branch")
+    @Column(name = "lm_initiator_branch")
     private String initiatorBranch;
 
-    @Column(name = "reviewer_branch")
+    @Column(name = "lm_reviewer_branch")
     private String reviewerBranch;
 
-
-    @Column(name = "reviewer_comment")
+    @Column(name = "lm_reviewer_comment")
     private String reviewerComment;
-
-
 }
+

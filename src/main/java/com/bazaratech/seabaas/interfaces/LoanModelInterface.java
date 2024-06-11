@@ -192,9 +192,6 @@ public interface LoanModelInterface {
         String getLoanAccount();
         void setLoanAccount(String loanAccount);
 
-        String getOldData();
-        void setOldData(String oldData);
-
         boolean isNotificationEnabled();
         void setNotificationEnabled(boolean isNotificationEnabled);
 
@@ -206,9 +203,6 @@ public interface LoanModelInterface {
 
         String getChannel();
         void setChannel(String channel);
-
-        int getDraftLevel();
-        void setDraftLevel(int draftLevel);
 
         LoanActivityState getApplicationStage();
         void setApplicationStage(LoanActivityState applicationStage);
@@ -261,20 +255,8 @@ public interface LoanModelInterface {
         Boolean getStaff();
         void setStaff(Boolean staff);
 
-        String getPicked();
-        void setPicked(String picked);
-
-        String getPickedDateTime();
-        void setPickedDateTime(String pickedDateTime);
-
         String getDisbursed();
         void setDisbursed(String disbursed);
-
-        Long getRetryCount();
-        void setRetryCount(Long retryCount);
-
-        Long getNextRetryTime();
-        void setNextRetryTime(Long nextRetryTime);
 
         Timestamp getCustomStartDate();
         void setCustomStartDate(Timestamp customStartDate);

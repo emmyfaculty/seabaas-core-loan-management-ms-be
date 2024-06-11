@@ -26,123 +26,120 @@ import java.util.UUID;
  * @author sakawabob
  */
 @Entity
-@Table(name = "loan_repayment_schedule")
+@Table(name = "lm_loan_repayment_schedule")
 @Getter
 @Setter
 public class LoanRepaymentScheduleModel implements Serializable {
     @Id
-    @Basic(optional = false)
-    @Lob
     @GeneratedValue(generator = "uuid2")
     @GenericGenerator(name = "uuid2", strategy = "uuid2")
-    @Column(name = "id", columnDefinition = "BINARY(16)")
+    @Column(name = "lm_id", columnDefinition = "BINARY(16)")
     private UUID id;
 
     @Basic(optional = false)
-    @Column(name = "due_date")
+    @Column(name = "lm_due_date")
     private LocalDateTime dueDate;
 
     @Basic(optional = true)
-    @Column(name = "grace_period")
+    @Column(name = "lm_grace_period")
     private LocalDateTime gracePeriod;
 
-
     @Basic(optional = false)
-    @Column(name = "total_amount")
+    @Column(name = "lm_total_amount")
     private Double totalAmount;
 
     @Basic(optional = false)
-    @Column(name = "principal")
+    @Column(name = "lm_principal")
     private Double principal;
 
     @Basic(optional = false)
-    @Column(name = "interest")
+    @Column(name = "lm_interest")
     private Double interest;
 
-    @Column(name = "fees")
+    @Column(name = "lm_fees")
     private Double fees;
 
-    @Column(name = "penalty")
+    @Column(name = "lm_penalty")
     private Double penalty;
 
-    @Column(name = "total_amount_paid")
+    @Column(name = "lm_total_amount_paid")
     private Double totalAmountPaid;
 
-    @Column(name = "principal_paid")
+    @Column(name = "lm_principal_paid")
     private Double principalPaid;
 
-    @Column(name = "interest_accrued")
+    @Column(name = "lm_interest_accrued")
     private Double interestAccrued;
 
-    @Column(name = "fees_accrued")
+    @Column(name = "lm_fees_accrued")
     private Double feesAccrued;
 
-    @Column(name = "penalty_accrued")
+    @Column(name = "lm_penalty_accrued")
     private Double penaltyAccrued;
 
-    @Column(name = "interest_paid")
+    @Column(name = "lm_interest_paid")
     private Double interestPaid;
 
-    @Column(name = "fees_paid")
+    @Column(name = "lm_fees_paid")
     private Double feesPaid;
 
-    @Column(name = "taxes")
+    @Column(name = "lm_taxes")
     private Double taxes;
 
-    @Column(name = "taxes_paid")
+    @Column(name = "lm_taxes_paid")
     private Double taxesPaid;
 
-    @Column(name = "penalty_paid")
+    @Column(name = "lm_penalty_paid")
     private Double penaltyPaid;
 
     @Basic(optional = false)
     @Enumerated(EnumType.STRING)
-    @Column(name = "payment_status")
+    @Column(name = "lm_payment_status")
     private LoanRepaymentStatus paymentStatus;
 
-    @Column(name = "deleted_date")
+    @Column(name = "lm_deleted_date")
     private LocalDateTime deletedDate;
 
     @Lob
-    @Column(name = "deleted_by_id")
+    @Column(name = "lm_deleted_by_id")
     private UUID deletedById;
 
-    @Column(name = "delete_by")
+    @Column(name = "lm_delete_by")
     private String deleteBy;
 
     @Basic(optional = false)
     @Lob
-    @Column(name = "created_by_id")
+    @Column(name = "lm_created_by_id")
     private UUID createdById;
 
     @Basic(optional = false)
-    @Column(name = "created_by")
+    @Column(name = "lm_created_by")
     private String createdBy;
 
     @Basic(optional = false)
-    @Column(name = "date_created")
+    @Column(name = "lm_date_created")
     @Temporal(TemporalType.TIMESTAMP)
     private LocalDateTime dateCreated;
 
     @Lob
-    @Column(name = "last_modified_by_id")
+    @Column(name = "lm_last_modified_by_id")
     private UUID lastModifiedById;
 
-    @Column(name = "last_modified_by")
+    @Column(name = "lm_last_modified_by")
     private String lastModifiedBy;
 
-    @Column(name = "last_modified_date")
+    @Column(name = "lm_last_modified_date")
     @Temporal(TemporalType.TIMESTAMP)
     private LocalDateTime lastModifiedDate;
 
     //@Basic(optional = false)
-    @Column(name = "tenant_id")
+    @Column(name = "lm_tenant_id")
     private String tenantId;
 
-    @Column(name = "loan_id")
+    @Column(name = "lm_loan_id")
     private UUID loanId;
 
     @Transient
     private String currency;
-
 }
+

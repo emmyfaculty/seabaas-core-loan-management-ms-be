@@ -1,11 +1,9 @@
 package com.bazaratech.seabaas.model;
 
-import jakarta.persistence.Basic;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.Id;
-import jakarta.persistence.Lob;
 import jakarta.persistence.Table;
 import jakarta.persistence.Temporal;
 import jakarta.persistence.TemporalType;
@@ -17,60 +15,58 @@ import java.sql.Timestamp;
 import java.util.UUID;
 
 @Entity
-@Table(name = "overdraft_session")
+@Table(name = "lm_overdraft_session")
 @Getter
 @Setter
 public class OverdraftSessionModel {
     private static final long serialVersionUID = 1L;
-    
+
     @Id
-    @Basic(optional = false)
-    @Lob
     @GeneratedValue(generator = "uuid2")
     @GenericGenerator(name = "uuid2", strategy = "uuid2")
-    @Column(name = "id", columnDefinition = "BINARY(16)")
+    @Column(name = "lm_id", columnDefinition = "BINARY(16)")
     private UUID id;
 
-    @Column(name = "overdraft_id")
+    @Column(name = "lm_overdraft_id")
     private UUID overdraftId;
 
-    @Column(name = "principal")
+    @Column(name = "lm_principal")
     private Double principal;
 
-    @Column(name = "accrued_interest")
+    @Column(name = "lm_accrued_interest")
     private Double accruedInterest;
 
-    @Column(name = "taxes_and_charges")
+    @Column(name = "lm_taxes_and_charges")
     private Double taxesAndCharges;
 
-    @Column(name = "penalty")
+    @Column(name = "lm_penalty")
     private Double penalty;
 
-    @Column(name = "principal_paid")
+    @Column(name = "lm_principal_paid")
     private Double principalPaid;
 
-    @Column(name = "interest_paid")
+    @Column(name = "lm_interest_paid")
     private Double interestPaid;
 
-    @Column(name = "taxes_and_charges_paid")
+    @Column(name = "lm_taxes_and_charges_paid")
     private Double taxesAndChargesPaid;
 
-    @Column(name = "penalty_paid")
+    @Column(name = "lm_penalty_paid")
     private Double penaltyPaid;
 
-    @Column(name = "status")
+    @Column(name = "lm_status")
     private String status;
 
-    @Column(name = "due_date")
+    @Column(name = "lm_due_date")
     @Temporal(TemporalType.TIMESTAMP)
     private Timestamp dueDate;
 
-    @Column(name = "date_created")
+    @Column(name = "lm_date_created")
     @Temporal(TemporalType.TIMESTAMP)
     private Timestamp dateCreated;
 
-    @Column(name = "date_updated")
+    @Column(name = "lm_date_updated")
     @Temporal(TemporalType.TIMESTAMP)
     private Timestamp dateUpdated;
-
 }
+

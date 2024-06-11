@@ -15,44 +15,56 @@ import org.hibernate.annotations.GenericGenerator;
  * @author sakawabob
  */
 @Entity
-@Table(name = "loan_asset")
+@Table(name = "lm_loan_asset")
 @Getter
 @Setter
 public class LoanAssetModel implements Serializable {
     private static final long serialVersionUID = 1L;
+
     @Id
     @Basic(optional = false)
     @Lob
     @GeneratedValue(generator = "uuid2")
     @GenericGenerator(name = "uuid2", strategy = "uuid2")
-    @Column(name = "id", columnDefinition = "BINARY(16)")
+    @Column(name = "lm_id", columnDefinition = "BINARY(16)")
     private UUID id;
+
     @Basic(optional = false)
     @Lob
-    @Column(name = "asset_id")
+    @Column(name = "lm_asset_id")
     private UUID assetId;
-    @Basic(optional = false)
-    @Column(name = "asset_name")
-    private String assetName;
-    @Basic(optional = false)
-    @Column(name = "asset_value")
-    private BigDecimal assetValue;
-    @Column(name = "address")
-    private String address;
-    @Column(name = "file_name")
-    private String fileName;
-    @Basic(optional = false)
-    @Column(name = "file_url")
-    private String fileUrl;
-    @Column(name = "request_id")
-    private UUID requestId;
-    @Column(name = "loan_id")
-    private UUID loanId;
-    @Column(name = "document_content")
-    private String documentContent;
-    @Column(name = "collateral_Id")
-    private UUID collateralId;
-    @Column(name = "collateral_type")
-    private String collateralType;
 
+    @Basic(optional = false)
+    @Column(name = "lm_asset_name")
+    private String assetName;
+
+    @Basic(optional = false)
+    @Column(name = "lm_asset_value")
+    private BigDecimal assetValue;
+
+    @Column(name = "lm_address")
+    private String address;
+
+    @Column(name = "lm_file_name")
+    private String fileName;
+
+    @Basic(optional = false)
+    @Column(name = "lm_file_url")
+    private String fileUrl;
+
+    @Column(name = "lm_request_id")
+    private UUID requestId;
+
+    @Column(name = "lm_loan_id")
+    private UUID loanId;
+
+    @Column(name = "lm_document_content")
+    private String documentContent;
+
+    @Column(name = "lm_collateral_Id")
+    private UUID collateralId;
+
+    @Column(name = "lm_collateral_type")
+    private String collateralType;
 }
+

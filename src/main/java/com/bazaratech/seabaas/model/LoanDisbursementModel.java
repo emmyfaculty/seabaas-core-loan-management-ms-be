@@ -18,98 +18,112 @@ import java.util.UUID;
 
 @Data
 @Entity
-@Table(name = "loan_disbursements")
+@Table(name = "lm_loan_disbursements")
 @Setter
 @Getter
 public class LoanDisbursementModel implements Serializable {
     private static final long serialVersionUID = 1L;
+
     @Id
     @Basic(optional = false)
     @Lob
     @GeneratedValue(generator = "uuid2")
     @GenericGenerator(name = "uuid2", strategy = "uuid2")
-    @Column(name = "id", columnDefinition = "BINARY(16)")
+    @Column(name = "lm_id", columnDefinition = "BINARY(16)")
     private UUID disbursementId;
 
     @NotNull
-    @Column(name = "percentage")
+    @Column(name = "lm_percentage")
     private Integer percentage;
 
     @Enumerated(EnumType.STRING)
     @Basic(optional = false)
-    @Column(name = "disburse_methd")
+    @Column(name = "lm_disburse_method")
     private DisbursementMethodEnum disburseMethod;
 
     @NotNull
-    @Column(name = "amount")
+    @Column(name = "lm_amount")
     private BigDecimal amount;
 
     @NotNull
-    @Column(name = "tranch_id")
+    @Column(name = "lm_tranch_id")
     private Integer tranchId;
 
-    @Column(name = "scheduled_disbursement_date")
+    @Column(name = "lm_scheduled_disbursement_date")
     @Temporal(TemporalType.TIMESTAMP)
     private LocalDateTime scheduledDisbursementDate;
 
-    @Column(name = "disbursed_date")
+    @Column(name = "lm_disbursed_date")
     @Temporal(TemporalType.TIMESTAMP)
     private LocalDateTime disbursedDate;
 
     @Enumerated(EnumType.STRING)
     @Basic(optional = false)
-    @Column(name = "status")
+    @Column(name = "lm_status")
     private DisbursementStatusEnum disbursementStatus;
 
     @Basic(optional = false)
     @Lob
-    @Column(name = "created_by_id")
+    @Column(name = "lm_created_by_id")
     private UUID createdById;
+
     @Basic(optional = false)
-    @Column(name = "created_by")
+    @Column(name = "lm_created_by")
     private String createdBy;
+
     @Basic(optional = false)
-    @Column(name = "date_created")
+    @Column(name = "lm_date_created")
     @Temporal(TemporalType.TIMESTAMP)
     private LocalDateTime dateCreated;
+
     @Lob
-    @Column(name = "last_modified_by_id")
+    @Column(name = "lm_last_modified_by_id")
     private UUID lastModifiedById;
-    @Column(name = "last_modified_by")
+
+    @Column(name = "lm_last_modified_by")
     private String lastModifiedBy;
-    @Column(name = "last_modified_date")
+
+    @Column(name = "lm_last_modified_date")
     @Temporal(TemporalType.TIMESTAMP)
     private LocalDateTime lastModifiedDate;
 
-    @Column(name = "deleted_date")
+    @Column(name = "lm_deleted_date")
     @Temporal(TemporalType.TIMESTAMP)
     private LocalDateTime deletedDate;
+
     @Lob
-    @Column(name = "deleted_by_id")
+    @Column(name = "lm_deleted_by_id")
     private UUID deletedById;
-    @Column(name = "delete_by")
+
+    @Column(name = "lm_delete_by")
     private String deleteBy;
+
     @Lob
     @JdbcTypeCode(SqlTypes.JSON)
-    @Column(name = "journal_request_body", columnDefinition = "jsonb")
+    @Column(name = "lm_journal_request_body", columnDefinition = "jsonb")
     private String journal_request_body;
+
     @Lob
     @JdbcTypeCode(SqlTypes.JSON)
-    @Column(name = "journal_response_body", columnDefinition = "jsonb")
+    @Column(name = "lm_journal_response_body", columnDefinition = "jsonb")
     private String journal_response_body;
+
     @Lob
     @JdbcTypeCode(SqlTypes.JSON)
-    @Column(name = "transaction_reversal_body", columnDefinition = "jsonb")
+    @Column(name = "lm_transaction_reversal_body", columnDefinition = "jsonb")
     private String transactionReversalBody;
-    @Column(name = "is_transaction_reversed")
+
+    @Column(name = "lm_is_transaction_reversed")
     private boolean isTransactionReversed = false;
-    @Column(name = "is_disbursed")
+
+    @Column(name = "lm_is_disbursed")
     private boolean isDisbursed = false;
 
-    @Column(name = "request_id")
+    @Column(name = "lm_request_id")
     private UUID requestId;
 
-    @Column(name = "loan_id")
+    @Column(name = "lm_loan_id")
     private UUID loanId;
 }
+
 

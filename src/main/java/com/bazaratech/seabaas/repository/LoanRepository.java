@@ -72,13 +72,6 @@ public interface LoanRepository extends JpaRepository<LoanModel, UUID> {
     @Query("UPDATE LoanModel l SET l.status = :loanStatus WHERE l.loanId = :loanId ")
     int updateLoanStatus(@Param("loanStatus") LoanStatus loanStatus, @Param("loanId") UUID loanId);
 
-    @Transactional
-    @Modifying
-    @Query(value = "update \"loan\" set picked=:pickedStatus, disbursed=:disbursedStatus where picked='Y' and disbursed='N'", nativeQuery = true)
-    void requeueUndisbursedLoans(String pickedStatus, String disbursedStatus);
-
-    List<LoanModel> findTop1000ByDisbursedAndPickedAndRetryCountLessThanEqualAndNextRetryTimeLessThanEqualAndIsLoanRequestAndApplicationStage(String disbursedStatus, String pickedStatus, long retryCount, long nextRetryTime, boolean isLoanRequest, LoanActivityState approved);
-
     Optional<LoanModel> findByLoanAccount(String loanAccountNumber);
 
 }

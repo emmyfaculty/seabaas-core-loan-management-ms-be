@@ -69,19 +69,6 @@ public interface LoanRequestRepository extends JpaRepository<LoanRequestModel, U
             "l.isLoanRecord = :isLoanRecord")
     List<LoanSuggestionDto> findAllByAcctNoLikeOrCustomerNameLike(@Param("acctNoOrCustomerName") String acctNoOrCustomerName,
                                                                   @Param("isLoanRecord") boolean isLoanRecord);
-
-    @Transactional
-    @Modifying
-    @Query("UPDATE LoanRequestModel l SET l.status = :loanStatus WHERE l.requestId = :loanId ")
-    int updateLoanStatus(@Param("loanStatus") LoanStatus loanStatus, @Param("loanId") UUID loanId);
-
-    @Transactional
-    @Modifying
-    @Query(value = "update \"loan_request\" set picked=:pickedStatus, disbursed=:disbursedStatus where picked='Y' and disbursed='N'", nativeQuery = true)
-    void requeueUndisbursedLoans(String pickedStatus, String disbursedStatus);
-
-    List<LoanRequestModel> findTop1000ByDisbursedAndPickedAndRetryCountLessThanEqualAndNextRetryTimeLessThanEqualAndIsLoanRequestAndApplicationStage(String disbursedStatus, String pickedStatus, long retryCount, long nextRetryTime, boolean isLoanRequest, LoanActivityState approved);
-
     Optional<LoanRequestModel> findByLoanAccount(String loanAccountNumber);
 
     Optional<LoanRequestModel> findById(UUID requestId);
