@@ -25,7 +25,7 @@ public class ChargeResponseBodyDto {
         @JsonProperty("charge_value")
         private Collection<ChargeValue> charge_value;
         @JsonProperty("charge_impacted_ledgers")
-        private List<ChargeImpactedLedgers> charge_impacted_ledgers;
+        private List<ChargeImpactedLedger> charge_impacted_ledgers;
         @JsonProperty("charge_applicable_tax")
         private List<ApplicableTaxCharge> charge_applicable_taxes;
 
@@ -51,7 +51,7 @@ public class ChargeResponseBodyDto {
         @Setter
         @Getter
         @JsonIgnoreProperties(ignoreUnknown = true)
-        public static class ChargeImpactedLedgers {
+        public static class ChargeImpactedLedger {
 
             private String charge_impacted_ledger_id;
             private String gl_class;

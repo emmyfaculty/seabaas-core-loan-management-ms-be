@@ -9,6 +9,7 @@ import com.bazaratech.seabaas.client.user.UserProfileDto;
 import com.bazaratech.seabaas.configs.PropConfigs;
 import com.bazaratech.seabaas.dto.AccountingEntryDto;
 import com.bazaratech.seabaas.dto.LoanDto;
+import com.bazaratech.seabaas.dto.response.ChargeResponseBodyDto;
 import com.bazaratech.seabaas.dto.response.LoanResponseBodyDto;
 import com.bazaratech.seabaas.dto.response.LoanResponseDto;
 import com.bazaratech.seabaas.enums.*;
@@ -56,6 +57,21 @@ public class CommonUtil {
                     " accountingEntries for the loan product");
         }
         return accountingEntryDto.get();
+    }
+
+    public static ChargeResponseBodyDto.ResponseData.ChargeImpactedLedger findAccountLedgerByLedgerType(List<ChargeResponseBodyDto.ResponseData.ChargeImpactedLedger> impactedLedgers, final LedgerTypeEnum ledgerType) {
+        Optional<ChargeResponseBodyDto.ResponseData.ChargeImpactedLedger> impactedLedger = impactedLedgers.stream()
+                .filter(ledger ->
+                        ledger.getGl_class().equalsIgnoreCase(ledgerType.name()))
+                .findFirst();
+
+        if (impactedLedger.isEmpty()) {
+            throw new BadRequestException(ledgerType +" Ledger is missing " +
+                    " on list of impactedLedgers");
+        } else if (impactedLedger.get().getLedger_code() == null) {
+            throw new BadRequestException("Ledger code is missing");
+        }
+        return impactedLedger.get();
     }
 
     public static double getNetPrincipleAfterEquityDeduction(LoanRequestModel loanRequest) {

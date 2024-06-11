@@ -1,6 +1,7 @@
 package com.bazaratech.seabaas.services;
 
 import static com.bazaratech.seabaas.constants.Constants.*;
+import static com.bazaratech.seabaas.util.CommonUtil.findAccountLedgerByLedgerType;
 import static com.bazaratech.seabaas.util.DateTimeUtil.getCurrentTimestamp;
 import static com.bazaratech.seabaas.util.DateTimeUtil.getUTCDateTimeStamp;
 
@@ -302,7 +303,6 @@ public class LoanDisbursementService {
                     EquityContributionModel equityContributionModel = new EquityContributionModel();
                     equityContributionModel.setRequestId(loanRequest.getRequestId());
 
-                    //equityContributionModel.setLoanId(loan);//ToDo: Harrison to confirm relationship
                     equityContributionModel.setJournal_request_body(getCustomerJournalString(customerJournalDto));
                     equityContributionModel.setJournal_response_body(journalResponse.getJournal_response_body());
                     equityContributionModel.setDateCreated(LocalDateTime.now());
@@ -345,11 +345,12 @@ public class LoanDisbursementService {
                             if (totalPayableCharge > 0) {
                                 log.info("LoanDisbursementService | applyUpfrontChargeDeductionsOnLoanDisbursed | totalPayableCharge | object: {}", new Gson().toJson(chargeResponseBodyDto));
                                 String currency = chargeResponseBodyDto.getData().getCurrency();
+                                String revenueLedger = findAccountLedgerByLedgerType(chargeResponseBodyDto.getData().getCharge_impacted_ledgers(), LedgerTypeEnum.Revenue).getLedger_code();
                                 CustomerJournalDto.CreditEntries chargeCreditEntry = CustomerJournalDto.CreditEntries.builder()
                                         .creditAmount(totalPayableCharge)
                                         .creditNarration(eventName +" | Upfront charge [" + charge.getChargeName()
                                                 + "]  | LoanRequest ID["+ loanDisbursement.getRequestId()+"] | on loan disbursement of " + currency + ". " + loanDisbursement.getAmount())
-                                        .creditAccountNumber(chargeResponseBodyDto.getData().getCharge_impacted_ledgers().get(0).getLedger_code())
+                                        .creditAccountNumber(revenueLedger)
                                         .build();
 
                                 // create debit entry - that will later be posted to the journal
@@ -386,7 +387,7 @@ public class LoanDisbursementService {
                                                         .debitNarration(eventName +"| Tax charge on for Charge  [" + charge.getChargeName()+"]  |" +
                                                                 " LoanRequest ID["+ loanDisbursement.getRequestId()+"] " +
                                                                 "| Of of total amount of " + taxResponseBodyDto.getData().getCurrency() + ". " + totalPayableCharge)
-                                                        .debitAccountNumber(chargeResponseBodyDto.getData().getCharge_impacted_ledgers().get(0).getLedger_code())
+                                                        .debitAccountNumber(revenueLedger)
                                                         .build();
 
                                                 // create a tax object representing the transaction that will later be logged into the database

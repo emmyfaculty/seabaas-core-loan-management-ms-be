@@ -1,6 +1,7 @@
 package com.bazaratech.seabaas.services;
 
 import static com.bazaratech.seabaas.constants.Constants.*;
+import static com.bazaratech.seabaas.util.CommonUtil.findAccountLedgerByLedgerType;
 import static com.bazaratech.seabaas.util.DateTimeUtil.getUTCDateTimeStamp;
 
 import com.bazaratech.seabaas.client.account.management.AccountManagementClient;
@@ -589,6 +590,7 @@ public class EODService {
                                             + totalPayableCharge);
 
                             // If charge is > 0 then create a journal for the charge
+                            String revenueLedger = findAccountLedgerByLedgerType(chargeResponseBodyDto.getData().getCharge_impacted_ledgers(), LedgerTypeEnum.Revenue).getLedger_code();
                             if (totalPayableCharge > 0) {
                                 String currency = chargeResponseBodyDto.getData().getCurrency();
                                 CustomerJournalDto.CreditEntries chargeCreditEntry = CustomerJournalDto.CreditEntries
@@ -596,8 +598,7 @@ public class EODService {
                                         .creditAmount(totalPayableCharge)
                                         .creditNarration(eventName + " | " + charge.getChargeName()
                                                 + " | for loan repayment schedule ID [" + scheduleModel.getId() + "]")
-                                        .creditAccountNumber(chargeResponseBodyDto.getData()
-                                                .getCharge_impacted_ledgers().get(0).getLedger_code())
+                                        .creditAccountNumber(revenueLedger)
                                         .build();
 
                                 // create debit entry - that will later be posted to the journal
@@ -664,8 +665,7 @@ public class EODService {
                                                         .debitAmount(totalPayableTax)
                                                         .debitNarration(eventName + " | Tax charged on "
                                                                 + charge.getChargeName())
-                                                        .debitAccountNumber(chargeResponseBodyDto.getData()
-                                                                .getCharge_impacted_ledgers().get(0).getLedger_code())
+                                                        .debitAccountNumber(revenueLedger)
                                                         .build();
 
                                                 CustomerJournalDto customerTaxJournalDto = CustomerJournalDto.builder()
