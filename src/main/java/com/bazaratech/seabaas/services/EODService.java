@@ -45,6 +45,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Service;
 
 import java.time.LocalDateTime;
+import java.time.temporal.ChronoUnit;
 import java.util.*;
 
 @Service
@@ -564,6 +565,9 @@ public class EODService {
 
     }
 
+
+    ///////////////////////////////////////////////////////////////////////////////////////////////////
+       
     public Map<String, Double> postInterestOrPrincipalChargesToJournal(Map<String, Double> postedTaxChargeResultMap,
             final LoanModel loan, final ProductResponseDto productResponseDto, Double amount,
             String eventName, final LoanRepaymentScheduleModel scheduleModel, final String accessToken) {
@@ -1049,16 +1053,8 @@ public class EODService {
         int j = 0;
         while (j < loanRepaymentSchedule.size()) {
 
-            int i = j++; // increment i
+            int i = j++; // increment j after assigning to i for use in the loop
 
-            Double totalAccuredInterest = loanRepaymentSchedule.get(i).getInterestAccrued();
-
-            if (loanRepaymentSchedule.get(i).getInterestAccrued() == null
-                    || loanRepaymentSchedule.get(i).getInterestAccrued() == 0.0) {
-                totalAccuredInterest = 0.0;
-            }
-
-            // calculate interest accrued for the day
             if (loanRepaymentSchedule.get(i).getPaymentStatus() == LoanRepaymentStatus.PAID) {
                 return;
             }
@@ -1068,33 +1064,35 @@ public class EODService {
                 return;
             }
 
-            if (totalAccuredInterest.equals(loanRepaymentSchedule.get(i).getInterest())) {
+            // check if interest has been fully accured for the schedule except the last
+            if ((loanRepaymentSchedule.get(i).getInterestAccrued() >= loanRepaymentSchedule.get(i).getInterest()) && ((i+1) != loanRepaymentSchedule.size())) {
                 return;
             }
 
             Double accrueInterest = 0.0;
             EffectiveLoanDetailsDto effectiveLoanDetails = LoanRepaymentScheduleService.getEffectiveLoanDetails(loan);
 
+            // get days left to due date
+                Long daysToDueDate = ChronoUnit.DAYS.between(LocalDateTime.now(), loanRepaymentSchedule.get(i).getDueDate());
+
             if (loan.getRepaymentFrequency().equals(LoanRepaymentFrequency.DAILY)) {
                 accrueInterest = effectiveLoanDetails.getRate() * loan.getPrincipal().doubleValue();
             } else if (loan.getRepaymentFrequency().equals(LoanRepaymentFrequency.WEEKLY)) {
-                accrueInterest = (effectiveLoanDetails.getRate() * loan.getPrincipal().doubleValue()) / 7;
+                accrueInterest = ((effectiveLoanDetails.getRate() * loan.getPrincipal().doubleValue()) / 7) * daysToDueDate;
             } else if (loan.getRepaymentFrequency().equals(LoanRepaymentFrequency.MONTHLY)) {
-                accrueInterest = (effectiveLoanDetails.getRate() * loan.getPrincipal().doubleValue()) / 30;
+                accrueInterest = ((effectiveLoanDetails.getRate() * loan.getPrincipal().doubleValue()) / 30) * daysToDueDate;
             } else if (loan.getRepaymentFrequency().equals(LoanRepaymentFrequency.QUARTERLY)) {
-                accrueInterest = (effectiveLoanDetails.getRate() * loan.getPrincipal().doubleValue()) / (30 * 4);
+                accrueInterest = ((effectiveLoanDetails.getRate() * loan.getPrincipal().doubleValue()) / (30 * 4)) * daysToDueDate;
             } else if (loan.getRepaymentFrequency().equals(LoanRepaymentFrequency.BI_ANNUALLY)) {
-                accrueInterest = (effectiveLoanDetails.getRate() * loan.getPrincipal().doubleValue()) / (30 * 6 * 4);
+                accrueInterest = ((effectiveLoanDetails.getRate() * loan.getPrincipal().doubleValue()) / (30 * 6 * 4)) * daysToDueDate;
             } else if (loan.getRepaymentFrequency().equals(LoanRepaymentFrequency.ANNUALLY)) {
-                accrueInterest = (effectiveLoanDetails.getRate() * loan.getPrincipal().doubleValue()) / (30 * 12 * 4);
+                accrueInterest = ((effectiveLoanDetails.getRate() * loan.getPrincipal().doubleValue()) / (30 * 12 * 4)) * daysToDueDate;
             }
 
-            totalAccuredInterest = totalAccuredInterest + accrueInterest;
-
-            loanRepaymentSchedule.get(i).setInterestAccrued(totalAccuredInterest);
+            loanRepaymentSchedule.get(i).setInterestAccrued(accrueInterest);
             loanRepaymentScheduleRepository.save(loanRepaymentSchedule.get(i));
 
-            if (totalAccuredInterest == 0.0) {
+            if (accrueInterest == 0.0) {
                 log.info(
                         "EodActivitiesService | Zero interested calculated for loan, journal skipping | Loan ID: {} | Interest [{}]",
                         loan.getLoanId(), accrueInterest);
