@@ -135,8 +135,6 @@ public class LoanRepaymentScheduleService {
                 effectiveInterestRatePerPeriod.getTenor());
         LoanRepaymentScheduleDto[] finalLoanSchedule = new LoanRepaymentScheduleDto[repaymentDateDto
                 .getRemainTenure()];
-        LocalDate repaymentDate = LocalDate.parse(repaymentDateDto.getStartDate());
-
 
         // calculate loan principal by factoring in equity contribution
         // TODO: refactor this to a method to use the isEquityContribution flag once done from frontend 
@@ -169,6 +167,7 @@ public class LoanRepaymentScheduleService {
             }
             
             int graceperiodAddition = getGracePeriodInDays(loanDetails); // get grace period in days
+            LocalDate repaymentDate = LocalDate.parse(repaymentDateDto.getStartDate());
 
             for (int i = 0; i < repaymentDateDto.getRemainTenure(); i++) {
 
@@ -245,6 +244,7 @@ public class LoanRepaymentScheduleService {
 
             for (int i = 0; i < repaymentDateDto.getRemainTenure(); i++) {
                 LoanRepaymentScheduleDto nextLoanSchedule = new LoanRepaymentScheduleDto();
+                LocalDate repaymentDate = LocalDate.parse(repaymentDateDto.getStartDate());
                 LocalDateTime dueDate = getRepayemntDueDate(loanDetails, i + 1, repaymentDate);
 
                 nextLoanSchedule.setDueDate(dueDate);
@@ -302,6 +302,7 @@ public class LoanRepaymentScheduleService {
 
             for (int i = 0; i < repaymentDateDto.getRemainTenure(); i++) {
                 LoanRepaymentScheduleDto nextLoanSchedule = new LoanRepaymentScheduleDto();
+                LocalDate repaymentDate = LocalDate.parse(repaymentDateDto.getStartDate());
                 LocalDateTime dueDate = getRepayemntDueDate(loanDetails, i + 1, repaymentDate);
 
                 if (i == repaymentDateDto.getRemainTenure() - 1) {
@@ -353,7 +354,7 @@ public class LoanRepaymentScheduleService {
                 ,startTime,"generate-repayment-schedule",changedFields.toString());
         
            if(!isLoanRequest){
-                updateLoanRepaymentSchedule(loanDetails.getLoanId(), finalLoanSchedule, loanDetails,repaymentDate);
+                updateLoanRepaymentSchedule(loanDetails.getLoanId(), finalLoanSchedule, loanDetails,repaymentDateDto.getStartDate());
             } 
         
         return finalLoanSchedule;
@@ -718,7 +719,7 @@ public class LoanRepaymentScheduleService {
         return tenor;
     }
 
-    private void updateLoanRepaymentSchedule(UUID loanId, LoanRepaymentScheduleDto[] loanRepaymentSchedule, LoanModel loanDetails, LocalDate startDate) {
+    private void updateLoanRepaymentSchedule(UUID loanId, LoanRepaymentScheduleDto[] loanRepaymentSchedule, LoanModel loanDetails, String startDate) {
 
         // empty old loan schedule
             this.loanRepaymentScheduleRepository.deleteByLoanId(loanId);
@@ -744,7 +745,7 @@ public class LoanRepaymentScheduleService {
                 this.loanRepaymentScheduleRepository.save(loanRepaymentScheduleModel);
 
                 if(loanDetails.getIsMoratoriumReq()){
-                    Timestamp startDateTimestamp = Timestamp.valueOf(startDate.atStartOfDay());
+                    Timestamp startDateTimestamp = Timestamp.valueOf(startDate);
                     loanDetails.setMoratoriumExpiryDate(startDateTimestamp);
                     this.loanRepository.save(loanDetails);
                 }
