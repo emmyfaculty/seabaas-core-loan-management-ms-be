@@ -4,6 +4,8 @@ import java.io.Serializable;
 import java.math.BigDecimal;
 import java.math.BigInteger;
 import java.sql.Timestamp;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.Collection;
 import java.util.UUID;
 import com.bazaratech.seabaas.enums.*;
@@ -125,8 +127,7 @@ public class LoanModel implements LoanModelInterface, Serializable {
     private Timestamp disburseDate;
 
     @Column(name = "moratorium_expiry_date")
-    @Temporal(TemporalType.TIMESTAMP)
-    private Timestamp moratoriumExpiryDate;
+    private LocalDate moratoriumExpiryDate;
 
     @Column(name = "other_acct_no")
     private String otherAcctNo;

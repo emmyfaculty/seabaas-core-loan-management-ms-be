@@ -167,7 +167,7 @@ public class LoanRepaymentScheduleService {
             }
             
             int graceperiodAddition = getGracePeriodInDays(loanDetails); // get grace period in days
-            LocalDate repaymentDate = LocalDate.parse(repaymentDateDto.getStartDate());
+            LocalDate repaymentDate = repaymentDateDto.getStartDate();
 
             for (int i = 0; i < repaymentDateDto.getRemainTenure(); i++) {
 
@@ -244,7 +244,7 @@ public class LoanRepaymentScheduleService {
 
             for (int i = 0; i < repaymentDateDto.getRemainTenure(); i++) {
                 LoanRepaymentScheduleDto nextLoanSchedule = new LoanRepaymentScheduleDto();
-                LocalDate repaymentDate = LocalDate.parse(repaymentDateDto.getStartDate());
+                LocalDate repaymentDate = repaymentDateDto.getStartDate();
                 LocalDateTime dueDate = getRepayemntDueDate(loanDetails, i + 1, repaymentDate);
 
                 nextLoanSchedule.setDueDate(dueDate);
@@ -302,7 +302,7 @@ public class LoanRepaymentScheduleService {
 
             for (int i = 0; i < repaymentDateDto.getRemainTenure(); i++) {
                 LoanRepaymentScheduleDto nextLoanSchedule = new LoanRepaymentScheduleDto();
-                LocalDate repaymentDate = LocalDate.parse(repaymentDateDto.getStartDate());
+                LocalDate repaymentDate = repaymentDateDto.getStartDate();
                 LocalDateTime dueDate = getRepayemntDueDate(loanDetails, i + 1, repaymentDate);
 
                 if (i == repaymentDateDto.getRemainTenure() - 1) {
@@ -343,7 +343,7 @@ public class LoanRepaymentScheduleService {
                     ,startTime,"generate-repayment-schedule",changedFields.toString());
 
             if(!isLoanRequest){
-                updateLoanRepaymentSchedule(loanDetails.getLoanId(), finalLoanSchedule, loanDetails,repaymentDateDto.getStartDate());
+                updateLoanRepaymentSchedule(loanDetails.getLoanId(), finalLoanSchedule, loanDetails, repaymentDateDto.getStartDate());
             } 
             
             return finalLoanSchedule;
@@ -362,7 +362,7 @@ public class LoanRepaymentScheduleService {
     }
 
     private RepaymentDateDto calculateFirstRepaymentDate(LoanModel loanDetails, int effectiveTenor) {
-        String starDate = LocalDate.now().toString();
+        LocalDate starDate = LocalDate.now();
         int remainTenure = effectiveTenor;
         int moratoriumTenor = loanDetails.getMoratoriumValue();
 
@@ -387,7 +387,7 @@ public class LoanRepaymentScheduleService {
                         moratoriumTenor = moratoriumTenor / (7 * 4 * 12);
                     }
 
-                    starDate = Date.valueOf(LocalDate.now().plusDays(moratoriumTenor)).toString();
+                    starDate = LocalDate.now().plusDays(moratoriumTenor);
                     log.info("starDate days: {}", starDate);
 
                 } else if (loanDetails.getMoratoriumPeriod().equals("WEEKS")) {
@@ -405,7 +405,7 @@ public class LoanRepaymentScheduleService {
                         moratoriumTenor = moratoriumTenor / (7 * 4 * 12);
                     }
 
-                    starDate = Date.valueOf(LocalDate.now().plusWeeks(moratoriumTenor)).toString();
+                    starDate = LocalDate.now().plusWeeks(moratoriumTenor);
                     log.info("starDate weeks: {}", starDate);
 
                 } else if (loanDetails.getMoratoriumPeriod().equals("MONTHS")) {
@@ -423,7 +423,7 @@ public class LoanRepaymentScheduleService {
                         moratoriumTenor = moratoriumTenor / 12;
                     }
 
-                    starDate = Date.valueOf(LocalDate.now().plusMonths(moratoriumTenor)).toString();
+                    starDate = LocalDate.now().plusMonths(moratoriumTenor);
                     log.info("starDate months: {}", starDate);
 
                 } else if (loanDetails.getMoratoriumPeriod().equals("YEARS")) {
@@ -441,7 +441,7 @@ public class LoanRepaymentScheduleService {
                         moratoriumTenor = moratoriumTenor;
                     }
 
-                    starDate = Date.valueOf(LocalDate.now().plusYears(loanDetails.getMoratoriumValue())).toString();
+                    starDate = LocalDate.now().plusYears(loanDetails.getMoratoriumValue());
                     log.info("starDate years: {}", starDate);
 
                     
@@ -719,7 +719,7 @@ public class LoanRepaymentScheduleService {
         return tenor;
     }
 
-    private void updateLoanRepaymentSchedule(UUID loanId, LoanRepaymentScheduleDto[] loanRepaymentSchedule, LoanModel loanDetails, String startDate) {
+    private void updateLoanRepaymentSchedule(UUID loanId, LoanRepaymentScheduleDto[] loanRepaymentSchedule, LoanModel loanDetails, LocalDate startDate) {
 
         // empty old loan schedule
             this.loanRepaymentScheduleRepository.deleteByLoanId(loanId);
@@ -745,8 +745,7 @@ public class LoanRepaymentScheduleService {
                 this.loanRepaymentScheduleRepository.save(loanRepaymentScheduleModel);
 
                 if(loanDetails.getIsMoratoriumReq()){
-                    Timestamp startDateTimestamp = Timestamp.valueOf(startDate);
-                    loanDetails.setMoratoriumExpiryDate(startDateTimestamp);
+                    loanDetails.setMoratoriumExpiryDate(startDate);
                     this.loanRepository.save(loanDetails);
                 }
                 

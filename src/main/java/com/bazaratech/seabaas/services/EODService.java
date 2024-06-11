@@ -565,7 +565,6 @@ public class EODService {
 
     }
 
-
     ///////////////////////////////////////////////////////////////////////////////////////////////////
        
     public Map<String, Double> postInterestOrPrincipalChargesToJournal(Map<String, Double> postedTaxChargeResultMap,

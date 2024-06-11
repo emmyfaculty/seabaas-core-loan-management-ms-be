@@ -6,6 +6,7 @@ import lombok.Getter;
 import lombok.Setter;
 
 import java.sql.Timestamp;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 
 @Setter
@@ -23,7 +24,7 @@ public class LoanRepaymentDto {
     private Double totalPenalty;
     private Double totalPenaltyPaid;
     private Double totalPenaltyBalance;
-    private Timestamp moratoriumExpiryDate;
+    private LocalDate moratoriumExpiryDate;
     private String loanAccount;
     private LocalDateTime nextRepaymentDate;
     private boolean isMoratoriumPeriodActive;

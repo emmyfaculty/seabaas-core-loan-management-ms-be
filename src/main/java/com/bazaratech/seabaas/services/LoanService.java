@@ -897,8 +897,8 @@ public class LoanService {
 
             Boolean isMoratoriumActive = Boolean.FALSE;
             if (model.getIsMoratoriumReq()) {
-                if (model.getMoratoriumExpiryDate() != null && model.getMoratoriumExpiryDate().toLocalDateTime() != null) {
-                    if (model.getMoratoriumExpiryDate().toLocalDateTime().toLocalDate().isAfter(LocalDate.now())) {
+                if (model.getMoratoriumExpiryDate() != null && model.getMoratoriumExpiryDate() != null) {
+                    if (model.getMoratoriumExpiryDate().isAfter(LocalDate.now())) {
                         isMoratoriumActive = Boolean.TRUE;
                     }
                 }
