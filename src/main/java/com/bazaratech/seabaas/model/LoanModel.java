@@ -359,28 +359,12 @@ public class LoanModel implements LoanModelInterface, Serializable {
     private String customerBranch;
 
     @JsonManagedReference
-    @OneToMany(fetch = FetchType.EAGER,cascade= CascadeType.ALL, mappedBy = "loanId")
-    private Collection<InterestAccrualActivityModel> interestAccrualActivityCollection;
-
-    @JsonManagedReference
-    @OneToMany(fetch = FetchType.EAGER,cascade= CascadeType.ALL, mappedBy = "loanId")
-    private Collection<LoanRepaymentActivityModel> loanRepaymentActivityCollection;
-
-    @JsonManagedReference
-    @OneToMany(fetch = FetchType.EAGER,cascade= CascadeType.ALL, mappedBy = "loanId")
-    private Collection<LoanReconciliationActivityModel> loanReconciliationActivityCollection;
-
-    @JsonManagedReference
     @OneToMany(fetch = FetchType.EAGER,cascade= CascadeType.ALL,mappedBy = "loanId")
     private Collection<LoanRepaymentScheduleModel> loanRepaymentScheduleCollection;
 
     @JsonManagedReference
     @OneToMany(fetch = FetchType.EAGER,cascade= CascadeType.ALL, mappedBy = "loanId")
     private Collection<LoanAssetModel> loanAssetCollection;
-
-    @JsonManagedReference
-    @OneToOne(fetch = FetchType.EAGER,cascade= CascadeType.ALL, mappedBy = "loanId")
-    private LoanDefaultersModel loanDefaulters;
 
     @Override
     public String getRepaymentFrequencyPeriod() {

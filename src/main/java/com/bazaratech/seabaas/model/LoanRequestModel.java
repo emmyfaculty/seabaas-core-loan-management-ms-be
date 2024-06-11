@@ -415,39 +415,6 @@ public class LoanRequestModel implements LoanModelInterface, Serializable {
     @Column(name = "customer_branch")
     private String customerBranch;
 
-/*
-    @JsonManagedReference
-    @OneToMany(fetch = FetchType.EAGER,cascade= CascadeType.ALL, mappedBy = "loanId")
-    private Collection<DisburseLoanDetailsModel> disburseLoanDetailsCollection;
-
-    @JsonManagedReference
-    @OneToMany(fetch = FetchType.EAGER,cascade= CascadeType.ALL, mappedBy = "loanId")
-    private Collection<InterestAccrualActivityModel> interestAccrualActivityCollection;
-
-        @JsonManagedReference
-        @OneToMany(fetch = FetchType.EAGER,cascade= CascadeType.ALL, mappedBy = "loanId")
-        private Collection<LoanRepaymentActivityModel> loanRepaymentActivityCollection;
-
-    @JsonManagedReference
-    @OneToMany(fetch = FetchType.EAGER,cascade= CascadeType.ALL, mappedBy = "loanId")
-    private Collection<LoanActivityModel> loanActivityCollection;
-
-    @JsonManagedReference
-    @OneToMany(fetch = FetchType.EAGER,cascade= CascadeType.ALL, mappedBy = "loanId")
-    private Collection<LoanReconciliationActivityModel> loanReconciliationActivityCollection;
-
-    @JsonManagedReference
-    @OneToMany(fetch = FetchType.EAGER,cascade= CascadeType.ALL,mappedBy = "loanId")
-    private Collection<LoanRepaymentScheduleModel> loanRepaymentScheduleCollection;
-    @JsonManagedReference
-    @OneToMany(fetch = FetchType.EAGER,cascade= CascadeType.ALL, mappedBy = "loanId")
-    private Collection<LoanAssetModel> loanAssetCollection;
-
-        @JsonManagedReference
-        @OneToOne(fetch = FetchType.EAGER,cascade= CascadeType.ALL, mappedBy = "loanId")
-        private LoanDefaultersModel loanDefaulters;
-
-   */
     @JsonManagedReference
     @OneToMany(fetch = FetchType.EAGER, cascade = CascadeType.ALL, mappedBy = "requestId")
     private Collection<LoanDisbursementModel> disbursements;

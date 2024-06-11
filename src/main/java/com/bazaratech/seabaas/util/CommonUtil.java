@@ -18,7 +18,6 @@ import com.bazaratech.seabaas.model.LoanDisbursementModel;
 import com.bazaratech.seabaas.model.LoanModel;
 import com.bazaratech.seabaas.model.LoanRequestModel;
 import com.bazaratech.seabaas.repository.LoanActivityRepository;
-import com.bazaratech.seabaas.repository.LoanRepository;
 import com.bazaratech.seabaas.repository.LoanRequestRepository;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.google.gson.Gson;
@@ -28,11 +27,9 @@ import org.modelmapper.ModelMapper;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
-import org.springframework.scheduling.annotation.Async;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
-import java.sql.Timestamp;
 import java.time.Duration;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -109,7 +106,7 @@ public class CommonUtil {
     }
 
     public static Collection<LoanDisbursementModel> populateDisbursementTranches(LoanRequestModel loanRequest, Collection<LoanDto.DisbursementTranche> tranches, UserProfileDto userProfile) {
-        Integer maxPercent = 100;
+        int maxPercent = 100;
         double disbursementAmount = CommonUtil.getNetPrincipleAfterEquityDeduction(loanRequest);
         Collection<LoanDisbursementModel> disbursementModels = new ArrayList<>();
         if (loanRequest.isTranchedDisbursementEnabled() && tranches != null) {
@@ -125,7 +122,7 @@ public class CommonUtil {
                         } else {
                             disbursement.setScheduledDisbursementDate(disbursementEntry.getScheduledDisbursementDate().toLocalDateTime());
                         }
-                        Double amount = (disbursementEntry.getPercentage().intValue() / maxPercent.doubleValue()) * disbursementAmount;
+                        double amount = (disbursementEntry.getPercentage().doubleValue() / (double) maxPercent) * disbursementAmount;
                         disbursement.setDisburseMethod(loanRequest.getDisburseMethod());
                         disbursement.setPercentage(disbursementEntry.getPercentage());
                         disbursement.setTranchId(disbursementEntry.getTranchId());
@@ -140,7 +137,7 @@ public class CommonUtil {
 
             loanRequest.setTranchedDisbursementEnabled(true);
         } else {
-            Integer percent = 100;
+            int percent = 100;
             LoanDisbursementModel disbursement = new LoanDisbursementModel();
             if (loanRequest.getDisburseMethod().equals(DisbursementMethodEnum.SCHEDULED_DISBURSEMENT_DATE)) {
                 disbursement.setScheduledDisbursementDate(loanRequest.getDisburseDate().toLocalDateTime());
@@ -202,7 +199,7 @@ public class CommonUtil {
         return token;
     }
 
-    public static boolean hasAnyDueDisbusement(LoanRequestModel loanRequest) {
+    public static boolean hasAnyDueDisbursement(LoanRequestModel loanRequest) {
         return (loanRequest.getDisbursements().stream().anyMatch(disbursement ->
                 (disbursement != null && disbursement.getScheduledDisbursementDate() != null && disbursement.getScheduledDisbursementDate().toLocalDate().isEqual(LocalDate.now())) && disbursement.getDisbursementStatus().equals(DisbursementStatusEnum.PENDING)));
     }

@@ -55,7 +55,6 @@ import java.time.format.DateTimeFormatter;
 import java.util.*;
 import java.util.stream.Collectors;
 
-import static com.bazaratech.seabaas.util.CommonLoanActorsRecorder.populateLoanActorObject;
 import static com.bazaratech.seabaas.util.CommonUtil.extractBranchCode;
 import static com.bazaratech.seabaas.util.CommonUtil.formulateAccountOpeningRequest;
 import static com.bazaratech.seabaas.util.CommonUtil.generateUniqueLoanAccountNumber;
@@ -77,7 +76,6 @@ public class CorporateLoanService {
     private final RetrieveProductDetails retrieveProductDetails;
     private final LoanDisbursementService loanDisbursementService;
     private final LoanDisbursementsRepository loanDisbursementsRepository;
-    private final LoanActorsRepository loanActorsRepository;
     private final LoanAssetRepository loanAssetRepository;
     private final AuditLogPublisherService auditLogPublisherService;
     private final SystemsAuditUtil systemsAuditUtil;
@@ -99,14 +97,13 @@ public class CorporateLoanService {
                                 LoanRepaymentScheduleRepository repaymentScheduleRepository,
                                 ModelMapper modelMapper, CorporateDisbursementMethodService disbursementMethodService,
                                 RetrieveProductDetails retrieveProductDetails, LoanDisbursementsRepository loanDisbursementsRepository,
-                                LoanDisbursementService loanDisbursementService, LoanActorsRepository loanActorsRepository, LoanAssetRepository loanAssetRepository, AuditLogPublisherService auditLogPublisherService, SystemsAuditUtil systemsAuditUtil, AccountOpeningClient accountOpeningClient, PropConfigs propConfigs, LoanRepaymentScheduleService loanRepaymentScheduleService) {
+                                LoanDisbursementService loanDisbursementService, LoanAssetRepository loanAssetRepository, AuditLogPublisherService auditLogPublisherService, SystemsAuditUtil systemsAuditUtil, AccountOpeningClient accountOpeningClient, PropConfigs propConfigs, LoanRepaymentScheduleService loanRepaymentScheduleService) {
         this.loanRepository = loanRepository;
         this.loanActivityRepository = loanActivityRepository;
         this.modelMapper = modelMapper;
         this.disbursementMethodService = disbursementMethodService;
         this.retrieveProductDetails = retrieveProductDetails;
         this.loanDisbursementService = loanDisbursementService;
-        this.loanActorsRepository = loanActorsRepository;
         this.loanAssetRepository = loanAssetRepository;
         this.auditLogPublisherService = auditLogPublisherService;
         this.systemsAuditUtil = systemsAuditUtil;
@@ -228,9 +225,6 @@ public class CorporateLoanService {
                 LoanRequestModel res;
                 try {
                     res = loanRequestRepository.save(loanRequestModel);
-
-                    //persist loan actors
-                    loanActorsRepository.save(populateLoanActorObject(userProfile, LoanActorTypeEnum.INITIATOR, res.getRequestId()));
 
                     if (request.getCollateral() != null && !request.getCollateral().isEmpty()) {
                         associateCollateralsWithLoan(request, res.getRequestId());
@@ -474,7 +468,6 @@ public class CorporateLoanService {
 
     private LoanResponseBodyDto initiateDisbursementAndApproval(LoanRequestModel existingLoanRequest, UserProfileDto userProfile, LoanCheckerRequestDto request, HttpServletRequest httpServletRequest, String accessToken, PropConfigs propConfigs) {
         UUID requestId = existingLoanRequest.getRequestId();
-        loanActorsRepository.save(populateLoanActorObject(userProfile, LoanActorTypeEnum.REVIEWER, requestId));
         LoanResponseBodyDto loanResponse;
         LoanRequestModel updatedLoanRequest;
         Collection<LoanDisbursementModel> disbursements;
@@ -494,7 +487,6 @@ public class CorporateLoanService {
 
             } else if (existingLoanRequest.getDisburseMethod().equals(DisbursementMethodEnum.NO_DISBURSEMENT)) {
                 updatedLoanRequest = changeLoanObjectStatusToApproved(request.getApprovalStatus(), request.getApproverComment(), userProfile, existingLoanRequest, accessToken, propConfigs);
-                updatedLoanAssetsAndActorsRecords(updatedLoanRequest, userProfile);
                 createLoanRecordWithoutDisbursement(updatedLoanRequest, accessToken, userProfile);
                 loanRequestRepository.save(updatedLoanRequest);
                 loanResponse = getLoanResponseBodyDto(updatedLoanRequest);
@@ -664,8 +656,6 @@ public class CorporateLoanService {
 
             LoanRequestModel draft = loanRequestRepository.save(draftLoan);
             loanRequestResponse = getLoanResponseBodyDto(draft);
-
-            loanActorsRepository.save(populateLoanActorObject(userProfile, LoanActorTypeEnum.INITIATOR, draft.getLoanId()));
 
             logLoanActivities(draft.getLoanId(), "INITIATED", "Individual loan draft initiated  by " + userProfile.getFirstname(), userProfile, "",loanActivityRepository);
             systemsAuditUtil.populateSuccessCall(auditLogPublisherService,token,userProfile,httpServletRequest, mapper.writeValueAsString(request),"",startTime,"create-loan-draft", loanMap.toString());
@@ -1156,19 +1146,5 @@ public class CorporateLoanService {
     @Async
     protected void generateRepaymentSchedule(UUID loanId, String accessToken, UserProfileDto userProfile) {
         loanRepaymentScheduleService.generateLoanRepaymentSchedule(loanId, accessToken,null,userProfile, false);
-    }
-
-    private void updatedLoanAssetsAndActorsRecords(LoanRequestModel loanModel, UserProfileDto userProfile) {
-        // upon request approval, create a loan object and saves into the loan table.
-        loanActorsRepository.findAllByRequestId(loanModel.getRequestId())
-                .forEach(loanActorModel -> {
-                    loanActorModel.setLoanId(loanModel.getRequestId());
-                    loanActorsRepository.save(loanActorModel);
-                });
-        loanAssetRepository.findAllByRequestId(loanModel.getRequestId())
-                .forEach(loanAssetModel -> {
-                    loanAssetModel.setLoanId(loanModel.getRequestId());
-                    loanAssetRepository.save(loanAssetModel);
-                });
     }
 }

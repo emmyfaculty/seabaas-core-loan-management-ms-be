@@ -2,7 +2,6 @@ package com.bazaratech.seabaas.controller;
 
 import com.bazaratech.seabaas.client.user.RetrieveUserDetailsService;
 import com.bazaratech.seabaas.client.user.UserProfileDto;
-import com.bazaratech.seabaas.corporate.services.CorporateLoanActivityService;
 import com.bazaratech.seabaas.dto.response.ResponseBodyWrapperDto;
 import com.bazaratech.seabaas.enums.LoanTypesEnum;
 import com.bazaratech.seabaas.model.LoanActivityModel;
@@ -11,8 +10,6 @@ import com.bazaratech.seabaas.util.CommonUtil;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.beans.propertyeditors.UUIDEditor;
-import org.springframework.data.repository.query.Param;
-import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.WebDataBinder;
@@ -38,14 +35,11 @@ import static com.bazaratech.seabaas.util.CommonUtil.retrieveToken;
 public class LoanActivityLogController {
 
     private final LoanActivityService loanActivityService;
-    private final CorporateLoanActivityService corporateLoanActivityService;
     private final RetrieveUserDetailsService retrieveUserDetailsService;
 
     public LoanActivityLogController(LoanActivityService loanActivityService,
-                                     CorporateLoanActivityService corporateLoanActivityService,
                                      RetrieveUserDetailsService retrieveUserDetailsService) {
         this.loanActivityService = loanActivityService;
-        this.corporateLoanActivityService = corporateLoanActivityService;
         this.retrieveUserDetailsService = retrieveUserDetailsService;
     }
 
@@ -71,13 +65,8 @@ public class LoanActivityLogController {
         if (userProfile == null) {
             throw new IllegalArgumentException("User profile cannot be null");
         }
-
         // Step 3: Check loan type and call the appropriate service method
-        if (isCorporateLoan(loanType)) {
-            return ResponseEntity.ok(corporateLoanActivityService.getLoanActivityByLoanId(loanId, httpServletRequest, userProfile, token));
-        } else {
             return ResponseEntity.ok(loanActivityService.getLoanActivityByLoanId(loanId, httpServletRequest, userProfile, token));
         }
-    }
 
 }

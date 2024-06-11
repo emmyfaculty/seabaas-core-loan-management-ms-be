@@ -38,7 +38,6 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 
 import jakarta.servlet.http.HttpServletRequest;
 
-import org.hibernate.sql.ast.tree.expression.Over;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.ResponseEntity;
@@ -218,7 +217,7 @@ public class EODService {
                 .findAllByStatusInAndLoanTypeNameIn(Arrays.asList(LoanStatus.APPROVED),
                         Arrays.asList(LoanTypesEnum.CORPORATE.name(), LoanTypesEnum.INDIVIDUAL.name()))
                 .stream()
-                .filter(CommonUtil::hasAnyDueDisbusement)
+                .filter(CommonUtil::hasAnyDueDisbursement)
                 .forEach(loanRequest -> {
                     log.info("Processing Loan disbursement for Loan Request ID [" + loanRequest.getRequestId() + "]");
                     try {
