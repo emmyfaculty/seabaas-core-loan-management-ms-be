@@ -3,6 +3,8 @@ package com.bazaratech.seabaas.services;
 import com.bazaratech.seabaas.client.audit.AuditLogPublisherService;
 import com.bazaratech.seabaas.client.product.RetrieveProductDetails;
 import com.bazaratech.seabaas.client.user.UserProfileDto;
+import com.bazaratech.seabaas.configs.PropConfigs;
+import com.bazaratech.seabaas.corporate.services.CorporateLoanService;
 import com.bazaratech.seabaas.dto.*;
 import com.bazaratech.seabaas.dto.request.CustomerJournalDto;
 import com.bazaratech.seabaas.dto.request.LoanCheckerRequestDto;
@@ -46,6 +48,7 @@ public class LoanRestructuringService {
     private final LoanRepository loanRepository;
     private final LoanRequestRepository loanRequestRepository;
     private final LoanService loanService;
+    private final CorporateLoanService corporateLoanService;
     private final LoanRepaymentScheduleService loanRepaymentScheduleService;
     private final LoanRepaymentScheduleRepository loanRepaymentScheduleRepository;
     private final ModelMapper modelMapper;
@@ -56,6 +59,7 @@ public class LoanRestructuringService {
     private final LoanDisbursementService loanDisbursementService;
     private final LoanActivityRepository loanActivityRepository;
     private final RetrieveProductDetails productDetails;
+    private final PropConfigs propConfigs;
     ObjectMapper mapper = new ObjectMapper();
     public static final String POSTED_TAX_AMOUNT = "tax";
     public static final String POSTED_CHARGE_AMOUNT = "charge";
@@ -87,7 +91,12 @@ public class LoanRestructuringService {
 
         RequestBodyWrapperDto requestWrapper =  buildLoanRequest(request);
 
-        ResponseBodyWrapperDto<LoanResponseBodyDto> loanCreationResp = loanService.createLoan(requestWrapper, token, httpServletRequest, userProfileDto);
+        ResponseBodyWrapperDto<LoanResponseBodyDto> loanCreationResp;
+        if (isACorporateLoan(oldLoan.getLoanTypeName())) {
+            loanCreationResp = corporateLoanService.createLoanRequest(requestWrapper, token, httpServletRequest, userProfileDto);
+        } else {
+            loanCreationResp = loanService.createLoan(requestWrapper, token, httpServletRequest, userProfileDto);
+        }
 
 
         LoanRestructuring loanRestructuring = buildLoanRestructuringModel(request ,loanCreationResp.getData().getRequestId(), request.getLoanId(),userProfileDto, loanOutstandingBalanceDto) ;
@@ -244,7 +253,11 @@ public class LoanRestructuringService {
             return getLoanResponseBodyDto(updatedLoanRequest);
         }
 
-        return loanService.initiateDisbursementAndApproval(loanRequestModel, userProfile, request, httpServletRequest, token);
+        if (isACorporateLoan(loanRequestModel.getLoanTypeName())) {
+            return corporateLoanService.initiateDisbursementAndApproval(loanRequestModel, userProfile, request, httpServletRequest, token, propConfigs);
+        } else {
+            return loanService.initiateDisbursementAndApproval(loanRequestModel, userProfile, request, httpServletRequest, token);
+        }
     }
 
 
@@ -263,6 +276,13 @@ public class LoanRestructuringService {
         }
         loanRepaymentScheduleRepository.saveAll(loanOutstandingBalanceDto.getLoanRepaymentSchedule());
 
+    }
+
+    private boolean isACorporateLoan(String loanTypeName) {
+        if (loanTypeName == null) {
+            throw new LoanRestructuringException("loan type could not be ascertained. Loan type should be Corporate or Individual", HttpStatus.NOT_ACCEPTABLE);
+        }
+        return loanTypeName.equalsIgnoreCase("CORPORATE");
     }
 
     private LoanModel getDisbursedLoan(UUID loanId) {

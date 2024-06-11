@@ -466,7 +466,7 @@ public class CorporateLoanService {
 
     }
 
-    private LoanResponseBodyDto initiateDisbursementAndApproval(LoanRequestModel existingLoanRequest, UserProfileDto userProfile, LoanCheckerRequestDto request, HttpServletRequest httpServletRequest, String accessToken, PropConfigs propConfigs) {
+    public LoanResponseBodyDto initiateDisbursementAndApproval(LoanRequestModel existingLoanRequest, UserProfileDto userProfile, LoanCheckerRequestDto request, HttpServletRequest httpServletRequest, String accessToken, PropConfigs propConfigs) {
         UUID requestId = existingLoanRequest.getRequestId();
         LoanResponseBodyDto loanResponse;
         LoanRequestModel updatedLoanRequest;
