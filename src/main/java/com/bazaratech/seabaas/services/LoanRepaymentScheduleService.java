@@ -341,8 +341,14 @@ public class LoanRepaymentScheduleService {
         } else {
             systemsAuditUtil.populateUnsuccessfulCall(auditLogPublisherService,token,userProfile,httpServletRequest, loanDetails.getLoanId().toString(),""
                     ,startTime,"generate-repayment-schedule",changedFields.toString());
-            throw new BadRequestException("Invalid loan repayment pattern");
+
+            if(!isLoanRequest){
+                updateLoanRepaymentSchedule(loanDetails.getLoanId(), finalLoanSchedule, loanDetails,repaymentDateDto.getStartDate());
+            } 
+            
+            return finalLoanSchedule;
         }
+
 
         systemsAuditUtil.populateSuccessCall(auditLogPublisherService,token,userProfile,httpServletRequest,  loanDetails.getLoanId().toString(),""
                 ,startTime,"generate-repayment-schedule",changedFields.toString());
