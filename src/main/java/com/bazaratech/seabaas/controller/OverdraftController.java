@@ -3,7 +3,7 @@ package com.bazaratech.seabaas.controller;
 import com.bazaratech.seabaas.client.user.RetrieveUserDetailsService;
 import com.bazaratech.seabaas.client.user.UserProfileDto;
 import com.bazaratech.seabaas.dto.request.OverdraftContractDto;
-import com.bazaratech.seabaas.dto.request.OverdraftSessionDto;
+import com.bazaratech.seabaas.dto.request.OverdraftTransactionDto;
 import com.bazaratech.seabaas.dto.response.OverDraftResponseDto;
 import com.bazaratech.seabaas.dto.response.ResponseBodyWrapperDto;
 import com.bazaratech.seabaas.model.OverdraftContractModel;
@@ -125,11 +125,10 @@ public class OverdraftController {
         return ResponseEntity.ok(overdraftService.getOverdraftSessionPreOverdraft(overdraftId)); 
     }
 
-    @PostMapping(value = "/create-overdraft-transaction",consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
-    public ResponseEntity<OverdraftSessionModel> postOverdraftWithdrawal(@RequestBody OverdraftSessionDto overdraftSession, @RequestHeader("Authorization") String authorizationHeader) {
-        String token = retrieveToken(authorizationHeader);
-        UserProfileDto userProfile = CommonUtil.getUserDetails(retrieveUserDetailsService, token);
-        return  ResponseEntity.ok(overdraftService.createOverdraftSession(overdraftSession, token, userProfile));
+    @PostMapping(value = "/overdraft-transaction-notification",consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
+    public ResponseEntity<OverdraftSessionModel> postOverdraftWithdrawal(@RequestBody OverdraftTransactionDto overdraftSession) {
+
+        return  ResponseEntity.ok(overdraftService.registerOverdraftTransaction(overdraftSession));
     }
 
     @GetMapping(value = "/get-transaction-history-by-session-id", produces = MediaType.APPLICATION_JSON_VALUE) 

@@ -127,7 +127,7 @@ public class LoanService {
         tokenMap.put("ACCESS_TOKEN", token);
         //retrieving the product to validate all the product related checks before creating the loan
         try {
-            product = retrieveProductDetails.retrieveProductDetails(request.getLoan().getProductId(), token);
+            product = retrieveProductDetails.retrieveProductDetails(request.getLoan().getProductId());
             //userProfile = getUserDetails(retrieveUserDetailsService, token);
         } catch (Exception e) {
             try {
@@ -308,7 +308,7 @@ public class LoanService {
         mapper.registerModule(new JavaTimeModule());
         tokenMap.put("ACCESS_TOKEN", token);
         LoanDto updatedLoan = request.getLoan();
-        ProductResponseDto product = retrieveProductDetails.retrieveProductDetails(updatedLoan.getProductId(), token);
+        ProductResponseDto product = retrieveProductDetails.retrieveProductDetails(updatedLoan.getProductId());
 
         LoanResponseBodyDto loanResponse;
         LoanDto originalLoanDto;
@@ -637,7 +637,7 @@ public class LoanService {
         mapper.registerModule(new JavaTimeModule());
         LoanRequestModel draftLoan = toDraftEntity(request.getLoan());
         if (request.getLoan() != null && request.getLoan().getProductId() != null) {
-            product = retrieveProductDetails.retrieveProductDetails(request.getLoan().getProductId(), token);
+            product = retrieveProductDetails.retrieveProductDetails(request.getLoan().getProductId());
             draftLoan.setProductName(product.getResponseData().getName());
         }
         draftLoan.setApplicationStage(LoanActivityState.DRAFT);
@@ -683,7 +683,7 @@ public class LoanService {
 
         LoanDraftDto updatedLoanDraft = request.getLoan();
         if (request.getLoan() != null && request.getLoan().getProductId() != null) {
-            ProductResponseDto product = retrieveProductDetails.retrieveProductDetails(request.getLoan().getProductId(), token);
+            ProductResponseDto product = retrieveProductDetails.retrieveProductDetails(request.getLoan().getProductId());
             existingLoan.setProductName(product.getResponseData().getName());
         }
         // Copy non-null properties from updatedLoan to existingLoan

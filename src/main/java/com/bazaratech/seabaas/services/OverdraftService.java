@@ -28,7 +28,7 @@ import com.bazaratech.seabaas.dto.request.CustomerJournalDto;
 import com.bazaratech.seabaas.dto.request.CustomerJournalDto.CreditEntries;
 import com.bazaratech.seabaas.dto.request.CustomerJournalDto.DebitEntries;
 import com.bazaratech.seabaas.dto.request.OverdraftContractDto;
-import com.bazaratech.seabaas.dto.request.OverdraftSessionDto;
+import com.bazaratech.seabaas.dto.request.OverdraftTransactionDto;
 import com.bazaratech.seabaas.dto.response.JournalResponseStatus;
 import com.bazaratech.seabaas.enums.AccountEventEnum;
 import com.bazaratech.seabaas.enums.ProductTypeEnum;
@@ -83,7 +83,7 @@ public class OverdraftService {
         UUID accountUUID = null;
 
         try {
-            productResponseDto = productDetails.retrieveProductDetails(overdraftContractDto.getProductId(), token);
+            productResponseDto = productDetails.retrieveProductDetails(overdraftContractDto.getProductId());
         } catch (Exception e) {
             log.info("Overdraft Create | Exception: ", e);
             throw new NotFoundException(" Error retreving loan product : " + e.getLocalizedMessage());
@@ -250,7 +250,7 @@ public class OverdraftService {
         return overdraftSessionRepository.findAllByOverdraftId(OverdraftId);
     }
 
-    public OverdraftSessionModel createOverdraftSession(OverdraftSessionDto newOverdraftTransaction, String token, UserProfileDto userProfileDto) {
+    public OverdraftSessionModel registerOverdraftTransaction(OverdraftTransactionDto newOverdraftTransaction) {
 
         Optional<OverdraftContractModel> overdraftContractPromise = overdraftContactRepository.findByAccountNumberAndStatus(newOverdraftTransaction.getAccountNumber(), "ACTIVE");
 
@@ -288,7 +288,7 @@ public class OverdraftService {
     
                     try {
                         // post journal entry for overdraft mapping
-                        postJournalWithdrawal(overdraftContract, token, userProfileDto, newOverdraftTransaction.getAmount());
+                        postJournalWithdrawal(overdraftContract, newOverdraftTransaction.getAmount());
                     } catch (Exception e) {
                         log.error("Overdraft Create | Exception: ", e);
                         throw new InternalErrorException(" Error posting journal for overdraft contract : " + e.getLocalizedMessage());
@@ -320,7 +320,7 @@ public class OverdraftService {
                     
                     try {
                         // post journal entry for overdraft mapping
-                        postJournalWithdrawal(overdraftContract, token, userProfileDto, newOverdraftTransaction.getAmount());
+                        postJournalWithdrawal(overdraftContract, newOverdraftTransaction.getAmount());
                     } catch (Exception e) {
                         log.error("Overdraft Create | Exception: ", e);
                         throw new InternalErrorException(" Error posting journal for overdraft contract : " + e.getLocalizedMessage());
@@ -424,7 +424,7 @@ public class OverdraftService {
                         overdraftSession.setPrincipal(overdraftSession.getPrincipal() - outstandingPaidAmount);
                         try {
                             // post journal entry for overdraft mapping
-                            postJournalPrincipalRepayment(overdraftContract, token, userProfileDto, outstandingPaidAmount);
+                            postJournalPrincipalRepayment(overdraftContract, outstandingPaidAmount);
                         } catch (Exception e) {
                             log.error("Overdraft Session | Exception: ", e);
                             throw new InternalErrorException(" Error posting journal for overdraft contract : " + e.getLocalizedMessage());
@@ -435,7 +435,7 @@ public class OverdraftService {
                     } else {
                         try {
                             // post journal entry for overdraft mapping
-                            postJournalPrincipalRepayment(overdraftContract, token, userProfileDto, overdraftSession.getPrincipal());
+                            postJournalPrincipalRepayment(overdraftContract, overdraftSession.getPrincipal());
                         } catch (Exception e) {
                             log.error("Overdraft Session | Exception: ", e);
                             throw new InternalErrorException(" Error posting journal for overdraft contract : " + e.getLocalizedMessage());
@@ -513,8 +513,7 @@ public class OverdraftService {
 
         try {
             // get loan product accounting entry details
-            ProductResponseDto productResponseDto = productDetails.retrieveProductDetails(overdraft.getProductId(),
-                    accessToken);
+            ProductResponseDto productResponseDto = productDetails.retrieveProductDetails(overdraft.getProductId());
             AccountingEntryDto accountingEntry = CommonUtil.findAccountingEntryByEventName(
                     productResponseDto.getResponseData().getAccountingEntry(),
                     AccountEventEnum.OverdraftMapping);
@@ -560,17 +559,13 @@ public class OverdraftService {
         }
     }
 
-    private void postJournalWithdrawal(OverdraftContractModel overdraft, String accessToken, UserProfileDto userProfileDto, Double amount) {
+    private void postJournalWithdrawal(OverdraftContractModel overdraft, Double amount) {
 
         String branchCode = "HQ";
-        if (userProfileDto != null && userProfileDto.getBranch_code() != null){
-            branchCode = extractBranchCode(userProfileDto.getBranch_code().get(0));
-        }
 
         try {
             // get loan product accounting entry details
-            ProductResponseDto productResponseDto = productDetails.retrieveProductDetails(overdraft.getProductId(),
-                    accessToken);
+            ProductResponseDto productResponseDto = productDetails.retrieveProductDetails(overdraft.getProductId());
             AccountingEntryDto accountingEntry = CommonUtil.findAccountingEntryByEventName(
                     productResponseDto.getResponseData().getAccountingEntry(),
                     AccountEventEnum.OverdraftUsage);
@@ -589,8 +584,8 @@ public class OverdraftService {
 
             CustomerJournalDto customerJournalDto = CustomerJournalDto.builder()
                     .requestId(UUID.randomUUID().toString())
-                    .initiatedBy(userProfileDto.getFirstname() + " " + userProfileDto.getLastname())
-                    .approvedBy(userProfileDto.getFirstname() + " " + userProfileDto.getLastname())
+                    .initiatedBy("loan management service")
+                    .approvedBy("loan management service")
                     .transactionCategory(TRANSACTION_CATEGORY)
                     .loanContractId( overdraft.getAccountNumber())
                     .transactionSource(TRANSACTION_SOURCE)
@@ -616,17 +611,13 @@ public class OverdraftService {
         }
     }
 
-    private void postJournalPrincipalRepayment(OverdraftContractModel overdraft, String accessToken, UserProfileDto userProfileDto, Double amount) {
+    private void postJournalPrincipalRepayment(OverdraftContractModel overdraft, Double amount) {
        
         String branchCode = "HQ";
-        if (userProfileDto != null && userProfileDto.getBranch_code() != null){
-            branchCode = extractBranchCode(userProfileDto.getBranch_code().get(0));
-        }
 
         try {
             // get loan product accounting entry details
-            ProductResponseDto productResponseDto = productDetails.retrieveProductDetails(overdraft.getProductId(),
-                    accessToken);
+            ProductResponseDto productResponseDto = productDetails.retrieveProductDetails(overdraft.getProductId());
             AccountingEntryDto accountingEntry = CommonUtil.findAccountingEntryByEventName(
                     productResponseDto.getResponseData().getAccountingEntry(),
                     AccountEventEnum.PrincipalRepayment);
@@ -645,8 +636,8 @@ public class OverdraftService {
 
             CustomerJournalDto customerJournalDto = CustomerJournalDto.builder()
                     .requestId(UUID.randomUUID().toString())
-                    .initiatedBy(userProfileDto.getFirstname() + " " + userProfileDto.getLastname())
-                    .approvedBy(userProfileDto.getFirstname() + " " + userProfileDto.getLastname())
+                    .initiatedBy("loan management service")
+                    .approvedBy("loan management service")
                     .transactionCategory(TRANSACTION_CATEGORY)
                     .loanContractId( overdraft.getAccountNumber())
                     .transactionSource(TRANSACTION_SOURCE)
@@ -681,8 +672,7 @@ public class OverdraftService {
 
         try {
             // get loan product accounting entry details
-            ProductResponseDto productResponseDto = productDetails.retrieveProductDetails(overdraft.getProductId(),
-                    accessToken);
+            ProductResponseDto productResponseDto = productDetails.retrieveProductDetails(overdraft.getProductId());
             AccountingEntryDto accountingEntry = CommonUtil.findAccountingEntryByEventName(
                     productResponseDto.getResponseData().getAccountingEntry(),
                     AccountEventEnum.InterestRepayment);
@@ -737,8 +727,7 @@ public class OverdraftService {
 
         try {
             // get loan product accounting entry details
-            ProductResponseDto productResponseDto = productDetails.retrieveProductDetails(overdraft.getProductId(),
-                    accessToken);
+            ProductResponseDto productResponseDto = productDetails.retrieveProductDetails(overdraft.getProductId());
             AccountingEntryDto accountingEntry = CommonUtil.findAccountingEntryByEventName(
                     productResponseDto.getResponseData().getAccountingEntry(),
                     AccountEventEnum.PenaltyRepayment);
@@ -793,8 +782,7 @@ public class OverdraftService {
 
         try {
             // get loan product accounting entry details
-            ProductResponseDto productResponseDto = productDetails.retrieveProductDetails(overdraft.getProductId(),
-                    accessToken);
+            ProductResponseDto productResponseDto = productDetails.retrieveProductDetails(overdraft.getProductId());
             AccountingEntryDto accountingEntry = CommonUtil.findAccountingEntryByEventName(
                     productResponseDto.getResponseData().getAccountingEntry(),
                     AccountEventEnum.InterestAccrual);

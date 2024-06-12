@@ -105,7 +105,7 @@ public class LoanDisbursementService {
         AccountEventEnum eventName = AccountEventEnum.Disbursement;
         log.info("CorporateLoanDisbursementService | disburseLoanInTranchesToCustomer |  initiating tranches loanRequest disbursement for loanRequest id [{}] ", loanRequest.getLoanId());
         try {
-            ProductResponseDto productResponseDto = productDetails.retrieveProductDetails(loanRequest.getProductId(), accessToken);
+            ProductResponseDto productResponseDto = productDetails.retrieveProductDetails(loanRequest.getProductId());
             AccountingEntryDto accountingEntry = CommonUtil.findAccountingEntryByEventName(productResponseDto.getResponseData().getAccountingEntry(),
                     AccountEventEnum.Disbursement);
 

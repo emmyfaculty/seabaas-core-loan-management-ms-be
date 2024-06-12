@@ -21,10 +21,9 @@ public class RetrieveProductDetails {
         this.productRetrieverClient = productRetrieverClient;
     }
 
-    public ProductResponseDto retrieveProductDetails(UUID productId, String token) {
-        token = "Bearer " + token;
-        log.info("access token: {}", token);
-        ResponseEntity<ProductResponseDto> response = productRetrieverClient.fetchProductDetails(productId, token);
+    public ProductResponseDto retrieveProductDetails(UUID productId) {
+
+        ResponseEntity<ProductResponseDto> response = productRetrieverClient.fetchProductDetails(productId);
 
         if (response.getStatusCode().is2xxSuccessful()) {
             if (Objects.requireNonNull(response.getBody()).getResponseData().getAccountingEntry().isEmpty()) {

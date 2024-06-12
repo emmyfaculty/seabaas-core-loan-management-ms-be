@@ -470,7 +470,7 @@ public class LoanLiquidationService {
             totalPrincipalOwed = remainingPrepaymentAmount.min(totalPrincipalOwed);
         }
 
-        ProductResponseDto productResponseDto = productDetails.retrieveProductDetails(loan.getProductId(), accessToken);
+        ProductResponseDto productResponseDto = productDetails.retrieveProductDetails(loan.getProductId());
 
         String debitAccountNumber = loan.getRepaymentAcct();
 

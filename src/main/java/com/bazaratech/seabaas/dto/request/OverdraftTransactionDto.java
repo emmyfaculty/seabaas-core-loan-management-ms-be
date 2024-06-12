@@ -14,7 +14,7 @@ import lombok.Setter;
 @Getter
 @Setter
 @JsonIgnoreProperties(ignoreUnknown = true)
-public class OverdraftSessionDto {
+public class OverdraftTransactionDto {
     
     private UUID customerId;
     private String accountNumber;

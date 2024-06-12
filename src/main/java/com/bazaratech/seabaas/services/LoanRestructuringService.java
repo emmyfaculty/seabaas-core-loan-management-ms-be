@@ -422,7 +422,7 @@ public class LoanRestructuringService {
         Double totalInterestAccrued = loanRestructuring.getTotalInterestAccrued().doubleValue();
         Double principalOwed = loanRestructuring.getTotalPrincipalOwed().doubleValue();
 
-        ProductResponseDto productResponseDto = productDetails.retrieveProductDetails(oldLoan.getProductId(), accessToken);
+        ProductResponseDto productResponseDto = productDetails.retrieveProductDetails(oldLoan.getProductId());
 
         AccountingEntryDto accountingEntry = CommonUtil.findAccountingEntryByEventName(productResponseDto.getResponseData().getAccountingEntry(),
                 AccountEventEnum.Disbursement);

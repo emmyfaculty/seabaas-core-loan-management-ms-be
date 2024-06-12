@@ -160,7 +160,7 @@ public class EODService {
     private void processPenalties(String accessToken, LoanRepaymentScheduleModel schedule) {
 
         LoanModel loan = loanRepository.findById(schedule.getLoanId()).get();
-        ProductResponseDto productResponseDto = productDetails.retrieveProductDetails(loan.getProductId(), accessToken);
+        ProductResponseDto productResponseDto = productDetails.retrieveProductDetails(loan.getProductId());
 
         // get account details for the repayment account
         ResponseEntity<AccountRetrieverResponseDto> accountdetails = accountRetrieverClient
@@ -372,8 +372,7 @@ public class EODService {
                     Double totalTaxAppliedToChargesOnInterestPrincipal = 0.00;
                     Map<String, Double> postedTaxChargeResultMap = new HashMap<>();
 
-                    ProductResponseDto productResponseDto = productDetails.retrieveProductDetails(loan.getProductId(),
-                            accessToken);
+                    ProductResponseDto productResponseDto = productDetails.retrieveProductDetails(loan.getProductId());
                     if (LoanRepaymentStatus.DUE == schedule.getPaymentStatus()) {
                         // charges and taxes on interest repayments
                         Double totalChargeAmountOnInterestRepayment = 0.00;
@@ -774,8 +773,7 @@ public class EODService {
 
         try {
             // get loan product accounting entry details
-            ProductResponseDto productResponseDto = productDetails.retrieveProductDetails(loan.getProductId(),
-                    accessToken);
+            ProductResponseDto productResponseDto = productDetails.retrieveProductDetails(loan.getProductId());
 
             AccountingEntryDto accountingEntry = CommonUtil.findAccountingEntryByEventName(
                     productResponseDto.getResponseData().getAccountingEntry(),
@@ -875,8 +873,7 @@ public class EODService {
 
         try {
             // get loan product accounting entry details
-            ProductResponseDto productResponseDto = productDetails.retrieveProductDetails(loan.getProductId(),
-                    accessToken);
+            ProductResponseDto productResponseDto = productDetails.retrieveProductDetails(loan.getProductId());
             AccountingEntryDto accountingEntry = CommonUtil.findAccountingEntryByEventName(
                     productResponseDto.getResponseData().getAccountingEntry(),
                     AccountEventEnum.PenaltyRepayment);
@@ -990,8 +987,7 @@ public class EODService {
 
             try {
                 // get loan product accounting entry details
-                ProductResponseDto productResponseDto = productDetails.retrieveProductDetails(loan.getProductId(),
-                        accessToken);
+                ProductResponseDto productResponseDto = productDetails.retrieveProductDetails(loan.getProductId());
 
                 AccountingEntryDto accountingEntry = CommonUtil.findAccountingEntryByEventName(
                         productResponseDto.getResponseData().getAccountingEntry(),
@@ -1105,7 +1101,7 @@ public class EODService {
             try {
                 // get loan product accounting entry details
                 ProductResponseDto productResponseDto = productDetails.retrieveProductDetails(
-                        loan.getProductId(), accessToken);
+                        loan.getProductId());
 
                 log.info("EodActivitiesService | productResponseDto | {}",
                         objectMapper.writeValueAsString(productResponseDto.getResponseData()));
