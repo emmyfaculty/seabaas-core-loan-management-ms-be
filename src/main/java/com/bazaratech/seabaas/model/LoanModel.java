@@ -242,9 +242,6 @@ public class LoanModel implements LoanModelInterface, Serializable {
     @Column(name = "lm_channel")
     private String channel;
 
-    @Column(name = "lm_draft_level")
-    private int draftLevel;
-
     @Enumerated(EnumType.STRING)
     @Column(name = "lm_application_stage")
     private LoanActivityState applicationStage;
