@@ -22,7 +22,11 @@ import com.bazaratech.seabaas.repository.LoanActivityRepository;
 import com.bazaratech.seabaas.repository.LoanRequestRepository;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.google.gson.Gson;
+import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
+import com.google.gson.JsonPrimitive;
+import com.google.gson.JsonSyntaxException;
 import lombok.extern.slf4j.Slf4j;
 import org.modelmapper.ModelMapper;
 import org.springframework.data.domain.PageRequest;
@@ -181,13 +185,33 @@ public class CommonUtil {
 
         return retrieveUserDetailsService.decodeTokenToUserDetails(decode,token);
     }
+
     public static String extractBranchCode(String jsonString) {
         String branchCode = "HQ";
         try {
-            JsonObject jsonObject = new Gson().fromJson(jsonString, JsonObject.class);
-            branchCode = jsonObject.get("code").getAsString();
+            JsonElement jsonElement = new Gson().fromJson(jsonString, JsonElement.class);
+
+            if (jsonElement.isJsonObject()) {
+                JsonObject jsonObject = jsonElement.getAsJsonObject();
+                if (jsonObject.has("code")) {
+                    branchCode = jsonObject.get("code").getAsString();
+                } else {
+                    log.error("CommonUtil | extractBranchCode | JSON object does not contain 'code' field");
+                }
+            } else if (jsonElement.isJsonPrimitive()) {
+                JsonPrimitive jsonPrimitive = jsonElement.getAsJsonPrimitive();
+                if (jsonPrimitive.isString()) {
+                    branchCode = jsonPrimitive.getAsString();
+                } else {
+                    log.error("CommonUtil | extractBranchCode | JSON primitive is not a string");
+                }
+            } else {
+                log.error("CommonUtil | extractBranchCode | JSON element is not an object or primitive");
+            }
+        } catch (JsonSyntaxException e) {
+            log.error("CommonUtil | extractBranchCode | JSON syntax error: " + e.getMessage());
         } catch (Exception e) {
-            log.error("CommonUtil | extractBranchCode | Exception: "+e.getMessage());
+            log.error("CommonUtil | extractBranchCode | Exception: " + e.getMessage());
         }
         return branchCode;
     }
@@ -195,11 +219,29 @@ public class CommonUtil {
     public static String extractBranchName(String jsonString) {
         String branchName = "HQ";
         try {
-            JsonObject jsonObject = new Gson().fromJson(jsonString, JsonObject.class);
+            JsonElement jsonElement = new Gson().fromJson(jsonString, JsonElement.class);
 
-            branchName = jsonObject.get("name").getAsString();
+            if (jsonElement.isJsonObject()) {
+                JsonObject jsonObject = jsonElement.getAsJsonObject();
+                if (jsonObject.has("name")) {
+                    branchName = jsonObject.get("name").getAsString();
+                } else {
+                    log.error("CommonUtil | extractBranchName | JSON object does not contain 'name' field");
+                }
+            } else if (jsonElement.isJsonPrimitive()) {
+                JsonPrimitive jsonPrimitive = jsonElement.getAsJsonPrimitive();
+                if (jsonPrimitive.isString()) {
+                    branchName = jsonPrimitive.getAsString();
+                } else {
+                    log.error("CommonUtil | extractBranchName | JSON primitive is not a string");
+                }
+            } else {
+                log.error("CommonUtil | extractBranchName | JSON element is not an object or primitive");
+            }
+        } catch (JsonSyntaxException e) {
+            log.error("CommonUtil | extractBranchName | JSON syntax error: " + e.getMessage());
         } catch (Exception e) {
-            log.error("CommonUtil | extractBranchName | Exception: "+e.getMessage());
+            log.error("CommonUtil | extractBranchName | Exception: " + e.getMessage());
         }
         return branchName;
     }

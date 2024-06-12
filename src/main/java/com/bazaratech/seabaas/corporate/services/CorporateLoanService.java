@@ -657,7 +657,7 @@ public class CorporateLoanService {
             LoanRequestModel draft = loanRequestRepository.save(draftLoan);
             loanRequestResponse = getLoanResponseBodyDto(draft);
 
-            logLoanActivities(draft.getLoanId(), "INITIATED", "Individual loan draft initiated  by " + userProfile.getFirstname(), userProfile, "",loanActivityRepository);
+            logLoanActivities(draft.getRequestId(), "INITIATED", "Individual loan draft initiated  by " + userProfile.getFirstname(), userProfile, "",loanActivityRepository);
             systemsAuditUtil.populateSuccessCall(auditLogPublisherService,token,userProfile,httpServletRequest, mapper.writeValueAsString(request),"",startTime,"create-loan-draft", loanMap.toString());
         } catch (Exception e) {
             systemsAuditUtil.populateUnsuccessfulCall(auditLogPublisherService,token,userProfile,httpServletRequest, mapper.writeValueAsString(request),"",startTime,"create-loan-draft", loanMap.toString());
@@ -712,7 +712,7 @@ public class CorporateLoanService {
             LoanRequestModel draft = loanRequestRepository.save(existingLoan);
             loanRequestResponse = getLoanResponseBodyDto(draft);
 
-            logLoanActivities(draft.getLoanId(), "MODIFIED", "Individual loan draft updated by " + userProfile.getFirstname(), userProfile,"UPDATE",loanActivityRepository);
+            logLoanActivities(draft.getRequestId(), "MODIFIED", "Individual loan draft updated by " + userProfile.getFirstname(), userProfile,"UPDATE",loanActivityRepository);
 
             systemsAuditUtil.populateSuccessCall(auditLogPublisherService,token,userProfile,httpServletRequest, mapper.writeValueAsString(request),mapper.writeValueAsString(originalRecord),startTime,"update-loan-draft", loanMap.toString());
 
