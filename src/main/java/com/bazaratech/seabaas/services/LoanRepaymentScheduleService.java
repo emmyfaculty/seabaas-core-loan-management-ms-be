@@ -24,9 +24,9 @@ import jakarta.servlet.http.HttpServletRequest;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 
-import org.modelmapper.ModelMapper;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.BeanUtils;
@@ -34,8 +34,6 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
 import java.sql.Date;
-import java.sql.Timestamp;
-import java.sql.Timestamp;
 import java.text.DecimalFormat;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -563,25 +561,43 @@ public class LoanRepaymentScheduleService {
         double totalPaidFees = 0.0;
         double totalOutstandingPrincipal = 0.0;
         double totalOutstandingInterest = 0.0;
+        double totalPrincipal = 0.0;
+        double totalInterest = 0.0;
         double totalOutstandingFees = 0.0;
         double totalAccuredPenalty = 0.0;
         double totalLoanRepaymentAmount = 0.0;
+        double totalPastDueObligationAmount = 0.00;
 
         int daysInArrears = 0;
+        int daysInLatePayments = 0;
 
         for (LoanRepaymentScheduleModel loanRepaymentScheduleModel : rawLoanSchedule) {
+
+            totalPrincipal += loanRepaymentScheduleModel.getPrincipal() == null ? 0 : loanRepaymentScheduleModel.getPrincipal();
+            totalInterest += loanRepaymentScheduleModel.getInterest() == null ? 0 : loanRepaymentScheduleModel.getInterest();
             totalAccuredInterest += loanRepaymentScheduleModel.getInterestAccrued() == null ? 0 : loanRepaymentScheduleModel.getInterestAccrued();
             totalFees += loanRepaymentScheduleModel.getFees() == null ? 0 : loanRepaymentScheduleModel.getFees();
             totalPaidPrincipal += loanRepaymentScheduleModel.getPrincipalPaid() == null ? 0 : loanRepaymentScheduleModel.getPrincipalPaid();
             totalPaidInterest += loanRepaymentScheduleModel.getInterestPaid() == null ? 0 : loanRepaymentScheduleModel.getInterestPaid();
             totalPaidFees += loanRepaymentScheduleModel.getFeesPaid() == null ? 0 : loanRepaymentScheduleModel.getFeesPaid();
-            totalOutstandingPrincipal += loanRepaymentScheduleModel.getPrincipal() == null ? 0 : loanRepaymentScheduleModel.getPrincipal();
-            totalOutstandingInterest += loanRepaymentScheduleModel.getInterest() == null ? 0 : loanRepaymentScheduleModel.getInterest();
             totalAccuredPenalty += loanRepaymentScheduleModel.getPenaltyAccrued() == null ? 0 : loanRepaymentScheduleModel.getPenaltyAccrued();
             totalLoanRepaymentAmount += loanRepaymentScheduleModel.getTotalAmount() == null ? 0 : loanRepaymentScheduleModel.getTotalAmount();
 
-            if(daysInArrears < loanRepaymentScheduleModel.getDueDate().compareTo(LocalDateTime.now())){
-                daysInArrears = loanRepaymentScheduleModel.getDueDate().compareTo(LocalDateTime.now());
+            if(loanRepaymentScheduleModel.getPaymentStatus().equals(LoanRepaymentStatus.PARTIALLY_PAID)){
+                daysInArrears += ChronoUnit.DAYS.between(loanRepaymentScheduleModel.getDueDate(), LocalDateTime.now());
+                totalPastDueObligationAmount +=  getTotalAmountOfPastDueObligation(loanRepaymentScheduleModel);
+            } else if (loanRepaymentScheduleModel.getPaymentStatus().equals(LoanRepaymentStatus.PAID) &&
+                    loanRepaymentScheduleModel.getDueDate().compareTo(loanRepaymentScheduleModel.getDateFullyPaid()) < 0 ) {
+                daysInArrears += ChronoUnit.DAYS.between(loanRepaymentScheduleModel.getDueDate(), loanRepaymentScheduleModel.getDateFullyPaid());
+            }
+
+            if(loanRepaymentScheduleModel.getPaymentStatus().equals(LoanRepaymentStatus.LATE)){
+                daysInLatePayments += ChronoUnit.DAYS.between(loanRepaymentScheduleModel.getGracePeriod(), LocalDateTime.now());
+                totalPastDueObligationAmount +=  getTotalAmountOfPastDueObligation(loanRepaymentScheduleModel);
+            } else if (loanRepaymentScheduleModel.getPaymentStatus().equals(LoanRepaymentStatus.PAID) &&
+                    loanRepaymentScheduleModel.getGracePeriod() != null &&
+                    loanRepaymentScheduleModel.getGracePeriod().compareTo(loanRepaymentScheduleModel.getDateFullyPaid()) < 0 ) {
+                daysInLatePayments += ChronoUnit.DAYS.between(loanRepaymentScheduleModel.getGracePeriod(), loanRepaymentScheduleModel.getDateFullyPaid());
             }
 
             LoanRepaymentScheduleDto loanRepaymentScheduleDto = new LoanRepaymentScheduleDto();
@@ -610,6 +626,9 @@ public class LoanRepaymentScheduleService {
         }
 
 
+        totalOutstandingPrincipal = totalPrincipal - totalPaidPrincipal;
+        totalOutstandingInterest += totalInterest - totalPaidInterest;
+
         LoanRepaymentScheduleResponseDto loanRepaymentScheduleResponseDto = new LoanRepaymentScheduleResponseDto();
         loanRepaymentScheduleResponseDto.setTotalAccuredInterest(Double.parseDouble(decimalFormat.format(totalAccuredInterest)));
         loanRepaymentScheduleResponseDto.setTotalFees(Double.parseDouble(decimalFormat.format(totalFees)));
@@ -623,10 +642,21 @@ public class LoanRepaymentScheduleService {
         loanRepaymentScheduleResponseDto.setTotalAccuredPenalty(Double.parseDouble(decimalFormat.format(totalAccuredPenalty)));
         loanRepaymentScheduleResponseDto.setTotalLoanRepaymentAmount(Double.parseDouble(decimalFormat.format(totalLoanRepaymentAmount)));
         loanRepaymentScheduleResponseDto.setDaysInArrears(daysInArrears);
+        loanRepaymentScheduleResponseDto.setDaysInLatePayments(daysInLatePayments);
+        loanRepaymentScheduleResponseDto.setPastDueObligationAmount(totalPastDueObligationAmount);
         loanRepaymentScheduleResponseDto.setSchedule(loanRepaymentScheduleDtoList);
-
+        loanRepaymentScheduleResponseDto.setGracePeriod(loan.getIsGraceReq() ? String.format("%s %s",loan.getGraceValue(), loan.getGracePeriod().name()) : "0 DAYS");
 
         return loanRepaymentScheduleResponseDto;
+    }
+
+    private double getTotalAmountOfPastDueObligation(LoanRepaymentScheduleModel loanRepaymentScheduleModel) {
+        double totalPastDueObligation = 0.0;
+        totalPastDueObligation += loanRepaymentScheduleModel.getPrincipalPaid() == null ? loanRepaymentScheduleModel.getPrincipal() : loanRepaymentScheduleModel.getPrincipal() - loanRepaymentScheduleModel.getPrincipalPaid();
+        totalPastDueObligation += loanRepaymentScheduleModel.getInterestPaid() == null ? loanRepaymentScheduleModel.getInterest() : loanRepaymentScheduleModel.getInterest() - loanRepaymentScheduleModel.getInterestPaid();
+        totalPastDueObligation += loanRepaymentScheduleModel.getFeesPaid() == null ? loanRepaymentScheduleModel.getFees() : loanRepaymentScheduleModel.getFees() - loanRepaymentScheduleModel.getFeesPaid();
+        totalPastDueObligation += loanRepaymentScheduleModel.getPenaltyPaid() == null ? loanRepaymentScheduleModel.getPenalty() : loanRepaymentScheduleModel.getPenalty() - loanRepaymentScheduleModel.getPenaltyPaid();
+        return totalPastDueObligation;
     }
 
     private static int getEffectiveLoanTenorPerRepaymentFrequency(LoanRepaymentFrequency loanRepaymentFrequency,

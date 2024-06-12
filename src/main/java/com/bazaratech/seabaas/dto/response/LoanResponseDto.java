@@ -39,6 +39,7 @@ public class LoanResponseDto {
     private DisbursementMethodEnum disburseMethod;
     private String disburseAcct;
     private Timestamp disburseDate;
+    private BigDecimal totalAmountDisbursed;
     private String otherAcctNo;
     private Boolean isDisburseNotReq;
     private String notificationChannel;

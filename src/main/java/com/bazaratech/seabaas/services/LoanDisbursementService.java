@@ -42,6 +42,7 @@ import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.math.BigDecimal;
 import java.sql.Timestamp;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -103,6 +104,8 @@ public class LoanDisbursementService {
 
         UserProfileDto userProfile = CommonUtil.getUserDetails(retrieveUserDetailsService, accessToken);
         AccountEventEnum eventName = AccountEventEnum.Disbursement;
+        UUID loanId = loanRequest.getLoanId();
+
         log.info("CorporateLoanDisbursementService | disburseLoanInTranchesToCustomer |  initiating tranches loanRequest disbursement for loanRequest id [{}] ", loanRequest.getLoanId());
         try {
             ProductResponseDto productResponseDto = productDetails.retrieveProductDetails(loanRequest.getProductId());
@@ -171,8 +174,9 @@ public class LoanDisbursementService {
                 loanModel.setIsLoanRequest(false);
                 loanModel.setDisburseDate(Timestamp.valueOf(LocalDateTime.now()));
                 LoanModel updatedLoanModel = loanRepository.save(loanModel);
-                updateLoanRestructureWithLoanId(loanRequest, updatedLoanModel, userProfile);
+                loanId = updatedLoanModel.getLoanId();
 
+                updateLoanRestructureWithLoanId(loanRequest, updatedLoanModel, userProfile);
                 loanRequest.setLoanId(updatedLoanModel.getLoanId());
                 loanRequest.setIsLoanRequest(false);
                 loanRequest.setIsLoanRecord(false);
@@ -182,17 +186,37 @@ public class LoanDisbursementService {
                 //upon successful disbursement generate repayment schedule
                 generateRepaymentSchedule(updatedLoanModel.getLoanId(), accessToken, userProfile, loanMap, httpServletRequest);
 
-                loanDisbursements.stream()
+                updatedLoanDisbursementModels.stream()
                         .filter(disbursement -> disbursement.getRequestId().equals(loanRequest.getRequestId()))
                         .forEach(disbursement -> {
                             loanDisbursementsRepository.save(disbursement);
                         });
             } else {
-                loanDisbursements.stream()
+                updatedLoanDisbursementModels.stream()
                         .forEach(disbursement -> {
                             loanDisbursementsRepository.save(disbursement);
                         });
             }
+
+            Double totalDisbursedAmount;
+            if ( loanId != null && loanDisbursementsRepository.findAllByLoanId(loanId) != null ) {
+                totalDisbursedAmount = loanDisbursementsRepository.findAllByLoanId(loanId).stream()
+                        .filter(disbursement -> disbursement.getDisbursementStatus().equals(DisbursementStatusEnum.DISBURSED))
+                        .mapToDouble(disbursement -> disbursement.getAmount().doubleValue())
+                        .sum();
+
+                if (totalDisbursedAmount > 0.00) {
+                    LoanModel loan = loanRepository.findByLoanId(loanId).get();
+                    loan.setDisburseAmount(BigDecimal.valueOf(totalDisbursedAmount));
+                    loan.setLastModifiedBy(userProfile.getUsername());
+                    loan.setLastModifiedById(userProfile.getId());
+                    loan.setLastModifiedDate(Timestamp.valueOf(LocalDateTime.now()));
+                    loan.setDisburseDate(Timestamp.valueOf(LocalDateTime.now()));
+                    loanRepository.save(loan);
+                }
+            }
+
+
         } catch (Exception exception) {
             log.error("LoanDisbursementService | disburseLoanInTranchesToCustomer | loanRequest disbursement error: ", exception);
             initiateJournalTransactionsReversal();

@@ -10,4 +10,5 @@ import java.util.UUID;
 public interface LoanDisbursementsRepository extends JpaRepository<LoanDisbursementModel, UUID> {
 
     List<LoanDisbursementModel> findAllByRequestId(UUID requestId);
+    List<LoanDisbursementModel> findAllByLoanId(UUID loanId);
 }

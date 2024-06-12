@@ -40,6 +40,10 @@ public class LoanRepaymentScheduleModel implements Serializable {
     @Column(name = "lm_due_date")
     private LocalDateTime dueDate;
 
+    @Basic(optional = false)
+    @Column(name = "lm_date_fully_paid")
+    private LocalDateTime dateFullyPaid;
+
     @Basic(optional = true)
     @Column(name = "lm_grace_period")
     private LocalDateTime gracePeriod;
