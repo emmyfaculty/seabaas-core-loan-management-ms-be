@@ -61,6 +61,8 @@ public class OverdraftService {
     private final LoanDisbursementService loanDisbursementService;
     private final AccountRetrieverClient accountRetrieverClient;
     private final ObjectMapper objectMapper;
+    private final String branchCode = "HQ";
+    private final String SYSTEM_NAME = "loan management service";
 
     @Autowired
     public OverdraftService(RetrieveProductDetails productDetails, ObjectMapper objectMapper, LoanDisbursementService loanDisbursementService,  OverdraftContactRepository overdraftContactRepository, AccountManagementClient accountManagementClient, OverdraftTransactionRepository overdraftTransactionRepository, OverdraftSessionRepository overdraftSessionRepository, AccountRetrieverClient accountRetrieverClient) {
@@ -147,7 +149,7 @@ public class OverdraftService {
 
         try {
             // post journal entry for overdraft mapping
-            postJournalMapping(overdraftContractModel, token, userProfileDto);
+            postJournalMapping(overdraftContractModel);
         } catch (Exception e) {
             log.error("Overdraft Create | Exception: ", e);
             throw new InternalErrorException(" Error posting journal for overdraft contract : " + e.getLocalizedMessage());
@@ -358,7 +360,7 @@ public class OverdraftService {
                         overdraftSession.setPenalty(overdraftSession.getPenalty() - outstandingPaidAmount);
                         try {
                             // post journal entry for overdraft mapping
-                            postJournalPenaltyRepayment(overdraftContract, token, userProfileDto, outstandingPaidAmount);
+                            postJournalPenaltyRepayment(overdraftContract, outstandingPaidAmount);
                         } catch (Exception e) {
                             log.error("Overdraft Session | Exception: ", e);
                             throw new InternalErrorException(" Error posting journal for overdraft contract : " + e.getLocalizedMessage());
@@ -371,7 +373,7 @@ public class OverdraftService {
                     } else {
                         try {
                             // post journal entry for overdraft mapping
-                            postJournalPenaltyRepayment(overdraftContract, token, userProfileDto, overdraftSession.getPenalty());
+                            postJournalPenaltyRepayment(overdraftContract, overdraftSession.getPenalty());
                         } catch (Exception e) {
                             log.error("Overdraft Session | Exception: ", e);
                             throw new InternalErrorException(" Error posting journal for overdraft contract : " + e.getLocalizedMessage());
@@ -392,7 +394,7 @@ public class OverdraftService {
                         overdraftSession.setInterestPaid(overdraftSession.getInterestPaid() + outstandingPaidAmount);
                         try {
                             // post journal entry for overdraft mapping
-                            postJournalInterestRepayment(overdraftContract, token, userProfileDto, outstandingPaidAmount);
+                            postJournalInterestRepayment(overdraftContract, outstandingPaidAmount);
                         } catch (Exception e) {
                             log.error("Overdraft Session | Exception: ", e);
                             throw new InternalErrorException(" Error posting journal for overdraft contract : " + e.getLocalizedMessage());
@@ -405,7 +407,7 @@ public class OverdraftService {
 
                         try {
                             // post journal entry for overdraft mapping
-                            postJournalInterestRepayment(overdraftContract, token, userProfileDto,  overdraftSession.getAccruedInterest());
+                            postJournalInterestRepayment(overdraftContract, overdraftSession.getAccruedInterest());
                         } catch (Exception e) {
                             log.error("Overdraft Session | Exception: ", e);
                             throw new InternalErrorException(" Error posting journal for overdraft contract : " + e.getLocalizedMessage());
@@ -486,7 +488,7 @@ public class OverdraftService {
 
                 try {
                     // post journal entry for overdraft mapping
-                    postJournalInterestAccural(overdraftContract, token, userProfileDto, overDraftInterest);
+                    postJournalInterestAccural(overdraftContract, overDraftInterest);
                 } catch (Exception e) {
                     log.error("Overdraft Session | Exception: ", e);
                     throw new InternalErrorException(" Error posting journal for overdraft contract : " + e.getLocalizedMessage());
@@ -504,12 +506,7 @@ public class OverdraftService {
 
 
     
-    private void postJournalMapping(OverdraftContractModel overdraft, String accessToken, UserProfileDto userProfileDto) {
-
-        String branchCode = "HQ";
-        if (userProfileDto != null && userProfileDto.getBranch_code() != null){
-            branchCode = extractBranchCode(userProfileDto.getBranch_code().get(0));
-        }
+    private void postJournalMapping(OverdraftContractModel overdraft) {
 
         try {
             // get loan product accounting entry details
@@ -532,8 +529,8 @@ public class OverdraftService {
 
             CustomerJournalDto customerJournalDto = CustomerJournalDto.builder()
                     .requestId(UUID.randomUUID().toString())
-                    .initiatedBy(userProfileDto.getFirstname() + " " + userProfileDto.getLastname())
-                    .approvedBy(userProfileDto.getFirstname() + " " + userProfileDto.getLastname())
+                    .initiatedBy(SYSTEM_NAME)
+                    .approvedBy(SYSTEM_NAME)
                     .transactionCategory(TRANSACTION_CATEGORY)
                     .loanContractId( overdraft.getAccountNumber())
                     .transactionSource(TRANSACTION_SOURCE)
@@ -561,8 +558,6 @@ public class OverdraftService {
 
     private void postJournalWithdrawal(OverdraftContractModel overdraft, Double amount) {
 
-        String branchCode = "HQ";
-
         try {
             // get loan product accounting entry details
             ProductResponseDto productResponseDto = productDetails.retrieveProductDetails(overdraft.getProductId());
@@ -584,8 +579,8 @@ public class OverdraftService {
 
             CustomerJournalDto customerJournalDto = CustomerJournalDto.builder()
                     .requestId(UUID.randomUUID().toString())
-                    .initiatedBy("loan management service")
-                    .approvedBy("loan management service")
+                    .initiatedBy(SYSTEM_NAME)
+                    .approvedBy(SYSTEM_NAME)
                     .transactionCategory(TRANSACTION_CATEGORY)
                     .loanContractId( overdraft.getAccountNumber())
                     .transactionSource(TRANSACTION_SOURCE)
@@ -612,8 +607,6 @@ public class OverdraftService {
     }
 
     private void postJournalPrincipalRepayment(OverdraftContractModel overdraft, Double amount) {
-       
-        String branchCode = "HQ";
 
         try {
             // get loan product accounting entry details
@@ -636,8 +629,8 @@ public class OverdraftService {
 
             CustomerJournalDto customerJournalDto = CustomerJournalDto.builder()
                     .requestId(UUID.randomUUID().toString())
-                    .initiatedBy("loan management service")
-                    .approvedBy("loan management service")
+                    .initiatedBy(SYSTEM_NAME)
+                    .approvedBy(SYSTEM_NAME)
                     .transactionCategory(TRANSACTION_CATEGORY)
                     .loanContractId( overdraft.getAccountNumber())
                     .transactionSource(TRANSACTION_SOURCE)
@@ -663,12 +656,7 @@ public class OverdraftService {
         }
     }
 
-    private void postJournalInterestRepayment(OverdraftContractModel overdraft, String accessToken, UserProfileDto userProfileDto, Double amount) {
-
-        String branchCode = "HQ";
-        if (userProfileDto != null && userProfileDto.getBranch_code() != null){
-            branchCode = extractBranchCode(userProfileDto.getBranch_code().get(0));
-        }
+    private void postJournalInterestRepayment(OverdraftContractModel overdraft, Double amount) {
 
         try {
             // get loan product accounting entry details
@@ -691,8 +679,8 @@ public class OverdraftService {
 
             CustomerJournalDto customerJournalDto = CustomerJournalDto.builder()
                     .requestId(UUID.randomUUID().toString())
-                    .initiatedBy(userProfileDto.getFirstname() + " " + userProfileDto.getLastname())
-                    .approvedBy(userProfileDto.getFirstname() + " " + userProfileDto.getLastname())
+                    .initiatedBy(SYSTEM_NAME)
+                    .approvedBy(SYSTEM_NAME)
                     .transactionCategory(TRANSACTION_CATEGORY)
                     .loanContractId( overdraft.getAccountNumber())
                     .transactionSource(TRANSACTION_SOURCE)
@@ -718,12 +706,7 @@ public class OverdraftService {
         }
     }
 
-    private void postJournalPenaltyRepayment(OverdraftContractModel overdraft, String accessToken, UserProfileDto userProfileDto, Double amount) {
-
-        String branchCode = "HQ";
-        if (userProfileDto != null && userProfileDto.getBranch_code() != null){
-            branchCode = extractBranchCode(userProfileDto.getBranch_code().get(0));
-        }
+    private void postJournalPenaltyRepayment(OverdraftContractModel overdraft, Double amount) {
 
         try {
             // get loan product accounting entry details
@@ -746,8 +729,8 @@ public class OverdraftService {
 
             CustomerJournalDto customerJournalDto = CustomerJournalDto.builder()
                     .requestId(UUID.randomUUID().toString())
-                    .initiatedBy(userProfileDto.getFirstname() + " " + userProfileDto.getLastname())
-                    .approvedBy(userProfileDto.getFirstname() + " " + userProfileDto.getLastname())
+                    .initiatedBy(SYSTEM_NAME)
+                    .approvedBy(SYSTEM_NAME)
                     .transactionCategory(TRANSACTION_CATEGORY)
                     .loanContractId( overdraft.getAccountNumber())
                     .transactionSource(TRANSACTION_SOURCE)
@@ -773,12 +756,7 @@ public class OverdraftService {
         }
     }
 
-    private void postJournalInterestAccural(OverdraftContractModel overdraft, String accessToken, UserProfileDto userProfileDto, Double amount) {
-       
-        String branchCode = "HQ";
-        if (userProfileDto != null && userProfileDto.getBranch_code() != null){
-            branchCode = extractBranchCode(userProfileDto.getBranch_code().get(0));
-        }
+    private void postJournalInterestAccural(OverdraftContractModel overdraft, Double amount) {
 
         try {
             // get loan product accounting entry details
@@ -801,8 +779,8 @@ public class OverdraftService {
 
             CustomerJournalDto customerJournalDto = CustomerJournalDto.builder()
                     .requestId(UUID.randomUUID().toString())
-                    .initiatedBy(userProfileDto.getFirstname() + " " + userProfileDto.getLastname())
-                    .approvedBy(userProfileDto.getFirstname() + " " + userProfileDto.getLastname())
+                    .initiatedBy(SYSTEM_NAME)
+                    .approvedBy(SYSTEM_NAME)
                     .transactionCategory(TRANSACTION_CATEGORY)
                     .loanContractId( overdraft.getAccountNumber())
                     .transactionSource(TRANSACTION_SOURCE)

@@ -127,7 +127,6 @@ public class OverdraftController {
 
     @PostMapping(value = "/overdraft-transaction-notification",consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<OverdraftSessionModel> postOverdraftWithdrawal(@RequestBody OverdraftTransactionDto overdraftSession) {
-
         return  ResponseEntity.ok(overdraftService.registerOverdraftTransaction(overdraftSession));
     }
 
