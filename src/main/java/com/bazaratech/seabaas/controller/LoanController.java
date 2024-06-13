@@ -444,6 +444,26 @@ public class LoanController {
     }
 
 
+    @Operation(summary = "Get loan record by loan account number", description = "Retrieve loan record by loan account number")
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "Successful operation", content = {
+                    @Content(mediaType = "application/json", schema = @Schema(implementation = ResponseBodyWrapperDto.class)) }),
+            @ApiResponse(responseCode = "401",description = "Unauthorized", content = { @Content(schema = @Schema()) })
+    })
+    @GetMapping(value = "/loan-account-number/{loanAccountNumber}/loan-detail", produces = MediaType.APPLICATION_JSON_VALUE)
+    public ResponseBodyWrapperDto<LoanResponseBodyDto> fetchLoanRecordByLoanAccountNumber(@RequestHeader("Authorization") String authorizationHeader,
+                                                                                               HttpServletRequest httpServletRequest,
+                                                                                               @PathVariable(value = "loanAccountNumber") @Pattern(regexp = "^LM\\d{10}$"
+                                                                                                       , message = "Loan account number must be start with 'LM' followed by 10 digits")  String loanAccountNumber) {
+
+
+        token = retrieveToken(authorizationHeader);
+        userProfile = CommonUtil.getUserDetails(retrieveUserDetailsService, token);
+
+        return ResponseEntity.ok(loanService.fetchLoansTiedToALoanAccountNumber(loanAccountNumber, httpServletRequest, token, userProfile)).getBody();
+    }
+
+
     @Operation(summary = "Get all loan record by customer id", description = "Retrieve a paginated list of all loan records attached to a customer id")
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "Successful operation", content = {

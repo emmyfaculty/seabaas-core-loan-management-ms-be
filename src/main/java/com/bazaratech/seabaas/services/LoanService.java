@@ -847,6 +847,32 @@ public class LoanService {
         return new ResponseBodyWrapperDto<>(createResponseStatusDto(), loanDtoPage);
     }
 
+    public ResponseBodyWrapperDto<LoanResponseBodyDto> fetchLoansTiedToALoanAccountNumber(String loanAccountNumber, HttpServletRequest httpServletRequest,
+                                                                                                String token, UserProfileDto userProfile) {
+        mapper.registerModule(new JavaTimeModule());
+        //Fetch  loans tied to a loan account number
+
+        LoanModel loanModel= loanRepository.findByLoanAccount(loanAccountNumber)
+                .orElseThrow(() -> new NotFoundException("No loan record with loan account number: " + loanAccountNumber + " found"));
+
+        LoanResponseBodyDto loanResponse = new LoanResponseBodyDto();
+        loanResponse.setLoan(CommonUtil.convertModelToDto(loanModel));
+        loanResponse.setLoanAccount(loanModel.getLoanAccount());
+        loanResponse.setLoanId(loanModel.getLoanId());
+        loanResponse.setLoanStatus(loanModel.getApplicationStage());
+        loanResponse.setProductName(loanModel.getProductName());
+        loanResponse.setUpdatedOn(loanModel.getLastModifiedDate());
+        loanResponse.setLoanRequestType(loanModel.getLoanRequestType());
+        loanResponse.setLoanTypeName(loanModel.getLoanTypeName());
+        loanResponse.setIsRecord(true);
+        loanResponse.setReviewedBy(loanModel.getReviewedBy());
+        loanResponse.setReviewedOn(loanModel.getReviewedDate());
+
+        systemsAuditUtil.populateSuccessCall(auditLogPublisherService,token,userProfile,httpServletRequest, "","",LocalDateTime.now(),"list-all-active-loans", loanMap.toString());
+
+        return new ResponseBodyWrapperDto<>(createResponseStatusDto(), loanResponse);
+    }
+
 
     public ResponseBodyWrapperDto<Page<LoanResponseBodyDto>> fetchLoansTiedToACustomerId(String customerId, Pageable pageable,
                                                                                                HttpServletRequest httpServletRequest, String token,
