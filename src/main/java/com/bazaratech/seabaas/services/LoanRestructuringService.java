@@ -35,7 +35,6 @@ import java.time.LocalDateTime;
 import java.util.*;
 
 import static com.bazaratech.seabaas.constants.Constants.*;
-import static com.bazaratech.seabaas.constants.Constants.SYSTEM_NAME;
 import static com.bazaratech.seabaas.util.CommonUtil.*;
 import static com.bazaratech.seabaas.util.DateTimeUtil.getCurrentTimestamp;
 import static com.bazaratech.seabaas.util.DateTimeUtil.getUTCDateTimeStamp;
@@ -424,10 +423,10 @@ public class LoanRestructuringService {
 
         ProductResponseDto productResponseDto = productDetails.retrieveProductDetails(oldLoan.getProductId());
 
-        AccountingEntryDto accountingEntry = CommonUtil.findAccountingEntryByEventName(productResponseDto.getResponseData().getAccountingEntry(),
+        AccountingEntryDto[] accountingEntry = CommonUtil.findAccountingEntryByEventName(productResponseDto.getResponseData().getAccountingEntry(),
                 AccountEventEnum.Disbursement);
 
-        String disburseAccountNumber = accountingEntry.getDebitLedger().getAccountNumber();
+        String disburseAccountNumber = accountingEntry[0].getDebitLedger().getAccountNumber();
 
         String extraErrorMessage ;
         String postingProcessName = "";
@@ -468,7 +467,7 @@ public class LoanRestructuringService {
                 oldLoan.getReviewerBranch());
 
         try {
-            AccountingEntryDto accountingEntry = CommonUtil.findAccountingEntryByEventName(
+            AccountingEntryDto[] accountingEntry = CommonUtil.findAccountingEntryByEventName(
                     productResponseDto.getResponseData().getAccountingEntry(),
                     AccountEventEnum.InterestRepayment);
 
@@ -479,7 +478,7 @@ public class LoanRestructuringService {
                     .build();
 
             CustomerJournalDto.CreditEntries creditEntries = CustomerJournalDto.CreditEntries.builder()
-                    .creditAccountNumber(accountingEntry.getCreditLedger().getAccountNumber())
+                    .creditAccountNumber(accountingEntry[0].getCreditLedger().getAccountNumber())
                     .creditNarration("Interest Payment | Loan ID [" + oldLoan.getLoanId() + "]")
                     .creditAmount(amountPaid)
                     .build();
@@ -563,7 +562,7 @@ public class LoanRestructuringService {
 
         try {
 
-            AccountingEntryDto accountingEntry = CommonUtil.findAccountingEntryByEventName(
+            AccountingEntryDto[] accountingEntry = CommonUtil.findAccountingEntryByEventName(
                     productResponseDto.getResponseData().getAccountingEntry(),
                     AccountEventEnum.PenaltyRepayment);
 
@@ -574,7 +573,7 @@ public class LoanRestructuringService {
                     .build();
 
             CustomerJournalDto.CreditEntries creditEntries = CustomerJournalDto.CreditEntries.builder()
-                    .creditAccountNumber(accountingEntry.getCreditLedger().getAccountNumber())
+                    .creditAccountNumber(accountingEntry[0].getCreditLedger().getAccountNumber())
                     .creditNarration("Penalty Repayment | Loan ID [" + oldLoan.getLoanId() + "]")
                     .creditAmount(penalty)
                     .build();

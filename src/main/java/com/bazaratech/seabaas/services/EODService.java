@@ -198,7 +198,7 @@ public class EODService {
                 schedule.setPenalty(penalty);
                 loanRepaymentScheduleRepository.save(schedule);
 
-                AccountingEntryDto accountingEntry = CommonUtil.findAccountingEntryByEventName(
+                AccountingEntryDto[] accountingEntry = CommonUtil.findAccountingEntryByEventName(
                         productResponseDto.getResponseData().getAccountingEntry(),
                         AccountEventEnum.PenaltyAccrual);
 
@@ -775,7 +775,7 @@ public class EODService {
             // get loan product accounting entry details
             ProductResponseDto productResponseDto = productDetails.retrieveProductDetails(loan.getProductId());
 
-            AccountingEntryDto accountingEntry = CommonUtil.findAccountingEntryByEventName(
+            AccountingEntryDto[] accountingEntry = CommonUtil.findAccountingEntryByEventName(
                     productResponseDto.getResponseData().getAccountingEntry(),
                     AccountEventEnum.InterestRepayment);
 
@@ -786,7 +786,7 @@ public class EODService {
                     .build();
 
             CreditEntries creditEntries = CreditEntries.builder()
-                    .creditAccountNumber(accountingEntry.getCreditLedger().getAccountNumber())
+                    .creditAccountNumber(accountingEntry[0].getCreditLedger().getAccountNumber())
                     .creditNarration("Interest Payment | Loan ID [" + loan.getLoanId() + "]")
                     .creditAmount(amountPaid)
                     .build();
@@ -824,17 +824,17 @@ public class EODService {
     }
 
     private void postPenaltyAccuralJournal(LoanModel loan, Double penalty, String accessToken,
-            AccountingEntryDto accountingEntry) {
+            AccountingEntryDto[] accountingEntry) {
 
         try {
             DebitEntries debitEntries = DebitEntries.builder()
-                    .debitAccountNumber(accountingEntry.getDebitLedger().getAccountNumber())
+                    .debitAccountNumber(accountingEntry[0].getDebitLedger().getAccountNumber())
                     .debitNarration("Penalty Accrual | Loan ID [" + loan.getLoanId() + "]")
                     .debitAmount(penalty)
                     .build();
 
             CreditEntries creditEntries = CreditEntries.builder()
-                    .creditAccountNumber(accountingEntry.getCreditLedger().getAccountNumber())
+                    .creditAccountNumber(accountingEntry[0].getCreditLedger().getAccountNumber())
                     .creditNarration("Penalty Accrual | Loan ID [" + loan.getLoanId() + "]")
                     .creditAmount(penalty)
                     .build();
@@ -874,7 +874,7 @@ public class EODService {
         try {
             // get loan product accounting entry details
             ProductResponseDto productResponseDto = productDetails.retrieveProductDetails(loan.getProductId());
-            AccountingEntryDto accountingEntry = CommonUtil.findAccountingEntryByEventName(
+            AccountingEntryDto[] accountingEntry = CommonUtil.findAccountingEntryByEventName(
                     productResponseDto.getResponseData().getAccountingEntry(),
                     AccountEventEnum.PenaltyRepayment);
 
@@ -885,7 +885,7 @@ public class EODService {
                     .build();
 
             CreditEntries creditEntries = CreditEntries.builder()
-                    .creditAccountNumber(accountingEntry.getCreditLedger().getAccountNumber())
+                    .creditAccountNumber(accountingEntry[0].getCreditLedger().getAccountNumber())
                     .creditNarration("Penalty Repayment | Loan ID [" + loan.getLoanId() + "]")
                     .creditAmount(penalty)
                     .build();
@@ -922,16 +922,6 @@ public class EODService {
 
     private void postPrincialPaymentJournal(LoanModel loan, Double amountPaid, String accessToken) {
         try {
-            // get loan product accounting entry details
-            /*
-             * ProductResponseDto productResponseDto =
-             * productDetails.retrieveProductDetails(loan.getProductId(),
-             * accessToken);
-             * AccountingEntryDto accountingEntry =
-             * CommonUtil.findAccountingEntryByEventName(
-             * productResponseDto.getResponseData().getAccountingEntry(),
-             * AccountEventEnum.PrincipalRepayment);
-             */
 
             DebitEntries debitEntries = DebitEntries.builder()
                     .debitAccountNumber(loan.getRepaymentAcct())
@@ -989,18 +979,18 @@ public class EODService {
                 // get loan product accounting entry details
                 ProductResponseDto productResponseDto = productDetails.retrieveProductDetails(loan.getProductId());
 
-                AccountingEntryDto accountingEntry = CommonUtil.findAccountingEntryByEventName(
+                AccountingEntryDto[] accountingEntry = CommonUtil.findAccountingEntryByEventName(
                         productResponseDto.getResponseData().getAccountingEntry(),
                         AccountEventEnum.InterestAccrual);
 
                 CreditEntries creditEntries = CreditEntries.builder()
-                        .creditAccountNumber(accountingEntry.getCreditLedger().getAccountNumber())
+                        .creditAccountNumber(accountingEntry[0].getCreditLedger().getAccountNumber())
                         .creditNarration("Interest Accrued | Loan ID [" + loan.getLoanId() + "]")
                         .creditAmount(schedule.getInterest())
                         .build();
 
                 DebitEntries debitEntries = DebitEntries.builder()
-                        .debitAccountNumber(accountingEntry.getDebitLedger().getAccountNumber())
+                        .debitAccountNumber(accountingEntry[0].getDebitLedger().getAccountNumber())
                         .debitNarration("Interest Accrued | Loan ID [" + loan.getLoanId() + "]")
                         .debitAmount(schedule.getInterestAccrued())
                         .build();
@@ -1106,18 +1096,18 @@ public class EODService {
                 log.info("EodActivitiesService | productResponseDto | {}",
                         objectMapper.writeValueAsString(productResponseDto.getResponseData()));
 
-                AccountingEntryDto accountingEntry = CommonUtil.findAccountingEntryByEventName(
+                AccountingEntryDto[] accountingEntry = CommonUtil.findAccountingEntryByEventName(
                         productResponseDto.getResponseData().getAccountingEntry(),
                         AccountEventEnum.InterestAccrual);
 
                 CreditEntries creditEntries = CreditEntries.builder()
-                        .creditAccountNumber(accountingEntry.getCreditLedger().getAccountNumber())
+                        .creditAccountNumber(accountingEntry[0].getCreditLedger().getAccountNumber())
                         .creditNarration("Interest Accrued | Loan ID [" + loan.getLoanId() + "]")
                         .creditAmount(accrueInterest)
                         .build();
 
                 DebitEntries debitEntries = DebitEntries.builder()
-                        .debitAccountNumber(accountingEntry.getDebitLedger().getAccountNumber())
+                        .debitAccountNumber(accountingEntry[0].getDebitLedger().getAccountNumber())
                         .debitNarration("Interest Accrued | Loan ID [" + loan.getLoanId() + "]")
                         .debitAmount(accrueInterest)
                         .build();

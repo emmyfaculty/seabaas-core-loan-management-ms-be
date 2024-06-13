@@ -109,7 +109,7 @@ public class LoanDisbursementService {
         log.info("CorporateLoanDisbursementService | disburseLoanInTranchesToCustomer |  initiating tranches loanRequest disbursement for loanRequest id [{}] ", loanRequest.getLoanId());
         try {
             ProductResponseDto productResponseDto = productDetails.retrieveProductDetails(loanRequest.getProductId());
-            AccountingEntryDto accountingEntry = CommonUtil.findAccountingEntryByEventName(productResponseDto.getResponseData().getAccountingEntry(),
+            AccountingEntryDto[] accountingEntry = CommonUtil.findAccountingEntryByEventName(productResponseDto.getResponseData().getAccountingEntry(),
                     AccountEventEnum.Disbursement);
 
             LoanDetailDto loanDetailDto = LoanDetailDto.builder()
@@ -136,7 +136,7 @@ public class LoanDisbursementService {
                     .filter(disbursement -> (loanRequest.getDisburseMethod().equals(DisbursementMethodEnum.ON_APPROVAL) && disbursement.getTranchId() == 1) ||
                             (LocalDate.now().isAfter(disbursement.getScheduledDisbursementDate().toLocalDate()) || disbursement.getScheduledDisbursementDate().toLocalDate().isEqual(LocalDate.now())))
                     .forEach(disbursement -> {
-                        CustomerJournalDto customerJournalRequestDto = createCustomerLoanTrancheDisbursementJournalDtoObject(loanRequest, disbursement.getAmount().doubleValue(), accountingEntry.getDebitLedger().getAccountNumber());
+                        CustomerJournalDto customerJournalRequestDto = createCustomerLoanTrancheDisbursementJournalDtoObject(loanRequest, disbursement.getAmount().doubleValue(), accountingEntry[0].getDebitLedger().getAccountNumber());
                         String customerJournalRequestString = getCustomerJournalString(customerJournalRequestDto);
                         disbursement.setJournal_request_body(customerJournalRequestString);
                         disbursement.setLastModifiedById(userProfile.getId());

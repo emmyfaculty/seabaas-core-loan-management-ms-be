@@ -503,29 +503,42 @@ public class OverdraftService {
        
     }
 
-
-
-    
     private void postJournalMapping(OverdraftContractModel overdraft) {
 
         try {
             // get loan product accounting entry details
             ProductResponseDto productResponseDto = productDetails.retrieveProductDetails(overdraft.getProductId());
-            AccountingEntryDto accountingEntry = CommonUtil.findAccountingEntryByEventName(
+            AccountingEntryDto[] accountingEntry = CommonUtil.findAccountingEntryByEventName(
                     productResponseDto.getResponseData().getAccountingEntry(),
                     AccountEventEnum.OverdraftMapping);
 
-            DebitEntries debitEntries = DebitEntries.builder()
-                    .debitAccountNumber(accountingEntry.getDebitLedger().getAccountNumber())
-                    .debitNarration("Overdraft mapping | Account number [" + overdraft.getAccountNumber() + "]")
-                    .debitAmount(overdraft.getMaxPrincipalLimit())
-                    .build();
+            DebitEntries[] debitEntries = new DebitEntries[accountingEntry.length];
+            CreditEntries[] creditEntries = new CreditEntries[accountingEntry.length];
 
-            CreditEntries creditEntries = CreditEntries.builder()
-                    .creditAccountNumber(accountingEntry.getCreditLedger().getAccountNumber())
+            int i = 0;
+            while ( i > accountingEntry.length) {
+
+                DebitEntries debitEntriesthis = DebitEntries.builder()
+                .debitAccountNumber(accountingEntry[i].getDebitLedger().getAccountNumber())
+                .debitNarration("Overdraft mapping | Account number [" + overdraft.getAccountNumber() + "]")
+                .debitAmount(overdraft.getMaxPrincipalLimit())
+                .build();
+
+                debitEntries[i] = debitEntriesthis;
+            
+
+            CreditEntries creditEntriesthis = CreditEntries.builder()
+                    .creditAccountNumber(accountingEntry[i].getCreditLedger().getAccountNumber())
                     .creditNarration("Overdraft mapping | Account number [" + overdraft.getAccountNumber()  + "]")
                     .creditAmount(overdraft.getMaxPrincipalLimit())
                     .build();
+
+                    creditEntries[i] = creditEntriesthis;
+
+
+                i++;
+            }
+
 
             CustomerJournalDto customerJournalDto = CustomerJournalDto.builder()
                     .requestId(UUID.randomUUID().toString())
@@ -561,18 +574,18 @@ public class OverdraftService {
         try {
             // get loan product accounting entry details
             ProductResponseDto productResponseDto = productDetails.retrieveProductDetails(overdraft.getProductId());
-            AccountingEntryDto accountingEntry = CommonUtil.findAccountingEntryByEventName(
+            AccountingEntryDto[] accountingEntry = CommonUtil.findAccountingEntryByEventName(
                     productResponseDto.getResponseData().getAccountingEntry(),
                     AccountEventEnum.OverdraftUsage);
 
             DebitEntries debitEntries = DebitEntries.builder()
-                    .debitAccountNumber(accountingEntry.getDebitLedger().getAccountNumber())
+                    .debitAccountNumber(accountingEntry[0].getDebitLedger().getAccountNumber())
                     .debitNarration("Overdraft withdrawal | Account number [" + overdraft.getAccountNumber() + "]")
                     .debitAmount(amount)
                     .build();
 
             CreditEntries creditEntries = CreditEntries.builder()
-                    .creditAccountNumber(accountingEntry.getCreditLedger().getAccountNumber())
+                    .creditAccountNumber(accountingEntry[0].getCreditLedger().getAccountNumber())
                     .creditNarration("Overdraft withdrawal | Account number [" + overdraft.getAccountNumber()  + "]")
                     .creditAmount(amount)
                     .build();
@@ -611,18 +624,18 @@ public class OverdraftService {
         try {
             // get loan product accounting entry details
             ProductResponseDto productResponseDto = productDetails.retrieveProductDetails(overdraft.getProductId());
-            AccountingEntryDto accountingEntry = CommonUtil.findAccountingEntryByEventName(
+            AccountingEntryDto[] accountingEntry = CommonUtil.findAccountingEntryByEventName(
                     productResponseDto.getResponseData().getAccountingEntry(),
                     AccountEventEnum.PrincipalRepayment);
 
             DebitEntries debitEntries = DebitEntries.builder()
-                    .debitAccountNumber(overdraft.getAccountNumber())
+                    .debitAccountNumber(accountingEntry[0].getDebitLedger().getAccountNumber())
                     .debitNarration("Overdraft Principal Repayment | Account number [" + overdraft.getAccountNumber() + "]")
                     .debitAmount(amount)
                     .build();
 
             CreditEntries creditEntries = CreditEntries.builder()
-                    .creditAccountNumber(accountingEntry.getCreditLedger().getAccountNumber())
+                    .creditAccountNumber(accountingEntry[0].getCreditLedger().getAccountNumber())
                     .creditNarration("Overdraft Principal Repayment | Account number [" + overdraft.getAccountNumber()  + "]")
                     .creditAmount(amount)
                     .build();
@@ -661,18 +674,18 @@ public class OverdraftService {
         try {
             // get loan product accounting entry details
             ProductResponseDto productResponseDto = productDetails.retrieveProductDetails(overdraft.getProductId());
-            AccountingEntryDto accountingEntry = CommonUtil.findAccountingEntryByEventName(
+            AccountingEntryDto[] accountingEntry = CommonUtil.findAccountingEntryByEventName(
                     productResponseDto.getResponseData().getAccountingEntry(),
                     AccountEventEnum.InterestRepayment);
 
             DebitEntries debitEntries = DebitEntries.builder()
-                    .debitAccountNumber(overdraft.getAccountNumber())
+                    .debitAccountNumber(accountingEntry[0].getDebitLedger().getAccountNumber())
                     .debitNarration("Overdraft Interest Repayment | Account number [" + overdraft.getAccountNumber() + "]")
                     .debitAmount(amount)
                     .build();
 
             CreditEntries creditEntries = CreditEntries.builder()
-                    .creditAccountNumber(accountingEntry.getCreditLedger().getAccountNumber())
+                    .creditAccountNumber(accountingEntry[0].getCreditLedger().getAccountNumber())
                     .creditNarration("Overdraft Interest Repayment | Account number [" + overdraft.getAccountNumber()  + "]")
                     .creditAmount(amount)
                     .build();
@@ -711,18 +724,18 @@ public class OverdraftService {
         try {
             // get loan product accounting entry details
             ProductResponseDto productResponseDto = productDetails.retrieveProductDetails(overdraft.getProductId());
-            AccountingEntryDto accountingEntry = CommonUtil.findAccountingEntryByEventName(
+            AccountingEntryDto[] accountingEntry = CommonUtil.findAccountingEntryByEventName(
                     productResponseDto.getResponseData().getAccountingEntry(),
                     AccountEventEnum.PenaltyRepayment);
 
             DebitEntries debitEntries = DebitEntries.builder()
-                    .debitAccountNumber(overdraft.getAccountNumber())
+                    .debitAccountNumber(accountingEntry[0].getDebitLedger().getAccountNumber())
                     .debitNarration("Overdraft Penalty Repayment | Account number [" + overdraft.getAccountNumber() + "]")
                     .debitAmount(amount)
                     .build();
 
             CreditEntries creditEntries = CreditEntries.builder()
-                    .creditAccountNumber(accountingEntry.getCreditLedger().getAccountNumber())
+                    .creditAccountNumber(accountingEntry[0].getCreditLedger().getAccountNumber())
                     .creditNarration("Overdraft Penalty Repayment | Account number [" + overdraft.getAccountNumber()  + "]")
                     .creditAmount(amount)
                     .build();
@@ -761,18 +774,18 @@ public class OverdraftService {
         try {
             // get loan product accounting entry details
             ProductResponseDto productResponseDto = productDetails.retrieveProductDetails(overdraft.getProductId());
-            AccountingEntryDto accountingEntry = CommonUtil.findAccountingEntryByEventName(
+            AccountingEntryDto[] accountingEntry = CommonUtil.findAccountingEntryByEventName(
                     productResponseDto.getResponseData().getAccountingEntry(),
                     AccountEventEnum.InterestAccrual);
 
             DebitEntries debitEntries = DebitEntries.builder()
-                    .debitAccountNumber(accountingEntry.getDebitLedger().getAccountNumber())
+                    .debitAccountNumber(accountingEntry[0].getDebitLedger().getAccountNumber())
                     .debitNarration("Overdraft Interest Accural | Account number [" + overdraft.getAccountNumber() + "]")
                     .debitAmount(amount)
                     .build();
 
             CreditEntries creditEntries = CreditEntries.builder()
-                    .creditAccountNumber(accountingEntry.getCreditLedger().getAccountNumber())
+                    .creditAccountNumber(accountingEntry[0].getCreditLedger().getAccountNumber())
                     .creditNarration("Overdraft Interest Accural | Account number [" + overdraft.getAccountNumber()  + "]")
                     .creditAmount(amount)
                     .build();

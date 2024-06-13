@@ -509,10 +509,10 @@ public class LoanLiquidationService {
                                     String debitAccountNumber, AccountEventEnum accountEventEnum) {
 
         try {
-            AccountingEntryDto accountingEntry = CommonUtil.findAccountingEntryByEventName(
+            AccountingEntryDto[] accountingEntry = CommonUtil.findAccountingEntryByEventName(
                     productResponseDto.getResponseData().getAccountingEntry(), accountEventEnum);
 
-            CustomerJournalDto customerJournalDto = buildCustomerJournalDto(amountPaid, debitAccountNumber, accountingEntry, loan);
+            CustomerJournalDto customerJournalDto = buildCustomerJournalDto(amountPaid, debitAccountNumber, accountingEntry[0], loan);
             journalResponseStatus = loanDisbursementService.postJournalEntry(customerJournalDto);
 
             log.info("LoanLiquidationService | {} journal posted | {}", postingProcessName, journalResponseStatus.getJournal_response_body());

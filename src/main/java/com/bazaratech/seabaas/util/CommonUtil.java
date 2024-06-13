@@ -47,20 +47,20 @@ public class CommonUtil {
 
     static LoanResponseBodyDto loanResponse = new LoanResponseBodyDto();
 
-    public static AccountingEntryDto findAccountingEntryByEventName(List<AccountingEntryDto> accountingEntries, final AccountEventEnum accountEvent) {
-        Optional<AccountingEntryDto> accountingEntryDto = accountingEntries.stream()
+    public static AccountingEntryDto[] findAccountingEntryByEventName(List<AccountingEntryDto> accountingEntries, final AccountEventEnum accountEvent) {
+        AccountingEntryDto[] accountingEntryDto = accountingEntries.stream()
                 .filter(accountingEntry ->
                         accountingEntry.getAccountEvent().name().equalsIgnoreCase(accountEvent.name()))
-                .findFirst();
+                .toArray(AccountingEntryDto[]::new);
 
-        if (accountingEntryDto.isEmpty()) {
+        if (accountingEntryDto.length == 0) {
             throw new BadRequestException("Account Event 'Disbursement' is missing in the " +
                     " accountingEntries for the loan product");
-        } else if (accountingEntryDto.get().getDebitLedger().getAccountNumber() == null && accountingEntryDto.get().getCreditLedger().getAccountNumber() == null) {
+        } else if (accountingEntryDto[0].getDebitLedger().getAccountNumber() == null && accountingEntryDto[0].getCreditLedger().getAccountNumber() == null) {
             throw new BadRequestException("Debit and/or Credit legder is missing in the " +
                     " accountingEntries for the loan product");
         }
-        return accountingEntryDto.get();
+        return accountingEntryDto;
     }
 
     public static ChargeResponseBodyDto.ResponseData.ChargeImpactedLedger findAccountLedgerByLedgerType(List<ChargeResponseBodyDto.ResponseData.ChargeImpactedLedger> impactedLedgers, final LedgerTypeEnum ledgerType) {
