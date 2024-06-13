@@ -479,9 +479,10 @@ public class LoanService {
                     loanDisbursementService.disburseLoanToCustomer(updatedLoanRequest, accessToken, loanMap, httpServletRequest);
 
                 loanResponse = getLoanResponseBodyDto(updatedLoanRequest);
+                loanResponse.setLoanMaturityDate(Timestamp.valueOf(loanMap.get("MaturityDate")));
                 logLoanActivities(requestId, "DISBURSED", "Individual loan approved and disbursed by " + userProfile.getFirstname(), userProfile, "PERFORMING",loanActivityRepository);
             }
-            loanResponse.setLoanMaturityDate(Timestamp.valueOf(loanMap.get("MaturityDate")));
+
             return loanResponse;
         } catch (Exception exception) {
             log.error("Exception occurred while approving loan request id: {} ", requestId);

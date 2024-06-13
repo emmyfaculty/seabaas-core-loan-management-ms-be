@@ -506,10 +506,10 @@ public class CorporateLoanService {
                     loanDisbursementService.disburseLoanToCustomer(updatedLoanRequest, accessToken, loanMap, httpServletRequest);
 
                 loanResponse = getLoanResponseBodyDto(updatedLoanRequest);
+                loanResponse.setLoanMaturityDate(Timestamp.valueOf(loanMap.get("MaturityDate")));
                 logLoanActivities(requestId, "DISBURSED", loanResponse.getLoanTypeName() + " loan approved and disbursed by " + userProfile.getFirstname(), userProfile, "PERFORMING",loanActivityRepository);
                 systemsAuditUtil.populateSuccessCall(auditLogPublisherService, accessToken, userProfile, httpServletRequest, "", "", startTime, "loan-approval-disbursement", loanMap.toString());
             }
-            loanResponse.setLoanMaturityDate(Timestamp.valueOf(loanMap.get("MaturityDate")));
 
             return loanResponse;
         } catch (Exception excep) {
