@@ -458,9 +458,18 @@ public class CorporateLoanService {
         existingLoanRequest.setReviewedDate(getCurrentTimestamp());
         existingLoanRequest.setReviewer(String.format("%s %s", userProfile.getFirstname(), userProfile.getLastname()));
         existingLoanRequest.setReviewerBranch(branchCode);
-        LoanResponseBodyDto loanResponse;
 
-        loanResponse = initiateDisbursementAndApproval(existingLoanRequest, userProfile, request, httpServletRequest, accessToken, propConfigs);
+        if (request.getApprovalStatus().equals(LoanActivityState.IN_ISSUE)) {
+            existingLoanRequest.setApplicationStage(LoanActivityState.IN_ISSUE);
+            existingLoanRequest.setStatus(LoanStatus.CLOSED_REJECTED);
+            existingLoanRequest.setLastModifiedBy(String.format("%s %s",userProfile.getFirstname(), userProfile.getLastname()));
+            existingLoanRequest.setLastModifiedById(userProfile.getId());
+            existingLoanRequest.setLastModifiedDate(getCurrentTimestamp());
+            LoanRequestModel updatedLoanRequest = loanRequestRepository.save(existingLoanRequest);
+            return new ResponseBodyWrapperDto<>(createResponseStatusDto(), getLoanResponseBodyDto(updatedLoanRequest));
+        }
+
+        LoanResponseBodyDto loanResponse = initiateDisbursementAndApproval(existingLoanRequest, userProfile, request, httpServletRequest, accessToken, propConfigs);
         systemsAuditUtil.populateSuccessCall(auditLogPublisherService,accessToken,userProfile,httpServletRequest, mapper.writeValueAsString(loanResponse.getLoan()),mapper.writeValueAsString(existingLoanRequest),startTime,"loan-review", loanMap.toString());
         return new ResponseBodyWrapperDto<>(createResponseStatusDto(), loanResponse);
 
