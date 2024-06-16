@@ -9,6 +9,7 @@ import com.bazaratech.seabaas.client.user.UserProfileDto;
 import com.bazaratech.seabaas.configs.PropConfigs;
 import com.bazaratech.seabaas.dto.AccountingEntryDto;
 import com.bazaratech.seabaas.dto.LoanDto;
+import com.bazaratech.seabaas.dto.request.CustomerJournalDto.DebitEntries;
 import com.bazaratech.seabaas.dto.response.ChargeResponseBodyDto;
 import com.bazaratech.seabaas.dto.response.LoanResponseBodyDto;
 import com.bazaratech.seabaas.dto.response.LoanResponseDto;
@@ -47,19 +48,34 @@ public class CommonUtil {
 
     static LoanResponseBodyDto loanResponse = new LoanResponseBodyDto();
 
-    public static AccountingEntryDto[] findAccountingEntryByEventName(List<AccountingEntryDto> accountingEntries, final AccountEventEnum accountEvent) {
-        AccountingEntryDto[] accountingEntryDto = accountingEntries.stream()
+    public static Optional<AccountingEntryDto> findAccountingEntryByEventName(List<AccountingEntryDto> accountingEntries, final AccountEventEnum accountEvent) {
+        Optional<AccountingEntryDto> accountingEntryDto = accountingEntries.stream()
                 .filter(accountingEntry ->
                         accountingEntry.getAccountEvent().name().equalsIgnoreCase(accountEvent.name()))
-                .toArray(AccountingEntryDto[]::new);
+                .findFirst();
 
-        if (accountingEntryDto.length == 0) {
+        if (accountingEntryDto.isEmpty()) {
             throw new BadRequestException("Account Event 'Disbursement' is missing in the " +
                     " accountingEntries for the loan product");
-        } else if (accountingEntryDto[0].getDebitLedger().getAccountNumber() == null && accountingEntryDto[0].getCreditLedger().getAccountNumber() == null) {
-            throw new BadRequestException("Debit and/or Credit legder is missing in the " +
-                    " accountingEntries for the loan product");
         }
+
+        
+
+        // DebitEntries[] debitEntries = new DebitEntries[accountingEntryDto.get().getAccountingEntryLedgerRequests().size()];
+        // for (int i = 0; i < accountingEntryDto.get().getAccountingEntryLedgerRequests().size(); i++) {
+        //     AccountingEntryDto.Ledger ledger = accountingEntryDto.get().getAccountingEntryLedgerRequests().get(i);
+        //     DebitEntries debitEntry = new DebitEntries();
+        //     debitEntry.setAmount(BigDecimal.ZERO);
+        //     debitEntry.setLedgerCode(ledger.getGl());
+        //     debitEntry.setLedgerName(ledger.getLedgerName());
+        //     debitEntry.setAccountNumber(ledger.getAccountNumber());
+        //     debitEntries[i] = debitEntry;
+        // }
+
+        
+
+
+
         return accountingEntryDto;
     }
 

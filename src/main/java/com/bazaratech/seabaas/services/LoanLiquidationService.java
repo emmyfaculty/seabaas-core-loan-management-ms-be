@@ -9,6 +9,8 @@ import com.bazaratech.seabaas.client.tax.TaxDetailRetriever;
 import com.bazaratech.seabaas.client.user.UserProfileDto;
 import com.bazaratech.seabaas.dto.*;
 import com.bazaratech.seabaas.dto.request.CustomerJournalDto;
+import com.bazaratech.seabaas.dto.request.CustomerJournalDto.CreditEntries;
+import com.bazaratech.seabaas.dto.request.CustomerJournalDto.DebitEntries;
 import com.bazaratech.seabaas.dto.request.LoanLiquidationRequestDto;
 import com.bazaratech.seabaas.dto.request.LoanLiquidationReviewDto;
 import com.bazaratech.seabaas.dto.response.*;
@@ -509,10 +511,13 @@ public class LoanLiquidationService {
                                     String debitAccountNumber, AccountEventEnum accountEventEnum) {
 
         try {
-            AccountingEntryDto[] accountingEntry = CommonUtil.findAccountingEntryByEventName(
-                    productResponseDto.getResponseData().getAccountingEntry(), accountEventEnum);
 
-            CustomerJournalDto customerJournalDto = buildCustomerJournalDto(amountPaid, debitAccountNumber, accountingEntry[0], loan);
+            Optional<AccountingEntryDto> accountingEntry = CommonUtil.findAccountingEntryByEventName(
+                    productResponseDto.getResponseData().getAccountingEntry(),
+                    accountEventEnum);
+            // todo: why are you getting the accounting entries of you are not using them ??? 
+
+            CustomerJournalDto customerJournalDto = buildCustomerJournalDto(amountPaid, debitAccountNumber, accountingEntry.get(), loan);
             journalResponseStatus = loanDisbursementService.postJournalEntry(customerJournalDto);
 
             log.info("LoanLiquidationService | {} journal posted | {}", postingProcessName, journalResponseStatus.getJournal_response_body());
@@ -523,6 +528,7 @@ public class LoanLiquidationService {
     }
 
     private CustomerJournalDto buildCustomerJournalDto(Double amountPaid, String debitAccountNumber, AccountingEntryDto accountingEntry, LoanModel loan) {
+        
         CustomerJournalDto.DebitEntries debitEntries = CustomerJournalDto.DebitEntries.builder()
                 .debitAccountNumber(debitAccountNumber)
                 .debitNarration(String.format("%s | Loan ID [%s]", accountingEntry.getAccountEvent().name(), loan.getLoanId()))

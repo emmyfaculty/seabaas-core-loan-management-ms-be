@@ -1,6 +1,9 @@
 package com.bazaratech.seabaas.dto.request;
 
 import java.util.List;
+
+import org.checkerframework.checker.units.qual.s;
+
 import com.fasterxml.jackson.annotation.JsonProperty;
 import lombok.Builder;
 import lombok.Data;
@@ -38,6 +41,15 @@ public class CustomerJournalDto {
     @JsonProperty("creditEntries")
     private List<CreditEntries> creditEntries;
 
+
+    @Data
+    @Builder
+    public static class DebitEntries {
+        private String debitAccountNumber;
+        private String debitNarration;
+        private Double debitAmount;
+    }
+
     @Data
     @Builder
     public static class CreditEntries {
@@ -45,13 +57,7 @@ public class CustomerJournalDto {
         private String creditNarration;
         private Double creditAmount;
     }
-
-    @Data
-    @Builder
-    public static class DebitEntries {
-
-        private String debitAccountNumber;
-        private String debitNarration;
-        private Double debitAmount;
-    }
 }
+
+
+

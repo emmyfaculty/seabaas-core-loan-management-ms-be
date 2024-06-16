@@ -109,8 +109,10 @@ public class LoanDisbursementService {
         log.info("CorporateLoanDisbursementService | disburseLoanInTranchesToCustomer |  initiating tranches loanRequest disbursement for loanRequest id [{}] ", loanRequest.getLoanId());
         try {
             ProductResponseDto productResponseDto = productDetails.retrieveProductDetails(loanRequest.getProductId());
-            AccountingEntryDto[] accountingEntry = CommonUtil.findAccountingEntryByEventName(productResponseDto.getResponseData().getAccountingEntry(),
-                    AccountEventEnum.Disbursement);
+
+            Optional<AccountingEntryDto> accountingEntry = CommonUtil.findAccountingEntryByEventName(
+                        productResponseDto.getResponseData().getAccountingEntry(),
+                        AccountEventEnum.Disbursement);
 
             LoanDetailDto loanDetailDto = LoanDetailDto.builder()
                     .loanContractAccount(loanRequest.getLoanAccount())
@@ -136,7 +138,7 @@ public class LoanDisbursementService {
                     .filter(disbursement -> (loanRequest.getDisburseMethod().equals(DisbursementMethodEnum.ON_APPROVAL) && disbursement.getTranchId() == 1) ||
                             (LocalDate.now().isAfter(disbursement.getScheduledDisbursementDate().toLocalDate()) || disbursement.getScheduledDisbursementDate().toLocalDate().isEqual(LocalDate.now())))
                     .forEach(disbursement -> {
-                        CustomerJournalDto customerJournalRequestDto = createCustomerLoanTrancheDisbursementJournalDtoObject(loanRequest, disbursement.getAmount().doubleValue(), accountingEntry[0].getDebitLedger().getAccountNumber());
+                        CustomerJournalDto customerJournalRequestDto = createCustomerLoanTrancheDisbursementJournalDtoObject(loanRequest, disbursement.getAmount().doubleValue(), accountingEntry.get());
                         String customerJournalRequestString = getCustomerJournalString(customerJournalRequestDto);
                         disbursement.setJournal_request_body(customerJournalRequestString);
                         disbursement.setLastModifiedById(userProfile.getId());
@@ -920,7 +922,7 @@ public class LoanDisbursementService {
         return journalResponseStatus;
     }
 
-    public CustomerJournalDto createCustomerLoanTrancheDisbursementJournalDtoObject(final LoanRequestModel loanRequestModel, Double tranchPrincipalAmt, final String debitAccountNumber) {
+    public CustomerJournalDto createCustomerLoanTrancheDisbursementJournalDtoObject(final LoanRequestModel loanRequestModel, Double tranchPrincipalAmt, AccountingEntryDto accountEntry) {
 
         // We are crediting the customer's bank account
         String recipientAccountNumber = isDisbursementToOtherCustomerAccount(loanRequestModel) ? loanRequestModel.getOtherAcctNo() : loanRequestModel.getDisburseAcct();
