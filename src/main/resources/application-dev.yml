@@ -83,6 +83,11 @@ server:
 spring:
     cloud:
         openfeign:
+            okhttp:
+                enabled: true
+            httpclient:
+                enabled: false
+                disable-ssl-validation: false        
             client:
                 config:
                     default:
