@@ -23,8 +23,9 @@ public class RetrieveAllUsersByPermissionService {
         //token = "Bearer " + token;
         log.info("RetrieveAllUsersByPermissionService | fetchAllUsersByPermission | fetch all user with permission(s): {}", permissions);
         log.info("access token: {}", token);
-        ResponseEntity<List<UserProfileDto>> response = fetchAllUsersByPermissionClient.fetchAllUsersByPermission(permissions, token);
         try {
+            ResponseEntity<List<UserProfileDto>> response = fetchAllUsersByPermissionClient.fetchAllUsersByPermission(permissions, token);
+
             if (response.getStatusCode().is2xxSuccessful()) {
                 if (response.getBody() != null) {
                     return response.getBody();

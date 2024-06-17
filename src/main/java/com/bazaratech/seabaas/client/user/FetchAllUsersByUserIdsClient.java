@@ -12,6 +12,6 @@ import java.util.List;
 
 @FeignClient(name = "fetch-users-by-userIds-api", url = "${client.integrations.auth-service-endpoint}", configuration = FeignClientConfig.class)
 public interface FetchAllUsersByUserIdsClient {
-    @PostMapping(value = "${client.integrations.fetch-users-by-userId-uri/",produces = MediaType.APPLICATION_JSON_VALUE)
+    @PostMapping(value = "${client.integrations.fetch-users-by-userId-uri}",produces = MediaType.APPLICATION_JSON_VALUE)
     ResponseEntity<List<UserProfileDto>> fetchAllUsersByUserIDs(@RequestParam("id") String userIds, @RequestHeader("Authorization") String token);
 }
