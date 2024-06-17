@@ -1,0 +1,68 @@
+package com.bazaratech.seabaas.services;
+
+import static com.bazaratech.seabaas.constants.Constants.*;
+import static com.bazaratech.seabaas.util.DateTimeUtil.getUTCDateTimeStamp;
+
+import java.math.BigDecimal;
+import java.sql.Timestamp;
+import java.util.List;
+import java.util.Optional;
+import java.util.UUID;
+
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.ResponseEntity;
+import org.springframework.stereotype.Service;
+
+import com.bazaratech.seabaas.client.user.UserProfileDto;
+import com.bazaratech.seabaas.dto.PricingConfigurationDto;
+import com.bazaratech.seabaas.dto.request.OverdraftContractDto;
+import com.bazaratech.seabaas.dto.request.PerfomanceConfigurationDto;
+import com.bazaratech.seabaas.model.OverdraftContractModel;
+import com.bazaratech.seabaas.model.PerformanceConfigurationModel;
+import com.bazaratech.seabaas.repository.PerfomanceConfigurationRepository;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.google.gson.Gson;
+import com.google.gson.GsonBuilder;
+
+import static com.bazaratech.seabaas.util.CommonUtil.extractBranchCode;
+
+@Service
+public class PerformanceConfigurationService {
+    private final static Logger log = LoggerFactory.getLogger(PerformanceConfigurationService.class);
+    private final ObjectMapper objectMapper;
+    private final String branchCode = "HQ";
+    private final String SYSTEM_NAME = "loan management service";
+    private final PerfomanceConfigurationRepository performanceConfigurationRepository;
+
+    @Autowired
+    public PerformanceConfigurationService(ObjectMapper objectMapper,
+            PerfomanceConfigurationRepository performanceConfigurationRepository) {
+        this.objectMapper = objectMapper;
+        this.performanceConfigurationRepository = performanceConfigurationRepository;
+    }
+
+    public PerformanceConfigurationModel CreatePricingConfiguration(
+            PerfomanceConfigurationDto perfomanceConfigurationDto, UserProfileDto userProfileDto, String token) {
+
+        PerformanceConfigurationModel performanceConfigurationModel = new PerformanceConfigurationModel();
+        performanceConfigurationModel.setLm_id(UUID.randomUUID());
+        performanceConfigurationModel.setLm_name(perfomanceConfigurationDto.getName());
+        performanceConfigurationModel.setLm_description(perfomanceConfigurationDto.getName());
+        performanceConfigurationModel.setLm_startDpd(perfomanceConfigurationDto.getStartDPD());
+        performanceConfigurationModel.setLm_endDpd(perfomanceConfigurationDto.getEndDPD());
+
+        return performanceConfigurationRepository.save(performanceConfigurationModel);
+
+    }
+
+    public List<PerformanceConfigurationModel> getPerformanceConfigurations() {
+        return performanceConfigurationRepository.findAll();
+    }
+
+    public void deletePerformanceConfiguration(UUID id) {
+        performanceConfigurationRepository.deleteById(id);
+    }
+
+}
