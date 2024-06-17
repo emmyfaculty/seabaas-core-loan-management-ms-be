@@ -18,13 +18,17 @@ client:
         internal-account-opening-endpoint: ${CAMS_ACCOUNT_OPENING_API_URL:https://peerless-seabaas-accountopening.dev.bepeerless.co}
         internal-account-opening-uri: ${INTERNAL_ACCOUNT_OPENING_URI:/accountopening/openinternalAccount}
         journal-reversal-uri: ${JOURNAL_REVERSAL_URI:/postjournal/reversal}
-        token-decode-endpoint: ${AUTH_SERVICE_API_URL:https://retailcore-auth-api.dev.bepeerless.co}
+        auth-service-endpoint: ${AUTH_SERVICE_API_URL:https://retailcore-auth-api.dev.bepeerless.co}
         token-decode-uri: ${TOKEN_DECODE_URI:/api/v1/auth/decode}
         token-validator-endpoint: ${AUTH_SERVICE_API_URL:https://retailcore-auth-api.dev.bepeerless.co}
         token-validator-uri: ${TOKEN_VALIDATOR_URI:/api/v1/auth/token/verify/}
         transaction-enquiries-endpoint: ${CAMS_TRANSACTIONS_API_URL:https://peerless-seabaas-transactionenquiries.dev.bepeerless.co}
         update-account-management-uri: ${ACCOUNT_MANAGEMENT_URI:/accountManager/updateAccountDetails}
-feign:
+        email-notification-service-endpoint: ${EMAIL_NOTIFICATION_ENDPOINT:https://notification-service.dev.bepeerless.co}
+        fetch-notification-template-uri: ${FETCH_TEMPLATE_CODES_URI:/api/v1/templates/codes}
+        post-email-notification-uri: ${POST_EMAIL_NOTIFICATIONS_URI:/api/v1/notifications}
+        fetch-users-by-permission-uri: ${FETCH_USER_BY_PERMISSION_URI:/api/v1/users/fetch/by-permission}
+        fetch-users-by-userId-uri: ${FETCH_USER_BY_USERID_URI:/api/v1/users/fetch/by-id}feign:
     client:
         config:
             default:
@@ -112,3 +116,22 @@ springdoc:
         filter: true
         path: /loan-management-documentation
         tryItOutEnabled: true
+
+
+notifications:
+    email:
+        schedule:
+            interval: 2 # number equal or greater than 1. Interval represents a number e.g. the number of Hours, Days, Weeks, Months
+            sequence: HOURS # HOURS, DAYS, WEEKS, MONTHS, YEARS
+        response-deadline: 2 Hours # deadline included in the new request email notifications send to reviewers/approvers of loan requests.
+        sender:
+            email: harrison.kanda@bazaratech.com
+            name: Peerles
+        templateCodes:
+            new-loan-request: ${new-loan-request:new-request}
+            loan-request-approved: ${loan-request-approved:loan-request-approval}
+            loan-request-rejected: ${loan-request-rejected:loan-request-rejected}
+            loan-disbursement-customer: ${loan-disbursement-customer:loan-disbursement}
+    in-app:
+        new-loans-req-msg-template: ${new-loans-req-msg-template:Hello, you have %s new loan request assigned to you} # %s is placeholder for total number of requests assigned for review
+        loans-pending-approval-msg-template: ${loans-pending-approval-msg-template:Hello, %s loan request(s) have been approved.} # %s is placeholder for total number of requests assigned for approval

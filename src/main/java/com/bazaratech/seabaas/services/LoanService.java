@@ -10,7 +10,6 @@ import com.bazaratech.seabaas.configs.PropConfigs;
 import com.bazaratech.seabaas.dto.LoanDraftDto;
 import com.bazaratech.seabaas.dto.LoanDto;
 import com.bazaratech.seabaas.dto.LoanRepaymentDto;
-import com.bazaratech.seabaas.dto.LoanRepaymentDto;
 import com.bazaratech.seabaas.dto.ProductResponseDto;
 import com.bazaratech.seabaas.dto.request.LoanCheckerRequestDto;
 import com.bazaratech.seabaas.dto.request.RequestBodyWrapperDraftDto;
@@ -22,12 +21,12 @@ import com.bazaratech.seabaas.dto.response.ResponseBodyWrapperDto;
 import com.bazaratech.seabaas.dto.response.ResponseStatusDto;
 import com.bazaratech.seabaas.enums.DisbursementMethodEnum;
 import com.bazaratech.seabaas.enums.LoanActivityState;
-import com.bazaratech.seabaas.enums.LoanActorTypeEnum;
 import com.bazaratech.seabaas.enums.LoanFetchType;
 import com.bazaratech.seabaas.enums.LoanRequestType;
 import com.bazaratech.seabaas.enums.LoanStatus;
 import com.bazaratech.seabaas.enums.LoanTenorPeriod;
 import com.bazaratech.seabaas.enums.LoanTypesEnum;
+import com.bazaratech.seabaas.enums.NotificationEventType;
 import com.bazaratech.seabaas.enums.RequestStatusEnum;
 import com.bazaratech.seabaas.exceptions.BadRequestException;
 import com.bazaratech.seabaas.exceptions.InternalErrorException;
@@ -88,6 +87,8 @@ public class LoanService {
     private final AccountOpeningClient accountOpeningClient;
     private final LoanRepaymentScheduleService loanRepaymentScheduleService;
     private final LoanRepaymentScheduleRepository repaymentScheduleRepository;
+    private final InAppNotificationService inAppNotificationService;
+    private final EmailNotificationService emailNotificationService;
 
     LocalDateTime startTime = LocalDateTime.now();
     RequestBodyWrapperDto request = new RequestBodyWrapperDto();
@@ -101,6 +102,7 @@ public class LoanService {
     public LoanService(LoanRepository loanRepository, LoanRequestRepository loanRequestRepository,
                        LoanActivityRepository loanActivityRepository, LoanRepaymentScheduleRepository repaymentScheduleRepository,
                        ModelMapper modelMapper, DisbursementMethodService disbursementMethodService,
+                       InAppNotificationService inAppNotificationService, EmailNotificationService emailNotificationService,
                        RetrieveProductDetails retrieveProductDetails, LoanDisbursementService loanDisbursementProcessor,
                        LoanAssetRepository loanAssetRepository, AuditLogPublisherService auditLogPublisherService, SystemsAuditUtil systemsAuditUtil, AccountOpeningClient accountOpeningClient, LoanRepaymentScheduleService loanRepaymentScheduleService, PropConfigs propConfigs) {
         this.loanRepository = loanRepository;
@@ -117,6 +119,8 @@ public class LoanService {
         this.propConfigs = propConfigs;
         this.loanRequestRepository = loanRequestRepository;
         this.repaymentScheduleRepository = repaymentScheduleRepository;
+        this.inAppNotificationService = inAppNotificationService;
+        this.emailNotificationService = emailNotificationService;
     }
 
     @SneakyThrows
@@ -226,21 +230,25 @@ public class LoanService {
                     loanRequestModel.setMoratoriumValue(1);
 
                 loanRequestModel.setRequestStatus(RequestStatusEnum.ACTIVE);
-                LoanRequestModel res;
+                LoanRequestModel loanRequest;
                 try {
-                    res = loanRequestRepository.save(loanRequestModel);
+                    loanRequest = loanRequestRepository.save(loanRequestModel);
 
                     if (request.getCollateral() != null && !request.getCollateral().isEmpty()) {
-                        associateCollateralsWithLoan(request, res.getLoanId());
+                        associateCollateralsWithLoan(request, loanRequest.getLoanId());
                     }
                 } catch (Exception e) {
                     systemsAuditUtil.populateUnsuccessfulCall(auditLogPublisherService,token,userProfile,httpServletRequest, mapper.writeValueAsString(request),"",startTime,"create-loan", loanMap.toString());
                     log.info("LoanService | createLoan | Exception: ", e);
                     throw new InternalErrorException("Oops! Something went wrong. Contact system administrator: " + e.getLocalizedMessage());
                 }
-                LoanResponseBodyDto loanRequestResponse = getLoanResponseBodyDto(res);
+                LoanResponseBodyDto loanRequestResponse = getLoanResponseBodyDto(loanRequest);
                 systemsAuditUtil.populateSuccessCall(auditLogPublisherService,token,userProfile,httpServletRequest, mapper.writeValueAsString(request),"",startTime,"create-loan", loanMap.toString());
 
+                // Generate & persist in-app notification event and send email notifications to reviewers/approvers
+                inAppNotificationService.generateInAppNotificationEvent(NotificationEventType.NEW_LOAN_REQUEST_EVENT, userProfile,
+                        token, false, loanRequest.getRequestId());
+                emailNotificationService.sendNewLoanRequestsEmailNotification(loanRequest, token);
                 return new ResponseBodyWrapperDto<>(createResponseStatusDto(), loanRequestResponse);
             } else {
                 systemsAuditUtil.populateUnsuccessfulCall(auditLogPublisherService,token,userProfile,httpServletRequest, mapper.writeValueAsString(request),"",startTime,"create-loan", loanMap.toString());
@@ -438,6 +446,12 @@ public class LoanService {
             existingLoanRequest.setLastModifiedById(userProfile.getId());
             existingLoanRequest.setLastModifiedDate(getCurrentTimestamp());
             LoanRequestModel updatedLoanRequest = loanRequestRepository.save(existingLoanRequest);
+
+            // Generate & persist in-app notification event and send email notifications to borrower and initiator
+            inAppNotificationService.generateInAppNotificationEvent(NotificationEventType.LOAN_APPROVAL_REJECTION_EVENT, userProfile,
+                    accessToken, false, existingLoanRequest.getRequestId());
+            emailNotificationService.sendEmailNotificationOnLoanRejectionAction(existingLoanRequest, accessToken, httpServletRequest, userProfile);
+
             return new ResponseBodyWrapperDto<>(createResponseStatusDto(), getLoanResponseBodyDto(updatedLoanRequest));
         }
 
@@ -468,6 +482,12 @@ public class LoanService {
 
                 loanResponse = getLoanResponseBodyDto(updatedLoanRequest);
 
+                // Generate & persist in-app notification event and send email notifications to loan iniatiator, and other approvers
+                LoanModel loan = new LoanModel();
+                BeanUtils.copyProperties(updatedLoanRequest, loan);
+                inAppNotificationService.generateInAppNotificationEvent(NotificationEventType.LOAN_APPROVAL_EVENT, userProfile
+                        , accessToken, true, loan.getLoanId());
+                emailNotificationService.sendEmailNotificationOnSuccessfulLoanApprovalAction(loan, accessToken);
                 logLoanActivities(requestId, "APPROVED", "Individual loan booking reviewed by " + userProfile.getFirstname(), userProfile, "DISBURSEMENT",loanActivityRepository);
 
             } else if (existingLoanRequest.getDisburseMethod().equals(DisbursementMethodEnum.NO_DISBURSEMENT)) {
@@ -484,6 +504,14 @@ public class LoanService {
                 disbursements.forEach((disbursement) -> disbursement.setScheduledDisbursementDate(LocalDateTime.now()));
                 updatedLoanRequest.setDisbursements(disbursements);
                 loanRequestRepository.save(updatedLoanRequest);
+
+                // Generate & persist in-app notification event and send email notifications to loan iniatiator, and other approvers
+                LoanModel loan = new LoanModel();
+                BeanUtils.copyProperties(updatedLoanRequest, loan);
+                inAppNotificationService.generateInAppNotificationEvent(NotificationEventType.LOAN_APPROVAL_EVENT, userProfile,
+                        accessToken, true, loan.getLoanId());
+                emailNotificationService.sendEmailNotificationOnSuccessfulLoanApprovalAction(loan, accessToken);
+
                 if (request.getApprovalStatus().equals(LoanActivityState.APPROVED))
                     loanDisbursementService.disburseLoanToCustomer(updatedLoanRequest, accessToken, loanMap, httpServletRequest);
 

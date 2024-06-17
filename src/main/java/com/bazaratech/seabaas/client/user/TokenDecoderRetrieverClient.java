@@ -8,7 +8,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestHeader;
 
-@FeignClient(name = "user-decode-api", url = "${client.integrations.token-decode-endpoint}", configuration = FeignClientConfig.class)
+@FeignClient(name = "user-decode-api", url = "${client.integrations.auth-service-endpoint}", configuration = FeignClientConfig.class)
 public interface TokenDecoderRetrieverClient {
     @PostMapping(value = "${client.integrations.token-decode-uri}/",produces = MediaType.APPLICATION_JSON_VALUE)
     ResponseEntity<UserProfileDto> decodeLoginToken(@RequestBody DecodeDto tokenDto, @RequestHeader("Authorization") String token);

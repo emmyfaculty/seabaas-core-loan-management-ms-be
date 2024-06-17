@@ -7,7 +7,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 
-@FeignClient(name = "auth-api", url = "${client.integrations.token-validator-endpoint}", configuration = FeignClientConfig.class)
+@FeignClient(name = "auth-api", url = "${client.integrations.auth-service-endpoint}", configuration = FeignClientConfig.class)
 public interface AuthTokenValidator {
     @PostMapping(value = "${client.integrations.token-validator-uri}", consumes = MediaType.APPLICATION_JSON_VALUE,
             produces = MediaType.APPLICATION_JSON_VALUE)

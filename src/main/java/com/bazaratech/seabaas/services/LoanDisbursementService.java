@@ -22,6 +22,7 @@ import com.bazaratech.seabaas.dto.request.CustomerJournalDto;
 import com.bazaratech.seabaas.dto.request.JournalTransactionReversalDto;
 import com.bazaratech.seabaas.dto.response.*;
 import com.bazaratech.seabaas.enums.*;
+import com.bazaratech.seabaas.enums.NotificationEventType;
 import com.bazaratech.seabaas.exceptions.InternalErrorException;
 import com.bazaratech.seabaas.exceptions.NotFoundException;
 import com.bazaratech.seabaas.exceptions.UnProcessableEntityException;
@@ -75,13 +76,16 @@ public class LoanDisbursementService {
     private LoanModel loanModel;
     private final LoanRepaymentScheduleService loanRepaymentScheduleService;
     private final LoanRepaymentScheduleRepository loanRepaymentScheduleRepository;
+    private final EmailNotificationService emailNotificationService;
+    private final InAppNotificationService inAppNotificationService;
 
     @Autowired
     public LoanDisbursementService(final LoanRepository loanRepository, LoanRestructuringRepository loanRestructuringRepository, final RetrieveProductDetails productDetails, final ChargeDetailRetriever chargeDetailsRetriever,
                                    final CustomerJournalCreatorClient customerJournalCreatorClient, final ObjectMapper objectMapper, final LoanRequestRepository loanRequestRepository,
                                    final TaxDetailRetriever taxDetailRetriever, final ChargesAndTaxesRepository chargesAndTaxesRepository, final AccountRetrieverClient accountRetrieverClient,
                                    final JournalTransactionReversalClient journalTransactionReversalClient, final EquityContributionRepository equityContributionRepository,
-                                   final RetrieveUserDetailsService retrieveUserDetailsService, final LoanDisbursementsRepository loanDisbursementsRepository, LoanRepaymentScheduleService loanRepaymentScheduleService, LoanRepaymentScheduleRepository loanRepaymentScheduleRepository) {
+                                   final RetrieveUserDetailsService retrieveUserDetailsService, final LoanDisbursementsRepository loanDisbursementsRepository, LoanRepaymentScheduleService loanRepaymentScheduleService, LoanRepaymentScheduleRepository loanRepaymentScheduleRepository,
+                                   final EmailNotificationService emailNotificationService, final InAppNotificationService inAppNotificationService) {
         this.loanRepository = loanRepository;
         this.loanRestructuringRepository = loanRestructuringRepository;
         this.productDetails = productDetails;
@@ -98,6 +102,8 @@ public class LoanDisbursementService {
         this.loanRequestRepository = loanRequestRepository;
         this.loanRepaymentScheduleService = loanRepaymentScheduleService;
         this.loanRepaymentScheduleRepository = loanRepaymentScheduleRepository;
+        this.emailNotificationService = emailNotificationService;
+        this.inAppNotificationService = inAppNotificationService;
     }
 
     public void disburseLoanToCustomer(LoanRequestModel loanRequest, String accessToken, Map<String, String> loanMap, HttpServletRequest httpServletRequest) {
@@ -215,10 +221,13 @@ public class LoanDisbursementService {
                     loan.setLastModifiedDate(Timestamp.valueOf(LocalDateTime.now()));
                     loan.setDisburseDate(Timestamp.valueOf(LocalDateTime.now()));
                     loanRepository.save(loan);
+
+                    // Generate & persist in-app notification event and send email notifications to loan iniatiator, and other approvers
+                    inAppNotificationService.generateInAppNotificationEvent(NotificationEventType.LOAN_DISBURSEMENT_EVENT, userProfile,
+                            accessToken, true, loan.getLoanId());
+                    emailNotificationService.sendLoanDisbursementEmailNotification(loan, totalDisbursedAmount, accessToken);
                 }
             }
-
-
         } catch (Exception exception) {
             log.error("LoanDisbursementService | disburseLoanInTranchesToCustomer | loanRequest disbursement error: ", exception);
             initiateJournalTransactionsReversal();
