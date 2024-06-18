@@ -45,6 +45,7 @@ logging:
     file:
         name: LOGS/loanManagement.log
     level:
+        root: DEBUG
         com:
             bazaratech:
                 seabaas:
