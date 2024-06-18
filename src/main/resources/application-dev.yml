@@ -15,12 +15,12 @@ client:
         fetch-product-uri: ${FETCH_PRODUCT_URI:/api/products/getproductbyid}
         fetch-tax-uri: ${FETCH_TAX_URI:/v1/tax}
         fetch-transactions-by-date-uri: ${FETCH_TRANSACTIONS_URI:/Transactions/GetTransactionsByDate}
-        internal-account-opening-endpoint: ${INTERNAL_ACCOUNT_OPENING_ENDPOINT:https://peerless-seabaas-accountopening.sterling.ng}
-        internal-account-opening-uri: ${CAMS_ACCOUNT_OPENING_API_URL:/accountopening/openinternalAccount}
+        internal-account-opening-endpoint: ${CAMS_ACCOUNT_OPENING_API_URL:https://peerless-seabaas-accountopening.sterling.ng}
+        internal-account-opening-uri: ${INTERNAL_ACCOUNT_OPENING_URI:/accountopening/openinternalAccount}
         journal-reversal-uri: ${JOURNAL_REVERSAL_URI:/postjournal/reversal}
         auth-service-endpoint: ${AUTH_SERVICE_API_URL:https://retailcore-auth-api.sterling.ng}
         token-decode-uri: ${TOKEN_DECODE_URI:/api/v1/auth/decode}
-        token-validator-uri: ${TOKEN_VALIDATOR_URI:/api/v1/auth/token/verify/}
+        token-validator-uri: ${TOKEN_VALIDATOR_URI:/api/v1/auth/token/verify/} 
         transaction-enquiries-endpoint: ${CAMS_TRANSACTIONS_API_URL:https://peerless-seabaas-transactionenquiries.sterling.ng}
         update-account-management-uri: ${ACCOUNT_MANAGEMENT_URI:/accountManager/updateAccountDetails}
         email-notification-service-endpoint: ${EMAIL_NOTIFICATION_ENDPOINT:https://notification-service.sterling.ng}
