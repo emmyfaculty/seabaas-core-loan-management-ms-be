@@ -77,6 +77,14 @@ server:
         include-stacktrace: always
     port: 8082
 spring:
+    cloud:
+        openfeign:
+            httpclient:
+                enabled: true     
+            client:
+                config:
+                    default:
+                        logger-level: FULL
     datasource:
         driver-class-name: org.postgresql.Driver
         hikari:
