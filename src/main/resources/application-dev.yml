@@ -86,8 +86,8 @@ server:
 spring:
     cloud:
         openfeign:
-            okhttp:
-                enabled: true    
+            httpclient:
+                enabled: true      
             client:
                 config:
                     default:
