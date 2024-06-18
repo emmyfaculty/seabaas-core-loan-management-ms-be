@@ -68,7 +68,7 @@ public class PerformanceConfigurationController {
         String token = retrieveToken(authorizationHeader);
         UserProfileDto userProfile = CommonUtil.getUserDetails(retrieveUserDetailsService, token);
         
-        return ResponseEntity.ok(performanceConfigurationService.CreatePricingConfiguration(perfomanceConfigurationDto, userProfile, token));
+        return ResponseEntity.ok(performanceConfigurationService.createPerfomanceConfiguration(perfomanceConfigurationDto));
                    
     }
 
@@ -78,6 +78,19 @@ public class PerformanceConfigurationController {
         UserProfileDto userProfile = CommonUtil.getUserDetails(retrieveUserDetailsService, token);
 
         return ResponseEntity.ok(performanceConfigurationService.getPerformanceConfigurations());
+    }
+
+
+    @PutMapping(value = "/update-perfomance-configuration/{id}", consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)  
+    public ResponseEntity<Object> updatePerformanceConfiguration(
+            @PathVariable("id") UUID id,
+            @RequestHeader("Authorization") String authorizationHeader,
+            @RequestBody @Valid PerfomanceConfigurationDto perfomanceConfigurationDto,
+            HttpServletRequest httpServletRequest) {
+        String token = retrieveToken(authorizationHeader);
+        UserProfileDto userProfile = CommonUtil.getUserDetails(retrieveUserDetailsService, token);
+
+        return ResponseEntity.ok(performanceConfigurationService.updatePerformanceConfiguration(id, perfomanceConfigurationDto));
     }
 
 

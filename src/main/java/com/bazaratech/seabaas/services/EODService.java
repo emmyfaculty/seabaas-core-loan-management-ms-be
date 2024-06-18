@@ -29,10 +29,12 @@ import com.bazaratech.seabaas.exceptions.NotFoundException;
 import com.bazaratech.seabaas.model.EODRecordModel;
 import com.bazaratech.seabaas.model.LoanModel;
 import com.bazaratech.seabaas.model.LoanRepaymentScheduleModel;
+import com.bazaratech.seabaas.model.PerformanceConfigurationModel;
 import com.bazaratech.seabaas.repository.EODRecordRepository;
 import com.bazaratech.seabaas.repository.LoanRepaymentScheduleRepository;
 import com.bazaratech.seabaas.repository.LoanRepository;
 import com.bazaratech.seabaas.repository.LoanRequestRepository;
+import com.bazaratech.seabaas.repository.PerfomanceConfigurationRepository;
 import com.bazaratech.seabaas.util.CommonUtil;
 import com.bazaratech.seabaas.util.SystemsAuditUtil;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -72,6 +74,7 @@ public class EODService {
         private final ObjectMapper objectMapper;
         private final LoanRequestRepository loanRequestRepository;
         private final OverdraftService overdraftService;
+        private final PerfomanceConfigurationRepository performanceConfigurationRepository;
 
         LocalDateTime startTime = LocalDateTime.now();
 
@@ -91,7 +94,7 @@ public class EODService {
                         TaxDetailRetriever taxDetailRetriever, ObjectMapper objectMapper,
                         ChargeDetailRetriever chargeDetailsRetriever, AccountManagementClient accountManagementClient,
                         LoanRepaymentScheduleService loanRepaymentScheduleService,
-                        OverdraftService overdraftService) {
+                        OverdraftService overdraftService, PerfomanceConfigurationRepository performanceConfigurationRepository) {
                 this.loanRepository = loanRepository;
                 this.loanRepaymentScheduleRepository = loanRepaymentScheduleRepository;
                 this.eodRecordRepository = eodRecordRepository;
@@ -107,6 +110,7 @@ public class EODService {
                 this.objectMapper = objectMapper;
                 this.loanRequestRepository = loanRequestRepository;
                 this.overdraftService = overdraftService;
+                this.performanceConfigurationRepository = performanceConfigurationRepository;
         }
 
         // @Async
@@ -122,7 +126,6 @@ public class EODService {
                 updateLoanRepaymentStatus(accessToken);
                 processScheduledDisbursement(accessToken, loanMap, httpServletRequest);
                 processDisbursedLoans(accessToken);
-
                 overdraftService.OverDraftEODActivites(accessToken, userProfile);
 
                 systemsAuditUtil.populateSuccessCall(auditLogPublisherService, accessToken, userProfile,
@@ -159,6 +162,9 @@ public class EODService {
                                                                         + "]"
                                                                         + " | SCHEDULE ID [" + schedule.getId() + "]");
                                                 }
+
+
+
 
                                         }
                                 });
@@ -348,6 +354,9 @@ public class EODService {
                 EodMessage = "EodActivitiesService | EOD run successfully for loan ID [" + loan.getLoanId() + "]";
                 EodDumoData = null;
                 CurrentLoanId = loan.getLoanId();
+
+                // update loan performance 
+                loanPerformance(loan);
 
                 loanRepaymentSchedule.forEach(schedule -> {
                         boolean isDue = schedule.getDueDate().isBefore(LocalDateTime.now())
@@ -1382,4 +1391,23 @@ public class EODService {
 
         }
 
+        private void loanPerformance(LoanModel loan) {
+
+                LoanRepaymentScheduleModel oldestLoanSchedule = loanRepaymentScheduleRepository.findOldestUnpaidSchedule(loan.getLoanId());
+                
+                int dpd = (int) ChronoUnit.DAYS.between(oldestLoanSchedule.getGracePeriod(), LocalDateTime.now());
+
+                PerformanceConfigurationModel performanceConfiguration =  performanceConfigurationRepository.findWhereStartDpdIsGreaterThanEqualAndEndDpdIsLessThanEqual(dpd, dpd);
+
+                log.info("EodActivitiesService | Loan Performance | Loan ID: {} | DPD: {} | Performance Category: {}",
+                                loan.getLoanId(), dpd, performanceConfiguration);
+
+                if (performanceConfiguration != null) {
+                        loan.setPerformanceCategoryId(performanceConfiguration.getLm_id());
+                        loan.setPerformanceCategoryName(performanceConfiguration.getLm_name());
+                        loanRepository.save(loan);
+                }
+
+
+        }
 }

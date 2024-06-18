@@ -337,6 +337,12 @@ public class LoanModel implements LoanModelInterface, Serializable {
     @Column(name = "lm_customer_branch")
     private String customerBranch;
 
+    @Column(name = "lm_performance_category_id")
+    private UUID performanceCategoryId;
+
+    @Column(name = "lm_performance_category_name")
+    private String performanceCategoryName;
+
     @JsonManagedReference
     @OneToMany(fetch = FetchType.EAGER,cascade= CascadeType.ALL,mappedBy = "loanId")
     private Collection<LoanRepaymentScheduleModel> loanRepaymentScheduleCollection;

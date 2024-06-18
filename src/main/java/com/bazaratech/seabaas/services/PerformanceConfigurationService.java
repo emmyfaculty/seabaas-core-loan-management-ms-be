@@ -26,6 +26,8 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
 
+import jakarta.validation.Valid;
+
 import static com.bazaratech.seabaas.util.CommonUtil.extractBranchCode;
 
 @Service
@@ -43,8 +45,8 @@ public class PerformanceConfigurationService {
         this.performanceConfigurationRepository = performanceConfigurationRepository;
     }
 
-    public PerformanceConfigurationModel CreatePricingConfiguration(
-            PerfomanceConfigurationDto perfomanceConfigurationDto, UserProfileDto userProfileDto, String token) {
+    public PerformanceConfigurationModel createPerfomanceConfiguration(
+            PerfomanceConfigurationDto perfomanceConfigurationDto) {
 
         PerformanceConfigurationModel performanceConfigurationModel = new PerformanceConfigurationModel();
         performanceConfigurationModel.setLm_id(UUID.randomUUID());
@@ -63,6 +65,22 @@ public class PerformanceConfigurationService {
 
     public void deletePerformanceConfiguration(UUID id) {
         performanceConfigurationRepository.deleteById(id);
+    }
+
+    public Object updatePerformanceConfiguration(UUID id, @Valid PerfomanceConfigurationDto perfomanceConfigurationDto) {
+
+            PerformanceConfigurationModel performanceConfigurationModel = performanceConfigurationRepository.findById(id).get();
+
+            if(performanceConfigurationModel == null) {
+                return ResponseEntity.notFound().build();
+            } else {
+                performanceConfigurationModel.setLm_name(perfomanceConfigurationDto.getName());
+                performanceConfigurationModel.setLm_description(perfomanceConfigurationDto.getName());
+                performanceConfigurationModel.setLm_startDpd(perfomanceConfigurationDto.getStartDPD());
+                performanceConfigurationModel.setLm_endDpd(perfomanceConfigurationDto.getEndDPD());
+                performanceConfigurationRepository.save(performanceConfigurationModel);
+                return ResponseEntity.ok(performanceConfigurationModel);
+            }
     }
 
 }
