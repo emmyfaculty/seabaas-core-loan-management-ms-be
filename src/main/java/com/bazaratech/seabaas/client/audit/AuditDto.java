@@ -1,11 +1,9 @@
 package com.bazaratech.seabaas.client.audit;
 
-import com.fasterxml.jackson.annotation.JsonFormat;
 import lombok.Data;
 import lombok.Getter;
 import lombok.Setter;
 
-import java.time.LocalDateTime;
 @Getter
 @Setter
 @Data
@@ -45,4 +43,9 @@ public class AuditDto {
     private String moduleID;
     //@JsonFormat(pattern = "yyyy-MM-dd'T'HH:mm:ss'Z'")
     private String timestamp;
+    private String loanEntryInformation;
+    private String loanProduct;
+    private String loanAmount;
+    private String debitAccountLedger;
+    private String creditAccountLedger;
 }
