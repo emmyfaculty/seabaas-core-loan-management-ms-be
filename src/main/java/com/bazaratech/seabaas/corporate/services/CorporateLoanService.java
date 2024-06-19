@@ -416,14 +416,17 @@ public class CorporateLoanService {
                 }
 
                 if (existingLoanRequestOptional.isPresent()) {
-                    existingLoanRequest.setLastModifiedBy(String.format("%s %s", userProfile.getFirstname(), userProfile.getLastname()));
-                    existingLoanRequest.setLastModifiedById(userProfile.getId());
-                    existingLoanRequest.setLastModifiedDate(getCurrentTimestamp());
-                    existingLoanRequest.setLoanAccount(null);
-                    existingLoanRequest.setIsLoanDraft(false);
-                    existingLoanRequest.setProductName(product.getResponseData().getName());
-                    existingLoanRequest.setLoanTypeId(product.getResponseData().getProductTypeId());
-                    existingLoanRequest.setLoanTypeName(product.getResponseData().getProductTypeName().toUpperCase());
+                    if (!existingLoanRequest.getApplicationStage().equals(LoanActivityState.APPROVED)) {
+                        existingLoanRequest.setLastModifiedBy(String.format("%s %s", userProfile.getFirstname(), userProfile.getLastname()));
+                        existingLoanRequest.setLastModifiedById(userProfile.getId());
+                        existingLoanRequest.setLastModifiedDate(getCurrentTimestamp());
+                        existingLoanRequest.setLoanAccount(null);
+                        existingLoanRequest.setIsLoanDraft(false);
+                        existingLoanRequest.setProductName(product.getResponseData().getName());
+                        existingLoanRequest.setLoanTypeId(product.getResponseData().getProductTypeId());
+                        existingLoanRequest.setLoanTypeName(product.getResponseData().getProductTypeName().toUpperCase());
+                        existingLoanRequest.setApplicationStage(LoanActivityState.IN_REVIEW);
+                    }
                     // Log changed fields
                     loanMap = getChangedFields(originalLoanDto, updatedLoan);
                     if (!loanMap.isEmpty()) {
@@ -435,14 +438,17 @@ public class CorporateLoanService {
                             "", "", loanId.toString(), request.getLoan().getPrincipal().toString(), request.getLoan().getProductId().toString());
                     logLoanActivities(loanId, "MODIFIED", "Corporate loan request booking updated by " + userProfile.getFirstname(), userProfile, "REVIEW", loanActivityRepository);
                 } else {
-                    existingLoan.setLastModifiedBy(String.format("%s %s", userProfile.getFirstname(), userProfile.getLastname()));
-                    existingLoan.setLastModifiedById(userProfile.getId());
-                    existingLoan.setLastModifiedDate(getCurrentTimestamp());
-                    existingLoan.setLoanAccount(null);
-                    existingLoan.setIsLoanDraft(false);
-                    existingLoan.setProductName(product.getResponseData().getName());
-                    existingLoan.setLoanTypeId(product.getResponseData().getProductTypeId());
-                    existingLoan.setLoanTypeName(product.getResponseData().getProductTypeName().toUpperCase());
+                    if (!existingLoan.getApplicationStage().equals(LoanActivityState.APPROVED)) {
+                        existingLoan.setLastModifiedBy(String.format("%s %s", userProfile.getFirstname(), userProfile.getLastname()));
+                        existingLoan.setLastModifiedById(userProfile.getId());
+                        existingLoan.setLastModifiedDate(getCurrentTimestamp());
+                        existingLoan.setLoanAccount(null);
+                        existingLoan.setIsLoanDraft(false);
+                        existingLoan.setProductName(product.getResponseData().getName());
+                        existingLoan.setLoanTypeId(product.getResponseData().getProductTypeId());
+                        existingLoan.setLoanTypeName(product.getResponseData().getProductTypeName().toUpperCase());
+                        existingLoan.setApplicationStage(LoanActivityState.IN_REVIEW);
+                    }
                     // Log changed fields
                     loanMap = getChangedFields(originalLoanDto, updatedLoan);
                     if (!loanMap.isEmpty()) {
