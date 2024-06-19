@@ -604,6 +604,7 @@ public class CorporateLoanService {
                 log.info("CorporateLoanService | confirmAction | changeLoanObjectStatusToApproved | InternalAccountOpening | Response: {}", mapper.writeValueAsString(accountOpeningResponse));
             }catch (Exception exception){
                 log.error("CorporateLoanService | confirmAction | changeLoanObjectStatusToApproved | InternalAccountOpening | Exception: {}", exception.getLocalizedMessage());
+                throw new InternalErrorException("Error occurred: "+exception.getLocalizedMessage());
             }
         }
         return existingLoanRequest;
