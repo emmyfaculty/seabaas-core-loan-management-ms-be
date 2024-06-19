@@ -590,6 +590,7 @@ public class LoanService {
                 log.info("LoanService | confirmAction | changeLoanObjectStatusToApproved | InternalAccountOpening | Response: {}", mapper.writeValueAsString(accountOpeningResponse));
             }catch (Exception exception){
                 log.error("LoanService | confirmAction | changeLoanObjectStatusToApproved | InternalAccountOpening | Exception: {}", exception.getLocalizedMessage());
+                throw new InternalErrorException("Error occurred: "+exception.getLocalizedMessage());
             }
         }
 
