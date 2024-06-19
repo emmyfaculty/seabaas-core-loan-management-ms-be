@@ -1,5 +1,6 @@
 client:
-    integrations:        account-management-endpoint: ${CAMS_ACCOUNT_MGMT_API_URL:https://dev-peerless-seabaas-accountmanagement.sterling.ng}
+    integrations:
+        account-management-endpoint: ${CAMS_ACCOUNT_MGMT_API_URL:https://dev-peerless-seabaas-accountmanagement.sterling.ng}
         audit-logs-endpoint: ${AUDIT_LOGGER_API_URL:https://dev-audit-log-management-api.sterling.ng}
         audit-logs-uri: ${AUDIT_LOGS_URI:/api/v1/auditlog/create-audit-request}
         customer-account-endpoint: ${CAMS_ACCOUNT_ENQUIRIES_API_URL:https://dev-peerless-seabaas-accountenquiries.sterling.ng}
