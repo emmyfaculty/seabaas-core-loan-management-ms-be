@@ -88,7 +88,9 @@ spring:
                 enabled: true       
             client:
                 config:
-                    customer-journal-api:
+                    default:
+                        connectTimeout: 30000
+                        readTimeout: 30000
                         logger-level: FULL
     datasource:
         driver-class-name: org.postgresql.Driver
