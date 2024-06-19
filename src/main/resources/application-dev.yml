@@ -1,29 +1,28 @@
 client:
-    integrations:
-        account-management-endpoint: ${CAMS_ACCOUNT_MGMT_API_URL:https://dev2-peerless-seabaas-accountmanagement.sterling.ng}
-        audit-logs-endpoint: ${AUDIT_LOGGER_API_URL:https://audit-log-management-api.sterling.ng}
+    integrations:        account-management-endpoint: ${CAMS_ACCOUNT_MGMT_API_URL:https://dev-peerless-seabaas-accountmanagement.sterling.ng}
+        audit-logs-endpoint: ${AUDIT_LOGGER_API_URL:https://dev-audit-log-management-api.sterling.ng}
         audit-logs-uri: ${AUDIT_LOGS_URI:/api/v1/auditlog/create-audit-request}
-        customer-account-endpoint: ${CAMS_ACCOUNT_ENQUIRIES_API_URL:https://peerless-seabaas-accountenquiries.sterling.ng}
+        customer-account-endpoint: ${CAMS_ACCOUNT_ENQUIRIES_API_URL:https://dev-peerless-seabaas-accountenquiries.sterling.ng}
         customer-account-balance-uri: ${CUSTOMER_ACCOUNT_URL:/Accounts/DoBalanceEnquiryByAccountNo}
         customer-account-name-enquiry-uri: ${CUSTOMER_ACCOUNT_URL:/Accounts/DoNameEnquiryByAccountNo}
         customer-bulk-journal-creation-uri: ${CUSTOMER_JOURNAL_ENTRY_CREATION_URI:/postjournalBulk}
-        customer-journal-entry-creation-endpoint: ${CAMS_POST_JOURNAL_API_URL:https://peerless-seabaas-centraljournalposting.dev.sterling.ng}
+        customer-journal-entry-creation-endpoint: ${CAMS_POST_JOURNAL_API_URL:https://dev-peerless-seabaas-centraljournalposting.sterling.ng}
         customer-journal-entry-creation-uri: ${CUSTOMER_JOURNAL_ENTRY_CREATION_URI:/postjournal/internal}
         fetch-charge-uri: ${FETCH_CHARGE_URI:/v1/charges}
-        fetch-chargeAndTaxes-endpoint: ${PRODUCT_MGMT_API_URL:https://product-mgt-api.sterling.ng}
-        fetch-product-endpoint: ${CREDIT_FACTORY_API_URL:https://loan-credit-factory-msa-be.sterling.ng}
+        fetch-chargeAndTaxes-endpoint: ${PRODUCT_MGMT_API_URL:https://dev-product-mgt-api.sterling.ng}
+        fetch-product-endpoint: ${CREDIT_FACTORY_API_URL:https://dev-loan-credit-factory-msa-be.sterling.ng}
         fetch-product-uri: ${FETCH_PRODUCT_URI:/api/products/getproductbyid}
         fetch-tax-uri: ${FETCH_TAX_URI:/v1/tax}
         fetch-transactions-by-date-uri: ${FETCH_TRANSACTIONS_URI:/Transactions/GetTransactionsByDate}
         internal-account-opening-endpoint: ${CAMS_ACCOUNT_OPENING_API_URL:https://peerless-seabaas-accountopening.sterling.ng}
         internal-account-opening-uri: ${INTERNAL_ACCOUNT_OPENING_URI:/accountopening/openinternalAccount}
         journal-reversal-uri: ${JOURNAL_REVERSAL_URI:/postjournal/reversal}
-        auth-service-endpoint: ${AUTH_SERVICE_API_URL:https://retailcore-auth-api.sterling.ng}
+        auth-service-endpoint: ${AUTH_SERVICE_API_URL:https://dev-retailcore-auth-api.sterling.ng}
         token-decode-uri: ${TOKEN_DECODE_URI:/api/v1/auth/decode}
-        token-validator-uri: ${TOKEN_VALIDATOR_URI:/api/v1/auth/token/verify/} 
+        token-validator-uri: ${TOKEN_VALIDATOR_URI:/api/v1/auth/token/verify/}
         transaction-enquiries-endpoint: ${CAMS_TRANSACTIONS_API_URL:https://peerless-seabaas-transactionenquiries.sterling.ng}
         update-account-management-uri: ${ACCOUNT_MANAGEMENT_URI:/accountManager/updateAccountDetails}
-        email-notification-service-endpoint: ${EMAIL_NOTIFICATION_ENDPOINT:https://notification-service.sterling.ng}
+        email-notification-service-endpoint: ${EMAIL_NOTIFICATION_ENDPOINT:https://dev-notification-service.sterling.ng}
         fetch-notification-template-uri: ${FETCH_TEMPLATE_CODES_URI:/api/v1/templates/codes}
         post-email-notification-uri: ${POST_EMAIL_NOTIFICATIONS_URI:/api/v1/notifications}
         fetch-users-by-permission-uri: ${FETCH_USER_BY_PERMISSION_URI:/api/v1/users/fetch/by-permission}

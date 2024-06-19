@@ -3,7 +3,6 @@ package com.bazaratech.seabaas.services;
 import com.bazaratech.seabaas.client.user.RetrieveAllUsersByPermissionService;
 import com.bazaratech.seabaas.client.user.RetrieveAllUsersByUserIdsService;
 import com.bazaratech.seabaas.client.user.UserProfileDto;
-import com.bazaratech.seabaas.dto.LoanDto;
 import com.bazaratech.seabaas.dto.response.ResponseBodyWrapperDto;
 import com.bazaratech.seabaas.dto.response.ResponseStatusDto;
 import com.bazaratech.seabaas.enums.InAppNotificationStatus;
@@ -18,10 +17,7 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
 import java.time.LocalDateTime;
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Optional;
-import java.util.UUID;
+import java.util.*;
 import java.util.stream.Collectors;
 
 import static com.bazaratech.seabaas.services.EmailNotificationService.LOAN_APPROVE_REJECT_PERMISSION;
@@ -30,14 +26,14 @@ import static com.bazaratech.seabaas.services.EmailNotificationService.LOAN_APPR
 @Slf4j
 public class InAppNotificationService {
 
-    @Value("${notifications.in-app.new-loans-req-msg-template}")
-    private String newLoansReqNotificationMsgTemplate;
-    @Value("${notifications.in-app.loans-pending-approval-msg-template}")
-    private String loansPendingApprovalMsgTemplate;
     private final InAppNotificationRepository inAppNotificationRepository;
     private final RetrieveAllUsersByPermissionService retrieveAllUsersByPermissionService;
     private final LoanRepository loanRepository;
     private final RetrieveAllUsersByUserIdsService retrieveAllUsersByUserIdsService;
+    @Value("${notifications.in-app.new-loans-req-msg-template}")
+    private String newLoansReqNotificationMsgTemplate;
+    @Value("${notifications.in-app.loans-pending-approval-msg-template}")
+    private String loansPendingApprovalMsgTemplate;
 
     @Autowired
     public InAppNotificationService(final InAppNotificationRepository inAppNotificationRepository,
@@ -54,78 +50,108 @@ public class InAppNotificationService {
             InAppNotification notification = null;
             List<String> recipientEmails = new ArrayList<>();
             List<String> recipientRoles = new ArrayList<>();
-            if (inAppNotificationRepository.findByNotificationEventType(notificationEventType).isEmpty()) {
-                switch (notificationEventType) {
-                    case NEW_LOAN_REQUEST_EVENT -> {
-                        List<UserProfileDto> users = retrieveAllUsersByPermissionService.
-                                fetchAllUsersByPermission(LOAN_APPROVE_REJECT_PERMISSION, accessToken);
-                        if(users != null) {       
-                            for (UserProfileDto user: users) {
-                                recipientEmails.add(user.getEmail());
-                                recipientRoles.addAll(user.getRoles());
-                            }
-                        }
-                        break;
-                    }
-                    case LOAN_APPROVAL_EVENT -> {
-                        if (isLoan) {
-                            Optional<LoanModel> loanOptional = loanRepository.findByLoanId(loanId);
-                            StringBuilder userIds = null;
-                            if (loanOptional.isPresent()) {
-                                LoanModel loan = loanOptional.get();
-                                if (loan.getCreatedById() != null && loan.getReviewedById() != null) {
-                                    userIds = new StringBuilder().append(loan.getCreatedById())
-                                            .append(",").append(loan.getReviewedById());
-                                }
-                            }
-                            if (userIds != null) {
-                                List<UserProfileDto> users = retrieveAllUsersByUserIdsService.fetchAllUsersByUsersIds(userIds.toString(), accessToken);
-                                for (UserProfileDto user : users){
+            if (notificationEventType.equals(NotificationEventType.NEW_LOAN_REQUEST_EVENT) ||
+                    notificationEventType.equals(NotificationEventType.LOAN_APPROVAL_EVENT)) {
+                if (!inAppNotificationRepository.findByNotificationEventType(notificationEventType).isPresent()) {
+                    switch (notificationEventType) {
+                        case NEW_LOAN_REQUEST_EVENT -> {
+                            List<UserProfileDto> users = retrieveAllUsersByPermissionService.
+                                    fetchAllUsersByPermission(LOAN_APPROVE_REJECT_PERMISSION, accessToken);
+                            if (users != null) {
+                                for (UserProfileDto user : users) {
                                     recipientEmails.add(user.getEmail());
                                     recipientRoles.addAll(user.getRoles());
                                 }
                             }
+                            break;
                         }
-                        break;
+                        case LOAN_APPROVAL_EVENT -> {
+                            if (isLoan) {
+                                Optional<LoanModel> loanOptional = loanRepository.findByLoanId(loanId);
+                                StringBuilder userIds = null;
+                                if (loanOptional.isPresent()) {
+                                    LoanModel loan = loanOptional.get();
+                                    if (loan.getCreatedById() != null && loan.getReviewedById() != null) {
+                                        userIds = new StringBuilder().append(loan.getCreatedById())
+                                                .append(",").append(loan.getReviewedById());
+                                    }
+                                }
+                                if (userIds != null) {
+                                    List<UserProfileDto> users = retrieveAllUsersByUserIdsService.fetchAllUsersByUsersIds(userIds.toString(), accessToken);
+                                    for (UserProfileDto user : users) {
+                                        recipientEmails.add(user.getEmail());
+                                        recipientRoles.addAll(user.getRoles());
+                                    }
+                                }
+                            }
+                            break;
+                        }
+                        default -> {
+                            log.info(notificationEventType.name() + "not supported");
+                            break;
+                        }
                     }
-                    default -> {
-                        log.info(notificationEventType.name() + "not supported");
-                        break;
-                    }
+
+                    notification = InAppNotification.builder()
+                            .eventCount(1)
+                            .message(notificationEventType == NotificationEventType.NEW_LOAN_REQUEST_EVENT ? newLoansReqNotificationMsgTemplate : loansPendingApprovalMsgTemplate)
+                            .roles(recipientRoles)
+                            .recipientEmails(recipientEmails)
+                            .notificationEventType(notificationEventType)
+                            .createdBy(userProfileDto.getUsername())
+                            .createdById(userProfileDto.getId())
+                            .dateCreated(LocalDateTime.now())
+                            .status(InAppNotificationStatus.UNREAD)
+                            .build();
+
+                    inAppNotificationRepository.save(notification);
+
+                } else {
+                    notification = inAppNotificationRepository.findByNotificationEventType(notificationEventType).get();
+                    notification.setEventCount(notification.getEventCount() + 1);
+                    notification.setModifiedById(userProfileDto.getId());
+                    notification.setModifiedBy(userProfileDto.getUsername());
+                    notification.setDateModified(LocalDateTime.now());
+                    notification.setStatus(InAppNotificationStatus.UNREAD);
+
+                    List<String> updatedRecipients = notification.getRecipientEmails();
+                    updatedRecipients.addAll(recipientEmails);
+                    notification.setRecipientEmails(updatedRecipients);
+
+                    List<String> updatedRoles = notification.getRoles();
+                    updatedRoles.addAll(recipientRoles);
+                    notification.setRoles(updatedRoles);
+                    inAppNotificationRepository.save(notification);
                 }
-
-                notification = InAppNotification.builder()
-                        .eventCount(1)
-                        .message(notificationEventType == NotificationEventType.NEW_LOAN_REQUEST_EVENT ? newLoansReqNotificationMsgTemplate : loansPendingApprovalMsgTemplate)
-                        .roles(recipientRoles)
-                        .recipientEmails(recipientEmails)
-                        .notificationEventType(notificationEventType)
-                        .createdBy(userProfileDto.getUsername())
-                        .createdById(userProfileDto.getId())
-                        .dateCreated(LocalDateTime.now())
-                        .status(InAppNotificationStatus.UNREAD)
-                        .build();
-
-            } else {
-                notification = inAppNotificationRepository.findByNotificationEventType(notificationEventType).get();
-                notification.setEventCount(notification.getEventCount() +1);
-                notification.setModifiedById(userProfileDto.getId());
-                notification.setModifiedBy(userProfileDto.getUsername());
-                notification.setDateModified(LocalDateTime.now());
-                notification.setStatus(InAppNotificationStatus.UNREAD);
-
-                List<String> updatedRecipients = notification.getRecipientEmails();
-                updatedRecipients.addAll(recipientEmails);
-                notification.setRecipientEmails(updatedRecipients);
-
-                List<String> updatedRoles = notification.getRoles();
-                updatedRoles.addAll(recipientRoles);
-                notification.setRoles(updatedRoles);
             }
-
-            inAppNotificationRepository.save(notification);
-        } catch(Exception ex) {
+        } catch (Exception ex) {
             log.warn("Error posting in-app notification: {}", ex.getMessage());
+        }
+    }
+
+    public void reduceNotificationEventCount(NotificationEventType notificationEventType, UserProfileDto userProfileDto) {
+        List<InAppNotification> existingNotifications = null;
+        if (notificationEventType.equals(NotificationEventType.LOAN_APPROVAL_REJECTION_EVENT)) {
+            existingNotifications =
+                    inAppNotificationRepository.findAllByNotificationEventTypeIn(Arrays.asList(NotificationEventType.NEW_LOAN_REQUEST_EVENT));
+        } else if (notificationEventType.equals(NotificationEventType.LOAN_APPROVAL_EVENT) ||
+                notificationEventType.equals(NotificationEventType.LOAN_DISBURSEMENT_EVENT)) {
+            existingNotifications =
+                    inAppNotificationRepository.findAllByNotificationEventTypeIn(Arrays.asList(NotificationEventType.NEW_LOAN_REQUEST_EVENT,
+                            NotificationEventType.LOAN_APPROVAL_EVENT));
+        }
+
+        if (existingNotifications.size() > 0) {
+            existingNotifications.stream()
+                    .forEach(inAppNotification -> {
+                        if (inAppNotification.getEventCount() > 0) {
+                            inAppNotification.setEventCount(inAppNotification.getEventCount() - 1);
+                            inAppNotification.setModifiedBy(userProfileDto.getUsername());
+                            inAppNotification.setModifiedById(userProfileDto.getId());
+                            inAppNotification.setDateModified(LocalDateTime.now());
+                            inAppNotificationRepository.save(inAppNotification);
+                        }
+                    });
         }
     }
 

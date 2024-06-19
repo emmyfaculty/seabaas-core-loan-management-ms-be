@@ -1,5 +1,6 @@
 package com.bazaratech.seabaas.client.user;
 
+import com.bazaratech.seabaas.dto.response.UsersResponseDto;
 import com.bazaratech.seabaas.exceptions.UnAuthorizedAccess;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -7,6 +8,8 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Service;
 
 import java.util.List;
+
+import static com.bazaratech.seabaas.util.CommonUtil.prependBearerToAccessToken;
 
 @Service
 @Slf4j
@@ -20,15 +23,15 @@ public class RetrieveAllUsersByPermissionService {
     }
 
     public List<UserProfileDto> fetchAllUsersByPermission(String permissions, String token) {
-        //token = "Bearer " + token;
         log.info("RetrieveAllUsersByPermissionService | fetchAllUsersByPermission | fetch all user with permission(s): {}", permissions);
+        token = prependBearerToAccessToken(token);
         log.info("access token: {}", token);
         try {
-            ResponseEntity<List<UserProfileDto>> response = fetchAllUsersByPermissionClient.fetchAllUsersByPermission(permissions, token);
+            ResponseEntity<UsersResponseDto> response = fetchAllUsersByPermissionClient.fetchAllUsersByPermission(permissions, token);
 
             if (response.getStatusCode().is2xxSuccessful()) {
                 if (response.getBody() != null) {
-                    return response.getBody();
+                    return response.getBody().getUsers();
                 }
             } else if (response.getStatusCode().is4xxClientError()) {
                 throw new UnAuthorizedAccess("Invalid or expired token");
