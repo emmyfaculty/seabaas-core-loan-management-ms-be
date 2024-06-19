@@ -90,7 +90,6 @@ public class LoanService {
     private final EmailNotificationService emailNotificationService;
 
     LocalDateTime startTime = LocalDateTime.now();
-    RequestBodyWrapperDto request = new RequestBodyWrapperDto();
     ProductResponseDto product = new ProductResponseDto();
     LoanActivityModel loanActivityModel = new LoanActivityModel();
     ObjectMapper mapper = new ObjectMapper();
