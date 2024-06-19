@@ -1,10 +1,10 @@
 package com.bazaratech.seabaas.client.user;
 
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+import com.fasterxml.jackson.annotation.JsonProperty;
 import lombok.Getter;
 import lombok.Setter;
 
-import java.time.LocalDateTime;
 import java.util.List;
 import java.util.UUID;
 
@@ -48,6 +48,8 @@ public class UserProfileDto {
     private List<String> groups;
     private List<String> user_permissions;
     private List<String> roles;
+    @JsonProperty(value = "session_id")
+    private String sessionId;
     private String tenant_id;
     private List<String> permissions;
 }

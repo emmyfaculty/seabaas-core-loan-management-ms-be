@@ -8,7 +8,6 @@ import com.bazaratech.seabaas.corporate.services.CorporateLoanService;
 import com.bazaratech.seabaas.dto.*;
 import com.bazaratech.seabaas.dto.request.CustomerJournalDto;
 import com.bazaratech.seabaas.dto.request.CustomerJournalDto.CreditEntries;
-import com.bazaratech.seabaas.dto.request.CustomerJournalDto.DebitEntries;
 import com.bazaratech.seabaas.dto.request.LoanCheckerRequestDto;
 import com.bazaratech.seabaas.dto.request.LoanRestructureRequestDto;
 import com.bazaratech.seabaas.dto.request.RequestBodyWrapperDto;
@@ -72,9 +71,9 @@ public class LoanRestructuringService {
     List<CreditEntries> creditEntries = null;
 
     @Transactional
-    public ResponseBodyWrapperDto<LoanResponseBodyDto> requestLoanRestructuring(LoanRestructureRequestDto request,
-            UserProfileDto userProfileDto,
-            String token, HttpServletRequest httpServletRequest) {
+    public ResponseBodyWrapperDto<LoanResponseBodyDto>requestLoanRestructuring(LoanRestructureRequestDto request,
+                                                                               UserProfileDto userProfileDto,
+                                                                              String token, HttpServletRequest httpServletRequest) {
 
         validateThatUserHasTheRightAuthority(userProfileDto, true);
 
@@ -176,9 +175,10 @@ public class LoanRestructuringService {
         if (loanOutstandingBalanceDto.getLoanRepaymentSchedule().isEmpty()) {
             throw new LoanRestructuringException("Loan has no repayment schedule", HttpStatus.NOT_ACCEPTABLE);
         }
+        AuditMetaInfoDto auditMetaInfoDto = new AuditMetaInfoDto();
 
         LoanResponseBodyDto loanResponse = setupRequestAndReviewRequest(loanRequestModel, userProfileDto, request,
-                token, httpServletRequest);
+                token, httpServletRequest, auditMetaInfoDto);
 
         if (loanResponse.getRequestId() == null) {
             throw new LoanRestructuringException("Loan cannot be restructured at this time.",
@@ -212,9 +212,10 @@ public class LoanRestructuringService {
         loanRestructuringRepository.save(loanRestructuring);
 
         try {
-            systemsAuditUtil.populateSuccessCall(auditLogPublisherService, token, userProfileDto, httpServletRequest,
-                    mapper.writeValueAsString(loanResponse.getLoan()), mapper.writeValueAsString(loanRequestModel),
-                    LocalDateTime.now(), "loan-review", changedFields.toString());
+            systemsAuditUtil.populateSuccessCall(auditLogPublisherService,token,userProfileDto,httpServletRequest,
+                    mapper.writeValueAsString(loanResponse.getLoan()),mapper.writeValueAsString(loanRequestModel),
+                    LocalDateTime.now(),"Loan restructuring review",changedFields.toString(), auditMetaInfoDto.getDebitAccountLedgers(),
+                    auditMetaInfoDto.getCreditAccountLedgers(), auditMetaInfoDto.getLoanEntryInformation(), auditMetaInfoDto.getLoanAmount(), auditMetaInfoDto.getLoanProduct());
         } catch (JsonProcessingException e) {
             log.info("LoanRestructuringService | reviewLoanRestructuring | Exception: {}", e.getLocalizedMessage());
         }
@@ -256,7 +257,7 @@ public class LoanRestructuringService {
     private LoanResponseBodyDto setupRequestAndReviewRequest(LoanRequestModel loanRequestModel,
             UserProfileDto userProfile,
             LoanCheckerRequestDto request,
-            String token, HttpServletRequest httpServletRequest) {
+            String token, HttpServletRequest httpServletRequest, AuditMetaInfoDto auditMetaInfoDto) {
 
         String branchCode = "HQ";
         if (userProfile != null && userProfile.getBranch_code() != null) {
@@ -282,10 +283,10 @@ public class LoanRestructuringService {
 
         if (isACorporateLoan(loanRequestModel.getLoanTypeName())) {
             return corporateLoanService.initiateDisbursementAndApproval(loanRequestModel, userProfile, request,
-                    httpServletRequest, token, propConfigs);
+                    httpServletRequest, token, propConfigs, auditMetaInfoDto);
         } else {
             return loanService.initiateDisbursementAndApproval(loanRequestModel, userProfile, request,
-                    httpServletRequest, token);
+                    httpServletRequest, token, auditMetaInfoDto);
         }
     }
 
@@ -522,7 +523,7 @@ public class LoanRestructuringService {
                 }
             });
 
-            
+
             CustomerJournalDto.DebitEntries debitEntries = CustomerJournalDto.DebitEntries.builder()
                     .debitAccountNumber(newLoanAccountNumber)
                     .debitNarration("Interest Payment | Loan ID [" + oldLoan.getLoanId() + "]")
@@ -623,7 +624,7 @@ public class LoanRestructuringService {
                 }
             });
 
-            
+
             CustomerJournalDto.DebitEntries debitEntries = CustomerJournalDto.DebitEntries.builder()
                     .debitAccountNumber(newLoanAccountNumber)
                     .debitNarration("Penalty Repayment | Loan ID [" + oldLoan.getLoanId() + "]")

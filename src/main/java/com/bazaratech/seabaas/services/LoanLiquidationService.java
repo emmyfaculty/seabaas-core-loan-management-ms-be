@@ -9,8 +9,6 @@ import com.bazaratech.seabaas.client.tax.TaxDetailRetriever;
 import com.bazaratech.seabaas.client.user.UserProfileDto;
 import com.bazaratech.seabaas.dto.*;
 import com.bazaratech.seabaas.dto.request.CustomerJournalDto;
-import com.bazaratech.seabaas.dto.request.CustomerJournalDto.CreditEntries;
-import com.bazaratech.seabaas.dto.request.CustomerJournalDto.DebitEntries;
 import com.bazaratech.seabaas.dto.request.LoanLiquidationRequestDto;
 import com.bazaratech.seabaas.dto.request.LoanLiquidationReviewDto;
 import com.bazaratech.seabaas.dto.response.*;
@@ -42,6 +40,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.*;
+import java.util.stream.Collectors;
 
 import static com.bazaratech.seabaas.constants.Constants.*;
 import static com.bazaratech.seabaas.util.CommonUtil.roundBigDecimalAmount;
@@ -79,39 +78,49 @@ public class LoanLiquidationService {
     public ResponseBodyWrapperDto<String> requestFullLoanLiquidation(LoanLiquidationRequestDto loanLiquidationRequestDto, UserProfileDto userProfileDto,
                                                                      String token, HttpServletRequest httpServletRequest) {
 
-        validateThatUserHasTheRightAuthority(userProfileDto, true);
-        validatePendingApproval(loanLiquidationRequestDto, LiquidationEvent.FULL_LIQUIDATION);
+        try {
+            validateThatUserHasTheRightAuthority(userProfileDto, true);
+            validatePendingApproval(loanLiquidationRequestDto, LiquidationEvent.FULL_LIQUIDATION);
 
-        LoanModel loan = getDisbursedLoan(loanLiquidationRequestDto.getLoanId());
+            LoanModel loan = getDisbursedLoan(loanLiquidationRequestDto.getLoanId());
 
-        LoanOutstandingBalanceDto loanOutstandingBalanceDto = loanOutstandingBalanceCalculator.calculate(loan);
+            LoanOutstandingBalanceDto loanOutstandingBalanceDto = loanOutstandingBalanceCalculator.calculate(loan);
 
-        validateOutstandingBalance(loanOutstandingBalanceDto);
+            validateOutstandingBalance(loanOutstandingBalanceDto);
 
-        validateThatPrepaymentAmountIsValid(loanLiquidationRequestDto.getPrepaymentAmount(), loanOutstandingBalanceDto.getTotalOutstandingAmountOwed(), LiquidationEvent.FULL_LIQUIDATION);
+            validateThatPrepaymentAmountIsValid(loanLiquidationRequestDto.getPrepaymentAmount(), loanOutstandingBalanceDto.getTotalOutstandingAmountOwed(), LiquidationEvent.FULL_LIQUIDATION);
 
-        //Validate that customer can pay off total Outstanding Amount
-        validateThatCustomerCanLiquidateLoan(loan, loanOutstandingBalanceDto, token, loanLiquidationRequestDto.getPrepaymentAmount());
+            //Validate that customer can pay off total Outstanding Amount
+            validateThatCustomerCanLiquidateLoan(loan, loanOutstandingBalanceDto, token, loanLiquidationRequestDto.getPrepaymentAmount());
 
-        LoanRequestModel loanRequestModel = buildAndPersistLoanRequestModel(loan, userProfileDto, LoanRequestType.FULL_LIQUIDATION);
+            LoanRequestModel loanRequestModel = buildAndPersistLoanRequestModel(loan, userProfileDto, LoanRequestType.FULL_LIQUIDATION);
 
-        LoanLiquidationModel liquidationModel = buildLoanLiquidationModel(loan, loanOutstandingBalanceDto, userProfileDto,
-                loanLiquidationRequestDto,LiquidationEvent.FULL_LIQUIDATION, loanRequestModel.getRequestId());
-        loanLiquidationRepository.save(liquidationModel);
+            LoanLiquidationModel liquidationModel = buildLoanLiquidationModel(loan, loanOutstandingBalanceDto, userProfileDto,
+                    loanLiquidationRequestDto,LiquidationEvent.FULL_LIQUIDATION, loanRequestModel.getRequestId());
+            loanLiquidationRepository.save(liquidationModel);
 
-        if (userProfileDto.getIs_superuser()) {
+            if (userProfileDto.getIs_superuser()) {
 
-            LoanLiquidationReviewDto loanLiquidationReviewDto = new LoanLiquidationReviewDto();
-            loanLiquidationReviewDto.setApprovalStatus(LoanRequestReview.APPROVED);
-            loanLiquidationReviewDto.setRequestId(liquidationModel.getLoanRequestId());
+                LoanLiquidationReviewDto loanLiquidationReviewDto = new LoanLiquidationReviewDto();
+                loanLiquidationReviewDto.setApprovalStatus(LoanRequestReview.APPROVED);
+                loanLiquidationReviewDto.setRequestId(liquidationModel.getLoanRequestId());
 
-           return automaticallyApproveLoanLiquidation(loanLiquidationReviewDto, userProfileDto, token, httpServletRequest, LiquidationEvent.FULL_LIQUIDATION);
+               return automaticallyApproveLoanLiquidation(loanLiquidationReviewDto, userProfileDto, token, httpServletRequest, LiquidationEvent.FULL_LIQUIDATION);
+            }
+
+            systemsAuditUtil.populateSuccessCall(auditLogPublisherService,token,userProfileDto,httpServletRequest, new Gson().toJson(loanLiquidationRequestDto)
+                    ,"",LocalDateTime.now(),"full loan liquidation", changedFields.toString(), "", "",  loan.getLoanId().toString(),
+                    loan.getPrincipal().toString(), loan.getProductId().toString());
+
+            return new ResponseBodyWrapperDto<>(createResponseStatusDto(), "Loan Liquidation request created Successfully");
+        } catch (Exception ex) {
+
+            systemsAuditUtil.populateUnsuccessfulCall(auditLogPublisherService,token,userProfileDto,httpServletRequest,
+                    new Gson().toJson(loanLiquidationRequestDto),"",LocalDateTime.now(),
+                    "full loan liquidation", changedFields.toString(), "", "",
+                    loanLiquidationRequestDto.getLoanId().toString(), "", "");
+            throw ex;
         }
-
-        systemsAuditUtil.populateSuccessCall(auditLogPublisherService,token,userProfileDto,httpServletRequest, new Gson().toJson(loanLiquidationRequestDto)
-                ,"",LocalDateTime.now(),"Request-loan-full-liquidation", changedFields.toString());
-
-        return new ResponseBodyWrapperDto<>(createResponseStatusDto(), "Loan Liquidation request created Successfully");
     }
 
 
@@ -120,38 +129,48 @@ public class LoanLiquidationService {
                                                                         String token, HttpServletRequest httpServletRequest) {
 
 
-        validateThatUserHasTheRightAuthority(userProfileDto, true);
-        validatePendingApproval(loanLiquidationRequestDto, LiquidationEvent.PARTIAL_LIQUIDATION);
+        try {
+            validateThatUserHasTheRightAuthority(userProfileDto, true);
+            validatePendingApproval(loanLiquidationRequestDto, LiquidationEvent.PARTIAL_LIQUIDATION);
 
-        LoanModel loan = getDisbursedLoan(loanLiquidationRequestDto.getLoanId());
+            LoanModel loan = getDisbursedLoan(loanLiquidationRequestDto.getLoanId());
 
-        LoanOutstandingBalanceDto loanOutstandingBalanceDto = loanOutstandingBalanceCalculator.calculate(loan);
+            LoanOutstandingBalanceDto loanOutstandingBalanceDto = loanOutstandingBalanceCalculator.calculate(loan);
 
-        validateOutstandingBalance(loanOutstandingBalanceDto);
+            validateOutstandingBalance(loanOutstandingBalanceDto);
 
-        validateThatPrepaymentAmountIsValid(loanLiquidationRequestDto.getPrepaymentAmount(), loanOutstandingBalanceDto.getTotalOutstandingAmountOwed(), LiquidationEvent.PARTIAL_LIQUIDATION);
+            validateThatPrepaymentAmountIsValid(loanLiquidationRequestDto.getPrepaymentAmount(), loanOutstandingBalanceDto.getTotalOutstandingAmountOwed(), LiquidationEvent.PARTIAL_LIQUIDATION);
 
-        //Validate that customer can pay off total Outstanding Amount
-        validateThatCustomerCanLiquidateLoan(loan, loanOutstandingBalanceDto, token, loanLiquidationRequestDto.getPrepaymentAmount());
+            //Validate that customer can pay off total Outstanding Amount
+            validateThatCustomerCanLiquidateLoan(loan, loanOutstandingBalanceDto, token, loanLiquidationRequestDto.getPrepaymentAmount());
 
-        LoanRequestModel loanRequestModel = buildAndPersistLoanRequestModel(loan, userProfileDto, LoanRequestType.PARTIAL_LIQUIDATION);
+            LoanRequestModel loanRequestModel = buildAndPersistLoanRequestModel(loan, userProfileDto, LoanRequestType.PARTIAL_LIQUIDATION);
 
-        LoanLiquidationModel liquidationModel = buildLoanLiquidationModel(loan, loanOutstandingBalanceDto, userProfileDto, loanLiquidationRequestDto,
-                LiquidationEvent.PARTIAL_LIQUIDATION, loanRequestModel.getRequestId());
-        loanLiquidationRepository.save(liquidationModel);
+            LoanLiquidationModel liquidationModel = buildLoanLiquidationModel(loan, loanOutstandingBalanceDto, userProfileDto, loanLiquidationRequestDto,
+                    LiquidationEvent.PARTIAL_LIQUIDATION, loanRequestModel.getRequestId());
+            loanLiquidationRepository.save(liquidationModel);
 
-        if (userProfileDto.getIs_superuser()) {
-            LoanLiquidationReviewDto loanLiquidationReviewDto = new LoanLiquidationReviewDto();
-            loanLiquidationReviewDto.setApprovalStatus(LoanRequestReview.APPROVED);
-            loanLiquidationReviewDto.setRequestId(liquidationModel.getLoanRequestId());
+            if (userProfileDto.getIs_superuser()) {
+                LoanLiquidationReviewDto loanLiquidationReviewDto = new LoanLiquidationReviewDto();
+                loanLiquidationReviewDto.setApprovalStatus(LoanRequestReview.APPROVED);
+                loanLiquidationReviewDto.setRequestId(liquidationModel.getLoanRequestId());
 
-            return automaticallyApproveLoanLiquidation(loanLiquidationReviewDto, userProfileDto, token, httpServletRequest, LiquidationEvent.PARTIAL_LIQUIDATION);
+                return automaticallyApproveLoanLiquidation(loanLiquidationReviewDto, userProfileDto, token, httpServletRequest, LiquidationEvent.PARTIAL_LIQUIDATION);
+            }
+
+            systemsAuditUtil.populateSuccessCall(auditLogPublisherService,token,userProfileDto,httpServletRequest, new Gson().toJson(loanLiquidationRequestDto)
+                    ,"",LocalDateTime.now(),"Partial loan liquidation", changedFields.toString(), "", "",  loan.getLoanId().toString(),
+                    loan.getPrincipal().toString(), loan.getProductId().toString());
+
+            return new ResponseBodyWrapperDto<>(createResponseStatusDto(), "Loan Liquidation request created Successfully");
+        } catch (Exception ex) {
+            systemsAuditUtil.populateUnsuccessfulCall(auditLogPublisherService,token,userProfileDto,httpServletRequest,
+                    new Gson().toJson(loanLiquidationRequestDto),"",LocalDateTime.now(),
+                    "Partial loan liquidation", changedFields.toString(), "", "",
+                    loanLiquidationRequestDto.getLoanId().toString(), "", "");
+
+            throw ex;
         }
-
-        systemsAuditUtil.populateSuccessCall(auditLogPublisherService,token,userProfileDto,httpServletRequest, new Gson().toJson(loanLiquidationRequestDto)
-                ,"",LocalDateTime.now(),"Request-loan-full-liquidation", changedFields.toString());
-
-        return new ResponseBodyWrapperDto<>(createResponseStatusDto(), "Loan Liquidation request created Successfully");
     }
 
 
@@ -159,47 +178,60 @@ public class LoanLiquidationService {
     public ResponseBodyWrapperDto<String> reviewFullLoanLiquidation(LoanLiquidationReviewDto loanLiquidationReviewDto, UserProfileDto userProfileDto,
                                                                     String token, HttpServletRequest httpServletRequest) {
 
-        validateThatUserHasTheRightAuthority(userProfileDto, false);
-        String responseMessage = "";
-        LoanLiquidationModel loanLiquidationModel = getLoanLiquidationModel(loanLiquidationReviewDto.getRequestId());
+        LoanModel loan = null;
+        AuditMetaInfoDto auditMetaInfoDto = new AuditMetaInfoDto();
+        try {
+            validateThatUserHasTheRightAuthority(userProfileDto, false);
+            String responseMessage = "";
+            LoanLiquidationModel loanLiquidationModel = getLoanLiquidationModel(loanLiquidationReviewDto.getRequestId());
 
-        LoanModel loan = getDisbursedLoan(loanLiquidationModel.getLoanId());
+            loan = getDisbursedLoan(loanLiquidationModel.getLoanId());
 
-        loanLiquidationModel.setReviewedBy(String.format("%s %s", userProfileDto.getFirstname(), userProfileDto.getLastname()));
-        loanLiquidationModel.setReviewedByUserId(userProfileDto.getId());
-        loanLiquidationModel.setDateReviewed(LocalDateTime.now());
+            loanLiquidationModel.setReviewedBy(String.format("%s %s", userProfileDto.getFirstname(), userProfileDto.getLastname()));
+            loanLiquidationModel.setReviewedByUserId(userProfileDto.getId());
+            loanLiquidationModel.setDateReviewed(LocalDateTime.now());
 
-        if (loanLiquidationReviewDto.getApprovalStatus().equals(LoanRequestReview.REJECTED)) {
-            loanLiquidationModel.setStatus(LiquidationStatus.DECLINED);
+            if (loanLiquidationReviewDto.getApprovalStatus().equals(LoanRequestReview.REJECTED)) {
+                loanLiquidationModel.setStatus(LiquidationStatus.DECLINED);
+                loanLiquidationRepository.save(loanLiquidationModel);
+                updateAndStoreLoanRequest(loanLiquidationModel.getLoanRequestId(), LoanStatus.CLOSED_REJECTED, LoanActivityState.CLOSED, userProfileDto);
+                responseMessage = "Full Loan Prepayment request rejected.";
+
+            } else if (loanLiquidationReviewDto.getApprovalStatus().equals(LoanRequestReview.APPROVED)) {
+
+                LoanOutstandingBalanceDto loanOutstandingBalanceDto = loanOutstandingBalanceCalculator.calculate(loan);
+
+                RepaidAmountsDto repaidAmountsDto = processPayment(loanOutstandingBalanceDto,loan, token, false, loanLiquidationModel.getPrepaymentAmount(), auditMetaInfoDto);
+
+                persistLoanRepaymentSchedule (loanOutstandingBalanceDto);
+
+                loanLiquidationModel.setStatus(LiquidationStatus.APPROVED);
+                loanLiquidationModel.setTotalPaidPrincipal(repaidAmountsDto.getRepaidPrincipal());
+                loanLiquidationModel.setTotalPaidPenalty(repaidAmountsDto.getRepaidPenalty());
+                loanLiquidationModel.setTotalPaidInterest(repaidAmountsDto.getRepaidInterest());
+
+                loan.setStatus(LoanStatus.CLOSED_PAID_OFF);
+                loan.setApplicationStage(LoanActivityState.CLOSED);
+                loanRepository.save(loan);
+                updateAndStoreLoanRequest(loanLiquidationModel.getLoanRequestId(), LoanStatus.APPROVED, LoanActivityState.APPROVED, userProfileDto);
+                responseMessage = "Full Loan Prepayment request approved.";
+            }
+
             loanLiquidationRepository.save(loanLiquidationModel);
-            updateAndStoreLoanRequest(loanLiquidationModel.getLoanRequestId(), LoanStatus.CLOSED_REJECTED, LoanActivityState.CLOSED, userProfileDto);
-            responseMessage = "Full Loan Prepayment request rejected.";
 
-        } else if (loanLiquidationReviewDto.getApprovalStatus().equals(LoanRequestReview.APPROVED)) {
+            systemsAuditUtil.populateSuccessCall(auditLogPublisherService,token,userProfileDto,httpServletRequest, new Gson().toJson(loanLiquidationReviewDto)
+                    ,new Gson().toJson(loan), LocalDateTime.now(),"Review full loan liquidation", changedFields.toString(), auditMetaInfoDto.getDebitAccountLedgers(), auditMetaInfoDto.getCreditAccountLedgers(),  loan.getLoanId().toString(),
+                    loan.getPrincipal().toString(), loan.getProductId().toString());
 
-            LoanOutstandingBalanceDto loanOutstandingBalanceDto = loanOutstandingBalanceCalculator.calculate(loan);
+            return new ResponseBodyWrapperDto<>(createResponseStatusDto(), responseMessage);
+        } catch (Exception ex) {
+            systemsAuditUtil.populateUnsuccessfulCall(auditLogPublisherService,token,userProfileDto,httpServletRequest,
+                    new Gson().toJson(loanLiquidationReviewDto), new Gson().toJson(loan == null ? "" : loan), LocalDateTime.now(),
+                    "Review full loan liquidation", changedFields.toString(), auditMetaInfoDto.getDebitAccountLedgers(), auditMetaInfoDto.getCreditAccountLedgers(),
+                    loan == null ? "" : loan.getLoanId().toString(), loan == null ? "" : loan.getPrincipal().toString(), loan == null ? "" : loan.getProductId().toString());
 
-            RepaidAmountsDto repaidAmountsDto = processPayment(loanOutstandingBalanceDto,loan, token, userProfileDto, httpServletRequest, false, loanLiquidationModel.getPrepaymentAmount());
-
-            persistLoanRepaymentSchedule (loanOutstandingBalanceDto);
-
-            loanLiquidationModel.setStatus(LiquidationStatus.APPROVED);
-            loanLiquidationModel.setTotalPaidPrincipal(repaidAmountsDto.getRepaidPrincipal());
-            loanLiquidationModel.setTotalPaidPenalty(repaidAmountsDto.getRepaidPenalty());
-            loanLiquidationModel.setTotalPaidInterest(repaidAmountsDto.getRepaidInterest());
-
-            loan.setStatus(LoanStatus.CLOSED_PAID_OFF);
-            loan.setApplicationStage(LoanActivityState.CLOSED);
-            loanRepository.save(loan);
-            updateAndStoreLoanRequest(loanLiquidationModel.getLoanRequestId(), LoanStatus.APPROVED, LoanActivityState.APPROVED, userProfileDto);
-            responseMessage = "Full Loan Prepayment request approved.";
+            throw ex;
         }
-
-        loanLiquidationRepository.save(loanLiquidationModel);
-
-        systemsAuditUtil.populateSuccessCall(auditLogPublisherService,token,userProfileDto,httpServletRequest, new Gson().toJson(loanLiquidationReviewDto)
-                ,"",LocalDateTime.now(),"Approve-loan-full-liquidation", changedFields.toString());
-        return new ResponseBodyWrapperDto<>(createResponseStatusDto(), responseMessage);
     }
 
 
@@ -207,51 +239,68 @@ public class LoanLiquidationService {
     public ResponseBodyWrapperDto<String> reviewPartialLoanLiquidation(LoanLiquidationReviewDto loanLiquidationReviewDto, UserProfileDto userProfileDto,
                                                                        String token, HttpServletRequest httpServletRequest) {
 
-        validateThatUserHasTheRightAuthority(userProfileDto, false);
-        String responseMessage = "";
-        LoanLiquidationModel loanLiquidationModel = getLoanLiquidationModel(loanLiquidationReviewDto.getRequestId());
+        AuditMetaInfoDto auditMetaInfoDto = new AuditMetaInfoDto();
+        LoanModel loan = null;
 
-        LoanModel loan = getDisbursedLoan(loanLiquidationModel.getLoanId());
+        try {
+            String responseMessage = null;
+            validateThatUserHasTheRightAuthority(userProfileDto, false);
+            responseMessage = "";
+            LoanLiquidationModel loanLiquidationModel = getLoanLiquidationModel(loanLiquidationReviewDto.getRequestId());
 
-        loanLiquidationModel.setReviewedBy(String.format("%s %s", userProfileDto.getFirstname(), userProfileDto.getLastname()));
-        loanLiquidationModel.setReviewedByUserId(userProfileDto.getId());
-        loanLiquidationModel.setDateReviewed(LocalDateTime.now());
+            loan = getDisbursedLoan(loanLiquidationModel.getLoanId());
 
-        if (loanLiquidationReviewDto.getApprovalStatus().equals(LoanRequestReview.REJECTED)) {
-            loanLiquidationModel.setStatus(LiquidationStatus.DECLINED);
+            loanLiquidationModel.setReviewedBy(String.format("%s %s", userProfileDto.getFirstname(), userProfileDto.getLastname()));
+            loanLiquidationModel.setReviewedByUserId(userProfileDto.getId());
+            loanLiquidationModel.setDateReviewed(LocalDateTime.now());
+
+            if (loanLiquidationReviewDto.getApprovalStatus().equals(LoanRequestReview.REJECTED)) {
+                loanLiquidationModel.setStatus(LiquidationStatus.DECLINED);
+                loanLiquidationRepository.save(loanLiquidationModel);
+                updateAndStoreLoanRequest(loanLiquidationModel.getLoanRequestId(), LoanStatus.CLOSED_REJECTED, LoanActivityState.CLOSED, userProfileDto);
+                responseMessage = "Partial Loan Prepayment request rejected.";
+
+            } else if (loanLiquidationReviewDto.getApprovalStatus().equals(LoanRequestReview.APPROVED)) {
+
+                LoanOutstandingBalanceDto loanOutstandingBalanceDto = loanOutstandingBalanceCalculator.calculate(loan);
+
+                RepaidAmountsDto repaidAmountsDto = processPayment(loanOutstandingBalanceDto,loan, token, true, loanLiquidationModel.getPrepaymentAmount(), auditMetaInfoDto);
+
+                //Get a copy of LoanModel for generating repayment schedule
+                LoanModel loanCopy = new LoanModel();
+                modelMapper.map(loan,loanCopy);
+
+                BigDecimal remainingOutstandingBal = loanOutstandingBalanceDto.getTotalOutstandingAmountOwed().subtract(loanLiquidationModel.getPrepaymentAmount());
+                loanCopy.setPrincipal(roundBigDecimalAmount(remainingOutstandingBal));
+                loanCopy.setTenorValue(loanOutstandingBalanceDto.getRemainingTenorCount());
+                loanRepaymentScheduleService.generateLoanRepaymentSchedule(loanCopy, token, httpServletRequest, userProfileDto, false);
+
+                loanLiquidationModel.setStatus(LiquidationStatus.APPROVED);
+                loanLiquidationModel.setTotalPaidPrincipal(repaidAmountsDto.getRepaidPrincipal());
+                loanLiquidationModel.setTotalPaidPenalty(repaidAmountsDto.getRepaidPenalty());
+                loanLiquidationModel.setTotalPaidInterest(repaidAmountsDto.getRepaidInterest());
+                updateAndStoreLoanRequest(loanLiquidationModel.getLoanRequestId(), LoanStatus.APPROVED, LoanActivityState.APPROVED, userProfileDto);
+
+                responseMessage = "Partial Loan Prepayment request approved.";
+            }
+
             loanLiquidationRepository.save(loanLiquidationModel);
-            updateAndStoreLoanRequest(loanLiquidationModel.getLoanRequestId(), LoanStatus.CLOSED_REJECTED, LoanActivityState.CLOSED, userProfileDto);
-            responseMessage = "Partial Loan Prepayment request rejected.";
 
-        } else if (loanLiquidationReviewDto.getApprovalStatus().equals(LoanRequestReview.APPROVED)) {
+            systemsAuditUtil.populateSuccessCall(auditLogPublisherService,token,userProfileDto,httpServletRequest, new Gson().toJson(loanLiquidationReviewDto)
+                    ,new Gson().toJson(loan), LocalDateTime.now(),"Review partial loan liquidation", changedFields.toString(), auditMetaInfoDto.getDebitAccountLedgers(), auditMetaInfoDto.getCreditAccountLedgers(),  loan.getLoanId().toString(),
+                    loan.getPrincipal().toString(), loan.getProductId().toString());
 
-            LoanOutstandingBalanceDto loanOutstandingBalanceDto = loanOutstandingBalanceCalculator.calculate(loan);
+            return new ResponseBodyWrapperDto<>(createResponseStatusDto(), responseMessage);
+        } catch (Exception ex) {
 
-            RepaidAmountsDto repaidAmountsDto = processPayment(loanOutstandingBalanceDto,loan, token, userProfileDto, httpServletRequest, true, loanLiquidationModel.getPrepaymentAmount());
-            
-            //Get a copy of LoanModel for generating repayment schedule
-            LoanModel loanCopy = new LoanModel();
-            modelMapper.map(loan,loanCopy);
+            systemsAuditUtil.populateUnsuccessfulCall(auditLogPublisherService,token,userProfileDto,httpServletRequest,
+                    new Gson().toJson(loanLiquidationReviewDto), new Gson().toJson(loan == null ? "" : loan), LocalDateTime.now(),
+                    "Review full loan liquidation", changedFields.toString(), auditMetaInfoDto.getDebitAccountLedgers(), auditMetaInfoDto.getCreditAccountLedgers(),
+                    loan == null ? "" : loan.getLoanId().toString(), loan == null ? "" : loan.getPrincipal().toString(), loan == null ? "" : loan.getProductId().toString());
 
-            BigDecimal remainingOutstandingBal = loanOutstandingBalanceDto.getTotalOutstandingAmountOwed().subtract(loanLiquidationModel.getPrepaymentAmount());
-            loanCopy.setPrincipal(roundBigDecimalAmount(remainingOutstandingBal));
-            loanCopy.setTenorValue(loanOutstandingBalanceDto.getRemainingTenorCount());
-            loanRepaymentScheduleService.generateLoanRepaymentSchedule(loanCopy, token, httpServletRequest, userProfileDto, false);
-
-            loanLiquidationModel.setStatus(LiquidationStatus.APPROVED);
-            loanLiquidationModel.setTotalPaidPrincipal(repaidAmountsDto.getRepaidPrincipal());
-            loanLiquidationModel.setTotalPaidPenalty(repaidAmountsDto.getRepaidPenalty());
-            loanLiquidationModel.setTotalPaidInterest(repaidAmountsDto.getRepaidInterest());
-            updateAndStoreLoanRequest(loanLiquidationModel.getLoanRequestId(), LoanStatus.APPROVED, LoanActivityState.APPROVED, userProfileDto);
-
-            responseMessage = "Partial Loan Prepayment request approved.";
+            throw ex;
         }
 
-        loanLiquidationRepository.save(loanLiquidationModel);
-
-        systemsAuditUtil.populateSuccessCall(auditLogPublisherService,token,userProfileDto,httpServletRequest, new Gson().toJson(loanLiquidationReviewDto)
-                ,"",LocalDateTime.now(),"Approve-partial-full-liquidation", changedFields.toString());
-        return new ResponseBodyWrapperDto<>(createResponseStatusDto(), responseMessage);
     }
 
 
@@ -452,8 +501,7 @@ public class LoanLiquidationService {
     }
 
 
-    private RepaidAmountsDto processPayment(LoanOutstandingBalanceDto loanOutstandingBalanceDto, LoanModel loan, String accessToken, UserProfileDto userProfileDto,
-                                            HttpServletRequest httpServletRequest, boolean isPartialLoan, BigDecimal prepaymentAmount) {
+    private RepaidAmountsDto processPayment(LoanOutstandingBalanceDto loanOutstandingBalanceDto, LoanModel loan, String accessToken, boolean isPartialLoan, BigDecimal prepaymentAmount, AuditMetaInfoDto auditMetaInfoDto) {
 
 
         BigDecimal totalPenalty = loanOutstandingBalanceDto.getTotalPenalty();
@@ -477,47 +525,45 @@ public class LoanLiquidationService {
         String debitAccountNumber = loan.getRepaymentAcct();
 
         try {
-            return postPaymentJournals(totalPenalty, totalInterestAccrued, totalPrincipalOwed, loan, accessToken, productResponseDto, debitAccountNumber);
+            return postPaymentJournals(totalPenalty, totalInterestAccrued, totalPrincipalOwed, loan, accessToken, productResponseDto, debitAccountNumber, auditMetaInfoDto);
         } catch (Exception ex) {
-            handlePaymentError(ex, loan, accessToken, userProfileDto, httpServletRequest);
+            handlePaymentError(ex, loan);
         }
 
         return new RepaidAmountsDto();
     }
 
     private RepaidAmountsDto postPaymentJournals(BigDecimal totalPenalty, BigDecimal totalInterestAccrued,  BigDecimal totalPrincipalOwed,
-                                     LoanModel loan, String accessToken, ProductResponseDto productResponseDto, String debitAccountNumber) {
+                                     LoanModel loan, String accessToken, ProductResponseDto productResponseDto, String debitAccountNumber, AuditMetaInfoDto auditMetaInfoDto) {
 
         RepaidAmountsDto repaidAmountsDto = new RepaidAmountsDto();
 
         if (totalPenalty.compareTo(BigDecimal.ZERO) > 0) {
-            postPaymentJournal("total outstanding penalty", totalPenalty.doubleValue(), loan, accessToken, productResponseDto, debitAccountNumber, AccountEventEnum.PenaltyRepayment);
+            postPaymentJournal("total outstanding penalty", totalPenalty.doubleValue(), loan, accessToken, productResponseDto, debitAccountNumber, AccountEventEnum.PenaltyRepayment, false, auditMetaInfoDto);
             repaidAmountsDto.setRepaidPenalty(totalPenalty);
         }
 
         if (totalInterestAccrued.compareTo(BigDecimal.ZERO) > 0) {
-            postPaymentJournal("total outstanding interest", totalInterestAccrued.doubleValue(), loan, accessToken, productResponseDto, debitAccountNumber, AccountEventEnum.InterestRepayment);
+            postPaymentJournal("total outstanding interest", totalInterestAccrued.doubleValue(), loan, accessToken, productResponseDto, debitAccountNumber, AccountEventEnum.InterestRepayment, false, auditMetaInfoDto);
             repaidAmountsDto.setRepaidInterest(totalInterestAccrued);
         }
 
         if (totalPrincipalOwed.compareTo(BigDecimal.ZERO) > 0) {
-            postPaymentJournal("total outstanding principal", totalPrincipalOwed.doubleValue(), loan, accessToken, productResponseDto, debitAccountNumber, AccountEventEnum.PrincipalRepayment);
+            postPaymentJournal("total outstanding principal", totalPrincipalOwed.doubleValue(), loan, accessToken, productResponseDto, debitAccountNumber, AccountEventEnum.PrincipalRepayment, true, auditMetaInfoDto);
             repaidAmountsDto.setRepaidPrincipal(totalPrincipalOwed);
         }
         return repaidAmountsDto;
     }
 
     private void postPaymentJournal(String postingProcessName, Double amountPaid, LoanModel loan, String accessToken, ProductResponseDto productResponseDto,
-                                    String debitAccountNumber, AccountEventEnum accountEventEnum) {
+                                    String debitAccountNumber, AccountEventEnum accountEventEnum, boolean isPrincipalRepayment, AuditMetaInfoDto auditMetaInfoDto) {
 
         try {
 
             Optional<AccountingEntryDto> accountingEntry = CommonUtil.findAccountingEntryByEventName(
                     productResponseDto.getResponseData().getAccountingEntry(),
                     accountEventEnum);
-            // todo: why are you getting the accounting entries of you are not using them ??? 
-
-            CustomerJournalDto customerJournalDto = buildCustomerJournalDto(amountPaid, debitAccountNumber, accountingEntry.get(), loan);
+            CustomerJournalDto customerJournalDto = buildCustomerJournalDto(amountPaid, debitAccountNumber, accountingEntry.get(), loan, isPrincipalRepayment, auditMetaInfoDto);
             journalResponseStatus = loanDisbursementService.postJournalEntry(customerJournalDto);
 
             log.info("LoanLiquidationService | {} journal posted | {}", postingProcessName, journalResponseStatus.getJournal_response_body());
@@ -527,19 +573,45 @@ public class LoanLiquidationService {
         }
     }
 
-    private CustomerJournalDto buildCustomerJournalDto(Double amountPaid, String debitAccountNumber, AccountingEntryDto accountingEntry, LoanModel loan) {
-        
+    private CustomerJournalDto buildCustomerJournalDto(Double amountPaid, String debitAccountNumber, AccountingEntryDto accountingEntry, LoanModel loan, boolean isPrincipalRepayment, AuditMetaInfoDto auditMetaInfoDto) {
+
+        List<CustomerJournalDto.CreditEntries> creditEntries = new ArrayList<>();
+
         CustomerJournalDto.DebitEntries debitEntries = CustomerJournalDto.DebitEntries.builder()
                 .debitAccountNumber(debitAccountNumber)
                 .debitNarration(String.format("%s | Loan ID [%s]", accountingEntry.getAccountEvent().name(), loan.getLoanId()))
                 .debitAmount(amountPaid)
                 .build();
 
-        CustomerJournalDto.CreditEntries creditEntries = CustomerJournalDto.CreditEntries.builder()
-                .creditAccountNumber(loan.getLoanAccount())
-                .creditNarration(String.format("%s | Loan ID [%s]", accountingEntry.getAccountEvent().name(), loan.getLoanId()))
-                .creditAmount(amountPaid)
-                .build();
+        if (isPrincipalRepayment) {
+            CustomerJournalDto.CreditEntries creditEntry = CustomerJournalDto.CreditEntries.builder()
+                    .creditAccountNumber(loan.getLoanAccount())
+                    .creditNarration(String.format("%s | Loan ID [%s]", accountingEntry.getAccountEvent().name(), loan.getLoanId()))
+                    .creditAmount(amountPaid)
+                    .build();
+            creditEntries.add(creditEntry);
+        } else {
+
+            accountingEntry.getAccountingEntryLedgerRequests().forEach(ledger -> {
+                if (ledger.getType().equals("Credit")) {
+                    CustomerJournalDto.CreditEntries creditEntry = CustomerJournalDto.CreditEntries.builder()
+                            .creditAccountNumber(ledger.getAccountNumber())
+                            .creditNarration(String.format("%s | Loan ID [%s]", accountingEntry.getAccountEvent().name(), loan.getLoanId()))
+                            .creditAmount(amountPaid)
+                            .build();
+
+                    creditEntries.add(creditEntry);
+                }
+            });
+        }
+
+        auditMetaInfoDto.setDebitAccountLedgers(debitAccountNumber);
+
+        String commaSeparatedCreditAccounts = creditEntries.stream()
+                .map(CustomerJournalDto.CreditEntries::getCreditAccountNumber)
+                .collect(Collectors.joining(","));
+
+        auditMetaInfoDto.setCreditAccountLedgers(commaSeparatedCreditAccounts);
 
         return CustomerJournalDto.builder()
                 .requestId(UUID.randomUUID().toString())
@@ -556,15 +628,13 @@ public class LoanLiquidationService {
                 .approvedDate(getUTCDateTimeStamp())
                 .initiatedDate(getUTCDateTimeStamp())
                 .valueDate(getUTCDateTimeStamp())
-                .creditEntries(List.of(creditEntries))
+                .creditEntries(creditEntries)
                 .debitEntries(List.of(debitEntries))
                 .build();
     }
 
-    private void handlePaymentError(Exception ex, LoanModel loan, String accessToken, UserProfileDto userProfileDto,
-                                    HttpServletRequest httpServletRequest) {
-        systemsAuditUtil.populateUnsuccessfulCall(auditLogPublisherService, accessToken, userProfileDto, httpServletRequest,
-                String.valueOf(loan.getLoanId()), "", LocalDateTime.now(), "Approve-loan-restructuring", changedFields.toString());
+    private void handlePaymentError(Exception ex, LoanModel loan) {
+
         log.error("LoanLiquidationService | Error paying for loan ID [{}]", loan.getLoanId(), ex);
         String extraErrorMessage = ex.getMessage().substring(ex.getMessage().lastIndexOf(":") + 1);
         throw new LoanLiquidationException(String.format("Oops! We encountered an error while paying for this loan ID - %s", extraErrorMessage), HttpStatus.INTERNAL_SERVER_ERROR);

@@ -15,6 +15,7 @@ import com.bazaratech.seabaas.client.product.RetrieveProductDetails;
 import com.bazaratech.seabaas.client.tax.TaxDetailRetriever;
 import com.bazaratech.seabaas.client.user.UserProfileDto;
 import com.bazaratech.seabaas.dto.AccountingEntryDto;
+import com.bazaratech.seabaas.dto.AuditMetaInfoDto;
 import com.bazaratech.seabaas.dto.EffectiveLoanDetailsDto;
 import com.bazaratech.seabaas.dto.ProductResponseDto;
 import com.bazaratech.seabaas.dto.request.CustomerJournalDto;
@@ -123,14 +124,16 @@ public class EODService {
                 startTime = LocalDateTime.now();
                 log.info("EodActivitiesService | STARTED");
 
+            AuditMetaInfoDto auditMetaInfoDto = new AuditMetaInfoDto();
                 updateLoanRepaymentStatus(accessToken);
-                processScheduledDisbursement(accessToken, loanMap, httpServletRequest);
+                processScheduledDisbursement(accessToken, loanMap, httpServletRequest, auditMetaInfoDto);
                 processDisbursedLoans(accessToken);
                 overdraftService.OverDraftEODActivites(accessToken, userProfile);
 
-                systemsAuditUtil.populateSuccessCall(auditLogPublisherService, accessToken, userProfile,
-                                httpServletRequest, "",
-                                "", startTime, "run-eod-service", changedFields.toString());
+        systemsAuditUtil.populateSuccessCall(auditLogPublisherService, accessToken, userProfile, httpServletRequest, "",
+                "", startTime, "run-eod-service", changedFields.toString()
+                , auditMetaInfoDto.getDebitAccountLedgers(), auditMetaInfoDto.getCreditAccountLedgers(), auditMetaInfoDto.getLoanEntryInformation(),
+                auditMetaInfoDto.getLoanAmount(), auditMetaInfoDto.getLoanProduct());
 
                 return EodMessage;
 
@@ -230,7 +233,7 @@ public class EODService {
         }
 
         private void processScheduledDisbursement(String accessToken, Map<String, String> loanMap,
-                        HttpServletRequest httpServletRequest) {
+                        HttpServletRequest httpServletRequest, AuditMetaInfoDto auditMetaInfoDto) {
                 loanRequestRepository
                                 .findAllByStatusInAndLoanTypeNameIn(Arrays.asList(LoanStatus.APPROVED),
                                                 Arrays.asList(LoanTypesEnum.CORPORATE.name(),
@@ -243,7 +246,7 @@ public class EODService {
                                         try {
                                                 loanDisbursementService.disburseLoanToCustomer(loanRequest, accessToken,
                                                                 loanMap,
-                                                                httpServletRequest);
+                                                                httpServletRequest, auditMetaInfoDto);
                                         } catch (Exception e) {
                                                 log.error(
                                                                 "EodActivitiesService | Error disbursing loan for Loan Request ID ["

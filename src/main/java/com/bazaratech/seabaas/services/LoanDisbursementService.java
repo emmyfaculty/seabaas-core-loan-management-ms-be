@@ -14,10 +14,7 @@ import com.bazaratech.seabaas.client.product.RetrieveProductDetails;
 import com.bazaratech.seabaas.client.tax.TaxDetailRetriever;
 import com.bazaratech.seabaas.client.user.RetrieveUserDetailsService;
 import com.bazaratech.seabaas.client.user.UserProfileDto;
-import com.bazaratech.seabaas.dto.AccountingEntryDto;
-import com.bazaratech.seabaas.dto.ChargesTaxesPenaltyDto;
-import com.bazaratech.seabaas.dto.LoanDetailDto;
-import com.bazaratech.seabaas.dto.ProductResponseDto;
+import com.bazaratech.seabaas.dto.*;
 import com.bazaratech.seabaas.dto.request.CustomerJournalDto;
 import com.bazaratech.seabaas.dto.request.JournalTransactionReversalDto;
 import com.bazaratech.seabaas.dto.response.*;
@@ -106,7 +103,7 @@ public class LoanDisbursementService {
         this.inAppNotificationService = inAppNotificationService;
     }
 
-    public void disburseLoanToCustomer(LoanRequestModel loanRequest, String accessToken, Map<String, String> loanMap, HttpServletRequest httpServletRequest) {
+    public void disburseLoanToCustomer(LoanRequestModel loanRequest, String accessToken, Map<String, String> loanMap, HttpServletRequest httpServletRequest, AuditMetaInfoDto auditMetaInfoDto) {
 
         UserProfileDto userProfile = CommonUtil.getUserDetails(retrieveUserDetailsService, accessToken);
         AccountEventEnum eventName = AccountEventEnum.Disbursement;
@@ -144,7 +141,7 @@ public class LoanDisbursementService {
                     .filter(disbursement -> (loanRequest.getDisburseMethod().equals(DisbursementMethodEnum.ON_APPROVAL) && disbursement.getTranchId() == 1) ||
                             (LocalDate.now().isAfter(disbursement.getScheduledDisbursementDate().toLocalDate()) || disbursement.getScheduledDisbursementDate().toLocalDate().isEqual(LocalDate.now())))
                     .forEach(disbursement -> {
-                        CustomerJournalDto customerJournalRequestDto = createCustomerLoanTrancheDisbursementJournalDtoObject(loanRequest, disbursement.getAmount().doubleValue(), accountingEntry.get());
+                        CustomerJournalDto customerJournalRequestDto = createCustomerLoanTrancheDisbursementJournalDtoObject(loanRequest, disbursement.getAmount().doubleValue(), accountingEntry.get(), auditMetaInfoDto);
                         String customerJournalRequestString = getCustomerJournalString(customerJournalRequestDto);
                         disbursement.setJournal_request_body(customerJournalRequestString);
                         disbursement.setLastModifiedById(userProfile.getId());
@@ -190,6 +187,10 @@ public class LoanDisbursementService {
                 loanRequest.setIsLoanRecord(false);
                 loanRequest.setIsLoanDraft(false);
                 loanRequestRepository.save(loanRequest);
+
+                auditMetaInfoDto.setLoanAmount(loanModel.getPrincipal().toString());
+                auditMetaInfoDto.setLoanProduct(loanModel.getPrincipal().toString());
+                auditMetaInfoDto.setLoanEntryInformation(loanModel.getLoanId().toString());
 
                 //upon successful disbursement generate repayment schedule
                 generateRepaymentSchedule(updatedLoanModel.getLoanId(), accessToken, userProfile, loanMap, httpServletRequest);
@@ -931,7 +932,7 @@ public class LoanDisbursementService {
         return journalResponseStatus;
     }
 
-    public CustomerJournalDto createCustomerLoanTrancheDisbursementJournalDtoObject(final LoanRequestModel loanRequestModel, Double tranchPrincipalAmt, AccountingEntryDto accountEntry) {
+    public CustomerJournalDto createCustomerLoanTrancheDisbursementJournalDtoObject(final LoanRequestModel loanRequestModel, Double tranchPrincipalAmt, AccountingEntryDto accountEntry, AuditMetaInfoDto auditMetaInfoDto) {
 
         // We are crediting the customer's bank account
         String recipientAccountNumber = isDisbursementToOtherCustomerAccount(loanRequestModel) ? loanRequestModel.getOtherAcctNo() : loanRequestModel.getDisburseAcct();
@@ -968,6 +969,9 @@ public class LoanDisbursementService {
                 .creditEntries(List.of(creditEntries))
                 .debitEntries(List.of(debitEntries))
                 .build();
+
+        auditMetaInfoDto.setDebitAccountLedgers(loanRequestModel.getLoanAccount());
+        auditMetaInfoDto.setCreditAccountLedgers(recipientAccountNumber);
 
         return customerJournalDto;
     }
