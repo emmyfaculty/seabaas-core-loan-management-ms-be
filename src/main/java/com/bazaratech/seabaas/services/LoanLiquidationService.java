@@ -606,7 +606,7 @@ public class LoanLiquidationService {
             creditEntries.add(creditEntry);
         } else {
 
-            accountingEntry.getAccountingEntryLedgerRequests().forEach(ledger -> {
+            accountingEntry.getAccountingEntryLedgers().forEach(ledger -> {
                 if (ledger.getType().equals("Credit")) {
                     CustomerJournalDto.CreditEntries creditEntry = CustomerJournalDto.CreditEntries.builder()
                             .creditAccountNumber(ledger.getAccountNumber())

@@ -17,7 +17,7 @@ public class AccountingEntryDto implements Serializable {
     private static final long serialVersionUID = 1L;
 
     private AccountEventEnum accountEvent;
-    private List<Ledger> accountingEntryLedgerRequests;
+    private List<Ledger> accountingEntryLedgers;
 
     @Setter
     @Getter

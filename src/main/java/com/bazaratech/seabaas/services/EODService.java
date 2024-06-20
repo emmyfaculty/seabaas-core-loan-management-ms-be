@@ -944,7 +944,7 @@ public class EODService {
                                         productResponseDto.getResponseData().getAccountingEntry(),
                                         AccountEventEnum.InterestRepayment);
 
-                        accountingEntry.get().getAccountingEntryLedgerRequests().forEach(ledger -> {
+                        accountingEntry.get().getAccountingEntryLedgers().forEach(ledger -> {
                                 if (ledger.getType().equals("Credit")) {
                                         CreditEntries creditEntry = CreditEntries.builder()
                                                         .creditAccountNumber(ledger.getAccountNumber())
@@ -1001,10 +1001,11 @@ public class EODService {
 
                 List<CustomerJournalDto.CreditEntries> creditEntries = new ArrayList<>();
                 List<CustomerJournalDto.DebitEntries> debitEntries = new ArrayList<>();
-          
+
+
                 try {
 
-                        accountingEntry.getAccountingEntryLedgerRequests().forEach(ledger -> {
+                        accountingEntry.getAccountingEntryLedgers().forEach(ledger -> {
                                 if (ledger.getType().equals("DEBIT")) {
                                         DebitEntries debitEntry = DebitEntries.builder()
                                                         .debitAccountNumber(ledger.getAccountNumber())
@@ -1069,7 +1070,7 @@ public class EODService {
                                         productResponseDto.getResponseData().getAccountingEntry(),
                                         AccountEventEnum.PenaltyRepayment);
 
-                        accountingEntry.get().getAccountingEntryLedgerRequests().forEach(ledger -> {
+                        accountingEntry.get().getAccountingEntryLedgers().forEach(ledger -> {
                                 if (ledger.getType().equals("Credit")) {
                                         CreditEntries creditEntry = CreditEntries.builder()
                                                         .creditAccountNumber(ledger.getAccountNumber())
@@ -1122,6 +1123,7 @@ public class EODService {
 
                 List<CustomerJournalDto.CreditEntries> creditEntries = new ArrayList<>();
 
+
                 try {
 
                         ProductResponseDto productResponseDto = productDetails
@@ -1130,7 +1132,7 @@ public class EODService {
                                         productResponseDto.getResponseData().getAccountingEntry(),
                                         AccountEventEnum.PrincipalRepayment);
 
-                        accountingEntry.get().getAccountingEntryLedgerRequests().forEach(ledger -> {
+                        accountingEntry.get().getAccountingEntryLedgers().forEach(ledger -> {
                                 if (ledger.getType().equals("Credit")) {
                                         CreditEntries creditEntry = CreditEntries.builder()
                                                         .creditAccountNumber(ledger.getAccountNumber())
@@ -1202,7 +1204,7 @@ public class EODService {
                                                                                 .getAccountingEntry(),
                                                                 AccountEventEnum.InterestAccrual);
 
-                                accountingEntry.get().getAccountingEntryLedgerRequests().forEach(ledger -> {
+                                accountingEntry.get().getAccountingEntryLedgers().forEach(ledger -> {
                                         if (ledger.getType().equals("Debit")) {
                                                 DebitEntries debitEntry = DebitEntries.builder()
                                                                 .debitAccountNumber(ledger.getAccountNumber())
@@ -1356,7 +1358,7 @@ public class EODService {
                                 productResponseDto.getResponseData().getAccountingEntry(),
                                 AccountEventEnum.InterestAccrual);
 
-                accountingEntry.get().getAccountingEntryLedgerRequests().forEach(ledger -> {
+                accountingEntry.get().getAccountingEntryLedgers().forEach(ledger -> {
                         if (ledger.getType().equals("Debit")) {
                                 DebitEntries debitEntry = DebitEntries.builder()
                                                 .debitAccountNumber(ledger.getAccountNumber())

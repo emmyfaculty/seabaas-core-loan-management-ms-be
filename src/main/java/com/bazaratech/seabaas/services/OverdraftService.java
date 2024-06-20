@@ -545,7 +545,7 @@ public class OverdraftService {
                     productResponseDto.getResponseData().getAccountingEntry(),
                     AccountEventEnum.OverdraftMapping);
 
-            accountingEntry.get().getAccountingEntryLedgerRequests().forEach(ledger -> {
+            accountingEntry.get().getAccountingEntryLedgers().forEach(ledger -> {
                 if (ledger.getType().equals("Debit")) {
                     DebitEntries debitEntry = DebitEntries.builder()
                             .debitAccountNumber(ledger.getAccountNumber())
@@ -601,6 +601,7 @@ public class OverdraftService {
         List<CustomerJournalDto.CreditEntries> creditEntries = new ArrayList<>();
         List<CustomerJournalDto.DebitEntries> debitEntries = new ArrayList<>();
 
+
         try {
             // get loan product accounting entry details
             ProductResponseDto productResponseDto = productDetails.retrieveProductDetails(overdraft.getProductId());
@@ -608,7 +609,7 @@ public class OverdraftService {
                     productResponseDto.getResponseData().getAccountingEntry(),
                     AccountEventEnum.OverdraftUsage);
 
-            accountingEntry.get().getAccountingEntryLedgerRequests().forEach(ledger -> {
+            accountingEntry.get().getAccountingEntryLedgers().forEach(ledger -> {
 
                 if (ledger.getType().equals("Debit")) {
                     DebitEntries debitEntry = DebitEntries.builder()
@@ -666,9 +667,6 @@ public class OverdraftService {
         List<CustomerJournalDto.DebitEntries> debitEntries = new ArrayList<>();
 
 
-        debitEntries.clear();
-        creditEntries.clear();
-
 
         try {
             // get loan product accounting entry details
@@ -677,7 +675,7 @@ public class OverdraftService {
                     productResponseDto.getResponseData().getAccountingEntry(),
                     AccountEventEnum.PrincipalRepayment);
 
-            accountingEntry.get().getAccountingEntryLedgerRequests().forEach(ledger -> {
+            accountingEntry.get().getAccountingEntryLedgers().forEach(ledger -> {
 
                 if (ledger.getType().equals("Debit")) {
                     DebitEntries debitEntry = DebitEntries.builder()
@@ -732,6 +730,7 @@ public class OverdraftService {
 
     private void postJournalInterestRepayment(OverdraftContractModel overdraft, Double amount) {
 
+
         List<CustomerJournalDto.CreditEntries> creditEntries = new ArrayList<>();
         List<CustomerJournalDto.DebitEntries> debitEntries = new ArrayList<>();
 
@@ -743,7 +742,7 @@ public class OverdraftService {
                     productResponseDto.getResponseData().getAccountingEntry(),
                     AccountEventEnum.InterestRepayment);
 
-            accountingEntry.get().getAccountingEntryLedgerRequests().forEach(ledger -> {
+            accountingEntry.get().getAccountingEntryLedgers().forEach(ledger -> {
                 if (ledger.getType().equals("Debit")) {
                     DebitEntries debitEntry = DebitEntries.builder()
                             .debitAccountNumber(ledger.getAccountNumber())
@@ -808,7 +807,7 @@ public class OverdraftService {
                     productResponseDto.getResponseData().getAccountingEntry(),
                     AccountEventEnum.PenaltyRepayment);
 
-            accountingEntry.get().getAccountingEntryLedgerRequests().forEach(ledger -> {
+            accountingEntry.get().getAccountingEntryLedgers().forEach(ledger -> {
                 if (ledger.getType().equals("Debit")) {
                     DebitEntries debitEntry = DebitEntries.builder()
                             .debitAccountNumber(ledger.getAccountNumber())
@@ -866,6 +865,7 @@ public class OverdraftService {
         List<CustomerJournalDto.CreditEntries> creditEntries = new ArrayList<>();
         List<CustomerJournalDto.DebitEntries> debitEntries = new ArrayList<>();
 
+
         try {
             // get loan product accounting entry details
             ProductResponseDto productResponseDto = productDetails.retrieveProductDetails(overdraft.getProductId());
@@ -873,7 +873,7 @@ public class OverdraftService {
                     productResponseDto.getResponseData().getAccountingEntry(),
                     AccountEventEnum.InterestAccrual);
 
-            accountingEntry.get().getAccountingEntryLedgerRequests().forEach(ledger -> {
+            accountingEntry.get().getAccountingEntryLedgers().forEach(ledger -> {
                 if (ledger.getType().equals("Debit")) {
                     DebitEntries debitEntry = DebitEntries.builder()
                             .debitAccountNumber(ledger.getAccountNumber())

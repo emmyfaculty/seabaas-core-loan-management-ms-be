@@ -504,6 +504,7 @@ public class LoanRestructuringService {
                 List<CustomerJournalDto.CreditEntries> creditEntries = new ArrayList<>();
 
 
+
         log.info(
                 "LoanRestructuringService | Processing full loan liquidation interest payment for Approver branch [{}]",
                 oldLoan.getReviewerBranch());
@@ -513,7 +514,7 @@ public class LoanRestructuringService {
                     productResponseDto.getResponseData().getAccountingEntry(),
                     AccountEventEnum.InterestRepayment);
 
-            accountingEntry.get().getAccountingEntryLedgerRequests().forEach(ledger -> {
+            accountingEntry.get().getAccountingEntryLedgers().forEach(ledger -> {
                 if (ledger.getType().equals("Credit")) {
                     CreditEntries creditEntry = CreditEntries.builder()
                             .creditAccountNumber(ledger.getAccountNumber())
@@ -616,7 +617,7 @@ public class LoanRestructuringService {
                     productResponseDto.getResponseData().getAccountingEntry(),
                     AccountEventEnum.PenaltyRepayment);
 
-            accountingEntry.get().getAccountingEntryLedgerRequests().forEach(ledger -> {
+            accountingEntry.get().getAccountingEntryLedgers().forEach(ledger -> {
                 if (ledger.getType().equals("Credit")) {
                     CreditEntries creditEntry = CreditEntries.builder()
                             .creditAccountNumber(ledger.getAccountNumber())
