@@ -25,6 +25,7 @@ import com.bazaratech.seabaas.repository.LoanRequestRepository;
 import com.bazaratech.seabaas.util.CommonUtil;
 import com.bazaratech.seabaas.util.SystemsAuditUtil;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.RequiredArgsConstructor;
 import lombok.SneakyThrows;
@@ -65,7 +66,7 @@ public class LoanLiquidationService {
     private final ChargeDetailRetriever chargeDetailsRetriever;
     private final LoanRepaymentScheduleRepository loanRepaymentScheduleRepository;
     private final LoanOutstandingBalanceCalculator loanOutstandingBalanceCalculator;
-    ObjectMapper mapper = new ObjectMapper();
+    ObjectMapper mapper = new ObjectMapper().registerModule(new JavaTimeModule());
     public static final String POSTED_TAX_AMOUNT = "tax";
     public static final String POSTED_CHARGE_AMOUNT = "charge";
     public static final String INTEREST_REPAYMENT = "Interest Repayment";
@@ -197,13 +198,15 @@ public class LoanLiquidationService {
             loanLiquidationModel.setDateReviewed(LocalDateTime.now());
 
             if (loanLiquidationReviewDto.getApprovalStatus().equals(LoanRequestReview.REJECTED)) {
+                log.info("LoanLiquidationService | ReviewFullLoanLiquidation : rejecting full loan liquidation");
+
                 loanLiquidationModel.setStatus(LiquidationStatus.DECLINED);
                 loanLiquidationRepository.save(loanLiquidationModel);
                 updateAndStoreLoanRequest(loanLiquidationModel.getLoanRequestId(), LoanStatus.CLOSED_REJECTED, LoanActivityState.CLOSED, userProfileDto);
                 responseMessage = "Full Loan Prepayment request rejected.";
 
             } else if (loanLiquidationReviewDto.getApprovalStatus().equals(LoanRequestReview.APPROVED)) {
-
+                log.info("LoanLiquidationService | ReviewFullLoanLiquidation : Approving full loan liquidation");
                 LoanOutstandingBalanceDto loanOutstandingBalanceDto = loanOutstandingBalanceCalculator.calculate(loan);
 
                 RepaidAmountsDto repaidAmountsDto = processPayment(loanOutstandingBalanceDto,loan, token, false, loanLiquidationModel.getPrepaymentAmount(), auditMetaInfoDto);
@@ -223,6 +226,7 @@ public class LoanLiquidationService {
             }
 
             loanLiquidationRepository.save(loanLiquidationModel);
+            log.info("LoanLiquidationService | ReviewFullLoanLiquidation : Loan liquidation review successfully processed");
 
             systemsAuditUtil.populateSuccessCall(auditLogPublisherService,token,userProfileDto,httpServletRequest, mapper.writeValueAsString(loanLiquidationReviewDto)
                     ,mapper.writeValueAsString(loan), LocalDateTime.now(),"Review full loan liquidation", changedFields.toString(), auditMetaInfoDto.getDebitAccountLedgers(), auditMetaInfoDto.getCreditAccountLedgers(),  loan.getLoanId().toString(),
@@ -230,6 +234,7 @@ public class LoanLiquidationService {
 
             return new ResponseBodyWrapperDto<>(createResponseStatusDto(), responseMessage);
         } catch (Exception ex) {
+            log.info("LoanLiquidationService | ReviewFullLoanLiquidation : Loan liquidation review failed");
             systemsAuditUtil.populateUnsuccessfulCall(auditLogPublisherService,token,userProfileDto,httpServletRequest,
                     mapper.writeValueAsString(loanLiquidationReviewDto), mapper.writeValueAsString(loan == null ? "" : loan), LocalDateTime.now(),
                     "Review full loan liquidation", changedFields.toString(), auditMetaInfoDto.getDebitAccountLedgers(), auditMetaInfoDto.getCreditAccountLedgers(),
@@ -261,13 +266,14 @@ public class LoanLiquidationService {
             loanLiquidationModel.setDateReviewed(LocalDateTime.now());
 
             if (loanLiquidationReviewDto.getApprovalStatus().equals(LoanRequestReview.REJECTED)) {
+                log.info("LoanLiquidationService | ReviewPartialLoanLiquidation : rejecting Partial loan liquidation");
                 loanLiquidationModel.setStatus(LiquidationStatus.DECLINED);
                 loanLiquidationRepository.save(loanLiquidationModel);
                 updateAndStoreLoanRequest(loanLiquidationModel.getLoanRequestId(), LoanStatus.CLOSED_REJECTED, LoanActivityState.CLOSED, userProfileDto);
                 responseMessage = "Partial Loan Prepayment request rejected.";
 
             } else if (loanLiquidationReviewDto.getApprovalStatus().equals(LoanRequestReview.APPROVED)) {
-
+                log.info("LoanLiquidationService | ReviewPartialLoanLiquidation : Approving partial loan liquidation");
                 LoanOutstandingBalanceDto loanOutstandingBalanceDto = loanOutstandingBalanceCalculator.calculate(loan);
 
                 RepaidAmountsDto repaidAmountsDto = processPayment(loanOutstandingBalanceDto,loan, token, true, loanLiquidationModel.getPrepaymentAmount(), auditMetaInfoDto);
@@ -292,13 +298,15 @@ public class LoanLiquidationService {
 
             loanLiquidationRepository.save(loanLiquidationModel);
 
+            log.info("LoanLiquidationService | ReviewPartialLoanLiquidation : Partial Loan liquidation review successfully processed");
+
             systemsAuditUtil.populateSuccessCall(auditLogPublisherService,token,userProfileDto,httpServletRequest, mapper.writeValueAsString(loanLiquidationReviewDto)
                     ,mapper.writeValueAsString(loan), LocalDateTime.now(),"Review partial loan liquidation", changedFields.toString(), auditMetaInfoDto.getDebitAccountLedgers(), auditMetaInfoDto.getCreditAccountLedgers(),  loan.getLoanId().toString(),
                     loan.getPrincipal().toString(), loan.getProductId().toString());
 
             return new ResponseBodyWrapperDto<>(createResponseStatusDto(), responseMessage);
         } catch (Exception ex) {
-
+            log.info("LoanLiquidationService | ReviewPartialLoanLiquidation : Partial Loan liquidation review failed");
             systemsAuditUtil.populateUnsuccessfulCall(auditLogPublisherService,token,userProfileDto,httpServletRequest,
                     mapper.writeValueAsString(loanLiquidationReviewDto), mapper.writeValueAsString(loan == null ? "" : loan), LocalDateTime.now(),
                     "Review full loan liquidation", changedFields.toString(), auditMetaInfoDto.getDebitAccountLedgers(), auditMetaInfoDto.getCreditAccountLedgers(),
