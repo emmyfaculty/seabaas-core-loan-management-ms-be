@@ -55,13 +55,7 @@ import java.time.format.DateTimeFormatter;
 import java.util.*;
 import java.util.stream.Collectors;
 
-import static com.bazaratech.seabaas.util.CommonUtil.extractBranchCode;
-import static com.bazaratech.seabaas.util.CommonUtil.formulateAccountOpeningRequest;
-import static com.bazaratech.seabaas.util.CommonUtil.generateUniqueLoanAccountNumber;
-import static com.bazaratech.seabaas.util.CommonUtil.getLoanResponseBodyDto;
-import static com.bazaratech.seabaas.util.CommonUtil.logLoanActivities;
-import static com.bazaratech.seabaas.util.CommonUtil.populateDisbursementTranches;
-import static com.bazaratech.seabaas.util.CommonUtil.updateGateKeeperFields;
+import static com.bazaratech.seabaas.util.CommonUtil.*;
 
 @Service
 @Slf4j
@@ -688,7 +682,11 @@ public class CorporateLoanService {
         if (loanRequestRepository.findByLoanId(loanId).isPresent()) {
             loanResponse = getLoanResponseBodyDto(loanRequestRepository.findByLoanId(loanId).get());
         } else {
-            loanResponse = getLoanResponseBodyDto(loanRepository.findByLoanId(loanId).get());
+            LoanModel loan = loanRepository.findByLoanId(loanId).get();
+            loanResponse = getLoanResponseBodyDto(loan);
+            List<LoanRepaymentScheduleModel> repaymentSchedules = repaymentScheduleRepository.findByLoanId(loan.getLoanId());
+            LoanRepaymentDto loanRepayment = formulateLoanRepaymentsDto(loan, repaymentSchedules);
+            loanResponse.setLoanRepayments(loanRepayment);
         }
 
         systemsAuditUtil.populateSuccessCall(auditLogPublisherService,token,userProfile,httpServletRequest, "","",startTime,"View", loanMap.toString(),
