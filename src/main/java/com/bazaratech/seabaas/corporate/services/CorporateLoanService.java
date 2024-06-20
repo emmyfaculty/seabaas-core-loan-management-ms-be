@@ -55,13 +55,7 @@ import java.time.format.DateTimeFormatter;
 import java.util.*;
 import java.util.stream.Collectors;
 
-import static com.bazaratech.seabaas.util.CommonUtil.extractBranchCode;
-import static com.bazaratech.seabaas.util.CommonUtil.formulateAccountOpeningRequest;
-import static com.bazaratech.seabaas.util.CommonUtil.generateUniqueLoanAccountNumber;
-import static com.bazaratech.seabaas.util.CommonUtil.getLoanResponseBodyDto;
-import static com.bazaratech.seabaas.util.CommonUtil.logLoanActivities;
-import static com.bazaratech.seabaas.util.CommonUtil.populateDisbursementTranches;
-import static com.bazaratech.seabaas.util.CommonUtil.updateGateKeeperFields;
+import static com.bazaratech.seabaas.util.CommonUtil.*;
 
 @Service
 @Slf4j
@@ -416,14 +410,17 @@ public class CorporateLoanService {
                 }
 
                 if (existingLoanRequestOptional.isPresent()) {
-                    existingLoanRequest.setLastModifiedBy(String.format("%s %s", userProfile.getFirstname(), userProfile.getLastname()));
-                    existingLoanRequest.setLastModifiedById(userProfile.getId());
-                    existingLoanRequest.setLastModifiedDate(getCurrentTimestamp());
-                    existingLoanRequest.setLoanAccount(null);
-                    existingLoanRequest.setIsLoanDraft(false);
-                    existingLoanRequest.setProductName(product.getResponseData().getName());
-                    existingLoanRequest.setLoanTypeId(product.getResponseData().getProductTypeId());
-                    existingLoanRequest.setLoanTypeName(product.getResponseData().getProductTypeName().toUpperCase());
+                    if (!existingLoanRequest.getApplicationStage().equals(LoanActivityState.APPROVED)) {
+                        existingLoanRequest.setLastModifiedBy(String.format("%s %s", userProfile.getFirstname(), userProfile.getLastname()));
+                        existingLoanRequest.setLastModifiedById(userProfile.getId());
+                        existingLoanRequest.setLastModifiedDate(getCurrentTimestamp());
+                        existingLoanRequest.setLoanAccount(null);
+                        existingLoanRequest.setIsLoanDraft(false);
+                        existingLoanRequest.setProductName(product.getResponseData().getName());
+                        existingLoanRequest.setLoanTypeId(product.getResponseData().getProductTypeId());
+                        existingLoanRequest.setLoanTypeName(product.getResponseData().getProductTypeName().toUpperCase());
+                        existingLoanRequest.setApplicationStage(LoanActivityState.IN_REVIEW);
+                    }
                     // Log changed fields
                     loanMap = getChangedFields(originalLoanDto, updatedLoan);
                     if (!loanMap.isEmpty()) {
@@ -435,14 +432,17 @@ public class CorporateLoanService {
                             "", "", loanId.toString(), request.getLoan().getPrincipal().toString(), request.getLoan().getProductId().toString());
                     logLoanActivities(loanId, "MODIFIED", "Corporate loan request booking updated by " + userProfile.getFirstname(), userProfile, "REVIEW", loanActivityRepository);
                 } else {
-                    existingLoan.setLastModifiedBy(String.format("%s %s", userProfile.getFirstname(), userProfile.getLastname()));
-                    existingLoan.setLastModifiedById(userProfile.getId());
-                    existingLoan.setLastModifiedDate(getCurrentTimestamp());
-                    existingLoan.setLoanAccount(null);
-                    existingLoan.setIsLoanDraft(false);
-                    existingLoan.setProductName(product.getResponseData().getName());
-                    existingLoan.setLoanTypeId(product.getResponseData().getProductTypeId());
-                    existingLoan.setLoanTypeName(product.getResponseData().getProductTypeName().toUpperCase());
+                    if (!existingLoan.getApplicationStage().equals(LoanActivityState.APPROVED)) {
+                        existingLoan.setLastModifiedBy(String.format("%s %s", userProfile.getFirstname(), userProfile.getLastname()));
+                        existingLoan.setLastModifiedById(userProfile.getId());
+                        existingLoan.setLastModifiedDate(getCurrentTimestamp());
+                        existingLoan.setLoanAccount(null);
+                        existingLoan.setIsLoanDraft(false);
+                        existingLoan.setProductName(product.getResponseData().getName());
+                        existingLoan.setLoanTypeId(product.getResponseData().getProductTypeId());
+                        existingLoan.setLoanTypeName(product.getResponseData().getProductTypeName().toUpperCase());
+                        existingLoan.setApplicationStage(LoanActivityState.IN_REVIEW);
+                    }
                     // Log changed fields
                     loanMap = getChangedFields(originalLoanDto, updatedLoan);
                     if (!loanMap.isEmpty()) {
@@ -682,7 +682,11 @@ public class CorporateLoanService {
         if (loanRequestRepository.findByLoanId(loanId).isPresent()) {
             loanResponse = getLoanResponseBodyDto(loanRequestRepository.findByLoanId(loanId).get());
         } else {
-            loanResponse = getLoanResponseBodyDto(loanRepository.findByLoanId(loanId).get());
+            LoanModel loan = loanRepository.findByLoanId(loanId).get();
+            loanResponse = getLoanResponseBodyDto(loan);
+            List<LoanRepaymentScheduleModel> repaymentSchedules = repaymentScheduleRepository.findByLoanId(loan.getLoanId());
+            LoanRepaymentDto loanRepayment = formulateLoanRepaymentsDto(loan, repaymentSchedules);
+            loanResponse.setLoanRepayments(loanRepayment);
         }
 
         systemsAuditUtil.populateSuccessCall(auditLogPublisherService,token,userProfile,httpServletRequest, "","",startTime,"View", loanMap.toString(),

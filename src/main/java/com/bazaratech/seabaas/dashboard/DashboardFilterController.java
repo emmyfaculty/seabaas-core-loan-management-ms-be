@@ -209,6 +209,7 @@ public class DashboardFilterController {
         } catch (NotFoundException e) {
             throw new NotFoundException("Loan with loan id: "+loanId+" not found");
         } catch (Exception e) {
+            e.printStackTrace();
             throw new InternalErrorException("An error occurred while deleting the loan");
         }
     }

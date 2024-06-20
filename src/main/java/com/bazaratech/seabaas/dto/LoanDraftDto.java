@@ -82,4 +82,5 @@ public class LoanDraftDto {
     private InterestValueEffectiveDateEnum interestValueEffectiveDate;
     private Timestamp interestValueScheduledDate;
     private String accountId;
+    private Timestamp valueDate;
 }

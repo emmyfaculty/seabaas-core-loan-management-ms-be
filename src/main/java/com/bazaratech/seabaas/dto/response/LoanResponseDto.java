@@ -77,7 +77,7 @@ public class LoanResponseDto {
     private String customerBranch;
     private boolean tranchedDisbursementEnabled;
     private Collection<DisbursementTranche> disbursementTranches;
-
+    private Timestamp valueDate;
     @Setter
     @Getter
     public static class DisbursementTranche {

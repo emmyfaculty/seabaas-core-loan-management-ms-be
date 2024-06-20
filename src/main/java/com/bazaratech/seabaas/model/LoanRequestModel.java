@@ -381,6 +381,10 @@ public class LoanRequestModel implements LoanModelInterface, Serializable {
     @Column(name = "lm_customer_branch")
     private String customerBranch;
 
+    @Column(name = "lm_value_date")
+    @Temporal(TemporalType.TIMESTAMP)
+    private Timestamp valueDate;
+
     @JsonManagedReference
     @OneToMany(fetch = FetchType.EAGER, cascade = CascadeType.ALL, mappedBy = "requestId")
     private Collection<LoanDisbursementModel> disbursements;
