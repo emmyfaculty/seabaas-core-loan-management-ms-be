@@ -57,8 +57,6 @@ public class EODService {
         public static final String POSTED_CHARGE_AMOUNT = "charge";
         public static final String INTEREST_REPAYMENT = "Interest Repayment";
         public static final String PRINCIPAL_REPAYMENT = "Principal Repayment";
-        List<DebitEntries> debitEntries = null;
-        List<CreditEntries> creditEntries = null;
         private final LoanRepository loanRepository;
         private final Logger log = LoggerFactory.getLogger(this.getClass());
         private final LoanRepaymentScheduleRepository loanRepaymentScheduleRepository;
@@ -95,7 +93,8 @@ public class EODService {
                         TaxDetailRetriever taxDetailRetriever, ObjectMapper objectMapper,
                         ChargeDetailRetriever chargeDetailsRetriever, AccountManagementClient accountManagementClient,
                         LoanRepaymentScheduleService loanRepaymentScheduleService,
-                        OverdraftService overdraftService, PerfomanceConfigurationRepository performanceConfigurationRepository) {
+                        OverdraftService overdraftService,
+                        PerfomanceConfigurationRepository performanceConfigurationRepository) {
                 this.loanRepository = loanRepository;
                 this.loanRepaymentScheduleRepository = loanRepaymentScheduleRepository;
                 this.eodRecordRepository = eodRecordRepository;
@@ -124,16 +123,18 @@ public class EODService {
                 startTime = LocalDateTime.now();
                 log.info("EodActivitiesService | STARTED");
 
-            AuditMetaInfoDto auditMetaInfoDto = new AuditMetaInfoDto();
+                AuditMetaInfoDto auditMetaInfoDto = new AuditMetaInfoDto();
                 updateLoanRepaymentStatus(accessToken);
                 processScheduledDisbursement(accessToken, loanMap, httpServletRequest, auditMetaInfoDto);
                 processDisbursedLoans(accessToken);
                 overdraftService.OverDraftEODActivites(accessToken, userProfile);
 
-        systemsAuditUtil.populateSuccessCall(auditLogPublisherService, accessToken, userProfile, httpServletRequest, "",
-                "", startTime, "run-eod-service", changedFields.toString()
-                , auditMetaInfoDto.getDebitAccountLedgers(), auditMetaInfoDto.getCreditAccountLedgers(), auditMetaInfoDto.getLoanEntryInformation(),
-                auditMetaInfoDto.getLoanAmount(), auditMetaInfoDto.getLoanProduct());
+                systemsAuditUtil.populateSuccessCall(auditLogPublisherService, accessToken, userProfile,
+                                httpServletRequest, "",
+                                "", startTime, "run-eod-service", changedFields.toString(),
+                                auditMetaInfoDto.getDebitAccountLedgers(), auditMetaInfoDto.getCreditAccountLedgers(),
+                                auditMetaInfoDto.getLoanEntryInformation(),
+                                auditMetaInfoDto.getLoanAmount(), auditMetaInfoDto.getLoanProduct());
 
                 return EodMessage;
 
@@ -165,9 +166,6 @@ public class EODService {
                                                                         + "]"
                                                                         + " | SCHEDULE ID [" + schedule.getId() + "]");
                                                 }
-
-
-
 
                                         }
                                 });
@@ -358,7 +356,7 @@ public class EODService {
                 EodDumoData = null;
                 CurrentLoanId = loan.getLoanId();
 
-                // update loan performance 
+                // update loan performance
                 loanPerformance(loan);
 
                 loanRepaymentSchedule.forEach(schedule -> {
@@ -937,9 +935,6 @@ public class EODService {
                 log.info("EodActivitiesService | Processing interest payment for Approver branch [{}]",
                                 loan.getReviewerBranch());
 
-                debitEntries.clear();
-                creditEntries.clear();
-                
                 List<CustomerJournalDto.CreditEntries> creditEntries = new ArrayList<>();
 
                 try {
@@ -1004,8 +999,8 @@ public class EODService {
         private void postPenaltyAccuralJournal(LoanModel loan, Double penalty, String accessToken,
                         AccountingEntryDto accountingEntry) {
 
-                debitEntries.clear();
-                creditEntries.clear();
+                List<CustomerJournalDto.CreditEntries> creditEntries = new ArrayList<>();
+                List<CustomerJournalDto.DebitEntries> debitEntries = new ArrayList<>();
 
                 try {
 
@@ -1063,9 +1058,8 @@ public class EODService {
         }
 
         private void postPenaltyPaymentJournal(LoanModel loan, Double penalty, String accessToken) {
-
-                debitEntries.clear();
-                creditEntries.clear();
+          
+                List<CustomerJournalDto.CreditEntries> creditEntries = new ArrayList<>();
 
                 try {
                         // get loan product accounting entry details
@@ -1126,8 +1120,7 @@ public class EODService {
 
         private void postPrincialPaymentJournal(LoanModel loan, Double amountPaid, String accessToken) {
 
-                debitEntries.clear();
-                creditEntries.clear();
+                List<CustomerJournalDto.CreditEntries> creditEntries = new ArrayList<>();
 
                 try {
 
@@ -1191,8 +1184,9 @@ public class EODService {
 
         public void interestAccrualOnDisbursment(LoanModel loan, String accessToken) {
 
-                debitEntries.clear();
-                creditEntries.clear();
+                List<CustomerJournalDto.CreditEntries> creditEntries = new ArrayList<>();
+                List<CustomerJournalDto.DebitEntries> debitEntries = new ArrayList<>();
+
 
                 List<LoanRepaymentScheduleModel> loanRepaymentSchedule = loanRepaymentScheduleRepository
                                 .findByLoanId(loan.getLoanId());
@@ -1349,8 +1343,8 @@ public class EODService {
 
         private void postInterestAccural(LoanModel loan, String accessToken, Double interestAccrued) throws Exception {
 
-                debitEntries.clear();
-                creditEntries.clear();
+                List<CustomerJournalDto.CreditEntries> creditEntries = new ArrayList<>();
+                List<CustomerJournalDto.DebitEntries> debitEntries = new ArrayList<>();
 
                 // get loan product accounting entry details
                 ProductResponseDto productResponseDto = productDetails.retrieveProductDetails(
@@ -1416,11 +1410,13 @@ public class EODService {
 
         private void loanPerformance(LoanModel loan) {
 
-                LoanRepaymentScheduleModel oldestLoanSchedule = loanRepaymentScheduleRepository.findOldestUnpaidSchedule(loan.getLoanId());
-                
+                LoanRepaymentScheduleModel oldestLoanSchedule = loanRepaymentScheduleRepository
+                                .findOldestUnpaidSchedule(loan.getLoanId());
+
                 int dpd = (int) ChronoUnit.DAYS.between(oldestLoanSchedule.getGracePeriod(), LocalDateTime.now());
 
-                PerformanceConfigurationModel performanceConfiguration =  performanceConfigurationRepository.findWhereStartDpdIsGreaterThanEqualAndEndDpdIsLessThanEqual(dpd, dpd);
+                PerformanceConfigurationModel performanceConfiguration = performanceConfigurationRepository
+                                .findWhereStartDpdIsGreaterThanEqualAndEndDpdIsLessThanEqual(dpd, dpd);
 
                 log.info("EodActivitiesService | Loan Performance | Loan ID: {} | DPD: {} | Performance Category: {}",
                                 loan.getLoanId(), dpd, performanceConfiguration);
@@ -1430,7 +1426,6 @@ public class EODService {
                         loan.setPerformanceCategoryName(performanceConfiguration.getLm_name());
                         loanRepository.save(loan);
                 }
-
 
         }
 }
