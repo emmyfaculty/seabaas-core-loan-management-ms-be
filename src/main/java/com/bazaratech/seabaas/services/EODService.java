@@ -1001,7 +1001,7 @@ public class EODService {
 
                 List<CustomerJournalDto.CreditEntries> creditEntries = new ArrayList<>();
                 List<CustomerJournalDto.DebitEntries> debitEntries = new ArrayList<>();
-
+          
                 try {
 
                         accountingEntry.getAccountingEntryLedgerRequests().forEach(ledger -> {
@@ -1058,7 +1058,7 @@ public class EODService {
         }
 
         private void postPenaltyPaymentJournal(LoanModel loan, Double penalty, String accessToken) {
-          
+
                 List<CustomerJournalDto.CreditEntries> creditEntries = new ArrayList<>();
 
                 try {
@@ -1186,7 +1186,6 @@ public class EODService {
 
                 List<CustomerJournalDto.CreditEntries> creditEntries = new ArrayList<>();
                 List<CustomerJournalDto.DebitEntries> debitEntries = new ArrayList<>();
-
 
                 List<LoanRepaymentScheduleModel> loanRepaymentSchedule = loanRepaymentScheduleRepository
                                 .findByLoanId(loan.getLoanId());

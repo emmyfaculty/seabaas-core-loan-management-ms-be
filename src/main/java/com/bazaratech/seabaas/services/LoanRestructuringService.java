@@ -500,7 +500,7 @@ public class LoanRestructuringService {
 
     private void postInterestPaymentJournal(LoanModel oldLoan, String newLoanAccountNumber, Double amountPaid,
             String accessToken, ProductResponseDto productResponseDto) {
-      
+
                 List<CustomerJournalDto.CreditEntries> creditEntries = new ArrayList<>();
 
 
@@ -608,7 +608,7 @@ public class LoanRestructuringService {
     private void postPenaltyPaymentJournal(LoanModel oldLoan, String newLoanAccountNumber, Double penalty,
             String accessToken, ProductResponseDto productResponseDto) {
 
-                List<CustomerJournalDto.CreditEntries> creditEntries = new ArrayList<>();v
+                List<CustomerJournalDto.CreditEntries> creditEntries = new ArrayList<>();
 
         try {
 
