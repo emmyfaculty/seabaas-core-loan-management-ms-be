@@ -207,6 +207,7 @@ public class LoanLiquidationService {
 
             } else if (loanLiquidationReviewDto.getApprovalStatus().equals(LoanRequestReview.APPROVED)) {
                 log.info("LoanLiquidationService | ReviewFullLoanLiquidation : Approving full loan liquidation");
+
                 LoanOutstandingBalanceDto loanOutstandingBalanceDto = loanOutstandingBalanceCalculator.calculate(loan);
 
                 RepaidAmountsDto repaidAmountsDto = processPayment(loanOutstandingBalanceDto,loan, token, false, loanLiquidationModel.getPrepaymentAmount(), auditMetaInfoDto);
@@ -226,6 +227,7 @@ public class LoanLiquidationService {
             }
 
             loanLiquidationRepository.save(loanLiquidationModel);
+
             log.info("LoanLiquidationService | ReviewFullLoanLiquidation : Loan liquidation review successfully processed");
 
             systemsAuditUtil.populateSuccessCall(auditLogPublisherService,token,userProfileDto,httpServletRequest, mapper.writeValueAsString(loanLiquidationReviewDto)

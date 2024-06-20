@@ -125,7 +125,9 @@ public class EODService {
                 startTime = LocalDateTime.now();
                 log.info("EodActivitiesService | STARTED");
 
+
                 AuditMetaInfoDto auditMetaInfoDto = new AuditMetaInfoDto();
+
                 updateLoanRepaymentStatus(accessToken);
                 processScheduledDisbursement(accessToken, loanMap, httpServletRequest, auditMetaInfoDto);
                 processDisbursedLoans(accessToken);
