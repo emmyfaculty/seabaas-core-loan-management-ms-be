@@ -36,5 +36,6 @@ public class LoanResponseBodyDto {
     private Timestamp loanMaturityDate;
     private Timestamp createdOn;
     private Timestamp reviewedOn;
+    private Timestamp bookedDate;
 
 }

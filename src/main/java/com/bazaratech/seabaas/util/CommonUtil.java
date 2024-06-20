@@ -323,6 +323,7 @@ public class CommonUtil {
         loanResponse.setLoanRequestType(existingLoanRequest.getLoanRequestType());
         loanResponse.setCreatedOn(existingLoanRequest.getDateCreated());
         loanResponse.setReviewedOn(existingLoanRequest.getReviewedDate());
+        loanResponse.setBookedDate(existingLoanRequest.getDateCreated());
         return loanResponse;
     }
 

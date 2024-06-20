@@ -83,6 +83,7 @@ public class LoanDto {
     private Timestamp interestValueScheduledDate;
     private String accountUUID;
     private String customerBranch;
+    private Timestamp valueDate;
 
     @Setter
     @Getter
