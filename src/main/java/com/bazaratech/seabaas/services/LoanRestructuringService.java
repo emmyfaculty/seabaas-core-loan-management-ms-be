@@ -502,6 +502,9 @@ public class LoanRestructuringService {
     private void postInterestPaymentJournal(LoanModel oldLoan, String newLoanAccountNumber, Double amountPaid,
             String accessToken, ProductResponseDto productResponseDto) {
 
+        creditEntries.clear();
+
+
         log.info(
                 "LoanRestructuringService | Processing full loan liquidation interest payment for Approver branch [{}]",
                 oldLoan.getReviewerBranch());
@@ -605,6 +608,8 @@ public class LoanRestructuringService {
 
     private void postPenaltyPaymentJournal(LoanModel oldLoan, String newLoanAccountNumber, Double penalty,
             String accessToken, ProductResponseDto productResponseDto) {
+
+        creditEntries.clear();
 
         try {
 

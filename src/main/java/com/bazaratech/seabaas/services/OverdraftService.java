@@ -534,6 +534,9 @@ public class OverdraftService {
 
     private void postJournalMapping(OverdraftContractModel overdraft) {
 
+        debitEntries.clear();
+        creditEntries.clear();
+
         try {
             // get loan product accounting entry details
             ProductResponseDto productResponseDto = productDetails.retrieveProductDetails(overdraft.getProductId());
@@ -593,6 +596,9 @@ public class OverdraftService {
     }
 
     private void postJournalWithdrawal(OverdraftContractModel overdraft, Double amount) {
+
+        debitEntries.clear();
+        creditEntries.clear();
 
         try {
             // get loan product accounting entry details
@@ -654,6 +660,10 @@ public class OverdraftService {
     }
 
     private void postJournalPrincipalRepayment(OverdraftContractModel overdraft, Double amount) {
+
+        debitEntries.clear();
+        creditEntries.clear();
+
 
         try {
             // get loan product accounting entry details
@@ -717,6 +727,9 @@ public class OverdraftService {
 
     private void postJournalInterestRepayment(OverdraftContractModel overdraft, Double amount) {
 
+        debitEntries.clear();
+        creditEntries.clear();
+
         try {
             // get loan product accounting entry details
             ProductResponseDto productResponseDto = productDetails.retrieveProductDetails(overdraft.getProductId());
@@ -777,6 +790,9 @@ public class OverdraftService {
     }
 
     private void postJournalPenaltyRepayment(OverdraftContractModel overdraft, Double amount) {
+
+        debitEntries.clear();
+        creditEntries.clear();
 
         try {
             // get loan product accounting entry details
@@ -839,6 +855,9 @@ public class OverdraftService {
     }
 
     private void postJournalInterestAccural(OverdraftContractModel overdraft, Double amount) {
+
+        debitEntries.clear();
+        creditEntries.clear();
 
         try {
             // get loan product accounting entry details

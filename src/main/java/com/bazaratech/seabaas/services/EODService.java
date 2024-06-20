@@ -937,6 +937,11 @@ public class EODService {
                 log.info("EodActivitiesService | Processing interest payment for Approver branch [{}]",
                                 loan.getReviewerBranch());
 
+                debitEntries.clear();
+                creditEntries.clear();
+                
+                List<CustomerJournalDto.CreditEntries> creditEntries = new ArrayList<>();
+
                 try {
                         ProductResponseDto productResponseDto = productDetails
                                         .retrieveProductDetails(loan.getProductId());
@@ -999,6 +1004,9 @@ public class EODService {
         private void postPenaltyAccuralJournal(LoanModel loan, Double penalty, String accessToken,
                         AccountingEntryDto accountingEntry) {
 
+                debitEntries.clear();
+                creditEntries.clear();
+
                 try {
 
                         accountingEntry.getAccountingEntryLedgerRequests().forEach(ledger -> {
@@ -1055,6 +1063,9 @@ public class EODService {
         }
 
         private void postPenaltyPaymentJournal(LoanModel loan, Double penalty, String accessToken) {
+
+                debitEntries.clear();
+                creditEntries.clear();
 
                 try {
                         // get loan product accounting entry details
@@ -1114,6 +1125,9 @@ public class EODService {
         }
 
         private void postPrincialPaymentJournal(LoanModel loan, Double amountPaid, String accessToken) {
+
+                debitEntries.clear();
+                creditEntries.clear();
 
                 try {
 
@@ -1176,6 +1190,9 @@ public class EODService {
         }
 
         public void interestAccrualOnDisbursment(LoanModel loan, String accessToken) {
+
+                debitEntries.clear();
+                creditEntries.clear();
 
                 List<LoanRepaymentScheduleModel> loanRepaymentSchedule = loanRepaymentScheduleRepository
                                 .findByLoanId(loan.getLoanId());
@@ -1331,6 +1348,9 @@ public class EODService {
         }
 
         private void postInterestAccural(LoanModel loan, String accessToken, Double interestAccrued) throws Exception {
+
+                debitEntries.clear();
+                creditEntries.clear();
 
                 // get loan product accounting entry details
                 ProductResponseDto productResponseDto = productDetails.retrieveProductDetails(
