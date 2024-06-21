@@ -118,7 +118,8 @@ spring:
             max-file-size: 5MB
             max-request-size: 10MB
     flyway:
-        enabled: true        
+        baselineOnMigrate: true
+        enabled: false        
 springdoc:
     api-docs:
         path: /loan-management-api-docs
