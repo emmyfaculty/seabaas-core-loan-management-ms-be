@@ -119,6 +119,7 @@ spring:
             max-request-size: 10MB
     flyway:
         baselineOnMigrate: true
+        baselineVersion: 0.0
         enabled: false        
 springdoc:
     api-docs:
