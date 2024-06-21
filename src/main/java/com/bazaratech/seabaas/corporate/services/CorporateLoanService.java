@@ -563,9 +563,7 @@ public class CorporateLoanService {
                 disbursements = populateDisbursementTranches(updatedLoanRequest, existingLoanRequest.getTranches(), userProfile);
                 disbursements.stream().filter(tranch -> tranch.getTranchId() == 1)
                         .forEach((disbursement) -> disbursement.setScheduledDisbursementDate(LocalDateTime.now())); // update disbursement date to now()
-
                 updatedLoanRequest.setDisbursements(disbursements);
-                loanRequestRepository.save(updatedLoanRequest);
 
                 // Generate & persist in-app notification event and send email notifications to loan iniatiator, and other approvers
                 LoanModel loan = new LoanModel();
@@ -575,7 +573,7 @@ public class CorporateLoanService {
                 emailNotificationService.sendEmailNotificationOnSuccessfulLoanApprovalAction(loan, accessToken);
 
                 if (request.getApprovalStatus().equals(LoanActivityState.APPROVED))
-                    loanDisbursementService.disburseLoanToCustomer(updatedLoanRequest, accessToken, loanMap, httpServletRequest, auditMetaInfoDto);
+                    loanDisbursementService.disburseLoanToCustomer(updatedLoanRequest, disbursements, accessToken, loanMap, httpServletRequest, auditMetaInfoDto);
 
                 loanResponse = getLoanResponseBodyDto(updatedLoanRequest);
 

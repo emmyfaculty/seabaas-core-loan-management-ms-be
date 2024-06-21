@@ -7,10 +7,7 @@ import java.math.BigDecimal;
 import java.sql.Timestamp;
 import java.util.Optional;
 import java.util.UUID;
-import java.time.LocalDateTime;
 import java.util.*;
-import java.util.stream.Collectors;
-
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -36,7 +33,6 @@ import com.bazaratech.seabaas.enums.AccountEventEnum;
 import com.bazaratech.seabaas.enums.ProductTypeEnum;
 import com.bazaratech.seabaas.exceptions.InternalErrorException;
 import com.bazaratech.seabaas.exceptions.NotFoundException;
-import com.bazaratech.seabaas.model.LoanModel;
 import com.bazaratech.seabaas.model.OverdraftContractModel;
 import com.bazaratech.seabaas.model.OverdraftSessionModel;
 import com.bazaratech.seabaas.model.OverdraftTransactionModel;
@@ -44,12 +40,7 @@ import com.bazaratech.seabaas.repository.OverdraftContactRepository;
 import com.bazaratech.seabaas.repository.OverdraftSessionRepository;
 import com.bazaratech.seabaas.repository.OverdraftTransactionRepository;
 import com.bazaratech.seabaas.util.CommonUtil;
-import com.bazaratech.seabaas.util.SystemsAuditUtil;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.google.gson.Gson;
-import com.google.gson.GsonBuilder;
-
-import static com.bazaratech.seabaas.util.CommonUtil.extractBranchCode;
 
 @Service
 public class OverdraftService {
@@ -536,15 +527,10 @@ public class OverdraftService {
 
     }
 
-    private void postJournalMapping(OverdraftContractModel overdraft) throws Exception {
+    private void postJournalMapping(OverdraftContractModel overdraft) {
 
         List<CustomerJournalDto.CreditEntries> creditEntries = new ArrayList<>();
         List<CustomerJournalDto.DebitEntries> debitEntries = new ArrayList<>();
-
-/*
-        List<CustomerJournalDto.CreditEntries> creditEntries = new ArrayList<>();
-        List<CustomerJournalDto.DebitEntries> debitEntries = new ArrayList<>();
-*/
 
         try {
             // get loan product accounting entry details
