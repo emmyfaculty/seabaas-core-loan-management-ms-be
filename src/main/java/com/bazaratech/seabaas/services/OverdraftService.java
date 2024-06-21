@@ -542,6 +542,10 @@ public class OverdraftService {
         List<CustomerJournalDto.DebitEntries> debitEntries = new ArrayList<>();
 
 
+        List<CustomerJournalDto.CreditEntries> creditEntries = new ArrayList<>();
+        List<CustomerJournalDto.DebitEntries> debitEntries = new ArrayList<>();
+
+
         try {
             // get loan product accounting entry details
             ProductResponseDto productResponseDto = productDetails.retrieveProductDetails(overdraft.getProductId());
@@ -606,6 +610,10 @@ public class OverdraftService {
         List<CustomerJournalDto.DebitEntries> debitEntries = new ArrayList<>();
 
 
+        List<CustomerJournalDto.CreditEntries> creditEntries = new ArrayList<>();
+        List<CustomerJournalDto.DebitEntries> debitEntries = new ArrayList<>();
+
+
         try {
             // get loan product accounting entry details
             ProductResponseDto productResponseDto = productDetails.retrieveProductDetails(overdraft.getProductId());
@@ -665,8 +673,9 @@ public class OverdraftService {
         }
     }
 
+
     private void postJournalPrincipalRepayment(OverdraftContractModel overdraft, Double amount) throws Exception {
-       
+     
         List<CustomerJournalDto.CreditEntries> creditEntries = new ArrayList<>();
         List<CustomerJournalDto.DebitEntries> debitEntries = new ArrayList<>();
 
@@ -740,6 +749,11 @@ public class OverdraftService {
         List<CustomerJournalDto.DebitEntries> debitEntries = new ArrayList<>();
 
 
+
+        List<CustomerJournalDto.CreditEntries> creditEntries = new ArrayList<>();
+        List<CustomerJournalDto.DebitEntries> debitEntries = new ArrayList<>();
+
+
         try {
             // get loan product accounting entry details
             ProductResponseDto productResponseDto = productDetails.retrieveProductDetails(overdraft.getProductId());
@@ -800,6 +814,10 @@ public class OverdraftService {
     }
 
     private void postJournalPenaltyRepayment(OverdraftContractModel overdraft, Double amount) throws Exception {
+
+        List<CustomerJournalDto.CreditEntries> creditEntries = new ArrayList<>();
+        List<CustomerJournalDto.DebitEntries> debitEntries = new ArrayList<>();
+
 
         List<CustomerJournalDto.CreditEntries> creditEntries = new ArrayList<>();
         List<CustomerJournalDto.DebitEntries> debitEntries = new ArrayList<>();
@@ -866,6 +884,10 @@ public class OverdraftService {
     }
 
     private void postJournalInterestAccural(OverdraftContractModel overdraft, Double amount) throws Exception {
+
+        List<CustomerJournalDto.CreditEntries> creditEntries = new ArrayList<>();
+        List<CustomerJournalDto.DebitEntries> debitEntries = new ArrayList<>();
+
 
         List<CustomerJournalDto.CreditEntries> creditEntries = new ArrayList<>();
         List<CustomerJournalDto.DebitEntries> debitEntries = new ArrayList<>();
