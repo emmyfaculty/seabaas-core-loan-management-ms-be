@@ -1289,7 +1289,8 @@ public class EODService {
                         }
 
                         Double accrueInterest = 0.0;
-                        Double currentInterestAccrued = loanRepaymentSchedule.get(i).getInterestAccrued();
+                        Double currentInterestAccrued = loanRepaymentSchedule.get(i).getInterestAccrued() == null ? 0.0
+                                        : loanRepaymentSchedule.get(i).getInterestAccrued();
                         EffectiveLoanDetailsDto effectiveLoanDetails = LoanRepaymentScheduleService
                                         .getEffectiveLoanDetails(loan);
 

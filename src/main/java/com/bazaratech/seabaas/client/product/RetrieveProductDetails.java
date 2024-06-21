@@ -4,6 +4,9 @@ import com.bazaratech.seabaas.dto.ProductResponseDto;
 import com.bazaratech.seabaas.exceptions.InternalErrorException;
 import com.bazaratech.seabaas.exceptions.NotFoundException;
 import com.bazaratech.seabaas.exceptions.UnProcessableEntityException;
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.ObjectMapper;
+
 import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Service;
 import org.slf4j.Logger;
@@ -16,12 +19,14 @@ public class RetrieveProductDetails {
 
     private final ProductRetrieverClient productRetrieverClient;
     private final Logger log = LoggerFactory.getLogger(this.getClass());
+    private final ObjectMapper objectMapper;
 
-    public RetrieveProductDetails(ProductRetrieverClient productRetrieverClient) {
+    public RetrieveProductDetails(ProductRetrieverClient productRetrieverClient, ObjectMapper objectMapper) {
         this.productRetrieverClient = productRetrieverClient;
+        this.objectMapper = objectMapper;
     }
 
-    public ProductResponseDto retrieveProductDetails(UUID productId) {
+    public ProductResponseDto retrieveProductDetails(UUID productId)  {
 
         ResponseEntity<ProductResponseDto> response = productRetrieverClient.fetchProductDetails(productId);
 
