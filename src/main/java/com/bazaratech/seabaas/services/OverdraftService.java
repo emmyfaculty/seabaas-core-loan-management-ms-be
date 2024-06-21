@@ -116,7 +116,7 @@ public class OverdraftService {
             overdraftContractModel.setProductName(productResponseDto.getResponseData().getName());
             overdraftContractModel.setMaxPrincipalLimit(productResponseDto.getResponseData().getMaxLoanPrincipal());
             overdraftContractModel.setMinPrincipalLimit(productResponseDto.getResponseData().getMinLoanPrincipal());
-            overdraftContractModel.setTotalPrincipal(overdraftContractDto.getOverdraftLimit());
+            overdraftContractModel.setTotalPrincipal(0.0);
             overdraftContractModel.setInterestRate(overdraftContractDto.getInterestRate());
             overdraftContractModel.setStatus("ACTIVE");
             overdraftContractModel.setCurrency(productResponseDto.getResponseData().getCurrency());
@@ -274,6 +274,9 @@ public class OverdraftService {
 
                 if (overdraftSessionPromise.isPresent()) {
                     OverdraftSessionModel currentOverdraftSession = overdraftSessionPromise.get();
+
+                    log.info("Overdraft Session getMaxPrincipalimit: {}", overdraftContract.getMaxPrincipalLimit());
+                    log.info("Overdraft Session getPrincipal: {}", currentOverdraftSession.getPrincipal());
 
                     if (overdraftContract.getMaxPrincipalLimit() < (currentOverdraftSession.getPrincipal()
                             + currentOverdraftSession.getAccruedInterest() + currentOverdraftSession.getPenalty()
@@ -527,7 +530,7 @@ public class OverdraftService {
 
     }
 
-    private void postJournalMapping(OverdraftContractModel overdraft) {
+    private void postJournalMapping(OverdraftContractModel overdraft) throws Exception {
 
         List<CustomerJournalDto.CreditEntries> creditEntries = new ArrayList<>();
         List<CustomerJournalDto.DebitEntries> debitEntries = new ArrayList<>();
@@ -653,7 +656,6 @@ public class OverdraftService {
             throw e;
         }
     }
-
 
     private void postJournalPrincipalRepayment(OverdraftContractModel overdraft, Double amount) throws Exception {
 

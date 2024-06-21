@@ -19,9 +19,13 @@ import java.util.UUID;
 public class RetrieveProductDetails {
 
     private final ProductRetrieverClient productRetrieverClient;
+    private final Logger log = LoggerFactory.getLogger(this.getClass());
+    private final ObjectMapper objectMapper;
 
-    public RetrieveProductDetails(ProductRetrieverClient productRetrieverClient) {
+
+    public RetrieveProductDetails(ProductRetrieverClient productRetrieverClient, ObjectMapper objectMapper) {
         this.productRetrieverClient = productRetrieverClient;
+        this.objectMapper = objectMapper;
     }
 
     public ProductResponseDto retrieveProductDetails(UUID productId)  {
