@@ -112,7 +112,7 @@ public class OverdraftService {
             overdraftContractModel.setCustomerId(overdraftContractDto.getCustomerId());
             overdraftContractModel.setProductId(overdraftContractDto.getProductId());
             overdraftContractModel.setProductName(productResponseDto.getResponseData().getName());
-            overdraftContractModel.setMaxPrincipalLimit(productResponseDto.getResponseData().getMaxLoanPrincipal());
+            overdraftContractModel.setMaxPrincipalLimit(overdraftContractDto.getOverdraftLimit());
             overdraftContractModel.setMinPrincipalLimit(productResponseDto.getResponseData().getMinLoanPrincipal());
             overdraftContractModel.setTotalPrincipal(0.0);
             overdraftContractModel.setInterestRate(overdraftContractDto.getInterestRate());
