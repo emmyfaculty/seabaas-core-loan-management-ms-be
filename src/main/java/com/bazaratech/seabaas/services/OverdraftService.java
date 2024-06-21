@@ -58,10 +58,10 @@ public class OverdraftService {
 
     @Autowired
     public OverdraftService(RetrieveProductDetails productDetails, ObjectMapper objectMapper,
-            LoanDisbursementService loanDisbursementService, OverdraftContactRepository overdraftContactRepository,
-            AccountManagementClient accountManagementClient,
-            OverdraftTransactionRepository overdraftTransactionRepository,
-            OverdraftSessionRepository overdraftSessionRepository, AccountRetrieverClient accountRetrieverClient) {
+                            LoanDisbursementService loanDisbursementService, OverdraftContactRepository overdraftContactRepository,
+                            AccountManagementClient accountManagementClient,
+                            OverdraftTransactionRepository overdraftTransactionRepository,
+                            OverdraftSessionRepository overdraftSessionRepository, AccountRetrieverClient accountRetrieverClient) {
         this.productDetails = productDetails;
         this.overdraftContactRepository = overdraftContactRepository;
         this.accountManagementClient = accountManagementClient;
@@ -73,7 +73,7 @@ public class OverdraftService {
     }
 
     public OverdraftContractModel CreateOverdraftContract(OverdraftContractDto overdraftContractDto,
-            UserProfileDto userProfileDto, String token) {
+                                                          UserProfileDto userProfileDto, String token) {
 
         ProductResponseDto productResponseDto;
         OverdraftContractModel overdraftContractModel = new OverdraftContractModel();
@@ -139,7 +139,7 @@ public class OverdraftService {
 
         if (productResponseDto.getResponseData().getMaxLoanPrincipal() < overdraftContractDto.getOverdraftLimit()
                 || productResponseDto.getResponseData().getMinLoanPrincipal() > overdraftContractDto
-                        .getOverdraftLimit()) {
+                .getOverdraftLimit()) {
             log.error("Overdraft Create | Exception: overdraft limit not within product limit range");
             throw new InternalErrorException(
                     "Overdraft Create | Exception: overdraft limit not within product limit range");
@@ -179,7 +179,7 @@ public class OverdraftService {
             log.info("Overdraft Create | Account Update Response: {}", response);
 
             if (response.getStatusCode().is2xxSuccessful()) { // Create overdraft contract if account update is
-                                                              // successful
+                // successful
                 return overdraftContactRepository.save(overdraftContractModel);
             } else {
                 // reverse journal transaction
@@ -223,7 +223,7 @@ public class OverdraftService {
                     .updateAccount(accountUpdateRequestDto, token);
 
             if (response.getStatusCode().is2xxSuccessful()) { // cancel overdraft contract if account update is
-                                                              // successful
+                // successful
                 overdraftContactRepository.save(overdraftContractModel);
             } else {
                 throw new InternalErrorException(
@@ -656,7 +656,7 @@ public class OverdraftService {
 
 
     private void postJournalPrincipalRepayment(OverdraftContractModel overdraft, Double amount) throws Exception {
-     
+
         List<CustomerJournalDto.CreditEntries> creditEntries = new ArrayList<>();
         List<CustomerJournalDto.DebitEntries> debitEntries = new ArrayList<>();
 

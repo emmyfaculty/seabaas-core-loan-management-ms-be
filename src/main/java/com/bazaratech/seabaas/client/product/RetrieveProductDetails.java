@@ -1,5 +1,6 @@
 package com.bazaratech.seabaas.client.product;
 
+import com.bazaratech.seabaas.dto.ObligorLimitResponseDto;
 import com.bazaratech.seabaas.dto.ProductResponseDto;
 import com.bazaratech.seabaas.exceptions.InternalErrorException;
 import com.bazaratech.seabaas.exceptions.NotFoundException;
@@ -18,12 +19,9 @@ import java.util.UUID;
 public class RetrieveProductDetails {
 
     private final ProductRetrieverClient productRetrieverClient;
-    private final Logger log = LoggerFactory.getLogger(this.getClass());
-    private final ObjectMapper objectMapper;
 
-    public RetrieveProductDetails(ProductRetrieverClient productRetrieverClient, ObjectMapper objectMapper) {
+    public RetrieveProductDetails(ProductRetrieverClient productRetrieverClient) {
         this.productRetrieverClient = productRetrieverClient;
-        this.objectMapper = objectMapper;
     }
 
     public ProductResponseDto retrieveProductDetails(UUID productId)  {
@@ -42,6 +40,19 @@ public class RetrieveProductDetails {
             return response.getBody();
         } else if (response.getStatusCode().is4xxClientError()) {
             throw new NotFoundException("Product with product id: " + productId + " not found");
+        } else {
+            throw new InternalErrorException("Oops! An error occurred while processing your request. Kindly contact systems administrator");
+        }
+    }
+
+    public ObligorLimitResponseDto retrieveObligorLimit(String customerCategory, String token){
+        ResponseEntity<ObligorLimitResponseDto> obligorLimitDetails = productRetrieverClient.fetchObligorLimitDetails(customerCategory, token);
+
+        if (obligorLimitDetails.getStatusCode().is2xxSuccessful()) {
+
+            return obligorLimitDetails.getBody();
+        } else if (obligorLimitDetails.getStatusCode().is4xxClientError()) {
+            throw new NotFoundException("Obligor limit for customer category: " + customerCategory + " not found");
         } else {
             throw new InternalErrorException("Oops! An error occurred while processing your request. Kindly contact systems administrator");
         }
