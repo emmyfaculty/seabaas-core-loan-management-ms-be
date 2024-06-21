@@ -5,8 +5,6 @@ import static com.bazaratech.seabaas.util.DateTimeUtil.getUTCDateTimeStamp;
 
 import java.math.BigDecimal;
 import java.sql.Timestamp;
-import java.util.Optional;
-import java.util.UUID;
 import java.util.*;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -194,7 +192,7 @@ public class OverdraftService {
     }
 
     public void CancelOverdraftContract(UUID AccountUUID, String token, UserProfileDto userProfileDto) {
-        OverdraftContractModel overdraftContractModel = overdraftContactRepository.findByAccountUUID(AccountUUID)
+        OverdraftContractModel overdraftContractModel = overdraftContactRepository.findByAccountUUIDAndStatus(AccountUUID, "ACTIVE")
                 .orElse(null);
 
         if (overdraftContractModel == null) {
