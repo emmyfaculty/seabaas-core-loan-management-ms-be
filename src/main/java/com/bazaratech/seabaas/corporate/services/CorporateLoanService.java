@@ -85,6 +85,8 @@ public class CorporateLoanService {
 
     Map<String, String> loanMap = new HashMap<>();
     private final LoanRepaymentScheduleService loanRepaymentScheduleService;
+    ObligorLimitResponseDto obligorLimitResponseDto = new ObligorLimitResponseDto();
+    private static final String CUSTOMER_CATEGORY = "Corporate";
 
 
     @Autowired
@@ -125,7 +127,11 @@ public class CorporateLoanService {
         //retrieving the product to validate all the product related checks before creating the loan
         try {
             product = retrieveProductDetails.retrieveProductDetails(request.getLoan().getProductId());
-            //userProfile = getUserDetails(retrieveUserDetailsService, token);
+            obligorLimitResponseDto = retrieveProductDetails.retrieveObligorLimit(CUSTOMER_CATEGORY, "Bearer "+token);
+            BigDecimal obligorLimit = obligorLimitResponseDto.getResponseData().get(0).getAllowedAmount();
+
+            customerWithinAllowedObligorLimit(loanRepository, loanRequestRepository,request,obligorLimit);
+
         } catch (Exception e) {
             systemsAuditUtil.populateUnsuccessfulCall(auditLogPublisherService,token,userProfile,httpServletRequest, mapper.writeValueAsString(request),"",startTime,"New Booking", loanMap.toString(),
                     "", "", "", request.getLoan().getPrincipal().toString(), request.getLoan().getProductId().toString());
@@ -355,6 +361,10 @@ public class CorporateLoanService {
         tokenMap.put("ACCESS_TOKEN", token);
         LoanDto updatedLoan = request.getLoan();
         ProductResponseDto product = retrieveProductDetails.retrieveProductDetails(updatedLoan.getProductId());
+        obligorLimitResponseDto = retrieveProductDetails.retrieveObligorLimit(CUSTOMER_CATEGORY, "Bearer "+token);
+        BigDecimal obligorLimit = obligorLimitResponseDto.getResponseData().get(0).getAllowedAmount();
+
+        customerWithinAllowedObligorLimit(loanRepository, loanRequestRepository,request,obligorLimit);
 
         LoanResponseBodyDto loanResponse = new LoanResponseBodyDto();
         LoanDto originalLoanDto = new LoanDto();
@@ -563,9 +573,7 @@ public class CorporateLoanService {
                 disbursements = populateDisbursementTranches(updatedLoanRequest, existingLoanRequest.getTranches(), userProfile);
                 disbursements.stream().filter(tranch -> tranch.getTranchId() == 1)
                         .forEach((disbursement) -> disbursement.setScheduledDisbursementDate(LocalDateTime.now())); // update disbursement date to now()
-
                 updatedLoanRequest.setDisbursements(disbursements);
-                loanRequestRepository.save(updatedLoanRequest);
 
                 // Generate & persist in-app notification event and send email notifications to loan iniatiator, and other approvers
                 LoanModel loan = new LoanModel();
@@ -575,7 +583,7 @@ public class CorporateLoanService {
                 emailNotificationService.sendEmailNotificationOnSuccessfulLoanApprovalAction(loan, accessToken);
 
                 if (request.getApprovalStatus().equals(LoanActivityState.APPROVED))
-                    loanDisbursementService.disburseLoanToCustomer(updatedLoanRequest, accessToken, loanMap, httpServletRequest, auditMetaInfoDto);
+                    loanDisbursementService.disburseLoanToCustomer(updatedLoanRequest, disbursements, accessToken, loanMap, httpServletRequest, auditMetaInfoDto);
 
                 loanResponse = getLoanResponseBodyDto(updatedLoanRequest);
 

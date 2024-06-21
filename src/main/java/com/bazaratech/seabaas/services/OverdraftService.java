@@ -7,10 +7,7 @@ import java.math.BigDecimal;
 import java.sql.Timestamp;
 import java.util.Optional;
 import java.util.UUID;
-import java.time.LocalDateTime;
 import java.util.*;
-import java.util.stream.Collectors;
-
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -36,7 +33,6 @@ import com.bazaratech.seabaas.enums.AccountEventEnum;
 import com.bazaratech.seabaas.enums.ProductTypeEnum;
 import com.bazaratech.seabaas.exceptions.InternalErrorException;
 import com.bazaratech.seabaas.exceptions.NotFoundException;
-import com.bazaratech.seabaas.model.LoanModel;
 import com.bazaratech.seabaas.model.OverdraftContractModel;
 import com.bazaratech.seabaas.model.OverdraftSessionModel;
 import com.bazaratech.seabaas.model.OverdraftTransactionModel;
@@ -44,12 +40,7 @@ import com.bazaratech.seabaas.repository.OverdraftContactRepository;
 import com.bazaratech.seabaas.repository.OverdraftSessionRepository;
 import com.bazaratech.seabaas.repository.OverdraftTransactionRepository;
 import com.bazaratech.seabaas.util.CommonUtil;
-import com.bazaratech.seabaas.util.SystemsAuditUtil;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.google.gson.Gson;
-import com.google.gson.GsonBuilder;
-
-import static com.bazaratech.seabaas.util.CommonUtil.extractBranchCode;
 
 @Service
 public class OverdraftService {
@@ -67,10 +58,10 @@ public class OverdraftService {
 
     @Autowired
     public OverdraftService(RetrieveProductDetails productDetails, ObjectMapper objectMapper,
-            LoanDisbursementService loanDisbursementService, OverdraftContactRepository overdraftContactRepository,
-            AccountManagementClient accountManagementClient,
-            OverdraftTransactionRepository overdraftTransactionRepository,
-            OverdraftSessionRepository overdraftSessionRepository, AccountRetrieverClient accountRetrieverClient) {
+                            LoanDisbursementService loanDisbursementService, OverdraftContactRepository overdraftContactRepository,
+                            AccountManagementClient accountManagementClient,
+                            OverdraftTransactionRepository overdraftTransactionRepository,
+                            OverdraftSessionRepository overdraftSessionRepository, AccountRetrieverClient accountRetrieverClient) {
         this.productDetails = productDetails;
         this.overdraftContactRepository = overdraftContactRepository;
         this.accountManagementClient = accountManagementClient;
@@ -82,7 +73,7 @@ public class OverdraftService {
     }
 
     public OverdraftContractModel CreateOverdraftContract(OverdraftContractDto overdraftContractDto,
-            UserProfileDto userProfileDto, String token) {
+                                                          UserProfileDto userProfileDto, String token) {
 
         ProductResponseDto productResponseDto;
         OverdraftContractModel overdraftContractModel = new OverdraftContractModel();
@@ -125,7 +116,7 @@ public class OverdraftService {
             overdraftContractModel.setProductName(productResponseDto.getResponseData().getName());
             overdraftContractModel.setMaxPrincipalLimit(productResponseDto.getResponseData().getMaxLoanPrincipal());
             overdraftContractModel.setMinPrincipalLimit(productResponseDto.getResponseData().getMinLoanPrincipal());
-            overdraftContractModel.setTotalPrincipal(overdraftContractDto.getOverdraftLimit());
+            overdraftContractModel.setTotalPrincipal(0.0);
             overdraftContractModel.setInterestRate(overdraftContractDto.getInterestRate());
             overdraftContractModel.setStatus("ACTIVE");
             overdraftContractModel.setCurrency(productResponseDto.getResponseData().getCurrency());
@@ -148,7 +139,7 @@ public class OverdraftService {
 
         if (productResponseDto.getResponseData().getMaxLoanPrincipal() < overdraftContractDto.getOverdraftLimit()
                 || productResponseDto.getResponseData().getMinLoanPrincipal() > overdraftContractDto
-                        .getOverdraftLimit()) {
+                .getOverdraftLimit()) {
             log.error("Overdraft Create | Exception: overdraft limit not within product limit range");
             throw new InternalErrorException(
                     "Overdraft Create | Exception: overdraft limit not within product limit range");
@@ -188,7 +179,7 @@ public class OverdraftService {
             log.info("Overdraft Create | Account Update Response: {}", response);
 
             if (response.getStatusCode().is2xxSuccessful()) { // Create overdraft contract if account update is
-                                                              // successful
+                // successful
                 return overdraftContactRepository.save(overdraftContractModel);
             } else {
                 // reverse journal transaction
@@ -232,7 +223,7 @@ public class OverdraftService {
                     .updateAccount(accountUpdateRequestDto, token);
 
             if (response.getStatusCode().is2xxSuccessful()) { // cancel overdraft contract if account update is
-                                                              // successful
+                // successful
                 overdraftContactRepository.save(overdraftContractModel);
             } else {
                 throw new InternalErrorException(
@@ -283,6 +274,9 @@ public class OverdraftService {
 
                 if (overdraftSessionPromise.isPresent()) {
                     OverdraftSessionModel currentOverdraftSession = overdraftSessionPromise.get();
+
+                    log.info("Overdraft Session getMaxPrincipalimit: {}", overdraftContract.getMaxPrincipalLimit());
+                    log.info("Overdraft Session getPrincipal: {}", currentOverdraftSession.getPrincipal());
 
                     if (overdraftContract.getMaxPrincipalLimit() < (currentOverdraftSession.getPrincipal()
                             + currentOverdraftSession.getAccruedInterest() + currentOverdraftSession.getPenalty()
@@ -541,11 +535,6 @@ public class OverdraftService {
         List<CustomerJournalDto.CreditEntries> creditEntries = new ArrayList<>();
         List<CustomerJournalDto.DebitEntries> debitEntries = new ArrayList<>();
 
-/*
-        List<CustomerJournalDto.CreditEntries> creditEntries = new ArrayList<>();
-        List<CustomerJournalDto.DebitEntries> debitEntries = new ArrayList<>();
-*/
-
         try {
             // get loan product accounting entry details
             ProductResponseDto productResponseDto = productDetails.retrieveProductDetails(overdraft.getProductId());
@@ -668,9 +657,8 @@ public class OverdraftService {
         }
     }
 
-
     private void postJournalPrincipalRepayment(OverdraftContractModel overdraft, Double amount) throws Exception {
-     
+
         List<CustomerJournalDto.CreditEntries> creditEntries = new ArrayList<>();
         List<CustomerJournalDto.DebitEntries> debitEntries = new ArrayList<>();
 

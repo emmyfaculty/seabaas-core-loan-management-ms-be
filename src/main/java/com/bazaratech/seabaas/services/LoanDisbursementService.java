@@ -44,6 +44,7 @@ import java.sql.Timestamp;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.*;
+import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 
 
@@ -100,7 +101,8 @@ public class LoanDisbursementService {
         this.inAppNotificationService = inAppNotificationService;
     }
 
-    public void disburseLoanToCustomer(LoanRequestModel loanRequest, String accessToken, Map<String, String> loanMap, HttpServletRequest httpServletRequest, AuditMetaInfoDto auditMetaInfoDto) {
+    public void disburseLoanToCustomer(LoanRequestModel loanRequest, Collection<LoanDisbursementModel> loanDisbursements, String accessToken, Map<String, String> loanMap,
+                                       HttpServletRequest httpServletRequest, AuditMetaInfoDto auditMetaInfoDto) {
 
         UserProfileDto userProfile = CommonUtil.getUserDetails(retrieveUserDetailsService, accessToken);
         AccountEventEnum eventName = AccountEventEnum.Disbursement;
@@ -130,7 +132,6 @@ public class LoanDisbursementService {
                 transferEquityContributionAmount(loanRequest, accessToken);
             }
 
-            List<LoanDisbursementModel> loanDisbursements = loanDisbursementsRepository.findAllByRequestId(loanRequest.getRequestId());
             loanDisbursements.stream()
                     .filter(disbursement -> (loanRequest.getStatus().equals(LoanStatus.APPROVED) || loanRequest.getStatus().equals(LoanStatus.DISBURSED)) && disbursement.getDisbursementStatus().equals(DisbursementStatusEnum.PENDING))
                     .filter(disbursement -> (loanRequest.getDisburseMethod().equals(DisbursementMethodEnum.ON_APPROVAL) && disbursement.getTranchId() == 1) ||
@@ -190,65 +191,71 @@ public class LoanDisbursementService {
                         .build();
                 String customerJournalRequestString = objectMapper.writeValueAsString(customerJournalDto);
                 JournalResponseStatus journalStatusResponse = postJournalEntry(customerJournalDto);
-                if (!journalStatusResponse.is_posting_success()) {
-                    log.error("LoanDisbursementService | disburseLoanInTranchesToCustomer | Disbursement Failed. Journal posting could not be completed: error: {} ",
-                            journalStatusResponse.getError_message());
-                    throw new InternalErrorException("Disbursement Failed. Journal posting could not be completed: error: " + journalStatusResponse.getError_message());
-                }
+                if (journalStatusResponse.is_posting_success()){
+                    if (loanRequest.getLoanId() == null) {
+                        LoanModel loanModel = new LoanModel();
+                        BeanUtils.copyProperties(loanRequest, loanModel);
+                        loanModel.setStatus(LoanStatus.DISBURSED);
+                        loanModel.setDateCreated(Timestamp.valueOf(LocalDateTime.now()));
+                        loanModel.setApplicationStage(LoanActivityState.PERFORMING);
+                        loanModel.setIsLoanRecord(true);
+                        loanModel.setIsLoanRequest(false);
+                        loanModel.setDisburseDate(Timestamp.valueOf(LocalDateTime.now()));
+                        LoanModel updatedLoanModel = loanRepository.save(loanModel);
+                        loanId = updatedLoanModel.getLoanId();
+                        UUID finalLoanId = loanId;
+                        loanDisbursements.stream()
+                                .forEach(disbursementModel -> {
+                                    disbursementModel.setLoanId(finalLoanId);
+                                    loanDisbursementsRepository.save(disbursementModel);
+                                });
 
-                if (loanRequest.getLoanId() == null) {
-                    loanDisbursementsRepository.saveAll(updatedLoanDisbursementModels);
-                    LoanModel loanModel = new LoanModel();
-                    BeanUtils.copyProperties(loanRequest, loanModel);
-                    loanModel.setStatus(LoanStatus.DISBURSED);
-                    loanModel.setDateCreated(Timestamp.valueOf(LocalDateTime.now()));
-                    loanModel.setApplicationStage(LoanActivityState.PERFORMING);
-                    loanModel.setIsLoanRecord(true);
-                    loanModel.setIsLoanRequest(false);
-                    loanModel.setDisburseDate(Timestamp.valueOf(LocalDateTime.now()));
-                    LoanModel updatedLoanModel = loanRepository.save(loanModel);
-                    loanId = updatedLoanModel.getLoanId();
+                        updateLoanRestructureWithLoanId(loanRequest, updatedLoanModel, userProfile);
+                        loanRequest.setLoanId(updatedLoanModel.getLoanId());
+                        loanRequest.setIsLoanRequest(false);
+                        loanRequest.setIsLoanRecord(false);
+                        loanRequest.setIsLoanDraft(false);
+                        loanRequestRepository.save(loanRequest);
 
-                    updateLoanRestructureWithLoanId(loanRequest, updatedLoanModel, userProfile);
-                    loanRequest.setLoanId(updatedLoanModel.getLoanId());
-                    loanRequest.setIsLoanRequest(false);
-                    loanRequest.setIsLoanRecord(false);
-                    loanRequest.setIsLoanDraft(false);
-                    loanRequestRepository.save(loanRequest);
+                        auditMetaInfoDto.setLoanAmount(loanModel.getPrincipal().toString());
+                        auditMetaInfoDto.setLoanProduct(loanModel.getPrincipal().toString());
+                        auditMetaInfoDto.setLoanEntryInformation(loanModel.getLoanId().toString());
 
-                    auditMetaInfoDto.setLoanAmount(loanModel.getPrincipal().toString());
-                    auditMetaInfoDto.setLoanProduct(loanModel.getPrincipal().toString());
-                    auditMetaInfoDto.setLoanEntryInformation(loanModel.getLoanId().toString());
+                        //upon successful disbursement generate repayment schedule
+                        generateRepaymentSchedule(updatedLoanModel.getLoanId(), accessToken, userProfile, loanMap, httpServletRequest);
+                    }
 
-                    //upon successful disbursement generate repayment schedule
-                    generateRepaymentSchedule(updatedLoanModel.getLoanId(), accessToken, userProfile, loanMap, httpServletRequest);
-                }
-
-                Double totalDisbursedAmount;
-                if (loanId != null && loanDisbursementsRepository.findAllByLoanId(loanId) != null) {
-                    totalDisbursedAmount = loanDisbursementsRepository.findAllByLoanId(loanId).stream()
-                            .filter(disbursement -> disbursement.getDisbursementStatus().equals(DisbursementStatusEnum.DISBURSED))
-                            .mapToDouble(disbursement -> disbursement.getAmount().doubleValue())
-                            .sum();
-
-                    if (totalDisbursedAmount > 0.00) {
-                        LoanModel loan = loanRepository.findByLoanId(loanId).get();
-                        loan.setDisburseAmount(BigDecimal.valueOf(totalDisbursedAmount));
-                        loan.setLastModifiedBy(userProfile.getUsername());
-                        loan.setLastModifiedById(userProfile.getId());
-                        loan.setLastModifiedDate(Timestamp.valueOf(LocalDateTime.now()));
-                        loan.setDisburseDate(Timestamp.valueOf(LocalDateTime.now()));
-                        loanRepository.save(loan);
-
+                    Double totalDisbursedAmount;
+                    if (loanId != null) {
                         // log transaction requests payloads and responses into the respective disbursements records & chargesAndTax records
                         updateAndSaveDisbursements(loanRequest, updatedLoanDisbursementModels, customerJournalRequestString, journalStatusResponse);
                         updateAndSaveChargesAndTaxes(loanRequest, customerJournalRequestString, journalStatusResponse);
 
-                        // Generate & persist in-app notification event and send email notifications to loan iniatiator, and other approvers
-                        inAppNotificationService.generateInAppNotificationEvent(NotificationEventType.LOAN_DISBURSEMENT_EVENT, userProfile,
-                                accessToken, true, loan.getLoanId());
-                        emailNotificationService.sendLoanDisbursementEmailNotification(loan, totalDisbursedAmount, accessToken);
+
+                        totalDisbursedAmount = loanDisbursementsRepository.findAllByLoanId(loanId).stream()
+                                .filter(disbursement -> disbursement.getDisbursementStatus().equals(DisbursementStatusEnum.DISBURSED))
+                                .mapToDouble(disbursement -> disbursement.getAmount().doubleValue())
+                                .sum();
+
+                        if (totalDisbursedAmount > 0.00) {
+                            LoanModel loan = loanRepository.findByLoanId(loanId).get();
+                            loan.setDisburseAmount(BigDecimal.valueOf(totalDisbursedAmount));
+                            loan.setLastModifiedBy(userProfile.getUsername());
+                            loan.setLastModifiedById(userProfile.getId());
+                            loan.setLastModifiedDate(Timestamp.valueOf(LocalDateTime.now()));
+                            loan.setDisburseDate(Timestamp.valueOf(LocalDateTime.now()));
+                            loanRepository.save(loan);
+
+                            // Generate & persist in-app notification event and send email notifications to loan iniatiator, and other approvers
+                            inAppNotificationService.generateInAppNotificationEvent(NotificationEventType.LOAN_DISBURSEMENT_EVENT, userProfile,
+                                    accessToken, true, loan.getLoanId());
+                            emailNotificationService.sendLoanDisbursementEmailNotification(loan, totalDisbursedAmount, accessToken);
+                        }
                     }
+                } else {
+                    log.error("LoanDisbursementService | disburseLoanInTranchesToCustomer | Disbursement Failed. Journal posting could not be completed: error: {} ",
+                            journalStatusResponse.getError_message());
+                    throw new InternalErrorException("Disbursement Failed. Journal posting could not be completed: error: " + journalStatusResponse.getError_message());
                 }
             }
         } catch (Exception exception) {
@@ -265,7 +272,6 @@ public class LoanDisbursementService {
                     disbursement.setJournal_response_body(journalStatusResponse.getJournal_response_body());
                     disbursement.setDisbursementStatus(journalStatusResponse.is_posting_success() ? DisbursementStatusEnum.DISBURSED : DisbursementStatusEnum.PENDING);
                     disbursement.setDisbursed(journalStatusResponse.is_posting_success());
-                    disbursement.setLoanId(loanRequest.getLoanId());
                     loanDisbursementsRepository.save(disbursement);
                 });
     }

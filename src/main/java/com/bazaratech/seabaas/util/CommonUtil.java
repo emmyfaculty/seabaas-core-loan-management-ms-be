@@ -10,20 +10,21 @@ import com.bazaratech.seabaas.configs.PropConfigs;
 import com.bazaratech.seabaas.dto.AccountingEntryDto;
 import com.bazaratech.seabaas.dto.LoanDto;
 import com.bazaratech.seabaas.dto.LoanRepaymentDto;
-import com.bazaratech.seabaas.dto.request.CustomerJournalDto.DebitEntries;
+import com.bazaratech.seabaas.dto.request.RequestBodyWrapperDto;
 import com.bazaratech.seabaas.dto.response.ChargeResponseBodyDto;
 import com.bazaratech.seabaas.dto.response.LoanResponseBodyDto;
 import com.bazaratech.seabaas.dto.response.LoanResponseDto;
 import com.bazaratech.seabaas.enums.*;
 import com.bazaratech.seabaas.exceptions.BadRequestException;
+import com.bazaratech.seabaas.exceptions.InsufficientFundsException;
 import com.bazaratech.seabaas.model.*;
 import com.bazaratech.seabaas.repository.LoanActivityRepository;
+import com.bazaratech.seabaas.repository.LoanRepository;
 import com.bazaratech.seabaas.repository.LoanRequestRepository;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.google.gson.Gson;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
-import com.google.gson.JsonParser;
 import com.google.gson.JsonPrimitive;
 import com.google.gson.JsonSyntaxException;
 import lombok.extern.slf4j.Slf4j;
@@ -531,5 +532,38 @@ public class CommonUtil {
             log.error("CommonUtil | logLoanActivities | Exception: {}",e.getLocalizedMessage());
         }
 
+    }
+
+    public static void customerWithinAllowedObligorLimit(LoanRepository loanRepository, LoanRequestRepository loanRequestRepository, RequestBodyWrapperDto requestPayload, BigDecimal obligorLimit){
+        String customerId = requestPayload.getLoan().getCustomerId();
+        BigDecimal totalLoans = calculateTotalLoans(loanRepository, loanRequestRepository, customerId);
+
+        BigDecimal requestedPrincipal = requestPayload.getLoan().getPrincipal();
+        BigDecimal totalAfterNewLoan = totalLoans.add(requestedPrincipal);
+
+        if (obligorLimit.compareTo(totalAfterNewLoan) < 0) {
+            throw new InsufficientFundsException(String.format(
+                    "The customer's principal loan amount exceeds the allowed obligor limit. Configured obligor limit: '%s'. Total principal amounts: '%s'. Please reduce the principal amount to proceed",
+                    obligorLimit.setScale(2, RoundingMode.CEILING),
+                    totalLoans.setScale(2, RoundingMode.CEILING)));
+        }
+    }
+
+    private static BigDecimal calculateTotalLoans(
+            LoanRepository loanRepository,
+            LoanRequestRepository loanRequestRepository,
+            String customerId) {
+
+        BigDecimal totalLoans = loanRepository.findByCustomerIdAndRequestStatusAndIsLoanRecord(
+                        customerId, RequestStatusEnum.ACTIVE, true).stream()
+                .map(LoanModel::getPrincipal)
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+
+        BigDecimal totalLoanRequests = loanRequestRepository.findByCustomerIdAndRequestStatusAndIsLoanRequest(
+                        customerId, RequestStatusEnum.ACTIVE, true).stream()
+                .map(LoanRequestModel::getPrincipal)
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+
+        return totalLoans.add(totalLoanRequests);
     }
 }

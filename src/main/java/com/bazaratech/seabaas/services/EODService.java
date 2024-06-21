@@ -27,15 +27,8 @@ import com.bazaratech.seabaas.dto.response.ProductChargeAndTaxResponseBodyDto;
 import com.bazaratech.seabaas.dto.response.TaxResponseBodyDto;
 import com.bazaratech.seabaas.enums.*;
 import com.bazaratech.seabaas.exceptions.NotFoundException;
-import com.bazaratech.seabaas.model.EODRecordModel;
-import com.bazaratech.seabaas.model.LoanModel;
-import com.bazaratech.seabaas.model.LoanRepaymentScheduleModel;
-import com.bazaratech.seabaas.model.PerformanceConfigurationModel;
-import com.bazaratech.seabaas.repository.EODRecordRepository;
-import com.bazaratech.seabaas.repository.LoanRepaymentScheduleRepository;
-import com.bazaratech.seabaas.repository.LoanRepository;
-import com.bazaratech.seabaas.repository.LoanRequestRepository;
-import com.bazaratech.seabaas.repository.PerfomanceConfigurationRepository;
+import com.bazaratech.seabaas.model.*;
+import com.bazaratech.seabaas.repository.*;
 import com.bazaratech.seabaas.util.CommonUtil;
 import com.bazaratech.seabaas.util.SystemsAuditUtil;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -73,6 +66,7 @@ public class EODService {
         private final ObjectMapper objectMapper;
         private final LoanRequestRepository loanRequestRepository;
         private final OverdraftService overdraftService;
+        private final LoanDisbursementsRepository loanDisbursementsRepository;
         private final PerfomanceConfigurationRepository performanceConfigurationRepository;
 
         LocalDateTime startTime = LocalDateTime.now();
@@ -95,7 +89,7 @@ public class EODService {
                         TaxDetailRetriever taxDetailRetriever, ObjectMapper objectMapper,
                         ChargeDetailRetriever chargeDetailsRetriever, AccountManagementClient accountManagementClient,
                         LoanRepaymentScheduleService loanRepaymentScheduleService,
-                        OverdraftService overdraftService,
+                        OverdraftService overdraftService, LoanDisbursementsRepository loanDisbursementsRepository,
                         PerfomanceConfigurationRepository performanceConfigurationRepository) {
                 this.loanRepository = loanRepository;
                 this.loanRepaymentScheduleRepository = loanRepaymentScheduleRepository;
@@ -113,6 +107,7 @@ public class EODService {
                 this.loanRequestRepository = loanRequestRepository;
                 this.overdraftService = overdraftService;
                 this.performanceConfigurationRepository = performanceConfigurationRepository;
+                this.loanDisbursementsRepository = loanDisbursementsRepository;
         }
 
         // @Async
@@ -246,7 +241,9 @@ public class EODService {
                                         log.info("Processing Loan disbursement for Loan Request ID ["
                                                         + loanRequest.getRequestId() + "]");
                                         try {
-                                                loanDisbursementService.disburseLoanToCustomer(loanRequest, accessToken,
+                                            Collection<LoanDisbursementModel> loanDisbursements =
+                                                    loanDisbursementsRepository.findAllByRequestId(loanRequest.getRequestId());
+                                            loanDisbursementService.disburseLoanToCustomer(loanRequest, loanDisbursements, accessToken,
                                                                 loanMap,
                                                                 httpServletRequest, auditMetaInfoDto);
                                         } catch (Exception e) {

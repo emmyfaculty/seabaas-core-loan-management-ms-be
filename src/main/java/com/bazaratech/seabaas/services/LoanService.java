@@ -89,6 +89,8 @@ public class LoanService {
     ObjectMapper mapper = new ObjectMapper();
     private final PropConfigs propConfigs;
     Map<String, String> loanMap = new HashMap<>();
+    ObligorLimitResponseDto obligorLimitResponseDto = new ObligorLimitResponseDto();
+    private static final String CUSTOMER_CATEGORY = "Individual";
 
     @Autowired
     public LoanService(LoanRepository loanRepository, LoanRequestRepository loanRequestRepository,
@@ -124,7 +126,11 @@ public class LoanService {
         //retrieving the product to validate all the product related checks before creating the loan
         try {
             product = retrieveProductDetails.retrieveProductDetails(request.getLoan().getProductId());
-            //userProfile = getUserDetails(retrieveUserDetailsService, token);
+            obligorLimitResponseDto = retrieveProductDetails.retrieveObligorLimit(CUSTOMER_CATEGORY, "Bearer "+token);
+            BigDecimal obligorLimit = obligorLimitResponseDto.getResponseData().get(0).getAllowedAmount();
+
+            customerWithinAllowedObligorLimit(loanRepository, loanRequestRepository,request,obligorLimit);
+
         } catch (Exception e) {
             try {
                 startTime = LocalDateTime.now();
@@ -316,7 +322,11 @@ public class LoanService {
         mapper.registerModule(new JavaTimeModule());
         tokenMap.put("ACCESS_TOKEN", token);
         LoanDto updatedLoan = request.getLoan();
-        ProductResponseDto product = retrieveProductDetails.retrieveProductDetails(updatedLoan.getProductId());
+        product = retrieveProductDetails.retrieveProductDetails(updatedLoan.getProductId());
+        obligorLimitResponseDto = retrieveProductDetails.retrieveObligorLimit(CUSTOMER_CATEGORY,"Bearer "+token);
+        BigDecimal obligorLimit = obligorLimitResponseDto.getResponseData().get(0).getAllowedAmount();
+
+        customerWithinAllowedObligorLimit(loanRepository, loanRequestRepository,request,obligorLimit);
 
         LoanResponseBodyDto loanResponse;
         LoanDto originalLoanDto;
@@ -523,7 +533,7 @@ public class LoanService {
                 disbursements = populateDisbursementTranches(updatedLoanRequest, existingLoanRequest.getTranches(), userProfile);
                 disbursements.forEach((disbursement) -> disbursement.setScheduledDisbursementDate(LocalDateTime.now()));
                 updatedLoanRequest.setDisbursements(disbursements);
-                loanRequestRepository.save(updatedLoanRequest);
+                //loanRequestRepository.save(updatedLoanRequest);
 
                 // Generate & persist in-app notification event and send email notifications to loan iniatiator, and other approvers
                 LoanModel loan = new LoanModel();
@@ -533,7 +543,7 @@ public class LoanService {
                 emailNotificationService.sendEmailNotificationOnSuccessfulLoanApprovalAction(loan, accessToken);
 
                 if (request.getApprovalStatus().equals(LoanActivityState.APPROVED))
-                    loanDisbursementService.disburseLoanToCustomer(updatedLoanRequest, accessToken, loanMap, httpServletRequest, auditMetaInfoDto);
+                    loanDisbursementService.disburseLoanToCustomer(updatedLoanRequest, disbursements, accessToken, loanMap, httpServletRequest, auditMetaInfoDto);
 
                 loanResponse = getLoanResponseBodyDto(updatedLoanRequest);
 
@@ -754,7 +764,8 @@ public class LoanService {
 
         LoanDraftDto updatedLoanDraft = request.getLoan();
         if (request.getLoan() != null && request.getLoan().getProductId() != null) {
-            ProductResponseDto product = retrieveProductDetails.retrieveProductDetails(request.getLoan().getProductId());
+            product = retrieveProductDetails.retrieveProductDetails(request.getLoan().getProductId());
+
             existingLoan.setProductName(product.getResponseData().getName());
         }
         // Copy non-null properties from updatedLoan to existingLoan

@@ -6,13 +6,13 @@ client:
         customer-account-endpoint: ${CAMS_ACCOUNT_ENQUIRIES_API_URL:https://peerless-seabaas-accountenquiries.dev.bepeerless.co}
         customer-account-balance-uri: ${CUSTOMER_ACCOUNT_URL:/Accounts/DoBalanceEnquiryByAccountNo}
         customer-account-name-enquiry-uri: ${CUSTOMER_ACCOUNT_URL:/Accounts/DoNameEnquiryByAccountNo}
-        customer-bulk-journal-creation-uri: ${CUSTOMER_JOURNAL_ENTRY_CREATION_URI:/postjournalBulk}
         customer-journal-entry-creation-endpoint: ${CAMS_POST_JOURNAL_API_URL:https://peerless-seabaas-centraljournalposting.dev.bepeerless.co}
-        customer-journal-entry-creation-uri: ${CUSTOMER_JOURNAL_ENTRY_CREATION_URI:/postjournal/internal}
+        customer-journal-entry-creation-uri: ${CUSTOMER_JOURNAL_ENTRY_CREATION_URI:/postjournal/postloan}
         fetch-charge-uri: ${FETCH_CHARGE_URI:/v1/charges}
         fetch-chargeAndTaxes-endpoint: ${PRODUCT_MGMT_API_URL:https://product-mgt-api.dev.bepeerless.co}
         fetch-product-endpoint: ${CREDIT_FACTORY_API_URL:https://loan-credit-factory-msa-be.dev.bepeerless.co}
         fetch-product-uri: ${FETCH_PRODUCT_URI:/api/products/getproductbyid}
+        fetch-obligor-limit-uri: ${CREDIT_FACTORY_OBLIGOR_URI:/api/globalobligorlimit/getglobalobligorlimitbycustomercategory}
         fetch-tax-uri: ${FETCH_TAX_URI:/v1/tax}
         fetch-transactions-by-date-uri: ${FETCH_TRANSACTIONS_URI:/Transactions/GetTransactionsByDate}
         internal-account-opening-endpoint: ${CAMS_ACCOUNT_OPENING_API_URL:https://peerless-seabaas-accountopening.dev.bepeerless.co}

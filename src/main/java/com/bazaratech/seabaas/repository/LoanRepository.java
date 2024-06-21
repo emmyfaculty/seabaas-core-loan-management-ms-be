@@ -4,6 +4,7 @@ import com.bazaratech.seabaas.dto.response.LoanSuggestionDto;
 import com.bazaratech.seabaas.enums.*;
 import com.bazaratech.seabaas.model.LoanModel;
 
+import jakarta.validation.constraints.NotNull;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.domain.Specification;
@@ -73,5 +74,7 @@ public interface LoanRepository extends JpaRepository<LoanModel, UUID> {
     int updateLoanStatus(@Param("loanStatus") LoanStatus loanStatus, @Param("loanId") UUID loanId);
 
     Optional<LoanModel> findByLoanAccount(String loanAccountNumber);
+
+    List<LoanModel> findByCustomerIdAndRequestStatusAndIsLoanRecord(@NotNull String customerId, RequestStatusEnum requestStatus, Boolean isLoanRecord);
 
 }

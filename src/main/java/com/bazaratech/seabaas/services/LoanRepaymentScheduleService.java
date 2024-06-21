@@ -73,9 +73,11 @@ public class LoanRepaymentScheduleService {
         Optional<LoanRequestModel> reqOptional = Optional.empty();
 
         if (isLoanRequest) {
+            log.info("Loan Request ID: {}", loanId);
            reqOptional = Optional.of(loanRequestRepository.findById(loanId))
-                    .orElseThrow(() -> new BadRequestException("Loan not found"));
+                    .orElseThrow(() -> new BadRequestException("Loan request not found"));
         } else { 
+            log.info("Loan ID: {}", loanId);
             loanOptional = Optional.of(loanRepository.findById(loanId))
                 .orElseThrow(() -> new BadRequestException("Loan not found"));
         }
