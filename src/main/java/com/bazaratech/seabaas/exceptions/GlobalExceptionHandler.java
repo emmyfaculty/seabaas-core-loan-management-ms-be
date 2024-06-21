@@ -82,12 +82,12 @@ public class GlobalExceptionHandler {
     }
 
     @ExceptionHandler(value = LoanLiquidationException.class)
-    public ResponseEntity<Object> exception(LoanLiquidationException exception) {
+    public ResponseEntity<Object> handleLoanLiquidationException(LoanLiquidationException exception) {
         // converting the stack trace to String
         StringWriter stringWriter = new StringWriter();
         PrintWriter printWriter = new PrintWriter(stringWriter);
         exception.printStackTrace(printWriter);
-        return new ResponseEntity<>(new ErrorResponse(exception.getHttpStatus(),exception.getMessage()),exception.getHttpStatus());
+        return new ResponseEntity<>(new ErrorResponse(exception.getHttpStatus(),exception.getLocalizedMessage()),exception.getHttpStatus());
     }
 
     @ExceptionHandler(value = LoanRestructuringException.class)

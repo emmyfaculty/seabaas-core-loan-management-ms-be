@@ -61,13 +61,7 @@ import java.time.format.DateTimeFormatter;
 import java.util.*;
 import java.util.stream.Collectors;
 
-import static com.bazaratech.seabaas.util.CommonUtil.extractBranchCode;
-import static com.bazaratech.seabaas.util.CommonUtil.formulateAccountOpeningRequest;
-import static com.bazaratech.seabaas.util.CommonUtil.generateUniqueLoanAccountNumber;
-import static com.bazaratech.seabaas.util.CommonUtil.getLoanResponseBodyDto;
-import static com.bazaratech.seabaas.util.CommonUtil.logLoanActivities;
-import static com.bazaratech.seabaas.util.CommonUtil.populateDisbursementTranches;
-import static com.bazaratech.seabaas.util.CommonUtil.updateGateKeeperFields;
+import static com.bazaratech.seabaas.util.CommonUtil.*;
 
 @Service
 @Slf4j
@@ -375,15 +369,17 @@ public class LoanService {
                 }
 
                 if (existingLoanRequestOptional.isPresent()) {
-                existingLoanRequest.setLastModifiedBy(String.format("%s %s", userProfile.getFirstname(), userProfile.getLastname()));
-                existingLoanRequest.setLastModifiedById(userProfile.getId());
-                existingLoanRequest.setLastModifiedDate(getCurrentTimestamp());
-                existingLoanRequest.setLoanAccount(null);
-                existingLoanRequest.setIsLoanDraft(false);
-                existingLoanRequest.setProductName(product.getResponseData().getName());
-                existingLoanRequest.setLoanTypeId(product.getResponseData().getProductTypeId());
-                existingLoanRequest.setLoanTypeName(product.getResponseData().getProductTypeName().toUpperCase());
-
+                    if(!existingLoanRequest.getApplicationStage().equals(LoanActivityState.APPROVED)) {
+                        existingLoanRequest.setLastModifiedBy(String.format("%s %s", userProfile.getFirstname(), userProfile.getLastname()));
+                        existingLoanRequest.setLastModifiedById(userProfile.getId());
+                        existingLoanRequest.setLastModifiedDate(getCurrentTimestamp());
+                        existingLoanRequest.setLoanAccount(null);
+                        existingLoanRequest.setIsLoanDraft(false);
+                        existingLoanRequest.setProductName(product.getResponseData().getName());
+                        existingLoanRequest.setLoanTypeId(product.getResponseData().getProductTypeId());
+                        existingLoanRequest.setLoanTypeName(product.getResponseData().getProductTypeName().toUpperCase());
+                        existingLoanRequest.setApplicationStage(LoanActivityState.IN_REVIEW);
+                    }
                     loanMap = getChangedFields(originalLoanDto, updatedLoan);
                     if (!loanMap.isEmpty()) {
                         existingLoanRequest.setChangedColumns(loanMap.toString());
@@ -395,14 +391,17 @@ public class LoanService {
 
                     logLoanActivities(loanId, "MODIFIED", "Individual Loan Request booking updated by " + userProfile.getFirstname(), userProfile, "REVIEW",loanActivityRepository);
                 } else {
-                    existingLoan.setLastModifiedBy(String.format("%s %s", userProfile.getFirstname(), userProfile.getLastname()));
-                    existingLoan.setLastModifiedById(userProfile.getId());
-                    existingLoan.setLastModifiedDate(getCurrentTimestamp());
-                    existingLoan.setLoanAccount(null);
-                    existingLoan.setIsLoanDraft(false);
-                    existingLoan.setProductName(product.getResponseData().getName());
-                    existingLoan.setLoanTypeId(product.getResponseData().getProductTypeId());
-                    existingLoan.setLoanTypeName(product.getResponseData().getProductTypeName().toUpperCase());
+                    if (!existingLoan.getApplicationStage().equals(LoanActivityState.APPROVED)) {
+                        existingLoan.setLastModifiedBy(String.format("%s %s", userProfile.getFirstname(), userProfile.getLastname()));
+                        existingLoan.setLastModifiedById(userProfile.getId());
+                        existingLoan.setLastModifiedDate(getCurrentTimestamp());
+                        existingLoan.setLoanAccount(null);
+                        existingLoan.setIsLoanDraft(false);
+                        existingLoan.setProductName(product.getResponseData().getName());
+                        existingLoan.setLoanTypeId(product.getResponseData().getProductTypeId());
+                        existingLoan.setLoanTypeName(product.getResponseData().getProductTypeName().toUpperCase());
+                        existingLoan.setApplicationStage(LoanActivityState.IN_REVIEW);
+                    }
                     // Log changed fields
                     loanMap = getChangedFields(originalLoanDto, updatedLoan);
                     if (!loanMap.isEmpty()) {
@@ -657,6 +656,9 @@ public class LoanService {
                 () -> new NotFoundException("Loan with loan id: " + loanId + " not found"));
 
         LoanResponseBodyDto loanResponse = getLoanResponseBodyDto(existingLoan);
+        List<LoanRepaymentScheduleModel> repaymentSchedules = repaymentScheduleRepository.findByLoanId(existingLoan.getLoanId());
+        LoanRepaymentDto loanRepayment = formulateLoanRepaymentsDto(existingLoan, repaymentSchedules);
+        loanResponse.setLoanRepayments(loanRepayment);
 
         systemsAuditUtil.populateSuccessCall(auditLogPublisherService,token,userProfile,httpServletRequest, "","",startTime,"View", loanMap.toString(),
                 "", "", loanId.toString(), existingLoan.getPrincipal().toString(), existingLoan.getProductId().toString());
@@ -975,64 +977,11 @@ public class LoanService {
         Page<LoanResponseBodyDto> loanDtoPage = loanModels.map(model -> {
 
             List<LoanRepaymentScheduleModel> repaymentSchedules = repaymentScheduleRepository.findByLoanId(model.getLoanId());
-
-            Double totalPrinciple = repaymentSchedules.stream()
-                    .mapToDouble(LoanRepaymentScheduleModel::getPrincipal)
-                    .sum();
-
-            Double totalPrinciplePaid = repaymentSchedules.stream()
-                    .mapToDouble(schedule -> Optional.ofNullable(schedule.getPrincipalPaid()).orElse(0.0))
-                    .sum();
-
-            Double totalInterest = repaymentSchedules.stream()
-                    .mapToDouble(LoanRepaymentScheduleModel::getInterest)
-                    .sum();
-
-            Double totalInterestPaid = repaymentSchedules.stream()
-                    .mapToDouble(schedule -> Optional.ofNullable(schedule.getInterestPaid()).orElse(0.0))
-                    .sum();
-
-            Double totalPenalty = repaymentSchedules.stream()
-                    .mapToDouble(schedule -> Optional.ofNullable(schedule.getPenalty()).orElse(0.0))
-                    .sum();
-
-            Double totalPenaltyPaid = repaymentSchedules.stream()
-                    .mapToDouble(schedule -> Optional.ofNullable(schedule.getPenaltyPaid()).orElse(0.0))
-                    .sum();
-
-            Optional<LoanRepaymentScheduleModel> nextScheduledRepayment = repaymentSchedules.stream()
-                    .filter(repaymentSchedule -> repaymentSchedule.getDueDate().toLocalDate().isAfter(LocalDate.now()))
-                    .findFirst();
-
-            Boolean isMoratoriumActive = Boolean.FALSE;
-            if (model.getIsMoratoriumReq()) {
-                if (model.getMoratoriumExpiryDate() != null && model.getMoratoriumExpiryDate() != null) {
-                    if (model.getMoratoriumExpiryDate().isAfter(LocalDate.now())) {
-                        isMoratoriumActive = Boolean.TRUE;
-                    }
-                }
-            }
-
-            LoanRepaymentDto loanRepaymentDto = LoanRepaymentDto.builder()
-                    .totalPrinciple(totalPrinciple)
-                    .loanAccount(model.getLoanAccount())
-                    .totalPrincipleBalance(totalPrinciple - totalPrinciplePaid)
-                    .totalPrinciplePaid(totalPrinciplePaid)
-                    .totalInterest(totalInterest)
-                    .totalInterestPaid(totalInterestPaid)
-                    .totalInterestBalance(totalInterest - totalInterestPaid)
-                    .totalPenalty(totalPenalty)
-                    .totalPenaltyPaid(totalPenaltyPaid)
-                    .totalPenaltyBalance(totalPenalty - totalPenaltyPaid)
-                    .moratoriumExpiryDate(model.getMoratoriumExpiryDate())
-                    .isMoratoriumPeriodActive(isMoratoriumActive)
-                    .nextRepaymentDate(nextScheduledRepayment.get().getDueDate())
-                    .build();
-
+            LoanRepaymentDto loanRepayment = formulateLoanRepaymentsDto(model, repaymentSchedules);
 
             LoanResponseBodyDto loanResponse = new LoanResponseBodyDto();
             loanResponse.setLoan(CommonUtil.convertModelToDto(model));
-            loanResponse.setLoanRepayments(loanRepaymentDto);
+            loanResponse.setLoanRepayments(loanRepayment);
             loanResponse.setLoanAccount(model.getLoanAccount());
             loanResponse.setLoanId(model.getLoanId());
             loanResponse.setLoanStatus(model.getApplicationStage());

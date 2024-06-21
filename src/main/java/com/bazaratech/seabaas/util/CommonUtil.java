@@ -9,16 +9,14 @@ import com.bazaratech.seabaas.client.user.UserProfileDto;
 import com.bazaratech.seabaas.configs.PropConfigs;
 import com.bazaratech.seabaas.dto.AccountingEntryDto;
 import com.bazaratech.seabaas.dto.LoanDto;
+import com.bazaratech.seabaas.dto.LoanRepaymentDto;
 import com.bazaratech.seabaas.dto.request.CustomerJournalDto.DebitEntries;
 import com.bazaratech.seabaas.dto.response.ChargeResponseBodyDto;
 import com.bazaratech.seabaas.dto.response.LoanResponseBodyDto;
 import com.bazaratech.seabaas.dto.response.LoanResponseDto;
 import com.bazaratech.seabaas.enums.*;
 import com.bazaratech.seabaas.exceptions.BadRequestException;
-import com.bazaratech.seabaas.model.LoanActivityModel;
-import com.bazaratech.seabaas.model.LoanDisbursementModel;
-import com.bazaratech.seabaas.model.LoanModel;
-import com.bazaratech.seabaas.model.LoanRequestModel;
+import com.bazaratech.seabaas.model.*;
 import com.bazaratech.seabaas.repository.LoanActivityRepository;
 import com.bazaratech.seabaas.repository.LoanRequestRepository;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -325,7 +323,75 @@ public class CommonUtil {
         loanResponse.setLoanRequestType(existingLoanRequest.getLoanRequestType());
         loanResponse.setCreatedOn(existingLoanRequest.getDateCreated());
         loanResponse.setReviewedOn(existingLoanRequest.getReviewedDate());
+        loanResponse.setBookedDate(existingLoanRequest.getDateCreated());
         return loanResponse;
+    }
+
+    public static LoanRepaymentDto formulateLoanRepaymentsDto(LoanModel model, List<LoanRepaymentScheduleModel> repaymentSchedules) {
+
+        Double totalPrinciple;
+        Double totalPrinciplePaid;
+        Double totalInterest;
+        Double totalInterestPaid;
+        Double totalPenalty;
+        Double totalPenaltyPaid;
+        Boolean isMoratoriumActive = Boolean.FALSE;
+        LoanRepaymentDto loanRepaymentDto = null;
+
+        if (repaymentSchedules != null) {
+            totalPrinciple = repaymentSchedules.stream()
+                    .mapToDouble(LoanRepaymentScheduleModel::getPrincipal)
+                    .sum();
+
+            totalPrinciplePaid = repaymentSchedules.stream()
+                    .mapToDouble(schedule -> Optional.ofNullable(schedule.getPrincipalPaid()).orElse(0.0))
+                    .sum();
+
+            totalInterest = repaymentSchedules.stream()
+                    .mapToDouble(LoanRepaymentScheduleModel::getInterest)
+                    .sum();
+
+            totalInterestPaid = repaymentSchedules.stream()
+                    .mapToDouble(schedule -> Optional.ofNullable(schedule.getInterestPaid()).orElse(0.0))
+                    .sum();
+
+            totalPenalty = repaymentSchedules.stream()
+                    .mapToDouble(schedule -> Optional.ofNullable(schedule.getPenalty()).orElse(0.0))
+                    .sum();
+
+            totalPenaltyPaid = repaymentSchedules.stream()
+                    .mapToDouble(schedule -> Optional.ofNullable(schedule.getPenaltyPaid()).orElse(0.0))
+                    .sum();
+
+            Optional<LoanRepaymentScheduleModel> nextScheduledRepayment = repaymentSchedules.stream()
+                    .filter(repaymentSchedule -> repaymentSchedule.getDueDate().toLocalDate().isAfter(LocalDate.now()))
+                    .findFirst();
+
+            if (model.getIsMoratoriumReq()) {
+                if (model.getMoratoriumExpiryDate() != null && model.getMoratoriumExpiryDate() != null) {
+                    if (model.getMoratoriumExpiryDate().isAfter(LocalDate.now())) {
+                        isMoratoriumActive = Boolean.TRUE;
+                    }
+                }
+            }
+
+            loanRepaymentDto = LoanRepaymentDto.builder()
+                    .totalPrinciple(totalPrinciple)
+                    .loanAccount(model.getLoanAccount())
+                    .totalPrincipleBalance(totalPrinciple - totalPrinciplePaid)
+                    .totalPrinciplePaid(totalPrinciplePaid)
+                    .totalInterest(totalInterest)
+                    .totalInterestPaid(totalInterestPaid)
+                    .totalInterestBalance(totalInterest - totalInterestPaid)
+                    .totalPenalty(totalPenalty)
+                    .totalPenaltyPaid(totalPenaltyPaid)
+                    .totalPenaltyBalance(totalPenalty - totalPenaltyPaid)
+                    .moratoriumExpiryDate(model.getMoratoriumExpiryDate())
+                    .isMoratoriumPeriodActive(isMoratoriumActive)
+                    .nextRepaymentDate(nextScheduledRepayment.get().getDueDate())
+                    .build();
+        }
+        return loanRepaymentDto;
     }
 
     public static LoanResponseDto fromEntity(LoanRequestModel loanRequestModel) {
@@ -410,10 +476,10 @@ public class CommonUtil {
         accountOpeningRequestDto.setBranchCodeOfApprover(loanModel.getReviewerBranch());
         accountOpeningRequestDto.setDateApproved(convertDateString(new Date().toString()));
         accountOpeningRequestDto.setMinBalance(BigDecimal.valueOf(Long.parseLong(propConfigs.getMinBalance())));
-        accountOpeningRequestDto.setMaxBalance(BigDecimal.valueOf(Long.parseLong(propConfigs.getMaxBalance())));
-        accountOpeningRequestDto.setMaxDailyCredit(BigDecimal.valueOf(Long.parseLong(propConfigs.getMaxDailyCredit())));
-        accountOpeningRequestDto.setMaxOneTimeDebit(BigDecimal.valueOf(Long.parseLong(propConfigs.getMaxOneTimeDebit())));
-        accountOpeningRequestDto.setMaxDailyDebit(BigDecimal.valueOf(Long.parseLong(propConfigs.getMaxDailyDebit())));
+        accountOpeningRequestDto.setMaxBalance(loanModel.getPrincipal());
+        accountOpeningRequestDto.setMaxDailyCredit(loanModel.getPrincipal());
+        accountOpeningRequestDto.setMaxOneTimeDebit(loanModel.getPrincipal());
+        accountOpeningRequestDto.setMaxDailyDebit(loanModel.getPrincipal());
         //accountOpeningRequestDto.setMaxBalance(BigDecimal.valueOf(Long.parseLong(propConfigs.getMaxBalance())));
         //accountOpeningRequestDto.setMaxDailyCredit(BigDecimal.valueOf(Long.parseLong(propConfigs.getMaxDailyCredit())));
         //accountOpeningRequestDto.setMaxDailyDebit(BigDecimal.valueOf(Long.parseLong(propConfigs.getMaxDailyDebit())));

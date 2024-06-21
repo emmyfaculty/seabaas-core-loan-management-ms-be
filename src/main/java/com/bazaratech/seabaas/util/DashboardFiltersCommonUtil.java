@@ -12,6 +12,7 @@ import com.bazaratech.seabaas.enums.ApprovalByEnum;
 import com.bazaratech.seabaas.enums.InitiatedByEnum;
 import com.bazaratech.seabaas.enums.LoanActivityState;
 import com.bazaratech.seabaas.enums.RequestStatusEnum;
+import com.bazaratech.seabaas.exceptions.NotFoundException;
 import com.bazaratech.seabaas.interfaces.LoanModelInterface;
 import com.bazaratech.seabaas.model.LoanActivityModel;
 import com.bazaratech.seabaas.model.LoanModel;
@@ -40,6 +41,7 @@ import java.util.Optional;
 import java.util.UUID;
 import java.util.stream.Collectors;
 
+import static com.bazaratech.seabaas.util.CommonUtil.extractBranchCode;
 import static com.bazaratech.seabaas.util.CommonUtil.logLoanActivities;
 import static com.bazaratech.seabaas.util.DateTimeUtil.getCurrentTimestamp;
 
@@ -199,30 +201,30 @@ public class DashboardFiltersCommonUtil {
 
         Optional<T> existingLoanOptional = loanRepository.findById(loanId);
         //.orElseThrow(() -> new NotFoundException("Loan with loan id: " + loanId + " not found"));
-        assert existingLoanOptional.isPresent();
-        T existingLoan = existingLoanOptional.get();
+        if(existingLoanOptional.isPresent()) {
+            T existingLoan = existingLoanOptional.get();
 
-        existingLoan.setRequestStatus(RequestStatusEnum.INACTIVE);
-        existingLoan.setDeleteBy(String.format("%s %s", userProfile.getFirstname(), userProfile.getLastname()));
-        existingLoan.setDeletedById(userProfile.getId());
-        existingLoan.setDeletedDate(new Timestamp(System.currentTimeMillis()));
-        existingLoan.setApplicationStage(LoanActivityState.CANCELLED);
+            existingLoan.setRequestStatus(RequestStatusEnum.INACTIVE);
+            existingLoan.setDeleteBy(String.format("%s %s", userProfile.getFirstname(), userProfile.getLastname()));
+            existingLoan.setDeletedById(userProfile.getId());
+            existingLoan.setDeletedDate(new Timestamp(System.currentTimeMillis()));
+            existingLoan.setApplicationStage(LoanActivityState.CANCELLED);
 
-        LoanResponseBodyDto loanResponse = new LoanResponseBodyDto();
-        loanResponse.setLoan(null);
-        loanResponse.setLoanAccount(null);
-        loanResponse.setLoanId(null);
-        try {
+            LoanResponseBodyDto loanResponse = new LoanResponseBodyDto();
+            loanResponse.setLoan(null);
+            loanResponse.setLoanAccount(null);
+            loanResponse.setLoanId(null);
             loanRepository.save(existingLoan);
-        }catch (Exception e){
-        }
-        // log loan activities
-        systemsAuditUtil.populateSuccessCall(auditLogPublisherService, token, userProfile, httpServletRequest,
-                "", "", startTime, "cancel-loan", "");
-        logLoanActivities(existingLoan.getLoanId(), "CANCELLED", "Individual loan booking cancelled by " +
-                String.format("%s %s", userProfile.getFirstname(), userProfile.getLastname()),userProfile,"", loanActivityRepository);
+            // log loan activities
+            systemsAuditUtil.populateSuccessCall(auditLogPublisherService, token, userProfile, httpServletRequest,
+                    "", "", startTime, "cancel-loan", "");
+            logLoanActivities(existingLoan.getLoanId(), "CANCELLED", "Individual loan booking cancelled by " +
+                    String.format("%s %s", userProfile.getFirstname(), userProfile.getLastname()), userProfile, "", loanActivityRepository);
 
-        return new ResponseBodyWrapperDto<>(createResponseStatusDto(), loanResponse);
+            return new ResponseBodyWrapperDto<>(createResponseStatusDto(), loanResponse);
+        }else {
+            throw new NotFoundException("Loan with requestId '"+loanId+"' not found.");
+        }
     }
 
     public static Page<LoanModel> applyLoanRecordFilters(UserProfileDto userProfile, List<LoanActivityState> loanStatuses,
@@ -328,7 +330,13 @@ public class DashboardFiltersCommonUtil {
                                                 String startDate, String endDate,
                                                 Pageable pageable, LoanRequestRepository loanRequestRepository, String PRODUCT_TYPE_NAME) {
         Specification<LoanRequestModel> spec = Specification.where(null);
+        String filterBranch = "HQ";
         Timestamp fromDate;
+        if (branch != null)
+            filterBranch = branch;
+        if (userProfile != null && !userProfile.getBranch_code().isEmpty()) {
+            filterBranch = extractBranchCode(userProfile.getBranch_code().get(0));
+        }
         Timestamp toDate;
         if (startDate != null && endDate != null){
             fromDate = getFormattedDate(extractDatePartFromString(startDate).atStartOfDay(), START_OF_DAY_DATE_FORMAT);
@@ -349,9 +357,10 @@ public class DashboardFiltersCommonUtil {
                     );
                     break;
                 case MY_TEAM:
-                    if (branch != null) {
+                    if (filterBranch != null) {
+                        String finalFilterBranch = filterBranch;
                         spec = spec.and((root, query, criteriaBuilder) ->
-                                criteriaBuilder.equal(root.get("reviewerBranch"), branch)
+                                criteriaBuilder.equal(root.get("initiatorBranch"), finalFilterBranch)
                         );
                     }
                     break;
@@ -372,7 +381,10 @@ public class DashboardFiltersCommonUtil {
             switch (sentTo) {
                 case ME:
                     spec = spec.and((root, query, criteriaBuilder) ->
-                            criteriaBuilder.equal(root.get("reviewedById"), userProfile.getId())
+                            {
+                                assert userProfile != null;
+                                return criteriaBuilder.equal(root.get("reviewedById"), userProfile.getId());
+                            }
                     );
                     break;
                 case MY_TEAM:

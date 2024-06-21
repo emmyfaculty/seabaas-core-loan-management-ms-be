@@ -7,6 +7,8 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Service;
 
+import static com.bazaratech.seabaas.util.CommonUtil.prependBearerToAccessToken;
+
 @Service
 @Slf4j
 public class EmailNotificationSender {
@@ -20,6 +22,8 @@ public class EmailNotificationSender {
     public ResponseEntity<JsonNode> sendEmailNotification(EmailNotificationRequestDto emailRequestDto, String token) {
         log.info("EmailNotificationSender | sendEmailNotification | Sending email notification| Payload {} ", emailRequestDto.toString());
         ResponseEntity<JsonNode> response = null;
+        token = prependBearerToAccessToken(token);
+
         try {
             response = emailNotificationSenderFeignClient.sendEmailNotification(emailRequestDto, token);
             if (!response.getStatusCode().is2xxSuccessful()) {

@@ -68,7 +68,6 @@ public class LoanRestructuringService {
     public static final String RESTRUCTURING_REQUEST_AUTHORITY = "BOOK_LOAN_OR_LIQUIDATE_LOAN_OR_WRITE_OFF_LOAN";
     public static final String REVIEW_RESTRUCTURING_REQUEST_AUTHORITY = "AUTORIZE_BOOKING_OR_RESTRUCTURING_REQUEST_OR_LIQUIDATION_OR_WRITE_OFF_REQUESTS";
     Map<String, String> changedFields = new HashMap<>();
-    List<CreditEntries> creditEntries = null;
 
     @Transactional
     public ResponseBodyWrapperDto<LoanResponseBodyDto>requestLoanRestructuring(LoanRestructureRequestDto request,
@@ -502,6 +501,10 @@ public class LoanRestructuringService {
     private void postInterestPaymentJournal(LoanModel oldLoan, String newLoanAccountNumber, Double amountPaid,
             String accessToken, ProductResponseDto productResponseDto) {
 
+                List<CustomerJournalDto.CreditEntries> creditEntries = new ArrayList<>();
+
+
+
         log.info(
                 "LoanRestructuringService | Processing full loan liquidation interest payment for Approver branch [{}]",
                 oldLoan.getReviewerBranch());
@@ -511,7 +514,7 @@ public class LoanRestructuringService {
                     productResponseDto.getResponseData().getAccountingEntry(),
                     AccountEventEnum.InterestRepayment);
 
-            accountingEntry.get().getAccountingEntryLedgerRequests().forEach(ledger -> {
+            accountingEntry.get().getAccountingEntryLedgers().forEach(ledger -> {
                 if (ledger.getType().equals("Credit")) {
                     CreditEntries creditEntry = CreditEntries.builder()
                             .creditAccountNumber(ledger.getAccountNumber())
@@ -606,13 +609,15 @@ public class LoanRestructuringService {
     private void postPenaltyPaymentJournal(LoanModel oldLoan, String newLoanAccountNumber, Double penalty,
             String accessToken, ProductResponseDto productResponseDto) {
 
+                List<CustomerJournalDto.CreditEntries> creditEntries = new ArrayList<>();
+
         try {
 
             Optional<AccountingEntryDto> accountingEntry = CommonUtil.findAccountingEntryByEventName(
                     productResponseDto.getResponseData().getAccountingEntry(),
                     AccountEventEnum.PenaltyRepayment);
 
-            accountingEntry.get().getAccountingEntryLedgerRequests().forEach(ledger -> {
+            accountingEntry.get().getAccountingEntryLedgers().forEach(ledger -> {
                 if (ledger.getType().equals("Credit")) {
                     CreditEntries creditEntry = CreditEntries.builder()
                             .creditAccountNumber(ledger.getAccountNumber())
