@@ -515,7 +515,7 @@ public class LoanRestructuringService {
                     AccountEventEnum.InterestRepayment);
 
             accountingEntry.get().getAccountingEntryLedgers().forEach(ledger -> {
-                if (ledger.getType().equals("Credit")) {
+                if (ledger.getType().equalsIgnoreCase("Credit")) {
                     CreditEntries creditEntry = CreditEntries.builder()
                             .creditAccountNumber(ledger.getAccountNumber())
                             .creditNarration("Interest Payment | Loan ID [" + oldLoan.getLoanId() + "]")
@@ -618,7 +618,7 @@ public class LoanRestructuringService {
                     AccountEventEnum.PenaltyRepayment);
 
             accountingEntry.get().getAccountingEntryLedgers().forEach(ledger -> {
-                if (ledger.getType().equals("Credit")) {
+                if (ledger.getType().equalsIgnoreCase("Credit")) {
                     CreditEntries creditEntry = CreditEntries.builder()
                             .creditAccountNumber(ledger.getAccountNumber())
                             .creditNarration("Penalty Repayment | Loan ID [" + oldLoan.getLoanId() + "]")

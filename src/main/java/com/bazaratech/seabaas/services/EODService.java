@@ -942,7 +942,7 @@ public class EODService {
                     AccountEventEnum.InterestRepayment);
 
                         accountingEntry.get().getAccountingEntryLedgers().forEach(ledger -> {
-                                if (ledger.getType().equals("Credit")) {
+                                if (ledger.getType().equalsIgnoreCase("Credit")) {
                                         CreditEntries creditEntry = CreditEntries.builder()
                                                         .creditAccountNumber(ledger.getAccountNumber())
                                                         .creditNarration("Interest Payment | Loan ID ["
@@ -1003,7 +1003,7 @@ public class EODService {
                 try {
 
                         accountingEntry.getAccountingEntryLedgers().forEach(ledger -> {
-                                if (ledger.getType().equals("DEBIT")) {
+                                if (ledger.getType().equalsIgnoreCase("DEBIT")) {
                                         DebitEntries debitEntry = DebitEntries.builder()
                                                         .debitAccountNumber(ledger.getAccountNumber())
                                                         .debitNarration("Penalty Accrual | Loan ID [" + loan.getLoanId()
@@ -1068,7 +1068,7 @@ public class EODService {
                     AccountEventEnum.PenaltyRepayment);
 
                         accountingEntry.get().getAccountingEntryLedgers().forEach(ledger -> {
-                                if (ledger.getType().equals("Credit")) {
+                                if (ledger.getType().equalsIgnoreCase("Credit")) {
                                         CreditEntries creditEntry = CreditEntries.builder()
                                                         .creditAccountNumber(ledger.getAccountNumber())
                                                         .creditNarration("Penalty Repayment | Loan ID ["
@@ -1130,7 +1130,7 @@ public class EODService {
                                         AccountEventEnum.PrincipalRepayment);
 
                         accountingEntry.get().getAccountingEntryLedgers().forEach(ledger -> {
-                                if (ledger.getType().equals("Credit")) {
+                                if (ledger.getType().equalsIgnoreCase("Credit")) {
                                         CreditEntries creditEntry = CreditEntries.builder()
                                                         .creditAccountNumber(ledger.getAccountNumber())
                                                         .creditNarration("Principal Payment | Loan ID ["
@@ -1202,7 +1202,7 @@ public class EODService {
                                                                 AccountEventEnum.InterestAccrual);
 
                                 accountingEntry.get().getAccountingEntryLedgers().forEach(ledger -> {
-                                        if (ledger.getType().equals("Debit")) {
+                                        if (ledger.getType().equalsIgnoreCase("Debit")) {
                                                 DebitEntries debitEntry = DebitEntries.builder()
                                                                 .debitAccountNumber(ledger.getAccountNumber())
                                                                 .debitNarration("Interest Accrued | Loan ID ["
@@ -1357,7 +1357,7 @@ public class EODService {
                                 AccountEventEnum.InterestAccrual);
 
                 accountingEntry.get().getAccountingEntryLedgers().forEach(ledger -> {
-                        if (ledger.getType().equals("Debit")) {
+                        if (ledger.getType().equalsIgnoreCase("Debit")) {
                                 DebitEntries debitEntry = DebitEntries.builder()
                                                 .debitAccountNumber(ledger.getAccountNumber())
                                                 .debitNarration("Interest Accrued | Loan ID [" + loan.getLoanId() + "]")

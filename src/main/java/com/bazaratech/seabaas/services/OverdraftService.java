@@ -541,7 +541,7 @@ public class OverdraftService {
                     AccountEventEnum.OverdraftMapping);
 
             accountingEntry.get().getAccountingEntryLedgers().forEach(ledger -> {
-                if (ledger.getType().equals("Debit")) {
+                if (ledger.getType().equalsIgnoreCase("Debit")) {
                     DebitEntries debitEntry = DebitEntries.builder()
                             .debitAccountNumber(ledger.getAccountNumber())
                             .debitNarration("Overdraft mapping | Account number [" + overdraft.getAccountNumber() + "]")
@@ -605,7 +605,7 @@ public class OverdraftService {
 
             accountingEntry.get().getAccountingEntryLedgers().forEach(ledger -> {
 
-                if (ledger.getType().equals("Debit")) {
+                if (ledger.getType().equalsIgnoreCase("Debit")) {
                     DebitEntries debitEntry = DebitEntries.builder()
                             .debitAccountNumber(ledger.getAccountNumber())
                             .debitNarration(
@@ -671,7 +671,7 @@ public class OverdraftService {
 
             accountingEntry.get().getAccountingEntryLedgers().forEach(ledger -> {
 
-                if (ledger.getType().equals("Debit")) {
+                if (ledger.getType().equalsIgnoreCase("Debit")) {
                     DebitEntries debitEntry = DebitEntries.builder()
                             .debitAccountNumber(ledger.getAccountNumber())
                             .debitNarration("Overdraft Principal Repayment | Account number ["
@@ -737,7 +737,7 @@ public class OverdraftService {
                     AccountEventEnum.InterestRepayment);
 
             accountingEntry.get().getAccountingEntryLedgers().forEach(ledger -> {
-                if (ledger.getType().equals("Debit")) {
+                if (ledger.getType().equalsIgnoreCase("Debit")) {
                     DebitEntries debitEntry = DebitEntries.builder()
                             .debitAccountNumber(ledger.getAccountNumber())
                             .debitNarration("Overdraft Interest Repayment | Account number ["
@@ -801,7 +801,7 @@ public class OverdraftService {
                     AccountEventEnum.PenaltyRepayment);
 
             accountingEntry.get().getAccountingEntryLedgers().forEach(ledger -> {
-                if (ledger.getType().equals("Debit")) {
+                if (ledger.getType().equalsIgnoreCase("Debit")) {
                     DebitEntries debitEntry = DebitEntries.builder()
                             .debitAccountNumber(ledger.getAccountNumber())
                             .debitNarration("Overdraft Penalty Repayment | Account number ["
@@ -866,7 +866,7 @@ public class OverdraftService {
                     AccountEventEnum.InterestAccrual);
 
             accountingEntry.get().getAccountingEntryLedgers().forEach(ledger -> {
-                if (ledger.getType().equals("Debit")) {
+                if (ledger.getType().equalsIgnoreCase("Debit")) {
                     DebitEntries debitEntry = DebitEntries.builder()
                             .debitAccountNumber(ledger.getAccountNumber())
                             .debitNarration(
