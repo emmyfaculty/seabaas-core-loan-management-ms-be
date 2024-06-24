@@ -105,7 +105,7 @@ public class OverdraftController {
         UserProfileDto userProfile = CommonUtil.getUserDetails(retrieveUserDetailsService, token);
 
         OverDraftResponseDto response = new OverDraftResponseDto();
-        response.setData(overdraftService.getOverdraftContract(accountUUID));
+        response.setData(overdraftService.getOverdraftContract(accountUUID, "ACTIVE"));
         response.setActiveSession(overdraftService.getActiveOverdraftSession(accountUUID));
 
         return ResponseEntity.ok(response); 

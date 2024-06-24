@@ -236,7 +236,7 @@ public class LoanRepaymentScheduleService {
             log.info("effectiveTenure: {}", effectiveInterestRatePerPeriod.getTenor());
             log.info("totalInterestOnLoan: {}", totalInterestOnLoan);
 
-            periodicRepaymentAmount = loanPrincipal.add(totalInterestOnLoan).divide(BigDecimal.valueOf(repaymentDateDto.getRemainTenure()));
+            periodicRepaymentAmount = loanPrincipal.add(totalInterestOnLoan).divide(BigDecimal.valueOf(repaymentDateDto.getRemainTenure()), RoundingMode.HALF_DOWN);
             BigDecimal outstandingPrincipal = loanPrincipal;
             BigDecimal installmentPrincipal = loanPrincipal.divide(BigDecimal.valueOf(repaymentDateDto.getRemainTenure()), 2, RoundingMode.HALF_DOWN);
             BigDecimal installmentInterest = totalInterestOnLoan.divide(BigDecimal.valueOf(repaymentDateDto.getRemainTenure()), 2, RoundingMode.HALF_DOWN);
