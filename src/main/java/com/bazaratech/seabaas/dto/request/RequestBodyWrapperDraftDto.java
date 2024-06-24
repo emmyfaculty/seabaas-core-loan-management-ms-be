@@ -13,7 +13,6 @@ import java.util.UUID;
 @Setter
 @JsonIgnoreProperties(ignoreUnknown = true)
 public class RequestBodyWrapperDraftDto {
-    private PermissionDto permission;
     private LoanDraftDto loan;
     private List<UUID> collateral;
 }

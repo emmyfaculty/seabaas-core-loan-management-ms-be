@@ -7,17 +7,20 @@ import com.bazaratech.seabaas.enums.InterestValueEffectiveDateEnum;
 import com.bazaratech.seabaas.enums.LoanCustomTenorPeriod;
 import com.bazaratech.seabaas.enums.LoanRepaymentFrequency;
 import com.bazaratech.seabaas.enums.LoanRepaymentPattern;
+import com.bazaratech.seabaas.enums.LoanRequestType;
 import com.bazaratech.seabaas.enums.LoanStatus;
 import com.bazaratech.seabaas.enums.LoanTenorPeriod;
 import com.bazaratech.seabaas.enums.MoratoriumDuration;
 import com.bazaratech.seabaas.enums.RepaymentAccountSourceEnum;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+import jakarta.validation.constraints.NotNull;
 import lombok.Getter;
 import lombok.Setter;
 
 import java.math.BigDecimal;
 import java.math.BigInteger;
 import java.sql.Timestamp;
+import java.util.Collection;
 import java.util.UUID;
 
 @Getter
@@ -31,6 +34,8 @@ public class LoanDraftDto {
     private String loanPurpose;
     private String turnOverEarnPeriod;
     private String earningType;
+    private LoanRequestType loanRequestType = LoanRequestType.BOOKING;
+    private BigDecimal disburseAmount;
     private int earningDuration;
     private BigDecimal earnValue;
     private BigDecimal principal;
@@ -51,7 +56,6 @@ public class LoanDraftDto {
     private Boolean isDisburseNotReq;
     private String notificationChannel;
     private String repaymentChannel;
-    private String email;
     private RepaymentAccountSourceEnum repaymentSource;
     private String repaymentAcct;
     private LoanStatus status;
@@ -66,6 +70,7 @@ public class LoanDraftDto {
     private String supportingDocument;
     private String currency;
     private String channel;
+    private String email;
     private DisbursementAccountSourceEnum disbursementAccountSource;
     private InterestAccrualOptionEnum interestAccrualOption;
     private UUID productId;
@@ -79,8 +84,20 @@ public class LoanDraftDto {
     private Timestamp customStartDate;
     private String customTenor;
     private LoanCustomTenorPeriod customTenorDuration;
+    private boolean tranchedDisbursementEnabled;
+    private Collection<LoanDto.DisbursementTranche> disbursementTranches;
     private InterestValueEffectiveDateEnum interestValueEffectiveDate;
     private Timestamp interestValueScheduledDate;
-    private String accountId;
+    private String accountUUID;
+    private String customerBranch;
     private Timestamp valueDate;
+
+    @Setter
+    @Getter
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    public static class DisbursementTranche {
+        private Integer tranchId;
+        private Integer percentage;
+        private Timestamp scheduledDisbursementDate;
+    }
 }
