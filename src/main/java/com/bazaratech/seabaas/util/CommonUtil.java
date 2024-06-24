@@ -535,17 +535,23 @@ public class CommonUtil {
     }
 
     public static void customerWithinAllowedObligorLimit(LoanRepository loanRepository, LoanRequestRepository loanRequestRepository, RequestBodyWrapperDto requestPayload, BigDecimal obligorLimit){
-        String customerId = requestPayload.getLoan().getCustomerId();
-        BigDecimal totalLoans = calculateTotalLoans(loanRepository, loanRequestRepository, customerId);
+        String customerId = "";
+        if (requestPayload.getLoan() != null && requestPayload.getLoan().getCustomerId() != null) {
+            customerId = requestPayload.getLoan().getCustomerId();
 
-        BigDecimal requestedPrincipal = requestPayload.getLoan().getPrincipal();
-        BigDecimal totalAfterNewLoan = totalLoans.add(requestedPrincipal);
+            BigDecimal totalLoans = calculateTotalLoans(loanRepository, loanRequestRepository, customerId);
 
-        if (obligorLimit.compareTo(totalAfterNewLoan) < 0) {
-            throw new InsufficientFundsException(String.format(
-                    "The customer's principal loan amount exceeds the allowed obligor limit. Configured obligor limit: '%s'. Total principal amounts: '%s'. Please reduce the principal amount to proceed",
-                    obligorLimit.setScale(2, RoundingMode.CEILING),
-                    totalLoans.setScale(2, RoundingMode.CEILING)));
+            BigDecimal requestedPrincipal = requestPayload.getLoan().getPrincipal();
+            BigDecimal totalAfterNewLoan = totalLoans.add(requestedPrincipal);
+
+            if (obligorLimit.compareTo(totalAfterNewLoan) < 0) {
+                throw new InsufficientFundsException(String.format(
+                        "The customer's principal loan amount exceeds the allowed obligor limit. Configured obligor limit: '%s'. Total principal amounts: '%s'. Please reduce the principal amount to proceed",
+                        obligorLimit.setScale(2, RoundingMode.CEILING),
+                        totalLoans.setScale(2, RoundingMode.CEILING)));
+            }
+        }else {
+            throw new InsufficientFundsException("An error occurred: CustomerId missing!");
         }
     }
 
