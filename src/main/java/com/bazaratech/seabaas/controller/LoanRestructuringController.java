@@ -77,23 +77,39 @@ public class LoanRestructuringController {
         return ResponseEntity.ok(loanRestructuringService.requestLoanRestructuring(loanRestructureRequestDto, userProfile, token, httpServletRequest));
     }
 
-    @Operation(summary = "fetch loan restructuring history", description = "fetch loan restructuring history")
+    @Operation(summary = "fetch loan restructuring history by loan id", description = "fetch loan restructuring history by loan id")
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "Successful operation", content = {
                     @Content(mediaType = "application/json", schema = @Schema(implementation = Map.class)) }),
             @ApiResponse(responseCode = "401",description = "Unauthorized", content = { @Content(schema = @Schema()) })
     })
 
-    @GetMapping(value = "/{loanId}", produces = MediaType.APPLICATION_JSON_VALUE)
-    public ResponseEntity<ResponseBodyWrapperDto<List<LoanRestructureHistoryResponseDto>>> fetchLoanRestructuringHistory(@RequestHeader(value = "Authorization") String authorization,
+    @GetMapping(value = "/by-loan-id/{loanId}", produces = MediaType.APPLICATION_JSON_VALUE)
+    public ResponseEntity<ResponseBodyWrapperDto<List<LoanRestructureHistoryResponseDto>>> fetchLoanRestructuringHistoryByLoanId(@RequestHeader(value = "Authorization") String authorization,
                                                                                                                          @PathVariable(value = "loanId") UUID loanId){
 
         String token = retrieveToken(authorization);
         CommonUtil.getUserDetails(retrieveUserDetailsService, token);
 
-        return ResponseEntity.ok(loanRestructuringService.fetchLoanRestructuring(loanId));
+        return ResponseEntity.ok(loanRestructuringService.fetchLoanRestructuringByLoanId(loanId));
     }
 
+    @Operation(summary = "fetch loan restructuring history by request id", description = "fetch loan restructuring history by request id")
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "Successful operation", content = {
+                    @Content(mediaType = "application/json", schema = @Schema(implementation = Map.class)) }),
+            @ApiResponse(responseCode = "401",description = "Unauthorized", content = { @Content(schema = @Schema()) })
+    })
+
+    @GetMapping(value = "/by-request-id/{requestId}", produces = MediaType.APPLICATION_JSON_VALUE)
+    public ResponseEntity<ResponseBodyWrapperDto<List<LoanRestructureHistoryResponseDto>>> fetchLoanRestructuringHistoryByRequestId(@RequestHeader(value = "Authorization") String authorization,
+                                                                                                                         @PathVariable(value = "requestId") UUID requestId){
+
+        String token = retrieveToken(authorization);
+        CommonUtil.getUserDetails(retrieveUserDetailsService, token);
+
+        return ResponseEntity.ok(loanRestructuringService.fetchLoanRestructuringByRequestId(requestId));
+    }
 
     @Operation(summary = "Retrieve loan to be restructured by loan ID", description = "Retrieve loan details to be restructured by loan ID")
     @ApiResponses({

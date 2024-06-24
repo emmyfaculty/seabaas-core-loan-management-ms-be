@@ -115,8 +115,20 @@ public class LoanRestructuringService {
 
     }
 
-    public ResponseBodyWrapperDto<List<LoanRestructureHistoryResponseDto>> fetchLoanRestructuring(UUID loanId) {
+    public ResponseBodyWrapperDto<List<LoanRestructureHistoryResponseDto>> fetchLoanRestructuringByLoanId(UUID loanId) {
         Optional<LoanRestructuring> loanRestructuring = loanRestructuringRepository.findByLoanId(loanId);
+        List<LoanRestructureHistoryResponseDto> response = new ArrayList<>();
+        if (loanRestructuring.isPresent()) {
+            response = Collections
+                    .singletonList(modelMapper.map(loanRestructuring, LoanRestructureHistoryResponseDto.class));
+        }
+
+        return new ResponseBodyWrapperDto<>(createResponseStatusDto(), response);
+
+    }
+
+    public ResponseBodyWrapperDto<List<LoanRestructureHistoryResponseDto>> fetchLoanRestructuringByRequestId(UUID loanRequestId) {
+        Optional<LoanRestructuring> loanRestructuring = loanRestructuringRepository.findByLoanRequestId(loanRequestId);
         List<LoanRestructureHistoryResponseDto> response = new ArrayList<>();
         if (loanRestructuring.isPresent()) {
             response = Collections
