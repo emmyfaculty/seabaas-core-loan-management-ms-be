@@ -240,8 +240,8 @@ public class OverdraftService {
         return overdraftContactRepository.findAll();
     }
 
-    public OverdraftContractModel getOverdraftContract(UUID AccountUUID) {
-        return overdraftContactRepository.findByAccountUUID(AccountUUID).orElse(null);
+    public OverdraftContractModel getOverdraftContract(UUID accountUUID, String status) {
+        return overdraftContactRepository.findByAccountUUIDAndStatus(accountUUID,status).orElse(null);
     }
 
     public List<OverdraftTransactionModel> getOverdraftTransactions(UUID OverdraftSessionId) {
