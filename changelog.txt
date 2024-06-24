@@ -1,0 +1,6 @@
+Changelog for loan-management-ms-be
+-----------------------------------
+
+0.0.1 (2024-06-23)
+- added .gitattributes file [df597c0]
+- added changelog.txt, version.properties and dependencies.json [86dd1b4]

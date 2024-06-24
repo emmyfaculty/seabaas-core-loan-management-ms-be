@@ -114,7 +114,7 @@ public class OverdraftService {
             overdraftContractModel.setCustomerId(overdraftContractDto.getCustomerId());
             overdraftContractModel.setProductId(overdraftContractDto.getProductId());
             overdraftContractModel.setProductName(productResponseDto.getResponseData().getName());
-            overdraftContractModel.setMaxPrincipalLimit(productResponseDto.getResponseData().getMaxLoanPrincipal());
+            overdraftContractModel.setMaxPrincipalLimit(overdraftContractDto.getOverdraftLimit());
             overdraftContractModel.setMinPrincipalLimit(productResponseDto.getResponseData().getMinLoanPrincipal());
             overdraftContractModel.setTotalPrincipal(0.0);
             overdraftContractModel.setInterestRate(overdraftContractDto.getInterestRate());
@@ -194,7 +194,7 @@ public class OverdraftService {
     }
 
     public void CancelOverdraftContract(UUID AccountUUID, String token, UserProfileDto userProfileDto) {
-        OverdraftContractModel overdraftContractModel = overdraftContactRepository.findByAccountUUID(AccountUUID)
+        OverdraftContractModel overdraftContractModel = overdraftContactRepository.findByAccountUUIDAndStatus(AccountUUID, "ACTIVE")
                 .orElse(null);
 
         if (overdraftContractModel == null) {
@@ -543,7 +543,7 @@ public class OverdraftService {
                     AccountEventEnum.OverdraftMapping);
 
             accountingEntry.get().getAccountingEntryLedgers().forEach(ledger -> {
-                if (ledger.getType().equals("Debit")) {
+                if (ledger.getType().equalsIgnoreCase("Debit")) {
                     DebitEntries debitEntry = DebitEntries.builder()
                             .debitAccountNumber(ledger.getAccountNumber())
                             .debitNarration("Overdraft mapping | Account number [" + overdraft.getAccountNumber() + "]")
@@ -607,7 +607,7 @@ public class OverdraftService {
 
             accountingEntry.get().getAccountingEntryLedgers().forEach(ledger -> {
 
-                if (ledger.getType().equals("Debit")) {
+                if (ledger.getType().equalsIgnoreCase("Debit")) {
                     DebitEntries debitEntry = DebitEntries.builder()
                             .debitAccountNumber(ledger.getAccountNumber())
                             .debitNarration(
@@ -673,7 +673,7 @@ public class OverdraftService {
 
             accountingEntry.get().getAccountingEntryLedgers().forEach(ledger -> {
 
-                if (ledger.getType().equals("Debit")) {
+                if (ledger.getType().equalsIgnoreCase("Debit")) {
                     DebitEntries debitEntry = DebitEntries.builder()
                             .debitAccountNumber(ledger.getAccountNumber())
                             .debitNarration("Overdraft Principal Repayment | Account number ["
@@ -739,7 +739,7 @@ public class OverdraftService {
                     AccountEventEnum.InterestRepayment);
 
             accountingEntry.get().getAccountingEntryLedgers().forEach(ledger -> {
-                if (ledger.getType().equals("Debit")) {
+                if (ledger.getType().equalsIgnoreCase("Debit")) {
                     DebitEntries debitEntry = DebitEntries.builder()
                             .debitAccountNumber(ledger.getAccountNumber())
                             .debitNarration("Overdraft Interest Repayment | Account number ["
@@ -803,7 +803,7 @@ public class OverdraftService {
                     AccountEventEnum.PenaltyRepayment);
 
             accountingEntry.get().getAccountingEntryLedgers().forEach(ledger -> {
-                if (ledger.getType().equals("Debit")) {
+                if (ledger.getType().equalsIgnoreCase("Debit")) {
                     DebitEntries debitEntry = DebitEntries.builder()
                             .debitAccountNumber(ledger.getAccountNumber())
                             .debitNarration("Overdraft Penalty Repayment | Account number ["
@@ -868,7 +868,7 @@ public class OverdraftService {
                     AccountEventEnum.InterestAccrual);
 
             accountingEntry.get().getAccountingEntryLedgers().forEach(ledger -> {
-                if (ledger.getType().equals("Debit")) {
+                if (ledger.getType().equalsIgnoreCase("Debit")) {
                     DebitEntries debitEntry = DebitEntries.builder()
                             .debitAccountNumber(ledger.getAccountNumber())
                             .debitNarration(

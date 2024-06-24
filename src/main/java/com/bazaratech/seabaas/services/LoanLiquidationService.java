@@ -609,7 +609,7 @@ public class LoanLiquidationService {
         } else {
 
             accountingEntry.getAccountingEntryLedgers().forEach(ledger -> {
-                if (ledger.getType().equals("Credit")) {
+                if (ledger.getType().equalsIgnoreCase("Credit")) {
                     CustomerJournalDto.CreditEntries creditEntry = CustomerJournalDto.CreditEntries.builder()
                             .creditAccountNumber(ledger.getAccountNumber())
                             .creditNarration(String.format("%s | Loan ID [%s]", accountingEntry.getAccountEvent().name(), loan.getLoanId()))
