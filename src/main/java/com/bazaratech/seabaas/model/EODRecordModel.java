@@ -3,6 +3,8 @@ package com.bazaratech.seabaas.model;
 import jakarta.persistence.*;
 import lombok.Getter;
 import lombok.Setter;
+
+import org.checkerframework.checker.units.qual.C;
 import org.hibernate.annotations.GenericGenerator;
 import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.type.SqlTypes;
@@ -37,8 +39,29 @@ public class EODRecordModel implements Serializable {
     @Temporal(TemporalType.DATE)
     private LocalDate runDate;
 
-    @Column(name = "lm_status")
+    @Column(name = "lm_loan_type")
     private String status;
+
+    @Column(name = "lm_interest_accural_status")
+    private String interestAccuralStatus;
+
+    @Column(name = "lm_performance_classification_status")
+    private String performanceClassificationStatus;
+
+    @Column(name = "lm_penalty_accural_status")
+    private String penaltyAccuralStatus;
+
+    @Column(name = "lm_principal_repayment_status")
+    private String principalRepaymentStatus;
+
+    @Column(name = "lm_interest_repayment_status")
+    private String interestRepaymentStatus;
+
+    @Column(name = "lm_penalty_repayment_status")
+    private String penaltyRepaymentStatus;
+
+    @Column(name = "lm_charges_repayment_status")
+    private String chargesRepaymentStatus;
 
     @Column(name = "lm_message")
     private String message;
