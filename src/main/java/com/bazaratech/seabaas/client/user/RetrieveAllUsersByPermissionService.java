@@ -1,5 +1,6 @@
 package com.bazaratech.seabaas.client.user;
 
+import com.bazaratech.seabaas.constants.Constants;
 import com.bazaratech.seabaas.dto.response.UsersResponseDto;
 import com.bazaratech.seabaas.exceptions.UnAuthorizedAccess;
 import lombok.extern.slf4j.Slf4j;
@@ -27,7 +28,7 @@ public class RetrieveAllUsersByPermissionService {
         token = prependBearerToAccessToken(token);
         log.info("access token: {}", token);
         try {
-            ResponseEntity<UsersResponseDto> response = fetchAllUsersByPermissionClient.fetchAllUsersByPermission(permissions, token);
+            ResponseEntity<UsersResponseDto> response = fetchAllUsersByPermissionClient.fetchAllUsersByPermission(permissions, token, Constants.MODULE_NAME);
 
             if (response.getStatusCode().is2xxSuccessful()) {
                 if (response.getBody() != null) {
