@@ -30,7 +30,7 @@ public class AuthTokenValidatorService {
     public boolean isTokenInvalid(String token) {
         //---- ENABLED PERMANENTLY -----
 
-        TokenValidatorResponse response = validateAuthToken(token, Constants.MODULE_NAME);
+        TokenValidatorResponse response = validateAuthToken(token);
 
         return response != null && "token_not_valid".equalsIgnoreCase(response.getCode());
     }
