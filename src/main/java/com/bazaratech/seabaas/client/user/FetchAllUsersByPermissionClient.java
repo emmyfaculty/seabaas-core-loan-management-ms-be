@@ -12,5 +12,5 @@ import org.springframework.web.bind.annotation.RequestParam;
 @FeignClient(name = "fetch-users-by-permission-api", url = "${client.integrations.auth-service-endpoint}", configuration = FeignClientConfig.class)
 public interface FetchAllUsersByPermissionClient {
     @GetMapping(value = "${client.integrations.fetch-users-by-permission-uri}",produces = MediaType.APPLICATION_JSON_VALUE)
-    ResponseEntity<UsersResponseDto> fetchAllUsersByPermission(@RequestParam("permissions") String permissions, @RequestHeader("Authorization") String token);
+    ResponseEntity<UsersResponseDto> fetchAllUsersByPermission(@RequestParam("permissions") String permissions, @RequestHeader("Authorization") String token, @RequestHeader("ServiceKey") String serviceKey);
 }

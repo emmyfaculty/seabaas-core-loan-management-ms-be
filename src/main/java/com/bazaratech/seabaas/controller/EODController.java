@@ -64,4 +64,13 @@ public class EODController {
         return ResponseEntity.ok().build();
     }
 
+    @GetMapping(value = "/getRecords",produces = MediaType.APPLICATION_JSON_VALUE)
+    public ResponseEntity<ResponseBodyWrapperDto<String>> getRecords(
+            HttpServletRequest httpServletRequest) {
+
+        eodService.getRecords();
+
+        return ResponseEntity.ok().build();
+    }
+
 }

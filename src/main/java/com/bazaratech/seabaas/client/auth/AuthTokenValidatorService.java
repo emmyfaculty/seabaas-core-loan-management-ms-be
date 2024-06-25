@@ -1,5 +1,6 @@
 package com.bazaratech.seabaas.client.auth;
 
+import com.bazaratech.seabaas.constants.Constants;
 import com.bazaratech.seabaas.exceptions.UnAuthorizedAccess;
 import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Service;
@@ -18,7 +19,7 @@ public class AuthTokenValidatorService {
         request.setToken(token);
         ResponseEntity<TokenValidatorResponse> response;
         try {
-            response = authTokenValidator.validateAuthToken(request);
+            response = authTokenValidator.validateAuthToken(request, Constants.MODULE_NAME);
         }catch (Exception e){
             throw new UnAuthorizedAccess("Invalid or expired token");
         }

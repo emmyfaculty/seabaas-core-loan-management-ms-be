@@ -1,5 +1,6 @@
 package com.bazaratech.seabaas.client.user;
 
+import com.bazaratech.seabaas.constants.Constants;
 import com.bazaratech.seabaas.exceptions.InternalErrorException;
 import com.bazaratech.seabaas.exceptions.NotFoundException;
 import com.bazaratech.seabaas.exceptions.UnAuthorizedAccess;
@@ -22,7 +23,7 @@ public class RetrieveUserDetailsService {
     public UserProfileDto decodeTokenToUserDetails(DecodeDto decodeDto, String token) {
         //token = "Bearer " + token;
         log.info("access token: {}", token);
-        ResponseEntity<UserProfileDto> response = tokenDecoderRetrieverClient.decodeLoginToken(decodeDto, token);
+        ResponseEntity<UserProfileDto> response = tokenDecoderRetrieverClient.decodeLoginToken(decodeDto, token, Constants.MODULE_NAME);
 
          if (response.getStatusCode().is2xxSuccessful()) {
             if (response.getBody() != null) {
