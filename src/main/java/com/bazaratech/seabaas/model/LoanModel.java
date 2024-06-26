@@ -5,7 +5,6 @@ import java.math.BigDecimal;
 import java.math.BigInteger;
 import java.sql.Timestamp;
 import java.time.LocalDate;
-import java.time.LocalDateTime;
 import java.util.Collection;
 import java.util.UUID;
 import com.bazaratech.seabaas.enums.*;
@@ -150,6 +149,9 @@ public class LoanModel implements LoanModelInterface, Serializable {
     @Column(name = "lm_status")
     @NotNull
     private LoanStatus status;
+
+    @Column(name = "lm_crms_code")
+    private String crmsCode;
 
     @Column(name = "lm_tenant_id")
     private String tenantId;
