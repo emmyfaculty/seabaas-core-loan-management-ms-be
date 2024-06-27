@@ -515,10 +515,12 @@ public class LoanRestructuringService {
                                                        ProductResponseDto productResponseDto) {
 
         List<CustomerJournalDto.CreditEntries> creditEntries = new ArrayList<>();
-        List<CustomerJournalDto.DebitEntries> debitEntries = new ArrayList<>();
+        BigDecimal totalDebitAmount = BigDecimal.ZERO;
 
 
         if (totalPenalty.compareTo(BigDecimal.ZERO) > 0) {
+
+            totalDebitAmount = totalDebitAmount.add(totalPenalty);
 
             Optional<AccountingEntryDto> accountingEntryOptional = CommonUtil.findAccountingEntryByEventName(
                     productResponseDto.getResponseData().getAccountingEntry(),
@@ -526,13 +528,13 @@ public class LoanRestructuringService {
 
             AccountingEntryDto accountingEntry = accountingEntryOptional.get();
 
-            CustomerJournalDto.DebitEntries debitEntry = CustomerJournalDto.DebitEntries.builder()
-                    .debitAccountNumber(newLoanAccountNumber)
-                    .debitNarration(String.format("%s | Loan ID [%s]", AccountEventEnum.PenaltyRepayment, oldLoan.getLoanId()))
-                    .debitAmount(totalPenalty.doubleValue())
-                    .build();
-
-            debitEntries.add(debitEntry);
+//            CustomerJournalDto.DebitEntries debitEntry = CustomerJournalDto.DebitEntries.builder()
+//                    .debitAccountNumber(newLoanAccountNumber)
+//                    .debitNarration(String.format("%s | Loan ID [%s]", AccountEventEnum.PenaltyRepayment, oldLoan.getLoanId()))
+//                    .debitAmount(totalPenalty.doubleValue())
+//                    .build();
+//
+//            debitEntries.add(debitEntry);
 
             //TODO: Verify from Bayo how this multiple credit thing works
             accountingEntry.getAccountingEntryLedgers().forEach(ledger -> {
@@ -552,19 +554,20 @@ public class LoanRestructuringService {
 
         if (interestAccrued.compareTo(BigDecimal.ZERO) > 0) {
 
+            totalDebitAmount = totalDebitAmount.add(interestAccrued);
             Optional<AccountingEntryDto> accountingEntryOptional = CommonUtil.findAccountingEntryByEventName(
                     productResponseDto.getResponseData().getAccountingEntry(),
                     AccountEventEnum.InterestRepayment);
 
             AccountingEntryDto accountingEntry = accountingEntryOptional.get();
 
-            CustomerJournalDto.DebitEntries debitEntry = CustomerJournalDto.DebitEntries.builder()
-                    .debitAccountNumber(newLoanAccountNumber)
-                    .debitNarration(String.format("%s | Loan ID [%s]", AccountEventEnum.InterestRepayment, oldLoan.getLoanId()))
-                    .debitAmount(interestAccrued.doubleValue())
-                    .build();
-
-            debitEntries.add(debitEntry);
+//            CustomerJournalDto.DebitEntries debitEntry = CustomerJournalDto.DebitEntries.builder()
+//                    .debitAccountNumber(newLoanAccountNumber)
+//                    .debitNarration(String.format("%s | Loan ID [%s]", AccountEventEnum.InterestRepayment, oldLoan.getLoanId()))
+//                    .debitAmount(interestAccrued.doubleValue())
+//                    .build();
+//
+//            debitEntries.add(debitEntry);
 
             //TODO: Verify from Bayo how this multiple credit thing works
             accountingEntry.getAccountingEntryLedgers().forEach(ledger -> {
@@ -583,14 +586,15 @@ public class LoanRestructuringService {
         }
 
         if (principalOwed.compareTo(BigDecimal.ZERO) > 0) {
+            totalDebitAmount = totalDebitAmount.add(principalOwed);
 
-            CustomerJournalDto.DebitEntries debitEntry = CustomerJournalDto.DebitEntries.builder()
-                    .debitAccountNumber(newLoanAccountNumber)
-                    .debitNarration(String.format("%s | Loan ID [%s]", AccountEventEnum.PrincipalRepayment, oldLoan.getLoanId()))
-                    .debitAmount(principalOwed.doubleValue())
-                    .build();
-
-            debitEntries.add(debitEntry);
+//            CustomerJournalDto.DebitEntries debitEntry = CustomerJournalDto.DebitEntries.builder()
+//                    .debitAccountNumber(newLoanAccountNumber)
+//                    .debitNarration(String.format("%s | Loan ID [%s]", AccountEventEnum.PrincipalRepayment, oldLoan.getLoanId()))
+//                    .debitAmount(principalOwed.doubleValue())
+//                    .build();
+//
+//            debitEntries.add(debitEntry);
 
             CustomerJournalDto.CreditEntries creditEntry = CustomerJournalDto.CreditEntries.builder()
                     .creditAccountNumber(oldLoan.getLoanAccount())
@@ -611,6 +615,13 @@ public class LoanRestructuringService {
 
         auditMetaInfoDto.setCreditAccountLedgers(commaSeparatedCreditAccounts);
 
+
+        CustomerJournalDto.DebitEntries debitEntry = CustomerJournalDto.DebitEntries.builder()
+                .debitAccountNumber(newLoanAccountNumber)
+                .debitNarration(String.format("Loan Restructuring payout | Loan ID [%s]", oldLoan.getLoanId()))
+                .debitAmount(totalDebitAmount.doubleValue())
+                .build();
+
         return CustomerJournalDto.builder()
                 .requestId(UUID.randomUUID().toString())
                 .initiatedBy(newLoanRequest.getCreatedBy())
@@ -627,7 +638,7 @@ public class LoanRestructuringService {
                 .initiatedDate(getUTCDateTimeStamp())
                 .valueDate(getUTCDateTimeStamp())
                 .creditEntries(creditEntries)
-                .debitEntries(debitEntries)
+                .debitEntries(List.of(debitEntry))
                 .build();
     }
 
