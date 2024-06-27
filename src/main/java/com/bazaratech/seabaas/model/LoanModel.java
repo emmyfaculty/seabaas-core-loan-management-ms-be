@@ -349,6 +349,9 @@ public class LoanModel implements LoanModelInterface, Serializable {
     @Temporal(TemporalType.TIMESTAMP)
     private Timestamp valueDate;
 
+    @Column(name = "lm_insider_loan")
+    private Boolean isInsiderLoan;
+
     @JsonManagedReference
     @OneToMany(fetch = FetchType.EAGER,cascade= CascadeType.ALL,mappedBy = "loanId")
     private Collection<LoanRepaymentScheduleModel> loanRepaymentScheduleCollection;

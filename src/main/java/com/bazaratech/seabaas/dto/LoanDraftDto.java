@@ -91,6 +91,7 @@ public class LoanDraftDto {
     private String accountUUID;
     private String customerBranch;
     private Timestamp valueDate;
+    private Boolean isInsiderLoan;
 
     @Setter
     @Getter

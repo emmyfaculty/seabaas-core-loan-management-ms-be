@@ -84,6 +84,7 @@ public class LoanDto {
     private String customerBranch;
     private String crmsCode;
     private Timestamp valueDate;
+    private Boolean isInsiderLoan;
 
     @Setter
     @Getter
