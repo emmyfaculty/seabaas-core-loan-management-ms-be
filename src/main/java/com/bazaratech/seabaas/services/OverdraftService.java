@@ -123,6 +123,10 @@ public class OverdraftService {
             overdraftContractModel.setDueDateDurationValue(overdraftContractDto.getTenor());
             overdraftContractModel.setDateCreated(new Timestamp(System.currentTimeMillis()));
             overdraftContractModel.setDateUpdated(new Timestamp(System.currentTimeMillis()));
+            overdraftContractModel.setInitiatedById(overdraftContractDto.getInitiatedById());
+            overdraftContractModel.setInitiatedByName(overdraftContractDto.getInitiatedByName());
+            overdraftContractModel.setApprovedById(overdraftContractDto.getApprovedById());
+            overdraftContractModel.setApprovedByName(overdraftContractDto.getApprovedByName());
 
             log.info("Overdraft Product Response: {}", objectMapper.writeValueAsString(productResponseDto));
 

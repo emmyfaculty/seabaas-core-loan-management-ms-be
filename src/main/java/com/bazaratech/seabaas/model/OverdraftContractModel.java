@@ -1,6 +1,8 @@
 package com.bazaratech.seabaas.model;
 
 import com.bazaratech.seabaas.enums.LoanTenorPeriod;
+
+import io.micrometer.common.lang.Nullable;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.GeneratedValue;
@@ -8,11 +10,13 @@ import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 import jakarta.persistence.Temporal;
 import jakarta.persistence.TemporalType;
+import jakarta.validation.constraints.Null;
 import lombok.Getter;
 import lombok.Setter;
 import org.hibernate.annotations.GenericGenerator;
 
 import java.sql.Timestamp;
+import java.time.LocalDateTime;
 import java.util.UUID;
 @Entity
 @Table(name = "lm_overdraft_contract")
@@ -68,6 +72,26 @@ public class OverdraftContractModel {
 
     @Column(name = "lm_due_date_duration_value")
     private Integer dueDateDurationValue;
+
+    @Nullable
+    @Column(name = "lm_expiry_date", nullable = true)
+    private LocalDateTime expiryDate;
+
+    @Nullable
+    @Column(name = "lm_initiated_by_id")
+    private UUID initiatedById;
+
+    @Nullable
+    @Column(name = "lm_initiated_by_name")
+    private String initiatedByName;
+
+    @Nullable
+    @Column(name = "lm_approved_by_id")
+    private UUID approvedById;
+
+    @Nullable
+    @Column(name = "lm_approved_by_name")
+    private String approvedByName;
 
     @Column(name = "lm_date_created")
     @Temporal(TemporalType.TIMESTAMP)
