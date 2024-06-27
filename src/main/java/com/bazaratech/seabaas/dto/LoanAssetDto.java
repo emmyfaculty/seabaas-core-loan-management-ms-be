@@ -25,4 +25,5 @@ public class LoanAssetDto {
     private UUID collateralId;
     private String documentContent;
     private String collateralType;
+    private long linkExpiryTime;
 }
