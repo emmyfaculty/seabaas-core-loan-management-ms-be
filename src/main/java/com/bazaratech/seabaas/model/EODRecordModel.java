@@ -39,7 +39,7 @@ public class EODRecordModel implements Serializable {
     @Temporal(TemporalType.DATE)
     private LocalDate runDate;
 
-    @Column(name = "lm_loan_type")
+    @Column(name = "lm_status")
     private String status;
 
     @Column(name = "lm_interest_accural_status")

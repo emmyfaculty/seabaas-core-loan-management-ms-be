@@ -12,6 +12,7 @@ import lombok.Setter;
 import org.hibernate.annotations.GenericGenerator;
 
 import java.sql.Timestamp;
+import java.time.LocalDateTime;
 import java.util.UUID;
 
 @Entity
@@ -59,7 +60,7 @@ public class OverdraftSessionModel {
 
     @Column(name = "lm_due_date")
     @Temporal(TemporalType.TIMESTAMP)
-    private Timestamp dueDate;
+    private LocalDateTime dueDate;
 
     @Column(name = "lm_date_created")
     @Temporal(TemporalType.TIMESTAMP)

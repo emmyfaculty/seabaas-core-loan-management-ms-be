@@ -5,8 +5,7 @@ import static com.bazaratech.seabaas.util.DateTimeUtil.getUTCDateTimeStamp;
 
 import java.math.BigDecimal;
 import java.sql.Timestamp;
-import java.util.Optional;
-import java.util.UUID;
+import java.time.LocalDateTime;
 import java.util.*;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -292,8 +291,7 @@ public class OverdraftService {
                     currentOverdraftSession.setDateUpdated(new Timestamp(System.currentTimeMillis()));
                     BigDecimal dayDiff = CommonUtil.getTotalNumberOfDays(overdraftContract.getDueDateDurationValue(),
                             overdraftContract.getDueDateDuration());
-                    currentOverdraftSession.setDueDate(
-                            new Timestamp(System.currentTimeMillis() + dayDiff.longValue() * 24 * 60 * 60 * 1000));
+                            currentOverdraftSession.setDueDate(LocalDateTime.now().plusDays(dayDiff.longValue()));
 
                     OverdraftTransactionModel overdraftTransactionModel = new OverdraftTransactionModel();
                     overdraftTransactionModel.setOverdraftSessionId(currentOverdraftSession.getId());
@@ -334,8 +332,7 @@ public class OverdraftService {
                     overdraftSessionModel.setDateCreated(new Timestamp(System.currentTimeMillis()));
                     BigDecimal dayDiff = CommonUtil.getTotalNumberOfDays(overdraftContract.getDueDateDurationValue(),
                             overdraftContract.getDueDateDuration());
-                    overdraftSessionModel.setDueDate(
-                            new Timestamp(System.currentTimeMillis() + dayDiff.longValue() * 24 * 60 * 60 * 1000));
+                            overdraftSessionModel.setDueDate(LocalDateTime.now().plusDays(dayDiff.longValue()));                 
 
                     try {
                         // post journal entry for overdraft mapping
@@ -493,8 +490,12 @@ public class OverdraftService {
 
     }
 
-    public OverdraftSessionModel getActiveOverdraftSession(UUID accountUUID) {
-        return overdraftSessionRepository.findByOverdraftIdAndStatus(accountUUID, "ACTIVE").orElse(null);
+    public List<OverdraftSessionModel> getAllOverdraftSession(UUID accountUUID) {
+        return overdraftSessionRepository.findAllByOverdraftId(accountUUID);
+    }
+
+    public Optional<OverdraftSessionModel> getActiveOverdraftSession(UUID accountUUID) {
+        return overdraftSessionRepository.findByOverdraftIdAndStatus(accountUUID, "ACTIVE");
     }
 
     public void OverDraftEODActivites(String token, UserProfileDto userProfileDto) {
