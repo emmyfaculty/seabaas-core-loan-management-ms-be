@@ -22,11 +22,10 @@ public class MinioDemo {
             // Create a minioClient with the MinIO server playground, its access key and secret key.
             MinioClient minioClient =
                     MinioClient.builder()
-                            //.endpoint("https://play.min.io")
-                            //.credentials("Q3AM3UQ867SPQQA43P2F", "zuf+tfteSlswRu7BJ86wekitnifILbZam1KYY3TG")
-                            .endpoint("https://minio.sterling.ng",9000,false)
-                            .credentials("seabaasbuck", "seabaasbuck123")
-                            .build();
+                            .endpoint("https://play.min.io")
+                            .credentials("Q3AM3UQ867SPQQA43P2F", "zuf+tfteSlswRu7BJ86wekitnifILbZam1KYY3TG")
+                            //.endpoint("https://minio.sterling.ng",9000,false)
+                            //.credentials("seabaasbuck", "seabaasbuck123")
 
             // Create 'loan-management' bucket if not exist.
             boolean found =
