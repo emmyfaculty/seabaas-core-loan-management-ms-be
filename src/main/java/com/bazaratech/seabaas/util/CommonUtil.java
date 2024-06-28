@@ -412,7 +412,7 @@ public class CommonUtil {
                     .totalPenaltyBalance(totalPenalty - totalPenaltyPaid)
                     .moratoriumExpiryDate(model.getMoratoriumExpiryDate())
                     .isMoratoriumPeriodActive(isMoratoriumActive)
-                    .nextRepaymentDate(nextScheduledRepayment.get().getDueDate())
+                    .nextRepaymentDate(nextScheduledRepayment.isPresent() ? nextScheduledRepayment.get().getDueDate() : null)
                     .pastDueObligationAmt(pastDueObligation)
                     .build();
         }
