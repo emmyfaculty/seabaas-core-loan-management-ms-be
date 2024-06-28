@@ -304,7 +304,7 @@ public class CorporateLoanService {
     }
 
     private void associateCollateralsWithLoan(RequestBodyWrapperDto request, UUID loanId) {
-
+        log.info("LoanService | associateCollateralsWithLoan | RequestId: {}", loanId);
         request.getCollateral().forEach(collateralId -> loanAssetRepository.findById(collateralId)
                 .ifPresent(asset -> {
                     asset.setRequestId(loanId);

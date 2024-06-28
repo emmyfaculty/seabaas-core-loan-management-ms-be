@@ -78,6 +78,7 @@ public class LoanResponseDto {
     private boolean tranchedDisbursementEnabled;
     private Collection<DisbursementTranche> disbursementTranches;
     private Timestamp valueDate;
+    private Boolean isInsiderLoan;
     @Setter
     @Getter
     public static class DisbursementTranche {

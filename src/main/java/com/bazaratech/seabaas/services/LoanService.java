@@ -234,7 +234,7 @@ public class LoanService {
                     loanRequest = loanRequestRepository.save(loanRequestModel);
 
                     if (request.getCollateral() != null && !request.getCollateral().isEmpty()) {
-                        associateCollateralsWithLoan(request, loanRequest.getLoanId());
+                        associateCollateralsWithLoan(request, loanRequest.getRequestId());
                     }
                 } catch (Exception e) {
                     systemsAuditUtil.populateUnsuccessfulCall(auditLogPublisherService,token,userProfile,httpServletRequest, mapper.writeValueAsString(request),"",startTime,"New Booking", loanMap.toString(),
@@ -266,7 +266,7 @@ public class LoanService {
     }
 
     private void associateCollateralsWithLoan(RequestBodyWrapperDto request, UUID loanId) {
-
+        log.info("LoanService | associateCollateralsWithLoan | RequestId: {}", loanId);
         request.getCollateral().forEach(collateralId -> loanAssetRepository.findById(collateralId)
                 .ifPresent(asset -> {
                     asset.setRequestId(loanId);

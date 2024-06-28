@@ -33,4 +33,18 @@ public class PropConfigs {
     @Value("${params.account-opening.account-category}")
     String accountCategory;
 
+    @Value("${client.integrations.minio-endpoint}")
+    String minioEndpoint;
+    @Value("${client.integrations.minio-access-key}")
+    String minioAccessKey;
+    @Value("${client.integrations.minio-secret-key}")
+    String minioSecretKey;
+
+    @Value("${client.integrations.minio-secure-port}")
+    int minioSecurePort;
+    @Value("${client.integrations.minio-endpoint-secure}")
+    Boolean isMinioEndpointSecure;
+    @Value("${client.integrations.minio-collateral-bucket}")
+    String collateralBucketName;
+
 }

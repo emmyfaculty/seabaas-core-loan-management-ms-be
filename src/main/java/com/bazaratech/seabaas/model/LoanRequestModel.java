@@ -322,6 +322,9 @@ public class LoanRequestModel implements LoanModelInterface, Serializable {
     @Column(name = "lm_is_request")
     private Boolean isLoanRequest;
 
+    @Column(name = "lm_crms_code")
+    private String crmsCode;
+
     @Column(name = "lm_is_record")
     private Boolean isLoanRecord;
     @Column(name = "lm_relationship_officer")
@@ -384,6 +387,9 @@ public class LoanRequestModel implements LoanModelInterface, Serializable {
     @Column(name = "lm_value_date")
     @Temporal(TemporalType.TIMESTAMP)
     private Timestamp valueDate;
+
+    @Column(name = "lm_insider_loan")
+    private Boolean isInsiderLoan;
 
     @JsonManagedReference
     @OneToMany(fetch = FetchType.EAGER, cascade = CascadeType.ALL, mappedBy = "requestId")

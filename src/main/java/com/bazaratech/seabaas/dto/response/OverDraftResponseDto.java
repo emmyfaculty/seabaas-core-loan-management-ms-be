@@ -1,6 +1,7 @@
 package com.bazaratech.seabaas.dto.response;
 
-import com.bazaratech.seabaas.model.OverdraftContractModel;
+import java.util.List;
+
 import com.bazaratech.seabaas.model.OverdraftSessionModel;
 
 import lombok.Getter;
@@ -9,7 +10,9 @@ import lombok.Setter;
 @Setter
 @Getter
 public class OverDraftResponseDto {
-    private OverdraftContractModel data;
-    private OverdraftSessionModel activeSession;
-  
+    private InnerOverDraftResponseDto overdraftData;
+    private List<OverdraftSessionModel> overdraftSessions;
 }
+
+
+

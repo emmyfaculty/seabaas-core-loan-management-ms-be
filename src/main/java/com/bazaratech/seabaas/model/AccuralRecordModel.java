@@ -1,0 +1,48 @@
+package com.bazaratech.seabaas.model;
+
+import java.util.UUID;
+
+import org.hibernate.annotations.GenericGenerator;
+
+import jakarta.persistence.Basic;
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.Id;
+import jakarta.persistence.Lob;
+import jakarta.persistence.Table;
+import lombok.Getter;
+import lombok.Setter;
+
+@Getter
+@Setter
+@Entity
+@Table(name = "lm_accural_record")
+public class AccuralRecordModel {
+    private static final long serialVersionUID = 1L;
+
+    @Id
+    @Basic(optional = false)
+    @Lob
+    @GeneratedValue(generator = "uuid2")
+    @GenericGenerator(name = "uuid2", strategy = "uuid2")
+    @Column(name = "lm_id", columnDefinition = "BINARY(16)")
+    private UUID id;
+
+    @Column(name = "lm_loan_id")
+    private String loanId;
+
+    @Column(name = "lm_accural_date")
+    private String accuralDate;
+
+    @Column(name = "lm_amount")
+    private Double amount;
+
+    @Column(name = "lm_type")
+    private String type;
+
+    @Column(name = "lm_description")
+    private String description;
+
+    
+}

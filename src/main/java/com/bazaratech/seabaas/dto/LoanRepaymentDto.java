@@ -21,6 +21,7 @@ public class LoanRepaymentDto {
     private Double totalInterestPaid;
     private Double totalInterestBalance;
     private Double totalPenalty;
+    private Double pastDueObligationAmt;
     private Double totalPenaltyPaid;
     private Double totalPenaltyBalance;
     private LocalDate moratoriumExpiryDate;

@@ -2,7 +2,6 @@ package com.bazaratech.seabaas.dto;
 
 import com.bazaratech.seabaas.enums.*;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
-import jakarta.persistence.Column;
 import jakarta.validation.constraints.NotNull;
 import lombok.Getter;
 import lombok.Setter;
@@ -83,7 +82,9 @@ public class LoanDto {
     private Timestamp interestValueScheduledDate;
     private String accountUUID;
     private String customerBranch;
+    private String crmsCode;
     private Timestamp valueDate;
+    private Boolean isInsiderLoan;
 
     @Setter
     @Getter

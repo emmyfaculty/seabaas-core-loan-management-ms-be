@@ -331,6 +331,10 @@ public class CommonUtil {
     public static LoanRepaymentDto formulateLoanRepaymentsDto(LoanModel model, List<LoanRepaymentScheduleModel> repaymentSchedules) {
 
         Double totalPrinciple;
+        Double pastDueObligation;
+        Double totalPastDuePrincipal;
+        Double totalPastDueInterest;
+        Double totalPastDuePenalty;
         Double totalPrinciplePaid;
         Double totalInterest;
         Double totalInterestPaid;
@@ -340,6 +344,24 @@ public class CommonUtil {
         LoanRepaymentDto loanRepaymentDto = null;
 
         if (repaymentSchedules != null) {
+
+            List<LoanRepaymentStatus> pastDueLoanStatuses = Arrays.asList(LoanRepaymentStatus.LATE, LoanRepaymentStatus.PARTIALLY_PAID);
+
+            totalPastDuePrincipal = repaymentSchedules.stream()
+                    .filter(schedule -> pastDueLoanStatuses.contains(schedule.getPaymentStatus()))
+                    .mapToDouble(schedule -> schedule.getPrincipal() - (Optional.ofNullable(schedule.getPrincipalPaid()).orElse(0.0)))
+                    .sum();
+
+            totalPastDueInterest = repaymentSchedules.stream()
+                    .filter(schedule -> pastDueLoanStatuses.contains(schedule.getPaymentStatus()))
+                    .mapToDouble(schedule -> schedule.getInterest() - (Optional.ofNullable(schedule.getInterestPaid()).orElse(0.0)))
+                    .sum();
+
+            totalPastDuePenalty = repaymentSchedules.stream()
+                    .filter(schedule -> pastDueLoanStatuses.contains(schedule.getPaymentStatus()))
+                    .mapToDouble(schedule -> schedule.getPenalty() - (Optional.ofNullable(schedule.getPenaltyPaid()).orElse(0.0)))
+                    .sum();
+
             totalPrinciple = repaymentSchedules.stream()
                     .mapToDouble(LoanRepaymentScheduleModel::getPrincipal)
                     .sum();
@@ -376,6 +398,7 @@ public class CommonUtil {
                 }
             }
 
+            pastDueObligation = totalPastDuePrincipal + totalPastDueInterest + totalPastDuePenalty;
             loanRepaymentDto = LoanRepaymentDto.builder()
                     .totalPrinciple(totalPrinciple)
                     .loanAccount(model.getLoanAccount())
@@ -389,7 +412,8 @@ public class CommonUtil {
                     .totalPenaltyBalance(totalPenalty - totalPenaltyPaid)
                     .moratoriumExpiryDate(model.getMoratoriumExpiryDate())
                     .isMoratoriumPeriodActive(isMoratoriumActive)
-                    .nextRepaymentDate(nextScheduledRepayment.get().getDueDate())
+                    .nextRepaymentDate(nextScheduledRepayment.isPresent() ? nextScheduledRepayment.get().getDueDate() : null)
+                    .pastDueObligationAmt(pastDueObligation)
                     .build();
         }
         return loanRepaymentDto;

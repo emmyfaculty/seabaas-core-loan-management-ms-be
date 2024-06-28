@@ -330,13 +330,14 @@ public class DashboardFiltersCommonUtil {
                                                 String startDate, String endDate,
                                                 Pageable pageable, LoanRequestRepository loanRequestRepository, String PRODUCT_TYPE_NAME) {
         Specification<LoanRequestModel> spec = Specification.where(null);
+
         String filterBranch = "HQ";
-        Timestamp fromDate;
         if (branch != null)
             filterBranch = branch;
         if (userProfile != null && !userProfile.getBranch_code().isEmpty()) {
             filterBranch = extractBranchCode(userProfile.getBranch_code().get(0));
         }
+        Timestamp fromDate;
         Timestamp toDate;
         if (startDate != null && endDate != null){
             fromDate = getFormattedDate(extractDatePartFromString(startDate).atStartOfDay(), START_OF_DAY_DATE_FORMAT);
@@ -388,9 +389,10 @@ public class DashboardFiltersCommonUtil {
                     );
                     break;
                 case MY_TEAM:
-                    if (branch != null) {
+                    if (filterBranch != null) {
+                        String finalFilterBranch = filterBranch;
                         spec = spec.and((root, query, criteriaBuilder) ->
-                                criteriaBuilder.equal(root.get("reviewerBranch"), branch)
+                                criteriaBuilder.equal(root.get("reviewerBranch"), finalFilterBranch)
                         );
                     }
                     break;

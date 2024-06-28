@@ -29,6 +29,12 @@ client:
         post-email-notification-uri: ${POST_EMAIL_NOTIFICATIONS_URI:/api/v1/notifications}
         fetch-users-by-permission-uri: ${FETCH_USER_BY_PERMISSION_URI:/api/v1/users/fetch/by-permission}
         fetch-users-by-userId-uri: ${FETCH_USER_BY_USERID_URI:/api/v1/users/fetch/by-id}
+        minio-endpoint: ${MINIO_ENDPOINT:https://minio.sterling.ng}
+        minio-access-key: ${MINIO_ACCESS_KEY:seabaasbuck} #seabaasbuck
+        minio-secret-key: ${MINIO_SECRET_KEY:seabaasbuck123} #seabaasbuck123
+        minio-secure-port: ${MINIO_SECURE-PORT:9000} #9000
+        minio-endpoint-secure: ${MINIO_ENDPOINT_SECURE:false}
+        minio-collateral-bucket: ${MINIO_COLLATERAL_BUCKET_NAME:seabaas-bazara-dev2}
 feign:
     client:
         config:
@@ -126,7 +132,8 @@ spring:
     flyway:
         baselineOnMigrate: true
         baselineVersion: 0.0
-
+        enabled: true     
+        ignoreMigrationPatterns: "*:ignored,*:missing"  
 springdoc:
     api-docs:
         path: /loan-management-api-docs

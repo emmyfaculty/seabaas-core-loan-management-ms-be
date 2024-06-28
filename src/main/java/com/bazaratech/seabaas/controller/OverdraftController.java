@@ -4,6 +4,7 @@ import com.bazaratech.seabaas.client.user.RetrieveUserDetailsService;
 import com.bazaratech.seabaas.client.user.UserProfileDto;
 import com.bazaratech.seabaas.dto.request.OverdraftContractDto;
 import com.bazaratech.seabaas.dto.request.OverdraftTransactionDto;
+import com.bazaratech.seabaas.dto.response.InnerOverDraftResponseDto;
 import com.bazaratech.seabaas.dto.response.OverDraftResponseDto;
 import com.bazaratech.seabaas.dto.response.ResponseBodyWrapperDto;
 import com.bazaratech.seabaas.model.OverdraftContractModel;
@@ -16,6 +17,7 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 
+import org.checkerframework.checker.units.qual.s;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.propertyeditors.UUIDEditor;
@@ -32,6 +34,9 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.sql.Timestamp;
+import java.time.LocalDateTime;
+import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -103,10 +108,44 @@ public class OverdraftController {
     public ResponseEntity<OverDraftResponseDto> getOverDraftByAccountUUID(@RequestParam UUID accountUUID, @RequestHeader("Authorization") String authorizationHeader) {
         String token = retrieveToken(authorizationHeader);
         UserProfileDto userProfile = CommonUtil.getUserDetails(retrieveUserDetailsService, token);
+        long daysLate = 0;
+   
+        OverdraftContractModel overdraftContract = overdraftService.getOverdraftContract(accountUUID, "ACTIVE");
+        Optional<OverdraftSessionModel> activeOverdraft = overdraftService.getActiveOverdraftSession(accountUUID);
 
+        InnerOverDraftResponseDto innerResponse = new InnerOverDraftResponseDto();
+        innerResponse.setOverdraftProduct(overdraftContract.getProductName());
+        innerResponse.setStatus(overdraftContract.getStatus());
+        innerResponse.setAccountNumber(overdraftContract.getAccountNumber());
+        innerResponse.setOverdraftLimit(overdraftContract.getMaxPrincipalLimit());
+        innerResponse.setAmountOverdrown(overdraftContract.getTotalPrincipal());
+        innerResponse.setInterest(overdraftContract.getInterestRate());
+
+        if (activeOverdraft.isPresent()) {
+            OverdraftSessionModel session = activeOverdraft.get();
+            Double totalAmount = session.getPrincipal() + session.getAccruedInterest() + session.getTaxesAndCharges() + session.getPenalty();
+            Double totalPaid = session.getPrincipalPaid() + session.getInterestPaid() + session.getTaxesAndChargesPaid() + session.getPenaltyPaid();
+
+            if(session.getDueDate().isBefore(LocalDateTime.now())){
+                 daysLate = ChronoUnit.DAYS.between(session.getDueDate(), LocalDateTime.now());
+            }
+            
+            innerResponse.setTotalRepayment(totalAmount);
+            innerResponse.setAmountPaid(totalPaid);
+            innerResponse.setOutstandingBalance(totalAmount - totalPaid);
+            innerResponse.setPenaltyDue(session.getPenalty() - session.getPenaltyPaid());
+            innerResponse.setDaysLate(daysLate);
+        } else {
+            innerResponse.setTotalRepayment(0.0);
+            innerResponse.setAmountPaid(0.0);
+            innerResponse.setOutstandingBalance(0.0);
+            innerResponse.setPenaltyDue(0.0);
+            innerResponse.setDaysLate(daysLate);
+        }
+        
         OverDraftResponseDto response = new OverDraftResponseDto();
-        response.setData(overdraftService.getOverdraftContract(accountUUID, "ACTIVE"));
-        response.setActiveSession(overdraftService.getActiveOverdraftSession(accountUUID));
+        response.setOverdraftData(innerResponse);
+        response.setOverdraftSessions(overdraftService.getAllOverdraftSession(accountUUID));
 
         return ResponseEntity.ok(response); 
     }
