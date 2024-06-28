@@ -541,9 +541,9 @@ public class LoanDisbursementService {
     private ChargeAndTaxModel createChargeObjectAppendToCollections(LoanDetailDto loanDetailDto, LoanDisbursementModel disbursementModel, ChargesTaxesPenaltyDto charge, Object chargeResponseBodyDto, Double totalPayableCharge) {
 
         ChargeAndTaxModel chargeModel = new ChargeAndTaxModel();
-        chargeModel.setChargeType(charge.getChargeType().name());
+        chargeModel.setChargeType(charge.getChargeType());
         chargeModel.setName(charge.getChargeName());
-        chargeModel.setChargeAmountType(charge.getChargeType().name());
+        chargeModel.setChargeAmountType(charge.getChargeType());
         chargeModel.setCharge(totalPayableCharge);
         chargeModel.setPercentCharge(String.valueOf(charge.getChargeValue()));
         if (chargeResponseBodyDto instanceof ChargeResponseBodyDto) {

@@ -1,0 +1,39 @@
+package com.bazaratech.seabaas.dto.request;
+
+import com.bazaratech.seabaas.enums.GlClassType;
+import com.fasterxml.jackson.annotation.JsonProperty;
+import jakarta.validation.constraints.NotNull;
+import lombok.*;
+
+import java.util.UUID;
+
+@Setter
+@Getter
+@AllArgsConstructor
+@NoArgsConstructor
+@Builder
+public class ImpactedLedgerDto {
+
+    @NotNull(message = "Tax Id cannot be null")
+    @JsonProperty("gl_class")
+    private GlClassType glClass;
+
+    @NotNull(message = "Ledger Id cannot be null")
+    @JsonProperty("ledger_id")
+    private UUID ledgerId;
+
+    @NotNull(message = "Ledger name cannot be null")
+    @JsonProperty("ledger_name")
+    private String ledgerName;
+
+    @NotNull(message = "Ledger code cannot be null")
+    @JsonProperty("ledger_code")
+    private String ledgerCode;
+
+    @JsonProperty("balance_impact")
+    private String balanceImpact;
+
+    @NotNull(message = "Ledger allocation cannot be null")
+    @JsonProperty("allocation")
+    private Integer allocation;
+}

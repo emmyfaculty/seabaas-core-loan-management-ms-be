@@ -1,7 +1,6 @@
 package com.bazaratech.seabaas.dto;
 
 import com.bazaratech.seabaas.enums.ChargeAndTaxApplicableType;
-import com.bazaratech.seabaas.enums.ChargeType;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import lombok.Getter;
 import lombok.Setter;
@@ -19,7 +18,7 @@ public class ChargesTaxesPenaltyDto implements Serializable {
     private String chargeName;
     private int chargeValue;
     private ChargeAndTaxApplicableType applicableType;
-    private ChargeType chargeType;
+    private String chargeType;
     private String currencyId;
     private String currency;
     private String chargeAndTaxId;
