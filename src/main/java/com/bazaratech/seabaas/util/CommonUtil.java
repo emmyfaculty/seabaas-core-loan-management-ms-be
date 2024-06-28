@@ -10,7 +10,6 @@ import com.bazaratech.seabaas.configs.PropConfigs;
 import com.bazaratech.seabaas.dto.AccountingEntryDto;
 import com.bazaratech.seabaas.dto.LoanDto;
 import com.bazaratech.seabaas.dto.LoanRepaymentDto;
-import com.bazaratech.seabaas.dto.request.RequestBodyWrapperDto;
 import com.bazaratech.seabaas.dto.response.ChargeResponseBodyDto;
 import com.bazaratech.seabaas.dto.response.LoanResponseBodyDto;
 import com.bazaratech.seabaas.dto.response.LoanResponseDto;
@@ -558,14 +557,14 @@ public class CommonUtil {
 
     }
 
-    public static void customerWithinAllowedObligorLimit(LoanRepository loanRepository, LoanRequestRepository loanRequestRepository, RequestBodyWrapperDto requestPayload, BigDecimal obligorLimit){
+    public static void customerWithinAllowedObligorLimit(LoanRepository loanRepository, LoanRequestRepository loanRequestRepository, LoanDto loanDto, BigDecimal obligorLimit){
         String customerId = "";
-        if (requestPayload.getLoan() != null && requestPayload.getLoan().getCustomerId() != null) {
-            customerId = requestPayload.getLoan().getCustomerId();
+        if (loanDto != null && loanDto.getCustomerId() != null) {
+            customerId = loanDto.getCustomerId();
 
             BigDecimal totalLoans = calculateTotalLoans(loanRepository, loanRequestRepository, customerId);
 
-            BigDecimal requestedPrincipal = requestPayload.getLoan().getPrincipal();
+            BigDecimal requestedPrincipal = loanDto.getPrincipal();
             BigDecimal totalAfterNewLoan = totalLoans.add(requestedPrincipal);
 
             if (obligorLimit.compareTo(totalAfterNewLoan) < 0) {

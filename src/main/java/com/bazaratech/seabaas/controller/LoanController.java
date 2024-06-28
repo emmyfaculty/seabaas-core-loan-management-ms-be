@@ -3,10 +3,7 @@ package com.bazaratech.seabaas.controller;
 import com.bazaratech.seabaas.client.user.RetrieveUserDetailsService;
 import com.bazaratech.seabaas.client.user.UserProfileDto;
 import com.bazaratech.seabaas.corporate.services.CorporateLoanService;
-import com.bazaratech.seabaas.dto.request.LoanCheckerRequestDto;
-import com.bazaratech.seabaas.dto.request.RequestBodyWrapperDraftDto;
-import com.bazaratech.seabaas.dto.request.RequestBodyWrapperDto;
-import com.bazaratech.seabaas.dto.request.RequestBodyWrapperLoanRoutingDto;
+import com.bazaratech.seabaas.dto.request.*;
 import com.bazaratech.seabaas.dto.response.*;
 import com.bazaratech.seabaas.enums.LoanActivityState;
 import com.bazaratech.seabaas.enums.LoanFetchType;
@@ -224,6 +221,38 @@ public class LoanController {
         }
         return ResponseEntity.ok(loanService.updateLoan(loanId, request, token, httpServletRequest, userProfile));
     }
+
+
+
+
+    @Operation(summary = "Create a loan modification request for a performing loan.")
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "Successful operation", content = {
+                    @Content(mediaType = "application/json", schema = @Schema(implementation = ResponseBodyWrapperDto.class)) }),
+            @ApiResponse(responseCode = "401",description = "Unauthorized", content = { @Content(schema = @Schema()) })
+    })
+    @PutMapping(value = "/performing-loan/modify/{loanId}",consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
+    public ResponseEntity<ResponseBodyWrapperDto<LoanResponseBodyDto>> createLoanModificationRequest(@Valid @PathVariable UUID loanId, @RequestHeader("Authorization") String authorizationHeader,
+                                                                                                     @RequestBody LoanModificationRequest request, BindingResult result
+            , @RequestParam(value = "loanType", required = false) LoanTypesEnum loanType, HttpServletRequest httpServletRequest){
+
+        token = retrieveToken(authorizationHeader);
+        userProfile = CommonUtil.getUserDetails(retrieveUserDetailsService, token);
+
+        if (result !=null && result.hasErrors()) {
+            // Handle validation errors
+            ResponseStatusDto statusDto = new ResponseStatusDto();
+            statusDto.setStatusDesc(String.valueOf(result.getAllErrors().get(0).getDefaultMessage()));
+            statusDto.setStatusCode("1");
+            return ResponseEntity.badRequest().body(new ResponseBodyWrapperDto<>(statusDto,null));
+        }
+        return ResponseEntity.ok(loanService.requestPerformingLoanModification(loanId, request, token, httpServletRequest, userProfile));
+    }
+
+
+
+
+
     @Operation(summary = "Delete loan by ID", description = "Deletes a loan with the specified ID")
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "Loan deleted successfully", content = {
@@ -336,6 +365,27 @@ public class LoanController {
         }
         return loanService.retrieveLoanByLoanId(loanId, token,httpServletRequest,userProfile);
     }
+
+
+
+
+    @Operation(summary = "Retrieve performing loan to modify by loanId", description = "Retrieve performing loan to modify by loanId")
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "Successful operation", content = {
+                    @Content(mediaType = "application/json", schema = @Schema(implementation = ResponseBodyWrapperDto.class)) }),
+            @ApiResponse(responseCode = "401",description = "Unauthorized", content = { @Content(schema = @Schema()) })
+    })
+    @GetMapping(value = "/performing-loan/modify/{loanId}", produces = MediaType.APPLICATION_JSON_VALUE)
+    public ResponseBodyWrapperDto<LoanResponseBodyDto> getPerformingLoanForModificationByLoanId(@PathVariable("loanId") UUID loanId,
+                                                                       @RequestHeader("Authorization") String authorizationHeader,
+                                                                       @RequestParam(value = "loanType", required = false) LoanTypesEnum loanType,
+                                                                       HttpServletRequest httpServletRequest) {
+        token = retrieveToken(authorizationHeader);
+        userProfile = CommonUtil.getUserDetails(retrieveUserDetailsService, token);
+
+        return loanService.retrievePerformingForModificationByLoanId(loanId, token,httpServletRequest,userProfile);
+    }
+
 
     @Operation(summary = "Retrieve loan request by request ID", description = "Retrieve loan request details by request ID")
     @ApiResponses({
