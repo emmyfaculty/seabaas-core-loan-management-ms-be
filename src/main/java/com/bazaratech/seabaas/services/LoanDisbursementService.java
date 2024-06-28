@@ -38,13 +38,13 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-
 import java.math.BigDecimal;
 import java.sql.Timestamp;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.*;
 import java.util.stream.Collectors;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.stream.IntStream;
 
 
@@ -392,7 +392,6 @@ public class LoanDisbursementService {
                     // logs the transaction in equity_contribution table
                     EquityContributionModel equityContributionModel = new EquityContributionModel();
                     equityContributionModel.setRequestId(loanRequest.getRequestId());
-
                     equityContributionModel.setJournal_request_body(getCustomerJournalString(customerJournalDto));
                     equityContributionModel.setJournal_response_body(journalResponse.getJournal_response_body());
                     equityContributionModel.setDateCreated(LocalDateTime.now());

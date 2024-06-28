@@ -132,7 +132,7 @@ spring:
     flyway:
         baselineOnMigrate: true
         baselineVersion: 0.0
-        enabled: false     
+        enabled: true     
         ignoreMigrationPatterns: "*:ignored,*:missing"  
 springdoc:
     api-docs:

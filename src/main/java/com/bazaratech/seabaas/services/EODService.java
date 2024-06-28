@@ -1514,6 +1514,4 @@ public class EODService {
         public List<EODRecordModel> getRecords() {
                return eodRecordRepository.findAll();
         }
-
 }
-
