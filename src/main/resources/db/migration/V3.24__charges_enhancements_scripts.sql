@@ -18,12 +18,6 @@ create table if not exists "lm_charge"
     lm_loan_id uuid
 );
 
-ALTER TABLE ONLY "lm_charge"
-    ADD CONSTRAINT "lm_FK_Loan_LoanRequestId" FOREIGN KEY ("lm_request_id") REFERENCES "lm_loan_management_request"("lm_id");
-
-
-ALTER TABLE ONLY "lm_charge"
-    ADD CONSTRAINT "lm_FK_Loan_LoanId" FOREIGN KEY ("lm_loan_id") REFERENCES "lm_loan"("lm_id") ON DELETE CASCADE;
 --------------------------------------------------------------
 create table if not exists "lm_charge_applicable_tax"
 (
@@ -39,8 +33,6 @@ create table if not exists "lm_charge_applicable_tax"
     lm_last_modified_date timestamp without time zone DEFAULT CURRENT_TIMESTAMP
 );
 
-ALTER TABLE ONLY "lm_charge_applicable_tax"
-    ADD CONSTRAINT "lm_FK_LMCharge_chargeId" FOREIGN KEY ("lm_charge_id") REFERENCES "lm_charge"("lm_charge_id") ON DELETE CASCADE;
 --------------------------------------------------------------
 create table if not exists "lm_charge_impacted_ledger"
 (
@@ -60,8 +52,6 @@ create table if not exists "lm_charge_impacted_ledger"
     lm_last_modified_date timestamp without time zone DEFAULT CURRENT_TIMESTAMP
 );
 
-ALTER TABLE ONLY "lm_charge_impacted_ledger"
-    ADD CONSTRAINT "lm_FK_LMCharge_chargeId" FOREIGN KEY ("lm_charge_id") REFERENCES "lm_charge"("lm_charge_id") ON DELETE CASCADE;
 
 --------------------------------------------------------------
 create table if not exists "lm_charge_value"
@@ -78,5 +68,3 @@ create table if not exists "lm_charge_value"
     lm_last_modified_date timestamp without time zone DEFAULT CURRENT_TIMESTAMP
 );
 
-ALTER TABLE ONLY "lm_charge_value"
-    ADD CONSTRAINT "lm_FK_LMCharge_chargeId" FOREIGN KEY ("lm_charge_id") REFERENCES "lm_charge"("lm_charge_id") ON DELETE CASCADE;
