@@ -132,6 +132,8 @@ spring:
     flyway:
         baselineOnMigrate: true
         baselineVersion: 0.0
+        enabled: false     
+        ignoreMigrationPatterns: "*:ignored,*:missing"  
 springdoc:
     api-docs:
         path: /loan-management-api-docs
