@@ -78,8 +78,16 @@ public class OverdraftService {
         OverdraftContractModel overdraftContractModel = new OverdraftContractModel();
         UUID accountUUID = null;
 
+        Double overdraftLimit = overdraftContractDto.getOverdraftLimit();
+
+
         try {
             productResponseDto = productDetails.retrieveProductDetails(overdraftContractDto.getProductId());
+
+            
+            if (overdraftContractDto.getOverdraftLimit() == null || overdraftContractDto.getOverdraftLimit() == 0.0) {
+                overdraftLimit = productResponseDto.getResponseData().getMaxLoanPrincipal();
+            }
 
             log.info("Overdraft Product Response: {}", objectMapper.writeValueAsString(productResponseDto));
         } catch (Exception e) {
@@ -113,7 +121,7 @@ public class OverdraftService {
             overdraftContractModel.setCustomerId(overdraftContractDto.getCustomerId());
             overdraftContractModel.setProductId(overdraftContractDto.getProductId());
             overdraftContractModel.setProductName(productResponseDto.getResponseData().getName());
-            overdraftContractModel.setMaxPrincipalLimit(overdraftContractDto.getOverdraftLimit());
+            overdraftContractModel.setMaxPrincipalLimit(overdraftLimit);
             overdraftContractModel.setMinPrincipalLimit(productResponseDto.getResponseData().getMinLoanPrincipal());
             overdraftContractModel.setTotalPrincipal(0.0);
             overdraftContractModel.setInterestRate(overdraftContractDto.getInterestRate());
@@ -171,8 +179,8 @@ public class OverdraftService {
             accountUpdateRequestDto.setApprovedBy(userProfileDto.getFirstname() + " " + userProfileDto.getLastname());
             accountUpdateRequestDto.setIsLocked(false);
             accountUpdateRequestDto.setAccountType("OVERDRAFT");
-            accountUpdateRequestDto.setOverdraftLimit(overdraftContractDto.getOverdraftLimit());
-
+            accountUpdateRequestDto.setOverdraftLimit(overdraftLimit);
+  
             // token = CommonUtil.prependBearerToAccessToken(token);
             log.info("Overdraft Create | Account Update Request: {}",
                     objectMapper.writeValueAsString(accountUpdateRequestDto));
@@ -202,6 +210,10 @@ public class OverdraftService {
 
         if (overdraftContractModel == null) {
             throw new InternalErrorException("Overdraft contract not found");
+        }
+
+        if (overdraftContractModel.getTotalPrincipal() > 0.0) {
+            throw new InternalErrorException("Overdraft contract has outstanding balance");
         }
 
         overdraftContractModel.setStatus("INACTIVE");
