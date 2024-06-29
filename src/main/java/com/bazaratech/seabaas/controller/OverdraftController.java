@@ -110,14 +110,12 @@ public class OverdraftController {
         UserProfileDto userProfile = CommonUtil.getUserDetails(retrieveUserDetailsService, token);
         long daysLate = 0;
 
-        OverdraftContractModel overdraftContract = null;
-   
-        try {
-            overdraftContract = overdraftService.getOverdraftContract(accountUUID, "ACTIVE");
-        } catch (Exception e) {
-            log.error("Error getting overdraft contract: ", e);
+        OverdraftContractModel overdraftContract = overdraftService.getOverdraftContract(accountUUID, "ACTIVE");
+
+        if (overdraftContract == null || overdraftContract.getId() == null){
+            log.error("Error getting overdraft contract: ", accountUUID);
             return ResponseEntity.badRequest().build();
-        }
+        } 
 
         Optional<OverdraftSessionModel> activeOverdraft = overdraftService.getActiveOverdraftSession(accountUUID);
 
