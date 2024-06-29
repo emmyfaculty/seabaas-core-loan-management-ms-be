@@ -1409,6 +1409,9 @@ public class EODService {
                         try {
                                 postInterestAccural(loan, accessToken, accrueInterest - currentInterestAccrued);
                                 interestAccuralStatus = "SUCCESS";
+
+                        
+
                                 break;
                         } catch (Exception e) {
                                 log.error("Error accruing loans", e);

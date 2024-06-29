@@ -372,7 +372,7 @@ public class OverdraftService {
                     return savedOverdraftSessionModel;
                 }
 
-            } else if (newOverdraftTransaction.getTransactionType().equals("Repayment")) {
+            } else if (newOverdraftTransaction.getTransactionType().toString().equals("Repayment")) {
 
                 Optional<OverdraftSessionModel> overdraftSessionPromise = overdraftSessionRepository
                         .findByOverdraftIdAndStatus(overdraftContract.getId(), "ACTIVE");

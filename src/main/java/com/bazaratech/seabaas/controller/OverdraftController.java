@@ -145,7 +145,7 @@ public class OverdraftController {
         
         OverDraftResponseDto response = new OverDraftResponseDto();
         response.setOverdraftData(innerResponse);
-        response.setOverdraftSessions(overdraftService.getAllOverdraftSession(accountUUID));
+        response.setOverdraftSessions(overdraftService.getOverdraftSessionPreOverdraft(activeOverdraft.get().getOverdraftId()));
 
         return ResponseEntity.ok(response); 
     }
