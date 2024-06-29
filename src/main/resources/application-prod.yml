@@ -51,9 +51,10 @@ logging:
     file:
         name: LOGS/loanManagement.log
     level:
-        org:
-            springframework:
-                web: DEBUG
+        com:
+            bazaratech:
+                seabaas:
+                    client: DEBUG
 params:
     account-opening:
         account-category: ${ACCOUNT_CATEGORY:2}
