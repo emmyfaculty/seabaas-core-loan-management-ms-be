@@ -109,8 +109,16 @@ public class OverdraftController {
         String token = retrieveToken(authorizationHeader);
         UserProfileDto userProfile = CommonUtil.getUserDetails(retrieveUserDetailsService, token);
         long daysLate = 0;
+
+        OverdraftContractModel overdraftContract = null;
    
-        OverdraftContractModel overdraftContract = overdraftService.getOverdraftContract(accountUUID, "ACTIVE");
+        try {
+            overdraftContract = overdraftService.getOverdraftContract(accountUUID, "ACTIVE");
+        } catch (Exception e) {
+            log.error("Error getting overdraft contract: ", e);
+            return ResponseEntity.badRequest().build();
+        }
+
         Optional<OverdraftSessionModel> activeOverdraft = overdraftService.getActiveOverdraftSession(accountUUID);
 
         InnerOverDraftResponseDto innerResponse = new InnerOverDraftResponseDto();
@@ -145,7 +153,8 @@ public class OverdraftController {
         
         OverDraftResponseDto response = new OverDraftResponseDto();
         response.setOverdraftData(innerResponse);
-        response.setOverdraftSessions(overdraftService.getOverdraftSessionPreOverdraft(activeOverdraft.get().getOverdraftId()));
+        response.setOverdraftSessions(overdraftService.getOverdraftSessionPreOverdraft(overdraftContract.getId()));
+
 
         return ResponseEntity.ok(response); 
     }
