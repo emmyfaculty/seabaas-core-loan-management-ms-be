@@ -52,6 +52,8 @@ create table if not exists "lm_charge_impacted_ledger"
     lm_last_modified_date timestamp without time zone DEFAULT CURRENT_TIMESTAMP
 );
 
+ALTER TABLE ONLY "lm_charge_impacted_ledger"
+    ADD CONSTRAINT "lm_FK_LMCharge_chargeId" FOREIGN KEY ("lm_charge_id") REFERENCES "lm_charge"("lm_charge_id") ON DELETE CASCADE;
 
 --------------------------------------------------------------
 create table if not exists "lm_charge_value"
@@ -68,3 +70,5 @@ create table if not exists "lm_charge_value"
     lm_last_modified_date timestamp without time zone DEFAULT CURRENT_TIMESTAMP
 );
 
+ALTER TABLE ONLY "lm_charge_value"
+    ADD CONSTRAINT "lm_FK_LMCharge_chargeId" FOREIGN KEY ("lm_charge_id") REFERENCES "lm_charge"("lm_charge_id") ON DELETE CASCADE;

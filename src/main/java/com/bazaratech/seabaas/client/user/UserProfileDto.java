@@ -2,6 +2,7 @@ package com.bazaratech.seabaas.client.user;
 
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.annotation.JsonProperty;
+import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.Setter;
 
@@ -13,7 +14,9 @@ import java.util.UUID;
 @JsonIgnoreProperties(ignoreUnknown = true)
 public class UserProfileDto {
     private UUID id;
+    @Setter(AccessLevel.NONE)
     private String username;
+    @Setter(AccessLevel.NONE)
     private String email;
     private String firstname;
     private String lastname;
@@ -52,5 +55,14 @@ public class UserProfileDto {
     private String sessionId;
     private String tenant_id;
     private List<String> permissions;
+
+    // if username is null or "" the use email as username
+    public void setUsername(String username) {
+        this.username = (username == null || username == "") ? this.email : username;
+    }
+
+    public void setEmail(String email) {
+        this.email = email;
+    }
 }
 
