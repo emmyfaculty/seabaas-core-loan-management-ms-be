@@ -132,6 +132,7 @@ spring:
         baselineOnMigrate: true
         baselineVersion: 0.0
         enabled: true     
+        validateOnMigrate: false
         ignoreMigrationPatterns: "*:ignored,*:missing"  
 springdoc:
     api-docs:
