@@ -168,7 +168,7 @@ public class LoanDisbursementService {
                         applyUpfrontTaxDeductionsOnLoanDisbursed(loanDetailDto, disbursement, productResponseDto, eventName, accessToken);
                     });
 
-            if (updatedLoanDisbursementModels.size() > 0) {
+            if (!updatedLoanDisbursementModels.isEmpty()) {
                 CustomerJournalDto customerJournalDto = CustomerJournalDto.builder()
                         .requestId(UUID.randomUUID().toString())
                         .initiatedBy(loanRequest.getCreatedBy())
@@ -253,12 +253,16 @@ public class LoanDisbursementService {
                         }
                     }
                 } else {
+                    loanRequest.setLoanAccount(null);
+                    loanRequestRepository.save(loanRequest);
                     log.error("LoanDisbursementService | disburseLoanInTranchesToCustomer | Disbursement Failed. Journal posting could not be completed: error: {} ",
                             journalStatusResponse.getError_message());
                     throw new InternalErrorException("Disbursement Failed. Journal posting could not be completed: error: " + journalStatusResponse.getError_message());
                 }
             }
         } catch (Exception exception) {
+            loanRequest.setLoanAccount(null);
+            loanRequestRepository.save(loanRequest);
             log.error("LoanDisbursementService | disburseLoanInTranchesToCustomer | loanRequest disbursement error {}", exception);
             throw new InternalErrorException(exception.getMessage());
         }
@@ -279,16 +283,16 @@ public class LoanDisbursementService {
     private void updateAndSaveChargesAndTaxes(LoanRequestModel loanRequest, String customerJournalRequestString,
                                               JournalResponseStatus journalStatusResponse) {
         chargeAndTaxModels.stream()
-                        .forEach(chargeAndTaxModel -> {
-                            chargeAndTaxModel.setJournalPosted(journalStatusResponse.is_posting_success());
-                            chargeAndTaxModel.setChargeTaxRequestJson(customerJournalRequestString);
-                            chargeAndTaxModel.setChargeTaxResponseJson(journalStatusResponse.getJournal_response_body());
-                            chargeAndTaxModel.setDateCreated(LocalDateTime.now());
-                            chargeAndTaxModel.setCreatedBy(loanRequest.getCreatedBy());
-                            chargeAndTaxModel.setCreatedById(loanRequest.getCreatedById());
-                            chargeAndTaxModel.setLoanId(loanRequest.getLoanId());
-                            chargesAndTaxesRepository.save(chargeAndTaxModel);
-                        });
+                .forEach(chargeAndTaxModel -> {
+                    chargeAndTaxModel.setJournalPosted(journalStatusResponse.is_posting_success());
+                    chargeAndTaxModel.setChargeTaxRequestJson(customerJournalRequestString);
+                    chargeAndTaxModel.setChargeTaxResponseJson(journalStatusResponse.getJournal_response_body());
+                    chargeAndTaxModel.setDateCreated(LocalDateTime.now());
+                    chargeAndTaxModel.setCreatedBy(loanRequest.getCreatedBy());
+                    chargeAndTaxModel.setCreatedById(loanRequest.getCreatedById());
+                    chargeAndTaxModel.setLoanId(loanRequest.getLoanId());
+                    chargesAndTaxesRepository.save(chargeAndTaxModel);
+                });
     }
 
 
@@ -541,9 +545,9 @@ public class LoanDisbursementService {
     private ChargeAndTaxModel createChargeObjectAppendToCollections(LoanDetailDto loanDetailDto, LoanDisbursementModel disbursementModel, ChargesTaxesPenaltyDto charge, Object chargeResponseBodyDto, Double totalPayableCharge) {
 
         ChargeAndTaxModel chargeModel = new ChargeAndTaxModel();
-        chargeModel.setChargeType(charge.getChargeType().name());
+        chargeModel.setChargeType(charge.getChargeType());
         chargeModel.setName(charge.getChargeName());
-        chargeModel.setChargeAmountType(charge.getChargeType().name());
+        chargeModel.setChargeAmountType(charge.getChargeType());
         chargeModel.setCharge(totalPayableCharge);
         chargeModel.setPercentCharge(String.valueOf(charge.getChargeValue()));
         if (chargeResponseBodyDto instanceof ChargeResponseBodyDto) {

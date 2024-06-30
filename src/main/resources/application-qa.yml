@@ -55,8 +55,7 @@ logging:
         com:
             bazaratech:
                 seabaas:
-                    client:
-                        journal: DEBUG
+                    client: DEBUG
         org:
             springframework:
                 web: DEBUG
@@ -133,6 +132,7 @@ spring:
         baselineOnMigrate: true
         baselineVersion: 0.0
         enabled: true     
+        validateOnMigrate: false
         ignoreMigrationPatterns: "*:ignored,*:missing"  
 springdoc:
     api-docs:

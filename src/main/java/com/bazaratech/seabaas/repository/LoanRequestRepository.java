@@ -1,23 +1,16 @@
 package com.bazaratech.seabaas.repository;
 
 import com.bazaratech.seabaas.dto.response.LoanSuggestionDto;
-import com.bazaratech.seabaas.enums.DisbursementMethodEnum;
-import com.bazaratech.seabaas.enums.LoanActivityState;
-import com.bazaratech.seabaas.enums.LoanStatus;
-import com.bazaratech.seabaas.enums.LoanTypesEnum;
-import com.bazaratech.seabaas.enums.RequestStatusEnum;
-import com.bazaratech.seabaas.model.LoanModel;
+import com.bazaratech.seabaas.enums.*;
 import com.bazaratech.seabaas.model.LoanRequestModel;
 import jakarta.validation.constraints.NotNull;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.domain.Specification;
 import org.springframework.data.jpa.repository.JpaRepository;
-import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
-import org.springframework.transaction.annotation.Transactional;
 
 import java.sql.Timestamp;
 import java.util.Collection;
@@ -34,6 +27,7 @@ public interface LoanRequestRepository extends JpaRepository<LoanRequestModel, U
     List<LoanRequestModel> findByCreatedByIdAndApplicationStageAndRequestStatusOrderByDateCreatedDesc(UUID userId, LoanActivityState loanActivityState, RequestStatusEnum requestStatus);
     Optional<LoanRequestModel> findByLoanIdAndStatus(UUID id, LoanStatus status);
     Optional<LoanRequestModel> findByLoanId(UUID loanId);
+    Optional<LoanRequestModel> findByLoanIdAndLoanRequestTypeInAndApplicationStage(UUID loanId, List<LoanRequestType> requestTypes, LoanActivityState loanActivityState);
     Optional<LoanRequestModel> findByRequestIdAndRequestStatus(UUID loanId, RequestStatusEnum active);
     Optional<LoanRequestModel> findByRequestIdAndStatus(UUID loanRequestId, LoanStatus loanStatus);
     Optional<LoanRequestModel> findByRequestId(UUID loanRequestId);

@@ -90,6 +90,15 @@ public class GlobalExceptionHandler {
         return new ResponseEntity<>(new ErrorResponse(exception.getHttpStatus(),exception.getLocalizedMessage()),exception.getHttpStatus());
     }
 
+    @ExceptionHandler(value = LoanModificationException.class)
+    public ResponseEntity<Object> handleLoanModificationException(LoanModificationException exception) {
+        // converting the stack trace to String
+        StringWriter stringWriter = new StringWriter();
+        PrintWriter printWriter = new PrintWriter(stringWriter);
+        exception.printStackTrace(printWriter);
+        return new ResponseEntity<>(new ErrorResponse(exception.getHttpStatus(),exception.getLocalizedMessage()),exception.getHttpStatus());
+    }
+
     @ExceptionHandler(value = LoanRestructuringException.class)
     public ResponseEntity<Object> exception(LoanRestructuringException exception) {
         // converting the stack trace to String

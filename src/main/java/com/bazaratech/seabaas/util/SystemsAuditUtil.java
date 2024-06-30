@@ -5,6 +5,8 @@ import com.bazaratech.seabaas.client.audit.AuditLogPublisherService;
 import com.bazaratech.seabaas.client.audit.AuditResponseDto;
 import com.bazaratech.seabaas.client.user.UserProfileDto;
 import com.google.gson.Gson;
+
+import org.apache.commons.lang.StringUtils;
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -110,7 +112,7 @@ public class SystemsAuditUtil {
         auditRequest.setModuleID(MICROSERVICE_ID);
         auditRequest.setOldValuesJson(oldPayload);
         auditRequest.setNewValuesJson(newPayload);
-        auditRequest.setSessionID(userProfileDto.getSessionId());//
+        auditRequest.setSessionID(StringUtils.isNotBlank(userProfileDto.getSessionId()) ? userProfileDto.getSessionId() : token);//
         auditRequest.setAffectedColumns(affectedColumns);
         auditRequest.setDebitAccountLedger(debitAccountLedgers);
         auditRequest.setCreditAccountLedger(creditAccountLedgers);

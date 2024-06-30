@@ -15,9 +15,13 @@ import java.util.UUID;
 @Setter
 @JsonIgnoreProperties(ignoreUnknown = true)
 public class LoanDto {
+    @NotNull(message = "Customer name cannot be null")
     private String customerName;
+    @NotNull(message = "Customer id cannot be null")
     private String customerId;
+    @NotNull(message = "acctNo cannot be null")
     private String acctNo;
+    @NotNull(message = "bvn cannot be null")
     private String bvn;
     private String loanPurpose;
     private String turnOverEarnPeriod;
@@ -65,7 +69,9 @@ public class LoanDto {
     private String email;
     private DisbursementAccountSourceEnum disbursementAccountSource;
     private InterestAccrualOptionEnum interestAccrualOption;
+    @NotNull(message = "productId cannot be null")
     private UUID productId;
+    @NotNull(message = "productType cannot be null")
     private UUID productType;
     private String initiatorBranch;
     private String reviewerBranch;

@@ -130,7 +130,7 @@ public class CorporateLoanService {
             obligorLimitResponseDto = retrieveProductDetails.retrieveObligorLimit(CUSTOMER_CATEGORY, "Bearer "+token);
             BigDecimal obligorLimit = obligorLimitResponseDto.getResponseData().get(0).getAllowedAmount();
 
-            customerWithinAllowedObligorLimit(loanRepository, loanRequestRepository,request,obligorLimit);
+            customerWithinAllowedObligorLimit(loanRepository, loanRequestRepository,request.getLoan(),obligorLimit);
 
         } catch (Exception e) {
             systemsAuditUtil.populateUnsuccessfulCall(auditLogPublisherService,token,userProfile,httpServletRequest, mapper.writeValueAsString(request),"",startTime,"New Booking", loanMap.toString(),
@@ -364,7 +364,7 @@ public class CorporateLoanService {
         obligorLimitResponseDto = retrieveProductDetails.retrieveObligorLimit(CUSTOMER_CATEGORY, "Bearer "+token);
         BigDecimal obligorLimit = obligorLimitResponseDto.getResponseData().get(0).getAllowedAmount();
 
-        customerWithinAllowedObligorLimit(loanRepository, loanRequestRepository,request,obligorLimit);
+        customerWithinAllowedObligorLimit(loanRepository, loanRequestRepository,request.getLoan(),obligorLimit);
 
         LoanResponseBodyDto loanResponse = new LoanResponseBodyDto();
         LoanDto originalLoanDto = new LoanDto();
@@ -735,7 +735,7 @@ public class CorporateLoanService {
                 RequestBodyWrapperDto requestDto = new RequestBodyWrapperDto();
                 BeanUtils.copyProperties(request, requestDto);
 
-                customerWithinAllowedObligorLimit(loanRepository, loanRequestRepository,requestDto,obligorLimit);
+                customerWithinAllowedObligorLimit(loanRepository, loanRequestRepository,requestDto.getLoan(),obligorLimit);
 
                 draftLoan.setProductName(product.getResponseData().getName());
             }
@@ -786,7 +786,7 @@ public class CorporateLoanService {
 
             RequestBodyWrapperDto requestDto = mapper.convertValue(request,RequestBodyWrapperDto.class);
 
-            customerWithinAllowedObligorLimit(loanRepository, loanRequestRepository,requestDto,obligorLimit);
+            customerWithinAllowedObligorLimit(loanRepository, loanRequestRepository,requestDto.getLoan(),obligorLimit);
 
             LoanDto updatedLoanDto = mapper.convertValue(requestDto.getLoan(),LoanDto.class);
 

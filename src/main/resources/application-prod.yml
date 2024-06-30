@@ -51,9 +51,10 @@ logging:
     file:
         name: LOGS/loanManagement.log
     level:
-        org:
-            springframework:
-                web: DEBUG
+        com:
+            bazaratech:
+                seabaas:
+                    client: DEBUG
 params:
     account-opening:
         account-category: ${ACCOUNT_CATEGORY:2}
@@ -127,6 +128,7 @@ spring:
         baselineOnMigrate: true
         baselineVersion: 0.0
         enabled: false     
+        validateOnMigrate: false
         ignoreMigrationPatterns: "*:ignored,*:missing"   
 springdoc:
     api-docs:
