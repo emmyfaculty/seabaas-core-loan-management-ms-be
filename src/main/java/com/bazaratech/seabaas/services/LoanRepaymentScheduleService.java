@@ -19,6 +19,7 @@ import com.bazaratech.seabaas.model.LoanRequestModel;
 import com.bazaratech.seabaas.repository.LoanRepaymentScheduleRepository;
 import com.bazaratech.seabaas.repository.LoanRepository;
 import com.bazaratech.seabaas.repository.LoanRequestRepository;
+import com.bazaratech.seabaas.util.CommonUtil;
 import com.bazaratech.seabaas.util.SystemsAuditUtil;
 import jakarta.servlet.http.HttpServletRequest;
 
@@ -109,7 +110,7 @@ public class LoanRepaymentScheduleService {
 
         }  else {
             systemsAuditUtil.populateUnsuccessfulCall(auditLogPublisherService,token,userProfile,httpServletRequest, "",""
-                    ,startTime,"generate-repayment-schedule",changedFields.toString());
+                    ,startTime,"generate-repayment-schedule",changedFields.toString(), null);
             throw new BadRequestException("Loan with loan ID " + loanId + " not found");
         }
 
@@ -342,7 +343,7 @@ public class LoanRepaymentScheduleService {
             }
         } else {
             systemsAuditUtil.populateUnsuccessfulCall(auditLogPublisherService,token,userProfile,httpServletRequest, loanDetails.getLoanId().toString(),""
-                    ,startTime,"generate-repayment-schedule",changedFields.toString());
+                    ,startTime,"generate-repayment-schedule",changedFields.toString(), CommonUtil.safeUUIDConverter(loanDetails.getLoanId()));
 
             if(!isLoanRequest){
                 updateLoanRepaymentSchedule(loanDetails.getLoanId(), finalLoanSchedule, loanDetails, repaymentDateDto.getStartDate());
@@ -353,7 +354,7 @@ public class LoanRepaymentScheduleService {
 
 
         systemsAuditUtil.populateSuccessCall(auditLogPublisherService,token,userProfile,httpServletRequest,  loanDetails.getLoanId().toString(),""
-                ,startTime,"generate-repayment-schedule",changedFields.toString());
+                ,startTime,"generate-repayment-schedule",changedFields.toString(), CommonUtil.safeUUIDConverter(loanDetails.getLoanId()));
         
            if(!isLoanRequest){
                 updateLoanRepaymentSchedule(loanDetails.getLoanId(), finalLoanSchedule, loanDetails,repaymentDateDto.getStartDate());
@@ -543,7 +544,7 @@ public class LoanRepaymentScheduleService {
 
         LoanRepaymentScheduleResponseDto loanRepaymentScheduleResponseDto =  generateLoanRepaymentDetails(loan);
         systemsAuditUtil.populateSuccessCall(auditLogPublisherService,token,userProfile,httpServletRequest, "",""
-                ,startTime,"retrieve-repayment-schedule",changedFields.toString());
+                ,startTime,"retrieve-repayment-schedule",changedFields.toString(), CommonUtil.safeUUIDConverter(loanId));
         //log.info("LoanRepaymentScheduleService | getLoanRepaymentScheduleList | AuditLog Response: {}", new Gson().toJson(responseDto));
         return loanRepaymentScheduleResponseDto;
     }

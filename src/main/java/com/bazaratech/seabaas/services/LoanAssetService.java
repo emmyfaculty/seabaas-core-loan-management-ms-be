@@ -10,6 +10,7 @@ import com.bazaratech.seabaas.exceptions.BadRequestException;
 import com.bazaratech.seabaas.exceptions.InternalErrorException;
 import com.bazaratech.seabaas.model.LoanAssetModel;
 import com.bazaratech.seabaas.repository.LoanAssetRepository;
+import com.bazaratech.seabaas.util.CommonUtil;
 import com.bazaratech.seabaas.util.SystemsAuditUtil;
 import com.google.gson.Gson;
 import io.minio.BucketExistsArgs;
@@ -82,7 +83,7 @@ public class LoanAssetService {
         }
         LoanAssetModel loanAsset = modelMapper.map(assets, LoanAssetModel.class);
         LoanAssetModel loanAssetModel = loanAssetRepository.save(loanAsset);
-        systemsAuditUtil.populateSuccessCall(auditLogPublisherService, token, userProfile, httpServletRequest, new Gson().toJson(assets), "", startTime, "create-loan-assets", changedFields.toString());
+        systemsAuditUtil.populateSuccessCall(auditLogPublisherService, token, userProfile, httpServletRequest, new Gson().toJson(assets), "", startTime, "create-loan-assets", changedFields.toString(), null);
 
         return new ResponseBodyWrapperDto<>(createResponseStatus(), convertModelToDto(loanAssetModel));
     }
@@ -174,14 +175,14 @@ public class LoanAssetService {
                             model = loanAssetRepository.save(model);
                         }
 
-                        systemsAuditUtil.populateSuccessCall(auditLogPublisherService, token, userProfile, httpServletRequest, "", "", startTime, "retrieve-loan-assets", changedFields.toString());
+                        systemsAuditUtil.populateSuccessCall(auditLogPublisherService, token, userProfile, httpServletRequest, "", "", startTime, "retrieve-loan-assets", changedFields.toString(), CommonUtil.safeUUIDConverter(loanId));
                         return convertModelToDto(model);
                     })
                     .toList();
 
             return new ResponseBodyWrapperDto<>(createResponseStatus(), loanAssetDto);
         } catch (Exception e) {
-            systemsAuditUtil.populateUnsuccessfulCall(auditLogPublisherService, token, userProfile, httpServletRequest, "", "", startTime, "retrieve-loan-asset", changedFields.toString());
+            systemsAuditUtil.populateUnsuccessfulCall(auditLogPublisherService, token, userProfile, httpServletRequest, "", "", startTime, "retrieve-loan-asset", changedFields.toString(), CommonUtil.safeUUIDConverter(loanId));
             log.error("LoanAssetService | retrieveLoanAssets | Error: Oops! Something went wrong. Contact system administrator: " + e.getMessage());
             throw new InternalErrorException("Oops! Something went wrong. Contact system administrator: " + e.getMessage());
         }
@@ -200,9 +201,9 @@ public class LoanAssetService {
             if (loanAssets.isPresent()) {
                 loanAssetRepository.deleteById(collateralId);
             }
-            systemsAuditUtil.populateSuccessCall(auditLogPublisherService, token, userProfile, httpServletRequest, "", "", startTime, "cancel-loan-assets", changedFields.toString());
+            systemsAuditUtil.populateSuccessCall(auditLogPublisherService, token, userProfile, httpServletRequest, "", "", startTime, "cancel-loan-assets", changedFields.toString(), null);
         } catch (Exception e) {
-            systemsAuditUtil.populateUnsuccessfulCall(auditLogPublisherService, token, userProfile, httpServletRequest, "", "", startTime, "cancel-loan-assets", changedFields.toString());
+            systemsAuditUtil.populateUnsuccessfulCall(auditLogPublisherService, token, userProfile, httpServletRequest, "", "", startTime, "cancel-loan-assets", changedFields.toString(), null);
             log.error("LoanAssetService | cancelLoanAsset | Error: Oops! Something went wrong. Contact system administrator: " + e.getMessage());
             throw new InternalErrorException("Oops! Something went wrong. Contact system administrator: " + e.getMessage());
         }

@@ -313,6 +313,7 @@ public class OverdraftService {
                     overdraftTransactionModel.setOverdraftSessionId(currentOverdraftSession.getId());
                     overdraftTransactionModel.setValue(newOverdraftTransaction.getAmount());
                     overdraftTransactionModel.setTransactionType(newOverdraftTransaction.getTransactionType());
+                    overdraftTransactionModel.setTransactionId(newOverdraftTransaction.getTransactionId());
                     overdraftTransactionModel.setDateCreated(new Timestamp(System.currentTimeMillis()));
 
                     try {
@@ -366,6 +367,7 @@ public class OverdraftService {
                     overdraftTransactionModel.setOverdraftSessionId(savedOverdraftSessionModel.getId());
                     overdraftTransactionModel.setValue(newOverdraftTransaction.getAmount());
                     overdraftTransactionModel.setTransactionType(newOverdraftTransaction.getTransactionType());
+                    overdraftTransactionModel.setTransactionId(newOverdraftTransaction.getTransactionId());
                     overdraftTransactionModel.setDateCreated(new Timestamp(System.currentTimeMillis()));
                     overdraftTransactionRepository.save(overdraftTransactionModel);
 
@@ -489,11 +491,13 @@ public class OverdraftService {
                 }
 
                 overdraftSession.setDateUpdated(new Timestamp(System.currentTimeMillis()));
-                overdraftTransactionRepository.save(overdraftTransactionModel);
+            
                 overdraftTransactionModel.setDateCreated(new Timestamp(System.currentTimeMillis()));
                 overdraftTransactionModel.setOverdraftSessionId(overdraftSession.getId());
                 overdraftTransactionModel.setTransactionType(newOverdraftTransaction.getTransactionType());
+                overdraftTransactionModel.setTransactionId(newOverdraftTransaction.getTransactionId());
 
+                overdraftTransactionRepository.save(overdraftTransactionModel);
                 return overdraftSessionRepository.save(overdraftSession);
 
             } else {
