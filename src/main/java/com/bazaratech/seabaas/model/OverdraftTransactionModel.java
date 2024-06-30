@@ -42,6 +42,9 @@ public class OverdraftTransactionModel {
     @Column(name = "lm_transaction_type")
     private OverdraftTransactionTypeEnum transactionType;
 
+    @Column(name = "lm_transaction_id", nullable = true)
+    private UUID transactionId;
+
     @Column(name = "lm_date_created")
     @Temporal(TemporalType.TIMESTAMP)
     private Timestamp dateCreated;

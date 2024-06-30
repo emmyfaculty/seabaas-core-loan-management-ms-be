@@ -1,5 +1,6 @@
 package com.bazaratech.seabaas.model;
 
+import java.time.LocalDateTime;
 import java.util.UUID;
 
 import org.hibernate.annotations.GenericGenerator;
@@ -30,10 +31,10 @@ public class AccuralRecordModel {
     private UUID id;
 
     @Column(name = "lm_loan_id")
-    private String loanId;
+    private UUID loanId;
 
     @Column(name = "lm_accural_date")
-    private String accuralDate;
+    private LocalDateTime accuralDate;
 
     @Column(name = "lm_amount")
     private Double amount;
