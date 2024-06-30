@@ -3,7 +3,9 @@ package com.bazaratech.seabaas.controller;
 import com.bazaratech.seabaas.client.user.RetrieveUserDetailsService;
 import com.bazaratech.seabaas.client.user.UserProfileDto;
 import com.bazaratech.seabaas.dto.response.ResponseBodyWrapperDto;
-import com.bazaratech.seabaas.enums.LoanTypesEnum;
+import com.bazaratech.seabaas.model.AccuralRecordModel;
+import com.bazaratech.seabaas.model.EODRecordModel;
+import com.bazaratech.seabaas.services.AccuralRecordService;
 import com.bazaratech.seabaas.services.EODService;
 import com.bazaratech.seabaas.util.CommonUtil;
 
@@ -13,7 +15,6 @@ import jakarta.servlet.http.HttpServletRequest;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.propertyeditors.UUIDEditor;
-import org.springframework.data.repository.query.Param;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.WebDataBinder;
@@ -26,6 +27,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
@@ -38,11 +40,13 @@ import static com.bazaratech.seabaas.util.CommonUtil.retrieveToken;
 @RequestMapping("/api/v1/EOD")
 public class EODController {
     private final EODService eodService;
+    private final AccuralRecordService accuralRecordService;
     private final RetrieveUserDetailsService retrieveUserDetailsService;
     private final Logger log = LoggerFactory.getLogger(this.getClass());
 
-    public EODController(EODService eodService, RetrieveUserDetailsService retrieveUserDetailsService) {
+    public EODController(EODService eodService, RetrieveUserDetailsService retrieveUserDetailsService, AccuralRecordService accuralRecordService) {
         this.eodService = eodService;
+        this.accuralRecordService = accuralRecordService;
         this.retrieveUserDetailsService = retrieveUserDetailsService;
     }
 
@@ -65,12 +69,16 @@ public class EODController {
     }
 
     @GetMapping(value = "/getRecords",produces = MediaType.APPLICATION_JSON_VALUE)
-    public ResponseEntity<ResponseBodyWrapperDto<String>> getRecords(
+    public ResponseEntity<List<EODRecordModel>> getRecords(
             HttpServletRequest httpServletRequest) {
-
-        eodService.getRecords();
-
-        return ResponseEntity.ok().build();
+        return ResponseEntity.ok(eodService.getRecords());
     }
+
+    @GetMapping(value = "/accural_transactions",produces = MediaType.APPLICATION_JSON_VALUE)
+        public ResponseEntity<List<AccuralRecordModel>> getAccuralsPerLoan(@RequestParam UUID loanId, @RequestHeader("Authorization") String authorizationHeader) {
+                String token = retrieveToken(authorizationHeader);
+                return ResponseEntity.ok(accuralRecordService.getAccuralsPerLoan(loanId));
+        }
+
 
 }

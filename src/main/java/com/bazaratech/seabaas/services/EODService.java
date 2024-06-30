@@ -68,6 +68,7 @@ public class EODService {
         private final OverdraftService overdraftService;
         private final LoanDisbursementsRepository loanDisbursementsRepository;
         private final PerfomanceConfigurationRepository performanceConfigurationRepository;
+        private final AccuralRecordRepository accuralRecordRepository;
 
         LocalDateTime startTime = LocalDateTime.now();
 
@@ -85,8 +86,6 @@ public class EODService {
         private UUID CurrentLoanId = null;
         private JournalResponseStatus journalResponseStatus;
         Map<String, String> changedFields = new HashMap<>();
-        private List<CustomerJournalDto.CreditEntries> creditEntries;
-        private List<CustomerJournalDto.DebitEntries> debitEntries;
 
         public EODService(LoanRepository loanRepository,
                         LoanRepaymentScheduleRepository loanRepaymentScheduleRepository,
@@ -98,7 +97,8 @@ public class EODService {
                         ChargeDetailRetriever chargeDetailsRetriever, AccountManagementClient accountManagementClient,
                         LoanRepaymentScheduleService loanRepaymentScheduleService,
                         OverdraftService overdraftService, LoanDisbursementsRepository loanDisbursementsRepository,
-                        PerfomanceConfigurationRepository performanceConfigurationRepository) {
+                        PerfomanceConfigurationRepository performanceConfigurationRepository,
+                        AccuralRecordRepository accuralRecordRepository) {
                 this.loanRepository = loanRepository;
                 this.loanRepaymentScheduleRepository = loanRepaymentScheduleRepository;
                 this.eodRecordRepository = eodRecordRepository;
@@ -116,6 +116,7 @@ public class EODService {
                 this.overdraftService = overdraftService;
                 this.performanceConfigurationRepository = performanceConfigurationRepository;
                 this.loanDisbursementsRepository = loanDisbursementsRepository;
+                this.accuralRecordRepository = accuralRecordRepository;
         }
 
         public String runEODService(HttpServletRequest httpServletRequest, String accessToken,
@@ -445,6 +446,11 @@ public class EODService {
 
                                         ProductResponseDto productResponseDto = productDetails
                                                         .retrieveProductDetails(loan.getProductId());
+
+
+                                        List<CustomerJournalDto.CreditEntries> creditEntries = new ArrayList<>();
+                                        List<CustomerJournalDto.DebitEntries> debitEntries = new ArrayList<>();
+
                                         if (LoanRepaymentStatus.DUE == schedule.getPaymentStatus()) {
                                                 // charges and taxes on interest repayments
                                                 Double totalChargeAmountOnInterestRepayment = 0.00;
@@ -773,8 +779,9 @@ public class EODService {
         public Map<String, Double> postInterestOrPrincipalChargesToJournal(Map<String, Double> postedTaxChargeResultMap,
                         final LoanModel loan, final ProductResponseDto productResponseDto, Double amount,
                         String eventName, final LoanRepaymentScheduleModel scheduleModel, final String accessToken) {
-                creditEntries = new ArrayList<>();
-                debitEntries = new ArrayList<>();
+                                
+                                List<CustomerJournalDto.CreditEntries> creditEntries = new ArrayList<>();
+                                List<CustomerJournalDto.DebitEntries> debitEntries = new ArrayList<>();
 
                 if (productResponseDto.getResponseData().getChargeAndTaxResponse() != null) {
                         ProductChargeAndTaxResponseBodyDto chargeAndTaxResponseDto = productResponseDto
@@ -1347,6 +1354,9 @@ public class EODService {
                 while (j < loanRepaymentSchedule.size()) {
 
                         int i = j++; // increment j after assigning to i for use in the loop
+                        Double accrueInterest = 0.0;
+                        Double currentInterestAccrued = loanRepaymentSchedule.get(i).getInterestAccrued() == null ? 0.0
+                                        : loanRepaymentSchedule.get(i).getInterestAccrued();
 
                         if (loanRepaymentSchedule.get(i).getPaymentStatus() == LoanRepaymentStatus.PAID) {
                                 return;
@@ -1358,14 +1368,12 @@ public class EODService {
                         }
 
                         // check if interest has been fully accured for the schedule except the last
-                        if ((loanRepaymentSchedule.get(i).getInterestAccrued() >= loanRepaymentSchedule.get(i)
+                        if ((currentInterestAccrued >= loanRepaymentSchedule.get(i)
                                         .getInterest()) && ((i + 1) != loanRepaymentSchedule.size())) {
                                 return;
                         }
 
-                        Double accrueInterest = 0.0;
-                        Double currentInterestAccrued = loanRepaymentSchedule.get(i).getInterestAccrued() == null ? 0.0
-                                        : loanRepaymentSchedule.get(i).getInterestAccrued();
+
                         EffectiveLoanDetailsDto effectiveLoanDetails = LoanRepaymentScheduleService
                                         .getEffectiveLoanDetails(loan);
 
@@ -1410,7 +1418,15 @@ public class EODService {
                                 postInterestAccural(loan, accessToken, accrueInterest - currentInterestAccrued);
                                 interestAccuralStatus = "SUCCESS";
 
-                        
+                                AccuralRecordModel accuralRecord = new AccuralRecordModel();
+                                accuralRecord.setLoanId(loan.getLoanId());
+                                accuralRecord.setAmount(accrueInterest - currentInterestAccrued);
+                                accuralRecord.setAccuralDate(LocalDateTime.now());
+                                accuralRecord.setType("INTEREST ACCRUAL");
+                                accuralRecord.setDescription("Interest Accrual for loan ID [" + loan.getLoanId() + "]");
+
+                                accuralRecordRepository.save(accuralRecord);
+                                                
 
                                 break;
                         } catch (Exception e) {
@@ -1438,6 +1454,12 @@ public class EODService {
                 Optional<AccountingEntryDto> accountingEntry = CommonUtil.findAccountingEntryByEventName(
                                 productResponseDto.getResponseData().getAccountingEntry(),
                                 AccountEventEnum.InterestAccrual);
+
+                if (!accountingEntry.isPresent()) {
+                        log.error("EodActivitiesService | No accounting entry found for interest accrual | Loan ID: {}",
+                                        loan.getLoanId());
+                        return;
+                }
 
                 accountingEntry.get().getAccountingEntryLedgers().forEach(ledger -> {
                         if (ledger.getType().equalsIgnoreCase("Debit")) {
