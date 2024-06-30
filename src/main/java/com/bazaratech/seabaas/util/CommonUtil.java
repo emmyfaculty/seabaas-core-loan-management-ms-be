@@ -595,4 +595,11 @@ public class CommonUtil {
 
         return totalLoans.add(totalLoanRequests);
     }
+
+    public static String safeUUIDConverter(UUID source) {
+        if(source == null) {
+            return null;
+        }
+        return source.toString();    
+    }
 }

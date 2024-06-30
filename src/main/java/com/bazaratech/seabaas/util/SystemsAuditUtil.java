@@ -233,20 +233,20 @@ public class SystemsAuditUtil {
     //Todo: Remove this after testing. The purpose of this overloading is to quickly deliver this task
     public void populateSuccessCall(AuditLogPublisherService auditLogPublisherService, String token,
                                     UserProfileDto userProfile, HttpServletRequest httpServletRequest,
-                                    String request, String oldPayload, LocalDateTime startTime, String activityType, String affectedColumns){
+                                    String request, String oldPayload, LocalDateTime startTime, String activityType, String affectedColumns, String loanEntryInformation){
 
         publishLogManagementEvents(auditLogPublisherService, token,userProfile,
                 startTime,activityType,"Success",httpServletRequest,oldPayload,request, affectedColumns,
-                "", "", "", "", "");
+                "", "", loanEntryInformation, "", "");
     }
 
     //Todo: Remove this after testing. The purpose of this overloading is to quickly deliver this task
     public void populateUnsuccessfulCall(AuditLogPublisherService auditLogPublisherService, String token,
                                          UserProfileDto userProfile, HttpServletRequest httpServletRequest,
-                                         String request, String oldPayload, LocalDateTime startTime, String activityType, String affectedColumns){
+                                         String request, String oldPayload, LocalDateTime startTime, String activityType, String affectedColumns, String loanEntryInformation){
         publishLogManagementEvents(auditLogPublisherService, token,userProfile,
                 startTime,activityType,"Failed",httpServletRequest,oldPayload,request, affectedColumns,
-                "", "", "", "", "");
+                "", "", loanEntryInformation, "", "");
     }
 
 
