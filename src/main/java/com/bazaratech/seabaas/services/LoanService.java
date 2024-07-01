@@ -4,6 +4,8 @@ import com.bazaratech.seabaas.client.account.opening.AccountOpeningClient;
 import com.bazaratech.seabaas.client.account.opening.AccountOpeningRequestDto;
 import com.bazaratech.seabaas.client.account.opening.AccountOpeningResponseDto;
 import com.bazaratech.seabaas.client.audit.AuditLogPublisherService;
+import com.bazaratech.seabaas.client.investment.InvestmentCashLockClient;
+import com.bazaratech.seabaas.client.investment.InvestmentLockResponseDto;
 import com.bazaratech.seabaas.client.product.RetrieveProductDetails;
 import com.bazaratech.seabaas.client.user.UserProfileDto;
 import com.bazaratech.seabaas.configs.PropConfigs;
@@ -73,6 +75,7 @@ public class LoanService {
     private final EmailNotificationService emailNotificationService;
     private final LoanOutstandingBalanceCalculator loanOutstandingBalanceCalculator;
     private final WaiverRequestRepository waiverRequestRepository;
+    private final InvestmentCashLockClient investmentCashLockClient;
 
     LocalDateTime startTime = LocalDateTime.now();
     LoanActivityModel loanActivityModel = new LoanActivityModel();
@@ -95,7 +98,7 @@ public class LoanService {
                        LoanAssetRepository loanAssetRepository, AuditLogPublisherService auditLogPublisherService,
                        SystemsAuditUtil systemsAuditUtil, AccountOpeningClient accountOpeningClient,
                        LoanRepaymentScheduleService loanRepaymentScheduleService, PropConfigs propConfigs,
-                       LoanOutstandingBalanceCalculator loanOutstandingBalanceCalculator, WaiverRequestRepository waiverRequestRepository) {
+                       LoanOutstandingBalanceCalculator loanOutstandingBalanceCalculator, WaiverRequestRepository waiverRequestRepository, InvestmentCashLockClient investmentCashLockClient) {
         this.loanRepository = loanRepository;
         this.loanActivityRepository = loanActivityRepository;
         this.modelMapper = modelMapper;
@@ -114,6 +117,7 @@ public class LoanService {
         this.emailNotificationService = emailNotificationService;
         this.loanOutstandingBalanceCalculator = loanOutstandingBalanceCalculator;
         this.waiverRequestRepository = waiverRequestRepository;
+        this.investmentCashLockClient = investmentCashLockClient;
     }
 
     @SneakyThrows
@@ -866,6 +870,21 @@ public class LoanService {
         if (loanActivityState.equals(LoanActivityState.APPROVED)) {
 
             String loanAccountNumber = generateUniqueLoanAccountNumber(existingLoanRequest, loanRequestRepository);
+
+            if (existingLoanRequest.getCashInvestmentBookingId() != null) {
+                try {
+                    log.info("LoanService | confirmAction | changeLoanObjectStatusToApproved | InvestmentLockFunds");
+                    InvestmentLockResponseDto investmentLockResponseDto = investmentCashLockClient.investmentCashLock(existingLoanRequest.getCashInvestmentBookingId(), accessToken).getBody();
+                    log.info("LoanService | confirmAction | changeLoanObjectStatusToApproved | InvestmentLockFunds | Response: {}", mapper.writeValueAsString(investmentLockResponseDto));
+                if (investmentLockResponseDto != null && !investmentLockResponseDto.isSucceeded()){
+                    throw new InternalErrorException("Error: Unable to put lock on investment account.");
+                }
+                }catch (Exception exception){
+                    log.error("LoanService | confirmAction | changeLoanObjectStatusToApproved | InvestmentLockFunds | Exception: {}", exception.getLocalizedMessage());
+
+                    throw new InternalErrorException("Error occurred: "+exception.getLocalizedMessage());
+                }
+            }
 
             existingLoanRequest.setLoanAccount(loanAccountNumber);
             existingLoanRequest.setStatus(LoanStatus.APPROVED);

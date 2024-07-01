@@ -79,6 +79,7 @@ public class LoanResponseDto {
     private Collection<DisbursementTranche> disbursementTranches;
     private Timestamp valueDate;
     private Boolean isInsiderLoan;
+    private UUID cashInvestmentBookingId;
     @Setter
     @Getter
     public static class DisbursementTranche {

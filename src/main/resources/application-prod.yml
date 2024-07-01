@@ -35,6 +35,8 @@ client:
         minio-secure-port: ${MINIO_SECURE-PORT:9000} #9000
         minio-endpoint-secure: ${MINIO_ENDPOINT_SECURE:false}
         minio-collateral-bucket: ${MINIO_COLLATERAL_BUCKET_NAME:seabaas-bazara-dev2}
+        investment-collateral-lock-endpoint: ${INVESTMENT_COLLATERAL_LOCK_ENDPOINT:https://dev-retailcore-investment-management-api.sterling.ng}
+        investment-collateral-lock-uri: ${INVESTMENT_COLLATERAL_LOCK_URI:/v1/Investment/lock}
     client:
         config:
             default:
