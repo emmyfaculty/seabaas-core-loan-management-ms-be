@@ -112,9 +112,11 @@ public class OverdraftController {
 
         OverdraftContractModel overdraftContract = overdraftService.getOverdraftContract(accountUUID, "ACTIVE");
 
+        OverDraftResponseDto response = new OverDraftResponseDto();
+
         if (overdraftContract == null || overdraftContract.getId() == null){
-            log.error("Error getting overdraft contract: ", accountUUID);
-            return ResponseEntity.badRequest().build();
+            log.info("Overdraft contract not found: ", accountUUID);
+            return ResponseEntity.ok(response);
         } 
 
         Optional<OverdraftSessionModel> activeOverdraft = overdraftService.getActiveOverdraftSession(accountUUID);
@@ -149,7 +151,6 @@ public class OverdraftController {
             innerResponse.setDaysLate(daysLate);
         }
         
-        OverDraftResponseDto response = new OverDraftResponseDto();
         response.setOverdraftData(innerResponse);
         response.setOverdraftSessions(overdraftService.getOverdraftSessionPreOverdraft(overdraftContract.getId()));
 
