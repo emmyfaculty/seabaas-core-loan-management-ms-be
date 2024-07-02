@@ -29,6 +29,7 @@ import com.bazaratech.seabaas.dto.request.OverdraftContractDto;
 import com.bazaratech.seabaas.dto.request.OverdraftTransactionDto;
 import com.bazaratech.seabaas.dto.response.JournalResponseStatus;
 import com.bazaratech.seabaas.enums.AccountEventEnum;
+import com.bazaratech.seabaas.enums.OverdraftTransactionTypeEnum;
 import com.bazaratech.seabaas.enums.ProductTypeEnum;
 import com.bazaratech.seabaas.exceptions.InternalErrorException;
 import com.bazaratech.seabaas.exceptions.NotFoundException;
@@ -40,6 +41,8 @@ import com.bazaratech.seabaas.repository.OverdraftSessionRepository;
 import com.bazaratech.seabaas.repository.OverdraftTransactionRepository;
 import com.bazaratech.seabaas.util.CommonUtil;
 import com.fasterxml.jackson.databind.ObjectMapper;
+
+import jakarta.validation.Valid;
 
 @Service
 public class OverdraftService {
@@ -204,6 +207,31 @@ public class OverdraftService {
         }
     }
 
+
+    public void UpdateOverdraftContract(@Valid OverdraftContractDto overdraftContractDto, UUID overdraftId) {
+
+        Optional<OverdraftContractModel> overdraftContractModel = overdraftContactRepository.findById(overdraftId);
+
+        if(overdraftContractModel.isPresent()){
+            OverdraftContractModel overdraftContract = overdraftContractModel.get();
+
+            overdraftContract.setInterestRate(overdraftContractDto.getInterestRate());
+            overdraftContract.setDueDateDuration(overdraftContractDto.getTenorPeriod());
+            overdraftContract.setDueDateDurationValue(overdraftContractDto.getTenor());
+            overdraftContract.setDateUpdated(new Timestamp(System.currentTimeMillis()));
+            overdraftContract.setInitiatedById(overdraftContractDto.getInitiatedById());
+            overdraftContract.setInitiatedByName(overdraftContractDto.getInitiatedByName());
+            overdraftContract.setApprovedById(overdraftContractDto.getApprovedById());
+            overdraftContract.setApprovedByName(overdraftContractDto.getApprovedByName());
+
+            overdraftContactRepository.save(overdraftContract);
+        } else {
+            throw new InternalErrorException("Overdraft contract not found");
+        } 
+
+    }
+
+
     public void CancelOverdraftContract(UUID AccountUUID, String token, UserProfileDto userProfileDto) {
         OverdraftContractModel overdraftContractModel = overdraftContactRepository.findByAccountUUIDAndStatus(AccountUUID, "ACTIVE")
                 .orElse(null);
@@ -325,6 +353,7 @@ public class OverdraftService {
                                 " Error posting journal for overdraft contract : " + e.getLocalizedMessage());
                     }
 
+                    overdraftContactRepository.save(overdraftContract);
                     overdraftTransactionRepository.save(overdraftTransactionModel);
                     return overdraftSessionRepository.save(currentOverdraftSession);
 
@@ -371,6 +400,9 @@ public class OverdraftService {
                     overdraftTransactionModel.setDateCreated(new Timestamp(System.currentTimeMillis()));
                     overdraftTransactionRepository.save(overdraftTransactionModel);
 
+                    overdraftContract.setTotalPrincipal(
+                        overdraftContract.getTotalPrincipal() + newOverdraftTransaction.getAmount());
+                    overdraftContactRepository.save(overdraftContract);
                     return savedOverdraftSessionModel;
                 }
 
@@ -391,9 +423,8 @@ public class OverdraftService {
                 // collect penalties
                 if (overdraftSession.getPenalty() > 0.00) {
                     if (overdraftSession.getPenalty() >= outstandingPaidAmount && outstandingPaidAmount > 0.0) {
-                        overdraftSession.setPenalty(overdraftSession.getPenalty() - outstandingPaidAmount);
+
                         try {
-                            // post journal entry for overdraft mapping
                             postJournalPenaltyRepayment(overdraftContract, outstandingPaidAmount);
                         } catch (Exception e) {
                             log.error("Overdraft Session | Exception: ", e);
@@ -401,13 +432,17 @@ public class OverdraftService {
                                     " Error posting journal for overdraft contract : " + e.getLocalizedMessage());
                         }
 
-                        overdraftTransactionModel.setValue(outstandingPaidAmount);
+                        overdraftSession.setPenalty(overdraftSession.getPenalty() - outstandingPaidAmount);
+                        overdraftSession.setPenaltyPaid(outstandingPaidAmount);
 
+                        overdraftTransactionModel.setValue(outstandingPaidAmount);
+                        overdraftTransactionModel.setTransactionType(OverdraftTransactionTypeEnum.PenaltyRepayment);
+
+                        
                         outstandingPaidAmount = 0.0;
 
                     } else {
                         try {
-                            // post journal entry for overdraft mapping
                             postJournalPenaltyRepayment(overdraftContract, overdraftSession.getPenalty());
                         } catch (Exception e) {
                             log.error("Overdraft Session | Exception: ", e);
@@ -415,8 +450,11 @@ public class OverdraftService {
                                     " Error posting journal for overdraft contract : " + e.getLocalizedMessage());
                         }
 
+                        overdraftSession.setPenaltyPaid(overdraftSession.getPenalty());
                         overdraftSession.setPenalty(0.0);
+
                         overdraftTransactionModel.setValue(overdraftSession.getPenalty());
+                        overdraftTransactionModel.setTransactionType(OverdraftTransactionTypeEnum.PenaltyRepayment);
 
                         outstandingPaidAmount = outstandingPaidAmount - overdraftSession.getPenalty();
                     }
@@ -425,9 +463,7 @@ public class OverdraftService {
                 // collect interest
                 if (overdraftSession.getAccruedInterest() > 0.00 && outstandingPaidAmount > 0.0) {
                     if (overdraftSession.getAccruedInterest() >= outstandingPaidAmount) {
-                        overdraftSession
-                                .setAccruedInterest(overdraftSession.getAccruedInterest() - outstandingPaidAmount);
-                        overdraftSession.setInterestPaid(overdraftSession.getInterestPaid() + outstandingPaidAmount);
+
                         try {
                             // post journal entry for overdraft mapping
                             postJournalInterestRepayment(overdraftContract, outstandingPaidAmount);
@@ -438,7 +474,14 @@ public class OverdraftService {
                         }
 
                         outstandingPaidAmount = 0.0;
-                        overdraftTransactionModel.setValue(overdraftSession.getPenalty());
+
+                        overdraftSession
+                        .setAccruedInterest(overdraftSession.getAccruedInterest() - outstandingPaidAmount);
+                overdraftSession.setInterestPaid(overdraftSession.getInterestPaid() + outstandingPaidAmount);
+
+                        overdraftTransactionModel.setValue(outstandingPaidAmount);
+                        overdraftTransactionModel.setTransactionType(OverdraftTransactionTypeEnum.InterestPayment);
+
 
                     } else {
 
@@ -462,7 +505,7 @@ public class OverdraftService {
                 // collect principal
                 if (overdraftSession.getPrincipal() > 0.00 && outstandingPaidAmount > 0.0) {
                     if (overdraftSession.getPrincipal() >= outstandingPaidAmount) {
-                        overdraftSession.setPrincipal(overdraftSession.getPrincipal() - outstandingPaidAmount);
+
                         try {
                             // post journal entry for overdraft mapping
                             postJournalPrincipalRepayment(overdraftContract, outstandingPaidAmount);
@@ -472,7 +515,9 @@ public class OverdraftService {
                                     " Error posting journal for overdraft contract : " + e.getLocalizedMessage());
                         }
 
+                        overdraftSession.setPrincipal(overdraftSession.getPrincipal() - outstandingPaidAmount);
                         overdraftTransactionModel.setValue(outstandingPaidAmount);
+                        overdraftTransactionModel.setTransactionType(OverdraftTransactionTypeEnum.PrincipalRepayment);
                         outstandingPaidAmount = 0.0;
                     } else {
                         try {
@@ -485,6 +530,7 @@ public class OverdraftService {
                         }
 
                         overdraftTransactionModel.setValue(overdraftSession.getPrincipal());
+                        overdraftTransactionModel.setTransactionType(OverdraftTransactionTypeEnum.PrincipalRepayment);
                         outstandingPaidAmount = outstandingPaidAmount - overdraftSession.getPrincipal();
                         overdraftSession.setPrincipal(0.0);
                     }
@@ -505,7 +551,7 @@ public class OverdraftService {
             }
 
         } else {
-            throw new InternalErrorException("Overdraft contract not found");
+            throw new InternalErrorException("Active Overdraft contract not found");
         }
 
     }
@@ -519,8 +565,19 @@ public class OverdraftService {
     }
 
     public void OverDraftEODActivites(String token, UserProfileDto userProfileDto) {
-        List<OverdraftSessionModel> activeOverdraftSessions = overdraftSessionRepository.findAllByStatus("ACTIVE");
 
+        List<OverdraftContractModel> activeOverdraftContracts = overdraftContactRepository.findAllByStatus("ACTIVE");
+        
+        for (OverdraftContractModel overdraftContract : activeOverdraftContracts) {
+           if(overdraftContract.getExpiryDate() != null && overdraftContract.getExpiryDate().isBefore(LocalDateTime.now())){
+               overdraftContract.setStatus("INACTIVE");
+               overdraftContactRepository.save(overdraftContract);
+
+                log.info("Overdraft Session | Overdraft contract has expired");
+           } 
+        }
+
+        List<OverdraftSessionModel> activeOverdraftSessions = overdraftSessionRepository.findAllByStatus("ACTIVE");
         for (OverdraftSessionModel overdraftSession : activeOverdraftSessions) {
 
             Optional<OverdraftContractModel> overdraftContractPromise = overdraftContactRepository
@@ -528,6 +585,15 @@ public class OverdraftService {
 
             if (overdraftContractPromise.isPresent()) {
                 OverdraftContractModel overdraftContract = overdraftContractPromise.get();
+
+                if(overdraftContract.getStatus().equals("INACTIVE") && overdraftContract.getTotalPrincipal() == 0.0){
+                    overdraftSession.setStatus("INACTIVE");
+                    overdraftSessionRepository.save(overdraftSession);
+
+                    log.info("Overdraft Session | Overdraft contract is inactive and has no outstanding balance");
+
+                    return;
+                }
 
                 Double overDraftInterest = ((overdraftContract.getInterestRate() / 100) / 365)
                         * overdraftSession.getPrincipal();
@@ -683,8 +749,6 @@ public class OverdraftService {
         List<CustomerJournalDto.CreditEntries> creditEntries = new ArrayList<>();
         List<CustomerJournalDto.DebitEntries> debitEntries = new ArrayList<>();
 
-
-
         try {
             // get loan product accounting entry details
             ProductResponseDto productResponseDto = productDetails.retrieveProductDetails(overdraft.getProductId());
@@ -746,8 +810,6 @@ public class OverdraftService {
     }
 
     private void postJournalInterestRepayment(OverdraftContractModel overdraft, Double amount) throws Exception {
-
-
 
         List<CustomerJournalDto.CreditEntries> creditEntries = new ArrayList<>();
         List<CustomerJournalDto.DebitEntries> debitEntries = new ArrayList<>();

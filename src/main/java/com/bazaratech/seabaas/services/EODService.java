@@ -143,6 +143,7 @@ public class EODService {
 
         }
 
+
         private void updateLoanRepaymentStatus(String accessToken) {
                 loanRepaymentScheduleRepository
                                 .findAllUnpaidSchedules()
@@ -278,6 +279,17 @@ public class EODService {
                                 return;
                         }
 
+                        // check if loan is paid off
+                        
+                        LoanRepaymentScheduleModel lastSchedule = loanRepaymentScheduleRepository
+                                        .findLastRepaymentSchedule(loan.getLoanId());
+
+                        if (lastSchedule.getPaymentStatus() == LoanRepaymentStatus.PAID) {
+                                closePaidOffLoans(loan.getLoanId(), accessToken, loan.getLoanAccount());
+                        }
+                        
+                        
+
                         try {
                                 calculateInterestAccured(loan, accessToken);
 
@@ -315,6 +327,9 @@ public class EODService {
 
                                 eodRecordRepository.save(eodRecord);
 
+                                loan.setLastEodDate(LocalDateTime.now());
+                                loanRepository.save(loan);
+
                                 return;
                         }
 
@@ -341,6 +356,9 @@ public class EODService {
                                 eodRecord.setApprovedById(null);
 
                                 eodRecordRepository.save(eodRecord);
+
+                                loan.setLastEodDate(LocalDateTime.now());
+                                loanRepository.save(loan);
 
                         } catch (Exception e) {
                                 EodStatus = "FAILED";
@@ -374,6 +392,9 @@ public class EODService {
                                 eodRecord.setApprovedById(null);
 
                                 eodRecordRepository.save(eodRecord);
+
+                                loan.setLastEodDate(LocalDateTime.now());
+                                loanRepository.save(loan);
                                 return;
                         }
 
@@ -1533,6 +1554,45 @@ public class EODService {
                         performanceClassificationStatus = "SUCCESS";
                 }
 
+
+        }
+
+        private void closePaidOffLoans(UUID loanId, String accessToken, String loanAccount) {
+
+                try {
+
+                        LoanModel loan = loanRepository.findById(loanId).get();
+                        loan.setStatus(LoanStatus.CLOSED_PAID_OFF);
+                        loanRepository.save(loan);
+
+                        // get loan accountUUID from loan account number 
+                        ResponseEntity<AccountRetrieverResponseDto> accountdetails = accountRetrieverClient
+                        .fetchAccountDetails(loanAccount,
+                                CommonUtil.prependBearerToAccessToken(accessToken));
+    
+                        log.info("Close paid off loan | Account Details: {}", objectMapper.writeValueAsString(accountdetails));
+        
+                        if (accountdetails.getBody().getValue() == null) {
+                                throw new NotFoundException("Account not found");
+                        }
+        
+                        UUID accountUUID = accountdetails.getBody().getValue().getAccountUUID();
+
+
+                        // set account to post no debit
+                        AccountUpdateRequestDto accountUpdateRequestDto = new AccountUpdateRequestDto();
+                        accountUpdateRequestDto.setAccountUuid(accountUUID.toString());
+                        accountUpdateRequestDto.setPnd(true);
+                        accountUpdateRequestDto.setPnc(true);
+                        accountUpdateRequestDto.setAccountStatus("CLOSED");
+                        log.info("EodActivitiesService | Set account to close paid off loan account: {}",
+                                        objectMapper.writeValueAsString(accountUpdateRequestDto));
+                        ResponseEntity<AccountUpdateResponseDto> response = accountManagementClient
+                                        .updateAccount(accountUpdateRequestDto, accessToken);
+
+                } catch (Exception e) {
+                        log.error("EodActivitiesService | close paid off loan | Error setting account status to close : {}", e.getMessage());
+                }
 
         }
 

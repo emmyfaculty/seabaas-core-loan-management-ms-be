@@ -5,6 +5,7 @@ import java.math.BigDecimal;
 import java.math.BigInteger;
 import java.sql.Timestamp;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.Collection;
 import java.util.UUID;
 import com.bazaratech.seabaas.enums.*;
@@ -354,6 +355,9 @@ public class LoanModel implements LoanModelInterface, Serializable {
 
     @Column(name = "lm_investment_booking_id")
     private UUID cashInvestmentBookingId;
+
+    @Column(name = "lm_last_eod_date")
+    LocalDateTime lastEodDate;
 
     @JsonManagedReference
     @OneToMany(fetch = FetchType.EAGER,cascade= CascadeType.ALL,mappedBy = "loanId")

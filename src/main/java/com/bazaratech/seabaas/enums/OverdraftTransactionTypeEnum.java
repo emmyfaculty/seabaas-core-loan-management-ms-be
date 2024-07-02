@@ -4,5 +4,8 @@ public enum OverdraftTransactionTypeEnum {
     Withdrawal,
     Repayment,
     InterestAccrual,
-    TaxesAndCharges
+    TaxesAndCharges,
+    InterestPayment,
+    PenaltyRepayment,
+    PrincipalRepayment
 }
