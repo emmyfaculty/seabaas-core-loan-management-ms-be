@@ -96,7 +96,7 @@ public class LoanAssetService {
             // Create a minioClient with the MinIO server playground, its access key and secret key.
             MinioClient minioClient =
                     MinioClient.builder()
-                            .endpoint(propConfigs.getMinioEndpoint())
+                            .endpoint(propConfigs.getMinioEndpoint(), propConfigs.getMinioSecurePort(), propConfigs.getIsMinioEndpointSecure())
                             .credentials(propConfigs.getMinioAccessKey(), propConfigs.getMinioSecretKey())
                             .build();
 
@@ -159,7 +159,7 @@ public class LoanAssetService {
         try {
             MinioClient minioClient =
                     MinioClient.builder()
-                            .endpoint(propConfigs.getMinioEndpoint())
+                            .endpoint(propConfigs.getMinioEndpoint(), propConfigs.getMinioSecurePort(), propConfigs.getIsMinioEndpointSecure())
                             .credentials(propConfigs.getMinioAccessKey(), propConfigs.getMinioSecretKey())
                             .build();
 

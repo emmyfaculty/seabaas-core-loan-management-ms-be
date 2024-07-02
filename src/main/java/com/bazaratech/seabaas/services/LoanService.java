@@ -720,7 +720,7 @@ public class LoanService {
         }
 
         String branchCode = "HQ";
-        if (userProfile != null && userProfile.getBranch_code() != null){
+        if (userProfile != null && userProfile.getBranch_code().size() >0){
             branchCode = extractBranchCode(userProfile.getBranch_code().get(0));
         }
         assert userProfile != null;
@@ -870,14 +870,14 @@ public class LoanService {
         if (loanActivityState.equals(LoanActivityState.APPROVED)) {
 
             String loanAccountNumber = generateUniqueLoanAccountNumber(existingLoanRequest, loanRequestRepository);
-
+            log.info("ACCESS TOKEN: {}", accessToken);
             if (existingLoanRequest.getCashInvestmentBookingId() != null) {
                 try {
                     log.info("LoanService | confirmAction | changeLoanObjectStatusToApproved | InvestmentLockFunds");
-                    InvestmentLockResponseDto investmentLockResponseDto = investmentCashLockClient.investmentCashLock(existingLoanRequest.getCashInvestmentBookingId(), accessToken).getBody();
+                    InvestmentLockResponseDto investmentLockResponseDto = investmentCashLockClient.investmentCashLock(existingLoanRequest.getCashInvestmentBookingId(), String.format("Bearer %s",accessToken)).getBody();
                     log.info("LoanService | confirmAction | changeLoanObjectStatusToApproved | InvestmentLockFunds | Response: {}", mapper.writeValueAsString(investmentLockResponseDto));
                 if (investmentLockResponseDto != null && !investmentLockResponseDto.isSucceeded()){
-                    throw new InternalErrorException("Error: Unable to put lock on investment account.");
+                    throw new InternalErrorException("Error: Unable to put lock on investment account."+investmentLockResponseDto.getMessage());
                 }
                 }catch (Exception exception){
                     log.error("LoanService | confirmAction | changeLoanObjectStatusToApproved | InvestmentLockFunds | Exception: {}", exception.getLocalizedMessage());
@@ -1351,7 +1351,7 @@ public class LoanService {
                 () -> new NotFoundException("Loan with loan id: " + loanId + " not found"));
 
         String branch = "HQ";
-        if (userProfile != null && userProfile.getBranch_code() != null){
+        if (userProfile != null && userProfile.getBranch_code().size()>0){
             branch = extractBranchCode(userProfile.getBranch_code().get(0));
         }
         existingLoan.setIsLoanRequest(true);
