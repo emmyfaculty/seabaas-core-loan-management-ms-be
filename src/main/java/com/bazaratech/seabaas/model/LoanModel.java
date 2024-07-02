@@ -356,7 +356,7 @@ public class LoanModel implements LoanModelInterface, Serializable {
     @Column(name = "lm_investment_booking_id")
     private UUID cashInvestmentBookingId;
 
-    @Column(name = "lm_last_eod_date")
+    @Column(name = "lm_last_eod_run")
     LocalDateTime lastEodDate;
 
     @Column(name = "lm_bullet_type")
