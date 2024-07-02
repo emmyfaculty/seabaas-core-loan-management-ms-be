@@ -1,6 +1,7 @@
 package com.bazaratech.seabaas.model;
 
 import com.bazaratech.seabaas.dto.LoanDto;
+import com.bazaratech.seabaas.enums.BulletType;
 import com.bazaratech.seabaas.enums.DisbursementAccountSourceEnum;
 import com.bazaratech.seabaas.enums.DisbursementMethodEnum;
 import com.bazaratech.seabaas.enums.InterestAccrualOptionEnum;
@@ -393,6 +394,13 @@ public class LoanRequestModel implements LoanModelInterface, Serializable {
 
     @Column(name = "lm_investment_booking_id")
     private UUID cashInvestmentBookingId;
+
+    @Column(name = "lm_bullet_type")
+    @Enumerated(value = EnumType.STRING)
+    private BulletType bulletType;
+
+    @Column(name = "lm_relationship_officer_branch")
+    private String relationshipOfficerBranch;
 
     @JsonManagedReference
     @OneToMany(fetch = FetchType.EAGER, cascade = CascadeType.ALL, mappedBy = "requestId")

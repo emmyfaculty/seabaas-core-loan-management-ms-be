@@ -359,6 +359,13 @@ public class LoanModel implements LoanModelInterface, Serializable {
     @Column(name = "lm_last_eod_date")
     LocalDateTime lastEodDate;
 
+    @Column(name = "lm_bullet_type")
+    @Enumerated(value = EnumType.STRING)
+    private BulletType bulletType;
+
+    @Column(name = "lm_relationship_officer_branch")
+    private String relationshipOfficerBranch;
+
     @JsonManagedReference
     @OneToMany(fetch = FetchType.EAGER,cascade= CascadeType.ALL,mappedBy = "loanId")
     private Collection<LoanRepaymentScheduleModel> loanRepaymentScheduleCollection;

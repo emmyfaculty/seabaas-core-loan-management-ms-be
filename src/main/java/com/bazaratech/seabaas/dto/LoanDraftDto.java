@@ -1,5 +1,6 @@
 package com.bazaratech.seabaas.dto;
 
+import com.bazaratech.seabaas.enums.BulletType;
 import com.bazaratech.seabaas.enums.DisbursementAccountSourceEnum;
 import com.bazaratech.seabaas.enums.DisbursementMethodEnum;
 import com.bazaratech.seabaas.enums.InterestAccrualOptionEnum;
@@ -93,6 +94,8 @@ public class LoanDraftDto {
     private Timestamp valueDate;
     private Boolean isInsiderLoan;
     private UUID cashInvestmentBookingId;
+    private BulletType bulletType;
+    private String relationshipOfficerBranch;
 
     @Setter
     @Getter
