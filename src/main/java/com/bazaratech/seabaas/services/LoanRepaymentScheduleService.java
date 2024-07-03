@@ -833,22 +833,15 @@ public class LoanRepaymentScheduleService {
 
     private LocalDateTime getRepayemntDueDate(LoanModel loanDetails, int i, LocalDate repaymentDate) {
 
-        switch (loanDetails.getRepaymentFrequency().toString()) {
-            case "DAILY":
-                return Date.valueOf(repaymentDate.plusDays(i)).toLocalDate().atStartOfDay();
-            case "WEEKLY":
-                return Date.valueOf(repaymentDate.plusWeeks(i)).toLocalDate().atStartOfDay();
-            case "MONTHLY":
-                return Date.valueOf(repaymentDate.plusMonths(i)).toLocalDate().atStartOfDay();
-            case "QUARTERLY":
-                return Date.valueOf(repaymentDate.plusMonths(i * 3L)).toLocalDate().atStartOfDay();
-            case "BI_ANNUALLY":
-                return Date.valueOf(repaymentDate.plusMonths(i * 6L)).toLocalDate().atStartOfDay();
-            case "ANNUALLY":
-                return Date.valueOf(repaymentDate.plusYears(i)).toLocalDate().atStartOfDay();
-        }
-
-        return null;
+        return switch (loanDetails.getRepaymentFrequency()) {
+            case DAILY ->  Date.valueOf(repaymentDate.plusDays(i)).toLocalDate().atStartOfDay();
+            case WEEKLY -> Date.valueOf(repaymentDate.plusWeeks(i)).toLocalDate().atStartOfDay();
+            case MONTHLY -> Date.valueOf(repaymentDate.plusMonths(i)).toLocalDate().atStartOfDay();
+            case QUARTERLY -> Date.valueOf(repaymentDate.plusMonths(i * 3L)).toLocalDate().atStartOfDay();
+            case BI_ANNUALLY -> Date.valueOf(repaymentDate.plusMonths(i * 6L)).toLocalDate().atStartOfDay();
+            case ANNUALLY -> Date.valueOf(repaymentDate.plusYears(i)).toLocalDate().atStartOfDay();
+            case CUSTOM -> Date.valueOf(repaymentDate.plusDays((long) i * CommonUtil.convertCustomTenorToDays(loanDetails.getCustomTenorDuration()) * loanDetails.getCustomTenor())).toLocalDate().atStartOfDay();
+        };
     }
 
 }
