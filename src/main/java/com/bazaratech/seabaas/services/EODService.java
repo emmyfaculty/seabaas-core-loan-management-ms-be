@@ -1546,7 +1546,7 @@ public class EODService {
                                                 / (CommonUtil.DAYS_IN_MONTH * CommonUtil.MONTHS_IN_YEAR)) * daysToDueDate;
                                 case CUSTOM ->
                                         accrueInterest =((effectiveLoanDetails.getDailyRate() * loan.getPrincipal().doubleValue())
-                                                / (loan.getCustomTenorDuration() * CommonUtil.convertCustomTenorToDays(loan.getCustomTenor()))) * daysToDueDate;
+                                                / (loan.getCustomTenor() * CommonUtil.convertCustomTenorToDays(loan.getCustomTenorDuration()))) * daysToDueDate;
                         }
 
 
