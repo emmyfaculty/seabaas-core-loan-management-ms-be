@@ -60,6 +60,8 @@ public class CommonUtil {
     public static final int HOURS_IN_DAY =  24;
     public static final int WEEKS_IN_MONTH = 4;
 
+    public static final int DECIMAL_RESOLUTION = 3;
+
 
     static LoanResponseBodyDto loanResponse = new LoanResponseBodyDto();
 
@@ -618,14 +620,5 @@ public class CommonUtil {
             return null;
         }
         return source.toString();    
-    }
-
-    public static Integer convertCustomTenorToDays(LoanCustomTenorPeriod customTenor) {
-        return switch (customTenor) {
-            case WEEKS -> DAYS_IN_WEEK;
-            case MONTHS -> DAYS_IN_MONTH;
-            case QUARTERS -> MONTHS_IN_QUARTER * DAYS_IN_MONTH;
-            case YEARS -> DAYS_IN_MONTH * MONTHS_IN_YEAR;
-        };
     }
 }
