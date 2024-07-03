@@ -250,6 +250,23 @@ public class LoanController {
     }
 
 
+    @Operation(summary = "Review loan modification request")
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", content = {
+                    @Content(schema = @Schema(implementation = RequestBodyWrapperDto.class), mediaType = "application/json") }),
+            @ApiResponse(responseCode = "401",description = "Unauthorized", content = { @Content(schema = @Schema()) }),
+            @ApiResponse(responseCode = "500", content = { @Content(schema = @Schema()) }) })
+    @PostMapping(value = "/request/loan-modification/review", produces = MediaType.APPLICATION_JSON_VALUE)
+    public ResponseEntity<ResponseBodyWrapperDto<LoanResponseBodyDto>> reviewLoanModificationRequest(@RequestHeader("Authorization") String authorizationHeader,
+                                                                                     @RequestParam(value = "loanType", required = false) LoanTypesEnum loanType,
+                                                                                     HttpServletRequest httpServletRequest,
+                                                                                     @RequestBody RequestReviewDto request) {
+        token = retrieveToken(authorizationHeader);
+        userProfile = CommonUtil.getUserDetails(retrieveUserDetailsService, token);
+
+        return ResponseEntity.ok(loanService.reviewLoanModificationRequest(request, token, httpServletRequest, userProfile));
+    }
+
 
 
 

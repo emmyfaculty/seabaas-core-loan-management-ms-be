@@ -11,9 +11,10 @@ import java.util.UUID;
 @Getter
 @Setter
 @ToString
-public class LoanLiquidationReviewDto {
+public class RequestReviewDto {
     @NotNull(message = "loan request id cannot be null")
     private UUID requestId;
     @NotNull(message = "approval status cannot be null")
     private LoanRequestReview approvalStatus;
+    private String comment;
 }

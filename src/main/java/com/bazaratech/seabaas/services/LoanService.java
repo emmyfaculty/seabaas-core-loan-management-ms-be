@@ -41,6 +41,8 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.http.HttpStatus;
 import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
 import java.lang.reflect.Field;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
@@ -79,7 +81,7 @@ public class LoanService {
 
     LocalDateTime startTime = LocalDateTime.now();
     LoanActivityModel loanActivityModel = new LoanActivityModel();
-    ObjectMapper mapper = new ObjectMapper();
+    ObjectMapper mapper = new ObjectMapper().registerModule(new JavaTimeModule());
     private final PropConfigs propConfigs;
     Map<String, String> loanMap = new HashMap<>();
     ObligorLimitResponseDto obligorLimitResponseDto = new ObligorLimitResponseDto();
@@ -166,6 +168,7 @@ public class LoanService {
                 loanRequestModel.setTranchedDisbursementEnabled(false);
                 loanRequestModel.setTranches(null);
                 loanRequestModel.setLoanId(null);
+                loanRequestModel.setIsDisburseNotReq(false);
 
                 loanRequestModel.setApplicationStage(LoanActivityState.INITIATED);
                 loanRequestModel.setDisbursementAccountSource(request.getLoan().getDisbursementAccountSource());
@@ -368,23 +371,69 @@ public class LoanService {
             LoanRequestModel loanRequestModel = modelMapper.map(request.getLoan(), LoanRequestModel.class);
             validateNewPrincipalAndUpdateLoanRequest(request.getLoan().getPrincipal(), loanOutstandingBalanceDto.getTotalPrincipalOwed(),  loanRequestModel);
 
-            validateObligorLimit(request.getLoan(), token);
+            Integer tenorValue;
+            LoanTenorPeriod tenorPeriod;
+            BigDecimal principal;
+            BigDecimal interestRate;
 
-            validateDisbursementDate(request.getLoan());
+            if (!request.getLoan().getTenorValue().equals(loanOutstandingBalanceDto.getRemainingTenorCount())
+                    || !request.getLoan().getTenorPeriod().equals(loan.getTenorPeriod())
+                    || request.getLoan().getPrincipal().compareTo(loanOutstandingBalanceDto.getTotalPrincipalOwed()) != 0
+                    || BigDecimal.valueOf(request.getLoan().getInterestRate()).compareTo(loan.getInterestRate()) != 0) {
+
+                tenorValue = request.getLoan().getTenorValue();
+                tenorPeriod = request.getLoan().getTenorPeriod();
+                principal = request.getLoan().getPrincipal();
+                interestRate = BigDecimal.valueOf(request.getLoan().getInterestRate());
+            } else {
+                tenorValue = loan.getTenorValue();
+                tenorPeriod = loan.getTenorPeriod();
+                principal = loan.getPrincipal();
+                interestRate = loan.getInterestRate();
+            }
+
+            //TODO: What is obligor limit for?
+//            validateObligorLimit(request.getLoan(), token);
+
+            if (loanRequestModel.getDisburseAmount() != null) {
+                validateDisbursementDate(request.getLoan());
+            }
+
+
+            LoanDto updatedLoanDetailsCopy = new LoanDto();
+            modelMapper.map(request.getLoan(), updatedLoanDetailsCopy);
+            updatedLoanDetailsCopy.setInterestRate(loan.getInterestRate().intValue());
+            updatedLoanDetailsCopy.setPrincipal(principal);
+            updatedLoanDetailsCopy.setInterestRate(interestRate.intValue());
+            updatedLoanDetailsCopy.setTenorPeriod(tenorPeriod);
+            updatedLoanDetailsCopy.setTenorValue(tenorValue);
+
+            Map<String, String> changedFields = new HashMap<>();
+
+            // Capture the current state of the existing loan before updates
+            LoanDto originalLoanDto = convertToLoanDto(loan);
+            changedFields = getChangedFields(originalLoanDto, updatedLoanDetailsCopy);
+
 
             loanRequestModel.setTenorPeriod(LoanTenorPeriod.valueOf(String.valueOf(request.getLoan().getTenorPeriod())));
             loanRequestModel.setSuperUser(userProfile.getIs_superuser());
-            loanRequestModel.setLoanAccount(null);
-            loanRequestModel.setIsLoanDraft(false);
+            loanRequestModel.setLoanAccount(loan.getLoanAccount());
+            loanRequestModel.setIsLoanDraft(loan.getIsLoanDraft());
             loanRequestModel.setStatus(LoanStatus.PENDING_APPROVAL);
             loanRequestModel.setIsLoanRequest(true);
             loanRequestModel.setIsLoanRecord(false);
             loanRequestModel.setProductName(product.getResponseData().getName());
             loanRequestModel.setLoanTypeId(product.getResponseData().getProductTypeId());
             loanRequestModel.setLoanTypeName(product.getResponseData().getProductTypeName().toUpperCase());
-            loanRequestModel.setTranchedDisbursementEnabled(false);
             loanRequestModel.setTranches(null);
             loanRequestModel.setLoanId(loanId);
+            loanRequestModel.setIsDisburseNotReq(false);
+            loanRequestModel.setTenorValue(request.getLoan().getTenorValue().equals(loan.getTenorValue()) ? loan.getTenorValue() : request.getLoan().getTenorValue());
+            loanRequestModel.setTenorPeriod(tenorPeriod);
+            loanRequestModel.setTenorValue(tenorValue);
+            loanRequestModel.setPrincipal(principal);
+            loanRequestModel.setInterestRate(interestRate);
+            loanRequestModel.setChangedColumns(changedFields.toString());
 
             loanRequestModel.setApplicationStage(LoanActivityState.IN_REVIEW);
             loanRequestModel.setDisbursementAccountSource(request.getLoan().getDisbursementAccountSource());
@@ -448,141 +497,144 @@ public class LoanService {
     }
 
 
-    private void buildAndStoreWaiverRequest(UUID loanId, UUID requestId, UserProfileDto userProfile, LoanModificationRequest request) {
-        WaiverRequestModel waiverRequestModel = new WaiverRequestModel();
-        waiverRequestModel.setRequestId(requestId);
-        waiverRequestModel.setLoanId(loanId);
-        waiverRequestModel.setNewInterestRate(request.getWaiverRequest().getNewInterestRate());
-        waiverRequestModel.setNewPrincipal(request.getWaiverRequest().getNewPrincipal());
-        waiverRequestModel.setNewTenor(request.getWaiverRequest().getNewTenor());
-        waiverRequestModel.setReason(request.getWaiverRequest().getReason());
-        waiverRequestModel.setCreatedAt(LocalDateTime.now());
-        waiverRequestModel.setCreatedBy(String.format(userProfile.getFirstname() + " " + userProfile.getLastname()));
-        waiverRequestModel.setCreatedById(userProfile.getId());
-        waiverRequestModel.setStatus(WaiverRequestStatus.PENDING_APPROVAL);
-        waiverRequestRepository.save(waiverRequestModel);
+    @SneakyThrows
+    @Transactional
+    public ResponseBodyWrapperDto<LoanResponseBodyDto> reviewLoanModificationRequest(RequestReviewDto requestReviewDto,  String token, HttpServletRequest httpServletRequest, UserProfileDto userProfile) {
 
 
-    }
-    private void validateCustomerAndProductDetails(LoanDto loanDto, LoanModel loanModel) {
-        if (!loanDto.getCustomerName().equals(loanModel.getCustomerName())) {
-            throw new LoanModificationException("Customer name cannot be modified.", HttpStatus.BAD_REQUEST);
-        }
-        if (!loanDto.getCustomerId().equals(loanModel.getCustomerId())) {
-            throw new LoanModificationException("Customer ID cannot be modified.", HttpStatus.BAD_REQUEST);
-        }
-        if (!loanDto.getAcctNo().equals(loanModel.getAcctNo())) {
-            throw new LoanModificationException("Account number cannot be modified.", HttpStatus.BAD_REQUEST);
-        }
-        if (!loanDto.getBvn().equals(loanModel.getBvn())) {
-            throw new LoanModificationException("BVN cannot be modified.", HttpStatus.BAD_REQUEST);
-        }
-        if (!loanDto.getProductId().equals(loanModel.getProductId())) {
-            throw new LoanModificationException("Product ID cannot be modified.", HttpStatus.BAD_REQUEST);
-        }
-        if (!loanDto.getProductType().equals(loanModel.getProductType())) {
-            throw new LoanModificationException("Product type cannot be modified.", HttpStatus.BAD_REQUEST);
-        }
+        LoanModel loanRecordToBeModified = null;
+        LoanRequestModel loanRequestModel = null;
+        AuditMetaInfoDto auditMetaInfoDto = new AuditMetaInfoDto();
+        try {
+            String reviewer = "";
 
-    }
-    private void validateThatLoanTermIsWithinProductMinMax(LoanDto loanDto, WaiverRequest waiverRequest, ProductResponseDto product) {
+            //Validate that user has the right to review loan modification
+            validateThatUserHasTheLoanModificationAuthority(userProfile, false, true);
 
-        boolean isPrincipalWithRange = isPrincipalAmountWithinProductMinAndMax(loanDto, product.getResponseData());
-        boolean isTenorWithinRange = isLoanTenorWithinProductMinAndMax(loanDto, product.getResponseData());
+            reviewer = String.format(userProfile.getFirstname() + " " + userProfile.getLastname());
+            List<LoanRequestType> modificationRequestTypes = List.of(LoanRequestType.MODIFICATION, LoanRequestType.WAIVER_MODIFICATION);
 
-        if (!isPrincipalWithRange || !isTenorWithinRange) {
-            if (waiverRequest == null) {
-                String term = isPrincipalWithRange ? "Tenor is" : isTenorWithinRange ? "Principal is" : "Principal and Tenor are";
-                throw new LoanModificationException(term + " not within the range configured on the loan product", HttpStatus.BAD_REQUEST);
-            } else {
-                if (!isPrincipalWithRange && waiverRequest.getNewPrincipal() == null)  {
-                    throw new LoanModificationException("Principal in the waiver request object cannot be null", HttpStatus.BAD_REQUEST);
-                }
-                else if (!isPrincipalWithRange && !loanDto.getPrincipal().equals(waiverRequest.getNewPrincipal())) {
-                    throw new LoanModificationException("Principal in the waiver request object should be the same in the loan object", HttpStatus.BAD_REQUEST);
+            loanRequestModel = loanRequestRepository
+                    .findByRequestIdAndStatus(requestReviewDto.getRequestId(), LoanStatus.PENDING_APPROVAL).orElse(null);
 
-                } else if (!isTenorWithinRange && waiverRequest.getNewTenor() == null)  {
-                    throw new LoanModificationException("Tenor in the waiver request object cannot be null", HttpStatus.BAD_REQUEST);
+            WaiverRequestModel waiverRequestModel = waiverRequestRepository.findByRequestId(requestReviewDto.getRequestId()).orElse(null);
 
-                } else if (!isTenorWithinRange && !loanDto.getTenorValue().equals(waiverRequest.getNewTenor())) {
-                    throw new LoanModificationException("Tenor in the waiver request object should be the same in the loan object", HttpStatus.BAD_REQUEST);
-                }
+
+            if (loanRequestModel == null) {
+                log.info("LoanService | reviewLoanModificationRequest | LoanRequestModel not found");
+                throw new LoanModificationException("There is no request pending approval for this request id: "
+                        + requestReviewDto.getRequestId(), HttpStatus.NOT_FOUND);
             }
-        }
-    }
+
+            if (!modificationRequestTypes.contains(loanRequestModel.getLoanRequestType())) {
+                throw new LoanModificationException("This request is not a modification request", HttpStatus.BAD_REQUEST);
+            }
+
+            UUID loanId = loanRequestModel.getLoanId();
+
+            loanRecordToBeModified = loanRepository.findByLoanId(loanId)
+                    .orElseThrow(() -> new LoanModificationException("There is no loan with this id: " + loanId, HttpStatus.NOT_FOUND));
+
+            String branchCode = "HQ";
+            if (userProfile.getBranch_code() != null && !userProfile.getBranch_code().isEmpty()){
+                branchCode = extractBranchCode(userProfile.getBranch_code().get(0));
+            }
+            loanRequestModel.setReviewedBy(reviewer);
+            loanRequestModel.setReviewedById(userProfile.getId());
+            loanRequestModel.setReviewedDate(getCurrentTimestamp());
+            loanRequestModel.setReviewer(reviewer);
+            loanRequestModel.setReviewerBranch(branchCode);
+            loanRequestModel.setLastModifiedDate(getCurrentTimestamp());
+            loanRequestModel.setLastModifiedById(userProfile.getId());
+            loanRequestModel.setLastModifiedDate(getCurrentTimestamp());
+            loanRequestModel.setLastModifiedBy(reviewer);
+            loanRequestModel.setLoanAccount(loanRecordToBeModified.getLoanAccount());
+
+            //Treat a rejected review
+            if (requestReviewDto.getApprovalStatus().equals(LoanRequestReview.REJECTED)) {
+                loanRequestModel.setStatus(LoanStatus.CLOSED_REJECTED);
+                loanRequestModel.setApplicationStage(LoanActivityState.IN_ISSUE);
+                LoanRequestModel  updatedLoanRequest = loanRequestRepository.save(loanRequestModel);
+
+                // Generate & persist in-app notification event and send email notifications to borrower and initiator
+                inAppNotificationService.generateInAppNotificationEvent(NotificationEventType.LOAN_APPROVAL_REJECTION_EVENT, userProfile,
+                        token, false, loanRequestModel.getRequestId());
+                emailNotificationService.sendEmailNotificationOnLoanRejectionAction(loanRequestModel, token, httpServletRequest, userProfile);
 
 
-    private void validateThatUserHasTheLoanModificationAuthority(UserProfileDto userProfileDto, boolean isARequest, boolean waiverObjectIsNull) {
-
-        String errorMessage = "";
-        if (userProfileDto.getIs_superuser()) {
-            return;
-        }
-
-        if (isARequest) {
-            if (!waiverObjectIsNull) {
-                for (String permission : userProfileDto.getPermissions()) {
-                    if (permission.equals(WAIVER_REQUEST_AUTHORITY)) {
-                        return;
-                    } else {
-                        errorMessage = "User lacks the right permission to initiate a waiver request";
-                    }
-                }
-            } else if (waiverObjectIsNull) {
-                for (String permission : userProfileDto.getPermissions()) {
-                    if (permission.equals(LOAN_MODIFICATION_REQUEST_AUTHORITY)) {
-                        return;
-                    } else {
-                        errorMessage = "User lacks the right permission to modify a performing loan";
-                    }
-                }
+                systemsAuditUtil.populateSuccessCall(auditLogPublisherService,token,userProfile,httpServletRequest, mapper.writeValueAsString(requestReviewDto),mapper.writeValueAsString(loanRequestModel),startTime,"Rejection of a request", loanMap.toString(),
+                        "", "", updatedLoanRequest.getLoanId() != null ? updatedLoanRequest.getLoanId().toString() : updatedLoanRequest.getRequestId().toString(), updatedLoanRequest.getPrincipal().toString(), updatedLoanRequest.getProductId().toString());
+                return new ResponseBodyWrapperDto<>(createResponseStatusDto(), getLoanResponseBodyDto(updatedLoanRequest));
 
             }
-        } else {
-            for (String permission : userProfileDto.getPermissions()) {
-                if (permission.equals(REVIEW_LOAN_MODIFICATION_REQUEST_AUTHORITY)) {
-                    return;
-                } else{
-                    errorMessage = "User lacks the right permission to review loan modification";
+
+            if (loanRequestModel.getLoanRequestType().equals(LoanRequestType.WAIVER_MODIFICATION)) {
+                if (waiverRequestModel == null) {
+                    throw new LoanModificationException("There is no waiver request create for this request", HttpStatus.BAD_REQUEST);
+                }
+
+                if (!waiverRequestModel.getStatus().equals(WaiverRequestStatus.APPROVED)) {
+                    throw new LoanModificationException("The waiver request for this modification has either been rejected or is still pending", HttpStatus.BAD_REQUEST);
                 }
             }
+
+
+            loanRequestModel.setStatus(LoanStatus.APPROVED);
+            loanRequestModel.setApplicationStage(LoanActivityState.APPROVED);
+
+
+
+
+
+            if (atLeastOneLoanTermChanged(loanRequestModel, loanRecordToBeModified)) {
+
+                //Get a copy of LoanModel for generating repayment schedule
+                LoanModel loanCopy = new LoanModel();
+                modelMapper.map(loanRequestModel,loanCopy);
+                //TODO:We need to rethink repayment schedule to accommodate interest that has accrued before modification occurred.
+                loanRepaymentScheduleService.generateLoanRepaymentSchedule(loanCopy, token, httpServletRequest, userProfile, false);
+            }
+
+
+            if (loanRequestModel.getDisburseAmount() != null) {
+                log.info("Initiating top-up disbursement: Top-up amount = " + loanRequestModel.getDisburseAmount());
+                disburseTopUpForLoanModification(loanRequestModel, userProfile, requestReviewDto, httpServletRequest,
+                        token, auditMetaInfoDto);
+            }
+
+            BeanUtils.copyProperties(loanRequestModel, loanRecordToBeModified, getNullPropertyNames(loanRequestModel));
+            loanRecordToBeModified.setStatus(LoanStatus.DISBURSED);
+
+            LoanModel updatedLoanModel = loanRepository.save(loanRecordToBeModified);
+            loanRequestRepository.save(loanRequestModel);
+            LoanResponseBodyDto loanResponse = getLoanResponseBodyDto(updatedLoanModel);
+
+
+            inAppNotificationService.generateInAppNotificationEvent(NotificationEventType.LOAN_MODIFICATION_EVENT, userProfile
+                    , token, true, updatedLoanModel.getLoanId());
+            emailNotificationService.sendEmailNotificationOnSuccessfulLoanApprovalAction(updatedLoanModel, token);
+            logLoanActivities(updatedLoanModel.getLoanId(), "APPROVED", "Individual loan modification reviewed by " + userProfile.getFirstname(), userProfile, "MODIFICATION",loanActivityRepository);
+
+
+            systemsAuditUtil.populateSuccessCall(auditLogPublisherService,token,userProfile,httpServletRequest, mapper.writeValueAsString(loanResponse.getLoan()),mapper.writeValueAsString(loanRequestModel),startTime,"Approval of a request", loanMap.toString(),
+                    auditMetaInfoDto.getDebitAccountLedgers(), auditMetaInfoDto.getCreditAccountLedgers(), loanResponse.getLoanId() != null ? loanResponse.getLoanId().toString() : loanResponse.getRequestId().toString(), loanResponse.getLoan().getPrincipal().toString(), loanResponse.getLoan().getProductId().toString());
+            return new ResponseBodyWrapperDto<>(createResponseStatusDto(), loanResponse);
+        } catch (Exception e) {
+
+            log.info("LoanService | IndividualLoanModification : individual loan modification failed");
+            systemsAuditUtil.populateUnsuccessfulCall(auditLogPublisherService,token,userProfile,httpServletRequest,
+                    mapper.writeValueAsString(requestReviewDto), mapper.writeValueAsString(loanRecordToBeModified == null ? "" : loanRecordToBeModified), LocalDateTime.now(),
+                    "Modify loan", loanRequestModel == null ? "" : loanRequestModel.getChangedColumns(), auditMetaInfoDto.getDebitAccountLedgers(), auditMetaInfoDto.getCreditAccountLedgers(),
+                    loanRecordToBeModified == null ? "" : loanRecordToBeModified.getLoanId().toString(), loanRecordToBeModified == null ? "" : loanRecordToBeModified.getPrincipal().toString(),
+                    loanRecordToBeModified == null ? "" : loanRecordToBeModified.getProductId().toString());
+
+            throw e;
+
         }
 
-        throw new LoanLiquidationException("Access denied: " + errorMessage,
-                HttpStatus.FORBIDDEN);
     }
 
 
-    private void validateThatNoModificationRequestExists (UUID loanId) {
-        Optional<LoanRequestModel> optionalLoanRequestModel = loanRequestRepository
-                .findByLoanIdAndLoanRequestTypeInAndApplicationStage(loanId,
-                        List.of(LoanRequestType.MODIFICATION, LoanRequestType.WAIVER_MODIFICATION), LoanActivityState.IN_REVIEW);
-        if (optionalLoanRequestModel.isPresent()) {
-            throw new BadRequestException("A modification request on this loan:  " + loanId + " is still pending a review.");
-        }
-    }
-
-    private LoanModel getDisbursedLoan(UUID loanId) {
-        return loanRepository.findByLoanIdAndStatus(loanId, LoanStatus.DISBURSED)
-                .orElseThrow(() -> new BadRequestException(
-                        "Loan has not been disbursed and as such cannot be Modified using this means"));
-    }
-
-    private void validateNewPrincipalAndUpdateLoanRequest(BigDecimal newPrincipal, BigDecimal systemCalcOutstandingPrincipal, LoanRequestModel loanRequestModel) {
-
-        loanRequestModel.setPrincipal(newPrincipal);
-
-        // Difference between total outstanding principal and the new principal value
-        BigDecimal difference = newPrincipal.subtract(systemCalcOutstandingPrincipal);
-        if (difference.compareTo(BigDecimal.ZERO) < 0) {
-            throw new LoanModificationException("new principal cannot be less than total outstanding principal",
-                    HttpStatus.BAD_REQUEST);
-        } else if (difference.compareTo(BigDecimal.ZERO) == 0) {
-            loanRequestModel.setDisburseMethod(DisbursementMethodEnum.NO_DISBURSEMENT);
-        } else if (difference.compareTo(BigDecimal.ZERO) > 0) {
-            loanRequestModel.setDisburseAmount(roundBigDecimalAmount(difference));
-        }
-    }
 
 
     @SneakyThrows
@@ -770,7 +822,18 @@ public class LoanService {
         Collection<LoanDisbursementModel> disbursements;
         // check if loan disbursement is set to disbursed on SCHEDULED_DISBURSEMENT_DATE or upon approval
         try {
-            if (disbursementMethodService.isDisbursementDateRequired(existingLoanRequest.getDisburseMethod()) &&
+            if (existingLoanRequest.getIsDisburseNotReq()) {
+
+                updatedLoanRequest = changeLoanObjectStatusToApproved(request.getApprovalStatus(), request.getApproverComment(), userProfile, existingLoanRequest, accessToken);
+                createLoanRecordWithoutDisbursement(updatedLoanRequest, accessToken, httpServletRequest,  userProfile);
+                loanRequestRepository.save(updatedLoanRequest);
+                loanResponse = getLoanResponseBodyDto(updatedLoanRequest);
+
+                logLoanActivities(requestId, "APPROVED",
+                        "Individual loan " + updatedLoanRequest.getLoanRequestType().toString() + " reviewed by " + userProfile.getFirstname(),
+                        userProfile, "PERFORMING",loanActivityRepository);
+
+            } else if (disbursementMethodService.isDisbursementDateRequired(existingLoanRequest.getDisburseMethod()) &&
                     (existingLoanRequest.getDisburseDate()).compareTo(Timestamp.valueOf(LocalDateTime.now())) > 0) {
                 existingLoanRequest.setDisburseDate(Timestamp.valueOf(existingLoanRequest.getDisburseDate().toString()));
                 updatedLoanRequest = changeLoanObjectStatusToApproved(request.getApprovalStatus(), request.getApproverComment(), userProfile, existingLoanRequest, accessToken);
@@ -789,13 +852,6 @@ public class LoanService {
                 emailNotificationService.sendEmailNotificationOnSuccessfulLoanApprovalAction(loan, accessToken);
                 logLoanActivities(requestId, "APPROVED", "Individual loan booking reviewed by " + userProfile.getFirstname(), userProfile, "DISBURSEMENT",loanActivityRepository);
 
-            } else if (existingLoanRequest.getDisburseMethod().equals(DisbursementMethodEnum.NO_DISBURSEMENT)) {
-                updatedLoanRequest = changeLoanObjectStatusToApproved(request.getApprovalStatus(), request.getApproverComment(), userProfile, existingLoanRequest, accessToken);
-                createLoanRecordWithoutDisbursement(updatedLoanRequest, accessToken, httpServletRequest,  userProfile);
-                loanRequestRepository.save(updatedLoanRequest);
-                loanResponse = getLoanResponseBodyDto(updatedLoanRequest);
-
-                logLoanActivities(requestId, "APPROVED", "Individual loan " + updatedLoanRequest.getLoanRequestType().toString() + " reviewed by " + userProfile.getFirstname(), userProfile, "DISBURSEMENT",loanActivityRepository);
             } else {
                 updatedLoanRequest = changeLoanObjectStatusToApproved(request.getApprovalStatus(), request.getApproverComment(), userProfile, existingLoanRequest, accessToken);
 
@@ -832,6 +888,38 @@ public class LoanService {
 
         }
     }
+
+
+
+    private void disburseTopUpForLoanModification(LoanRequestModel existingLoanRequest, UserProfileDto userProfile,
+                                                               RequestReviewDto request, HttpServletRequest httpServletRequest,
+                                                               String accessToken, AuditMetaInfoDto auditMetaInfoDto) {
+
+        Collection<LoanDisbursementModel> disbursements;
+
+       if (disbursementMethodService.isDisbursementDateRequired(existingLoanRequest.getDisburseMethod()) &&
+                (existingLoanRequest.getDisburseDate()).compareTo(Timestamp.valueOf(LocalDateTime.now())) > 0) {
+            existingLoanRequest.setDisburseDate(Timestamp.valueOf(existingLoanRequest.getDisburseDate().toString()));
+
+            disbursements = populateDisbursementTranches(existingLoanRequest, existingLoanRequest.getTranches(), userProfile);
+            existingLoanRequest.setDisbursements(disbursements);
+            existingLoanRequest.setStatus(LoanStatus.APPROVED);
+
+        } else {
+
+            disbursements = populateDisbursementTranches(existingLoanRequest, existingLoanRequest.getTranches(), userProfile);
+            disbursements.forEach((disbursement) -> disbursement.setScheduledDisbursementDate(LocalDateTime.now()));
+            existingLoanRequest.setDisbursements(disbursements);
+
+            if (request.getApprovalStatus().equals(LoanRequestReview.APPROVED)) {
+                loanDisbursementService.disburseLoanToCustomer(existingLoanRequest, disbursements, accessToken, loanMap, httpServletRequest, auditMetaInfoDto);
+            }
+        }
+
+    }
+
+
+
 
     private void createLoanRecordWithoutDisbursement(LoanRequestModel loanRequest, String token, HttpServletRequest httpServletRequest, UserProfileDto userProfile) {
         LoanModel loanModel = new LoanModel();
@@ -1491,6 +1579,162 @@ public class LoanService {
         }
         return dateTimeFormatter.format(startDate);
     }
+
+    private boolean atLeastOneLoanTermChanged(LoanRequestModel loanRequestModel, LoanModel existingLoan) {
+        boolean principalChanged = loanRequestModel.getPrincipal() != null &&
+                existingLoan.getPrincipal() != null &&
+                loanRequestModel.getPrincipal().compareTo(existingLoan.getPrincipal()) != 0;
+
+        boolean tenorPeriodChanged = !Objects.equals(loanRequestModel.getTenorPeriod(), existingLoan.getTenorPeriod());
+        boolean tenorValueChanged = !Objects.equals(loanRequestModel.getTenorValue(), existingLoan.getTenorValue());
+
+        boolean interestRateChanged = loanRequestModel.getInterestRate() != null &&
+                existingLoan.getInterestRate() != null &&
+                loanRequestModel.getInterestRate().compareTo(existingLoan.getInterestRate()) != 0;
+
+        return principalChanged || tenorPeriodChanged || tenorValueChanged || interestRateChanged;
+    }
+
+    private void buildAndStoreWaiverRequest(UUID loanId, UUID requestId, UserProfileDto userProfile, LoanModificationRequest request) {
+        WaiverRequestModel waiverRequestModel = new WaiverRequestModel();
+        waiverRequestModel.setRequestId(requestId);
+        waiverRequestModel.setLoanId(loanId);
+        waiverRequestModel.setNewInterestRate(request.getWaiverRequest().getNewInterestRate());
+        waiverRequestModel.setNewPrincipal(request.getWaiverRequest().getNewPrincipal());
+        waiverRequestModel.setNewTenor(request.getWaiverRequest().getNewTenor());
+        waiverRequestModel.setReason(request.getWaiverRequest().getReason());
+        waiverRequestModel.setCreatedAt(LocalDateTime.now());
+        waiverRequestModel.setCreatedBy(String.format(userProfile.getFirstname() + " " + userProfile.getLastname()));
+        waiverRequestModel.setCreatedById(userProfile.getId());
+        waiverRequestModel.setStatus(WaiverRequestStatus.PENDING_APPROVAL);
+        waiverRequestRepository.save(waiverRequestModel);
+
+
+    }
+    private void validateCustomerAndProductDetails(LoanDto loanDto, LoanModel loanModel) {
+        if (!loanDto.getCustomerName().equals(loanModel.getCustomerName())) {
+            throw new LoanModificationException("Customer name cannot be modified.", HttpStatus.BAD_REQUEST);
+        }
+        if (!loanDto.getCustomerId().equals(loanModel.getCustomerId())) {
+            throw new LoanModificationException("Customer ID cannot be modified.", HttpStatus.BAD_REQUEST);
+        }
+        if (!loanDto.getAcctNo().equals(loanModel.getAcctNo())) {
+            throw new LoanModificationException("Account number cannot be modified.", HttpStatus.BAD_REQUEST);
+        }
+        if (!loanDto.getBvn().equals(loanModel.getBvn())) {
+            throw new LoanModificationException("BVN cannot be modified.", HttpStatus.BAD_REQUEST);
+        }
+        if (!loanDto.getProductId().equals(loanModel.getProductId())) {
+            throw new LoanModificationException("Product ID cannot be modified.", HttpStatus.BAD_REQUEST);
+        }
+        if (!loanDto.getProductType().equals(loanModel.getProductType())) {
+            throw new LoanModificationException("Product type cannot be modified.", HttpStatus.BAD_REQUEST);
+        }
+
+    }
+    private void validateThatLoanTermIsWithinProductMinMax(LoanDto loanDto, WaiverRequest waiverRequest, ProductResponseDto product) {
+
+        boolean isPrincipalWithRange = isPrincipalAmountWithinProductMinAndMax(loanDto, product.getResponseData());
+        boolean isTenorWithinRange = isLoanTenorWithinProductMinAndMax(loanDto, product.getResponseData());
+
+        if (!isPrincipalWithRange || !isTenorWithinRange) {
+            if (waiverRequest == null) {
+                String term = isPrincipalWithRange ? "Tenor is" : isTenorWithinRange ? "Principal is" : "Principal and Tenor are";
+                throw new LoanModificationException(term + " not within the range configured on the loan product", HttpStatus.BAD_REQUEST);
+            } else {
+                if (!isPrincipalWithRange && waiverRequest.getNewPrincipal() == null)  {
+                    throw new LoanModificationException("Principal in the waiver request object cannot be null", HttpStatus.BAD_REQUEST);
+                }
+                else if (!isPrincipalWithRange && !loanDto.getPrincipal().equals(waiverRequest.getNewPrincipal())) {
+                    throw new LoanModificationException("Principal in the waiver request object should be the same in the loan object", HttpStatus.BAD_REQUEST);
+
+                } else if (!isTenorWithinRange && waiverRequest.getNewTenor() == null)  {
+                    throw new LoanModificationException("Tenor in the waiver request object cannot be null", HttpStatus.BAD_REQUEST);
+
+                } else if (!isTenorWithinRange && !loanDto.getTenorValue().equals(waiverRequest.getNewTenor())) {
+                    throw new LoanModificationException("Tenor in the waiver request object should be the same in the loan object", HttpStatus.BAD_REQUEST);
+                }
+            }
+        }
+    }
+
+
+    private void validateThatUserHasTheLoanModificationAuthority(UserProfileDto userProfileDto, boolean isARequest, boolean waiverObjectIsNull) {
+
+        String errorMessage = "";
+        if (userProfileDto.getIs_superuser()) {
+            return;
+        }
+
+        if (isARequest) {
+            if (!waiverObjectIsNull) {
+                for (String permission : userProfileDto.getPermissions()) {
+                    if (permission.equals(WAIVER_REQUEST_AUTHORITY)) {
+                        return;
+                    } else {
+                        errorMessage = "User lacks the right permission to initiate a waiver request";
+                    }
+                }
+            } else if (waiverObjectIsNull) {
+                for (String permission : userProfileDto.getPermissions()) {
+                    if (permission.equals(LOAN_MODIFICATION_REQUEST_AUTHORITY)) {
+                        return;
+                    } else {
+                        errorMessage = "User lacks the right permission to modify a performing loan";
+                    }
+                }
+
+            }
+        } else {
+            for (String permission : userProfileDto.getPermissions()) {
+                if (permission.equals(REVIEW_LOAN_MODIFICATION_REQUEST_AUTHORITY)) {
+                    return;
+                } else{
+                    errorMessage = "User lacks the right permission to review loan modification";
+                }
+            }
+        }
+
+        throw new LoanLiquidationException("Access denied: " + errorMessage,
+                HttpStatus.FORBIDDEN);
+    }
+
+
+    private void validateThatNoModificationRequestExists (UUID loanId) {
+        Optional<LoanRequestModel> optionalLoanRequestModel = loanRequestRepository
+                .findByLoanIdAndLoanRequestTypeInAndApplicationStage(loanId,
+                        List.of(LoanRequestType.MODIFICATION, LoanRequestType.WAIVER_MODIFICATION), LoanActivityState.IN_REVIEW);
+        if (optionalLoanRequestModel.isPresent()) {
+            throw new BadRequestException("A modification request on this loan:  " + loanId + " is still pending a review.");
+        }
+    }
+
+    private LoanModel getDisbursedLoan(UUID loanId) {
+        return loanRepository.findByLoanIdAndStatus(loanId, LoanStatus.DISBURSED)
+                .orElseThrow(() -> new BadRequestException(
+                        "Loan has not been disbursed and as such cannot be Modified using this means"));
+    }
+
+    private void validateNewPrincipalAndUpdateLoanRequest(BigDecimal newPrincipal, BigDecimal systemCalcOutstandingPrincipal, LoanRequestModel loanRequestModel) {
+
+        loanRequestModel.setPrincipal(newPrincipal);
+
+        // Difference between total outstanding principal and the new principal value
+        BigDecimal difference = newPrincipal.subtract(systemCalcOutstandingPrincipal);
+        if (difference.compareTo(BigDecimal.ZERO) < 0) {
+            throw new LoanModificationException("new principal cannot be less than total outstanding principal",
+                    HttpStatus.BAD_REQUEST);
+        } else if (difference.compareTo(BigDecimal.ZERO) == 0) {
+            loanRequestModel.setIsDisburseNotReq(true);
+        } else if (difference.compareTo(BigDecimal.ZERO) > 0) {
+            loanRequestModel.setDisburseAmount(roundBigDecimalAmount(difference));
+        }
+    }
+
+
+
+
+
 
     private LoanDto convertToLoanDto(LoanModel loanModel) {
         // Convert LoanModel to LoanDto

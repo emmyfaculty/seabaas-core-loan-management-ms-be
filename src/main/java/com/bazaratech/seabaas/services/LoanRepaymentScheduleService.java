@@ -5,6 +5,7 @@ import com.bazaratech.seabaas.client.user.UserProfileDto;
 import com.bazaratech.seabaas.dto.EffectiveLoanDetailsDto;
 import com.bazaratech.seabaas.dto.LoanRepaymentScheduleDto;
 import com.bazaratech.seabaas.dto.RepaymentDateDto;
+import com.bazaratech.seabaas.dto.request.RepaymentScheduleRequestDto;
 import com.bazaratech.seabaas.dto.response.LoanRepaymentScheduleResponseDto;
 import com.bazaratech.seabaas.enums.BulletType;
 import com.bazaratech.seabaas.enums.LoanRepaymentFrequency;
@@ -117,6 +118,15 @@ public class LoanRepaymentScheduleService {
 
     }
 
+    public LoanRepaymentScheduleDto[] generateLoanRepaymentSchedule(RepaymentScheduleRequestDto request, String token,
+                                                                    HttpServletRequest httpServletRequest, UserProfileDto userProfile, Boolean isLoanRequest) {
+
+        //Create a LoanModel to generate repayment schedule on the fly
+        LoanModel loanDetails = new LoanModel();
+        BeanUtils.copyProperties(request, loanDetails);
+
+        return generateLoanRepaymentSchedule(loanDetails, token, httpServletRequest, userProfile, isLoanRequest);
+    }
 
     public LoanRepaymentScheduleDto[] generateLoanRepaymentSchedule(LoanModel loanDetails, String token,
                                                                     HttpServletRequest httpServletRequest, UserProfileDto userProfile, Boolean isLoanRequest) {

@@ -353,7 +353,7 @@ public class LoanRestructuringService {
             throw new LoanRestructuringException("new principal cannot be less than total outstanding balance",
                     HttpStatus.BAD_REQUEST);
         } else if (difference.compareTo(BigDecimal.ZERO) == 0) {
-            loanDto.setDisburseMethod(DisbursementMethodEnum.NO_DISBURSEMENT);
+            loanDto.setIsDisburseNotReq(true);
         } else if (difference.compareTo(BigDecimal.ZERO) > 0) {
             loanDto.setDisburseAmount(roundBigDecimalAmount(difference));
         }

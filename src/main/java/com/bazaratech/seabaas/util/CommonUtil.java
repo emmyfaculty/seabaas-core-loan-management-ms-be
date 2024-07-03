@@ -94,7 +94,7 @@ public class CommonUtil {
 
     public static double getNetPrincipleAfterEquityDeduction(LoanRequestModel loanRequest) {
         double principleAmount;
-        if (loanRequest.getLoanRequestType().equals(LoanRequestType.RESTRUCTURING) && loanRequest.getDisburseAmount() != null) {
+        if (loanRequest.getDisburseAmount() != null) {
             principleAmount = loanRequest.getDisburseAmount().doubleValue();
 
         } else {
