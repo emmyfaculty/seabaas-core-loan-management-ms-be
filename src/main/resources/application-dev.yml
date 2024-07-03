@@ -36,6 +36,8 @@ client:
         minio-collateral-bucket: ${MINIO_COLLATERAL_BUCKET_NAME:seabaas-bazara-dev1}
         investment-collateral-lock-endpoint: ${INVESTMENT_MGMT_API_URL:https://dev-retailcore-investment-management-api.sterling.ng}
         investment-collateral-lock-uri: ${INVESTMENT_COLLATERAL_LOCK_URI:/v1/Investment/lock}
+        end-of-cycle-endpoint: ${ENDOFCYCLE_API_URL:https://dev-eoc-activity-log.sterling.ng}
+        end-of-cycle-trigger-uri: ${ENDOFCYCLE_TRIGGER_URI:/api/v1/eoc-activity-log/publish}
 
 feign:
     client:
@@ -94,7 +96,7 @@ spring:
     cloud:
         openfeign:
             okhttp:
-                enabled: true    
+                enabled: true  
             client:
                 config:
                     default:

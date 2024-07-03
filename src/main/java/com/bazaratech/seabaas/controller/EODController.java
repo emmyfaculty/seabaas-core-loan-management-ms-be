@@ -2,6 +2,8 @@ package com.bazaratech.seabaas.controller;
 
 import com.bazaratech.seabaas.client.user.RetrieveUserDetailsService;
 import com.bazaratech.seabaas.client.user.UserProfileDto;
+import com.bazaratech.seabaas.dto.request.EODRunTriggerDto;
+import com.bazaratech.seabaas.dto.request.OverdraftContractDto;
 import com.bazaratech.seabaas.dto.response.ResponseBodyWrapperDto;
 import com.bazaratech.seabaas.model.AccuralRecordModel;
 import com.bazaratech.seabaas.model.EODRecordModel;
@@ -11,6 +13,7 @@ import com.bazaratech.seabaas.util.CommonUtil;
 
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.servlet.http.HttpServletRequest;
+import jakarta.validation.Valid;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -21,6 +24,8 @@ import org.springframework.web.bind.WebDataBinder;
 import org.springframework.web.bind.annotation.CrossOrigin;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.InitBinder;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -55,15 +60,15 @@ public class EODController {
         binder.registerCustomEditor(UUID.class, new UUIDEditor());
     }
 
-    @GetMapping(value = "/run",produces = MediaType.APPLICATION_JSON_VALUE)
-    public ResponseEntity<ResponseBodyWrapperDto<String>> runEodSerivce(
-            @RequestHeader("Authorization") String authorizationHeader,
-            HttpServletRequest httpServletRequest) {
+    @PostMapping(value = "/run", consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
+    public ResponseEntity<ResponseBodyWrapperDto<String>> runEodSerivce(@RequestHeader("Authorization") String authorizationHeader,
+            HttpServletRequest httpServletRequest, @RequestBody @Valid EODRunTriggerDto eodRunTriggerDto) {
 
        String token = retrieveToken(authorizationHeader);
        UserProfileDto userProfile = CommonUtil.getUserDetails(retrieveUserDetailsService, token);
         Map<String, String> loanMap = new HashMap<>();
-        eodService.runEODService(httpServletRequest, token, userProfile,loanMap);
+
+        eodService.runEODService(httpServletRequest, token, userProfile,loanMap, eodRunTriggerDto);
         
         return ResponseEntity.ok().build();
     }

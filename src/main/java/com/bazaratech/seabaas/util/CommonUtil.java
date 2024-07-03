@@ -43,6 +43,23 @@ import java.util.stream.Collectors;
 
 @Slf4j
 public class CommonUtil {
+    public static final int DAYS_IN_WEEK = 7;
+    public static final int DAYS_IN_MONTH = 30;
+    public static final int MONTHS_IN_QUARTER = 3;
+
+    public static final int QUARTERS_IN_YEAR = 4;
+
+    public static final int HALFS_IN_YEAR = 2;
+
+    public static final int MONTHS_IN_HALF_YEAR = 6;
+    public static final int MONTHS_IN_YEAR = 12;
+
+    public static final int DAYS_IN_YEAR = 365;
+
+    public static final int WEEKS_IN_YEAR = 52;
+    public static final int HOURS_IN_DAY =  24;
+    public static final int WEEKS_IN_MONTH = 4;
+
 
     static LoanResponseBodyDto loanResponse = new LoanResponseBodyDto();
 
@@ -601,5 +618,14 @@ public class CommonUtil {
             return null;
         }
         return source.toString();    
+    }
+
+    public static Integer convertCustomTenorToDays(LoanCustomTenorPeriod customTenor) {
+        return switch (customTenor) {
+            case WEEKS -> DAYS_IN_WEEK;
+            case MONTHS -> DAYS_IN_MONTH;
+            case QUARTERS -> MONTHS_IN_QUARTER * DAYS_IN_MONTH;
+            case YEARS -> DAYS_IN_MONTH * MONTHS_IN_YEAR;
+        };
     }
 }

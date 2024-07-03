@@ -6,6 +6,6 @@ import lombok.Setter;
 @Getter
 @Setter
 public class EffectiveLoanDetailsDto {
-    private int tenor;
-    private Double rate;
+    private int tenorInRepaymentPeriodTerms;
+    private Double dailyRate;
 }

@@ -48,6 +48,7 @@ public class CustomerJournalDto {
         private String debitAccountNumber;
         private String debitNarration;
         private Double debitAmount;
+
     }
 
     @Data
