@@ -8,6 +8,7 @@ import org.hibernate.annotations.GenericGenerator;
 import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.type.SqlTypes;
 import java.io.Serializable;
+import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.UUID;
 
@@ -36,7 +37,7 @@ public class ChargeAndTaxModel implements Serializable {
 
     @Basic(optional = false)
     @Column(name = "lm_charge")
-    private Double charge;
+    private BigDecimal charge;
 
     @Column(name = "lm_unit")
     private String unit;
