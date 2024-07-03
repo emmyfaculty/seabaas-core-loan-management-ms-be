@@ -8,7 +8,7 @@ client:
         customer-account-name-enquiry-uri: ${CUSTOMER_ACCOUNT_URL:/Accounts/DoNameEnquiryByAccountNo}
         customer-bulk-journal-creation-uri: ${CUSTOMER_JOURNAL_ENTRY_CREATION_URI:/postjournalBulk}
         customer-journal-entry-creation-endpoint: ${CAMS_POST_JOURNAL_API_URL:https://dev2-peerless-seabaas-centraljournalposting.sterling.ng}
-        customer-journal-entry-creation-uri: ${CUSTOMER_JOURNAL_ENTRY_CREATION_URI:/postjournal/internal}
+        customer-journal-entry-creation-uri: ${CUSTOMER_JOURNAL_ENTRY_CREATION_URI:/postjournal/postloan}
         fetch-charge-uri: ${FETCH_CHARGE_URI:/v1/charges}
         fetch-chargeAndTaxes-endpoint: ${PRODUCT_MGMT_API_URL:https://dev2-product-mgt-api.sterling.ng}
         fetch-product-endpoint: ${CREDIT_FACTORY_API_URL:https://dev2-loan-credit-factory-msa-be.sterling.ng}
@@ -35,6 +35,8 @@ client:
         minio-secure-port: ${MINIO_SECURE-PORT:9000} #9000
         minio-endpoint-secure: ${MINIO_ENDPOINT_SECURE:false}
         minio-collateral-bucket: ${MINIO_COLLATERAL_BUCKET_NAME:seabaas-bazara-dev2}
+        investment-collateral-lock-endpoint: ${INVESTMENT_MGMT_API_URL:https://dev-retailcore-investment-management-api.sterling.ng}
+        investment-collateral-lock-uri: ${INVESTMENT_COLLATERAL_LOCK_URI:/v1/Investment/lock}
 feign:
     client:
         config:

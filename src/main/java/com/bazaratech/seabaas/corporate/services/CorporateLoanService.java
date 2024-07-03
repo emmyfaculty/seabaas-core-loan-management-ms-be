@@ -4,6 +4,8 @@ import com.bazaratech.seabaas.client.account.opening.AccountOpeningClient;
 import com.bazaratech.seabaas.client.account.opening.AccountOpeningRequestDto;
 import com.bazaratech.seabaas.client.account.opening.AccountOpeningResponseDto;
 import com.bazaratech.seabaas.client.audit.AuditLogPublisherService;
+import com.bazaratech.seabaas.client.investment.InvestmentCashLockClient;
+import com.bazaratech.seabaas.client.investment.InvestmentLockResponseDto;
 import com.bazaratech.seabaas.client.product.RetrieveProductDetails;
 import com.bazaratech.seabaas.client.user.UserProfileDto;
 import com.bazaratech.seabaas.configs.PropConfigs;
@@ -87,6 +89,7 @@ public class CorporateLoanService {
     private final LoanRepaymentScheduleService loanRepaymentScheduleService;
     ObligorLimitResponseDto obligorLimitResponseDto = new ObligorLimitResponseDto();
     private static final String CUSTOMER_CATEGORY = "Corporate";
+    private final InvestmentCashLockClient investmentCashLockClient;
 
 
     @Autowired
@@ -97,7 +100,7 @@ public class CorporateLoanService {
                                 LoanRepaymentScheduleRepository repaymentScheduleRepository,
                                 ModelMapper modelMapper, CorporateDisbursementMethodService disbursementMethodService,
                                 RetrieveProductDetails retrieveProductDetails, LoanDisbursementsRepository loanDisbursementsRepository,
-                                LoanDisbursementService loanDisbursementService, LoanAssetRepository loanAssetRepository, AuditLogPublisherService auditLogPublisherService, SystemsAuditUtil systemsAuditUtil, AccountOpeningClient accountOpeningClient, PropConfigs propConfigs, LoanRepaymentScheduleService loanRepaymentScheduleService) {
+                                LoanDisbursementService loanDisbursementService, LoanAssetRepository loanAssetRepository, AuditLogPublisherService auditLogPublisherService, SystemsAuditUtil systemsAuditUtil, AccountOpeningClient accountOpeningClient, PropConfigs propConfigs, LoanRepaymentScheduleService loanRepaymentScheduleService, InvestmentCashLockClient investmentCashLockClient) {
         this.loanRepository = loanRepository;
         this.loanActivityRepository = loanActivityRepository;
         this.modelMapper = modelMapper;
@@ -115,6 +118,7 @@ public class CorporateLoanService {
         this.repaymentScheduleRepository =repaymentScheduleRepository;
         this.inAppNotificationService = inAppNotificationService;
         this.emailNotificationService = emailNotificationService;
+        this.investmentCashLockClient = investmentCashLockClient;
     }
 
 
@@ -490,7 +494,7 @@ public class CorporateLoanService {
                 .orElseThrow(() -> new NotFoundException("Loan request with Application State[IN_REVIEW] and request Id:" + request.getRequestId() + " not found"));
 
         String branchCode = "HQ";
-        if (userProfile != null && userProfile.getBranch_code() != null){
+        if (userProfile != null && userProfile.getBranch_code().size() >0){
             branchCode = extractBranchCode(userProfile.getBranch_code().get(0));
         }
         assert userProfile != null;
@@ -623,6 +627,23 @@ public class CorporateLoanService {
         if (loanActivityState.equals(LoanActivityState.APPROVED)) {
 
             String loanAccountNumber = generateUniqueLoanAccountNumber(existingLoanRequest, loanRequestRepository);
+
+
+            if (existingLoanRequest.getCashInvestmentBookingId() != null) {
+                try {
+                    log.info("LoanService | confirmAction | changeLoanObjectStatusToApproved | InvestmentLockFunds");
+                    InvestmentLockResponseDto investmentLockResponseDto = investmentCashLockClient.investmentCashLock(existingLoanRequest.getCashInvestmentBookingId(), String.format("Bearer %s",accessToken)).getBody();
+                    log.info("LoanService | confirmAction | changeLoanObjectStatusToApproved | InvestmentLockFunds | Response: {}", mapper.writeValueAsString(investmentLockResponseDto));
+                    if (investmentLockResponseDto != null && !investmentLockResponseDto.isSucceeded()){
+                        throw new InternalErrorException("Error: Unable to put lock on investment account."+investmentLockResponseDto.getMessage());
+                    }
+                }catch (Exception exception){
+                    log.error("LoanService | confirmAction | changeLoanObjectStatusToApproved | InvestmentLockFunds | Exception: {}", exception.getLocalizedMessage());
+
+                    throw new InternalErrorException("Error occurred: "+exception.getLocalizedMessage());
+                }
+            }
+
 
             existingLoanRequest.setLoanAccount(loanAccountNumber);
             existingLoanRequest.setStatus(LoanStatus.APPROVED);
@@ -1083,7 +1104,7 @@ public class CorporateLoanService {
                 () -> new NotFoundException("Loan with loan id: " + loanId + " not found"));
 
         String branch = "HQ";
-        if (userProfile != null && userProfile.getBranch_code() != null){
+        if (userProfile != null && userProfile.getBranch_code().size() > 0){
             branch = extractBranchCode(userProfile.getBranch_code().get(0));
         }
         existingLoan.setIsLoanRequest(true);

@@ -19,4 +19,5 @@ import lombok.Setter;
         private Double interestBalance;
         private Long daysLate;
         private Double penaltyDue;
+        private String currency;
     }

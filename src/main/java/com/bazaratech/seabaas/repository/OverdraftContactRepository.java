@@ -23,4 +23,6 @@ public interface OverdraftContactRepository extends JpaRepository<OverdraftContr
 
         Optional<OverdraftContractModel> findByAccountNumberAndStatus(String accountNumber, String status);
 
+        List<OverdraftContractModel> findAllByStatus(String string);
+
 }

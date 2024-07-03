@@ -68,5 +68,7 @@ public class LoanAssetModel implements Serializable {
     private String collateralType;
     @Column(name = "lm_link_expiry_time")
     private long linkExpiryTime;
+    @Column(name = "lm_investment_booking_id")
+    private UUID cashInvestmentBookingId;
 }
 

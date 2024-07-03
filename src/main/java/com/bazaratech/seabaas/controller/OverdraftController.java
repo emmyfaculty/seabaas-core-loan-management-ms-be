@@ -88,13 +88,33 @@ public class OverdraftController {
         UserProfileDto userProfile = CommonUtil.getUserDetails(retrieveUserDetailsService, token);
 
         try {
-            overdraftService.CancelOverdraftContract(accountUUID, authorizationHeader, userProfile);
+           overdraftService.CancelOverdraftContract(accountUUID, authorizationHeader, userProfile);
         } catch (Exception e) {
             log.error("Error cancelling overdraft contract: ", e);
             return ResponseEntity.badRequest().build();
         }
-        //TODO: process PUT request
+
         return ResponseEntity.ok("Success");
+    }
+
+    @PutMapping(value = "/update-contract/{overdraftId}", consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
+    public ResponseEntity<String> updateOverdraftContract(
+            @PathVariable UUID overdraftId,
+            @RequestHeader("Authorization") String authorizationHeader,
+            @RequestBody @Valid OverdraftContractDto overdraftContractDto,
+            HttpServletRequest httpServletRequest) {   
+
+        String token = retrieveToken(authorizationHeader);
+        UserProfileDto userProfile = CommonUtil.getUserDetails(retrieveUserDetailsService, token);
+
+        try {
+            overdraftService.UpdateOverdraftContract(overdraftContractDto, overdraftId);   
+        } catch (Exception e) {
+            log.error("Error updating overdraft contract: ", e);
+            return ResponseEntity.badRequest().build();
+        }
+
+        return ResponseEntity.ok("Success");       
     }
 
     @GetMapping(value = "/get-all-overdrafts", produces = MediaType.APPLICATION_JSON_VALUE)
@@ -112,9 +132,11 @@ public class OverdraftController {
 
         OverdraftContractModel overdraftContract = overdraftService.getOverdraftContract(accountUUID, "ACTIVE");
 
+        OverDraftResponseDto response = new OverDraftResponseDto();
+
         if (overdraftContract == null || overdraftContract.getId() == null){
-            log.error("Error getting overdraft contract: ", accountUUID);
-            return ResponseEntity.badRequest().build();
+            log.info("Overdraft contract not found: ", accountUUID);
+            return ResponseEntity.ok(response);
         } 
 
         Optional<OverdraftSessionModel> activeOverdraft = overdraftService.getActiveOverdraftSession(accountUUID);
@@ -126,6 +148,8 @@ public class OverdraftController {
         innerResponse.setOverdraftLimit(overdraftContract.getMaxPrincipalLimit());
         innerResponse.setAmountOverdrown(overdraftContract.getTotalPrincipal());
         innerResponse.setInterest(overdraftContract.getInterestRate());
+        innerResponse.setPrincipalBalance(overdraftContract.getMaxPrincipalLimit()-overdraftContract.getTotalPrincipal());
+        innerResponse.setCurrency(overdraftContract.getCurrency());
 
         if (activeOverdraft.isPresent()) {
             OverdraftSessionModel session = activeOverdraft.get();
@@ -141,15 +165,16 @@ public class OverdraftController {
             innerResponse.setOutstandingBalance(totalAmount - totalPaid);
             innerResponse.setPenaltyDue(session.getPenalty() - session.getPenaltyPaid());
             innerResponse.setDaysLate(daysLate);
+            innerResponse.setInterestBalance(session.getAccruedInterest() - session.getInterestPaid());
         } else {
             innerResponse.setTotalRepayment(0.0);
             innerResponse.setAmountPaid(0.0);
             innerResponse.setOutstandingBalance(0.0);
             innerResponse.setPenaltyDue(0.0);
             innerResponse.setDaysLate(daysLate);
+            innerResponse.setInterestBalance(0.0);
         }
         
-        OverDraftResponseDto response = new OverDraftResponseDto();
         response.setOverdraftData(innerResponse);
         response.setOverdraftSessions(overdraftService.getOverdraftSessionPreOverdraft(overdraftContract.getId()));
 

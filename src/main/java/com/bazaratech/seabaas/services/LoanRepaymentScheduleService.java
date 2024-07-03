@@ -5,7 +5,9 @@ import com.bazaratech.seabaas.client.user.UserProfileDto;
 import com.bazaratech.seabaas.dto.EffectiveLoanDetailsDto;
 import com.bazaratech.seabaas.dto.LoanRepaymentScheduleDto;
 import com.bazaratech.seabaas.dto.RepaymentDateDto;
+import com.bazaratech.seabaas.dto.request.RepaymentScheduleRequestDto;
 import com.bazaratech.seabaas.dto.response.LoanRepaymentScheduleResponseDto;
+import com.bazaratech.seabaas.enums.BulletType;
 import com.bazaratech.seabaas.enums.LoanRepaymentFrequency;
 import com.bazaratech.seabaas.enums.LoanRepaymentPattern;
 import com.bazaratech.seabaas.enums.LoanRepaymentStatus;
@@ -116,6 +118,15 @@ public class LoanRepaymentScheduleService {
 
     }
 
+    public LoanRepaymentScheduleDto[] generateLoanRepaymentSchedule(RepaymentScheduleRequestDto request, String token,
+                                                                    HttpServletRequest httpServletRequest, UserProfileDto userProfile, Boolean isLoanRequest) {
+
+        //Create a LoanModel to generate repayment schedule on the fly
+        LoanModel loanDetails = new LoanModel();
+        BeanUtils.copyProperties(request, loanDetails);
+
+        return generateLoanRepaymentSchedule(loanDetails, token, httpServletRequest, userProfile, isLoanRequest);
+    }
 
     public LoanRepaymentScheduleDto[] generateLoanRepaymentSchedule(LoanModel loanDetails, String token,
                                                                     HttpServletRequest httpServletRequest, UserProfileDto userProfile, Boolean isLoanRequest) {
@@ -282,6 +293,11 @@ public class LoanRepaymentScheduleService {
 
         } else if (loanDetails.getRepaymentPattern().equals(LoanRepaymentPattern.BULLET)) {
 
+            //putting a placeholder till the right field for type of bullet loan is set
+     
+
+
+
             totalInterestOnLoan = loanPrincipal.multiply(BigDecimal.valueOf(effectiveInterestRatePerPeriod.getRate() * effectiveInterestRatePerPeriod.getTenor()));
 
             
@@ -297,23 +313,59 @@ public class LoanRepaymentScheduleService {
             log.info("effectiveTenure: {}", effectiveInterestRatePerPeriod.getTenor());
             log.info("totalInterestOnLoan: {}", totalInterestOnLoan);
 
-            BigDecimal princpalPerSchedule = BigDecimal.ZERO; // no principal is paid until the end of the loan tenor for bullet
-                                                // repayment
+        // no principal is paid until the end of the loan tenor for bullet                                              // repayment
             BigDecimal outstandingPrincipal = loanPrincipal;
-            periodicRepaymentAmount = totalInterestOnLoan.divide(BigDecimal.valueOf(repaymentDateDto.getRemainTenure()), 2, RoundingMode.HALF_DOWN);
             int graceperiodAddition = getGracePeriodInDays(loanDetails); // get grace period in days
 
             for (int i = 0; i < repaymentDateDto.getRemainTenure(); i++) {
                 LoanRepaymentScheduleDto nextLoanSchedule = new LoanRepaymentScheduleDto();
                 LocalDate repaymentDate = repaymentDateDto.getStartDate();
                 LocalDateTime dueDate = getRepayemntDueDate(loanDetails, i + 1, repaymentDate);
+                BigDecimal princpalPerSchedule = BigDecimal.ZERO;
+                BigDecimal interestPerSchedule = BigDecimal.ZERO;
 
-                if (i == repaymentDateDto.getRemainTenure() - 1) {
-                    periodicRepaymentAmount = periodicRepaymentAmount.add(loanPrincipal);
+
+                if (loanDetails.getBulletType().equals(BulletType.PRINCIPAL_REPAYMENT)) {
+
+                    periodicRepaymentAmount = outstandingPrincipal.divide(BigDecimal.valueOf(repaymentDateDto.getRemainTenure()), 2, RoundingMode.HALF_DOWN);
+                    princpalPerSchedule = periodicRepaymentAmount;
+                    interestPerSchedule = BigDecimal.ZERO;
+                    outstandingPrincipal = outstandingPrincipal.subtract(periodicRepaymentAmount);
+
+                    if (i == repaymentDateDto.getRemainTenure() - 1) {
+                        princpalPerSchedule = periodicRepaymentAmount;
+                        periodicRepaymentAmount = periodicRepaymentAmount.add(totalInterestOnLoan);
+                        interestPerSchedule = totalInterestOnLoan;
+                        outstandingPrincipal = BigDecimal.ZERO;           
+                    }
+
+                } else if (loanDetails.getBulletType().equals(BulletType.NO_REPAYMENT)) {
+                    periodicRepaymentAmount = BigDecimal.ZERO;
+                    princpalPerSchedule = BigDecimal.ZERO;
+                    interestPerSchedule = BigDecimal.ZERO;
+
+                    if (i == repaymentDateDto.getRemainTenure() - 1) {
+                        princpalPerSchedule = outstandingPrincipal;
+                        periodicRepaymentAmount = periodicRepaymentAmount.add(outstandingPrincipal).add(totalInterestOnLoan);
+                        interestPerSchedule = totalInterestOnLoan;
+                        outstandingPrincipal = BigDecimal.ZERO;           
+                    }
+
+                } else {
+
+                    periodicRepaymentAmount = totalInterestOnLoan.divide(BigDecimal.valueOf(repaymentDateDto.getRemainTenure()), 2, RoundingMode.HALF_DOWN);
+                    princpalPerSchedule = BigDecimal.ZERO;
+                    interestPerSchedule = periodicRepaymentAmount;
                     
-                    princpalPerSchedule = loanPrincipal;
-                    outstandingPrincipal = BigDecimal.ZERO;
-                }
+                    if (i == repaymentDateDto.getRemainTenure() - 1) {
+                        interestPerSchedule = periodicRepaymentAmount;
+                        periodicRepaymentAmount = periodicRepaymentAmount.add(loanPrincipal);
+                        princpalPerSchedule = outstandingPrincipal;
+                        outstandingPrincipal = BigDecimal.ZERO;           
+                    }
+
+                } 
+
 
                 nextLoanSchedule
                         .setOpeningPrincialBalance(Double.parseDouble(decimalFormat.format(princpalPerSchedule)));
@@ -326,8 +378,7 @@ public class LoanRepaymentScheduleService {
 
                 nextLoanSchedule.setTotalAmount(Double.parseDouble(decimalFormat.format(periodicRepaymentAmount)));
                 nextLoanSchedule.setPrincipal(Double.parseDouble(decimalFormat.format(princpalPerSchedule)));
-                nextLoanSchedule.setInterest(Double.parseDouble(
-                        decimalFormat.format(totalInterestOnLoan.divide(BigDecimal.valueOf(repaymentDateDto.getRemainTenure()), 2, RoundingMode.HALF_DOWN))));
+                nextLoanSchedule.setInterest(Double.parseDouble(decimalFormat.format(interestPerSchedule)));
                 nextLoanSchedule.setPaymentStatus(LoanRepaymentStatus.NOT_DUE);
                 nextLoanSchedule.setCreatedBy(String.format("%s %s",userProfile.getFirstname(),userProfile.getLastname()));
                 nextLoanSchedule.setCreatedById(userProfile.getId());
