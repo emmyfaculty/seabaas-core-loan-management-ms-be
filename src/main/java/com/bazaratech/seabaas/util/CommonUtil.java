@@ -621,4 +621,13 @@ public class CommonUtil {
         }
         return source.toString();    
     }
+
+    public static Integer convertCustomTenorToDays(LoanCustomTenorPeriod customTenor) {
+        return switch (customTenor) {
+            case WEEKS -> DAYS_IN_WEEK;
+            case MONTHS -> DAYS_IN_MONTH;
+            case QUARTERS -> MONTHS_IN_QUARTER * DAYS_IN_MONTH;
+            case YEARS -> DAYS_IN_MONTH * MONTHS_IN_YEAR;
+        };
+    }
 }
