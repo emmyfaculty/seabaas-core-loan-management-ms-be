@@ -136,11 +136,14 @@ public class LoanDisbursementService {
                     }
 
                     boolean principalWithinTransactionRange = principleAmount.compareTo(minimumTransactionValue) > 0 && principleAmount.compareTo(maximumTransactionValue) < 0;
-                    BigDecimal totalIntervals = maximumTransactionValue.subtract(minimumTransactionValue).divide(perIntervalChargeAmount, 3, RoundingMode.HALF_DOWN);
+                    BigDecimal totalIntervals = BigDecimal.ZERO;
+                    if (perIntervalChargeAmount.intValue() > 0) {
+                        totalIntervals = maximumTransactionValue.subtract(minimumTransactionValue).divide(perIntervalChargeAmount);
+                    }
                     if (applicableAmountType.equals(ChargeType.Percent)) {
                         BigDecimal percentageValue = new BigDecimal(chargeValue.getCharge_amount()).divide(new BigDecimal("100"));
 
-                        if (principalWithinTransactionRange) {
+                        if (principalWithinTransactionRange && perIntervalChargeAmount.intValue() > 0) {
                             totalIntervals = principleAmount.subtract(minimumTransactionValue).divide(perIntervalChargeAmount, 3, RoundingMode.HALF_DOWN);
                         }
                         if (chargeValue.isCharge_interval()) {
@@ -183,7 +186,10 @@ public class LoanDisbursementService {
                 switch (taxType) {
                     case FIXED_TAX_TYPE -> {
                         BigDecimal perIntervalTaxAmount = taxValue.getTax_interval_value() != null ? new BigDecimal(taxValue.getTax_interval_value()) : BigDecimal.ZERO;
-                        int totalIntervals = principleAmount.divide(perIntervalTaxAmount, 3, RoundingMode.HALF_DOWN).intValue();
+                        int totalIntervals = 0;
+                        if (perIntervalTaxAmount.intValue() > 0) {
+                            totalIntervals = principleAmount.divide(perIntervalTaxAmount, 3, RoundingMode.HALF_DOWN).intValue();
+                        }
 
                         if (applicableAmountType.equals(ChargeType.Percent)) {
                             BigDecimal percentageValue = new BigDecimal(taxValue.getTax_amount()).divide(new BigDecimal("100"), 3, RoundingMode.HALF_DOWN);
@@ -217,9 +223,9 @@ public class LoanDisbursementService {
 
                         boolean isPrincipalWithinTransactionRange = principleAmount.compareTo(minimumTransactionValue) > 0 && principleAmount.compareTo(maximumTransactionValue) < 0;
                         BigDecimal totalIntervals = BigDecimal.ZERO;
-                        if (principleAmount.compareTo(maximumTransactionValue) > 0) {
+                        if (principleAmount.compareTo(maximumTransactionValue) > 0 && perIntervalTaxAmount.intValue() > 0) {
                             totalIntervals = maximumTransactionValue.subtract(minimumTransactionValue).divide(perIntervalTaxAmount, 3, RoundingMode.HALF_DOWN);
-                        } else if (isPrincipalWithinTransactionRange) {
+                        } else if (isPrincipalWithinTransactionRange && perIntervalTaxAmount.intValue() >0) {
                             totalIntervals = principleAmount.subtract(minimumTransactionValue).divide(perIntervalTaxAmount, 3, RoundingMode.HALF_DOWN);
                         }
                         if (applicableAmountType.equals(ChargeType.Percent)) {
