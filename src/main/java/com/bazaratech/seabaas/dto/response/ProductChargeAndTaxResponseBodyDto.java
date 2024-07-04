@@ -1,6 +1,8 @@
 package com.bazaratech.seabaas.dto.response;
 
 import com.bazaratech.seabaas.dto.ChargesTaxesPenaltyDto;
+import com.bazaratech.seabaas.enums.GracePeriodCalculation;
+import com.bazaratech.seabaas.enums.LoanTenorPeriod;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import lombok.Builder;
@@ -20,6 +22,11 @@ public class ProductChargeAndTaxResponseBodyDto {
     private String name;
     private String productId;
     private Double interestRate;
+    private int gracePeriodValue;
+    private LoanTenorPeriod gracePeriodTenure;
+    private GracePeriodCalculation gracePeriodCalculation;
     @JsonProperty("chargesTaxesPenalties")
     private Collection<ChargesTaxesPenaltyDto> chargesTaxesPenalties;
 }
+
+

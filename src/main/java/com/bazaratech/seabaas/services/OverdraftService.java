@@ -138,6 +138,7 @@ public class OverdraftService {
             overdraftContractModel.setInitiatedByName(overdraftContractDto.getInitiatedByName());
             overdraftContractModel.setApprovedById(overdraftContractDto.getApprovedById());
             overdraftContractModel.setApprovedByName(overdraftContractDto.getApprovedByName());
+            overdraftContractModel.setExpiryDate(overdraftContractDto.getExpiryDate());
 
             log.info("Overdraft Product Response: {}", objectMapper.writeValueAsString(productResponseDto));
 

@@ -1,9 +1,11 @@
 package com.bazaratech.seabaas.services;
 
 import com.bazaratech.seabaas.client.audit.AuditLogPublisherService;
+import com.bazaratech.seabaas.client.product.RetrieveProductDetails;
 import com.bazaratech.seabaas.client.user.UserProfileDto;
 import com.bazaratech.seabaas.dto.EffectiveLoanDetailsDto;
 import com.bazaratech.seabaas.dto.LoanRepaymentScheduleDto;
+import com.bazaratech.seabaas.dto.ProductResponseDto;
 import com.bazaratech.seabaas.dto.RepaymentDateDto;
 import com.bazaratech.seabaas.dto.request.RepaymentScheduleRequestDto;
 import com.bazaratech.seabaas.dto.response.LoanRepaymentScheduleResponseDto;
@@ -34,6 +36,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.BeanUtils;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.cglib.core.Local;
 import org.springframework.stereotype.Service;
 
 import java.sql.Date;
@@ -52,20 +55,21 @@ public class LoanRepaymentScheduleService {
     private final LoanRepository loanRepository;
     private final LoanRequestRepository loanRequestRepository;
     private final LoanRepaymentScheduleRepository loanRepaymentScheduleRepository;
-    LocalDateTime startTime = LocalDateTime.now();
     private final SystemsAuditUtil systemsAuditUtil;
     private final AuditLogPublisherService auditLogPublisherService;
+    private final RetrieveProductDetails productDetails;
     DecimalFormat decimalFormat = new DecimalFormat("##.00");
     Map<String, String> changedFields = new HashMap<>();
 
     @Autowired
-    public LoanRepaymentScheduleService(LoanRepository loanRepository,
+    public LoanRepaymentScheduleService(LoanRepository loanRepository, RetrieveProductDetails productDetails,
                                         LoanRepaymentScheduleRepository loanRepaymentScheduleRepository, SystemsAuditUtil systemsAuditUtil, AuditLogPublisherService auditLogPublisherService, LoanRequestRepository loanRequestRepository) {
         this.loanRepository = loanRepository;
         this.loanRepaymentScheduleRepository = loanRepaymentScheduleRepository;
         this.systemsAuditUtil = systemsAuditUtil;
         this.auditLogPublisherService = auditLogPublisherService;
         this.loanRequestRepository = loanRequestRepository;
+        this.productDetails = productDetails;
     }
 
 
@@ -112,7 +116,7 @@ public class LoanRepaymentScheduleService {
 
         }  else {
             systemsAuditUtil.populateUnsuccessfulCall(auditLogPublisherService,token,userProfile,httpServletRequest, "",""
-                    ,startTime,"generate-repayment-schedule",changedFields.toString(), null);
+                    ,LocalDateTime.now(),"generate-repayment-schedule",changedFields.toString(), null);
             throw new BadRequestException("Loan with loan ID " + loanId + " not found");
         }
 
@@ -131,7 +135,8 @@ public class LoanRepaymentScheduleService {
     public LoanRepaymentScheduleDto[] generateLoanRepaymentSchedule(LoanModel loanDetails, String token,
                                                                     HttpServletRequest httpServletRequest, UserProfileDto userProfile, Boolean isLoanRequest) {
 
-        startTime = LocalDateTime.now();
+
+        LocalDate startDate = LocalDate.now();
 
 
         if (loanDetails.getRepaymentPattern() == null || loanDetails.getRepaymentFrequency() == null
@@ -146,7 +151,7 @@ public class LoanRepaymentScheduleService {
 
         EffectiveLoanDetailsDto effectiveInterestRatePerPeriod = getEffectiveLoanDetails(loanDetails);
         RepaymentDateDto repaymentDateDto = calculateFirstRepaymentDate(loanDetails,
-                effectiveInterestRatePerPeriod.getTenorInRepaymentPeriodTerms());
+                effectiveInterestRatePerPeriod.getTenorInRepaymentPeriodTerms(), startDate);
         LoanRepaymentScheduleDto[] finalLoanSchedule = new LoanRepaymentScheduleDto[repaymentDateDto
                 .getRemainTenure()];
 
@@ -180,7 +185,15 @@ public class LoanRepaymentScheduleService {
                     .divide(BigDecimal.valueOf(Math.pow((1 + effectiveInterestRatePerPeriod.getDailyRate()), repaymentDateDto.getRemainTenure()) - 1),  CommonUtil.DECIMAL_RESOLUTION, RoundingMode.HALF_DOWN);
             }
             
-            int graceperiodAddition = getGracePeriodInDays(loanDetails); // get grace period in days
+            int graceperiodAddition = 0;
+
+            try {
+                ProductResponseDto productResponseDto = productDetails.retrieveProductDetails(loanDetails.getProductId());
+                graceperiodAddition = getGracePeriodInDays(loanDetails, productResponseDto); // get grace period in days
+            } catch (Exception e) {
+                throw new BadRequestException("Error retrieving product details");
+            }
+
             LocalDate repaymentDate = repaymentDateDto.getStartDate();
 
             for (int i = 0; i < repaymentDateDto.getRemainTenure(); i++) {
@@ -252,7 +265,15 @@ public class LoanRepaymentScheduleService {
             BigDecimal outstandingPrincipal = loanPrincipal;
             BigDecimal installmentPrincipal = loanPrincipal.divide(BigDecimal.valueOf(repaymentDateDto.getRemainTenure()),  CommonUtil.DECIMAL_RESOLUTION, RoundingMode.HALF_DOWN);
             BigDecimal installmentInterest = totalInterestOnLoan.divide(BigDecimal.valueOf(repaymentDateDto.getRemainTenure()),  CommonUtil.DECIMAL_RESOLUTION, RoundingMode.HALF_DOWN);
-            int graceperiodAddition = getGracePeriodInDays(loanDetails); // get grace period in days
+            
+            int graceperiodAddition = 0;
+
+            try {
+                ProductResponseDto productResponseDto = productDetails.retrieveProductDetails(loanDetails.getProductId());
+                graceperiodAddition = getGracePeriodInDays(loanDetails, productResponseDto); // get grace period in days
+            } catch (Exception e) {
+                throw new BadRequestException("Error retrieving product details");
+            }
 
             log.info("periodicRepaymentAmount: {}", periodicRepaymentAmount);
 
@@ -298,6 +319,7 @@ public class LoanRepaymentScheduleService {
 
 
 
+
             totalInterestOnLoan = loanPrincipal.multiply(BigDecimal.valueOf(effectiveInterestRatePerPeriod.getDailyRate() * effectiveInterestRatePerPeriod.getTenorInRepaymentPeriodTerms()));
 
             
@@ -315,7 +337,14 @@ public class LoanRepaymentScheduleService {
 
         // no principal is paid until the end of the loan tenor for bullet                                              // repayment
             BigDecimal outstandingPrincipal = loanPrincipal;
-            int graceperiodAddition = getGracePeriodInDays(loanDetails); // get grace period in days
+            int graceperiodAddition = 0;
+
+            try {
+                ProductResponseDto productResponseDto = productDetails.retrieveProductDetails(loanDetails.getProductId());
+                graceperiodAddition = getGracePeriodInDays(loanDetails, productResponseDto); // get grace period in days
+            } catch (Exception e) {
+                throw new BadRequestException("Error retrieving product details");
+            }
 
             for (int i = 0; i < repaymentDateDto.getRemainTenure(); i++) {
                 LoanRepaymentScheduleDto nextLoanSchedule = new LoanRepaymentScheduleDto();
@@ -394,7 +423,7 @@ public class LoanRepaymentScheduleService {
             }
         } else {
             systemsAuditUtil.populateUnsuccessfulCall(auditLogPublisherService,token,userProfile,httpServletRequest, loanDetails.getLoanId().toString(),""
-                    ,startTime,"generate-repayment-schedule",changedFields.toString(), CommonUtil.safeUUIDConverter(loanDetails.getLoanId()));
+                    ,LocalDateTime.now(),"generate-repayment-schedule",changedFields.toString(), CommonUtil.safeUUIDConverter(loanDetails.getLoanId()));
 
             if(!isLoanRequest){
                 updateLoanRepaymentSchedule(loanDetails.getLoanId(), finalLoanSchedule, loanDetails, repaymentDateDto.getStartDate());
@@ -405,7 +434,7 @@ public class LoanRepaymentScheduleService {
 
 
         systemsAuditUtil.populateSuccessCall(auditLogPublisherService,token,userProfile,httpServletRequest,  loanDetails.getLoanId().toString(),""
-                ,startTime,"generate-repayment-schedule",changedFields.toString(), CommonUtil.safeUUIDConverter(loanDetails.getLoanId()));
+                ,LocalDateTime.now(),"generate-repayment-schedule",changedFields.toString(), CommonUtil.safeUUIDConverter(loanDetails.getLoanId()));
         
            if(!isLoanRequest){
                 updateLoanRepaymentSchedule(loanDetails.getLoanId(), finalLoanSchedule, loanDetails,repaymentDateDto.getStartDate());
@@ -415,8 +444,8 @@ public class LoanRepaymentScheduleService {
        
     }
 
-    private RepaymentDateDto calculateFirstRepaymentDate(LoanModel loanDetails, int effectiveTenor) {
-        LocalDate starDate = LocalDate.now();
+    private RepaymentDateDto calculateFirstRepaymentDate(LoanModel loanDetails, int effectiveTenor, LocalDate startDate) {
+        //LocalDate starDate = LocalDate.now();
         int remainTenure = effectiveTenor;
         int moratoriumTenor = loanDetails.getMoratoriumValue();
 
@@ -441,8 +470,8 @@ public class LoanRepaymentScheduleService {
                         moratoriumTenor = moratoriumTenor / (7 * 4 * 12);
                     }
 
-                    starDate = LocalDate.now().plusDays(moratoriumTenor);
-                    log.info("starDate days: {}", starDate);
+                    startDate = LocalDate.now().plusDays(moratoriumTenor);
+                    log.info("starDate days: {}", startDate);
 
                 } else if (loanDetails.getMoratoriumPeriod().equals("WEEKS")) {
                     if (loanDetails.getRepaymentFrequency().equals("DAILY")) {
@@ -459,8 +488,8 @@ public class LoanRepaymentScheduleService {
                         moratoriumTenor = moratoriumTenor / (7 * 4 * 12);
                     }
 
-                    starDate = LocalDate.now().plusWeeks(moratoriumTenor);
-                    log.info("starDate weeks: {}", starDate);
+                    startDate = LocalDate.now().plusWeeks(moratoriumTenor);
+                    log.info("starDate weeks: {}", startDate);
 
                 } else if (loanDetails.getMoratoriumPeriod().equals("MONTHS")) {
                     if (loanDetails.getRepaymentFrequency().equals("DAILY")) {
@@ -477,8 +506,8 @@ public class LoanRepaymentScheduleService {
                         moratoriumTenor = moratoriumTenor / 12;
                     }
 
-                    starDate = LocalDate.now().plusMonths(moratoriumTenor);
-                    log.info("starDate months: {}", starDate);
+                    startDate = LocalDate.now().plusMonths(moratoriumTenor);
+                    log.info("starDate months: {}", startDate);
 
                 } else if (loanDetails.getMoratoriumPeriod().equals("YEARS")) {
                     if (loanDetails.getRepaymentFrequency().equals("DAILY")) {
@@ -495,8 +524,8 @@ public class LoanRepaymentScheduleService {
                         moratoriumTenor = moratoriumTenor;
                     }
 
-                    starDate = LocalDate.now().plusYears(loanDetails.getMoratoriumValue());
-                    log.info("starDate years: {}", starDate);
+                    startDate = LocalDate.now().plusYears(loanDetails.getMoratoriumValue());
+                    log.info("starDate years: {}", startDate);
 
                     
                 }
@@ -514,10 +543,10 @@ public class LoanRepaymentScheduleService {
         }
 
         log.info("remainTenure: {}", remainTenure);
-        log.info("final start date: {}", starDate);
+        log.info("final start date: {}", startDate);
 
         RepaymentDateDto repaymentDateDto = new RepaymentDateDto();
-        repaymentDateDto.setStartDate(starDate);
+        repaymentDateDto.setStartDate(startDate);
         repaymentDateDto.setRemainTenure(remainTenure);
         return repaymentDateDto;
 
@@ -580,22 +609,22 @@ public class LoanRepaymentScheduleService {
         return effectiveLoanDetails;
     }
 
-    public static int getGracePeriodInDays(LoanModel loanDetails) {
+    public static int getGracePeriodInDays(LoanModel loanDetails, ProductResponseDto productResponseDto) {
         int gracePeriod = 0;
 
-        if (loanDetails.getIsGraceReq()) {
-            if (loanDetails.getGracePeriod().equals(LoanTenorPeriod.DAYS)) {
-                gracePeriod = loanDetails.getGraceValue();
-            } else if (loanDetails.getGracePeriod().equals(LoanTenorPeriod.WEEKS)) {
-                gracePeriod = loanDetails.getGraceValue() * 7;
-            } else if (loanDetails.getGracePeriod().equals(LoanTenorPeriod.MONTHS)) {
-                gracePeriod = loanDetails.getGraceValue() * 30;
-            } else if (loanDetails.getGracePeriod().equals(LoanTenorPeriod.YEARS)) {
-                gracePeriod = loanDetails.getGraceValue() * 365;
+        if (productResponseDto.getResponseData().getChargeAndTaxResponse().getGracePeriodCalculation() != null) {
+            if (productResponseDto.getResponseData().getChargeAndTaxResponse().getGracePeriodTenure().equals(LoanTenorPeriod.DAYS)) {
+                gracePeriod = productResponseDto.getResponseData().getChargeAndTaxResponse().getGracePeriodValue();
+            } else if (productResponseDto.getResponseData().getChargeAndTaxResponse().getGracePeriodTenure().equals(LoanTenorPeriod.WEEKS)) {
+                gracePeriod = productResponseDto.getResponseData().getChargeAndTaxResponse().getGracePeriodValue() * 7;
+            } else if (productResponseDto.getResponseData().getChargeAndTaxResponse().getGracePeriodTenure().equals(LoanTenorPeriod.MONTHS)) {
+                gracePeriod = productResponseDto.getResponseData().getChargeAndTaxResponse().getGracePeriodValue() * 30;
+            } else if (productResponseDto.getResponseData().getChargeAndTaxResponse().getGracePeriodTenure().equals(LoanTenorPeriod.YEARS)) {
+                gracePeriod = productResponseDto.getResponseData().getChargeAndTaxResponse().getGracePeriodValue() * 365;
             }
         }
         log.info("gracePeriod: {}", gracePeriod);
-        log.info("gracePeriod: {loan details}", loanDetails.getGracePeriod());
+        log.info("gracePeriod: {loan details}", productResponseDto.getResponseData().getChargeAndTaxResponse().getGracePeriodValue());
         return gracePeriod;
     }
 
@@ -607,14 +636,12 @@ public class LoanRepaymentScheduleService {
 
         LoanRepaymentScheduleResponseDto loanRepaymentScheduleResponseDto =  generateLoanRepaymentDetails(loan);
         systemsAuditUtil.populateSuccessCall(auditLogPublisherService,token,userProfile,httpServletRequest, "",""
-                ,startTime,"retrieve-repayment-schedule",changedFields.toString(), CommonUtil.safeUUIDConverter(loanId));
+                ,LocalDateTime.now(),"retrieve-repayment-schedule",changedFields.toString(), CommonUtil.safeUUIDConverter(loanId));
         //log.info("LoanRepaymentScheduleService | getLoanRepaymentScheduleList | AuditLog Response: {}", new Gson().toJson(responseDto));
         return loanRepaymentScheduleResponseDto;
     }
 
     public LoanRepaymentScheduleResponseDto generateLoanRepaymentDetails(LoanModel loan) {
-
-        startTime = LocalDateTime.now();
 
         List<LoanRepaymentScheduleModel> rawLoanSchedule = loanRepaymentScheduleRepository.findByLoanId(loan.getLoanId());
         List<LoanRepaymentScheduleDto> loanRepaymentScheduleDtoList = new ArrayList<LoanRepaymentScheduleDto>();
