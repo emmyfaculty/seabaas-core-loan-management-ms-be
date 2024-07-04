@@ -340,6 +340,7 @@ public class CommonUtil {
         loanResponse.setUpdatedColumns(existingLoan.getChangedColumns());
         loanResponse.setLoanMaturityDate(existingLoan.getLoanMaturityDate());
         loanResponse.setCreatedOn(existingLoan.getDateCreated());
+        loanResponse.setDisbursedDate(existingLoan.getDisburseDate());
         return loanResponse;
     }
 
@@ -382,6 +383,7 @@ public class CommonUtil {
         Double totalPenaltyPaid;
         Boolean isMoratoriumActive = Boolean.FALSE;
         LoanRepaymentDto loanRepaymentDto = null;
+        Double totalOutstandingAmt;
 
         if (repaymentSchedules != null) {
 
@@ -439,6 +441,9 @@ public class CommonUtil {
             }
 
             pastDueObligation = totalPastDuePrincipal + totalPastDueInterest + totalPastDuePenalty;
+            totalOutstandingAmt =
+                    (totalPrinciple - totalPrinciplePaid) + (totalInterest - totalInterestPaid) + (totalPenalty - totalPenaltyPaid);
+
             loanRepaymentDto = LoanRepaymentDto.builder()
                     .totalPrinciple(totalPrinciple)
                     .loanAccount(model.getLoanAccount())
@@ -454,6 +459,7 @@ public class CommonUtil {
                     .isMoratoriumPeriodActive(isMoratoriumActive)
                     .nextRepaymentDate(nextScheduledRepayment.isPresent() ? nextScheduledRepayment.get().getDueDate() : null)
                     .pastDueObligationAmt(pastDueObligation)
+                    .totalOutstandingAmt(totalOutstandingAmt)
                     .build();
         }
         return loanRepaymentDto;
