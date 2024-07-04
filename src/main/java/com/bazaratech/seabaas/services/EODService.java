@@ -944,7 +944,7 @@ public class EODService {
                                                                                         charge.getEventId(),
                                                                                         CommonUtil.prependBearerToAccessToken(
                                                                                                         accessToken));
-                                                        BigDecimal totalPayableCharge = loanDisbursementService
+                                                        Double totalPayableCharge = loanDisbursementService
                                                                         .calculateTotalPayableChargesOnLoan(
                                                                                         chargeResponseBodyDto.getData()
                                                                                                         .getCharge_value(),
@@ -953,19 +953,19 @@ public class EODService {
                                                         postedTaxChargeResultMap.put(POSTED_CHARGE_AMOUNT,
                                                                         postedTaxChargeResultMap.getOrDefault(
                                                                                         POSTED_CHARGE_AMOUNT, 0.00)
-                                                                                        + totalPayableCharge.doubleValue());
+                                                                                        + totalPayableCharge);
 
                                                         // If charge is > 0 then create a journal for the charge
                                                         String revenueLedger = findAccountLedgerByLedgerType(
                                                                         chargeResponseBodyDto.getData()
                                                                                         .getCharge_impacted_ledgers(),
                                                                         LedgerTypeEnum.Revenue).getLedger_code();
-                                                        if (totalPayableCharge.intValue() > 0) {
+                                                        if (totalPayableCharge > 0) {
                                                                 String currency = chargeResponseBodyDto.getData()
                                                                                 .getCurrency();
                                                                 CustomerJournalDto.CreditEntries chargeCreditEntry = CustomerJournalDto.CreditEntries
                                                                                 .builder()
-                                                                                .creditAmount(totalPayableCharge.doubleValue())
+                                                                                .creditAmount(totalPayableCharge)
                                                                                 .creditNarration(eventName + " | "
                                                                                                 + charge.getChargeName()
                                                                                                 + " | for loan repayment schedule ID ["
@@ -978,7 +978,7 @@ public class EODService {
                                                                 // journal
                                                                 CustomerJournalDto.DebitEntries chargeDebitEntry = CustomerJournalDto.DebitEntries
                                                                                 .builder()
-                                                                                .debitAmount(totalPayableCharge.doubleValue())
+                                                                                .debitAmount(totalPayableCharge)
                                                                                 .debitNarration(eventName + " | "
                                                                                                 + charge.getChargeName())
                                                                                 .debitAccountNumber(
@@ -1000,23 +1000,23 @@ public class EODService {
                                                                                                                         applicableTax.getTax_id(),
                                                                                                                         CommonUtil.prependBearerToAccessToken(
                                                                                                                                         accessToken));
-                                                                                        BigDecimal totalPayableTax = loanDisbursementService
+                                                                                        Double totalPayableTax = loanDisbursementService
                                                                                                         .calculateTotalPayableTaxChargeOnLoan(
                                                                                                                         taxResponseBodyDto
                                                                                                                                         .getData()
                                                                                                                                         .getTax_values(),
-                                                                                                                        totalPayableCharge);
+                                                                                                                        BigDecimal.valueOf(totalPayableCharge));
                                                                                         postedTaxChargeResultMap.put(
                                                                                                         POSTED_TAX_AMOUNT,
                                                                                                         postedTaxChargeResultMap
                                                                                                                         .getOrDefault(POSTED_TAX_AMOUNT,
                                                                                                                                         0.00)
-                                                                                                                        + totalPayableTax.doubleValue());
+                                                                                                                        + totalPayableTax);
 
                                                                                         if (totalPayableTax.intValue() > 0) {
                                                                                                 CustomerJournalDto.CreditEntries taxCreditEntry = CustomerJournalDto.CreditEntries
                                                                                                                 .builder()
-                                                                                                                .creditAmount(totalPayableTax.doubleValue())
+                                                                                                                .creditAmount(totalPayableTax)
                                                                                                                 .creditNarration(
                                                                                                                                 eventName + " | Tax charged on "
                                                                                                                                                 + charge.getChargeName()
@@ -1033,7 +1033,7 @@ public class EODService {
 
                                                                                                 CustomerJournalDto.DebitEntries taxDebitEntry = CustomerJournalDto.DebitEntries
                                                                                                                 .builder()
-                                                                                                                .debitAmount(totalPayableTax.doubleValue())
+                                                                                                                .debitAmount(totalPayableTax)
                                                                                                                 .debitNarration(eventName
                                                                                                                                 + " | Tax charged on "
                                                                                                                                 + charge.getChargeName())
@@ -1076,7 +1076,7 @@ public class EODService {
                                                                                         tax.getEventId(),
                                                                                         CommonUtil.prependBearerToAccessToken(
                                                                                                         accessToken));
-                                                        BigDecimal taxAmt = loanDisbursementService
+                                                        Double taxAmt = loanDisbursementService
                                                                         .calculateTotalPayableTaxChargeOnLoan(
                                                                                         taxResponseBodyDto.getData()
                                                                                                         .getTax_values(),
@@ -1084,7 +1084,7 @@ public class EODService {
                                                         postedTaxChargeResultMap.put(POSTED_TAX_AMOUNT,
                                                                         postedTaxChargeResultMap.getOrDefault(
                                                                                         POSTED_TAX_AMOUNT, 0.00)
-                                                                                        + taxAmt.doubleValue());
+                                                                                        + taxAmt);
 
                                                         // If totalPayableTax is > 0 then create a journal
                                                         if (taxAmt.intValue() > 0) {
@@ -1092,7 +1092,7 @@ public class EODService {
                                                                                 .getCurrency();
                                                                 CustomerJournalDto.CreditEntries taxCreditEntry = CustomerJournalDto.CreditEntries
                                                                                 .builder()
-                                                                                .creditAmount(taxAmt.doubleValue())
+                                                                                .creditAmount(taxAmt)
                                                                                 .creditNarration(eventName + " | "
                                                                                                 + tax.getChargeName()
                                                                                                 + " | for loan repayment schedule ID ["

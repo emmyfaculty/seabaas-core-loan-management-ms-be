@@ -12,7 +12,6 @@ import java.util.UUID;
 public interface ChargeModelRepository extends JpaRepository<ChargeModel, UUID> {
     Optional<ChargeModel> findByChargeId(UUID chargeId);
     Optional<ChargeModel> findByName(final String name);
-    void deleteByChargeId(UUID chargeId);
     List<ChargeModel> findAllByLoanRequestId(UUID loanRequestId);
     List<ChargeModel> findAllByLoanId(UUID loanId);
 }

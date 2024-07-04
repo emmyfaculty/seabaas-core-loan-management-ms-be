@@ -10,6 +10,7 @@ import com.bazaratech.seabaas.configs.PropConfigs;
 import com.bazaratech.seabaas.dto.AccountingEntryDto;
 import com.bazaratech.seabaas.dto.LoanDto;
 import com.bazaratech.seabaas.dto.LoanRepaymentDto;
+import com.bazaratech.seabaas.dto.request.ImpactedLedgerDto;
 import com.bazaratech.seabaas.dto.response.ChargeResponseBodyDto;
 import com.bazaratech.seabaas.dto.response.LoanResponseBodyDto;
 import com.bazaratech.seabaas.dto.response.LoanResponseDto;
@@ -34,6 +35,7 @@ import org.springframework.data.domain.Sort;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import java.text.DecimalFormat;
 import java.time.Duration;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -64,6 +66,12 @@ public class CommonUtil {
 
 
     static LoanResponseBodyDto loanResponse = new LoanResponseBodyDto();
+
+    public static Double formatValueToDecimalPrecision(BigDecimal value, String decimalPattern) {
+        DecimalFormat decimalFormat = new DecimalFormat(decimalPattern);
+        decimalFormat.setRoundingMode(RoundingMode.HALF_DOWN);
+        return Double.parseDouble(decimalFormat.format(value));
+    }
 
     public static Optional<AccountingEntryDto> findAccountingEntryByEventName(List<AccountingEntryDto> accountingEntries, final AccountEventEnum accountEvent) {
         Optional<AccountingEntryDto> accountingEntryDto = accountingEntries.stream()
@@ -106,6 +114,20 @@ public class CommonUtil {
             throw new BadRequestException(ledgerType +" Ledger is missing " +
                     " on list of impactedLedgers");
         } else if (impactedLedger.get().getLedger_code() == null) {
+            throw new BadRequestException("Ledger code is missing");
+        }
+        return impactedLedger.get();
+    }
+
+    public static ImpactedLedgerDto extractAccountLedger(List<ImpactedLedgerDto> impactedLedgers, final LedgerTypeEnum ledgerType) {
+        Optional<ImpactedLedgerDto> impactedLedger = impactedLedgers.stream()
+                .filter(ledger -> ledger.getAllocation().equals(ledgerType))
+                .findFirst();
+
+        if (impactedLedger.isEmpty()) {
+            throw new BadRequestException(ledgerType +" Ledger is missing " +
+                    " on list of impactedLedgers");
+        } else if (impactedLedger.get().getLedgerCode() == null) {
             throw new BadRequestException("Ledger code is missing");
         }
         return impactedLedger.get();

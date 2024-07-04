@@ -1,5 +1,6 @@
 package com.bazaratech.seabaas.dto.response;
 
+import com.bazaratech.seabaas.dto.ChargeValue;
 import com.bazaratech.seabaas.enums.ChargeType;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.annotation.JsonProperty;
@@ -29,24 +30,6 @@ public class ChargeResponseBodyDto {
         @JsonProperty("charge_applicable_tax")
         private List<ApplicableTaxCharge> charge_applicable_taxes;
 
-        @Getter
-        @Setter
-        @JsonIgnoreProperties(ignoreUnknown = true)
-        public static class ChargeValue {
-
-            private String charge_value_id;
-            private String charge_type;
-            private String charge_amount;
-            private boolean charge_interval;
-            private String charge_interval_value;
-            private ChargeType charge_amount_type;
-            private String compare_charge_parameter;
-            private String minimum_transaction_value;
-            private String maximum_transaction_value;
-            private String compare_charge_percentage_value;
-            private String compare_charge_currency_value;
-            private String charge_id;
-        }
 
         @Setter
         @Getter
