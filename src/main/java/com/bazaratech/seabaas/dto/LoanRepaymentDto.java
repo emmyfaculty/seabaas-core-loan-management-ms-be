@@ -23,6 +23,7 @@ public class LoanRepaymentDto {
     private Double totalInterestBalance;
     private Double totalPenalty;
     private Double pastDueObligationAmt;
+    private Double totalOutstandingAmt;
     private Double totalPenaltyPaid;
     private Double totalPenaltyBalance;
     private LocalDate moratoriumExpiryDate;

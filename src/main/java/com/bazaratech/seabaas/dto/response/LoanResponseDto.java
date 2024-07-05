@@ -69,8 +69,8 @@ public class LoanResponseDto {
     private String relationshipOfficerName;
     private String reviewerComment;
     private Timestamp customStartDate;
-    private String customTenor;
-    private LoanCustomTenorPeriod customTenorDuration;
+    private LoanCustomTenorPeriod customTenor;
+    private String customTenorDuration;
     private InterestValueEffectiveDateEnum interestValueEffectiveDate;
     private Timestamp interestValueScheduledDate;
     private String accountUUID;

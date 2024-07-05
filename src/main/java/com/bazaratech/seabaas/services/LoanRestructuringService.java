@@ -202,6 +202,9 @@ public class LoanRestructuringService {
         loanRestructuring.setLastModifiedBy(loanRestructuring.getReviewedBy());
         loanRestructuring.setLastModifiedDate(getCurrentTimestamp());
         loanRestructuring.setStatus(RestructuringStatus.REJECTED);
+        String loanActivityState = "REJETED LOAN RESTRUCTURING";
+        String loanActivityComment = "Rejected loan restructuring by ";
+        String loanActivityNextAction = "PERFORMING";
 
         if (request.getApprovalStatus().equals(LoanActivityState.APPROVED)) {
 
@@ -217,6 +220,10 @@ public class LoanRestructuringService {
             loanRestructuring.setLoanId(loanResponse.getLoanId());
 
             persistLoanRepaymentSchedule(loanOutstandingBalanceDto);
+
+            loanActivityState = "APPROVED LOAN RESTRUCTURING";
+            loanActivityComment = "Approved loan restructuring by ";
+            loanActivityNextAction = "CLOSED_PAID_OFF";
         }
 
         loanRestructuringRepository.save(loanRestructuring);
@@ -229,6 +236,8 @@ public class LoanRestructuringService {
         } catch (JsonProcessingException e) {
             log.info("LoanRestructuringService | reviewLoanRestructuring | Exception: {}", e.getLocalizedMessage());
         }
+
+        logLoanActivities(loanResponse.getLoanId(), loanActivityState, loanActivityComment + userProfileDto.getFirstname(), userProfileDto, loanActivityNextAction, loanActivityRepository);
         return new ResponseBodyWrapperDto<>(createResponseStatusDto(), loanResponse);
     }
 
@@ -243,7 +252,7 @@ public class LoanRestructuringService {
             checkerRequestDto.setApproverComment("Superuser approval");
 
             logLoanActivities(loanRequestId, "INITIATED",
-                    "Individual loan restructuring initiated by " + userProfile.getFirstname(), userProfile, "REVIEW",
+                    "Loan restructuring initiated by " + userProfile.getFirstname(), userProfile, "REVIEW",
                     loanActivityRepository);
 
             return reviewLoanRestructuring(userProfile, checkerRequestDto, token, httpServletRequest, true);

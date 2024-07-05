@@ -5,6 +5,8 @@ import com.bazaratech.seabaas.enums.LoanTenorPeriod;
 import io.micrometer.common.lang.Nullable;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
@@ -66,7 +68,8 @@ public class OverdraftContractModel {
 
     @Column(name = "lm_currency")
     private String currency;
-
+    
+    @Enumerated(EnumType.STRING)
     @Column(name = "lm_due_date_duration")
     private LoanTenorPeriod dueDateDuration;
 

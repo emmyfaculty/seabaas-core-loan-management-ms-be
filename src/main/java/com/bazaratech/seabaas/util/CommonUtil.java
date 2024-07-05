@@ -10,6 +10,7 @@ import com.bazaratech.seabaas.configs.PropConfigs;
 import com.bazaratech.seabaas.dto.AccountingEntryDto;
 import com.bazaratech.seabaas.dto.LoanDto;
 import com.bazaratech.seabaas.dto.LoanRepaymentDto;
+import com.bazaratech.seabaas.dto.request.ImpactedLedgerDto;
 import com.bazaratech.seabaas.dto.response.ChargeResponseBodyDto;
 import com.bazaratech.seabaas.dto.response.LoanResponseBodyDto;
 import com.bazaratech.seabaas.dto.response.LoanResponseDto;
@@ -34,6 +35,7 @@ import org.springframework.data.domain.Sort;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import java.text.DecimalFormat;
 import java.time.Duration;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -43,8 +45,33 @@ import java.util.stream.Collectors;
 
 @Slf4j
 public class CommonUtil {
+    public static final int DAYS_IN_WEEK = 7;
+    public static final int DAYS_IN_MONTH = 30;
+    public static final int MONTHS_IN_QUARTER = 3;
+
+    public static final int QUARTERS_IN_YEAR = 4;
+
+    public static final int HALFS_IN_YEAR = 2;
+
+    public static final int MONTHS_IN_HALF_YEAR = 6;
+    public static final int MONTHS_IN_YEAR = 12;
+
+    public static final int DAYS_IN_YEAR = 365;
+
+    public static final int WEEKS_IN_YEAR = 52;
+    public static final int HOURS_IN_DAY =  24;
+    public static final int WEEKS_IN_MONTH = 4;
+
+    public static final int DECIMAL_RESOLUTION = 3;
+
 
     static LoanResponseBodyDto loanResponse = new LoanResponseBodyDto();
+
+    public static Double formatValueToDecimalPrecision(BigDecimal value, String decimalPattern) {
+        DecimalFormat decimalFormat = new DecimalFormat(decimalPattern);
+        decimalFormat.setRoundingMode(RoundingMode.HALF_DOWN);
+        return Double.parseDouble(decimalFormat.format(value));
+    }
 
     public static Optional<AccountingEntryDto> findAccountingEntryByEventName(List<AccountingEntryDto> accountingEntries, final AccountEventEnum accountEvent) {
         Optional<AccountingEntryDto> accountingEntryDto = accountingEntries.stream()
@@ -87,6 +114,20 @@ public class CommonUtil {
             throw new BadRequestException(ledgerType +" Ledger is missing " +
                     " on list of impactedLedgers");
         } else if (impactedLedger.get().getLedger_code() == null) {
+            throw new BadRequestException("Ledger code is missing");
+        }
+        return impactedLedger.get();
+    }
+
+    public static ImpactedLedgerDto extractAccountLedger(List<ImpactedLedgerDto> impactedLedgers, final LedgerTypeEnum ledgerType) {
+        Optional<ImpactedLedgerDto> impactedLedger = impactedLedgers.stream()
+                .filter(ledger -> ledger.getAllocation().equals(ledgerType))
+                .findFirst();
+
+        if (impactedLedger.isEmpty()) {
+            throw new BadRequestException(ledgerType +" Ledger is missing " +
+                    " on list of impactedLedgers");
+        } else if (impactedLedger.get().getLedgerCode() == null) {
             throw new BadRequestException("Ledger code is missing");
         }
         return impactedLedger.get();
@@ -280,6 +321,10 @@ public class CommonUtil {
         return loanType != null && loanType.equals(LoanTypesEnum.CORPORATE);
     }
 
+    public static boolean isOverdraftLoan(LoanTypesEnum loanType){
+        return loanType != null && loanType.equals(LoanTypesEnum.OVERDRAFT);
+    }
+
     public static  LoanResponseBodyDto getLoanResponseBodyDto(LoanModel existingLoan) {
         loanResponse = new LoanResponseBodyDto();
         loanResponse.setLoan(convertModelToDto(existingLoan));
@@ -299,6 +344,7 @@ public class CommonUtil {
         loanResponse.setUpdatedColumns(existingLoan.getChangedColumns());
         loanResponse.setLoanMaturityDate(existingLoan.getLoanMaturityDate());
         loanResponse.setCreatedOn(existingLoan.getDateCreated());
+        loanResponse.setDisbursedDate(existingLoan.getDisburseDate());
         return loanResponse;
     }
 
@@ -341,6 +387,7 @@ public class CommonUtil {
         Double totalPenaltyPaid;
         Boolean isMoratoriumActive = Boolean.FALSE;
         LoanRepaymentDto loanRepaymentDto = null;
+        Double totalOutstandingAmt;
 
         if (repaymentSchedules != null) {
 
@@ -398,6 +445,9 @@ public class CommonUtil {
             }
 
             pastDueObligation = totalPastDuePrincipal + totalPastDueInterest + totalPastDuePenalty;
+            totalOutstandingAmt =
+                    (totalPrinciple - totalPrinciplePaid) + (totalInterest - totalInterestPaid) + (totalPenalty - totalPenaltyPaid);
+
             loanRepaymentDto = LoanRepaymentDto.builder()
                     .totalPrinciple(totalPrinciple)
                     .loanAccount(model.getLoanAccount())
@@ -413,6 +463,7 @@ public class CommonUtil {
                     .isMoratoriumPeriodActive(isMoratoriumActive)
                     .nextRepaymentDate(nextScheduledRepayment.isPresent() ? nextScheduledRepayment.get().getDueDate() : null)
                     .pastDueObligationAmt(pastDueObligation)
+                    .totalOutstandingAmt(totalOutstandingAmt)
                     .build();
         }
         return loanRepaymentDto;
@@ -601,5 +652,14 @@ public class CommonUtil {
             return null;
         }
         return source.toString();    
+    }
+
+    public static Integer convertCustomTenorToDays(LoanCustomTenorPeriod customTenor) {
+        return switch (customTenor) {
+            case WEEKS -> DAYS_IN_WEEK;
+            case MONTHS -> DAYS_IN_MONTH;
+            case QUARTERS -> MONTHS_IN_QUARTER * DAYS_IN_MONTH;
+            case YEARS -> DAYS_IN_MONTH * MONTHS_IN_YEAR;
+        };
     }
 }

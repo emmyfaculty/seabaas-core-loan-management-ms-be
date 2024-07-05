@@ -1,9 +1,6 @@
 package com.bazaratech.seabaas.dto.request;
 
-import com.bazaratech.seabaas.enums.LoanRepaymentFrequency;
-import com.bazaratech.seabaas.enums.LoanRepaymentPattern;
-import com.bazaratech.seabaas.enums.LoanTenorPeriod;
-import com.bazaratech.seabaas.enums.MoratoriumDuration;
+import com.bazaratech.seabaas.enums.*;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotNull;
 import lombok.Getter;
@@ -46,6 +43,7 @@ public class RepaymentScheduleRequestDto {
     private LoanTenorPeriod gracePeriod;
     @NotNull(message = "isGraceReq cannot be null")
     private Boolean isGraceReq;
+    private BulletType bulletType = BulletType.INTEREST_REPAYMENT;
     private Integer graceValue;
     private UUID loanId;
 }

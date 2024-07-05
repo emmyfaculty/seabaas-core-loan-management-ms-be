@@ -1015,58 +1015,7 @@ public class CorporateLoanService {
 
             List<LoanRepaymentScheduleModel> repaymentSchedules = repaymentScheduleRepository.findByLoanId(model.getLoanId());
 
-            Double totalPrinciple = repaymentSchedules.stream()
-                    .mapToDouble(LoanRepaymentScheduleModel::getPrincipal)
-                    .sum();
-
-            Double totalPrinciplePaid = repaymentSchedules.stream()
-                    .mapToDouble(schedule -> Optional.ofNullable(schedule.getPrincipalPaid()).orElse(0.0))
-                    .sum();
-
-            Double totalInterest = repaymentSchedules.stream()
-                    .mapToDouble(LoanRepaymentScheduleModel::getInterest)
-                    .sum();
-
-            Double totalInterestPaid = repaymentSchedules.stream()
-                    .mapToDouble(schedule -> Optional.ofNullable(schedule.getInterestPaid()).orElse(0.0))
-                    .sum();
-
-            Double totalPenalty = repaymentSchedules.stream()
-                    .mapToDouble(schedule -> Optional.ofNullable(schedule.getPenalty()).orElse(0.0))
-                    .sum();
-
-            Double totalPenaltyPaid = repaymentSchedules.stream()
-                    .mapToDouble(schedule -> Optional.ofNullable(schedule.getPenaltyPaid()).orElse(0.0))
-                    .sum();
-
-            Optional<LoanRepaymentScheduleModel> nextScheduledRepayment = repaymentSchedules.stream()
-                    .filter(repaymentSchedule -> repaymentSchedule.getDueDate().toLocalDate().isAfter(LocalDate.now()))
-                    .findFirst();
-
-            boolean isMoratoriumActive = false;
-            if (model.getIsMoratoriumReq()) {
-                if (model.getMoratoriumExpiryDate() != null && model.getMoratoriumExpiryDate() != null) {
-                    if (model.getMoratoriumExpiryDate().isAfter(LocalDate.now())) {
-                        isMoratoriumActive = true;
-                    }
-                }
-            }
-
-            LoanRepaymentDto loanRepaymentDto = LoanRepaymentDto.builder()
-                    .totalPrinciple(totalPrinciple)
-                    .loanAccount(model.getLoanAccount())
-                    .totalPrincipleBalance(totalPrinciple - totalPrinciplePaid)
-                    .totalPrinciplePaid(totalPrinciplePaid)
-                    .totalInterest(totalInterest)
-                    .totalInterestPaid(totalInterestPaid)
-                    .totalInterestBalance(totalInterest - totalInterestPaid)
-                    .totalPenalty(totalPenalty)
-                    .totalPenaltyPaid(totalPenaltyPaid)
-                    .totalPenaltyBalance(totalPenalty - totalPenaltyPaid)
-                    .moratoriumExpiryDate(model.getMoratoriumExpiryDate())
-                    .isMoratoriumPeriodActive(isMoratoriumActive)
-                    .nextRepaymentDate(nextScheduledRepayment.get().getDueDate())
-                    .build();
+            LoanRepaymentDto loanRepaymentDto = formulateLoanRepaymentsDto(model, repaymentSchedules);
 
             LoanResponseBodyDto loanResponse = new LoanResponseBodyDto();
             loanResponse.setLoan(CommonUtil.convertModelToDto(model));
@@ -1076,6 +1025,7 @@ public class CorporateLoanService {
             loanResponse.setLoanStatus(model.getApplicationStage());
             loanResponse.setProductName(model.getProductName());
             loanResponse.setUpdatedOn(model.getLastModifiedDate());
+            loanResponse.setDisbursedDate(model.getDisburseDate());
             loanResponse.setCreatedOn(model.getDateCreated());
 
             systemsAuditUtil.populateSuccessCall(auditLogPublisherService,token,userProfile,httpServletRequest, "","",startTime,"View", loanMap.toString(),
@@ -1296,6 +1246,6 @@ public class CorporateLoanService {
 
     @Async
     protected void generateRepaymentSchedule(UUID loanId, String accessToken, HttpServletRequest httpServletRequest, UserProfileDto userProfile) {
-        loanRepaymentScheduleService.generateLoanRepaymentSchedule(loanId, accessToken,httpServletRequest,userProfile, false);
+        loanRepaymentScheduleService.generateLoanRepaymentSchedule(loanId, accessToken,httpServletRequest,userProfile, false, false);
     }
 }

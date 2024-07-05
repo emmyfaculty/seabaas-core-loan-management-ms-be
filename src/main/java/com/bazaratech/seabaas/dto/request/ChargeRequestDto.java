@@ -1,7 +1,7 @@
 package com.bazaratech.seabaas.dto.request;
 
+import com.bazaratech.seabaas.dto.ChargeValue;
 import com.bazaratech.seabaas.enums.AccountEventEnum;
-import com.bazaratech.seabaas.interfaces.Charge;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import jakarta.validation.constraints.NotNull;
@@ -35,13 +35,12 @@ public class ChargeRequestDto {
 
     @NotNull(message = "Charge value cannot be null")
     @JsonProperty("charge_value")
-    private Object chargeValue;
+    private List<ChargeValue> chargeValue;
 
-    @JsonProperty("charge_applicable_tax_array")
+    @JsonProperty("charge_applicable_tax")
     private List<ChargeApplicableTaxDto> chargeApplicableTaxArray;
 
     @NotNull(message = "Impacted Ledgers cannot be null")
-    @JsonProperty("charge_impacted_ledger_array")
+    @JsonProperty("charge_impacted_ledgers")
     private List<ImpactedLedgerDto> impactedLedgers;
-
 }

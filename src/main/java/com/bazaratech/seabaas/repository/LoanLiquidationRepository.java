@@ -15,4 +15,5 @@ public interface LoanLiquidationRepository extends JpaRepository<LoanLiquidation
     Optional<LoanLiquidationModel> findByLoanIdAndStatusAndLiquidationEvent(UUID loanId, LiquidationStatus status, LiquidationEvent liquidationEvent);
     Optional<LoanLiquidationModel> findByIdAndStatus(UUID id, LiquidationStatus status);
     Optional<LoanLiquidationModel> findByLoanRequestIdAndStatus(UUID id, LiquidationStatus status);
+    Optional<LoanLiquidationModel> findByLoanRequestId(UUID requestId);
 }

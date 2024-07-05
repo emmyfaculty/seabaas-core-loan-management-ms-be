@@ -1,6 +1,9 @@
 package com.bazaratech.seabaas.dto.request;
 import java.util.UUID;
 
+import org.springframework.cglib.core.Local;
+import java.time.LocalDateTime;
+
 import com.bazaratech.seabaas.enums.LoanTenorPeriod;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 
@@ -23,4 +26,5 @@ public class OverdraftContractDto {
     private String initiatedByName;
     private UUID approvedById;
     private String approvedByName;
+    private LocalDateTime expiryDate;
 }

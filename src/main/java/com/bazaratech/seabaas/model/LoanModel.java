@@ -305,8 +305,10 @@ public class LoanModel implements LoanModelInterface, Serializable {
     @Column(name = "lm_custom_start_date")
     @Temporal(TemporalType.TIMESTAMP)
     private Timestamp customStartDate;
+
     @Column(name = "lm_custom_tenor")
-    private String customTenor;
+    private Integer customTenor;
+
     @Enumerated(value = EnumType.STRING)
     @Column(name = "lm_custom_tenor_duration")
     private LoanCustomTenorPeriod customTenorDuration;

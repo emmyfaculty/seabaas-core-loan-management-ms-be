@@ -1,12 +1,10 @@
 package com.bazaratech.seabaas.model;
 
-import com.bazaratech.seabaas.enums.GlClassType;
-import com.fasterxml.jackson.annotation.JsonBackReference;
+import com.bazaratech.seabaas.enums.LedgerTypeEnum;
 import jakarta.persistence.*;
 import jakarta.validation.constraints.NotNull;
 import lombok.*;
 import org.hibernate.annotations.GenericGenerator;
-
 import java.io.Serializable;
 import java.sql.Timestamp;
 import java.util.UUID;
@@ -49,7 +47,7 @@ public class ChargeImpactedLedgerModel implements Serializable {
     @Column(name = "lm_gl_class")
     @Lob
     @Enumerated(EnumType.STRING)
-    private GlClassType glClass;
+    private LedgerTypeEnum glClass;
 
     @Column(name = "lm_created_by")
     @NotNull
