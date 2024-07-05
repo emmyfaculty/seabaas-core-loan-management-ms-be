@@ -329,6 +329,12 @@ public class EODService {
                         LoanRepaymentScheduleModel lastSchedule = loanRepaymentScheduleRepository
                                         .findLastRepaymentSchedule(loan.getLoanId());
 
+                        if (lastSchedule == null) {
+                                log.info("EodActivitiesService | skipped : {} | No repayment schedule to process",
+                                        loan.getLoanId());
+                                return;
+                        }
+
                         if (lastSchedule.getPaymentStatus() == LoanRepaymentStatus.PAID) {
                                 closePaidOffLoans(loan.getLoanId(), accessToken, loan.getLoanAccount());
                         }
