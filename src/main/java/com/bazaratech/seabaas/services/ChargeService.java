@@ -8,6 +8,7 @@ import com.bazaratech.seabaas.dto.request.ImpactedLedgerDto;
 import com.bazaratech.seabaas.dto.response.ChargeResponseDto;
 import com.bazaratech.seabaas.dto.response.ResponseBodyWrapperDto;
 import com.bazaratech.seabaas.dto.response.ResponseStatusDto;
+import com.bazaratech.seabaas.enums.AccountEventEnum;
 import com.bazaratech.seabaas.exceptions.BadRequestException;
 import com.bazaratech.seabaas.exceptions.InternalErrorException;
 import com.bazaratech.seabaas.exceptions.NotFoundException;
@@ -27,6 +28,7 @@ import org.springframework.beans.BeanUtils;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 
 import java.sql.Timestamp;
 import java.time.LocalDateTime;
@@ -68,9 +70,9 @@ public class ChargeService {
                     UUID loanId = isRequest ? null : loanRequestId;
                     ChargeModel chargeModel = ChargeModel.builder()
                             .name(chargeRequestDto.getName())
+                            .accountingEvent(AccountEventEnum.Disbursement)
                             .currency(chargeRequestDto.getCurrency())
                             .currencyId(chargeRequestDto.getCurrencyId())
-                            .accountingEvent(chargeRequestDto.getAccountingEventType())
                             .description(chargeRequestDto.getDescription())
                             .createdBy(userProfileDto.getUsername())
                             .createdById(userProfileDto.getId())
@@ -82,8 +84,8 @@ public class ChargeService {
                     ChargeModel savedChargeModel = chargeModelRepository.save(chargeModel);
                     UUID chargeId = savedChargeModel.getChargeId();
                     Collection<ChargeValueModel> savedChargeValues = createChargeValue(chargeId, chargeRequestDto, userProfileDto);
-                    List<ChargeApplicableTaxModel> savedChargeApplicableTaxes = createTax(chargeId, chargeRequestDto.getChargeApplicableTaxArray(), userProfileDto);
-                    List<ChargeImpactedLedgerModel> savedImpactedLedgers = createImpactedLedgers(chargeId, chargeRequestDto.getImpactedLedgers(), userProfileDto);
+                    List<ChargeApplicableTaxModel> savedChargeApplicableTaxes = createTax(savedChargeModel, chargeRequestDto.getChargeApplicableTaxArray(), userProfileDto);
+                    List<ChargeImpactedLedgerModel> savedImpactedLedgers = createImpactedLedgers(savedChargeModel, chargeRequestDto.getImpactedLedgers(), userProfileDto);
 
                     ChargeResponseDto chargeResponseDto = getChargeResponseDto(savedChargeModel, savedChargeValues, chargeId,
                             savedChargeApplicableTaxes, savedImpactedLedgers);
@@ -174,7 +176,7 @@ public class ChargeService {
         }
     }
 
-    @Transactional
+    @Transactional(Transactional.TxType.REQUIRED)
     @SneakyThrows
     public Collection<ChargeValueModel> createChargeValue(UUID chargeId, ChargeRequestDto chargeRequestDto,
                                                           UserProfileDto userProfileDto) {
@@ -218,11 +220,12 @@ public class ChargeService {
         }
     }
 
-    @Transactional
-    public List<ChargeApplicableTaxModel> createTax(UUID chargeId, List<ChargeApplicableTaxDto> applicableTaxList,
+    @Transactional(Transactional.TxType.REQUIRED)
+    public List<ChargeApplicableTaxModel> createTax(ChargeModel savedChargeModel, List<ChargeApplicableTaxDto> applicableTaxList,
                                                     UserProfileDto userProfileDto) {
-        Optional<ChargeModel> chargeOptional = chargeModelRepository.findById(chargeId);
-        if (chargeOptional.isPresent()) {
+        UUID chargeId = savedChargeModel.getChargeId();
+        List<ChargeApplicableTaxModel> chargeApplicableTaxModels  = null;
+        if (chargeId != null && applicableTaxList != null) {
             try {
                 log.info("ChargeService | createTax  | request to create tax | payload {}", applicableTaxList);
 
@@ -234,30 +237,26 @@ public class ChargeService {
                             .createdBy(userProfileDto.getUsername())
                             .createdById(userProfileDto.getId())
                             .dateCreated(Timestamp.valueOf(LocalDateTime.now()))
-                            .chargeId(chargeId)
+                            .chargeId(savedChargeModel.getChargeId())
                             .build();
                     chargeApplicableTaxModelCollection.add(chargeApplicableTaxModel);
                 }
 
-                List<ChargeApplicableTaxModel> chargeApplicableTaxModels =
-                        chargeApplicableTaxRepository.saveAll(chargeApplicableTaxModelCollection);
+                chargeApplicableTaxModels = chargeApplicableTaxRepository.saveAll(chargeApplicableTaxModelCollection);
                 log.info("ChargeService | createTax  | Tax value created successfully");
-
-                return chargeApplicableTaxModels;
             } catch (Exception exception) {
                 log.error("ChargeService | createTax  | error creating tax value: {}", exception.getLocalizedMessage());
                 throw new InternalErrorException("Error occurred creating a tax value: " + exception.getLocalizedMessage());
             }
-        } else {
-            throw new NotFoundException(String.format("Charge with the chargeId %s not found", chargeId));
         }
+        return chargeApplicableTaxModels;
     }
 
-    @Transactional
-    public List<ChargeImpactedLedgerModel> createImpactedLedgers(UUID chargeId, List<ImpactedLedgerDto> impactedLedgerList,
+    @Transactional(Transactional.TxType.REQUIRED)
+    public List<ChargeImpactedLedgerModel> createImpactedLedgers(ChargeModel chargeModel, List<ImpactedLedgerDto> impactedLedgerList,
                                                                  UserProfileDto userProfileDto) {
-        Optional<ChargeModel> chargeOptional = chargeModelRepository.findById(chargeId);
-        if (chargeOptional.isPresent()) {
+        List<ChargeImpactedLedgerModel> chargeImpactedLedgerModels = null;
+        if (chargeModel != null && impactedLedgerList != null) {
             try {
                 log.info("ChargeService | createImpactedLedgers  | request to create impacted ledgers | payload {}", objectMapper.writeValueAsString(impactedLedgerList));
 
@@ -273,13 +272,12 @@ public class ChargeService {
                             .createdBy(userProfileDto.getUsername())
                             .createdById(userProfileDto.getId())
                             .dateCreated(Timestamp.valueOf(LocalDateTime.now()))
-                            .chargeId(chargeId)
+                            .chargeId(chargeModel.getChargeId())
                             .build();
                     chargeImpactedLedgerModelCollection.add(chargeImpactedLedgerModel);
                 }
 
-                List<ChargeImpactedLedgerModel> chargeImpactedLedgerModels =
-                        chargeImpactedLedgerRepository.saveAll(chargeImpactedLedgerModelCollection);
+                chargeImpactedLedgerModels = chargeImpactedLedgerRepository.saveAll(chargeImpactedLedgerModelCollection);
                 log.info("ChargeService | createImpactedLedgers  | Impacted Ledgers created successfully");
 
                 return chargeImpactedLedgerModels;
@@ -287,9 +285,8 @@ public class ChargeService {
                 log.error("ChargeService | createImpactedLedgers  | error creating impacted ledgers : {}", exception.getLocalizedMessage());
                 throw new InternalErrorException("Error occurred creating impacted ledgers: " + exception.getLocalizedMessage());
             }
-        } else {
-            throw new NotFoundException(String.format("Charge with the chargeId %s not found", chargeId));
         }
+        return chargeImpactedLedgerModels;
     }
 
     @Transactional
@@ -305,7 +302,7 @@ public class ChargeService {
 
                 existingChargeModel.setName(chargeRequestDto.getName());
                 existingChargeModel.setCurrency(chargeRequestDto.getCurrency());
-                existingChargeModel.setAccountingEvent(chargeRequestDto.getAccountingEventType());
+                existingChargeModel.setAccountingEvent(AccountEventEnum.Disbursement);
                 existingChargeModel.setCurrencyId(chargeRequestDto.getCurrencyId());
                 existingChargeModel.setDescription(chargeRequestDto.getDescription());
                 existingChargeModel.setLastModifiedBy(userProfileDto.getUsername());
@@ -344,7 +341,7 @@ public class ChargeService {
 
         List<ChargeModel> existingCharges = isRequest ? chargeModelRepository.findAllByLoanRequestId(loanRequestId) : chargeModelRepository.findAllByLoanId(loanRequestId);
         String recordType = isRequest ? "loan request" : "loan";
-        List<ChargeResponseDto> chargeResponseDtoList = new ArrayList<>();
+        List<ChargeResponseDto> chargeResponseDtoList;
         if (existingCharges != null && existingCharges.size() > 0) {
             for (ChargeModel existingChargeModel : existingCharges) {
                 chargeApplicableTaxRepository.deleteAllByChargeId(existingChargeModel.getChargeId());
@@ -608,24 +605,30 @@ public class ChargeService {
                                                    List<ChargeImpactedLedgerModel> impactedLedgers) {
 
         List<ImpactedLedgerDto> impactedLedgerDtos = new ArrayList<>();
-        for (ChargeImpactedLedgerModel impactedLedgerModel : impactedLedgers) {
-            ImpactedLedgerDto impactedLedgerDto = new ImpactedLedgerDto();
-            BeanUtils.copyProperties(impactedLedgerModel, impactedLedgerDto);
-            impactedLedgerDtos.add(impactedLedgerDto);
+        if (impactedLedgers != null) {
+            for (ChargeImpactedLedgerModel impactedLedgerModel : impactedLedgers) {
+                ImpactedLedgerDto impactedLedgerDto = new ImpactedLedgerDto();
+                BeanUtils.copyProperties(impactedLedgerModel, impactedLedgerDto);
+                impactedLedgerDtos.add(impactedLedgerDto);
+            }
         }
 
         List<ChargeApplicableTaxDto> chargeApplicableTaxDtos = new ArrayList<>();
-        for (ChargeApplicableTaxModel chargeApplicableTaxModel : chargeApplicableTaxes) {
-            ChargeApplicableTaxDto chargeApplicableTaxDto = new ChargeApplicableTaxDto();
-            BeanUtils.copyProperties(chargeApplicableTaxModel, chargeApplicableTaxDto);
-            chargeApplicableTaxDtos.add(chargeApplicableTaxDto);
+        if (chargeApplicableTaxes != null) {
+            for (ChargeApplicableTaxModel chargeApplicableTaxModel : chargeApplicableTaxes) {
+                ChargeApplicableTaxDto chargeApplicableTaxDto = new ChargeApplicableTaxDto();
+                BeanUtils.copyProperties(chargeApplicableTaxModel, chargeApplicableTaxDto);
+                chargeApplicableTaxDtos.add(chargeApplicableTaxDto);
+            }
         }
 
         List<ChargeValue> chargeValuesDtos = new ArrayList<>();
-        for (ChargeValueModel chargeValueModel : chargeValueModels) {
-            ChargeValue chargeValueDto = new ChargeValue();
-            BeanUtils.copyProperties(chargeValueModel, chargeValueDto);
-            chargeValuesDtos.add(chargeValueDto);
+        if (chargeValueModels != null) {
+            for (ChargeValueModel chargeValueModel : chargeValueModels) {
+                ChargeValue chargeValueDto = new ChargeValue();
+                BeanUtils.copyProperties(chargeValueModel, chargeValueDto);
+                chargeValuesDtos.add(chargeValueDto);
+            }
         }
 
         return ChargeResponseDto.builder()
@@ -635,7 +638,7 @@ public class ChargeService {
                 .currency(chargeModel.getCurrency())
                 .currencyId(chargeModel.getCurrencyId())
                 .charge_value(chargeValuesDtos)
-                .accountingEventType(chargeModel.getAccountingEvent())
+                .accountingEventType(AccountEventEnum.Disbursement)
                 .impactedLedgers(impactedLedgerDtos)
                 .chargeApplicableTaxArray(chargeApplicableTaxDtos)
                 .build();
