@@ -28,8 +28,6 @@ import org.springframework.beans.BeanUtils;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Propagation;
-
 import java.sql.Timestamp;
 import java.time.LocalDateTime;
 import java.util.*;
@@ -60,42 +58,47 @@ public class ChargeService {
     @Transactional
     public List<ChargeResponseDto> createChargesInBulkByLoanId(List<ChargeRequestDto> chargeRequestList, UserProfileDto userProfileDto,
                                                                UUID loanRequestId, Boolean isRequest) {
-
         List<ChargeResponseDto> chargeResponseDtoList = new ArrayList<>();
+        List<ChargeModel> existingCharges = isRequest ? chargeModelRepository.findAllByLoanRequestId(loanRequestId) : chargeModelRepository.findAllByLoanId(loanRequestId);
+        if (existingCharges != null && existingCharges.size() > 0) {
+            for (ChargeModel existingChargeModel : existingCharges) {
+                chargeApplicableTaxRepository.deleteAllByChargeId(existingChargeModel.getChargeId());
+                chargeImpactedLedgerRepository.deleteAllByChargeId(existingChargeModel.getChargeId());
+                chargeValueRepository.deleteAllByChargeId(existingChargeModel.getChargeId());
+                chargeModelRepository.deleteById(existingChargeModel.getChargeId());
+            }
+        }
+
         for (ChargeRequestDto chargeRequestDto : chargeRequestList) {
-            if (chargeModelRepository.findByName(chargeRequestDto.getName()).isEmpty()) {
-                try {
-                    log.info("ChargeService | createCharge  | request to create a charge | payload {}", objectMapper.writeValueAsString(chargeRequestDto));
+            try {
+                log.info("ChargeService | createCharge  | request to create a charge | payload {}", objectMapper.writeValueAsString(chargeRequestDto));
 
-                    UUID loanId = isRequest ? null : loanRequestId;
-                    ChargeModel chargeModel = ChargeModel.builder()
-                            .name(chargeRequestDto.getName())
-                            .accountingEvent(AccountEventEnum.Disbursement)
-                            .currency(chargeRequestDto.getCurrency())
-                            .currencyId(chargeRequestDto.getCurrencyId())
-                            .description(chargeRequestDto.getDescription())
-                            .createdBy(userProfileDto.getUsername())
-                            .createdById(userProfileDto.getId())
-                            .dateCreated(Timestamp.valueOf(LocalDateTime.now()))
-                            .loanRequestId(isRequest ? loanRequestId : null)
-                            .loanId(loanId)
-                            .build();
+                UUID loanId = isRequest ? null : loanRequestId;
+                ChargeModel chargeModel = ChargeModel.builder()
+                        .name(chargeRequestDto.getName())
+                        .accountingEvent(AccountEventEnum.Disbursement)
+                        .currency(chargeRequestDto.getCurrency())
+                        .currencyId(chargeRequestDto.getCurrencyId())
+                        .description(chargeRequestDto.getDescription())
+                        .createdBy(userProfileDto.getUsername())
+                        .createdById(userProfileDto.getId())
+                        .dateCreated(Timestamp.valueOf(LocalDateTime.now()))
+                        .loanRequestId(isRequest ? loanRequestId : null)
+                        .loanId(loanId)
+                        .build();
 
-                    ChargeModel savedChargeModel = chargeModelRepository.save(chargeModel);
-                    UUID chargeId = savedChargeModel.getChargeId();
-                    Collection<ChargeValueModel> savedChargeValues = createChargeValue(chargeId, chargeRequestDto, userProfileDto);
-                    List<ChargeApplicableTaxModel> savedChargeApplicableTaxes = createTax(savedChargeModel, chargeRequestDto.getChargeApplicableTaxArray(), userProfileDto);
-                    List<ChargeImpactedLedgerModel> savedImpactedLedgers = createImpactedLedgers(savedChargeModel, chargeRequestDto.getImpactedLedgers(), userProfileDto);
+                ChargeModel savedChargeModel = chargeModelRepository.save(chargeModel);
+                UUID chargeId = savedChargeModel.getChargeId();
+                Collection<ChargeValueModel> savedChargeValues = createChargeValue(chargeId, chargeRequestDto, userProfileDto);
+                List<ChargeApplicableTaxModel> savedChargeApplicableTaxes = createTax(savedChargeModel, chargeRequestDto.getChargeApplicableTaxArray(), userProfileDto);
+                List<ChargeImpactedLedgerModel> savedImpactedLedgers = createImpactedLedgers(savedChargeModel, chargeRequestDto.getImpactedLedgers(), userProfileDto);
 
-                    ChargeResponseDto chargeResponseDto = getChargeResponseDto(savedChargeModel, savedChargeValues, chargeId,
-                            savedChargeApplicableTaxes, savedImpactedLedgers);
-                    chargeResponseDtoList.add(chargeResponseDto);
-                } catch (Exception exception) {
-                    log.error("ChargeService | createCharge  | error creating charge: {}", exception.getLocalizedMessage());
-                    throw new InternalErrorException("Error occurred creating a charge: " + exception.getLocalizedMessage());
-                }
-            } else {
-                throw new BadRequestException(String.format("Charge with the name %s already exist", chargeRequestDto.getName()));
+                ChargeResponseDto chargeResponseDto = getChargeResponseDto(savedChargeModel, savedChargeValues, chargeId,
+                        savedChargeApplicableTaxes, savedImpactedLedgers);
+                chargeResponseDtoList.add(chargeResponseDto);
+            } catch (Exception exception) {
+                log.error("ChargeService | createCharge  | error creating charge: {}", exception.getLocalizedMessage());
+                throw new InternalErrorException("Error occurred creating a charge: " + exception.getLocalizedMessage());
             }
         }
         if (chargeResponseDtoList.size() > 0) {
@@ -224,7 +227,7 @@ public class ChargeService {
     public List<ChargeApplicableTaxModel> createTax(ChargeModel savedChargeModel, List<ChargeApplicableTaxDto> applicableTaxList,
                                                     UserProfileDto userProfileDto) {
         UUID chargeId = savedChargeModel.getChargeId();
-        List<ChargeApplicableTaxModel> chargeApplicableTaxModels  = null;
+        List<ChargeApplicableTaxModel> chargeApplicableTaxModels = null;
         if (chargeId != null && applicableTaxList != null) {
             try {
                 log.info("ChargeService | createTax  | request to create tax | payload {}", applicableTaxList);
