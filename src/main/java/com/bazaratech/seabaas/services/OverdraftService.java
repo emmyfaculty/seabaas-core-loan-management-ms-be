@@ -10,6 +10,7 @@ import java.util.*;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.data.domain.Pageable;
 import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Service;
 
@@ -28,6 +29,7 @@ import com.bazaratech.seabaas.dto.request.CustomerJournalDto.DebitEntries;
 import com.bazaratech.seabaas.dto.request.OverdraftContractDto;
 import com.bazaratech.seabaas.dto.request.OverdraftTransactionDto;
 import com.bazaratech.seabaas.dto.response.JournalResponseStatus;
+import com.bazaratech.seabaas.dto.response.RecordDashboardSummaryDto;
 import com.bazaratech.seabaas.enums.AccountEventEnum;
 import com.bazaratech.seabaas.enums.OverdraftTransactionTypeEnum;
 import com.bazaratech.seabaas.enums.ProductTypeEnum;
@@ -280,8 +282,18 @@ public class OverdraftService {
         }
     }
 
-    public List<OverdraftContractModel> getOverdraftContracts() {
-        return overdraftContactRepository.findAll();
+    @SuppressWarnings("unchecked")
+    public List<OverdraftContractModel> getOverdraftContracts(Pageable pageable, String approvedBy, String initiatedBy, UserProfileDto userProfileDto) {
+        boolean isApprovedByMe = approvedBy.equals("ME");
+        boolean isInitiatedByMe = initiatedBy.equals("ME");
+    
+        if(isApprovedByMe){
+            return (List<OverdraftContractModel>) overdraftContactRepository.findAllByApprovedById(userProfileDto.getId(), pageable);
+        } else if(isInitiatedByMe) {
+            return (List<OverdraftContractModel>) overdraftContactRepository.findAllByInitiatedById(userProfileDto.getId(), pageable);
+        } else {
+            return (List<OverdraftContractModel>) overdraftContactRepository.findAll(pageable);
+        }
     }
 
     public OverdraftContractModel getOverdraftContract(UUID accountUUID, String status) {
@@ -292,12 +304,23 @@ public class OverdraftService {
         return overdraftTransactionRepository.findByOverdraftSessionId(OverdraftSessionId);
     }
 
-    public List<OverdraftContractModel> getOverdraftTransactionsPerCustomer(UUID CustomerID) {
-        return overdraftContactRepository.findAllByCustomerId(CustomerID);
+    public List<OverdraftContractModel> getOverdraftTransactionsPerCustomer(UUID CustomerID, Pageable pageable) {
+        return overdraftContactRepository.findAllByCustomerId(CustomerID, pageable);
     }
 
     public List<OverdraftSessionModel> getOverdraftSessionPreOverdraft(UUID OverdraftId) {
         return overdraftSessionRepository.findAllByOverdraftId(OverdraftId);
+    }
+
+    
+    public RecordDashboardSummaryDto getOverdraftDashboard(UserProfileDto userProfile) {
+        RecordDashboardSummaryDto recordDashboardSummaryDto = new RecordDashboardSummaryDto();
+        recordDashboardSummaryDto.setAll(overdraftContactRepository.count());
+        recordDashboardSummaryDto.setApproved(overdraftContactRepository.count());
+        recordDashboardSummaryDto.setPerforming(overdraftContactRepository.countByStatus("ACTIVE"));
+        recordDashboardSummaryDto.setNonPerforming(0);
+        recordDashboardSummaryDto.setClosed(overdraftContactRepository.countByStatus("INACTIVE"));
+        return recordDashboardSummaryDto;
     }
 
     public OverdraftSessionModel registerOverdraftTransaction(OverdraftTransactionDto newOverdraftTransaction) {
@@ -565,7 +588,7 @@ public class OverdraftService {
         return overdraftSessionRepository.findByOverdraftIdAndStatus(accountUUID, "ACTIVE");
     }
 
-    public void OverDraftEODActivites(String token, UserProfileDto userProfileDto) {
+    public void OverDraftEODActivites(String token, UserProfileDto userProfileDt) {
 
         List<OverdraftContractModel> activeOverdraftContracts = overdraftContactRepository.findAllByStatus("ACTIVE");
         

@@ -1048,7 +1048,6 @@ public class LoanService {
         return new ResponseBodyWrapperDto<>(createResponseStatusDto(), loanResponse);
     }
 
-
     public ResponseBodyWrapperDto<LoanResponseBodyDto> retrievePerformingForModificationByLoanId(UUID loanId, String token, HttpServletRequest httpServletRequest, UserProfileDto userProfile) {
         mapper.registerModule(new JavaTimeModule());
         LoanModel existingLoan = getDisbursedLoan(loanId);
@@ -1080,7 +1079,6 @@ public class LoanService {
 
         return new ResponseBodyWrapperDto<>(createResponseStatusDto(), loanResponse);
     }
-
 
     public ResponseBodyWrapperDto<List<LoanResponseBodyDto>> retrieveLoanByProductId(UUID productId, String token, HttpServletRequest httpServletRequest, UserProfileDto userProfile) {
         mapper.registerModule(new JavaTimeModule());
@@ -1379,7 +1377,6 @@ public class LoanService {
 
         return new ResponseBodyWrapperDto<>(createResponseStatusDto(), loanResponse);
     }
-
 
     public ResponseBodyWrapperDto<Page<LoanResponseBodyDto>> fetchLoansTiedToACustomerId(String customerId, Pageable pageable,
                                                                                                HttpServletRequest httpServletRequest, String token,
