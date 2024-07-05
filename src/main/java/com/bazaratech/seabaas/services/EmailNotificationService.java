@@ -199,7 +199,7 @@ public class EmailNotificationService {
         users.add(customer);
 
         LoanRepaymentScheduleDto[] loanRequestRepaymentScheduleDtos = repaymentScheduleService.generateLoanRepaymentSchedule(loanRequest.getRequestId(), accessToken,
-                httpServletRequest, userProfile, true);
+                httpServletRequest, userProfile, true, false);
 
         Double totalRepaymentPrincipleAmount = Arrays.stream(loanRequestRepaymentScheduleDtos)
                 .mapToDouble(LoanRepaymentScheduleDto::getPrincipal)

@@ -315,7 +315,7 @@ public class LoanDisbursementService {
 
     @Async
     protected void generateRepaymentSchedule(UUID loanId, String accessToken, UserProfileDto userProfile, Map<String, String> loanMap, HttpServletRequest httpServletRequest) {
-        loanRepaymentScheduleService.generateLoanRepaymentSchedule(loanId, accessToken, httpServletRequest, userProfile, false);
+        loanRepaymentScheduleService.generateLoanRepaymentSchedule(loanId, accessToken, httpServletRequest, userProfile, false, false);
 
         Collection<LoanRepaymentScheduleModel> repaymentScheduleModelCollection = loanRepaymentScheduleRepository.findByLoanId(loanId);
         LocalDateTime dueDate = getLongestDueDateForLoanId(repaymentScheduleModelCollection, loanId);

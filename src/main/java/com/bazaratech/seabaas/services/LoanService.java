@@ -583,16 +583,12 @@ public class LoanService {
             loanRequestModel.setApplicationStage(LoanActivityState.APPROVED);
 
 
-
-
-
             if (atLeastOneLoanTermChanged(loanRequestModel, loanRecordToBeModified)) {
-
                 //Get a copy of LoanModel for generating repayment schedule
                 LoanModel loanCopy = new LoanModel();
                 modelMapper.map(loanRequestModel,loanCopy);
                 //TODO:We need to rethink repayment schedule to accommodate interest that has accrued before modification occurred.
-                loanRepaymentScheduleService.generateLoanRepaymentSchedule(loanCopy, token, httpServletRequest, userProfile, false);
+                loanRepaymentScheduleService.generateLoanRepaymentSchedule(loanCopy, token, httpServletRequest, userProfile, false, true);
             }
 
 
@@ -937,7 +933,7 @@ public class LoanService {
 
     @Async
     protected void generateRepaymentSchedule(UUID loanId, String accessToken, HttpServletRequest httpServletRequest, UserProfileDto userProfile) {
-        loanRepaymentScheduleService.generateLoanRepaymentSchedule(loanId, accessToken,httpServletRequest,userProfile, false);
+        loanRepaymentScheduleService.generateLoanRepaymentSchedule(loanId, accessToken,httpServletRequest,userProfile, false, false);
     }
 
     private LoanRequestModel changeLoanObjectStatusToApproved(LoanActivityState loanActivityState, String comment, UserProfileDto user, LoanRequestModel existingLoanRequest, String accessToken) {

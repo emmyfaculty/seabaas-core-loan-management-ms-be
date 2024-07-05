@@ -77,7 +77,7 @@ public class LoanScheduleController {
         Map<String, Object> response = new HashMap<>();
         response.put("statusCode", "0");
         response.put("statusDesc", "Success");
-        response.put("data", loanRepaymentScheduleService.generateLoanRepaymentSchedule(loanId, token, httpServletRequest, userProfile, isRequest));
+        response.put("data", loanRepaymentScheduleService.generateLoanRepaymentSchedule(loanId, token, httpServletRequest, userProfile, isRequest, false));
 
         return ResponseEntity.ok(response);
     }
@@ -101,7 +101,7 @@ public class LoanScheduleController {
         Map<String, Object> response = new HashMap<>();
         response.put("statusCode", "0");
         response.put("statusDesc", "Success");
-        response.put("data", loanRepaymentScheduleService.generateLoanRepaymentSchedule(request, token, httpServletRequest, userProfile, true));
+        response.put("data", loanRepaymentScheduleService.generateLoanRepaymentSchedule(request, token, httpServletRequest, userProfile, true, false));
 
         return ResponseEntity.ok(response);
     }

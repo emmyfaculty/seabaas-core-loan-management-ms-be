@@ -74,7 +74,7 @@ public class LoanRepaymentScheduleService {
 
 
     public LoanRepaymentScheduleDto[] generateLoanRepaymentSchedule(UUID loanId, String token,
-    HttpServletRequest httpServletRequest, UserProfileDto userProfile, Boolean isLoanRequest) {
+    HttpServletRequest httpServletRequest, UserProfileDto userProfile, Boolean isLoanRequest, Boolean isPartLiquidation) {
 
         Optional<LoanModel> loanOptional = Optional.empty();
         Optional<LoanRequestModel> reqOptional = Optional.empty();
@@ -98,7 +98,7 @@ public class LoanRepaymentScheduleService {
                 throw new BadRequestException("Invalid loan repayment pattern, frequency, tenor or tenor value");
             }
 
-            return generateLoanRepaymentSchedule(loanDetails, token, httpServletRequest, userProfile, isLoanRequest);
+            return generateLoanRepaymentSchedule(loanDetails, token, httpServletRequest, userProfile, isLoanRequest, isPartLiquidation);
 
         } else if (!(reqOptional==null) && reqOptional.isPresent()) {
             LoanModel loanDetails = new LoanModel();
@@ -112,7 +112,7 @@ public class LoanRepaymentScheduleService {
                 throw new BadRequestException("Invalid loan repayment pattern, frequency, tenor or tenor value");
             }
 
-            return generateLoanRepaymentSchedule(loanDetails, token, httpServletRequest, userProfile, isLoanRequest);
+            return generateLoanRepaymentSchedule(loanDetails, token, httpServletRequest, userProfile, isLoanRequest, isPartLiquidation);
 
         }  else {
             systemsAuditUtil.populateUnsuccessfulCall(auditLogPublisherService,token,userProfile,httpServletRequest, "",""
@@ -123,17 +123,17 @@ public class LoanRepaymentScheduleService {
     }
 
     public LoanRepaymentScheduleDto[] generateLoanRepaymentSchedule(RepaymentScheduleRequestDto request, String token,
-                                                                    HttpServletRequest httpServletRequest, UserProfileDto userProfile, Boolean isLoanRequest) {
+                                                                    HttpServletRequest httpServletRequest, UserProfileDto userProfile, Boolean isLoanRequest, Boolean isPartLiquidation) {
 
         //Create a LoanModel to generate repayment schedule on the fly
         LoanModel loanDetails = new LoanModel();
         BeanUtils.copyProperties(request, loanDetails);
 
-        return generateLoanRepaymentSchedule(loanDetails, token, httpServletRequest, userProfile, isLoanRequest);
+        return generateLoanRepaymentSchedule(loanDetails, token, httpServletRequest, userProfile, isLoanRequest, isPartLiquidation);
     }
 
     public LoanRepaymentScheduleDto[] generateLoanRepaymentSchedule(LoanModel loanDetails, String token,
-                                                                    HttpServletRequest httpServletRequest, UserProfileDto userProfile, Boolean isLoanRequest) {
+                                                                    HttpServletRequest httpServletRequest, UserProfileDto userProfile, Boolean isLoanRequest, Boolean isPartLiquidation) {
 
 
         LocalDate startDate = LocalDate.now();
@@ -426,7 +426,7 @@ public class LoanRepaymentScheduleService {
                     ,LocalDateTime.now(),"generate-repayment-schedule",changedFields.toString(), CommonUtil.safeUUIDConverter(loanDetails.getLoanId()));
 
             if(!isLoanRequest){
-                updateLoanRepaymentSchedule(loanDetails.getLoanId(), finalLoanSchedule, loanDetails, repaymentDateDto.getStartDate());
+                updateLoanRepaymentSchedule(loanDetails.getLoanId(), finalLoanSchedule, loanDetails, repaymentDateDto.getStartDate(), isPartLiquidation);
             } 
             
             return finalLoanSchedule;
@@ -437,7 +437,7 @@ public class LoanRepaymentScheduleService {
                 ,LocalDateTime.now(),"generate-repayment-schedule",changedFields.toString(), CommonUtil.safeUUIDConverter(loanDetails.getLoanId()));
         
            if(!isLoanRequest){
-                updateLoanRepaymentSchedule(loanDetails.getLoanId(), finalLoanSchedule, loanDetails,repaymentDateDto.getStartDate());
+                updateLoanRepaymentSchedule(loanDetails.getLoanId(), finalLoanSchedule, loanDetails,repaymentDateDto.getStartDate(), isPartLiquidation);
             } 
         
         return finalLoanSchedule;
@@ -819,9 +819,18 @@ public class LoanRepaymentScheduleService {
         return tenorInRepaymentFrequencyPeriod;
     }
 
-    private void updateLoanRepaymentSchedule(UUID loanId, LoanRepaymentScheduleDto[] loanRepaymentSchedule, LoanModel loanDetails, LocalDate startDate) {
+    private void updateLoanRepaymentSchedule(UUID loanId, LoanRepaymentScheduleDto[] loanRepaymentSchedule, LoanModel loanDetails, LocalDate startDate, boolean isPartLiquidation) {
 
-        // empty old loan schedule
+
+            // get all accured interest
+            if(isPartLiquidation){
+                BigDecimal totalInterestOnLoan = this.loanRepaymentScheduleRepository.getAccruedInterestSum(loanId);
+                loanRepaymentSchedule[0].setAccuredInterest(totalInterestOnLoan.doubleValue());
+            } else {
+                loanRepaymentSchedule[0].setAccuredInterest(0.0);
+            }
+
+            // empty old loan schedule
             this.loanRepaymentScheduleRepository.deleteByLoanId(loanId);
 
         for (LoanRepaymentScheduleDto LoanRepaymentScheduleDto : loanRepaymentSchedule) {
@@ -844,14 +853,13 @@ public class LoanRepaymentScheduleService {
                 loanRepaymentScheduleModel.setTenantId(LoanRepaymentScheduleDto.getTenantId());
                 loanRepaymentScheduleModel.setOpeningPrincipalBalance(LoanRepaymentScheduleDto.getOpeningPrincialBalance());
                 loanRepaymentScheduleModel.setOutstandingPrincipalBalance(LoanRepaymentScheduleDto.getOutstandingPrincialBalance());
+                loanRepaymentScheduleModel.setInterestAccrued(LoanRepaymentScheduleDto.getAccuredInterest());
                 this.loanRepaymentScheduleRepository.save(loanRepaymentScheduleModel);
 
                 if(loanDetails.getIsMoratoriumReq()){
                     loanDetails.setMoratoriumExpiryDate(startDate);
                     this.loanRepository.save(loanDetails);
                 }
-                
-
         }
 
     }

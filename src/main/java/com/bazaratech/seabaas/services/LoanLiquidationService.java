@@ -308,7 +308,7 @@ public class LoanLiquidationService {
                 loanCopy.setTenorValue(loanOutstandingBalanceDto.getRemainingTenorCount());
                 loanCopy.setEquityContributionRequired(false);
                 loanCopy.setEquityContribution(null);
-                loanRepaymentScheduleService.generateLoanRepaymentSchedule(loanCopy, token, httpServletRequest, userProfileDto, false);
+                loanRepaymentScheduleService.generateLoanRepaymentSchedule(loanCopy, token, httpServletRequest, userProfileDto, false, true);
 
                 loanLiquidationModel.setStatus(LiquidationStatus.APPROVED);
                 loanLiquidationModel.setTotalPaidPrincipal(repaidAmountsDto.getRepaidPrincipal());
