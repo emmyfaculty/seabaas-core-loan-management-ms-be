@@ -189,7 +189,7 @@ public class LoanRepaymentScheduleService {
 
             try {
                 ProductResponseDto productResponseDto = productDetails.retrieveProductDetails(loanDetails.getProductId());
-                graceperiodAddition = getGracePeriodInDays(loanDetails, productResponseDto); // get grace period in days
+                graceperiodAddition = getGracePeriodInDays(productResponseDto); // get grace period in days
             } catch (Exception e) {
                 throw new BadRequestException("Error retrieving product details");
             }
@@ -270,7 +270,7 @@ public class LoanRepaymentScheduleService {
 
             try {
                 ProductResponseDto productResponseDto = productDetails.retrieveProductDetails(loanDetails.getProductId());
-                graceperiodAddition = getGracePeriodInDays(loanDetails, productResponseDto); // get grace period in days
+                graceperiodAddition = getGracePeriodInDays(productResponseDto); // get grace period in days
             } catch (Exception e) {
                 throw new BadRequestException("Error retrieving product details");
             }
@@ -341,7 +341,7 @@ public class LoanRepaymentScheduleService {
 
             try {
                 ProductResponseDto productResponseDto = productDetails.retrieveProductDetails(loanDetails.getProductId());
-                graceperiodAddition = getGracePeriodInDays(loanDetails, productResponseDto); // get grace period in days
+                graceperiodAddition = getGracePeriodInDays(productResponseDto); // get grace period in days
             } catch (Exception e) {
                 throw new BadRequestException("Error retrieving product details");
             }
@@ -609,20 +609,19 @@ public class LoanRepaymentScheduleService {
         return effectiveLoanDetails;
     }
 
-    public static int getGracePeriodInDays(LoanModel loanDetails, ProductResponseDto productResponseDto) {
+    public static int getGracePeriodInDays(ProductResponseDto productResponseDto) {
         int gracePeriod = 0;
 
         if (productResponseDto.getResponseData().getChargeAndTaxResponse().getGracePeriodCalculation() != null) {
-            if (productResponseDto.getResponseData().getChargeAndTaxResponse().getGracePeriodTenure().equals(LoanTenorPeriod.DAYS)) {
-                gracePeriod = productResponseDto.getResponseData().getChargeAndTaxResponse().getGracePeriodValue();
-            } else if (productResponseDto.getResponseData().getChargeAndTaxResponse().getGracePeriodTenure().equals(LoanTenorPeriod.WEEKS)) {
-                gracePeriod = productResponseDto.getResponseData().getChargeAndTaxResponse().getGracePeriodValue() * 7;
-            } else if (productResponseDto.getResponseData().getChargeAndTaxResponse().getGracePeriodTenure().equals(LoanTenorPeriod.MONTHS)) {
-                gracePeriod = productResponseDto.getResponseData().getChargeAndTaxResponse().getGracePeriodValue() * 30;
-            } else if (productResponseDto.getResponseData().getChargeAndTaxResponse().getGracePeriodTenure().equals(LoanTenorPeriod.YEARS)) {
-                gracePeriod = productResponseDto.getResponseData().getChargeAndTaxResponse().getGracePeriodValue() * 365;
-            }
+            gracePeriod = switch (productResponseDto.getResponseData().getChargeAndTaxResponse().getGracePeriodTenure()) {
+                case HOURS -> productResponseDto.getResponseData().getChargeAndTaxResponse().getGracePeriodValue();
+                case DAYS ->  productResponseDto.getResponseData().getChargeAndTaxResponse().getGracePeriodValue();
+                case WEEKS -> productResponseDto.getResponseData().getChargeAndTaxResponse().getGracePeriodValue() * CommonUtil.DAYS_IN_WEEK;
+                case MONTHS -> productResponseDto.getResponseData().getChargeAndTaxResponse().getGracePeriodValue() * CommonUtil.DAYS_IN_MONTH;
+                case YEARS -> productResponseDto.getResponseData().getChargeAndTaxResponse().getGracePeriodValue() * CommonUtil.DAYS_IN_YEAR;
+            };
         }
+
         log.info("gracePeriod: {}", gracePeriod);
         log.info("gracePeriod: {loan details}", productResponseDto.getResponseData().getChargeAndTaxResponse().getGracePeriodValue());
         return gracePeriod;
@@ -709,11 +708,8 @@ public class LoanRepaymentScheduleService {
             loanRepaymentScheduleDto.setCurrency(loanRepaymentScheduleModel.getCurrency());
             loanRepaymentScheduleDto.setTenantId(loanRepaymentScheduleModel.getTenantId());
             loanRepaymentScheduleDto.setGracePeriod(loanRepaymentScheduleModel.getGracePeriod());
-            loanRepaymentScheduleDto.setOpeningPrincialBalance(Double.parseDouble(decimalFormat.format(openingPrincialBalance)));
-
-            double closingPrincialBalance = Double.parseDouble(decimalFormat.format(openingPrincialBalance)) - loanRepaymentScheduleModel.getPrincipal();
-            openingPrincialBalance = closingPrincialBalance;
-            loanRepaymentScheduleDto.setOutstandingPrincialBalance(Double.parseDouble(decimalFormat.format(closingPrincialBalance)));
+            loanRepaymentScheduleDto.setOpeningPrincialBalance(loanRepaymentScheduleModel.getOpeningPrincipalBalance());
+            loanRepaymentScheduleDto.setOutstandingPrincialBalance(loanRepaymentScheduleModel.getOutstandingPrincipalBalance());
 
             loanRepaymentScheduleDtoList.add(loanRepaymentScheduleDto);
         }
@@ -846,6 +842,8 @@ public class LoanRepaymentScheduleService {
                 loanRepaymentScheduleModel.setLoanId(LoanRepaymentScheduleDto.getLoanId());
                 loanRepaymentScheduleModel.setCurrency(LoanRepaymentScheduleDto.getCurrency());
                 loanRepaymentScheduleModel.setTenantId(LoanRepaymentScheduleDto.getTenantId());
+                loanRepaymentScheduleModel.setOpeningPrincipalBalance(LoanRepaymentScheduleDto.getOpeningPrincialBalance());
+                loanRepaymentScheduleModel.setOutstandingPrincipalBalance(LoanRepaymentScheduleDto.getOutstandingPrincialBalance());
                 this.loanRepaymentScheduleRepository.save(loanRepaymentScheduleModel);
 
                 if(loanDetails.getIsMoratoriumReq()){
