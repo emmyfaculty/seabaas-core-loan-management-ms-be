@@ -22,6 +22,7 @@ import org.checkerframework.checker.units.qual.s;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.propertyeditors.UUIDEditor;
+import org.springframework.data.domain.Page;
 import org.springframework.data.repository.query.Param;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -119,7 +120,7 @@ public class OverdraftController {
     }
 
     @GetMapping(value = "/get-all-overdrafts", produces = MediaType.APPLICATION_JSON_VALUE)
-    public ResponseEntity<List<OverdraftContractModel>> getAllOverDraft(
+    public ResponseEntity<Page<OverdraftContractModel>> getAllOverDraft(
         @RequestHeader("Authorization") String authorizationHeader,
         @RequestParam(name = "approvedBy", defaultValue = "SYSTEM_WIDE") String approvedBy,
         @RequestParam(name = "createdBy", defaultValue = "SYSTEM_WIDE") String createdBy,
