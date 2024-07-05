@@ -306,6 +306,8 @@ public class LoanLiquidationService {
                 BigDecimal remainingOutstandingBal = loanOutstandingBalanceDto.getTotalOutstandingAmountOwed().subtract(loanLiquidationModel.getPrepaymentAmount());
                 loanCopy.setPrincipal(roundBigDecimalAmount(remainingOutstandingBal));
                 loanCopy.setTenorValue(loanOutstandingBalanceDto.getRemainingTenorCount());
+                loanCopy.setEquityContributionRequired(false);
+                loanCopy.setEquityContribution(null);
                 loanRepaymentScheduleService.generateLoanRepaymentSchedule(loanCopy, token, httpServletRequest, userProfileDto, false);
 
                 loanLiquidationModel.setStatus(LiquidationStatus.APPROVED);
