@@ -918,9 +918,15 @@ public class EODService {
                         }  finally {
                                 EODLogDataDto eodLogDataDto = SerializationUtils.clone(eodLogDataDtoTemplates.get(EOD_LOAN_REPAYMENTS));
 
-                                eodLogDataDto.setActivityStatus(principalRepaymentStatus);
+                                if (StringUtils.isNotEmpty(principalRepaymentStatus) && principalRepaymentStatus.contains("SUCCESS")) {
+                                        eodLogDataDto.setActivityStatus("Successful");
+                                } else {
+                                        eodLogDataDto.setActivityStatus("Failed");
+                                }
+
+                                eodLogDataDto.setLogMessage(String.format("Principal Repayment for %s: %s", loan.getLoanAccount(), principalRepaymentStatus));
+
                                 eodLogDataDto.setActivityName(EOD_LOAN_REPAYMENTS);
-                                eodLogDataDto.setLogMessage(String.format("Principal Repayment for %s", loan.getLoanAccount()));
                                 eodLogDataDto.setTimeStamp(LocalDateTime.now());
 
                                 EODLogObjectDto eodLogObjectDto = EODLogObjectDto.builder()
@@ -1627,12 +1633,13 @@ public class EODService {
                         } finally {
                                 EODLogDataDto eodLogDataDto = SerializationUtils.clone(eodLogDataDtoTemplates.get(EOD_CUSTOMER_LOAN_ACCURALS));
 
-                                eodLogDataDto.setActivityStatus(interestAccuralStatus);
                                 eodLogDataDto.setActivityName(EOD_CUSTOMER_LOAN_ACCURALS);
 
-                                if("SUCCESS".equals(interestAccuralStatus)) {
+                                if (StringUtils.isNotEmpty(interestAccuralStatus) && interestAccuralStatus.contains("SUCCESS")) {
+                                        eodLogDataDto.setActivityStatus("Successful");
                                         eodLogDataDto.setLogMessage(String.format("Interest Accrued for %s", loan.getLoanAccount()));
                                 } else {
+                                        eodLogDataDto.setActivityStatus("Failed");
                                         eodLogDataDto.setLogMessage(String.format("Failed to accrue interest for %s", loan.getLoanAccount()));
 
                                 }
