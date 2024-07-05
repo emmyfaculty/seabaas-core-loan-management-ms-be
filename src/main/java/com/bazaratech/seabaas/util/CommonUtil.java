@@ -321,6 +321,10 @@ public class CommonUtil {
         return loanType != null && loanType.equals(LoanTypesEnum.CORPORATE);
     }
 
+    public static boolean isOverdraftLoan(LoanTypesEnum loanType){
+        return loanType != null && loanType.equals(LoanTypesEnum.OVERDRAFT);
+    }
+
     public static  LoanResponseBodyDto getLoanResponseBodyDto(LoanModel existingLoan) {
         loanResponse = new LoanResponseBodyDto();
         loanResponse.setLoan(convertModelToDto(existingLoan));
