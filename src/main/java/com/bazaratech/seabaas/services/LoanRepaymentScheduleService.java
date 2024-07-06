@@ -612,7 +612,8 @@ public class LoanRepaymentScheduleService {
     public static int getGracePeriodInDays(ProductResponseDto productResponseDto) {
         int gracePeriod = 0;
 
-        if (productResponseDto.getResponseData().getChargeAndTaxResponse().getGracePeriodCalculation() != null) {
+        if (productResponseDto.getResponseData().getChargeAndTaxResponse() != null &&
+                productResponseDto.getResponseData().getChargeAndTaxResponse().getGracePeriodCalculation() != null) {
             gracePeriod = switch (productResponseDto.getResponseData().getChargeAndTaxResponse().getGracePeriodTenure()) {
                 case HOURS -> productResponseDto.getResponseData().getChargeAndTaxResponse().getGracePeriodValue();
                 case DAYS ->  productResponseDto.getResponseData().getChargeAndTaxResponse().getGracePeriodValue();
@@ -620,10 +621,11 @@ public class LoanRepaymentScheduleService {
                 case MONTHS -> productResponseDto.getResponseData().getChargeAndTaxResponse().getGracePeriodValue() * CommonUtil.DAYS_IN_MONTH;
                 case YEARS -> productResponseDto.getResponseData().getChargeAndTaxResponse().getGracePeriodValue() * CommonUtil.DAYS_IN_YEAR;
             };
+
+            log.info("gracePeriod: {loan details}",  productResponseDto.getResponseData().getChargeAndTaxResponse().getGracePeriodValue());
         }
 
         log.info("gracePeriod: {}", gracePeriod);
-        log.info("gracePeriod: {loan details}", productResponseDto.getResponseData().getChargeAndTaxResponse().getGracePeriodValue());
         return gracePeriod;
     }
 
