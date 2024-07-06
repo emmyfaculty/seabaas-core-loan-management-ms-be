@@ -154,8 +154,8 @@ public class LoanOutstandingBalanceCalculator {
                                 taxResponsesCacheMap.put(tax.getEventId(), taxResponseBodyDto);
                             }
 
-                            double taxAmt = loanDisbursementService.calculateTotalPayableTaxChargeOnLoan(taxResponseBodyDto.getData().getTax_values(), amount);
-                            postedTaxChargeResultMap.put(POSTED_TAX_AMOUNT, postedTaxChargeResultMap.getOrDefault(POSTED_TAX_AMOUNT, 0.00) + taxAmt);
+                            Double taxAmt = loanDisbursementService.calculateTotalPayableTaxChargeOnLoan(taxResponseBodyDto.getData().getTax_values(), BigDecimal.valueOf(amount));
+                            postedTaxChargeResultMap.put(POSTED_TAX_AMOUNT, postedTaxChargeResultMap.getOrDefault(POSTED_TAX_AMOUNT, 0.00) + taxAmt.doubleValue());
                         });
             }
         }
@@ -182,7 +182,7 @@ public class LoanOutstandingBalanceCalculator {
                             }
 
 
-                            Double totalPayableCharge = loanDisbursementService.calculateTotalPayableChargesOnLoan(chargeResponseBodyDto.getData().getCharge_value(), amount);
+                            Double totalPayableCharge = loanDisbursementService.calculateTotalPayableChargesOnLoan(chargeResponseBodyDto.getData().getCharge_value(), BigDecimal.valueOf(amount));
 
                             postedTaxChargeResultMap.put(POSTED_CHARGE_AMOUNT, postedTaxChargeResultMap.getOrDefault(POSTED_CHARGE_AMOUNT, 0.00) + totalPayableCharge);
                         });

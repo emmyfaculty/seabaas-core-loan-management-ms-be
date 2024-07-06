@@ -583,16 +583,12 @@ public class LoanService {
             loanRequestModel.setApplicationStage(LoanActivityState.APPROVED);
 
 
-
-
-
             if (atLeastOneLoanTermChanged(loanRequestModel, loanRecordToBeModified)) {
-
                 //Get a copy of LoanModel for generating repayment schedule
                 LoanModel loanCopy = new LoanModel();
                 modelMapper.map(loanRequestModel,loanCopy);
                 //TODO:We need to rethink repayment schedule to accommodate interest that has accrued before modification occurred.
-                loanRepaymentScheduleService.generateLoanRepaymentSchedule(loanCopy, token, httpServletRequest, userProfile, false);
+                loanRepaymentScheduleService.generateLoanRepaymentSchedule(loanCopy, token, httpServletRequest, userProfile, false, true);
             }
 
 
@@ -811,7 +807,7 @@ public class LoanService {
 
     }
 
-    public LoanResponseBodyDto initiateDisbursementAndApproval(LoanRequestModel existingLoanRequest, UserProfileDto userProfile,
+    public LoanResponseBodyDto  initiateDisbursementAndApproval(LoanRequestModel existingLoanRequest, UserProfileDto userProfile,
                                                                LoanCheckerRequestDto request, HttpServletRequest httpServletRequest,
                                                                String accessToken, AuditMetaInfoDto auditMetaInfoDto) {
         mapper.registerModule(new JavaTimeModule());
@@ -937,7 +933,7 @@ public class LoanService {
 
     @Async
     protected void generateRepaymentSchedule(UUID loanId, String accessToken, HttpServletRequest httpServletRequest, UserProfileDto userProfile) {
-        loanRepaymentScheduleService.generateLoanRepaymentSchedule(loanId, accessToken,httpServletRequest,userProfile, false);
+        loanRepaymentScheduleService.generateLoanRepaymentSchedule(loanId, accessToken,httpServletRequest,userProfile, false, false);
     }
 
     private LoanRequestModel changeLoanObjectStatusToApproved(LoanActivityState loanActivityState, String comment, UserProfileDto user, LoanRequestModel existingLoanRequest, String accessToken) {
@@ -1048,7 +1044,6 @@ public class LoanService {
         return new ResponseBodyWrapperDto<>(createResponseStatusDto(), loanResponse);
     }
 
-
     public ResponseBodyWrapperDto<LoanResponseBodyDto> retrievePerformingForModificationByLoanId(UUID loanId, String token, HttpServletRequest httpServletRequest, UserProfileDto userProfile) {
         mapper.registerModule(new JavaTimeModule());
         LoanModel existingLoan = getDisbursedLoan(loanId);
@@ -1080,7 +1075,6 @@ public class LoanService {
 
         return new ResponseBodyWrapperDto<>(createResponseStatusDto(), loanResponse);
     }
-
 
     public ResponseBodyWrapperDto<List<LoanResponseBodyDto>> retrieveLoanByProductId(UUID productId, String token, HttpServletRequest httpServletRequest, UserProfileDto userProfile) {
         mapper.registerModule(new JavaTimeModule());
@@ -1379,7 +1373,6 @@ public class LoanService {
 
         return new ResponseBodyWrapperDto<>(createResponseStatusDto(), loanResponse);
     }
-
 
     public ResponseBodyWrapperDto<Page<LoanResponseBodyDto>> fetchLoansTiedToACustomerId(String customerId, Pageable pageable,
                                                                                                HttpServletRequest httpServletRequest, String token,

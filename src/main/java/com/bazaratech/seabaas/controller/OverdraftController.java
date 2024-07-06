@@ -6,6 +6,7 @@ import com.bazaratech.seabaas.dto.request.OverdraftContractDto;
 import com.bazaratech.seabaas.dto.request.OverdraftTransactionDto;
 import com.bazaratech.seabaas.dto.response.InnerOverDraftResponseDto;
 import com.bazaratech.seabaas.dto.response.OverDraftResponseDto;
+import com.bazaratech.seabaas.dto.response.RecordDashboardSummaryDto;
 import com.bazaratech.seabaas.dto.response.ResponseBodyWrapperDto;
 import com.bazaratech.seabaas.model.OverdraftContractModel;
 import com.bazaratech.seabaas.model.OverdraftSessionModel;
@@ -21,6 +22,7 @@ import org.checkerframework.checker.units.qual.s;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.propertyeditors.UUIDEditor;
+import org.springframework.data.domain.Page;
 import org.springframework.data.repository.query.Param;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -118,10 +120,22 @@ public class OverdraftController {
     }
 
     @GetMapping(value = "/get-all-overdrafts", produces = MediaType.APPLICATION_JSON_VALUE)
-    public ResponseEntity<List<OverdraftContractModel>> getAllOverDraft(@RequestHeader("Authorization") String authorizationHeader) {
+    public ResponseEntity<Page<OverdraftContractModel>> getAllOverDraft(
+        @RequestHeader("Authorization") String authorizationHeader,
+        @RequestParam(name = "approvedBy", defaultValue = "SYSTEM_WIDE") String approvedBy,
+        @RequestParam(name = "createdBy", defaultValue = "SYSTEM_WIDE") String createdBy,
+        @RequestParam(name = "page", defaultValue = "0") int page,
+        @RequestParam(name = "size", defaultValue = "50") int size) {
         String token = retrieveToken(authorizationHeader);
         UserProfileDto userProfile = CommonUtil.getUserDetails(retrieveUserDetailsService, token);
-        return ResponseEntity.ok(overdraftService.getOverdraftContracts());
+        return ResponseEntity.ok(overdraftService.getOverdraftContracts(CommonUtil.pageable(page,size), approvedBy, createdBy, userProfile));
+    }
+
+    @GetMapping(value = "dashboard", produces = MediaType.APPLICATION_JSON_VALUE)
+    public ResponseEntity<RecordDashboardSummaryDto> getOverdraftDashboard(@RequestHeader("Authorization") String authorizationHeader) {
+        String token = retrieveToken(authorizationHeader);
+        UserProfileDto userProfile = CommonUtil.getUserDetails(retrieveUserDetailsService, token);
+        return ResponseEntity.ok(overdraftService.getOverdraftDashboard(userProfile));
     }
 
     @GetMapping(value = "/get-overdraft-by-account-uuid", produces = MediaType.APPLICATION_JSON_VALUE)
@@ -183,10 +197,14 @@ public class OverdraftController {
     }
 
     @GetMapping(value = "/get-overdraft-by-customer-uuid", produces = MediaType.APPLICATION_JSON_VALUE)
-    public ResponseEntity<List<OverdraftContractModel>> getOverDraftByCustomerUUID(@RequestParam UUID customerUUID, @RequestHeader("Authorization") String authorizationHeader) {
+    public ResponseEntity<List<OverdraftContractModel>> getOverDraftByCustomerUUID(@RequestParam UUID customerUUID, 
+        @RequestParam(name = "page", defaultValue = "0") int page,
+        @RequestParam(name = "size", defaultValue = "50") int size,
+        @RequestHeader("Authorization") String authorizationHeader) {
         String token = retrieveToken(authorizationHeader);
+        
         UserProfileDto userProfile = CommonUtil.getUserDetails(retrieveUserDetailsService, token);
-        return ResponseEntity.ok(overdraftService.getOverdraftTransactionsPerCustomer(customerUUID)); 
+        return ResponseEntity.ok(overdraftService.getOverdraftTransactionsPerCustomer(customerUUID, CommonUtil.pageable(page,size))); 
     }
 
     @GetMapping(value = "/get-overdraft-session-by-overdraft-id", produces = MediaType.APPLICATION_JSON_VALUE)
@@ -207,5 +225,6 @@ public class OverdraftController {
         UserProfileDto userProfile = CommonUtil.getUserDetails(retrieveUserDetailsService, token);
         return ResponseEntity.ok(overdraftService.getOverdraftTransactions(overdraftSessionId));
     }
+
     
 }

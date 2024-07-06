@@ -32,6 +32,7 @@ public class LoanRepaymentScheduleDto implements Serializable {
     private double totalAmount;
     private double principal;
     private double interest;
+    private double accuredInterest;
     private LoanRepaymentStatus paymentStatus;
     private LocalDateTime dueDate;
     private String currency;

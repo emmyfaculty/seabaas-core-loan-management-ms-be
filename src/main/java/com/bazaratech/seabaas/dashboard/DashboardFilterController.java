@@ -18,7 +18,6 @@ import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.data.domain.Page;
-import org.springframework.data.repository.query.Param;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.validation.annotation.Validated;
@@ -35,6 +34,7 @@ import java.util.List;
 import java.util.UUID;
 
 import static com.bazaratech.seabaas.util.CommonUtil.isCorporateLoan;
+import static com.bazaratech.seabaas.util.CommonUtil.isOverdraftLoan;
 import static com.bazaratech.seabaas.util.CommonUtil.retrieveToken;
 
 @Tag(name = "Dashboard Filter", description = "Loan Management API")
@@ -45,14 +45,16 @@ import static com.bazaratech.seabaas.util.CommonUtil.retrieveToken;
 public class DashboardFilterController {
     private final DashboardFilterService dashboardFilterService;
     private final CorporateDashboardFilterService corporateDashboardFilterService;
+    private final OverdraftDashboardFilterService overdraftDashboardFilterService;
     private final HttpServletRequest httpServletRequest;
     private final RetrieveUserDetailsService retrieveUserDetailsService;
 
     String token = "Token";
 
-    public DashboardFilterController(DashboardFilterService dashboardFilterService, CorporateDashboardFilterService corporateDashboardFilterService, HttpServletRequest httpServletRequest, RetrieveUserDetailsService retrieveUserDetailsService) {
+    public DashboardFilterController(DashboardFilterService dashboardFilterService, CorporateDashboardFilterService corporateDashboardFilterService, OverdraftDashboardFilterService overdraftDashboardFilterService, HttpServletRequest httpServletRequest, RetrieveUserDetailsService retrieveUserDetailsService) {
         this.dashboardFilterService = dashboardFilterService;
         this.corporateDashboardFilterService = corporateDashboardFilterService;
+        this.overdraftDashboardFilterService = overdraftDashboardFilterService;
         this.httpServletRequest = httpServletRequest;
         this.retrieveUserDetailsService = retrieveUserDetailsService;
     }
@@ -82,7 +84,9 @@ public class DashboardFilterController {
         if (isCorporateLoan(loanType))
             return ResponseEntity.ok(corporateDashboardFilterService.getAllLoanRequestsWithFilters(loanStatus, reviewers, branch, sentTo, initiatedBy,startDate,endDate
                     , CommonUtil.pageable(page, size), httpServletRequest, userProfile, token));
-
+        else if (isOverdraftLoan(loanType))
+            return ResponseEntity.ok(overdraftDashboardFilterService.getAllLoanRequestsWithFilters(loanStatus, reviewers, branch, sentTo, initiatedBy,startDate,endDate
+                    , CommonUtil.pageable(page, size), httpServletRequest, userProfile, token));
         return ResponseEntity.ok(dashboardFilterService.getAllLoanRequestsWithFilters(loanStatus, reviewers, branch, sentTo, initiatedBy,startDate,endDate
                 , CommonUtil.pageable(page, size), httpServletRequest, userProfile, token));
 
@@ -115,7 +119,9 @@ public class DashboardFilterController {
         if (isCorporateLoan(loanType))
             return ResponseEntity.ok(corporateDashboardFilterService.getAllLoansRecordsWithFilters(loanStatus, productIds, branch, approvedBy, createdBy,startDate,endDate
                     , CommonUtil.pageable(page, size), httpServletRequest, userProfile, token));
-
+        else if (isOverdraftLoan(loanType))
+            return ResponseEntity.ok(overdraftDashboardFilterService.getAllLoansRecordsWithFilters(loanStatus, productIds, branch, approvedBy, createdBy,startDate,endDate
+                    , CommonUtil.pageable(page, size), httpServletRequest, userProfile, token));
         return ResponseEntity.ok(dashboardFilterService.getAllLoansRecordsWithFilters(loanStatus, productIds, branch, approvedBy, createdBy,startDate,endDate
                 , CommonUtil.pageable(page, size), httpServletRequest, userProfile, token));
 
@@ -137,7 +143,8 @@ public class DashboardFilterController {
         UserProfileDto userProfile = CommonUtil.getUserDetails(retrieveUserDetailsService, token);
         if (isCorporateLoan(loanType))
             return ResponseEntity.ok(corporateDashboardFilterService.getRequestDashboardSummary(httpServletRequest, userProfile, token, sentTo, initiatedBy, branch));
-
+        else if (isOverdraftLoan(loanType))
+            return ResponseEntity.ok(overdraftDashboardFilterService.getRequestDashboardSummary(httpServletRequest, userProfile, token, sentTo, initiatedBy, branch));
         return ResponseEntity.ok(dashboardFilterService.getRequestDashboardSummary(httpServletRequest, userProfile, token, sentTo, initiatedBy, branch));
 
     }
@@ -158,7 +165,8 @@ public class DashboardFilterController {
         UserProfileDto userProfile = CommonUtil.getUserDetails(retrieveUserDetailsService, token);
         if (isCorporateLoan(loanType))
             return ResponseEntity.ok(corporateDashboardFilterService.getRecordDashboardSummary(httpServletRequest, userProfile, token, sentTo, initiatedBy, branch));
-
+        else if (isOverdraftLoan(loanType))
+            return ResponseEntity.ok(overdraftDashboardFilterService.getRecordDashboardSummary(httpServletRequest, userProfile, token, sentTo, initiatedBy, branch));
         return ResponseEntity.ok(dashboardFilterService.getRecordDashboardSummary(httpServletRequest, userProfile, token, sentTo, initiatedBy, branch));
 
     }
@@ -183,7 +191,9 @@ public class DashboardFilterController {
         if (isCorporateLoan(loanType))
             return ResponseEntity.ok(corporateDashboardFilterService.getAllLoansByLastUpdatedOn(startDate, endDate,CommonUtil.pageable(page, size)
                     ,httpServletRequest, userProfile, token)).getBody();
-
+        else if (isOverdraftLoan(loanType))
+            return ResponseEntity.ok(overdraftDashboardFilterService.getAllLoansByLastUpdatedOn(startDate, endDate,CommonUtil.pageable(page, size)
+                    ,httpServletRequest, userProfile, token)).getBody();
         return ResponseEntity.ok(dashboardFilterService.getAllLoansByLastUpdatedOn(startDate, endDate,CommonUtil.pageable(page, size)
                 ,httpServletRequest, userProfile, token)).getBody();
     }
@@ -204,12 +214,12 @@ public class DashboardFilterController {
         try {
             if (isCorporateLoan(loanType))
                 return ResponseEntity.ok(corporateDashboardFilterService.cancelLoan(loanId, httpServletRequest, userProfile, token));
-
+            else if (isOverdraftLoan(loanType))
+                return ResponseEntity.ok(overdraftDashboardFilterService.cancelLoan(loanId, httpServletRequest, userProfile, token));
             return ResponseEntity.ok(dashboardFilterService.cancelLoan(loanId, httpServletRequest, userProfile, token));
         } catch (NotFoundException e) {
             throw new NotFoundException("Loan with loan id: "+loanId+" not found");
         } catch (Exception e) {
-            e.printStackTrace();
             throw new InternalErrorException("An error occurred while deleting the loan");
         }
     }

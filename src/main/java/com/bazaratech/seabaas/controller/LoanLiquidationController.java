@@ -109,7 +109,7 @@ public class LoanLiquidationController {
     }
 
 
-    @Operation(summary = "review loan full liquidation", description = "review loan full liquidation for a customer")
+    @Operation(summary = "review loan partial liquidation", description = "review loan full liquidation for a customer")
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "Successful operation", content = {
                     @Content(mediaType = "application/json", schema = @Schema(implementation = Map.class)) }),
@@ -143,6 +143,27 @@ public class LoanLiquidationController {
 
         return ResponseEntity.ok(loanLiquidationService.fetchAllLoanLiquidationRequest(page, size));
     }
+
+
+    @Operation(summary = "fetch single loan liquidation detail", description = "fetch loan liquidation by request id")
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "Successful operation", content = {
+                    @Content(mediaType = "application/json", schema = @Schema(implementation = Map.class)) }),
+            @ApiResponse(responseCode = "401",description = "Unauthorized", content = { @Content(schema = @Schema()) })
+    })
+
+    @GetMapping(value = "/{requestId}", produces = MediaType.APPLICATION_JSON_VALUE)
+    public ResponseEntity<ResponseBodyWrapperDto<LoanLiquidationModel>> fetchLoanLiquidation(@RequestHeader("Authorization") String authorizationHeader,
+                                                                                             @PathVariable UUID requestId){
+
+        String token = retrieveToken(authorizationHeader);
+        UserProfileDto userProfile = CommonUtil.getUserDetails(retrieveUserDetailsService, token);
+
+        return ResponseEntity.ok(loanLiquidationService.fetchLiquidationByRequestId(requestId));
+    }
+
+
+
 
     @Operation(summary = "fetch loan outstanding balances", description = "fetch loan outstanding balances")
     @ApiResponses({

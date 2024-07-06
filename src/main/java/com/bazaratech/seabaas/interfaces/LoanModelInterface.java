@@ -261,8 +261,8 @@ public interface LoanModelInterface {
         Timestamp getCustomStartDate();
         void setCustomStartDate(Timestamp customStartDate);
 
-        String getCustomTenor();
-        void setCustomTenor(String customTenor);
+        Integer getCustomTenor();
+        void setCustomTenor(Integer customTenor);
 
         LoanCustomTenorPeriod getCustomTenorDuration();
         void setCustomTenorDuration(LoanCustomTenorPeriod customTenorDuration);

@@ -1,6 +1,6 @@
 package com.bazaratech.seabaas.dto.request;
 
-import com.bazaratech.seabaas.enums.GlClassType;
+import com.bazaratech.seabaas.enums.LedgerTypeEnum;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import jakarta.validation.constraints.NotNull;
 import lombok.*;
@@ -16,7 +16,7 @@ public class ImpactedLedgerDto {
 
     @NotNull(message = "Tax Id cannot be null")
     @JsonProperty("gl_class")
-    private GlClassType glClass;
+    private LedgerTypeEnum glClass;
 
     @NotNull(message = "Ledger Id cannot be null")
     @JsonProperty("ledger_id")

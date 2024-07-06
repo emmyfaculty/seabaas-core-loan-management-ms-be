@@ -96,6 +96,12 @@ public class LoanRepaymentScheduleModel implements Serializable {
     @Column(name = "lm_penalty_paid")
     private Double penaltyPaid;
 
+    @Column(name = "lm_outstanding_principal_balance")
+    private Double outstandingPrincipalBalance;
+
+    @Column(name = "lm_opening_principal_balance")
+    private Double openingPrincipalBalance;
+
     @Basic(optional = false)
     @Enumerated(EnumType.STRING)
     @Column(name = "lm_payment_status")

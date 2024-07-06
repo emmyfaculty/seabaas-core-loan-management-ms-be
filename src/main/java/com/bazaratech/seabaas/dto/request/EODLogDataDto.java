@@ -1,0 +1,43 @@
+package com.bazaratech.seabaas.dto.request;
+
+import java.time.LocalDateTime;
+import java.util.List;
+import java.io.Serializable;
+
+import lombok.AllArgsConstructor;
+import lombok.Builder;
+import lombok.Getter;
+import lombok.NoArgsConstructor;
+import lombok.Setter;
+
+@Setter
+@Getter
+@AllArgsConstructor
+@NoArgsConstructor
+@Builder
+public class EODLogDataDto implements Serializable {
+    private String eocRunId;
+    private String eocRunName;
+    private String stageId;
+    private String stageName;
+    private String activityId;
+    private String activityName;
+    private String module;
+    private String branchCode;
+    private String branchName;
+    private List<String> impactedDatabaseTables;
+    private String logLevel;
+    private String logMessage;
+    private List<EODLogObjectDto> logObjects;
+    private String activityStatus;
+    private LocalDateTime timeStamp;
+    private boolean hasActivityRunEnded;
+    private boolean hasStageRunEnded;
+    private boolean hasEocRunEnded;
+    private int totalNumberOfStages;
+    private int totalNumberOfActivities;
+    private int totalSuccessful;
+    private int totalFailed;
+    private int totalCount;
+
+}

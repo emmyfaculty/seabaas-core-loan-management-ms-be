@@ -32,6 +32,7 @@ import org.springframework.web.multipart.MultipartFile;
 import java.io.InputStream;
 import java.sql.Timestamp;
 import java.time.LocalDateTime;
+import java.util.ArrayList;
 import java.util.Base64;
 import java.util.HashMap;
 import java.util.List;
@@ -60,6 +61,17 @@ public class LoanAssetService {
         this.propConfigs = propConfigs;
     }
 
+    public ResponseBodyWrapperDto<List<LoanAssetDto>> saveCollateralMetadata(List<LoanAssetDto> assetList,HttpServletRequest httpServletRequest, UserProfileDto userProfile, String token){
+        List<LoanAssetDto> loanAssetResponse = new ArrayList<>();
+        assetList.forEach(assetDto -> {
+            LoanAssetModel loanAssetModel = loanAssetRepository.save(modelMapper.map(assetDto,LoanAssetModel.class));
+            loanAssetResponse.add(convertModelToDto(loanAssetModel));
+        });
+
+        return new ResponseBodyWrapperDto<>(createResponseStatus(), loanAssetResponse);
+    }
+
+    @Deprecated
     public ResponseBodyWrapperDto<LoanAssetDto> saveLoanAssets(LoanAssetDto assets, List<MultipartFile> files,
                                                                HttpServletRequest httpServletRequest, UserProfileDto userProfile, String token) {
 
@@ -152,29 +164,13 @@ public class LoanAssetService {
         return url;
     }
 
-
     public ResponseBodyWrapperDto<List<LoanAssetDto>> getAllLoanAssets(UUID loanId,
                                                                        HttpServletRequest httpServletRequest, UserProfileDto userProfile, String token) {
         LocalDateTime startTime = LocalDateTime.now();
         try {
-            MinioClient minioClient =
-                    MinioClient.builder()
-                            .endpoint(propConfigs.getMinioEndpoint(), propConfigs.getMinioSecurePort(), propConfigs.getIsMinioEndpointSecure())
-                            .credentials(propConfigs.getMinioAccessKey(), propConfigs.getMinioSecretKey())
-                            .build();
-
             List<LoanAssetDto> loanAssetDto = loanAssetRepository.findAllByRequestId(loanId)
                     .stream()
                     .map(model -> {
-                        if (model.getLinkExpiryTime() < System.currentTimeMillis()) {
-                            //generate new links
-                            String url = getCollateralUrl(minioClient, model.getAssetName());
-                            model.setFileUrl(url);
-                            model.setLinkExpiryTime(generateLinkExpiryTime());
-
-                            model = loanAssetRepository.save(model);
-                        }
-
                         systemsAuditUtil.populateSuccessCall(auditLogPublisherService, token, userProfile, httpServletRequest, "", "", startTime, "retrieve-loan-assets", changedFields.toString(), CommonUtil.safeUUIDConverter(loanId));
                         return convertModelToDto(model);
                     })
