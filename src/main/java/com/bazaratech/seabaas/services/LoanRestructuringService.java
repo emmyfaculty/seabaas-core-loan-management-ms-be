@@ -1,7 +1,7 @@
 package com.bazaratech.seabaas.services;
 
 import com.bazaratech.seabaas.client.audit.AuditLogPublisherService;
-import com.bazaratech.seabaas.client.product.RetrieveCreditFactoryDetails;
+import com.bazaratech.seabaas.client.product.RetrieveProductCreditFactoryDetails;
 import com.bazaratech.seabaas.client.user.UserProfileDto;
 import com.bazaratech.seabaas.configs.PropConfigs;
 import com.bazaratech.seabaas.corporate.services.CorporateLoanService;
@@ -56,7 +56,7 @@ public class LoanRestructuringService {
     private final LoanOutstandingBalanceCalculator loanOutstandingBalanceCalculator;
     private final LoanDisbursementService loanDisbursementService;
     private final LoanActivityRepository loanActivityRepository;
-    private final RetrieveCreditFactoryDetails productDetails;
+    private final RetrieveProductCreditFactoryDetails productDetails;
     private final PropConfigs propConfigs;
     ObjectMapper mapper = new ObjectMapper();
     public static final String POSTED_TAX_AMOUNT = "tax";

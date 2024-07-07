@@ -10,7 +10,7 @@ import com.bazaratech.seabaas.client.account.retriever.AccountRetrieverClient;
 import com.bazaratech.seabaas.client.account.retriever.AccountRetrieverResponseDto;
 import com.bazaratech.seabaas.client.charge.ChargeDetailRetriever;
 import com.bazaratech.seabaas.client.journal.CustomerJournalCreatorClient;
-import com.bazaratech.seabaas.client.product.RetrieveCreditFactoryDetails;
+import com.bazaratech.seabaas.client.product.RetrieveProductCreditFactoryDetails;
 import com.bazaratech.seabaas.client.tax.TaxDetailRetriever;
 import com.bazaratech.seabaas.client.user.RetrieveUserDetailsService;
 import com.bazaratech.seabaas.client.user.UserProfileDto;
@@ -57,7 +57,7 @@ public class LoanDisbursementService {
     private final LoanRequestRepository loanRequestRepository;
     private final LoanRestructuringRepository loanRestructuringRepository;
     private final LoanDisbursementsRepository loanDisbursementsRepository;
-    private final RetrieveCreditFactoryDetails productDetails;
+    private final RetrieveProductCreditFactoryDetails productDetails;
     private final CustomerJournalCreatorClient customerJournalCreatorClient;
     private final ObjectMapper objectMapper;
     private final ChargeDetailRetriever chargeDetailsRetriever;
@@ -76,7 +76,7 @@ public class LoanDisbursementService {
     private AccountRetrieverClient accountRetrieverClient;
 
     @Autowired
-    public LoanDisbursementService(final LoanRepository loanRepository, LoanRestructuringRepository loanRestructuringRepository, final RetrieveCreditFactoryDetails productDetails, final ChargeDetailRetriever chargeDetailsRetriever,
+    public LoanDisbursementService(final LoanRepository loanRepository, LoanRestructuringRepository loanRestructuringRepository, final RetrieveProductCreditFactoryDetails productDetails, final ChargeDetailRetriever chargeDetailsRetriever,
                                    final CustomerJournalCreatorClient customerJournalCreatorClient, final ObjectMapper objectMapper, final LoanRequestRepository loanRequestRepository,
                                    final TaxDetailRetriever taxDetailRetriever, final ChargesAndTaxesRepository chargesAndTaxesRepository, final AccountRetrieverClient accountRetrieverClient,
                                    final EquityContributionRepository equityContributionRepository,
