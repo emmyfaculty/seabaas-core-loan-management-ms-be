@@ -349,6 +349,8 @@ public class EODService {
                                                 .build();
 
                                 eodLogDataDto.setLogObjects(List.of(eodLogObjectDto));
+                                logEODActivity(eodLogDataDto);
+
                                 return;
                         }
 
@@ -379,6 +381,7 @@ public class EODService {
                                                 .build();
 
                                 eodLogDataDto.setLogObjects(List.of(eodLogObjectDto));
+                                logEODActivity(eodLogDataDto);
                                 return;
                         }
 
