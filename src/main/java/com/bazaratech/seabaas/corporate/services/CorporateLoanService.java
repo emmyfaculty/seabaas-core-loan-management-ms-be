@@ -6,7 +6,7 @@ import com.bazaratech.seabaas.client.account.opening.AccountOpeningResponseDto;
 import com.bazaratech.seabaas.client.audit.AuditLogPublisherService;
 import com.bazaratech.seabaas.client.investment.InvestmentCashLockClient;
 import com.bazaratech.seabaas.client.investment.InvestmentLockResponseDto;
-import com.bazaratech.seabaas.client.product.RetrieveCreditFactoryDetails;
+import com.bazaratech.seabaas.client.product.RetrieveProductCreditFactoryDetails;
 import com.bazaratech.seabaas.client.user.UserProfileDto;
 import com.bazaratech.seabaas.configs.PropConfigs;
 
@@ -14,6 +14,7 @@ import com.bazaratech.seabaas.dto.*;
 import com.bazaratech.seabaas.dto.response.*;
 import com.bazaratech.seabaas.enums.*;
 import com.bazaratech.seabaas.dto.request.LoanCheckerRequestDto;
+import com.bazaratech.seabaas.services.LoanDisbursementService;
 import com.bazaratech.seabaas.dto.request.RequestBodyWrapperDraftDto;
 import com.bazaratech.seabaas.dto.request.RequestBodyWrapperDto;
 import com.bazaratech.seabaas.dto.request.RequestBodyWrapperLoanRoutingDto;
@@ -25,7 +26,6 @@ import com.bazaratech.seabaas.model.*;
 import com.bazaratech.seabaas.repository.*;
 import com.bazaratech.seabaas.services.EmailNotificationService;
 import com.bazaratech.seabaas.services.InAppNotificationService;
-import com.bazaratech.seabaas.services.LoanDisbursementService;
 import com.bazaratech.seabaas.services.LoanRepaymentScheduleService;
 import com.bazaratech.seabaas.util.CommonUtil;
 import com.bazaratech.seabaas.util.ModelMapperUtil;
@@ -69,7 +69,7 @@ public class CorporateLoanService {
     private final LoanActivityRepository loanActivityRepository;
     private final ModelMapper modelMapper;
     private final CorporateDisbursementMethodService disbursementMethodService;
-    private final RetrieveCreditFactoryDetails retrieveProductDetails;
+    private final RetrieveProductCreditFactoryDetails retrieveProductDetails;
     private final LoanDisbursementService loanDisbursementService;
     private final LoanDisbursementsRepository loanDisbursementsRepository;
     private final LoanAssetRepository loanAssetRepository;
@@ -99,7 +99,7 @@ public class CorporateLoanService {
                                 InAppNotificationService inAppNotificationService,
                                 LoanRepaymentScheduleRepository repaymentScheduleRepository,
                                 ModelMapper modelMapper, CorporateDisbursementMethodService disbursementMethodService,
-                                RetrieveCreditFactoryDetails retrieveProductDetails, LoanDisbursementsRepository loanDisbursementsRepository,
+                                RetrieveProductCreditFactoryDetails retrieveProductDetails, LoanDisbursementsRepository loanDisbursementsRepository,
                                 LoanDisbursementService loanDisbursementService, LoanAssetRepository loanAssetRepository, AuditLogPublisherService auditLogPublisherService, SystemsAuditUtil systemsAuditUtil, AccountOpeningClient accountOpeningClient, PropConfigs propConfigs, LoanRepaymentScheduleService loanRepaymentScheduleService, InvestmentCashLockClient investmentCashLockClient) {
         this.loanRepository = loanRepository;
         this.loanActivityRepository = loanActivityRepository;
