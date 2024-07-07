@@ -1,7 +1,7 @@
 package com.bazaratech.seabaas.services;
 
 import com.bazaratech.seabaas.client.audit.AuditLogPublisherService;
-import com.bazaratech.seabaas.client.product.RetrieveProductDetails;
+import com.bazaratech.seabaas.client.product.RetrieveProductCreditFactoryDetails;
 import com.bazaratech.seabaas.client.user.UserProfileDto;
 import com.bazaratech.seabaas.dto.EffectiveLoanDetailsDto;
 import com.bazaratech.seabaas.dto.LoanRepaymentScheduleDto;
@@ -36,7 +36,6 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.BeanUtils;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.cglib.core.Local;
 import org.springframework.stereotype.Service;
 
 import java.sql.Date;
@@ -57,12 +56,12 @@ public class LoanRepaymentScheduleService {
     private final LoanRepaymentScheduleRepository loanRepaymentScheduleRepository;
     private final SystemsAuditUtil systemsAuditUtil;
     private final AuditLogPublisherService auditLogPublisherService;
-    private final RetrieveProductDetails productDetails;
+    private final RetrieveProductCreditFactoryDetails productDetails;
     DecimalFormat decimalFormat = new DecimalFormat("##.00");
     Map<String, String> changedFields = new HashMap<>();
 
     @Autowired
-    public LoanRepaymentScheduleService(LoanRepository loanRepository, RetrieveProductDetails productDetails,
+    public LoanRepaymentScheduleService(LoanRepository loanRepository, RetrieveProductCreditFactoryDetails productDetails,
                                         LoanRepaymentScheduleRepository loanRepaymentScheduleRepository, SystemsAuditUtil systemsAuditUtil, AuditLogPublisherService auditLogPublisherService, LoanRequestRepository loanRequestRepository) {
         this.loanRepository = loanRepository;
         this.loanRepaymentScheduleRepository = loanRepaymentScheduleRepository;

@@ -12,7 +12,7 @@ import com.bazaratech.seabaas.client.account.retriever.AccountRetrieverResponseD
 import com.bazaratech.seabaas.client.audit.AuditLogPublisherService;
 import com.bazaratech.seabaas.client.charge.ChargeDetailRetriever;
 import com.bazaratech.seabaas.client.eod.EODActivityLoggingClient;
-import com.bazaratech.seabaas.client.product.RetrieveProductDetails;
+import com.bazaratech.seabaas.client.product.RetrieveProductCreditFactoryDetails;
 import com.bazaratech.seabaas.client.tax.TaxDetailRetriever;
 import com.bazaratech.seabaas.client.user.UserProfileDto;
 import com.bazaratech.seabaas.dto.AccountingEntryDto;
@@ -69,7 +69,7 @@ public class EODService {
         private final LoanRepaymentScheduleRepository loanRepaymentScheduleRepository;
         private final EODRecordRepository eodRecordRepository;
         private final LoanDisbursementService loanDisbursementService;
-        private final RetrieveProductDetails productDetails;
+        private final RetrieveProductCreditFactoryDetails productDetails;
         private final AccountRetrieverClient accountRetrieverClient;
         private final AccountManagementClient accountManagementClient;
         private final EODActivityLoggingClient eodActivityLoggingClient;
@@ -114,7 +114,7 @@ public class EODService {
                         LoanRepaymentScheduleRepository loanRepaymentScheduleRepository,
                         EODRecordRepository eodRecordRepository, LoanDisbursementService loanDisbursementService,
                         final LoanRequestRepository loanRequestRepository,
-                        AccountRetrieverClient accountRetrieverClient, RetrieveProductDetails productDetails,
+                        AccountRetrieverClient accountRetrieverClient, RetrieveProductCreditFactoryDetails productDetails,
                         SystemsAuditUtil systemsAuditUtil, AuditLogPublisherService auditLogPublisherService,
                         TaxDetailRetriever taxDetailRetriever, ObjectMapper objectMapper,
                         ChargeDetailRetriever chargeDetailsRetriever, AccountManagementClient accountManagementClient,

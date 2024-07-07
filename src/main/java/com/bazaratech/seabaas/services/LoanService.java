@@ -6,7 +6,7 @@ import com.bazaratech.seabaas.client.account.opening.AccountOpeningResponseDto;
 import com.bazaratech.seabaas.client.audit.AuditLogPublisherService;
 import com.bazaratech.seabaas.client.investment.InvestmentCashLockClient;
 import com.bazaratech.seabaas.client.investment.InvestmentLockResponseDto;
-import com.bazaratech.seabaas.client.product.RetrieveProductDetails;
+import com.bazaratech.seabaas.client.product.RetrieveProductCreditFactoryDetails;
 import com.bazaratech.seabaas.client.user.UserProfileDto;
 import com.bazaratech.seabaas.configs.PropConfigs;
 import com.bazaratech.seabaas.dto.*;
@@ -65,7 +65,7 @@ public class LoanService {
     private final LoanActivityRepository loanActivityRepository;
     private final ModelMapper modelMapper;
     private final DisbursementMethodService disbursementMethodService;
-    private final RetrieveProductDetails retrieveProductDetails;
+    private final RetrieveProductCreditFactoryDetails retrieveProductDetails;
     private final LoanDisbursementService loanDisbursementService;
     private final LoanAssetRepository loanAssetRepository;
     private final AuditLogPublisherService auditLogPublisherService;
@@ -78,6 +78,10 @@ public class LoanService {
     private final LoanOutstandingBalanceCalculator loanOutstandingBalanceCalculator;
     private final WaiverRequestRepository waiverRequestRepository;
     private final InvestmentCashLockClient investmentCashLockClient;
+
+    private final CustomerObligorLimitRepository customerObligorLimitRepository;
+
+    private final CustomerGroupObligorLimitRepository customerGroupObligorLimitRepository;
 
     LocalDateTime startTime = LocalDateTime.now();
     LoanActivityModel loanActivityModel = new LoanActivityModel();
@@ -96,11 +100,12 @@ public class LoanService {
                        LoanActivityRepository loanActivityRepository, LoanRepaymentScheduleRepository repaymentScheduleRepository,
                        ModelMapper modelMapper, DisbursementMethodService disbursementMethodService,
                        InAppNotificationService inAppNotificationService, EmailNotificationService emailNotificationService,
-                       RetrieveProductDetails retrieveProductDetails, LoanDisbursementService loanDisbursementProcessor,
+                       RetrieveProductCreditFactoryDetails retrieveProductDetails, LoanDisbursementService loanDisbursementProcessor,
                        LoanAssetRepository loanAssetRepository, AuditLogPublisherService auditLogPublisherService,
                        SystemsAuditUtil systemsAuditUtil, AccountOpeningClient accountOpeningClient,
                        LoanRepaymentScheduleService loanRepaymentScheduleService, PropConfigs propConfigs,
-                       LoanOutstandingBalanceCalculator loanOutstandingBalanceCalculator, WaiverRequestRepository waiverRequestRepository, InvestmentCashLockClient investmentCashLockClient) {
+                       LoanOutstandingBalanceCalculator loanOutstandingBalanceCalculator, WaiverRequestRepository waiverRequestRepository, InvestmentCashLockClient investmentCashLockClient,
+                       CustomerObligorLimitRepository customerObligorLimitRepository, CustomerGroupObligorLimitRepository customerGroupObligorLimitRepository) {
         this.loanRepository = loanRepository;
         this.loanActivityRepository = loanActivityRepository;
         this.modelMapper = modelMapper;
@@ -120,6 +125,8 @@ public class LoanService {
         this.loanOutstandingBalanceCalculator = loanOutstandingBalanceCalculator;
         this.waiverRequestRepository = waiverRequestRepository;
         this.investmentCashLockClient = investmentCashLockClient;
+        this.customerObligorLimitRepository = customerObligorLimitRepository;
+        this.customerGroupObligorLimitRepository = customerGroupObligorLimitRepository;
     }
 
     @SneakyThrows
@@ -262,8 +269,20 @@ public class LoanService {
 
     private void validateObligorLimit(LoanDto loanDto, String token) {
 
-            obligorLimitResponseDto = retrieveProductDetails.retrieveObligorLimit(CUSTOMER_CATEGORY, "Bearer "+token);
-            BigDecimal obligorLimit = obligorLimitResponseDto.getResponseData().get(0).getAllowedAmount();
+            BigDecimal obligorLimit;
+
+            Optional<CustomerObligorLimitModel> customerObligorLimitModel =
+                    customerObligorLimitRepository.findByCustomerId(loanDto.getCustomerId());
+
+
+            if(customerObligorLimitModel.isPresent()) {
+                obligorLimit = customerObligorLimitModel.get().getObligorLimit();
+
+                //TODO: Include customer group obligor limit when a customer group is created
+            } else {
+                obligorLimit = retrieveProductDetails.retrieveObligorLimit(CUSTOMER_CATEGORY, "Bearer "+token);
+
+            }
 
             customerWithinAllowedObligorLimit(loanRepository, loanRequestRepository,loanDto,obligorLimit);
     }
@@ -640,8 +659,7 @@ public class LoanService {
         tokenMap.put("ACCESS_TOKEN", token);
         LoanDto updatedLoan = request.getLoan();
         product = retrieveProductDetails.retrieveProductDetails(updatedLoan.getProductId());
-        obligorLimitResponseDto = retrieveProductDetails.retrieveObligorLimit(CUSTOMER_CATEGORY,"Bearer "+token);
-        BigDecimal obligorLimit = obligorLimitResponseDto.getResponseData().get(0).getAllowedAmount();
+        BigDecimal obligorLimit = retrieveProductDetails.retrieveObligorLimit(CUSTOMER_CATEGORY,"Bearer "+token);
 
         customerWithinAllowedObligorLimit(loanRepository, loanRequestRepository,request.getLoan(),obligorLimit);
 
@@ -1105,8 +1123,7 @@ public class LoanService {
         try{
         if (request.getLoan() != null && request.getLoan().getProductId() != null && request.getLoan().getProductId().toString().isEmpty()) {
             product = retrieveProductDetails.retrieveProductDetails(request.getLoan().getProductId());
-            obligorLimitResponseDto = retrieveProductDetails.retrieveObligorLimit(CUSTOMER_CATEGORY,"Bearer "+token);
-            BigDecimal obligorLimit = obligorLimitResponseDto.getResponseData().get(0).getAllowedAmount();
+            BigDecimal obligorLimit = retrieveProductDetails.retrieveObligorLimit(CUSTOMER_CATEGORY,"Bearer "+token);
 
             RequestBodyWrapperDto requestDto = new RequestBodyWrapperDto();
             BeanUtils.copyProperties(request, requestDto);
@@ -1158,8 +1175,7 @@ public class LoanService {
 
         try {
         //product = retrieveProductDetails.retrieveProductDetails(request.getLoan().getProductId());
-        obligorLimitResponseDto = retrieveProductDetails.retrieveObligorLimit(CUSTOMER_CATEGORY,"Bearer "+token);
-        BigDecimal obligorLimit = obligorLimitResponseDto.getResponseData().get(0).getAllowedAmount();
+        BigDecimal obligorLimit = retrieveProductDetails.retrieveObligorLimit(CUSTOMER_CATEGORY,"Bearer "+token);
 
         RequestBodyWrapperDto requestDto = mapper.convertValue(request,RequestBodyWrapperDto.class);
 

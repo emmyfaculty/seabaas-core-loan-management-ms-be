@@ -19,7 +19,7 @@ import com.bazaratech.seabaas.client.account.management.AccountUpdateRequestDto;
 import com.bazaratech.seabaas.client.account.management.AccountUpdateResponseDto;
 import com.bazaratech.seabaas.client.account.retriever.AccountRetrieverClient;
 import com.bazaratech.seabaas.client.account.retriever.AccountRetrieverResponseDto;
-import com.bazaratech.seabaas.client.product.RetrieveProductDetails;
+import com.bazaratech.seabaas.client.product.RetrieveCreditFactoryDetails;
 import com.bazaratech.seabaas.client.account.management.AccountManagementClient;
 import com.bazaratech.seabaas.client.user.UserProfileDto;
 import com.bazaratech.seabaas.dto.AccountingEntryDto;
@@ -50,7 +50,7 @@ import jakarta.validation.Valid;
 @Service
 public class OverdraftService {
     private final static Logger log = LoggerFactory.getLogger(OverdraftService.class);
-    private final RetrieveProductDetails productDetails;
+    private final RetrieveCreditFactoryDetails productDetails;
     private final OverdraftContactRepository overdraftContactRepository;
     private final OverdraftSessionRepository overdraftSessionRepository;
     private final OverdraftTransactionRepository overdraftTransactionRepository;
@@ -62,7 +62,7 @@ public class OverdraftService {
     private final String SYSTEM_NAME = "loan management service";
 
     @Autowired
-    public OverdraftService(RetrieveProductDetails productDetails, ObjectMapper objectMapper,
+    public OverdraftService(RetrieveCreditFactoryDetails productDetails, ObjectMapper objectMapper,
                             LoanDisbursementService loanDisbursementService, OverdraftContactRepository overdraftContactRepository,
                             AccountManagementClient accountManagementClient,
                             OverdraftTransactionRepository overdraftTransactionRepository,

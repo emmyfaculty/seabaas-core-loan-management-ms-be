@@ -4,7 +4,7 @@ import com.bazaratech.seabaas.client.account.retriever.AccountRetrieverClient;
 import com.bazaratech.seabaas.client.account.retriever.AccountRetrieverResponseDto;
 import com.bazaratech.seabaas.client.audit.AuditLogPublisherService;
 import com.bazaratech.seabaas.client.charge.ChargeDetailRetriever;
-import com.bazaratech.seabaas.client.product.RetrieveProductDetails;
+import com.bazaratech.seabaas.client.product.RetrieveProductCreditFactoryDetails;
 import com.bazaratech.seabaas.client.tax.TaxDetailRetriever;
 import com.bazaratech.seabaas.client.user.UserProfileDto;
 import com.bazaratech.seabaas.dto.*;
@@ -61,7 +61,7 @@ public class LoanLiquidationService {
     private final LoanDisbursementService loanDisbursementService;
     private final LoanActivityRepository loanActivityRepository;
     private final TaxDetailRetriever taxDetailRetriever;
-    private final RetrieveProductDetails productDetails;
+    private final RetrieveProductCreditFactoryDetails productDetails;
     private final ChargeDetailRetriever chargeDetailsRetriever;
     private final LoanRepaymentScheduleRepository loanRepaymentScheduleRepository;
     private final LoanOutstandingBalanceCalculator loanOutstandingBalanceCalculator;

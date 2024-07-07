@@ -5,25 +5,26 @@ import com.bazaratech.seabaas.dto.ProductResponseDto;
 import com.bazaratech.seabaas.exceptions.InternalErrorException;
 import com.bazaratech.seabaas.exceptions.NotFoundException;
 import com.bazaratech.seabaas.exceptions.UnProcessableEntityException;
-import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
 import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Service;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+
+import java.math.BigDecimal;
 import java.util.Objects;
 import java.util.UUID;
 
 @Service
-public class RetrieveProductDetails {
+public class RetrieveProductCreditFactoryDetails {
 
     private final ProductRetrieverClient productRetrieverClient;
     private final Logger log = LoggerFactory.getLogger(this.getClass());
     private final ObjectMapper objectMapper;
 
 
-    public RetrieveProductDetails(ProductRetrieverClient productRetrieverClient, ObjectMapper objectMapper) {
+    public RetrieveProductCreditFactoryDetails(ProductRetrieverClient productRetrieverClient, ObjectMapper objectMapper) {
         this.productRetrieverClient = productRetrieverClient;
         this.objectMapper = objectMapper;
     }
@@ -49,14 +50,22 @@ public class RetrieveProductDetails {
         }
     }
 
-    public ObligorLimitResponseDto retrieveObligorLimit(String customerCategory, String token){
+    /**
+     * this method is responsible for fetching the obligor limit. However, if the api call fails with a 400 error, this should not affect
+     *
+     * @param customerCategory
+     * @param token
+     * @return
+     */
+    public BigDecimal retrieveObligorLimit(String customerCategory, String token){
         ResponseEntity<ObligorLimitResponseDto> obligorLimitDetails = productRetrieverClient.fetchObligorLimitDetails(customerCategory, token);
 
         if (obligorLimitDetails.getStatusCode().is2xxSuccessful()) {
 
-            return obligorLimitDetails.getBody();
-        } else if (obligorLimitDetails.getStatusCode().is4xxClientError()) {
-            throw new NotFoundException("Obligor limit for customer category: " + customerCategory + " not found");
+            return obligorLimitDetails.getBody().getResponseData() != null ?
+                    obligorLimitDetails.getBody().getResponseData().get(0).getAllowedAmount() : BigDecimal.ZERO;
+        } else if (obligorLimitDetails.getStatusCode().is4xxClientError() ) {
+            return BigDecimal.ZERO;
         } else {
             throw new InternalErrorException("Oops! An error occurred while processing your request. Kindly contact systems administrator");
         }

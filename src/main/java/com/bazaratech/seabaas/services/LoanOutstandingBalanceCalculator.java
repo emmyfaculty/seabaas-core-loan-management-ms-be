@@ -1,7 +1,7 @@
 package com.bazaratech.seabaas.services;
 
 import com.bazaratech.seabaas.client.charge.ChargeDetailRetriever;
-import com.bazaratech.seabaas.client.product.RetrieveProductDetails;
+import com.bazaratech.seabaas.client.product.RetrieveProductCreditFactoryDetails;
 import com.bazaratech.seabaas.client.tax.TaxDetailRetriever;
 import com.bazaratech.seabaas.dto.LoanOutstandingBalanceDto;
 import com.bazaratech.seabaas.dto.OutstandingBalPaidPerScheduleDto;
@@ -30,7 +30,7 @@ import static com.bazaratech.seabaas.util.CommonUtil.roundBigDecimalAmount;
 @Slf4j
 @RequiredArgsConstructor
 public class LoanOutstandingBalanceCalculator {
-    private final RetrieveProductDetails productDetails;
+    private final RetrieveProductCreditFactoryDetails productDetails;
     private final TaxDetailRetriever taxDetailRetriever;
     private final LoanDisbursementService loanDisbursementService;
     private final ChargeDetailRetriever chargeDetailsRetriever;
