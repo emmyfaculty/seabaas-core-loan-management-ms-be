@@ -67,7 +67,7 @@ public interface LoanRepository extends JpaRepository<LoanModel, UUID> {
         "l.isLoanRecord = :isLoanRecord")
     List<LoanSuggestionDto> findAllByAcctNoLikeOrCustomerNameLike(@Param("acctNoOrCustomerName") String acctNoOrCustomerName,
                                                                   @Param("isLoanRecord") boolean isLoanRecord);
-
+                                                                  
     @Transactional
     @Modifying
     @Query("UPDATE LoanModel l SET l.status = :loanStatus WHERE l.loanId = :loanId ")
