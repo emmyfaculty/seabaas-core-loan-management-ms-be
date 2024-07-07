@@ -21,6 +21,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
+
 @Repository
 public interface LoanRepository extends JpaRepository<LoanModel, UUID> {
     List<LoanModel> findByProductIdOrLoanIdAndRequestStatusOrderByDateCreatedDesc(UUID product, UUID id, RequestStatusEnum requestStatus);
@@ -67,7 +68,9 @@ public interface LoanRepository extends JpaRepository<LoanModel, UUID> {
         "l.isLoanRecord = :isLoanRecord")
     List<LoanSuggestionDto> findAllByAcctNoLikeOrCustomerNameLike(@Param("acctNoOrCustomerName") String acctNoOrCustomerName,
                                                                   @Param("isLoanRecord") boolean isLoanRecord);
-                                                                  
+
+
+
     @Transactional
     @Modifying
     @Query("UPDATE LoanModel l SET l.status = :loanStatus WHERE l.loanId = :loanId ")
