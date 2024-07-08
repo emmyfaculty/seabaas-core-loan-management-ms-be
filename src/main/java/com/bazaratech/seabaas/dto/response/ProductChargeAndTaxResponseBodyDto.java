@@ -24,7 +24,6 @@ public class ProductChargeAndTaxResponseBodyDto {
     private Double interestRate;
     private int gracePeriodValue;
     private LoanTenorPeriod gracePeriodTenure;
-    private GracePeriodCalculation gracePeriodCalculation;
     @JsonProperty("chargesTaxesPenalties")
     private Collection<ChargesTaxesPenaltyDto> chargesTaxesPenalties;
 }

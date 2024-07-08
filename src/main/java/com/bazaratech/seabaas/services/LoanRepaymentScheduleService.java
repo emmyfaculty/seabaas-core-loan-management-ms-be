@@ -612,7 +612,7 @@ public class LoanRepaymentScheduleService {
         int gracePeriod = 0;
 
         if (productResponseDto.getResponseData().getChargeAndTaxResponse() != null &&
-                productResponseDto.getResponseData().getChargeAndTaxResponse().getGracePeriodCalculation() != null) {
+                productResponseDto.getResponseData().getChargeAndTaxResponse().getGracePeriodTenure() != null) {
             gracePeriod = switch (productResponseDto.getResponseData().getChargeAndTaxResponse().getGracePeriodTenure()) {
                 case HOURS -> productResponseDto.getResponseData().getChargeAndTaxResponse().getGracePeriodValue();
                 case DAYS ->  productResponseDto.getResponseData().getChargeAndTaxResponse().getGracePeriodValue();
