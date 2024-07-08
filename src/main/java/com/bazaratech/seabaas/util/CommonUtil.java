@@ -62,7 +62,7 @@ public class CommonUtil {
     public static final int HOURS_IN_DAY =  24;
     public static final int WEEKS_IN_MONTH = 4;
 
-    public static final int DECIMAL_RESOLUTION = 3;
+    public static final int DECIMAL_RESOLUTION = 4;
 
 
     static LoanResponseBodyDto loanResponse = new LoanResponseBodyDto();

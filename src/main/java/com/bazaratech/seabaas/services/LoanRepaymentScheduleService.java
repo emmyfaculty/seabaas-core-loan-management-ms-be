@@ -159,7 +159,7 @@ public class LoanRepaymentScheduleService {
         if (loanDetails.getEquityContribution() != null) {
             BigDecimal equityContribution = loanDetails.getPrincipal()
                 .multiply(new BigDecimal(loanDetails.getEquityContribution()))
-                .divide(new BigDecimal(100),  CommonUtil.DECIMAL_RESOLUTION, RoundingMode.HALF_DOWN);
+                .divide(new BigDecimal(100),  CommonUtil.DECIMAL_RESOLUTION, RoundingMode.HALF_EVEN);
 
             loanPrincipal = loanDetails.getPrincipal().subtract(equityContribution);
         } else {
@@ -177,11 +177,11 @@ public class LoanRepaymentScheduleService {
             BigDecimal outstandingPrincipal = loanPrincipal;
 
             if(effectiveInterestRatePerPeriod.getDailyRate()==0.0 ){
-                periodicRepaymentAmount = outstandingPrincipal.divide(new BigDecimal(repaymentDateDto.getRemainTenure()),  CommonUtil.DECIMAL_RESOLUTION, RoundingMode.HALF_DOWN);
+                periodicRepaymentAmount = outstandingPrincipal.divide(new BigDecimal(repaymentDateDto.getRemainTenure()),  CommonUtil.DECIMAL_RESOLUTION, RoundingMode.HALF_EVEN);
             } else {
                 periodicRepaymentAmount = outstandingPrincipal
                     .multiply(BigDecimal.valueOf(effectiveInterestRatePerPeriod.getDailyRate() * Math.pow((1 + effectiveInterestRatePerPeriod.getDailyRate()), repaymentDateDto.getRemainTenure())))
-                    .divide(BigDecimal.valueOf(Math.pow((1 + effectiveInterestRatePerPeriod.getDailyRate()), repaymentDateDto.getRemainTenure()) - 1),  CommonUtil.DECIMAL_RESOLUTION, RoundingMode.HALF_DOWN);
+                    .divide(BigDecimal.valueOf(Math.pow((1 + effectiveInterestRatePerPeriod.getDailyRate()), repaymentDateDto.getRemainTenure()) - 1),  CommonUtil.DECIMAL_RESOLUTION, RoundingMode.HALF_EVEN);
             }
             
             int graceperiodAddition = 0;
@@ -260,10 +260,10 @@ public class LoanRepaymentScheduleService {
             log.info("effectiveTenure: {}", effectiveInterestRatePerPeriod.getTenorInRepaymentPeriodTerms());
             log.info("totalInterestOnLoan: {}", totalInterestOnLoan);
 
-            periodicRepaymentAmount = loanPrincipal.add(totalInterestOnLoan).divide(BigDecimal.valueOf(repaymentDateDto.getRemainTenure()), RoundingMode.HALF_DOWN);
+            periodicRepaymentAmount = loanPrincipal.add(totalInterestOnLoan).divide(BigDecimal.valueOf(repaymentDateDto.getRemainTenure()), RoundingMode.HALF_EVEN);
             BigDecimal outstandingPrincipal = loanPrincipal;
-            BigDecimal installmentPrincipal = loanPrincipal.divide(BigDecimal.valueOf(repaymentDateDto.getRemainTenure()),  CommonUtil.DECIMAL_RESOLUTION, RoundingMode.HALF_DOWN);
-            BigDecimal installmentInterest = totalInterestOnLoan.divide(BigDecimal.valueOf(repaymentDateDto.getRemainTenure()),  CommonUtil.DECIMAL_RESOLUTION, RoundingMode.HALF_DOWN);
+            BigDecimal installmentPrincipal = loanPrincipal.divide(BigDecimal.valueOf(repaymentDateDto.getRemainTenure()),  CommonUtil.DECIMAL_RESOLUTION, RoundingMode.HALF_EVEN);
+            BigDecimal installmentInterest = totalInterestOnLoan.divide(BigDecimal.valueOf(repaymentDateDto.getRemainTenure()),  CommonUtil.DECIMAL_RESOLUTION, RoundingMode.HALF_EVEN);
             
             int graceperiodAddition = 0;
 
@@ -355,7 +355,7 @@ public class LoanRepaymentScheduleService {
 
                 if (loanDetails.getBulletType().equals(BulletType.PRINCIPAL_REPAYMENT)) {
 
-                    periodicRepaymentAmount = outstandingPrincipal.divide(BigDecimal.valueOf(repaymentDateDto.getRemainTenure()), CommonUtil.DECIMAL_RESOLUTION, RoundingMode.HALF_DOWN);
+                    periodicRepaymentAmount = outstandingPrincipal.divide(BigDecimal.valueOf(repaymentDateDto.getRemainTenure()), CommonUtil.DECIMAL_RESOLUTION, RoundingMode.HALF_EVEN);
                     princpalPerSchedule = periodicRepaymentAmount;
                     interestPerSchedule = BigDecimal.ZERO;
                     outstandingPrincipal = outstandingPrincipal.subtract(periodicRepaymentAmount);
@@ -381,7 +381,7 @@ public class LoanRepaymentScheduleService {
 
                 } else {
 
-                    periodicRepaymentAmount = totalInterestOnLoan.divide(BigDecimal.valueOf(repaymentDateDto.getRemainTenure()), CommonUtil.DECIMAL_RESOLUTION, RoundingMode.HALF_DOWN);
+                    periodicRepaymentAmount = totalInterestOnLoan.divide(BigDecimal.valueOf(repaymentDateDto.getRemainTenure()), CommonUtil.DECIMAL_RESOLUTION, RoundingMode.HALF_EVEN);
                     princpalPerSchedule = BigDecimal.ZERO;
                     interestPerSchedule = periodicRepaymentAmount;
                     
