@@ -153,7 +153,6 @@ public class EODService {
                 log.info("EodActivitiesService | STARTED");
 
                 AuditMetaInfoDto auditMetaInfoDto = new AuditMetaInfoDto();
-
                 List<LoanModel> disbursedLoans = loanRepository.findAllByStatus(LoanStatus.DISBURSED);
 
                 executor.execute(() -> {
@@ -375,12 +374,13 @@ public class EODService {
                         LoanRepaymentScheduleModel lastSchedule = loanRepaymentScheduleRepository
                                         .findLastRepaymentSchedule(loan.getLoanId());
 
+
                         if (lastSchedule.getPaymentStatus() == LoanRepaymentStatus.PAID && lastSchedule != null) {
 
                                 closePaidOffLoans(loan.getLoanId(), accessToken, loan.getLoanAccount());
 
                                 log.info("EodActivitiesService | skipped : {} | Loan fully paid off",
-                                loan.getLoanId());
+                                                loan.getLoanId());
 
                                 EODLogDataDto eodLogDataDto = new EODLogDataDto();
                                 BeanUtils.copyProperties(eodLogDataDtoTemplate, eodLogDataDto);
@@ -406,9 +406,8 @@ public class EODService {
                                 return;
                         }
 
-
                         count += 1;
-                        
+
                 }
 
         }
@@ -1005,8 +1004,7 @@ public class EODService {
                         eodLogDataDto.setLogObjects(List.of(eodLogObjectDto));
 
                         logEODActivity(eodLogDataDto);
-                
-                
+
                 } catch (Exception ex) {
 
                         EODLogDataDto eodLogDataDto = new EODLogDataDto();
@@ -1609,7 +1607,7 @@ public class EODService {
         }
 
         public void calculateInterestAccrued(LoanModel loan, String accessToken,
-                        EODLogDataDto eodLogDataDtoTemplate, Boolean executorIsLast)  {
+                        EODLogDataDto eodLogDataDtoTemplate, Boolean executorIsLast) {
                 // calculate interest accured for the day
 
                 log.info("EodActivitiesService | calculating Interest accured for loan | Loan ID: {}",
@@ -1622,10 +1620,10 @@ public class EODService {
                 Double currentInterestAccrued = 0.0;
                 Pair<List<DebitEntries>, List<CreditEntries>> accountingEntries = null;
 
-                try {
+                int j = 0;
+                while (j < loanRepaymentSchedule.size()) {
 
-                        int j = 0;
-                        while (j < loanRepaymentSchedule.size()) {
+                        try {
 
                                 int i = j++; // increment j after assigning to i for use in the loop
                                 accrueInterest = 0.0;
@@ -1780,90 +1778,90 @@ public class EODService {
 
                                 accuralRecordRepository.save(accuralRecord);
 
+                        } catch (Exception e) {
+                                log.error("Error accruing loans", e);
+                                interestAccuralStatus = "FAILED | " + e.getMessage();
+
+                                errorMsg = interestAccuralStatus;
+
+                                log.error(
+                                                "EodActivitiesService | Error processsing interest accrual for loan ID ["
+                                                                + loan.getLoanId() + "]",
+                                                e);
+
+                                EodStatus = "FAILED";
+                                EodMessage = "EodActivitiesService | Error processing interest accrual for loan ID ["
+                                                + loan.getLoanId()
+                                                + "] ";
+                                EodDumoData = e.getMessage();
+
+                                EODRecordModel eodRecord = new EODRecordModel();
+                                eodRecord.setLoanId(loan.getLoanId());
+                                eodRecord.setRunDate(LocalDateTime.now().toLocalDate());
+                                eodRecord.setCreatedAt(LocalDateTime.now());
+                                eodRecord.setStatus(EodStatus);
+
+                                eodRecord.setInterestAccuralStatus(interestAccuralStatus);
+                                eodRecord.setPerformanceClassificationStatus(performanceClassificationStatus);
+                                eodRecord.setPenaltyAccuralStatus(penaltyAccuralStatus);
+                                eodRecord.setPrincipalRepaymentStatus(principalRepaymentStatus);
+                                eodRecord.setInterestRepaymentStatus(interestRepaymentStatus);
+                                eodRecord.setPenaltyRepaymentStatus(penaltyRepaymentStatus);
+                                eodRecord.setChargesRepaymentStatus(chargesRepaymentStatus);
+
+                                eodRecord.setMessage(EodMessage);
+                                eodRecord.setDataDump(EodDumoData);
+                                eodRecord.setApprovedBy("SYSTEM");
+                                eodRecord.setApprovedById(null);
+
+                                eodRecordRepository.save(eodRecord);
+
+                                loan.setLastEodDate(LocalDateTime.now());
+                                loanRepository.save(loan);
+                        } finally {
+
+                                EODLogDataDto eodLogDataDto = new EODLogDataDto();
+
+                                BeanUtils.copyProperties(eodLogDataDtoTemplate, eodLogDataDto);
+
+                                eodLogDataDto.setHasEocRunEnded(executorIsLast);
+
+                                if (StringUtils.isNotEmpty(interestAccuralStatus)
+                                                && interestAccuralStatus.contains("SUCCESS")) {
+                                        eodLogDataDto.setActivityStatus("Successful");
+                                        eodLogDataDto.setLogMessage(String.format("Interest Accrued for %s",
+                                                        loan.getLoanAccount()));
+                                        eodLogDataDto.setTotalSuccessful(1);
+
+                                } else {
+                                        eodLogDataDto.setActivityStatus("Failed");
+                                        eodLogDataDto.setLogMessage(String.format("Failed to accrue interest for %s",
+                                                        loan.getLoanAccount()));
+                                        eodLogDataDto.setTotalFailed(1);
+
+                                }
+
+                                eodLogDataDto.setTimeStamp(LocalDateTime.now());
+
+                                EODLogObjectDto eodLogObjectDto = EODLogObjectDto.builder()
+                                                .calculatedInterest(accrueInterest - currentInterestAccrued)
+                                                .accountNumber(loan.getLoanAccount())
+                                                .interestAccuralLedgerCode(accountingEntries != null ? accountingEntries
+                                                                .getLeft().stream()
+                                                                .map(DebitEntries::getDebitAccountNumber)
+                                                                .collect(Collectors.joining(", ")) : "")
+                                                .interestIncomeLedgerCode(accountingEntries != null ? accountingEntries
+                                                                .getRight().stream()
+                                                                .map(CreditEntries::getCreditAccountNumber)
+                                                                .collect(Collectors.joining(", ")) : "")
+                                                .reasonForFailure(errorMsg)
+                                                .build();
+
+                                eodLogDataDto.setLogObjects(List.of(eodLogObjectDto));
+
+                                logEODActivity(eodLogDataDto);
                         }
-                } catch (Exception e) {
-                        log.error("Error accruing loans", e);
-                        interestAccuralStatus = "FAILED | " + e.getMessage();
 
-                        errorMsg = interestAccuralStatus;
-
-                        log.error(
-                                "EodActivitiesService | Error processsing interest accrual for loan ID ["
-                                                + loan.getLoanId() + "]",
-                                e);
-
-                        EodStatus = "FAILED";
-                        EodMessage = "EodActivitiesService | Error processing interest accrual for loan ID ["
-                                        + loan.getLoanId()
-                                        + "] ";
-                        EodDumoData = e.getMessage();
-
-                        EODRecordModel eodRecord = new EODRecordModel();
-                        eodRecord.setLoanId(loan.getLoanId());
-                        eodRecord.setRunDate(LocalDateTime.now().toLocalDate());
-                        eodRecord.setCreatedAt(LocalDateTime.now());
-                        eodRecord.setStatus(EodStatus);
-
-                        eodRecord.setInterestAccuralStatus(interestAccuralStatus);
-                        eodRecord.setPerformanceClassificationStatus(performanceClassificationStatus);
-                        eodRecord.setPenaltyAccuralStatus(penaltyAccuralStatus);
-                        eodRecord.setPrincipalRepaymentStatus(principalRepaymentStatus);
-                        eodRecord.setInterestRepaymentStatus(interestRepaymentStatus);
-                        eodRecord.setPenaltyRepaymentStatus(penaltyRepaymentStatus);
-                        eodRecord.setChargesRepaymentStatus(chargesRepaymentStatus);
-
-                        eodRecord.setMessage(EodMessage);
-                        eodRecord.setDataDump(EodDumoData);
-                        eodRecord.setApprovedBy("SYSTEM");
-                        eodRecord.setApprovedById(null);
-
-                        eodRecordRepository.save(eodRecord);
-
-                        loan.setLastEodDate(LocalDateTime.now());
-                        loanRepository.save(loan);
-
-                } finally {
-
-                        EODLogDataDto eodLogDataDto = new EODLogDataDto();
-
-                        BeanUtils.copyProperties(eodLogDataDtoTemplate, eodLogDataDto);
-
-                        eodLogDataDto.setHasEocRunEnded(executorIsLast);
-
-                        if (StringUtils.isNotEmpty(interestAccuralStatus)
-                                        && interestAccuralStatus.contains("SUCCESS")) {
-                                eodLogDataDto.setActivityStatus("Successful");
-                                eodLogDataDto.setLogMessage(String.format("Interest Accrued for %s",
-                                                loan.getLoanAccount()));
-                                eodLogDataDto.setTotalSuccessful(1);
-
-                        } else {
-                                eodLogDataDto.setActivityStatus("Failed");
-                                eodLogDataDto.setLogMessage(String.format("Failed to accrue interest for %s",
-                                                loan.getLoanAccount()));
-                                eodLogDataDto.setTotalFailed(1);
-
-                        }
-
-                        eodLogDataDto.setTimeStamp(LocalDateTime.now());
-
-                        EODLogObjectDto eodLogObjectDto = EODLogObjectDto.builder()
-                                        .calculatedInterest(accrueInterest - currentInterestAccrued)
-                                        .accountNumber(loan.getLoanAccount())
-                                        .interestAccuralLedgerCode(accountingEntries != null ? accountingEntries
-                                                        .getLeft().stream()
-                                                        .map(DebitEntries::getDebitAccountNumber)
-                                                        .collect(Collectors.joining(", ")) : "")
-                                        .interestIncomeLedgerCode(accountingEntries != null ? accountingEntries
-                                                        .getRight().stream()
-                                                        .map(CreditEntries::getCreditAccountNumber)
-                                                        .collect(Collectors.joining(", ")) : "")
-                                        .reasonForFailure(errorMsg)
-                                        .build();
-
-                        eodLogDataDto.setLogObjects(List.of(eodLogObjectDto));
-
-                        logEODActivity(eodLogDataDto);
                 }
         }
 

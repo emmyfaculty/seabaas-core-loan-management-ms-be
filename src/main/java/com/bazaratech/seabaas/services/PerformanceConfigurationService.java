@@ -54,6 +54,7 @@ public class PerformanceConfigurationService {
         performanceConfigurationModel.setLm_description(perfomanceConfigurationDto.getName());
         performanceConfigurationModel.setLm_startDpd(perfomanceConfigurationDto.getStartDPD());
         performanceConfigurationModel.setLm_endDpd(perfomanceConfigurationDto.getEndDPD());
+        performanceConfigurationModel.setLm_performanceClassification(perfomanceConfigurationDto.getPerfomanceCategory());
 
         return performanceConfigurationRepository.save(performanceConfigurationModel);
 
