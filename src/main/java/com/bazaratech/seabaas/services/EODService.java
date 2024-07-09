@@ -374,32 +374,6 @@ public class EODService {
                         LoanRepaymentScheduleModel lastSchedule = loanRepaymentScheduleRepository
                                         .findLastRepaymentSchedule(loan.getLoanId());
 
-                        if (lastSchedule == null) {
-                                log.info("EodActivitiesService | skipped : {} | No repayment schedule to process",
-                                                loan.getLoanId());
-
-                                EODLogDataDto eodLogDataDto = new EODLogDataDto();
-                                BeanUtils.copyProperties(eodLogDataDtoTemplate, eodLogDataDto);
-
-                                eodLogDataDto.setHasEocRunEnded(executorIsLast);
-                                eodLogDataDto.setActivityStatus("Successful");
-                                eodLogDataDto.setLogMessage(String.format(
-                                                "EodActivitiesService | No repayment schedule to process for %s",
-                                                loan.getLoanId()));
-                                eodLogDataDto.setTotalSuccessful(1);
-                                eodLogDataDto.setTimeStamp(LocalDateTime.now());
-
-                                EODLogObjectDto eodLogObjectDto = EODLogObjectDto.builder()
-                                                .calculatedInterest(0)
-                                                .accountNumber(loan.getLoanAccount())
-                                                .interestAccuralLedgerCode(null)
-                                                .interestIncomeLedgerCode(null)
-                                                .build();
-
-                                eodLogDataDto.setLogObjects(List.of(eodLogObjectDto));
-                                logEODActivity(eodLogDataDto);
-                                return;
-                        }
 
                         if (lastSchedule.getPaymentStatus() == LoanRepaymentStatus.PAID) {
                                 closePaidOffLoans(loan.getLoanId(), accessToken, loan.getLoanAccount());
