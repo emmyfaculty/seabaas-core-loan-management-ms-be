@@ -121,8 +121,7 @@ public class CommonUtil {
 
     public static ImpactedLedgerDto extractAccountLedger(List<ImpactedLedgerDto> impactedLedgers, final LedgerTypeEnum ledgerType) {
         Optional<ImpactedLedgerDto> impactedLedger = impactedLedgers.stream()
-                .filter(ledger -> ledger.getAllocation().equals(ledgerType))
-                .findFirst();
+                .filter(ledger -> ledger.getGlClass().equals(ledgerType)).findFirst();
 
         if (impactedLedger.isEmpty()) {
             throw new BadRequestException(ledgerType +" Ledger is missing " +
@@ -314,7 +313,9 @@ public class CommonUtil {
 
     public static boolean hasAnyDueDisbursement(LoanRequestModel loanRequest) {
         return (loanRequest.getDisbursements().stream().anyMatch(disbursement ->
-                (disbursement != null && disbursement.getScheduledDisbursementDate() != null && disbursement.getScheduledDisbursementDate().toLocalDate().isEqual(LocalDate.now())) && disbursement.getDisbursementStatus().equals(DisbursementStatusEnum.PENDING)));
+                (disbursement != null && disbursement.getScheduledDisbursementDate() != null &&
+                        (disbursement.getScheduledDisbursementDate().toLocalDate().isBefore(LocalDate.now()) || disbursement.getScheduledDisbursementDate().toLocalDate().isEqual(LocalDate.now()))
+                        && disbursement.getDisbursementStatus().equals(DisbursementStatusEnum.PENDING))));
     }
 
     public static boolean isCorporateLoan(LoanTypesEnum loanType){
