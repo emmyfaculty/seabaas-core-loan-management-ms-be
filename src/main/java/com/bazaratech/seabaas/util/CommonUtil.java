@@ -347,6 +347,7 @@ public class CommonUtil {
         loanResponse.setLoanMaturityDate(existingLoan.getLoanMaturityDate());
         loanResponse.setCreatedOn(existingLoan.getDateCreated());
         loanResponse.setDisbursedDate(existingLoan.getDisburseDate());
+        loanResponse.setLoanRequestType(existingLoan.getLoanRequestType());
         return loanResponse;
     }
 

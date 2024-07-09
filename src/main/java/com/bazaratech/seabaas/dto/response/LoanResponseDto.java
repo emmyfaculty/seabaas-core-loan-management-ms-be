@@ -82,6 +82,7 @@ public class LoanResponseDto {
     private UUID cashInvestmentBookingId;
     private BulletType bulletType;
     private String relationshipOfficerBranch;
+    private LoanRequestType loanRequestType;
     @Setter
     @Getter
     public static class DisbursementTranche {
