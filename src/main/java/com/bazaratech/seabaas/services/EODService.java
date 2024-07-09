@@ -39,7 +39,6 @@ import com.google.common.util.concurrent.MoreExecutors;
 import jakarta.servlet.http.HttpServletRequest;
 
 import org.apache.commons.lang.StringUtils;
-import org.apache.commons.lang3.SerializationUtils;
 import org.apache.commons.lang3.tuple.ImmutablePair;
 import org.apache.commons.lang3.tuple.Pair;
 import org.slf4j.Logger;
@@ -174,7 +173,7 @@ public class EODService {
                                         auditMetaInfoDto.getDebitAccountLedgers(),
                                         auditMetaInfoDto.getCreditAccountLedgers(),
                                         auditMetaInfoDto.getLoanEntryInformation(),
-                                        auditMetaInfoDto.getLoanAmount(), auditMetaInfoDto.getLoanProduct());
+                                        auditMetaInfoDto.getLoanAmount(), auditMetaInfoDto.getLoanProduct(), null, null);
 
                 });
 

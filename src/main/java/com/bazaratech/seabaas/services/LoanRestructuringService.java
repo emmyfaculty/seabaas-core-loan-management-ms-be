@@ -109,7 +109,7 @@ public class LoanRestructuringService {
 
         systemsAuditUtil.populateSuccessCall(auditLogPublisherService, token, userProfileDto, httpServletRequest,
                 new Gson().toJson(request), "", LocalDateTime.now(), "Request-loan-restructure",
-                changedFields.toString(), CommonUtil.safeUUIDConverter(oldLoan.getLoanId()));
+                changedFields.toString(), CommonUtil.safeUUIDConverter(oldLoan.getLoanId()), loanRestructuring.getCustomerId(), loanRestructuring.getAcctNo());
 
         return loanCreationResp;
 
@@ -148,7 +148,7 @@ public class LoanRestructuringService {
         RestructuringLoanResponseDto restructuringLoanResponseDto = buildRestructureLoanResponse(existingLoan);
 
         systemsAuditUtil.populateSuccessCall(auditLogPublisherService, token, userProfile, httpServletRequest, "", "",
-                LocalDateTime.now(), "retrieve-by-loanId-for-restructuring", changedFields.toString(), CommonUtil.safeUUIDConverter(loanId));
+                LocalDateTime.now(), "retrieve-by-loanId-for-restructuring", changedFields.toString(), CommonUtil.safeUUIDConverter(loanId), "", "");
         return new ResponseBodyWrapperDto<>(createResponseStatusDto(), restructuringLoanResponseDto);
 
     }
@@ -233,7 +233,7 @@ public class LoanRestructuringService {
             systemsAuditUtil.populateSuccessCall(auditLogPublisherService,token,userProfileDto,httpServletRequest,
                     mapper.writeValueAsString(loanResponse.getLoan()),mapper.writeValueAsString(loanRequestModel),
                     LocalDateTime.now(),"Loan restructuring review",changedFields.toString(), auditMetaInfoDto.getDebitAccountLedgers(),
-                    auditMetaInfoDto.getCreditAccountLedgers(), auditMetaInfoDto.getLoanEntryInformation(), auditMetaInfoDto.getLoanAmount(), auditMetaInfoDto.getLoanProduct());
+                    auditMetaInfoDto.getCreditAccountLedgers(), auditMetaInfoDto.getLoanEntryInformation(), auditMetaInfoDto.getLoanAmount(), auditMetaInfoDto.getLoanProduct(), loanRestructuring.getCustomerId(), loanRestructuring.getAcctNo());
         } catch (JsonProcessingException e) {
             log.info("LoanRestructuringService | reviewLoanRestructuring | Exception: {}", e.getLocalizedMessage());
         }
@@ -487,7 +487,7 @@ public class LoanRestructuringService {
         } catch (Exception ex) {
             systemsAuditUtil.populateUnsuccessfulCall(auditLogPublisherService, accessToken, userProfileDto,
                     httpServletRequest, new Gson().toJson(request), "", LocalDateTime.now(),
-                    "Approve-loan-restructuring", changedFields.toString(), CommonUtil.safeUUIDConverter(oldLoan.getLoanId()));
+                    "Approve-loan-restructuring", changedFields.toString(), CommonUtil.safeUUIDConverter(oldLoan.getLoanId()), "", "");
             log.error("LoanRestructuringService | Error paying loan restructuring outstanding balance for loan ID ["
                     + oldLoan.getLoanId() + "]", ex);
             extraErrorMessage = ex.getMessage().substring(ex.getMessage().lastIndexOf(":") + 1);

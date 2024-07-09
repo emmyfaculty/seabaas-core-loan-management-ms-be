@@ -14,7 +14,6 @@ import com.bazaratech.seabaas.enums.LoanActivityState;
 import com.bazaratech.seabaas.enums.RequestStatusEnum;
 import com.bazaratech.seabaas.exceptions.NotFoundException;
 import com.bazaratech.seabaas.interfaces.LoanModelInterface;
-import com.bazaratech.seabaas.model.LoanActivityModel;
 import com.bazaratech.seabaas.model.LoanModel;
 import com.bazaratech.seabaas.model.LoanRequestModel;
 import com.bazaratech.seabaas.model.criteriaquery.ApplicationStageCountCriteria;
@@ -43,7 +42,6 @@ import java.util.stream.Collectors;
 
 import static com.bazaratech.seabaas.util.CommonUtil.extractBranchCode;
 import static com.bazaratech.seabaas.util.CommonUtil.logLoanActivities;
-import static com.bazaratech.seabaas.util.DateTimeUtil.getCurrentTimestamp;
 
 public class DashboardFiltersCommonUtil {
     public final static String START_OF_DAY_DATE_FORMAT= "yyyy-MM-dd 00:00:00.0000";
@@ -91,7 +89,7 @@ public class DashboardFiltersCommonUtil {
         }
         recordDashboardSummaryDto.setAll(totalCount);
         systemsAuditUtil.populateSuccessCall(auditLogPublisherService, token, userProfile, httpServletRequest, "", "",
-                startTime, "dashboard-filter-record-summary", "", null);
+                startTime, "dashboard-filter-record-summary", "", null, "", "");
 
         return new ResponseBodyWrapperDto<>(createResponseStatusDto(), recordDashboardSummaryDto);
     }
@@ -182,7 +180,7 @@ public class DashboardFiltersCommonUtil {
         }
         requestDashboardSummaryDto.setAll(totalCount);
         systemsAuditUtil.populateSuccessCall(auditLogPublisherService, token, userProfile, httpServletRequest, "", "",
-                startTime, "dashboard-filter-request-summary", "", null);
+                startTime, "dashboard-filter-request-summary", "", null, "", "");
 
         return new ResponseBodyWrapperDto<>(createResponseStatusDto(), requestDashboardSummaryDto);
     }
@@ -217,7 +215,7 @@ public class DashboardFiltersCommonUtil {
             loanRepository.save(existingLoan);
             // log loan activities
             systemsAuditUtil.populateSuccessCall(auditLogPublisherService, token, userProfile, httpServletRequest,
-                    "", "", startTime, "cancel-loan", "", CommonUtil.safeUUIDConverter(loanId));
+                    "", "", startTime, "cancel-loan", "", CommonUtil.safeUUIDConverter(loanId), "", "");
             logLoanActivities(existingLoan.getLoanId(), "CANCELLED", "Individual loan booking cancelled by " +
                     String.format("%s %s", userProfile.getFirstname(), userProfile.getLastname()), userProfile, "", loanActivityRepository);
 

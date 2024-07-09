@@ -48,4 +48,7 @@ public class AuditDto {
     private String loanAmount;
     private String debitAccountLedger;
     private String creditAccountLedger;
+
+    private String customerId;
+    private String customerAccountId;
 }
