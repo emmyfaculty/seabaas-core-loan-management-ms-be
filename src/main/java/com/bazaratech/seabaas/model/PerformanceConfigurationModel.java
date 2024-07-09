@@ -2,6 +2,8 @@ package com.bazaratech.seabaas.model;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
@@ -10,6 +12,8 @@ import jakarta.persistence.TemporalType;
 import lombok.Getter;
 import lombok.Setter;
 import org.hibernate.annotations.GenericGenerator;
+
+import com.bazaratech.seabaas.enums.PerfomanceConfigurationEnum;
 
 import java.sql.Timestamp;
 import java.util.UUID;
@@ -39,6 +43,10 @@ public class PerformanceConfigurationModel {
 
     @Column(name = "lm_end_dpd")
     private int lm_endDpd;
+
+    @Enumerated(value = EnumType.STRING)
+    @Column(name = "lm_performance_classification")
+    private PerfomanceConfigurationEnum lm_performanceClassification;
 
     @Column(name = "lm_date_created")
     @Temporal(TemporalType.TIMESTAMP)
