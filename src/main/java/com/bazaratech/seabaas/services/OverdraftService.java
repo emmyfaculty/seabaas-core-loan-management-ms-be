@@ -595,6 +595,7 @@ public class OverdraftService {
 
         List<OverdraftContractModel> activeOverdraftContracts = overdraftContactRepository.findAllByStatus("ACTIVE");
         
+        // check for expired overdraft contracts and set to inactive
         for (OverdraftContractModel overdraftContract : activeOverdraftContracts) {
            if(overdraftContract.getExpiryDate() != null && overdraftContract.getExpiryDate().isBefore(LocalDateTime.now())){
                overdraftContract.setStatus("INACTIVE");
@@ -613,6 +614,7 @@ public class OverdraftService {
             if (overdraftContractPromise.isPresent()) {
                 OverdraftContractModel overdraftContract = overdraftContractPromise.get();
 
+                // check if overdraft contract is inactive and has no outstanding balance then make overdraft session inactive
                 if(overdraftContract.getStatus().equals("INACTIVE") && overdraftContract.getTotalPrincipal() == 0.0){
                     overdraftSession.setStatus("INACTIVE");
                     overdraftSessionRepository.save(overdraftSession);
@@ -628,7 +630,9 @@ public class OverdraftService {
 
                 try {
                     // post journal entry for overdraft mapping
-                    postJournalInterestAccural(overdraftContract, overDraftInterest);
+                    if(overDraftInterest > 0.0){
+                        postJournalInterestAccural(overdraftContract, overDraftInterest);
+                    }                  
                 } catch (Exception e) {
                     log.error("Overdraft Session | Exception: ", e);
                     throw new InternalErrorException(
