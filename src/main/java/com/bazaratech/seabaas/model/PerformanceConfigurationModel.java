@@ -45,7 +45,7 @@ public class PerformanceConfigurationModel {
     private int lm_endDpd;
 
     @Enumerated(value = EnumType.STRING)
-    @Column(name = "lm_performance_classification")
+    @Column(name = "lm_performanceClassification")
     private PerfomanceConfigurationEnum lm_performanceClassification;
 
     @Column(name = "lm_date_created")
