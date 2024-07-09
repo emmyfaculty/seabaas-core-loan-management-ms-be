@@ -94,7 +94,7 @@ public class LoanDto {
     private String crmsCode;
     private Timestamp valueDate;
     private Boolean isInsiderLoan;
-    private UUID cashInvestmentBookingId;
+    //private UUID cashInvestmentBookingId;
     private BulletType bulletType;
     private String relationshipOfficerBranch;
 

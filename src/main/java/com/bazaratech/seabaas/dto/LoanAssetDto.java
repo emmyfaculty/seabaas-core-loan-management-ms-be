@@ -15,15 +15,14 @@ import java.util.UUID;
 @JsonIgnoreProperties(ignoreUnknown = true)
 public class LoanAssetDto {
     private UUID id;
-    private UUID assetId;
-    private String assetName;
     private BigDecimal assetValue;
-    private String address;
-    private String fileName;
     private String fileUrl;
+    private UUID requestId;
     private UUID loanId;
-    private UUID collateralId;
-    private String documentContent;
-    private String collateralType;
-    private long linkExpiryTime;
+    private String documentName;
+    private UUID documentId;
+    private String description;
+    private UUID cashInvestmentBookingId;
+    private Boolean isCashCollateral;
+    private UUID documentReferenceId;
 }

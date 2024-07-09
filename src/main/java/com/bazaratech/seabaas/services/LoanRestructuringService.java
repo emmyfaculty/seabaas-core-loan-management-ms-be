@@ -57,6 +57,7 @@ public class LoanRestructuringService {
     private final LoanDisbursementService loanDisbursementService;
     private final LoanActivityRepository loanActivityRepository;
     private final RetrieveProductCreditFactoryDetails productDetails;
+    private final LoanAssetRepository loanAssetRepository;
     private final PropConfigs propConfigs;
     ObjectMapper mapper = new ObjectMapper();
     public static final String POSTED_TAX_AMOUNT = "tax";
@@ -297,7 +298,7 @@ public class LoanRestructuringService {
             loanRequestModel.setLastModifiedById(userProfile.getId());
             loanRequestModel.setLastModifiedDate(getCurrentTimestamp());
             LoanRequestModel updatedLoanRequest = loanRequestRepository.save(loanRequestModel);
-            return getLoanResponseBodyDto(updatedLoanRequest);
+            return getLoanResponseBodyDto(updatedLoanRequest, loanAssetRepository);
         }
 
         if (isACorporateLoan(loanRequestModel.getLoanTypeName())) {
@@ -368,7 +369,7 @@ public class LoanRestructuringService {
         }
 
         requestWrapper.setLoan(loanDto);
-        requestWrapper.setCollateral(request.getCollateral());
+        requestWrapper.setCollaterals(request.getCollaterals());
         return requestWrapper;
     }
 

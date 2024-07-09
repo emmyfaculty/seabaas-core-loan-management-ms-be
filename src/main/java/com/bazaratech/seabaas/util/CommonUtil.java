@@ -19,6 +19,7 @@ import com.bazaratech.seabaas.exceptions.BadRequestException;
 import com.bazaratech.seabaas.exceptions.InsufficientFundsException;
 import com.bazaratech.seabaas.model.*;
 import com.bazaratech.seabaas.repository.LoanActivityRepository;
+import com.bazaratech.seabaas.repository.LoanAssetRepository;
 import com.bazaratech.seabaas.repository.LoanRepository;
 import com.bazaratech.seabaas.repository.LoanRequestRepository;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -349,7 +350,7 @@ public class CommonUtil {
         return loanResponse;
     }
 
-    public static  LoanResponseBodyDto getLoanResponseBodyDto(LoanRequestModel existingLoanRequest) {
+    public static  LoanResponseBodyDto getLoanResponseBodyDto(LoanRequestModel existingLoanRequest, LoanAssetRepository loanAssetRepository) {
         loanResponse = new LoanResponseBodyDto();
         loanResponse.setLoan(convertModelToDto(existingLoanRequest));
         loanResponse.setLoanAccount(existingLoanRequest.getLoanAccount());
@@ -371,6 +372,10 @@ public class CommonUtil {
         loanResponse.setCreatedOn(existingLoanRequest.getDateCreated());
         loanResponse.setReviewedOn(existingLoanRequest.getReviewedDate());
         loanResponse.setBookedDate(existingLoanRequest.getDateCreated());
+
+        List<LoanAssetModel> loanAssetModelList = loanAssetRepository.findAllByRequestId(existingLoanRequest.getRequestId());
+        loanResponse.setCollaterals(loanAssetModelList);
+
         return loanResponse;
     }
 

@@ -9,6 +9,7 @@ import com.google.gson.Gson;
 import org.apache.commons.lang.StringUtils;
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Service;
 
 import java.io.BufferedReader;
@@ -220,6 +221,7 @@ public class SystemsAuditUtil {
         return now.format(formatter);
     }
 
+    @Async
     public void populateSuccessCall(AuditLogPublisherService auditLogPublisherService, String token,
                                                 UserProfileDto userProfile, HttpServletRequest httpServletRequest,
                                                 String request, String oldPayload, LocalDateTime startTime, String activityType, String affectedColumns,

@@ -93,7 +93,7 @@ public class LoanDraftDto {
     private String customerBranch;
     private Timestamp valueDate;
     private Boolean isInsiderLoan;
-    private UUID cashInvestmentBookingId;
+    //private UUID cashInvestmentBookingId;
     private BulletType bulletType;
     private String relationshipOfficerBranch;
 

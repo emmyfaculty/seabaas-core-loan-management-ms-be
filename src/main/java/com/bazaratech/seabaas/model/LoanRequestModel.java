@@ -393,9 +393,11 @@ public class LoanRequestModel implements LoanModelInterface, Serializable {
 
     @Column(name = "lm_insider_loan")
     private Boolean isInsiderLoan;
-
+/*
     @Column(name = "lm_investment_booking_id")
     private UUID cashInvestmentBookingId;
+
+ */
 
     @Column(name = "lm_bullet_type")
     @Enumerated(value = EnumType.STRING)
