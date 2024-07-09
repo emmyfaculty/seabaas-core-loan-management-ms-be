@@ -26,10 +26,7 @@ public interface LoanRepaymentScheduleRepository extends JpaRepository<LoanRepay
     Iterable<LoanRepaymentScheduleModel> findAllByPaymentStatusAndDueDateBefore(LoanRepaymentStatus status, LocalDateTime date);
 
     @Query("from LoanRepaymentScheduleModel where paymentStatus != 'PAID'")
-    Iterable<LoanRepaymentScheduleModel> findAllUnpaidSchedules();
-
-    @Query("from LoanRepaymentScheduleModel where paymentStatus IN ('DUE, LATE,PARTIALLY_PAID')")
-    List<LoanRepaymentScheduleModel> findAllUnpaidAndDueSchedules();
+    List<LoanRepaymentScheduleModel> findAllUnpaidSchedules();
 
     @Transactional
     @Modifying
@@ -43,7 +40,7 @@ public interface LoanRepaymentScheduleRepository extends JpaRepository<LoanRepay
     @Query("from LoanRepaymentScheduleModel where paymentStatus != 'PAID' and loanId = ?1 order by dueDate asc limit 1")
     LoanRepaymentScheduleModel findOldestUnpaidSchedule(UUID loanId);
 
-    @Query("from LoanRepaymentScheduleModel where loanId = ?1 order by dueDate asc limit 1")
+    @Query("from LoanRepaymentScheduleModel where loanId = ?1 order by dueDate desc limit 1")
     LoanRepaymentScheduleModel findLastRepaymentSchedule(UUID loanId);
 
     @Query("select sum(interestAccrued) from LoanRepaymentScheduleModel where paymentStatus != 'PAID' and loanId = ?1")

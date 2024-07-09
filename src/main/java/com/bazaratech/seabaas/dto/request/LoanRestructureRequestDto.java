@@ -1,6 +1,8 @@
 package com.bazaratech.seabaas.dto.request;
 
+import com.bazaratech.seabaas.dto.LoanAssetDto;
 import com.bazaratech.seabaas.dto.LoanDto;
+import com.bazaratech.seabaas.model.LoanAssetModel;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.NotNull;
@@ -25,5 +27,5 @@ public class LoanRestructureRequestDto implements Serializable {
     @DecimalMin(value = "1.00", message = "new principal be at least 1.00")
     private BigDecimal newPrincipal;
     private LoanDto loan;
-    private List<UUID> collateral;
+    private List<LoanAssetModel> collaterals;
 }

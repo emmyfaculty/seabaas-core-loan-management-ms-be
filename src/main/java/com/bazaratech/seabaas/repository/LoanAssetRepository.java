@@ -13,5 +13,5 @@ public interface LoanAssetRepository extends JpaRepository<LoanAssetModel, UUID>
     List<LoanAssetModel> findByLoanId(UUID loanId);
     List<LoanAssetModel> findAllByLoanId(UUID loanId);
     List<LoanAssetModel> findAllByRequestId(UUID requestId);
-    Optional<LoanAssetModel> findByCollateralId(UUID collateralId);
+    //Optional<LoanAssetModel> findByCollateralId(UUID collateralId);
 }

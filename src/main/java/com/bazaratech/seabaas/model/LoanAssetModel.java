@@ -30,23 +30,8 @@ public class LoanAssetModel implements Serializable {
     private UUID id;
 
     @Basic(optional = false)
-    @Lob
-    @Column(name = "lm_asset_id")
-    private UUID assetId;
-
-    @Basic(optional = false)
-    @Column(name = "lm_asset_name")
-    private String assetName;
-
-    @Basic(optional = false)
     @Column(name = "lm_asset_value")
     private BigDecimal assetValue;
-
-    @Column(name = "lm_address")
-    private String address;
-
-    @Column(name = "lm_file_name")
-    private String fileName;
 
     @Basic(optional = false)
     @Column(name = "lm_file_url")
@@ -58,17 +43,20 @@ public class LoanAssetModel implements Serializable {
     @Column(name = "lm_loan_id")
     private UUID loanId;
 
-    @Column(name = "lm_document_content")
-    private String documentContent;
+    @Column(name = "lm_document_name")
+    private String documentName;
 
-    @Column(name = "lm_collateral_Id")
-    private UUID collateralId;
+    @Column(name = "lm_document_Id")
+    private UUID documentId;
 
-    @Column(name = "lm_collateral_type")
-    private String collateralType;
-    @Column(name = "lm_link_expiry_time")
-    private long linkExpiryTime;
+    @Column(name = "lm_description")
+    private String description;
     @Column(name = "lm_investment_booking_id")
     private UUID cashInvestmentBookingId;
+    @Column(name = "lm_is_cash_collateral")
+    private Boolean isCashCollateral;
+
+    @Column(name = "lm_document_reference_id")
+    private UUID documentReferenceId;
 }
 

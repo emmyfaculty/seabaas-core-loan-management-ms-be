@@ -114,7 +114,7 @@ public class LoanLiquidationService {
 
             systemsAuditUtil.populateSuccessCall(auditLogPublisherService,token,userProfileDto,httpServletRequest, mapper.writeValueAsString(loanLiquidationRequestDto)
                     ,"",LocalDateTime.now(),"full loan liquidation", changedFields.toString(), "", "",  loan.getLoanId().toString(),
-                    loan.getPrincipal().toString(), loan.getProductId().toString());
+                    loan.getPrincipal().toString(), loan.getProductId().toString(), loan.getCustomerId(), loan.getAcctNo());
 
             logLoanActivities(loan.getLoanId(), "FULL LOAN LIQUIDATION REQUEST", "Full loan liquidation request initiated by " + userProfileDto.getFirstname(), userProfileDto, "REVIEW", loanActivityRepository);
 
@@ -124,7 +124,7 @@ public class LoanLiquidationService {
             systemsAuditUtil.populateUnsuccessfulCall(auditLogPublisherService,token,userProfileDto,httpServletRequest,
                     mapper.writeValueAsString(loanLiquidationRequestDto),"",LocalDateTime.now(),
                     "full loan liquidation", changedFields.toString(), "", "",
-                    loanLiquidationRequestDto.getLoanId().toString(), "", "");
+                    loanLiquidationRequestDto.getLoanId().toString(), "", "", "", "");
             throw ex;
         }
     }
@@ -167,7 +167,7 @@ public class LoanLiquidationService {
 
             systemsAuditUtil.populateSuccessCall(auditLogPublisherService,token,userProfileDto,httpServletRequest, mapper.writeValueAsString(loanLiquidationRequestDto)
                     ,"",LocalDateTime.now(),"Partial loan liquidation", changedFields.toString(), "", "",  loan.getLoanId().toString(),
-                    loan.getPrincipal().toString(), loan.getProductId().toString());
+                    loan.getPrincipal().toString(), loan.getProductId().toString(), loan.getCustomerId(), loan.getAcctNo());
 
             logLoanActivities(loan.getLoanId(), "PARTIAL LOAN LIQUIDATION REQUEST", "Partial loan liquidation request initiated by " + userProfileDto.getFirstname(), userProfileDto, "REVIEW", loanActivityRepository);
             return new ResponseBodyWrapperDto<>(createResponseStatusDto(), "Loan Liquidation request created Successfully");
@@ -175,7 +175,7 @@ public class LoanLiquidationService {
             systemsAuditUtil.populateUnsuccessfulCall(auditLogPublisherService,token,userProfileDto,httpServletRequest,
                     mapper.writeValueAsString(loanLiquidationRequestDto),"",LocalDateTime.now(),
                     "Partial loan liquidation", changedFields.toString(), "", "",
-                    loanLiquidationRequestDto.getLoanId().toString(), "", "");
+                    loanLiquidationRequestDto.getLoanId().toString(), "", "", "", "");
 
             throw ex;
         }
@@ -245,7 +245,7 @@ public class LoanLiquidationService {
 
             systemsAuditUtil.populateSuccessCall(auditLogPublisherService,token,userProfileDto,httpServletRequest, mapper.writeValueAsString(requestReviewDto)
                     ,mapper.writeValueAsString(loan), LocalDateTime.now(),"Review full loan liquidation", changedFields.toString(), auditMetaInfoDto.getDebitAccountLedgers(), auditMetaInfoDto.getCreditAccountLedgers(),  loan.getLoanId().toString(),
-                    loan.getPrincipal().toString(), loan.getProductId().toString());
+                    loan.getPrincipal().toString(), loan.getProductId().toString(), loan.getCustomerId(), loan.getAcctNo());
 
             logLoanActivities(loan.getLoanId(), loanActivityState, loanActivityComment + userProfileDto.getFirstname(), userProfileDto, loanActivityNextAction, loanActivityRepository);
             return new ResponseBodyWrapperDto<>(createResponseStatusDto(), responseMessage);
@@ -254,7 +254,7 @@ public class LoanLiquidationService {
             systemsAuditUtil.populateUnsuccessfulCall(auditLogPublisherService,token,userProfileDto,httpServletRequest,
                     mapper.writeValueAsString(requestReviewDto), mapper.writeValueAsString(loan == null ? "" : loan), LocalDateTime.now(),
                     "Review full loan liquidation", changedFields.toString(), auditMetaInfoDto.getDebitAccountLedgers(), auditMetaInfoDto.getCreditAccountLedgers(),
-                    loan == null ? "" : loan.getLoanId().toString(), loan == null ? "" : loan.getPrincipal().toString(), loan == null ? "" : loan.getProductId().toString());
+                    loan == null ? "" : loan.getLoanId().toString(), loan == null ? "" : loan.getPrincipal().toString(), loan == null ? "" : loan.getProductId().toString(), "", "");
 
             throw ex;
         }
@@ -329,7 +329,7 @@ public class LoanLiquidationService {
 
             systemsAuditUtil.populateSuccessCall(auditLogPublisherService,token,userProfileDto,httpServletRequest, mapper.writeValueAsString(requestReviewDto)
                     ,mapper.writeValueAsString(loan), LocalDateTime.now(),"Review partial loan liquidation", changedFields.toString(), auditMetaInfoDto.getDebitAccountLedgers(), auditMetaInfoDto.getCreditAccountLedgers(),  loan.getLoanId().toString(),
-                    loan.getPrincipal().toString(), loan.getProductId().toString());
+                    loan.getPrincipal().toString(), loan.getProductId().toString(), loan.getCustomerId(), loan.getAcctNo());
 
             logLoanActivities(loan.getLoanId(), loanActivityState, loanActivityComment + userProfileDto.getFirstname(), userProfileDto, loanActivityNextAction, loanActivityRepository);
             return new ResponseBodyWrapperDto<>(createResponseStatusDto(), responseMessage);
@@ -338,7 +338,7 @@ public class LoanLiquidationService {
             systemsAuditUtil.populateUnsuccessfulCall(auditLogPublisherService,token,userProfileDto,httpServletRequest,
                     mapper.writeValueAsString(requestReviewDto), mapper.writeValueAsString(loan == null ? "" : loan), LocalDateTime.now(),
                     "Review full loan liquidation", changedFields.toString(), auditMetaInfoDto.getDebitAccountLedgers(), auditMetaInfoDto.getCreditAccountLedgers(),
-                    loan == null ? "" : loan.getLoanId().toString(), loan == null ? "" : loan.getPrincipal().toString(), loan == null ? "" : loan.getProductId().toString());
+                    loan == null ? "" : loan.getLoanId().toString(), loan == null ? "" : loan.getPrincipal().toString(), loan == null ? "" : loan.getProductId().toString(), "", "");
 
             throw ex;
         }

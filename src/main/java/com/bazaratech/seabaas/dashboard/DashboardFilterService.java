@@ -18,30 +18,26 @@ import com.bazaratech.seabaas.model.LoanModel;
 import com.bazaratech.seabaas.model.LoanRequestModel;
 import com.bazaratech.seabaas.model.criteriaquery.ApplicationStageCountCriteria;
 import com.bazaratech.seabaas.repository.LoanActivityRepository;
+import com.bazaratech.seabaas.repository.LoanAssetRepository;
 import com.bazaratech.seabaas.repository.LoanRepository;
 import com.bazaratech.seabaas.repository.LoanRequestRepository;
 import com.bazaratech.seabaas.util.DashboardFiltersCommonUtil;
 import com.bazaratech.seabaas.util.SystemsAuditUtil;
-import com.google.common.base.Strings;
-import jakarta.persistence.criteria.Predicate;
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
-import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
 
 import java.sql.Timestamp;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
-import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
-import java.util.stream.Collectors;
 
 import static com.bazaratech.seabaas.util.CommonUtil.getLoanResponseBodyDto;
 import static com.bazaratech.seabaas.util.DashboardFiltersCommonUtil.END_OF_DAY_DATE_FORMAT;
@@ -66,16 +62,18 @@ public class DashboardFilterService {
     private final String PRODUCT_TYPE_NAME = LoanTypesEnum.INDIVIDUAL.name();
     List<String> LOAN_TYPES = Arrays.asList(LoanTypesEnum.INDIVIDUAL.name(),null);
     Map<String, String> changedFields = new HashMap<>();
+    private final LoanAssetRepository loanAssetRepository;
 
     public DashboardFilterService(LoanRepository loanRepository,
                                   LoanRequestRepository loanRequestRepository, LoanActivityRepository loanActivityRepository, SystemsAuditUtil systemsAuditUtil,
-                                  AuditLogPublisherService auditLogPublisherService, ApplicationStageCountCriteria applicationStageCountCriteria) {
+                                  AuditLogPublisherService auditLogPublisherService, ApplicationStageCountCriteria applicationStageCountCriteria, LoanAssetRepository loanAssetRepository) {
         this.loanRepository = loanRepository;
         this.loanRequestRepository = loanRequestRepository;
         this.loanActivityRepository = loanActivityRepository;
         this.systemsAuditUtil = systemsAuditUtil;
         this.auditLogPublisherService = auditLogPublisherService;
         this.applicationStageCountCriteria = applicationStageCountCriteria;
+        this.loanAssetRepository = loanAssetRepository;
     }
 
 
@@ -95,7 +93,7 @@ public class DashboardFilterService {
                     return loanResponse;
                 });
         systemsAuditUtil.populateSuccessCall(auditLogPublisherService,token,userProfile,httpServletRequest, "",""
-                ,startTime,"dashboard-filter", changedFields.toString(), null);
+                ,startTime,"dashboard-filter", changedFields.toString(), null, "", "");
         return new ResponseBodyWrapperDto<>(createResponseStatusDto(), loans);
     }
 
@@ -143,7 +141,7 @@ public class DashboardFilterService {
             return loanResponse;
         });
         systemsAuditUtil.populateSuccessCall(auditLogPublisherService,token,userProfile,httpServletRequest,
-                "","",startTime,"dashboard-loan-record-filters", changedFields.toString(), null);
+                "","",startTime,"dashboard-loan-record-filters", changedFields.toString(), null, "", "");
         return new ResponseBodyWrapperDto<>(createResponseStatusDto(), loanDtoPage);
     }
 
@@ -171,11 +169,11 @@ public class DashboardFilterService {
 
         // Convert entities to DTOs
         Page<LoanResponseBodyDto> loanDtoPage = loansPage.map(loanRequest -> {
-            loanResponse = getLoanResponseBodyDto(loanRequest);
+            loanResponse = getLoanResponseBodyDto(loanRequest, loanAssetRepository);
             return loanResponse;
         });
         systemsAuditUtil.populateSuccessCall(auditLogPublisherService,token,userProfile,httpServletRequest,
-                "","",startTime,"dashboard-loan-request-filter", changedFields.toString(), null);
+                "","",startTime,"dashboard-loan-request-filter", changedFields.toString(), null, "", "");
         return new ResponseBodyWrapperDto<>(createResponseStatusDto(), loanDtoPage);
     }
 

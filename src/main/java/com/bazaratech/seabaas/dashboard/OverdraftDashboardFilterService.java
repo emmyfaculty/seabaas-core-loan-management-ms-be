@@ -18,6 +18,7 @@ import com.bazaratech.seabaas.model.LoanModel;
 import com.bazaratech.seabaas.model.LoanRequestModel;
 import com.bazaratech.seabaas.model.criteriaquery.ApplicationStageCountCriteria;
 import com.bazaratech.seabaas.repository.LoanActivityRepository;
+import com.bazaratech.seabaas.repository.LoanAssetRepository;
 import com.bazaratech.seabaas.repository.LoanRepository;
 import com.bazaratech.seabaas.repository.LoanRequestRepository;
 import com.bazaratech.seabaas.util.DashboardFiltersCommonUtil;
@@ -60,16 +61,18 @@ public class OverdraftDashboardFilterService {
     private final String PRODUCT_TYPE_NAME = LoanTypesEnum.OVERDRAFT.name();
     List<String> LOAN_TYPES = List.of(LoanTypesEnum.OVERDRAFT.name());
     Map<String, String> changedFields = new HashMap<>();
+    private final LoanAssetRepository loanAssetRepository;
 
     public OverdraftDashboardFilterService(LoanRepository loanRepository,
                                            LoanRequestRepository loanRequestRepository, LoanActivityRepository loanActivityRepository, SystemsAuditUtil systemsAuditUtil,
-                                           AuditLogPublisherService auditLogPublisherService, ApplicationStageCountCriteria applicationStageCountCriteria) {
+                                           AuditLogPublisherService auditLogPublisherService, ApplicationStageCountCriteria applicationStageCountCriteria, LoanAssetRepository loanAssetRepository) {
         this.loanRepository = loanRepository;
         this.loanRequestRepository = loanRequestRepository;
         this.loanActivityRepository = loanActivityRepository;
         this.systemsAuditUtil = systemsAuditUtil;
         this.auditLogPublisherService = auditLogPublisherService;
         this.applicationStageCountCriteria = applicationStageCountCriteria;
+        this.loanAssetRepository = loanAssetRepository;
     }
 
     /**
@@ -97,7 +100,7 @@ public class OverdraftDashboardFilterService {
                     return loanResponse;
                 });
         systemsAuditUtil.populateSuccessCall(auditLogPublisherService,token,userProfile,httpServletRequest, "",""
-                ,startTime,"dashboard-filter", changedFields.toString(), null);
+                ,startTime,"dashboard-filter", changedFields.toString(), null, "", "");
         return new ResponseBodyWrapperDto<>(createResponseStatusDto(), loans);
     }
 
@@ -142,7 +145,7 @@ public class OverdraftDashboardFilterService {
             return loanResponse;
         });
         systemsAuditUtil.populateSuccessCall(auditLogPublisherService,token,userProfile,httpServletRequest,
-                "","",startTime,"dashboard-loan-record-filters", changedFields.toString(), null);
+                "","",startTime,"dashboard-loan-record-filters", changedFields.toString(), null, "", "");
         return new ResponseBodyWrapperDto<>(createResponseStatusDto(), loanDtoPage);
     }
 
@@ -171,12 +174,12 @@ public class OverdraftDashboardFilterService {
 
         // Convert entities to DTOs
         Page<LoanResponseBodyDto> loanDtoPage = loansPage.map(loanRequest -> {
-            loanResponse = getLoanResponseBodyDto(loanRequest);
+            loanResponse = getLoanResponseBodyDto(loanRequest, loanAssetRepository);
 
             return loanResponse;
         });
         systemsAuditUtil.populateSuccessCall(auditLogPublisherService,token,userProfile,httpServletRequest,
-                "","",startTime,"dashboard-loan-request-filter", changedFields.toString(), null);
+                "","",startTime,"dashboard-loan-request-filter", changedFields.toString(), null, "", "");
         return new ResponseBodyWrapperDto<>(createResponseStatusDto(), loanDtoPage);
     }
 

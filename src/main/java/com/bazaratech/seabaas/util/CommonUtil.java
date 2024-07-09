@@ -19,6 +19,7 @@ import com.bazaratech.seabaas.exceptions.BadRequestException;
 import com.bazaratech.seabaas.exceptions.InsufficientFundsException;
 import com.bazaratech.seabaas.model.*;
 import com.bazaratech.seabaas.repository.LoanActivityRepository;
+import com.bazaratech.seabaas.repository.LoanAssetRepository;
 import com.bazaratech.seabaas.repository.LoanRepository;
 import com.bazaratech.seabaas.repository.LoanRequestRepository;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -62,7 +63,7 @@ public class CommonUtil {
     public static final int HOURS_IN_DAY =  24;
     public static final int WEEKS_IN_MONTH = 4;
 
-    public static final int DECIMAL_RESOLUTION = 3;
+    public static final int DECIMAL_RESOLUTION = 4;
 
 
     static LoanResponseBodyDto loanResponse = new LoanResponseBodyDto();
@@ -121,8 +122,7 @@ public class CommonUtil {
 
     public static ImpactedLedgerDto extractAccountLedger(List<ImpactedLedgerDto> impactedLedgers, final LedgerTypeEnum ledgerType) {
         Optional<ImpactedLedgerDto> impactedLedger = impactedLedgers.stream()
-                .filter(ledger -> ledger.getAllocation().equals(ledgerType))
-                .findFirst();
+                .filter(ledger -> ledger.getGlClass().equals(ledgerType)).findFirst();
 
         if (impactedLedger.isEmpty()) {
             throw new BadRequestException(ledgerType +" Ledger is missing " +
@@ -314,7 +314,9 @@ public class CommonUtil {
 
     public static boolean hasAnyDueDisbursement(LoanRequestModel loanRequest) {
         return (loanRequest.getDisbursements().stream().anyMatch(disbursement ->
-                (disbursement != null && disbursement.getScheduledDisbursementDate() != null && disbursement.getScheduledDisbursementDate().toLocalDate().isEqual(LocalDate.now())) && disbursement.getDisbursementStatus().equals(DisbursementStatusEnum.PENDING)));
+                (disbursement != null && disbursement.getScheduledDisbursementDate() != null &&
+                        (disbursement.getScheduledDisbursementDate().toLocalDate().isBefore(LocalDate.now()) || disbursement.getScheduledDisbursementDate().toLocalDate().isEqual(LocalDate.now()))
+                        && disbursement.getDisbursementStatus().equals(DisbursementStatusEnum.PENDING))));
     }
 
     public static boolean isCorporateLoan(LoanTypesEnum loanType){
@@ -345,10 +347,11 @@ public class CommonUtil {
         loanResponse.setLoanMaturityDate(existingLoan.getLoanMaturityDate());
         loanResponse.setCreatedOn(existingLoan.getDateCreated());
         loanResponse.setDisbursedDate(existingLoan.getDisburseDate());
+        loanResponse.setLoanRequestType(existingLoan.getLoanRequestType());
         return loanResponse;
     }
 
-    public static  LoanResponseBodyDto getLoanResponseBodyDto(LoanRequestModel existingLoanRequest) {
+    public static  LoanResponseBodyDto getLoanResponseBodyDto(LoanRequestModel existingLoanRequest, LoanAssetRepository loanAssetRepository) {
         loanResponse = new LoanResponseBodyDto();
         loanResponse.setLoan(convertModelToDto(existingLoanRequest));
         loanResponse.setLoanAccount(existingLoanRequest.getLoanAccount());
@@ -370,6 +373,10 @@ public class CommonUtil {
         loanResponse.setCreatedOn(existingLoanRequest.getDateCreated());
         loanResponse.setReviewedOn(existingLoanRequest.getReviewedDate());
         loanResponse.setBookedDate(existingLoanRequest.getDateCreated());
+
+        List<LoanAssetModel> loanAssetModelList = loanAssetRepository.findAllByRequestId(existingLoanRequest.getRequestId());
+        loanResponse.setCollaterals(loanAssetModelList);
+
         return loanResponse;
     }
 
