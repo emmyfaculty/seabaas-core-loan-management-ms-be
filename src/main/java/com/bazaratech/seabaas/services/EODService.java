@@ -179,7 +179,7 @@ public class EODService {
                 });
 
                 List<LoanRepaymentScheduleModel> loansDueForRepayment = loanRepaymentScheduleRepository
-                                .findAllUnpaidAndDueSchedules();
+                                .findAllUnpaidSchedules();
 
                 executor.execute(() -> {
                         processEODForDueRepayments(accessToken, loansDueForRepayment, eodRunTriggerDto);
@@ -370,12 +370,14 @@ public class EODService {
                                 return;
                         }
 
+                        calculateInterestAccrued(loan, accessToken, eodLogDataDtoTemplate, executorIsLast);
+
                         // check if loan is paid off
                         LoanRepaymentScheduleModel lastSchedule = loanRepaymentScheduleRepository
                                         .findLastRepaymentSchedule(loan.getLoanId());
 
+                        if (lastSchedule.getPaymentStatus() == LoanRepaymentStatus.PAID && lastSchedule != null) {
 
-                        if (lastSchedule.getPaymentStatus() == LoanRepaymentStatus.PAID) {
                                 closePaidOffLoans(loan.getLoanId(), accessToken, loan.getLoanAccount());
 
                                 log.info("EodActivitiesService | skipped : {} | Loan fully paid off",
@@ -406,7 +408,6 @@ public class EODService {
                         }
 
 
-                        calculateInterestAccrued(loan, accessToken, eodLogDataDtoTemplate, executorIsLast);
                         count += 1;
                         
                 }

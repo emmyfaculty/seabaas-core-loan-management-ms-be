@@ -26,10 +26,7 @@ public interface LoanRepaymentScheduleRepository extends JpaRepository<LoanRepay
     Iterable<LoanRepaymentScheduleModel> findAllByPaymentStatusAndDueDateBefore(LoanRepaymentStatus status, LocalDateTime date);
 
     @Query("from LoanRepaymentScheduleModel where paymentStatus != 'PAID'")
-    Iterable<LoanRepaymentScheduleModel> findAllUnpaidSchedules();
-
-    @Query("from LoanRepaymentScheduleModel where paymentStatus IN ('DUE, LATE, PARTIALLY_PAID')")
-    List<LoanRepaymentScheduleModel> findAllUnpaidAndDueSchedules();
+    List<LoanRepaymentScheduleModel> findAllUnpaidSchedules();
 
     @Transactional
     @Modifying
