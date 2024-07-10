@@ -327,7 +327,7 @@ public class CommonUtil {
         return loanType != null && loanType.equals(LoanTypesEnum.OVERDRAFT);
     }
 
-    public static  LoanResponseBodyDto getLoanResponseBodyDto(LoanModel existingLoan) {
+    public static  LoanResponseBodyDto getLoanResponseBodyDto(LoanModel existingLoan, LoanRequestRepository loanRequestRepository, LoanAssetRepository loanAssetRepository) {
         loanResponse = new LoanResponseBodyDto();
         loanResponse.setLoan(convertModelToDto(existingLoan));
         loanResponse.setLoanAccount(existingLoan.getLoanAccount());
@@ -348,6 +348,14 @@ public class CommonUtil {
         loanResponse.setCreatedOn(existingLoan.getDateCreated());
         loanResponse.setDisbursedDate(existingLoan.getDisburseDate());
         loanResponse.setLoanRequestType(existingLoan.getLoanRequestType());
+
+        List<LoanRequestModel> loanRequestModel = loanRequestRepository.findByLoanId(existingLoan.getLoanId()).stream().toList();
+        if (loanRequestModel.size() > 0) {
+            LoanRequestModel loanRequest = loanRequestModel.get(0);
+            List<LoanAssetModel> loanAssetModelList = loanAssetRepository.findAllByRequestId(loanRequest.getRequestId());
+            loanResponse.setCollaterals(loanAssetModelList);
+        }
+
         return loanResponse;
     }
 
@@ -569,7 +577,7 @@ public class CommonUtil {
         accountOpeningRequestDto.setTenantId(loanModel.getTenantId());
         accountOpeningRequestDto.setFreezeCode(propConfigs.getFreezeCode());
         accountOpeningRequestDto.setAccountCategory(BigDecimal.valueOf(Long.parseLong(propConfigs.getAccountCategory())));
-        accountOpeningRequestDto.setParentLedgerId(loanModel.getDisbursementAccountLedgerId());
+        accountOpeningRequestDto.setSubLedgerId(loanModel.getDisbursementAccountLedgerId());
 
         return accountOpeningRequestDto;
     }

@@ -88,7 +88,7 @@ public class DashboardFilterService {
 
         Page<LoanResponseBodyDto> loans = loanRepository.findAllByLastModifiedDateBetweenAndRequestStatusAndLoanTypeNameInOrderByDateCreatedDesc(fromDate, toDate, RequestStatusEnum.ACTIVE, pageable, LOAN_TYPES)
                 .map(model -> {
-                    loanResponse = getLoanResponseBodyDto(model);
+                    loanResponse = getLoanResponseBodyDto(model, loanRequestRepository, loanAssetRepository);
 
                     return loanResponse;
                 });
@@ -136,7 +136,7 @@ public class DashboardFilterService {
 
         // Convert entities to DTOs
         Page<LoanResponseBodyDto> loanDtoPage = loansPage.map(model -> {
-            loanResponse = getLoanResponseBodyDto(model);
+            loanResponse = getLoanResponseBodyDto(model, loanRequestRepository, loanAssetRepository);
 
             return loanResponse;
         });

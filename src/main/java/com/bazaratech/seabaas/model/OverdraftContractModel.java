@@ -61,7 +61,7 @@ public class OverdraftContractModel {
     private Double totalPrincipal;
 
     @Column(name = "lm_interest_rate")
-    private Integer interestRate;
+    private Double interestRate;
 
     @Column(name = "lm_status")
     private String status;

@@ -97,6 +97,10 @@ public class OverdraftService {
                 overdraftLimit = productResponseDto.getResponseData().getMaxLoanPrincipal();
             }
 
+            if (overdraftContractDto.getInterestRate() == 0.0) {
+                overdraftContractDto.setInterestRate(productResponseDto.getResponseData().getMaxInterestRate());
+            }
+
             log.info("Overdraft Product Response: {}", objectMapper.writeValueAsString(productResponseDto));
         } catch (Exception e) {
             log.info("Overdraft Create | Exception: ", e);

@@ -26,11 +26,13 @@ public interface LoanRequestRepository extends JpaRepository<LoanRequestModel, U
 
     List<LoanRequestModel> findByCreatedByIdAndApplicationStageAndRequestStatusOrderByDateCreatedDesc(UUID userId, LoanActivityState loanActivityState, RequestStatusEnum requestStatus);
     Optional<LoanRequestModel> findByLoanIdAndStatus(UUID id, LoanStatus status);
-    Optional<LoanRequestModel> findByLoanId(UUID loanId);
-    Optional<LoanRequestModel> findByLoanIdAndLoanRequestTypeInAndApplicationStage(UUID loanId, List<LoanRequestType> requestTypes, LoanActivityState loanActivityState);
-    Optional<LoanRequestModel> findByRequestIdAndRequestStatus(UUID loanId, RequestStatusEnum active);
-    Optional<LoanRequestModel> findByRequestIdAndStatus(UUID loanRequestId, LoanStatus loanStatus);
-    Optional<LoanRequestModel> findByRequestId(UUID loanRequestId);
+
+    //TODO: Ensure that it returns the newest items first in query results
+    List<LoanRequestModel> findByLoanId(UUID loanId);
+    List<LoanRequestModel> findByLoanIdAndLoanRequestTypeInAndApplicationStage(UUID loanId, List<LoanRequestType> requestTypes, LoanActivityState loanActivityState);
+    List<LoanRequestModel> findByRequestIdAndRequestStatus(UUID loanId, RequestStatusEnum active);
+    List<LoanRequestModel> findByRequestIdAndStatus(UUID loanRequestId, LoanStatus loanStatus);
+    List<LoanRequestModel> findByRequestId(UUID loanRequestId);
 
     List<LoanRequestModel> findByIsLoanDraftAndRequestStatus(boolean status, RequestStatusEnum active);
     Page<LoanRequestModel> findByApplicationStageAndRequestStatusOrderByDateCreatedDesc(LoanActivityState loanActivityState, RequestStatusEnum active, Pageable pageable);

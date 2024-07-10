@@ -36,6 +36,7 @@ import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.SneakyThrows;
 import lombok.extern.slf4j.Slf4j;
+import org.apache.commons.collections4.CollectionUtils;
 import org.modelmapper.ModelMapper;
 import org.springframework.beans.BeanUtils;
 import org.springframework.beans.BeanWrapper;
@@ -479,7 +480,7 @@ public class CorporateLoanService {
                         existingLoan.setChangedColumns(loanMap.toString());
                         log.info("LoanService | updateLoan | Changed fields: {}", loanMap);
                     }
-                    loanResponse = getLoanResponseBodyDto(loanRepository.save(existingLoan));
+                    loanResponse = getLoanResponseBodyDto(loanRepository.save(existingLoan),loanRequestRepository, loanAssetRepository);
                     systemsAuditUtil.populateSuccessCall(auditLogPublisherService, token, userProfile, httpServletRequest, mapper.writeValueAsString(request), mapper.writeValueAsString(existingLoanOptional.isPresent() ? existingLoan : existingLoanRequest), startTime, "update-loan", loanMap.toString(),
                             "", "", loanId.toString(), request.getLoan().getPrincipal().toString(), request.getLoan().getProductId().toString(), request.getLoan().getCustomerId(), request.getLoan().getAcctNo());
                     logLoanActivities(loanId, "MODIFIED", "Corporate loan updated by " + userProfile.getFirstname(), userProfile, "REVIEW",loanActivityRepository);
@@ -684,6 +685,7 @@ public class CorporateLoanService {
     public ResponseBodyWrapperDto<LoanResponseBodyDto> deleteLoan(UUID loanId, String token, HttpServletRequest httpServletRequest, UserProfileDto userProfile) {
         mapper.registerModule(new JavaTimeModule());
         LoanRequestModel existingLoanRequest = loanRequestRepository.findByRequestIdAndRequestStatus(loanId,RequestStatusEnum.ACTIVE)
+                .stream().findFirst()
                 .orElseThrow(() -> new NotFoundException("Loan Request with loan id: " + loanId + " not found"));
         //assert existingLoanRequestOptional.isPresent();
         //LoanModel existingLoanRequest = existingLoanRequestOptional.get();
@@ -719,11 +721,11 @@ public class CorporateLoanService {
         }
 
         LoanResponseBodyDto loanResponse;
-        if (loanRequestRepository.findByLoanId(loanId).isPresent()) {
-            loanResponse = getLoanResponseBodyDto(loanRequestRepository.findByLoanId(loanId).get(), loanAssetRepository);
+        if (loanRequestRepository.findByLoanId(loanId).stream().findAny().isPresent()) {
+            loanResponse = getLoanResponseBodyDto(loanRequestRepository.findByLoanId(loanId).stream().findAny().get(), loanAssetRepository);
         } else {
             LoanModel loan = loanRepository.findByLoanId(loanId).get();
-            loanResponse = getLoanResponseBodyDto(loan);
+            loanResponse = getLoanResponseBodyDto(loan,loanRequestRepository, loanAssetRepository);
             List<LoanRepaymentScheduleModel> repaymentSchedules = repaymentScheduleRepository.findByLoanId(loan.getLoanId());
             LoanRepaymentDto loanRepayment = formulateLoanRepaymentsDto(loan, repaymentSchedules);
             loanResponse.setLoanRepayments(loanRepayment);
@@ -739,7 +741,7 @@ public class CorporateLoanService {
         mapper.registerModule(new JavaTimeModule());
         List<LoanResponseBodyDto> existingLoan = loanRepository.findByProductIdAndRequestStatusOrderByDateCreatedDesc(productId, RequestStatusEnum.ACTIVE)
                 .stream().map(model -> {
-                    LoanResponseBodyDto loanResponse = getLoanResponseBodyDto(model);
+                    LoanResponseBodyDto loanResponse = getLoanResponseBodyDto(model,loanRequestRepository, loanAssetRepository);
                     systemsAuditUtil.populateSuccessCall(auditLogPublisherService,token,userProfile,httpServletRequest, "","",startTime,"View", loanMap.toString(),
                             "", "", model.getLoanId().toString(), model.getPrincipal().toString(), model.getProductId().toString(), model.getCustomerId(), model.getAcctNo());
 
@@ -804,7 +806,8 @@ public class CorporateLoanService {
     public ResponseBodyWrapperDto<LoanResponseBodyDto> updateLoanDraft(UUID loanId, RequestBodyWrapperDraftDto request, String token, HttpServletRequest httpServletRequest, UserProfileDto userProfile) {
         mapper.registerModule(new JavaTimeModule());
 
-        Optional<LoanRequestModel> existingLoanOptional = loanRequestRepository.findByRequestIdAndRequestStatus(loanId, RequestStatusEnum.ACTIVE);
+        Optional<LoanRequestModel> existingLoanOptional = loanRequestRepository.findByRequestIdAndRequestStatus(loanId, RequestStatusEnum.ACTIVE)
+                .stream().findFirst();
         if (existingLoanOptional.isEmpty())
             throw new NotFoundException("Loan with Loan Id:" + loanId + " not found");
         LoanRequestModel existingLoan = existingLoanOptional.get();
@@ -877,7 +880,7 @@ public class CorporateLoanService {
         mapper.registerModule(new JavaTimeModule());
         List<LoanResponseBodyDto> existingLoanDraft = loanRepository.findByIsLoanDraftAndRequestStatus(true, RequestStatusEnum.ACTIVE).stream()
                 .map(loanDraft -> {
-                    LoanResponseBodyDto loanResponse = getLoanResponseBodyDto(loanDraft);
+                    LoanResponseBodyDto loanResponse = getLoanResponseBodyDto(loanDraft,loanRequestRepository, loanAssetRepository);
                     try {
                         systemsAuditUtil.populateSuccessCall(auditLogPublisherService,token,userProfile,httpServletRequest, "",mapper.writeValueAsString(loanDraft),startTime,"View-drafts", loanMap.toString(),
                                 "", "", loanDraft.getLoanId().toString(), loanDraft.getPrincipal().toString(), loanDraft.getProductId().toString(), loanDraft.getCustomerId(), loanDraft.getAcctNo());
@@ -900,7 +903,7 @@ public class CorporateLoanService {
         mapper.registerModule(new JavaTimeModule());
         List<LoanResponseBodyDto> loanList = loanRepository.findByProductIdOrLoanIdAndRequestStatusOrderByDateCreatedDesc(product, loanId, RequestStatusEnum.ACTIVE)
                 .stream()
-                .map(CommonUtil::getLoanResponseBodyDto)
+                .map(loan -> getLoanResponseBodyDto(loan,loanRequestRepository,loanAssetRepository))
                 .toList();
         if (loanList.isEmpty()) {
             systemsAuditUtil.populateUnsuccessfulCall(auditLogPublisherService,token,userProfile,httpServletRequest, "","",startTime,"View", loanMap.toString(),
@@ -915,7 +918,7 @@ public class CorporateLoanService {
     public ResponseBodyWrapperDto<Page<LoanResponseBodyDto>> getAllLoans(Pageable pageable, String token, HttpServletRequest httpServletRequest, UserProfileDto userProfile) {
         mapper.registerModule(new JavaTimeModule());
         Page<LoanResponseBodyDto> loanBody = loanRepository.findAllByRequestStatus(pageable, RequestStatusEnum.ACTIVE)
-                .map(CommonUtil::getLoanResponseBodyDto);
+                .map(loan -> getLoanResponseBodyDto(loan,loanRequestRepository,loanAssetRepository));
         systemsAuditUtil.populateSuccessCall(auditLogPublisherService,token,userProfile,httpServletRequest, "","",startTime,"View", loanMap.toString(),
                 "", "", "", "", "", "", "");
 
@@ -925,7 +928,7 @@ public class CorporateLoanService {
     public ResponseBodyWrapperDto<List<LoanResponseBodyDto>> findLoanDraftByUserId(UUID userId, String token, HttpServletRequest httpServletRequest, UserProfileDto userProfile) {
         mapper.registerModule(new JavaTimeModule());
         List<LoanResponseBodyDto> loans = loanRepository.findByCreatedByIdAndApplicationStageAndRequestStatusOrderByDateCreatedDesc(userId, LoanActivityState.DRAFT, RequestStatusEnum.ACTIVE)
-                .stream().map(CommonUtil::getLoanResponseBodyDto).toList();
+                .stream().map(loan -> getLoanResponseBodyDto(loan,loanRequestRepository,loanAssetRepository)).toList();
         if (loans.isEmpty()) {
             systemsAuditUtil.populateUnsuccessfulCall(auditLogPublisherService,token,userProfile,httpServletRequest, "","",startTime,"View", loanMap.toString(),
                     "", "", "", "", "", "", "");
@@ -939,7 +942,7 @@ public class CorporateLoanService {
     public ResponseBodyWrapperDto<Page<LoanResponseBodyDto>> listAllPendingLoans(Pageable pageable, String token, HttpServletRequest httpServletRequest, UserProfileDto userProfile) {
         mapper.registerModule(new JavaTimeModule());
         Page<LoanResponseBodyDto> loans = loanRepository.findByApplicationStageAndRequestStatusOrderByDateCreatedDesc(LoanActivityState.IN_REVIEW, RequestStatusEnum.ACTIVE, pageable)
-                .map(CommonUtil::getLoanResponseBodyDto);
+                .map(loan -> getLoanResponseBodyDto(loan,loanRequestRepository,loanAssetRepository));
 
         systemsAuditUtil.populateSuccessCall(auditLogPublisherService,token,userProfile,httpServletRequest, "","",startTime,"View", loanMap.toString(),
                 "", "", "", "", "", "", "");
@@ -951,7 +954,7 @@ public class CorporateLoanService {
         mapper.registerModule(new JavaTimeModule());
         Page<LoanResponseBodyDto> loanBody = loanRepository.findAllByApplicationStageAndRequestStatusAndIsLoanRequestOrderByDateCreated(loanStatus, RequestStatusEnum.ACTIVE, true, pageable)
                 .map(model -> {
-                    LoanResponseBodyDto loanResponse = getLoanResponseBodyDto(model);
+                    LoanResponseBodyDto loanResponse = getLoanResponseBodyDto(model,loanRequestRepository, loanAssetRepository);
 
                     systemsAuditUtil.populateSuccessCall(auditLogPublisherService,token,userProfile,httpServletRequest, "","",startTime,"View", loanMap.toString(),
                             "", "", "", "", "", "", "");
@@ -1080,7 +1083,7 @@ public class CorporateLoanService {
 
         LoanModel reroutedLoan = loanRepository.save(existingLoan);
 
-        LoanResponseBodyDto loanResponse = getLoanResponseBodyDto(reroutedLoan);
+        LoanResponseBodyDto loanResponse = getLoanResponseBodyDto(reroutedLoan, loanRequestRepository,loanAssetRepository);
 
         try {
             systemsAuditUtil.populateSuccessCall(auditLogPublisherService,token,userProfile,httpServletRequest, mapper.writeValueAsString(request),mapper.writeValueAsString(existingLoan),startTime,"routing-loans", loanMap.toString(),

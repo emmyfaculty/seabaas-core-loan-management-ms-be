@@ -174,6 +174,7 @@ public class LoanRestructuringService {
 
         LoanRequestModel loanRequestModel = loanRequestRepository
                 .findByRequestIdAndStatus(request.getRequestId(), LoanStatus.PENDING_APPROVAL)
+                .stream().findFirst()
                 .orElseThrow(
                         () -> new LoanRestructuringException("Loan cannot be restructured", HttpStatus.BAD_REQUEST));
 
@@ -424,6 +425,7 @@ public class LoanRestructuringService {
             UUID initialLoanId, UserProfileDto userProfileDto, LoanOutstandingBalanceDto loanOutstandingBalanceDto) {
         LoanRequestModel loanRequestModel = loanRequestRepository
                 .findByRequestIdAndStatus(loanRequestId, LoanStatus.PENDING_APPROVAL)
+                .stream().findFirst()
                 .orElseThrow(() -> new NotFoundException(
                         String.format("Loan request with requestId: %s is not found.", loanRequestId)));
         LoanModel oldLoanModel = loanRepository.findByLoanId(initialLoanId).orElseThrow(

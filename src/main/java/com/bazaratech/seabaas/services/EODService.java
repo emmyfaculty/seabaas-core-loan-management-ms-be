@@ -161,6 +161,8 @@ public class EODService {
 
                 });
 
+                log.info("EodActivitiesService | LOANS DUE FOR ACCURAL | COUNT [{}]", disbursedLoans.size());
+
                 executor.execute(() -> {
                         updateLoanRepaymentStatus(accessToken);
                         processScheduledDisbursement(accessToken, loanMap, httpServletRequest, auditMetaInfoDto);
@@ -178,6 +180,8 @@ public class EODService {
 
                 List<LoanRepaymentScheduleModel> loansDueForRepayment = loanRepaymentScheduleRepository
                                 .findAllUnpaidSchedules();
+
+                log.info("EodActivitiesService | LOANS DUE FOR REPAYMENT | COUNT [{}]", loansDueForRepayment.size());
 
                 executor.execute(() -> {
                         processEODForDueRepayments(accessToken, loansDueForRepayment, eodRunTriggerDto);
@@ -572,13 +576,14 @@ public class EODService {
                 // UUID currentLoanId = schedule.getLoanId();
                 LoanModel loan = loanRepository.findByLoanId(schedule.getLoanId()).get();
 
-                boolean isDue = schedule.getDueDate().isBefore(LocalDateTime.now())
-                                || schedule.getDueDate().isEqual(LocalDateTime.now());
+                // boolean isDue = schedule.getDueDate().isBefore(LocalDateTime.now())
+                //                 || schedule.getDueDate().isEqual(LocalDateTime.now());
                 // log.info("EodActivitiesService | check for filtering [{}] ", isDue);
 
-                if (!isDue) {
-                        return;
-                }
+                // if (!isDue) {
+                //         return;
+
+                // }
 
                 Double amountPayable = Double.NaN;
 

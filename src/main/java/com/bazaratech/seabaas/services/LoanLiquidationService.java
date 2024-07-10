@@ -369,7 +369,7 @@ public class LoanLiquidationService {
     }
 
     private void updateAndStoreLoanRequest(UUID loanRequestId, LoanStatus status, LoanActivityState loanActivityState, UserProfileDto userProfileDto) {
-        LoanRequestModel loanRequestModel = loanRequestRepository.findByRequestIdAndStatus(loanRequestId, LoanStatus.PENDING_APPROVAL)
+        LoanRequestModel loanRequestModel = loanRequestRepository.findByRequestIdAndStatus(loanRequestId, LoanStatus.PENDING_APPROVAL).stream().findFirst()
                 .orElseThrow(() -> new LoanLiquidationException("Request with this request id: "
                         + loanRequestId + " has either been closed or approved already", HttpStatus.BAD_REQUEST));
 
