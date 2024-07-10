@@ -349,9 +349,9 @@ public class CommonUtil {
         loanResponse.setDisbursedDate(existingLoan.getDisburseDate());
         loanResponse.setLoanRequestType(existingLoan.getLoanRequestType());
 
-        Optional<LoanRequestModel> loanRequestModelOptional = loanRequestRepository.findByLoanId(existingLoan.getLoanId());
-        if (loanRequestModelOptional.isPresent()) {
-            LoanRequestModel loanRequest = loanRequestModelOptional.get();
+        List<LoanRequestModel> loanRequestModel = loanRequestRepository.findByLoanId(existingLoan.getLoanId()).stream().toList();
+        if (loanRequestModel.size() > 0) {
+            LoanRequestModel loanRequest = loanRequestModel.get(0);
             List<LoanAssetModel> loanAssetModelList = loanAssetRepository.findAllByRequestId(loanRequest.getRequestId());
             loanResponse.setCollaterals(loanAssetModelList);
         }
