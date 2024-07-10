@@ -36,6 +36,7 @@ import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.SneakyThrows;
 import lombok.extern.slf4j.Slf4j;
+import org.apache.commons.collections4.CollectionUtils;
 import org.modelmapper.ModelMapper;
 import org.springframework.beans.BeanUtils;
 import org.springframework.beans.BeanWrapper;
@@ -684,6 +685,7 @@ public class CorporateLoanService {
     public ResponseBodyWrapperDto<LoanResponseBodyDto> deleteLoan(UUID loanId, String token, HttpServletRequest httpServletRequest, UserProfileDto userProfile) {
         mapper.registerModule(new JavaTimeModule());
         LoanRequestModel existingLoanRequest = loanRequestRepository.findByRequestIdAndRequestStatus(loanId,RequestStatusEnum.ACTIVE)
+                .stream().findFirst()
                 .orElseThrow(() -> new NotFoundException("Loan Request with loan id: " + loanId + " not found"));
         //assert existingLoanRequestOptional.isPresent();
         //LoanModel existingLoanRequest = existingLoanRequestOptional.get();
@@ -719,8 +721,8 @@ public class CorporateLoanService {
         }
 
         LoanResponseBodyDto loanResponse;
-        if (loanRequestRepository.findByLoanId(loanId).isPresent()) {
-            loanResponse = getLoanResponseBodyDto(loanRequestRepository.findByLoanId(loanId).get(), loanAssetRepository);
+        if (loanRequestRepository.findByLoanId(loanId).stream().findAny().isPresent()) {
+            loanResponse = getLoanResponseBodyDto(loanRequestRepository.findByLoanId(loanId).stream().findAny().get(), loanAssetRepository);
         } else {
             LoanModel loan = loanRepository.findByLoanId(loanId).get();
             loanResponse = getLoanResponseBodyDto(loan,loanRequestRepository, loanAssetRepository);
@@ -804,7 +806,8 @@ public class CorporateLoanService {
     public ResponseBodyWrapperDto<LoanResponseBodyDto> updateLoanDraft(UUID loanId, RequestBodyWrapperDraftDto request, String token, HttpServletRequest httpServletRequest, UserProfileDto userProfile) {
         mapper.registerModule(new JavaTimeModule());
 
-        Optional<LoanRequestModel> existingLoanOptional = loanRequestRepository.findByRequestIdAndRequestStatus(loanId, RequestStatusEnum.ACTIVE);
+        Optional<LoanRequestModel> existingLoanOptional = loanRequestRepository.findByRequestIdAndRequestStatus(loanId, RequestStatusEnum.ACTIVE)
+                .stream().findFirst();
         if (existingLoanOptional.isEmpty())
             throw new NotFoundException("Loan with Loan Id:" + loanId + " not found");
         LoanRequestModel existingLoan = existingLoanOptional.get();

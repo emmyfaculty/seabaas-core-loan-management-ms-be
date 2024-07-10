@@ -31,6 +31,7 @@ import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.SneakyThrows;
 import lombok.extern.slf4j.Slf4j;
+import org.apache.commons.collections4.CollectionUtils;
 import org.modelmapper.ModelMapper;
 import org.springframework.beans.BeanUtils;
 import org.springframework.beans.BeanWrapper;
@@ -541,7 +542,7 @@ public class LoanService {
             List<LoanRequestType> modificationRequestTypes = List.of(LoanRequestType.MODIFICATION, LoanRequestType.WAIVER_MODIFICATION);
 
             loanRequestModel = loanRequestRepository
-                    .findByRequestIdAndStatus(requestReviewDto.getRequestId(), LoanStatus.PENDING_APPROVAL).orElse(null);
+                    .findByRequestIdAndStatus(requestReviewDto.getRequestId(), LoanStatus.PENDING_APPROVAL).stream().findFirst().orElse(null);
 
             WaiverRequestModel waiverRequestModel = waiverRequestRepository.findByRequestId(requestReviewDto.getRequestId()).orElse(null);
 
@@ -1025,7 +1026,9 @@ public class LoanService {
     public ResponseBodyWrapperDto<LoanResponseBodyDto> deleteLoan(UUID loanId, String token, HttpServletRequest httpServletRequest, UserProfileDto userProfile) {
         mapper.registerModule(new JavaTimeModule());
         LoanRequestModel existingLoan = loanRequestRepository.findByRequestIdAndRequestStatus(loanId,RequestStatusEnum.ACTIVE)
+                .stream().findFirst()
                 .orElseThrow(() -> new NotFoundException("Loan Request with loan id: " + loanId + " not found"));
+
         //assert existingLoanOptional.isPresent();
         //LoanModel existingLoan = existingLoanOptional.get();
         LoanRequestModel originalLoan = existingLoan;
@@ -1091,7 +1094,9 @@ public class LoanService {
 
     public ResponseBodyWrapperDto<LoanResponseBodyDto> retrieveLoanRequestByRequestId(UUID requestId, String token, HttpServletRequest httpServletRequest, UserProfileDto userProfile) {
         mapper.registerModule(new JavaTimeModule());
-        LoanRequestModel loanRequestModel = loanRequestRepository.findByRequestId(requestId).orElseThrow(
+        LoanRequestModel loanRequestModel = loanRequestRepository.findByRequestId(requestId)
+                .stream().findFirst()
+                .orElseThrow(
                 () -> new NotFoundException("request with request id: " + requestId + " not found"));
 
         LoanResponseBodyDto loanResponse = getLoanResponseBodyDto(loanRequestModel, loanAssetRepository);
@@ -1180,9 +1185,11 @@ public class LoanService {
         ProductResponseDto product;
         mapper.registerModule(new JavaTimeModule());
 
-        Optional<LoanRequestModel> existingLoanOptional = loanRequestRepository.findByRequestIdAndRequestStatus(loanId, RequestStatusEnum.ACTIVE);
-        if (existingLoanOptional.isEmpty())
+        Optional<LoanRequestModel> existingLoanOptional = loanRequestRepository.findByRequestIdAndRequestStatus(loanId, RequestStatusEnum.ACTIVE)
+                .stream().findFirst();
+        if (existingLoanOptional.isEmpty()) {
             throw new NotFoundException("Loan with Loan Id:" + loanId + " not found");
+        }
         LoanRequestModel existingLoan = existingLoanOptional.get();
         LoanRequestModel originalRecord = existingLoan;
 
@@ -1738,7 +1745,8 @@ public class LoanService {
     private void validateThatNoModificationRequestExists (UUID loanId) {
         Optional<LoanRequestModel> optionalLoanRequestModel = loanRequestRepository
                 .findByLoanIdAndLoanRequestTypeInAndApplicationStage(loanId,
-                        List.of(LoanRequestType.MODIFICATION, LoanRequestType.WAIVER_MODIFICATION), LoanActivityState.IN_REVIEW);
+                        List.of(LoanRequestType.MODIFICATION, LoanRequestType.WAIVER_MODIFICATION), LoanActivityState.IN_REVIEW)
+                .stream().findFirst();
         if (optionalLoanRequestModel.isPresent()) {
             throw new BadRequestException("A modification request on this loan:  " + loanId + " is still pending a review.");
         }

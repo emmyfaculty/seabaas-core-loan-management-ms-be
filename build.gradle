@@ -44,6 +44,7 @@ dependencies {
 	implementation 'com.google.guava:guava:31.0.1-jre'
 	implementation 'com.fasterxml.jackson.datatype:jackson-datatype-jsr310:2.13.3'
 	implementation 'commons-lang:commons-lang:2.6'
+	implementation 'org.apache.commons:commons-collections4:4.1'
 	implementation 'org.json:json:20231013'
 	implementation 'com.fasterxml.jackson.datatype:jackson-datatype-jsr310:2.13.0'
 	implementation("io.minio:minio:8.5.11")
