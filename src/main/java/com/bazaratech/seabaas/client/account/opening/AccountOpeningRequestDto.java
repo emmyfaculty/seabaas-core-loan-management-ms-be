@@ -49,10 +49,11 @@ public class AccountOpeningRequestDto {
 /*
     @JsonProperty("isCollectionAccount")
     private boolean isCollectionAccount;
-
+*/
     @JsonProperty("subLedgerId")
     private String subLedgerId;
-*/
+
+ /*
     @JsonProperty("parentLedgerId")
     private String parentLedgerId;
 /*

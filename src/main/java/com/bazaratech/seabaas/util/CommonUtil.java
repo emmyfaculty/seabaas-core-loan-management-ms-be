@@ -577,7 +577,7 @@ public class CommonUtil {
         accountOpeningRequestDto.setTenantId(loanModel.getTenantId());
         accountOpeningRequestDto.setFreezeCode(propConfigs.getFreezeCode());
         accountOpeningRequestDto.setAccountCategory(BigDecimal.valueOf(Long.parseLong(propConfigs.getAccountCategory())));
-        accountOpeningRequestDto.setParentLedgerId(loanModel.getDisbursementAccountLedgerId());
+        accountOpeningRequestDto.setSubLedgerId(loanModel.getDisbursementAccountLedgerId());
 
         return accountOpeningRequestDto;
     }
