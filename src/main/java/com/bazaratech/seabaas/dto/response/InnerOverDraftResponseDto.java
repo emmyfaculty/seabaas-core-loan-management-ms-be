@@ -11,7 +11,7 @@ import lombok.Setter;
         private String accountNumber;
         private Double overdraftLimit;
         private Double amountOverdrown;
-        private Integer interest;
+        private Double interest;
         private Double totalRepayment;
         private Double amountPaid;
         private Double outstandingBalance;
