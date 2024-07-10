@@ -76,7 +76,7 @@ public class SystemsAuditUtil {
         assert userProfileDto != null && userProfileDto.getBranch_code() != null;
         String branchCode = userProfileDto.getBranch_code().isEmpty() ? "HQ" : extractBranchCode(userProfileDto.getBranch_code().get(0));
         String branchName = userProfileDto.getBranch_code().isEmpty() ? "HQ" : extractBranchName(userProfileDto.getBranch_code().get(0));
-        String role = ""; // Default role
+        String role = "Admin"; // TODO: Default role - Change this to blank when user profiles are properly populated
 
 
         if (userProfileDto != null && !userProfileDto.getIs_superuser() && userProfileDto.getRoles() != null
