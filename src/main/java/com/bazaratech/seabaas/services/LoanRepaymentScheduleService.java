@@ -211,7 +211,7 @@ public class LoanRepaymentScheduleService {
 
                 // set opening principal balance before repayment.
                 nextLoanSchedule
-                        .setOpeningPrincialBalance(Double.parseDouble(decimalFormat.format(outstandingPrincipal)));
+                        .setOpeningPrincialBalance(Double.parseDouble(decimalFormat.format(outstandingPrincipal.setScale(0, RoundingMode.HALF_UP))));
 
                 if(effectiveInterestRatePerPeriod.getDailyRate()==0.0 ){
                     installmentPrincipal = periodicRepaymentAmount;
@@ -224,7 +224,7 @@ public class LoanRepaymentScheduleService {
 
                 // set balance principal after repayment.
                 nextLoanSchedule.setOutstandingPrincialBalance(
-                        Double.parseDouble(decimalFormat.format(outstandingPrincipal)));
+                        Double.parseDouble(decimalFormat.format(outstandingPrincipal.setScale(0, RoundingMode.HALF_UP))));
 
                 log.info("periodicRepaymentAmount: {}", periodicRepaymentAmount);
                 log.info("installmentInterest: {}", installmentInterest);
@@ -308,7 +308,7 @@ public class LoanRepaymentScheduleService {
                 nextLoanSchedule
                         .setOpeningPrincialBalance(Double.parseDouble(decimalFormat.format(outstandingPrincipal)));
 
-                outstandingPrincipal = outstandingPrincipal.subtract(installmentPrincipal);
+                outstandingPrincipal = outstandingPrincipal.subtract(installmentPrincipal).setScale(0, RoundingMode.HALF_UP);
 
                 // set balance principal after repayment.
                 nextLoanSchedule.setOutstandingPrincialBalance(
@@ -398,7 +398,7 @@ public class LoanRepaymentScheduleService {
                 nextLoanSchedule
                         .setOpeningPrincialBalance(Double.parseDouble(decimalFormat.format(princpalPerSchedule)));
                 nextLoanSchedule.setOutstandingPrincialBalance(
-                        Double.parseDouble(decimalFormat.format(outstandingPrincipal)));
+                        Double.parseDouble(decimalFormat.format(outstandingPrincipal.setScale(0, RoundingMode.HALF_UP))));
 
                 nextLoanSchedule.setDueDate(dueDate);
                 assert dueDate != null;
