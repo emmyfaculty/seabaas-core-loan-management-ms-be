@@ -327,7 +327,7 @@ public class CommonUtil {
         return loanType != null && loanType.equals(LoanTypesEnum.OVERDRAFT);
     }
 
-    public static  LoanResponseBodyDto getLoanResponseBodyDto(LoanModel existingLoan) {
+    public static  LoanResponseBodyDto getLoanResponseBodyDto(LoanModel existingLoan, LoanRequestRepository loanRequestRepository, LoanAssetRepository loanAssetRepository) {
         loanResponse = new LoanResponseBodyDto();
         loanResponse.setLoan(convertModelToDto(existingLoan));
         loanResponse.setLoanAccount(existingLoan.getLoanAccount());
@@ -348,6 +348,14 @@ public class CommonUtil {
         loanResponse.setCreatedOn(existingLoan.getDateCreated());
         loanResponse.setDisbursedDate(existingLoan.getDisburseDate());
         loanResponse.setLoanRequestType(existingLoan.getLoanRequestType());
+
+        Optional<LoanRequestModel> loanRequestModelOptional = loanRequestRepository.findByLoanId(existingLoan.getLoanId());
+        if (loanRequestModelOptional.isPresent()) {
+            LoanRequestModel loanRequest = loanRequestModelOptional.get();
+            List<LoanAssetModel> loanAssetModelList = loanAssetRepository.findAllByRequestId(loanRequest.getRequestId());
+            loanResponse.setCollaterals(loanAssetModelList);
+        }
+
         return loanResponse;
     }
 
