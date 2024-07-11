@@ -1,6 +1,7 @@
 package com.bazaratech.seabaas.dashboard;
 
 import com.bazaratech.seabaas.client.audit.AuditLogPublisherService;
+import com.bazaratech.seabaas.client.dms.CollateralDocumentsClient;
 import com.bazaratech.seabaas.client.user.UserProfileDto;
 import com.bazaratech.seabaas.dto.response.LoanResponseBodyDto;
 import com.bazaratech.seabaas.dto.response.RecordDashboardSummaryDto;
@@ -62,10 +63,11 @@ public class CorporateDashboardFilterService {
     List<String> LOAN_TYPES = List.of(LoanTypesEnum.CORPORATE.name());
     Map<String, String> changedFields = new HashMap<>();
     private final LoanAssetRepository loanAssetRepository;
+    private final CollateralDocumentsClient collateralDocumentsClient;
 
     public CorporateDashboardFilterService(LoanRepository loanRepository,
                                            LoanRequestRepository loanRequestRepository, LoanActivityRepository loanActivityRepository, SystemsAuditUtil systemsAuditUtil,
-                                           AuditLogPublisherService auditLogPublisherService, ApplicationStageCountCriteria applicationStageCountCriteria, LoanAssetRepository loanAssetRepository) {
+                                           AuditLogPublisherService auditLogPublisherService, ApplicationStageCountCriteria applicationStageCountCriteria, LoanAssetRepository loanAssetRepository, CollateralDocumentsClient collateralDocumentsClient) {
         this.loanRepository = loanRepository;
         this.loanRequestRepository = loanRequestRepository;
         this.loanActivityRepository = loanActivityRepository;
@@ -73,6 +75,7 @@ public class CorporateDashboardFilterService {
         this.auditLogPublisherService = auditLogPublisherService;
         this.applicationStageCountCriteria = applicationStageCountCriteria;
         this.loanAssetRepository = loanAssetRepository;
+        this.collateralDocumentsClient = collateralDocumentsClient;
     }
 
     /**
@@ -96,7 +99,7 @@ public class CorporateDashboardFilterService {
 
         Page<LoanResponseBodyDto> loans = loanRepository.findAllByLastModifiedDateBetweenAndRequestStatusAndLoanTypeNameInOrderByDateCreatedDesc(fromDate, toDate, RequestStatusEnum.ACTIVE, pageable,LOAN_TYPES)
                 .map(model -> {
-                    loanResponse = getLoanResponseBodyDto(model, loanRequestRepository, loanAssetRepository);
+                    loanResponse = getLoanResponseBodyDto(model, loanRequestRepository, loanAssetRepository, token, collateralDocumentsClient);
                     return loanResponse;
                 });
         systemsAuditUtil.populateSuccessCall(auditLogPublisherService,token,userProfile,httpServletRequest, "",""
@@ -141,7 +144,7 @@ public class CorporateDashboardFilterService {
 
         // Convert entities to DTOs
         Page<LoanResponseBodyDto> loanDtoPage = loansPage.map(model -> {
-            loanResponse = getLoanResponseBodyDto(model, loanRequestRepository, loanAssetRepository);
+            loanResponse = getLoanResponseBodyDto(model, loanRequestRepository, loanAssetRepository, token, collateralDocumentsClient);
             return loanResponse;
         });
         systemsAuditUtil.populateSuccessCall(auditLogPublisherService,token,userProfile,httpServletRequest,
@@ -174,7 +177,7 @@ public class CorporateDashboardFilterService {
 
         // Convert entities to DTOs
         Page<LoanResponseBodyDto> loanDtoPage = loansPage.map(loanRequest -> {
-            loanResponse = getLoanResponseBodyDto(loanRequest, loanAssetRepository);
+            loanResponse = getLoanResponseBodyDto(loanRequest, loanAssetRepository, token, collateralDocumentsClient);
 
             return loanResponse;
         });

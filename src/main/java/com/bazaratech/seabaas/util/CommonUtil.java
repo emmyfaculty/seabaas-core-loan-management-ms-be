@@ -3,13 +3,17 @@ package com.bazaratech.seabaas.util;
 import static com.bazaratech.seabaas.util.DateTimeUtil.getCurrentTimestamp;
 
 import com.bazaratech.seabaas.client.account.opening.AccountOpeningRequestDto;
+import com.bazaratech.seabaas.client.dms.CollateralDocumentsClient;
+import com.bazaratech.seabaas.client.dms.CollateralResponseWrapper;
 import com.bazaratech.seabaas.client.user.DecodeDto;
 import com.bazaratech.seabaas.client.user.RetrieveUserDetailsService;
 import com.bazaratech.seabaas.client.user.UserProfileDto;
 import com.bazaratech.seabaas.configs.PropConfigs;
 import com.bazaratech.seabaas.dto.AccountingEntryDto;
+import com.bazaratech.seabaas.dto.LoanAssetDto;
 import com.bazaratech.seabaas.dto.LoanDto;
 import com.bazaratech.seabaas.dto.LoanRepaymentDto;
+import com.bazaratech.seabaas.dto.ObligorLimitResponseDto;
 import com.bazaratech.seabaas.dto.request.ImpactedLedgerDto;
 import com.bazaratech.seabaas.dto.response.ChargeResponseBodyDto;
 import com.bazaratech.seabaas.dto.response.LoanResponseBodyDto;
@@ -17,6 +21,7 @@ import com.bazaratech.seabaas.dto.response.LoanResponseDto;
 import com.bazaratech.seabaas.enums.*;
 import com.bazaratech.seabaas.exceptions.BadRequestException;
 import com.bazaratech.seabaas.exceptions.InsufficientFundsException;
+import com.bazaratech.seabaas.exceptions.InternalErrorException;
 import com.bazaratech.seabaas.model.*;
 import com.bazaratech.seabaas.repository.LoanActivityRepository;
 import com.bazaratech.seabaas.repository.LoanAssetRepository;
@@ -33,6 +38,7 @@ import org.modelmapper.ModelMapper;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
+import org.springframework.http.ResponseEntity;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
@@ -327,7 +333,7 @@ public class CommonUtil {
         return loanType != null && loanType.equals(LoanTypesEnum.OVERDRAFT);
     }
 
-    public static  LoanResponseBodyDto getLoanResponseBodyDto(LoanModel existingLoan, LoanRequestRepository loanRequestRepository, LoanAssetRepository loanAssetRepository) {
+    public static  LoanResponseBodyDto getLoanResponseBodyDto(LoanModel existingLoan, LoanRequestRepository loanRequestRepository, LoanAssetRepository loanAssetRepository, String token, CollateralDocumentsClient collateralDocumentClient) {
         loanResponse = new LoanResponseBodyDto();
         loanResponse.setLoan(convertModelToDto(existingLoan));
         loanResponse.setLoanAccount(existingLoan.getLoanAccount());
@@ -349,17 +355,27 @@ public class CommonUtil {
         loanResponse.setDisbursedDate(existingLoan.getDisburseDate());
         loanResponse.setLoanRequestType(existingLoan.getLoanRequestType());
 
-        List<LoanRequestModel> loanRequestModel = loanRequestRepository.findByLoanId(existingLoan.getLoanId()).stream().toList();
-        if (loanRequestModel.size() > 0) {
-            LoanRequestModel loanRequest = loanRequestModel.get(0);
-            List<LoanAssetModel> loanAssetModelList = loanAssetRepository.findAllByRequestId(loanRequest.getRequestId());
-            loanResponse.setCollaterals(loanAssetModelList);
-        }
+        loanRequestRepository.findByLoanId(existingLoan.getLoanId())
+                .stream()
+                .findFirst()
+                .ifPresent(loanRequest -> {
+                    List<LoanAssetModel> loanAssetModelList = loanAssetRepository.findAllByRequestId(loanRequest.getRequestId())
+                            .stream()
+                            .peek(loanAsset -> {
+                                if (!loanAsset.getIsCashCollateral()) {
+                                    String fileUrl = retrieveCollateralUrl(loanAsset.getDocumentReferenceId(), token, collateralDocumentClient);
+                                    loanAsset.setFileUrl(fileUrl);
+                                }
+                            })
+                            .collect(Collectors.toList());
+
+                    loanResponse.setCollaterals(loanAssetModelList);
+                });
 
         return loanResponse;
     }
 
-    public static  LoanResponseBodyDto getLoanResponseBodyDto(LoanRequestModel existingLoanRequest, LoanAssetRepository loanAssetRepository) {
+    public static  LoanResponseBodyDto getLoanResponseBodyDto(LoanRequestModel existingLoanRequest, LoanAssetRepository loanAssetRepository, String token, CollateralDocumentsClient collateralDocumentsClient) {
         loanResponse = new LoanResponseBodyDto();
         loanResponse.setLoan(convertModelToDto(existingLoanRequest));
         loanResponse.setLoanAccount(existingLoanRequest.getLoanAccount());
@@ -382,10 +398,33 @@ public class CommonUtil {
         loanResponse.setReviewedOn(existingLoanRequest.getReviewedDate());
         loanResponse.setBookedDate(existingLoanRequest.getDateCreated());
 
-        List<LoanAssetModel> loanAssetModelList = loanAssetRepository.findAllByRequestId(existingLoanRequest.getRequestId());
-        loanResponse.setCollaterals(loanAssetModelList);
+        List<LoanAssetModel> loanAssetList = loanAssetRepository.findAllByRequestId(existingLoanRequest.getRequestId())
+                .stream()
+                .peek(loanAsset -> {
+                    if (!loanAsset.getIsCashCollateral()) {
+                        // Call getUrl endpoint
+                        String fileUrl = retrieveCollateralUrl(loanAsset.getDocumentReferenceId(), token, collateralDocumentsClient);
+                        loanAsset.setFileUrl(fileUrl);
+                    }
+                })
+                .collect(Collectors.toList());
+        loanResponse.setCollaterals(loanAssetList);
+
 
         return loanResponse;
+    }
+
+    public static String retrieveCollateralUrl(UUID documentReferenceId, String token, CollateralDocumentsClient collateralDocumentsClient){
+        ResponseEntity<CollateralResponseWrapper> collateralDetails = collateralDocumentsClient.fetchCollaterals(documentReferenceId, token);
+
+        if (collateralDetails.getStatusCode().is2xxSuccessful()) {
+            return Objects.requireNonNull(collateralDetails.getBody()).getData() != null ?
+                    collateralDetails.getBody().getData().getUrl(): null;
+        } else if (collateralDetails.getStatusCode().is4xxClientError() ) {
+            return null;
+        } else {
+            throw new InternalErrorException("Oops! An error occurred while processing your request. Kindly contact systems administrator");
+        }
     }
 
     public static LoanRepaymentDto formulateLoanRepaymentsDto(LoanModel model, List<LoanRepaymentScheduleModel> repaymentSchedules) {

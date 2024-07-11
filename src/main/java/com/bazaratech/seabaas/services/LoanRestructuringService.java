@@ -1,6 +1,7 @@
 package com.bazaratech.seabaas.services;
 
 import com.bazaratech.seabaas.client.audit.AuditLogPublisherService;
+import com.bazaratech.seabaas.client.dms.CollateralDocumentsClient;
 import com.bazaratech.seabaas.client.product.RetrieveProductCreditFactoryDetails;
 import com.bazaratech.seabaas.client.user.UserProfileDto;
 import com.bazaratech.seabaas.configs.PropConfigs;
@@ -68,6 +69,7 @@ public class LoanRestructuringService {
     public static final String RESTRUCTURING_REQUEST_AUTHORITY = "BOOK_LOAN_OR_LIQUIDATE_LOAN_OR_WRITE_OFF_LOAN";
     public static final String REVIEW_RESTRUCTURING_REQUEST_AUTHORITY = "AUTORIZE_BOOKING_OR_RESTRUCTURING_REQUEST_OR_LIQUIDATION_OR_WRITE_OFF_REQUESTS";
     Map<String, String> changedFields = new HashMap<>();
+    private final CollateralDocumentsClient collateralDocumentsClient;
 
     @Transactional
     public ResponseBodyWrapperDto<LoanResponseBodyDto>requestLoanRestructuring(LoanRestructureRequestDto request,
@@ -299,7 +301,7 @@ public class LoanRestructuringService {
             loanRequestModel.setLastModifiedById(userProfile.getId());
             loanRequestModel.setLastModifiedDate(getCurrentTimestamp());
             LoanRequestModel updatedLoanRequest = loanRequestRepository.save(loanRequestModel);
-            return getLoanResponseBodyDto(updatedLoanRequest, loanAssetRepository);
+            return getLoanResponseBodyDto(updatedLoanRequest, loanAssetRepository, token, collateralDocumentsClient);
         }
 
         if (isACorporateLoan(loanRequestModel.getLoanTypeName())) {
