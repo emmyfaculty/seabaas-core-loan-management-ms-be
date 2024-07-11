@@ -38,6 +38,7 @@ client:
         investment-collateral-lock-uri: ${INVESTMENT_COLLATERAL_LOCK_URI:/v1/Investment/lock}
         end-of-cycle-log-endpoint: ${ENDOFCYCLE_LOG_API_URL:https://dev-eoc-activity-log.sterling.ng}
         end-of-cycle-log-trigger-uri: ${ENDOFCYCLE_LOG_TRIGGER_URI:/api/v1/eoc-activity-log/publish}
+        allowed-origins: {CORS_ALLOWED_ORIGINS:*.sterling.ng}
 
 feign:
     client:
