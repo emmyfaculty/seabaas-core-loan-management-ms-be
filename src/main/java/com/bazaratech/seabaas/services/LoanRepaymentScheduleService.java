@@ -26,8 +26,11 @@ import com.bazaratech.seabaas.repository.LoanRequestRepository;
 import com.bazaratech.seabaas.util.CommonUtil;
 import com.bazaratech.seabaas.util.SystemsAuditUtil;
 import jakarta.servlet.http.HttpServletRequest;
+import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.NotNull;
 
 import java.math.BigDecimal;
+import java.math.BigInteger;
 import java.math.RoundingMode;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
@@ -130,10 +133,28 @@ public class LoanRepaymentScheduleService {
             Boolean isPartLiquidation) {
 
         // Create a LoanModel to generate repayment schedule on the fly
-        LoanModel loanDetails = new LoanModel();
-        BeanUtils.copyProperties(request, loanDetails);
+        // Copying all the other loan feilds from original loan
 
-        return generateLoanRepaymentSchedule(loanDetails, token, httpServletRequest, userProfile, isLoanRequest,
+        LoanModel oldLoanRequest =  loanRepository.findById(request.getLoanId()).orElseThrow(() -> new NotFoundException("Loan not found"));
+    
+        oldLoanRequest.setInterestRate(request.getInterestRate());
+        oldLoanRequest.setTenorValue(request.getTenorValue());
+        oldLoanRequest.setTenorPeriod(request.getTenorPeriod());
+        oldLoanRequest.setIsMoratoriumReq(request.getIsMoratoriumReq());
+        oldLoanRequest.setMoratoriumValue(request.getMoratoriumValue());
+        oldLoanRequest.setMoratoriumPeriod(request.getMoratoriumPeriod());
+        oldLoanRequest.setMoratoriumDuration(request.getMoratoriumDuration());
+        oldLoanRequest.setRepaymentFrequency(request.getRepaymentFrequency());
+        oldLoanRequest.setPrincipal(request.getPrincipal());
+        oldLoanRequest.setEquityContribution(request.getEquityContribution());
+        oldLoanRequest.setRepaymentPattern(request.getRepaymentPattern());
+        oldLoanRequest.setGracePeriod(request.getGracePeriod());
+        oldLoanRequest.setIsGraceReq(request.getIsGraceReq());
+        oldLoanRequest.setBulletType(request.getBulletType());
+        oldLoanRequest.setGraceValue(request.getGraceValue());
+        oldLoanRequest.setProductId(request.getProductId());
+
+        return generateLoanRepaymentSchedule(oldLoanRequest, token, httpServletRequest, userProfile, isLoanRequest,
                 isPartLiquidation);
     }
 

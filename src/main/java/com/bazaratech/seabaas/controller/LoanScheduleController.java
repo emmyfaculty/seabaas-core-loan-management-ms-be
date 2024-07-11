@@ -91,12 +91,15 @@ public class LoanScheduleController {
             @ApiResponse(responseCode = "401",description = "Unauthorized", content = { @Content(schema = @Schema()) })
     })
 
+
     @PostMapping(value = "generate-schedule", produces = MediaType.APPLICATION_JSON_VALUE)
-    public ResponseEntity<Map<String, Object>> generateRepaymentSchedule(@RequestHeader("Authorization") String authorizationHeader,
+    public ResponseEntity<Map<String, Object>> generateRepaymentScheduleUsingLoanTerms(@RequestHeader("Authorization") String authorizationHeader,
                                                                          @RequestBody RepaymentScheduleRequestDto request){
 
         token = retrieveToken(authorizationHeader);
         UserProfileDto userProfile = CommonUtil.getUserDetails(retrieveUserDetailsService, token);
+
+        
 
         Map<String, Object> response = new HashMap<>();
         response.put("statusCode", "0");
