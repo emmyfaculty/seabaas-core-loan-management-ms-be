@@ -34,7 +34,7 @@ import java.util.UUID;
 import static com.bazaratech.seabaas.util.CommonUtil.retrieveToken;
 
 @Tag(name = "Loan-Restructuring", description = "Loan Restructuring APIs")
-@CrossOrigin(originPatterns = "${client.integrations.allowed-origins}")
+@CrossOrigin(origins = "*")
 @RestController
 @RequestMapping("/api/v1/restructure-loan")
 @Validated
