@@ -25,4 +25,5 @@ public class LoanAssetDto {
     private UUID cashInvestmentBookingId;
     private Boolean isCashCollateral;
     private UUID documentReferenceId;
+    private String contractId;
 }
