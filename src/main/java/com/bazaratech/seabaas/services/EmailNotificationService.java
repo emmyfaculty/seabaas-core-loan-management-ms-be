@@ -28,6 +28,7 @@ import org.springframework.stereotype.Service;
 import java.time.LocalDateTime;
 import java.util.Arrays;
 import java.util.List;
+import java.math.BigDecimal;
 
 @Service
 @Slf4j
@@ -113,7 +114,7 @@ public class EmailNotificationService {
         List<UserProfileDto> users = retrieveAllUsersByUserIdsService.fetchAllUsersByUsersIds(userIds.toString(), accessToken);
 
         List<LoanRepaymentScheduleModel> repaymentSchedules = loanRepaymentScheduleRepository.findByLoanId(loan.getLoanId());
-        Double totalRepaymentAmount = calculateTotalLoanRepaymentAmount(repaymentSchedules);
+        BigDecimal totalRepaymentAmount = calculateTotalLoanRepaymentAmount(repaymentSchedules);
 
         UserProfileDto customer = new UserProfileDto();
         customer.setFirstname(loan.getCustomerName());
@@ -121,7 +122,7 @@ public class EmailNotificationService {
         customer.setEmail(loan.getEmail()); // TODO: pass customer's email
         users.add(customer);
 
-        if (totalRepaymentAmount > 0) {
+        if (totalRepaymentAmount.compareTo(BigDecimal.ZERO) > 0) {
             for (UserProfileDto user : users) {
                 if (user.getEmail() != null) {
                     JSONObject requestData = new JSONObject();
@@ -201,13 +202,13 @@ public class EmailNotificationService {
         LoanRepaymentScheduleDto[] loanRequestRepaymentScheduleDtos = repaymentScheduleService.generateLoanRepaymentSchedule(loanRequest.getRequestId(), accessToken,
                 httpServletRequest, userProfile, true, false);
 
-        Double totalRepaymentPrincipleAmount = Arrays.stream(loanRequestRepaymentScheduleDtos)
-                .mapToDouble(LoanRepaymentScheduleDto::getPrincipal)
-                .sum();
-        Double totalRepaymentInterestAmount = Arrays.stream(loanRequestRepaymentScheduleDtos)
-                .mapToDouble(LoanRepaymentScheduleDto::getInterest)
-                .sum();
-        Double totalRepaymentAmount = totalRepaymentPrincipleAmount + totalRepaymentInterestAmount;
+        BigDecimal totalRepaymentPrincipleAmount = Arrays.stream(loanRequestRepaymentScheduleDtos)
+                .map(LoanRepaymentScheduleDto::getPrincipal)
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+        BigDecimal totalRepaymentInterestAmount = Arrays.stream(loanRequestRepaymentScheduleDtos)
+                .map(LoanRepaymentScheduleDto::getInterest)
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+        BigDecimal totalRepaymentAmount = totalRepaymentPrincipleAmount.add(totalRepaymentInterestAmount);
 
         for (UserProfileDto user : users) {
             if (user.getEmail() != null) {
@@ -277,9 +278,9 @@ public class EmailNotificationService {
             log.info("EmailNotificationService | sendLoanDisbursementEmailNotification | customer does not have an email address assigned...");
         } else {
             List<LoanRepaymentScheduleModel> repaymentSchedules = loanRepaymentScheduleRepository.findByLoanId(loan.getLoanId());
-            Double totalRepaymentAmount = calculateTotalLoanRepaymentAmount(repaymentSchedules);
+            BigDecimal totalRepaymentAmount = calculateTotalLoanRepaymentAmount(repaymentSchedules);
 
-            if (totalRepaymentAmount > 0) {
+            if (totalRepaymentAmount.compareTo(BigDecimal.ZERO) > 0) {
 
                 JSONArray repaymentScheduleArray = new JSONArray();
                 repaymentSchedules.stream()
@@ -400,18 +401,18 @@ public class EmailNotificationService {
         }
     }
 
-    private Double calculateTotalLoanRepaymentAmount(List<LoanRepaymentScheduleModel> repaymentSchedules) {
-        Double totalPrincipleAmount = 0.00;
-        Double totalInterestAmount = 0.00;
+    private BigDecimal calculateTotalLoanRepaymentAmount(List<LoanRepaymentScheduleModel> repaymentSchedules) {
+        BigDecimal totalPrincipleAmount = BigDecimal.ZERO;
+        BigDecimal totalInterestAmount = BigDecimal.ZERO;
         if (!repaymentSchedules.isEmpty()) {
             totalPrincipleAmount = repaymentSchedules.stream()
-                    .mapToDouble(LoanRepaymentScheduleModel::getPrincipal)
-                    .sum();
+                    .map(LoanRepaymentScheduleModel::getPrincipal)
+                    .reduce(BigDecimal.ZERO, BigDecimal::add);
             totalInterestAmount = repaymentSchedules.stream()
-                    .mapToDouble(LoanRepaymentScheduleModel::getInterest)
-                    .sum();
+                    .map(LoanRepaymentScheduleModel::getInterest)
+                    .reduce(BigDecimal.ZERO, BigDecimal::add);
         }
-        Double totalRepaymentAmount = totalPrincipleAmount + totalInterestAmount;
+        BigDecimal totalRepaymentAmount = totalPrincipleAmount.add(totalInterestAmount);
         return totalRepaymentAmount;
     }
 

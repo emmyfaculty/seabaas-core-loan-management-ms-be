@@ -73,29 +73,27 @@ public class LoanOutstandingBalanceCalculator {
                     remainingTenor++;
                 }
 
-                BigDecimal interestOwedPerSchedule = BigDecimal.valueOf(schedule.getInterest());
-                BigDecimal principalOwedPerSchedule = BigDecimal.valueOf(schedule.getPrincipal());
+                BigDecimal interestOwedPerSchedule = schedule.getInterest();
+                BigDecimal principalOwedPerSchedule = schedule.getPrincipal();
 
                 BigDecimal interestAccruedPerSchedule = schedule.getInterestAccrued() == null ? BigDecimal.ZERO
-                        : BigDecimal.valueOf(schedule.getInterestAccrued());
+                        : schedule.getInterestAccrued();
 
                 BigDecimal penaltyPerSchedule;
 
                 if (LoanRepaymentStatus.PARTIALLY_PAID == schedule.getPaymentStatus()) {
-                    interestOwedPerSchedule = BigDecimal.valueOf(schedule.getInterest()).subtract(
-                            BigDecimal.valueOf(schedule.getInterestPaid() == null ? 0.00 : schedule.getInterestPaid()));
-                    principalOwedPerSchedule = BigDecimal.valueOf(schedule.getPrincipal()).subtract(
-                            BigDecimal.valueOf(schedule.getPrincipalPaid() == null ? 0.00 : schedule.getPrincipalPaid()));
-                    BigDecimal interestAccrued = schedule.getInterestAccrued() == null ? BigDecimal.ZERO : BigDecimal.valueOf(schedule.getInterestAccrued());
-                    BigDecimal interestPaid = schedule.getInterestPaid() == null ? BigDecimal.ZERO : BigDecimal.valueOf(schedule.getInterestPaid());
+                    interestOwedPerSchedule = schedule.getInterest().subtract(schedule.getInterestPaid() == null ? BigDecimal.ZERO : schedule.getInterestPaid());
+                    principalOwedPerSchedule = schedule.getPrincipal().subtract(schedule.getPrincipalPaid() == null ? BigDecimal.ZERO : schedule.getPrincipalPaid());
+                    BigDecimal interestAccrued = schedule.getInterestAccrued() == null ? BigDecimal.ZERO : schedule.getInterestAccrued();
+                    BigDecimal interestPaid = schedule.getInterestPaid() == null ? BigDecimal.ZERO : schedule.getInterestPaid();
                     interestAccruedPerSchedule = interestAccrued.subtract(interestPaid);
                 }
 
                 totalInterestAccrued = totalInterestAccrued.add(interestAccruedPerSchedule);
 
                 if (schedule.getPaymentStatus() == LoanRepaymentStatus.LATE) {
-                    penaltyPerSchedule = (schedule.getPenalty() == null ? BigDecimal.ZERO : BigDecimal.valueOf(schedule.getPenalty()))
-                            .subtract(schedule.getPenaltyPaid() == null ? BigDecimal.ZERO : BigDecimal.valueOf(schedule.getPenaltyPaid()));
+                    penaltyPerSchedule = (schedule.getPenalty() == null ? BigDecimal.ZERO : schedule.getPenalty())
+                            .subtract(schedule.getPenaltyPaid() == null ? BigDecimal.ZERO : schedule.getPenaltyPaid());
                     totalPenalty = totalPenalty.add(penaltyPerSchedule);
                 }
 

@@ -6,6 +6,7 @@ import lombok.Setter;
 import java.io.Serializable;
 import java.time.LocalDateTime;
 import java.util.UUID;
+import java.math.BigDecimal;
 
 import org.springframework.cglib.core.Local;
 
@@ -29,15 +30,15 @@ public class LoanRepaymentScheduleDto implements Serializable {
     private LocalDateTime lastModifiedDate;
     private String tenantId;
     private UUID loanId;
-    private double totalAmount;
-    private double principal;
-    private double interest;
-    private double accuredInterest;
+    private BigDecimal totalAmount;
+    private BigDecimal principal;
+    private BigDecimal interest;
+    private BigDecimal accuredInterest;
     private LoanRepaymentStatus paymentStatus;
     private LocalDateTime dueDate;
     private String currency;
-    private double outstandingPrincialBalance;
-    private double openingPrincialBalance;
+    private BigDecimal outstandingPrincialBalance;
+    private BigDecimal openingPrincialBalance;
     private LocalDateTime gracePeriod;
 
 

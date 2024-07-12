@@ -20,6 +20,7 @@ import org.hibernate.annotations.GenericGenerator;
 import java.io.Serializable;
 import java.time.LocalDateTime;
 import java.util.UUID;
+import java.math.BigDecimal;
 
 /**
  *
@@ -50,57 +51,57 @@ public class LoanRepaymentScheduleModel implements Serializable {
 
     @Basic(optional = false)
     @Column(name = "lm_total_amount")
-    private Double totalAmount;
+    private BigDecimal totalAmount;
 
     @Basic(optional = false)
     @Column(name = "lm_principal")
-    private Double principal;
+    private BigDecimal principal;
 
     @Basic(optional = false)
     @Column(name = "lm_interest")
-    private Double interest;
+    private BigDecimal interest;
 
     @Column(name = "lm_fees")
-    private Double fees;
+    private BigDecimal fees;
 
     @Column(name = "lm_penalty")
-    private Double penalty;
+    private BigDecimal penalty;
 
     @Column(name = "lm_total_amount_paid")
-    private Double totalAmountPaid;
+    private BigDecimal totalAmountPaid;
 
     @Column(name = "lm_principal_paid")
-    private Double principalPaid;
+    private BigDecimal principalPaid;
 
     @Column(name = "lm_interest_accrued")
-    private Double interestAccrued;
+    private BigDecimal interestAccrued;
 
     @Column(name = "lm_fees_accrued")
-    private Double feesAccrued;
+    private BigDecimal feesAccrued;
 
     @Column(name = "lm_penalty_accrued")
-    private Double penaltyAccrued;
+    private BigDecimal penaltyAccrued;
 
     @Column(name = "lm_interest_paid")
-    private Double interestPaid;
+    private BigDecimal interestPaid;
 
     @Column(name = "lm_fees_paid")
-    private Double feesPaid;
+    private BigDecimal feesPaid;
 
     @Column(name = "lm_taxes")
-    private Double taxes;
+    private BigDecimal taxes;
 
     @Column(name = "lm_taxes_paid")
-    private Double taxesPaid;
+    private BigDecimal taxesPaid;
 
     @Column(name = "lm_penalty_paid")
-    private Double penaltyPaid;
+    private BigDecimal penaltyPaid;
 
     @Column(name = "lm_outstanding_principal_balance")
-    private Double outstandingPrincipalBalance;
+    private BigDecimal outstandingPrincipalBalance;
 
     @Column(name = "lm_opening_principal_balance")
-    private Double openingPrincipalBalance;
+    private BigDecimal openingPrincipalBalance;
 
     @Basic(optional = false)
     @Enumerated(EnumType.STRING)

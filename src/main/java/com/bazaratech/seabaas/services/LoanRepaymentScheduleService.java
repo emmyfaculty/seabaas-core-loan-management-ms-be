@@ -29,6 +29,8 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotNull;
 
+import static com.bazaratech.seabaas.util.CommonUtil.roundBigDecimalAmount;
+
 import java.math.BigDecimal;
 import java.math.BigInteger;
 import java.math.RoundingMode;
@@ -232,7 +234,7 @@ public class LoanRepaymentScheduleService {
 
                 // set opening principal balance before repayment.
                 nextLoanSchedule
-                        .setOpeningPrincialBalance(Double.parseDouble(decimalFormat.format(outstandingPrincipal.setScale(0, RoundingMode.HALF_UP))));
+                        .setOpeningPrincialBalance(roundBigDecimalAmount(outstandingPrincipal));
 
                 if(effectiveInterestRatePerPeriod.getDailyRate()==0.0 ){
                     installmentPrincipal = periodicRepaymentAmount;
@@ -244,8 +246,7 @@ public class LoanRepaymentScheduleService {
                 }
 
                 // set balance principal after repayment.
-                nextLoanSchedule.setOutstandingPrincialBalance(
-                        Double.parseDouble(decimalFormat.format(outstandingPrincipal.setScale(0, RoundingMode.HALF_UP))));
+                nextLoanSchedule.setOutstandingPrincialBalance(roundBigDecimalAmount(outstandingPrincipal));
 
                 log.info("periodicRepaymentAmount: {}", periodicRepaymentAmount);
                 log.info("installmentInterest: {}", installmentInterest);
@@ -253,9 +254,9 @@ public class LoanRepaymentScheduleService {
                 nextLoanSchedule.setDueDate(dueDate);
                 nextLoanSchedule.setGracePeriod(dueDate.plusDays(graceperiodAddition));
 
-                nextLoanSchedule.setTotalAmount(Double.parseDouble(decimalFormat.format(periodicRepaymentAmount)));
-                nextLoanSchedule.setPrincipal(Double.parseDouble(decimalFormat.format(installmentPrincipal)));
-                nextLoanSchedule.setInterest(Double.parseDouble(decimalFormat.format(installmentInterest)));
+                nextLoanSchedule.setTotalAmount(roundBigDecimalAmount(periodicRepaymentAmount));
+                nextLoanSchedule.setPrincipal(installmentPrincipal);
+                nextLoanSchedule.setInterest(roundBigDecimalAmount(installmentInterest));
 
                 nextLoanSchedule.setPaymentStatus(LoanRepaymentStatus.NOT_DUE);
                 nextLoanSchedule.setCreatedBy(String.format("%s %s",userProfile.getFirstname(), userProfile.getLastname()));
@@ -311,9 +312,9 @@ public class LoanRepaymentScheduleService {
                 nextLoanSchedule.setDueDate(dueDate);
                 nextLoanSchedule.setGracePeriod(dueDate.plusDays(graceperiodAddition));
 
-                nextLoanSchedule.setTotalAmount(Double.parseDouble(decimalFormat.format(periodicRepaymentAmount)));
-                nextLoanSchedule.setPrincipal(Double.parseDouble(decimalFormat.format(installmentPrincipal)));
-                nextLoanSchedule.setInterest(Double.parseDouble(decimalFormat.format(installmentInterest)));
+                nextLoanSchedule.setTotalAmount(roundBigDecimalAmount(periodicRepaymentAmount));
+                nextLoanSchedule.setPrincipal(roundBigDecimalAmount(installmentPrincipal));
+                nextLoanSchedule.setInterest(roundBigDecimalAmount(installmentInterest));
                 nextLoanSchedule.setPaymentStatus(LoanRepaymentStatus.NOT_DUE);
                 nextLoanSchedule.setCreatedBy(String.format("%s %s",userProfile.getFirstname(),userProfile.getLastname()));
                 nextLoanSchedule.setCreatedById(userProfile.getId());
@@ -327,13 +328,12 @@ public class LoanRepaymentScheduleService {
 
                 // set opening principal balance before repayment.
                 nextLoanSchedule
-                        .setOpeningPrincialBalance(Double.parseDouble(decimalFormat.format(outstandingPrincipal)));
+                        .setOpeningPrincialBalance(roundBigDecimalAmount(outstandingPrincipal));
 
                 outstandingPrincipal = outstandingPrincipal.subtract(installmentPrincipal).setScale(0, RoundingMode.HALF_UP);
 
                 // set balance principal after repayment.
-                nextLoanSchedule.setOutstandingPrincialBalance(
-                        Double.parseDouble(decimalFormat.format(outstandingPrincipal)));
+                nextLoanSchedule.setOutstandingPrincialBalance(roundBigDecimalAmount(outstandingPrincipal));
 
                 finalLoanSchedule[i] = nextLoanSchedule;
             }
@@ -417,17 +417,16 @@ public class LoanRepaymentScheduleService {
 
 
                 nextLoanSchedule
-                        .setOpeningPrincialBalance(Double.parseDouble(decimalFormat.format(princpalPerSchedule)));
-                nextLoanSchedule.setOutstandingPrincialBalance(
-                        Double.parseDouble(decimalFormat.format(outstandingPrincipal.setScale(0, RoundingMode.HALF_UP))));
+                        .setOpeningPrincialBalance(roundBigDecimalAmount(princpalPerSchedule));
+                nextLoanSchedule.setOutstandingPrincialBalance(roundBigDecimalAmount(outstandingPrincipal));
 
                 nextLoanSchedule.setDueDate(dueDate);
                 assert dueDate != null;
                 nextLoanSchedule.setGracePeriod(dueDate.plusDays(graceperiodAddition));
 
-                nextLoanSchedule.setTotalAmount(Double.parseDouble(decimalFormat.format(periodicRepaymentAmount)));
-                nextLoanSchedule.setPrincipal(Double.parseDouble(decimalFormat.format(princpalPerSchedule)));
-                nextLoanSchedule.setInterest(Double.parseDouble(decimalFormat.format(interestPerSchedule)));
+                nextLoanSchedule.setTotalAmount(roundBigDecimalAmount(periodicRepaymentAmount));
+                nextLoanSchedule.setPrincipal(roundBigDecimalAmount(princpalPerSchedule));
+                nextLoanSchedule.setInterest(roundBigDecimalAmount(interestPerSchedule));
                 nextLoanSchedule.setPaymentStatus(LoanRepaymentStatus.NOT_DUE);
                 nextLoanSchedule.setCreatedBy(String.format("%s %s",userProfile.getFirstname(),userProfile.getLastname()));
                 nextLoanSchedule.setCreatedById(userProfile.getId());
@@ -735,40 +734,41 @@ public class LoanRepaymentScheduleService {
 
         List<LoanRepaymentScheduleModel> rawLoanSchedule = loanRepaymentScheduleRepository.findByLoanId(loan.getLoanId());
         List<LoanRepaymentScheduleDto> loanRepaymentScheduleDtoList = new ArrayList<LoanRepaymentScheduleDto>();
-        Double openingPrincialBalance = loan.getPrincipal().doubleValue();
+        BigDecimal openingPrincialBalance = loan.getPrincipal();
 
-        double totalAccuredInterest = 0.0;
-        double totalFees = 0.0;
-        double totalPaidPrincipal = 0.0;
-        double totalPaidInterest = 0.0;
-        double totalPaidFees = 0.0;
-        double totalOutstandingPrincipal = 0.0;
-        double totalOutstandingInterest = 0.0;
-        double totalPrincipal = 0.0;
-        double totalInterest = 0.0;
-        double totalOutstandingFees = 0.0;
-        double totalAccuredPenalty = 0.0;
-        double totalLoanRepaymentAmount = 0.0;
-        double totalPastDueObligationAmount = 0.00;
+        BigDecimal totalAccuredInterest = BigDecimal.ZERO;
+        BigDecimal totalFees = BigDecimal.ZERO;
+        BigDecimal totalPaidPrincipal = BigDecimal.ZERO;
+        BigDecimal totalPaidInterest = BigDecimal.ZERO;
+        BigDecimal totalPaidFees = BigDecimal.ZERO;
+        BigDecimal totalOutstandingPrincipal = BigDecimal.ZERO;
+        BigDecimal totalOutstandingInterest = BigDecimal.ZERO;
+        BigDecimal totalPrincipal = BigDecimal.ZERO;
+        BigDecimal totalInterest = BigDecimal.ZERO;
+        BigDecimal totalOutstandingFees = BigDecimal.ZERO;
+        BigDecimal totalAccuredPenalty = BigDecimal.ZERO;
+        BigDecimal totalLoanRepaymentAmount = BigDecimal.ZERO;
+        BigDecimal totalPastDueObligationAmount = BigDecimal.ZERO;
 
         int daysInArrears = 0;
         int daysInLatePayments = 0;
 
         for (LoanRepaymentScheduleModel loanRepaymentScheduleModel : rawLoanSchedule) {
 
-            totalPrincipal += loanRepaymentScheduleModel.getPrincipal() == null ? 0 : loanRepaymentScheduleModel.getPrincipal();
-            totalInterest += loanRepaymentScheduleModel.getInterest() == null ? 0 : loanRepaymentScheduleModel.getInterest();
-            totalAccuredInterest += loanRepaymentScheduleModel.getInterestAccrued() == null ? 0 : loanRepaymentScheduleModel.getInterestAccrued();
-            totalFees += loanRepaymentScheduleModel.getFees() == null ? 0 : loanRepaymentScheduleModel.getFees();
-            totalPaidPrincipal += loanRepaymentScheduleModel.getPrincipalPaid() == null ? 0 : loanRepaymentScheduleModel.getPrincipalPaid();
-            totalPaidInterest += loanRepaymentScheduleModel.getInterestPaid() == null ? 0 : loanRepaymentScheduleModel.getInterestPaid();
-            totalPaidFees += loanRepaymentScheduleModel.getFeesPaid() == null ? 0 : loanRepaymentScheduleModel.getFeesPaid();
-            totalAccuredPenalty += loanRepaymentScheduleModel.getPenaltyAccrued() == null ? 0 : loanRepaymentScheduleModel.getPenaltyAccrued();
-            totalLoanRepaymentAmount += loanRepaymentScheduleModel.getTotalAmount() == null ? 0 : loanRepaymentScheduleModel.getTotalAmount();
+
+            totalPrincipal = loanRepaymentScheduleModel.getPrincipal().add(totalPrincipal);   
+            totalInterest = loanRepaymentScheduleModel.getInterest().add(totalInterest);   
+            totalAccuredInterest = loanRepaymentScheduleModel.getInterestAccrued().add(totalAccuredInterest);
+            totalFees = loanRepaymentScheduleModel.getFees().add(totalFees);
+            totalPaidPrincipal = loanRepaymentScheduleModel.getPrincipalPaid().add(totalPaidPrincipal);
+            totalPaidInterest = loanRepaymentScheduleModel.getInterestPaid().add(totalPaidInterest);
+            totalPaidFees = loanRepaymentScheduleModel.getFeesPaid().add(totalPaidFees);
+            totalAccuredPenalty = loanRepaymentScheduleModel.getPenaltyAccrued().add(totalAccuredPenalty);
+            totalLoanRepaymentAmount = loanRepaymentScheduleModel.getTotalAmount().add(totalLoanRepaymentAmount);
 
             if(loanRepaymentScheduleModel.getPaymentStatus().equals(LoanRepaymentStatus.PARTIALLY_PAID)){
                 daysInArrears += ChronoUnit.DAYS.between(loanRepaymentScheduleModel.getDueDate(), LocalDateTime.now());
-                totalPastDueObligationAmount +=  getTotalAmountOfPastDueObligation(loanRepaymentScheduleModel);
+                totalPastDueObligationAmount =  getTotalAmountOfPastDueObligation(loanRepaymentScheduleModel).add(totalPastDueObligationAmount);
             } else if (loanRepaymentScheduleModel.getPaymentStatus().equals(LoanRepaymentStatus.PAID) &&
                     loanRepaymentScheduleModel.getDueDate().compareTo(loanRepaymentScheduleModel.getDateFullyPaid()) < 0 ) {
                 daysInArrears += ChronoUnit.DAYS.between(loanRepaymentScheduleModel.getDueDate(), loanRepaymentScheduleModel.getDateFullyPaid());
@@ -776,7 +776,7 @@ public class LoanRepaymentScheduleService {
 
             if(loanRepaymentScheduleModel.getPaymentStatus().equals(LoanRepaymentStatus.LATE)){
                 daysInLatePayments += ChronoUnit.DAYS.between(loanRepaymentScheduleModel.getGracePeriod(), LocalDateTime.now());
-                totalPastDueObligationAmount +=  getTotalAmountOfPastDueObligation(loanRepaymentScheduleModel);
+                totalPastDueObligationAmount =  getTotalAmountOfPastDueObligation(loanRepaymentScheduleModel).add(totalPastDueObligationAmount);
             } else if (loanRepaymentScheduleModel.getPaymentStatus().equals(LoanRepaymentStatus.PAID) &&
                     loanRepaymentScheduleModel.getGracePeriod() != null &&
                     loanRepaymentScheduleModel.getGracePeriod().compareTo(loanRepaymentScheduleModel.getDateFullyPaid()) < 0 ) {
@@ -806,21 +806,21 @@ public class LoanRepaymentScheduleService {
         }
 
 
-        totalOutstandingPrincipal = totalPrincipal - totalPaidPrincipal;
-        totalOutstandingInterest += totalInterest - totalPaidInterest;
+        totalOutstandingPrincipal = totalPrincipal.subtract(totalPaidPrincipal);
+        totalOutstandingInterest = totalInterest.subtract(totalPaidInterest);
 
         LoanRepaymentScheduleResponseDto loanRepaymentScheduleResponseDto = new LoanRepaymentScheduleResponseDto();
-        loanRepaymentScheduleResponseDto.setTotalAccuredInterest(Double.parseDouble(decimalFormat.format(totalAccuredInterest)));
-        loanRepaymentScheduleResponseDto.setTotalFees(Double.parseDouble(decimalFormat.format(totalFees)));
-        loanRepaymentScheduleResponseDto.setTotalPaidPrincipal(Double.parseDouble(decimalFormat.format(totalPaidPrincipal)));
-        loanRepaymentScheduleResponseDto.setTotalPaidInterest(Double.parseDouble(decimalFormat.format(totalPaidInterest)));
-        loanRepaymentScheduleResponseDto.setTotalPaidFees(Double.parseDouble(decimalFormat.format(totalPaidFees)));
-        loanRepaymentScheduleResponseDto.setTotalOutstandingPrincipal(Double.parseDouble(decimalFormat.format(totalOutstandingPrincipal)));
-        loanRepaymentScheduleResponseDto.setTotalOutstandingInterest(Double.parseDouble(decimalFormat.format(totalOutstandingInterest)));
-        loanRepaymentScheduleResponseDto.setTotalOutstandingLoanAmount(Double.parseDouble(decimalFormat.format(totalOutstandingPrincipal + totalFees + totalAccuredInterest + totalAccuredPenalty)));
-        loanRepaymentScheduleResponseDto.setTotalOutstandingFees(Double.parseDouble(decimalFormat.format(totalOutstandingFees)));
-        loanRepaymentScheduleResponseDto.setTotalAccuredPenalty(Double.parseDouble(decimalFormat.format(totalAccuredPenalty)));
-        loanRepaymentScheduleResponseDto.setTotalLoanRepaymentAmount(Double.parseDouble(decimalFormat.format(totalLoanRepaymentAmount)));
+        loanRepaymentScheduleResponseDto.setTotalAccuredInterest( roundBigDecimalAmount(totalAccuredInterest));
+        loanRepaymentScheduleResponseDto.setTotalFees(roundBigDecimalAmount(totalFees));
+        loanRepaymentScheduleResponseDto.setTotalPaidPrincipal(roundBigDecimalAmount(totalPaidPrincipal));
+        loanRepaymentScheduleResponseDto.setTotalPaidInterest(roundBigDecimalAmount(totalPaidInterest));
+        loanRepaymentScheduleResponseDto.setTotalPaidFees(roundBigDecimalAmount(totalPaidFees));
+        loanRepaymentScheduleResponseDto.setTotalOutstandingPrincipal(roundBigDecimalAmount(totalOutstandingPrincipal));
+        loanRepaymentScheduleResponseDto.setTotalOutstandingInterest(roundBigDecimalAmount(totalOutstandingInterest));
+        loanRepaymentScheduleResponseDto.setTotalOutstandingLoanAmount(roundBigDecimalAmount(totalOutstandingPrincipal.add(totalFees).add(totalAccuredInterest).add(totalAccuredPenalty)));
+        loanRepaymentScheduleResponseDto.setTotalOutstandingFees(roundBigDecimalAmount(totalOutstandingFees));
+        loanRepaymentScheduleResponseDto.setTotalAccuredPenalty(roundBigDecimalAmount(totalAccuredPenalty));
+        loanRepaymentScheduleResponseDto.setTotalLoanRepaymentAmount(roundBigDecimalAmount(totalLoanRepaymentAmount));
         loanRepaymentScheduleResponseDto.setDaysInArrears(daysInArrears);
         loanRepaymentScheduleResponseDto.setDaysInLatePayments(daysInLatePayments);
         loanRepaymentScheduleResponseDto.setPastDueObligationAmount(totalPastDueObligationAmount);
@@ -830,12 +830,13 @@ public class LoanRepaymentScheduleService {
         return loanRepaymentScheduleResponseDto;
     }
 
-    private double getTotalAmountOfPastDueObligation(LoanRepaymentScheduleModel loanRepaymentScheduleModel) {
-        double totalPastDueObligation = 0.0;
-        totalPastDueObligation += loanRepaymentScheduleModel.getPrincipalPaid() == null ? loanRepaymentScheduleModel.getPrincipal() : loanRepaymentScheduleModel.getPrincipal() - loanRepaymentScheduleModel.getPrincipalPaid();
-        totalPastDueObligation += loanRepaymentScheduleModel.getInterestPaid() == null ? loanRepaymentScheduleModel.getInterest() : loanRepaymentScheduleModel.getInterest() - loanRepaymentScheduleModel.getInterestPaid();
-        totalPastDueObligation += loanRepaymentScheduleModel.getFeesPaid() == null ? loanRepaymentScheduleModel.getFees() : loanRepaymentScheduleModel.getFees() - loanRepaymentScheduleModel.getFeesPaid();
-        totalPastDueObligation += loanRepaymentScheduleModel.getPenaltyPaid() == null ? loanRepaymentScheduleModel.getPenalty() : loanRepaymentScheduleModel.getPenalty() - loanRepaymentScheduleModel.getPenaltyPaid();
+    private BigDecimal getTotalAmountOfPastDueObligation(LoanRepaymentScheduleModel loanRepaymentScheduleModel) {
+        BigDecimal totalPastDueObligation = BigDecimal.ZERO;
+
+        totalPastDueObligation = loanRepaymentScheduleModel.getPrincipal().subtract(loanRepaymentScheduleModel.getPrincipalPaid()).add(totalPastDueObligation);
+        totalPastDueObligation = loanRepaymentScheduleModel.getInterest().subtract(loanRepaymentScheduleModel.getInterestPaid()).add(totalPastDueObligation);
+        totalPastDueObligation = loanRepaymentScheduleModel.getFees().subtract(loanRepaymentScheduleModel.getFeesPaid()).add(totalPastDueObligation);
+        totalPastDueObligation = loanRepaymentScheduleModel.getPenalty().subtract(loanRepaymentScheduleModel.getPenaltyPaid()).add(totalPastDueObligation);
         return totalPastDueObligation;
     }
 
@@ -911,9 +912,9 @@ public class LoanRepaymentScheduleService {
             // get all accured interest
             if(isPartLiquidation){
                 BigDecimal totalInterestOnLoan = this.loanRepaymentScheduleRepository.getAccruedInterestSum(loanId);
-                loanRepaymentSchedule[0].setAccuredInterest(totalInterestOnLoan.doubleValue());
+                loanRepaymentSchedule[0].setAccuredInterest(totalInterestOnLoan);
             } else {
-                loanRepaymentSchedule[0].setAccuredInterest(0.0);
+                loanRepaymentSchedule[0].setAccuredInterest(BigDecimal.ZERO);
             }
 
             // empty old loan schedule

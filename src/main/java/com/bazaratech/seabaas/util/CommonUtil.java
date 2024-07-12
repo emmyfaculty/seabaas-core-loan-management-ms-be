@@ -428,19 +428,19 @@ public class CommonUtil {
 
     public static LoanRepaymentDto formulateLoanRepaymentsDto(LoanModel model, List<LoanRepaymentScheduleModel> repaymentSchedules) {
 
-        Double totalPrinciple;
-        Double pastDueObligation;
-        Double totalPastDuePrincipal;
-        Double totalPastDueInterest;
-        Double totalPastDuePenalty;
-        Double totalPrinciplePaid;
-        Double totalInterest;
-        Double totalInterestPaid;
-        Double totalPenalty;
-        Double totalPenaltyPaid;
+        BigDecimal totalPrinciple;
+        BigDecimal pastDueObligation;
+        BigDecimal totalPastDuePrincipal;
+        BigDecimal totalPastDueInterest;
+        BigDecimal totalPastDuePenalty;
+        BigDecimal totalPrinciplePaid;
+        BigDecimal totalInterest;
+        BigDecimal totalInterestPaid;
+        BigDecimal totalPenalty;
+        BigDecimal totalPenaltyPaid;
         Boolean isMoratoriumActive = Boolean.FALSE;
         LoanRepaymentDto loanRepaymentDto = null;
-        Double totalOutstandingAmt;
+        BigDecimal totalOutstandingAmt;
 
         if (repaymentSchedules != null) {
 
@@ -448,42 +448,42 @@ public class CommonUtil {
 
             totalPastDuePrincipal = repaymentSchedules.stream()
                     .filter(schedule -> pastDueLoanStatuses.contains(schedule.getPaymentStatus()))
-                    .mapToDouble(schedule -> schedule.getPrincipal() - (Optional.ofNullable(schedule.getPrincipalPaid()).orElse(0.0)))
-                    .sum();
+                    .map(schedule -> schedule.getPrincipal().subtract(Optional.ofNullable(schedule.getPrincipalPaid()).orElse(BigDecimal.ZERO)))
+                    .reduce(BigDecimal.ZERO, BigDecimal::add);
 
             totalPastDueInterest = repaymentSchedules.stream()
                     .filter(schedule -> pastDueLoanStatuses.contains(schedule.getPaymentStatus()))
-                    .mapToDouble(schedule -> schedule.getInterest() - (Optional.ofNullable(schedule.getInterestPaid()).orElse(0.0)))
-                    .sum();
+                    .map(schedule -> schedule.getInterest().subtract(Optional.ofNullable(schedule.getInterestPaid()).orElse(BigDecimal.ZERO)))
+                    .reduce(BigDecimal.ZERO, BigDecimal::add);
 
             totalPastDuePenalty = repaymentSchedules.stream()
                     .filter(schedule -> pastDueLoanStatuses.contains(schedule.getPaymentStatus()))
-                    .mapToDouble(schedule -> schedule.getPenalty() - (Optional.ofNullable(schedule.getPenaltyPaid()).orElse(0.0)))
-                    .sum();
+                    .map(schedule -> schedule.getPenalty().subtract(Optional.ofNullable(schedule.getPenaltyPaid()).orElse(BigDecimal.ZERO)))
+                    .reduce(BigDecimal.ZERO, BigDecimal::add);
 
             totalPrinciple = repaymentSchedules.stream()
-                    .mapToDouble(LoanRepaymentScheduleModel::getPrincipal)
-                    .sum();
+                    .map(LoanRepaymentScheduleModel::getPrincipal)
+                    .reduce(BigDecimal.ZERO, BigDecimal::add);
 
             totalPrinciplePaid = repaymentSchedules.stream()
-                    .mapToDouble(schedule -> Optional.ofNullable(schedule.getPrincipalPaid()).orElse(0.0))
-                    .sum();
+                    .map(schedule -> Optional.ofNullable(schedule.getPrincipalPaid()).orElse(BigDecimal.ZERO))
+                    .reduce(BigDecimal.ZERO, BigDecimal::add);
 
             totalInterest = repaymentSchedules.stream()
-                    .mapToDouble(LoanRepaymentScheduleModel::getInterest)
-                    .sum();
+                    .map(LoanRepaymentScheduleModel::getInterest)
+                    .reduce(BigDecimal.ZERO, BigDecimal::add);
 
             totalInterestPaid = repaymentSchedules.stream()
-                    .mapToDouble(schedule -> Optional.ofNullable(schedule.getInterestPaid()).orElse(0.0))
-                    .sum();
+                    .map(schedule -> Optional.ofNullable(schedule.getInterestPaid()).orElse(BigDecimal.ZERO))
+                    .reduce(BigDecimal.ZERO, BigDecimal::add);
 
             totalPenalty = repaymentSchedules.stream()
-                    .mapToDouble(schedule -> Optional.ofNullable(schedule.getPenalty()).orElse(0.0))
-                    .sum();
+                    .map(schedule -> Optional.ofNullable(schedule.getPenalty()).orElse(BigDecimal.ZERO))
+                    .reduce(BigDecimal.ZERO, BigDecimal::add);
 
             totalPenaltyPaid = repaymentSchedules.stream()
-                    .mapToDouble(schedule -> Optional.ofNullable(schedule.getPenaltyPaid()).orElse(0.0))
-                    .sum();
+                    .map(schedule -> Optional.ofNullable(schedule.getPenaltyPaid()).orElse(BigDecimal.ZERO))
+                    .reduce(BigDecimal.ZERO, BigDecimal::add);
 
             Optional<LoanRepaymentScheduleModel> nextScheduledRepayment = repaymentSchedules.stream()
                     .filter(repaymentSchedule -> repaymentSchedule.getDueDate().toLocalDate().isAfter(LocalDate.now()))
@@ -497,21 +497,21 @@ public class CommonUtil {
                 }
             }
 
-            pastDueObligation = totalPastDuePrincipal + totalPastDueInterest + totalPastDuePenalty;
+            pastDueObligation = totalPastDuePrincipal.add(totalPastDueInterest).add(totalPastDuePenalty);
             totalOutstandingAmt =
-                    (totalPrinciple - totalPrinciplePaid) + (totalInterest - totalInterestPaid) + (totalPenalty - totalPenaltyPaid);
+                    (totalPrinciple.subtract(totalPrinciplePaid)).add(totalInterest.subtract(totalInterestPaid)).add(totalPenalty.subtract(totalPenaltyPaid));
 
             loanRepaymentDto = LoanRepaymentDto.builder()
                     .totalPrinciple(totalPrinciple)
                     .loanAccount(model.getLoanAccount())
-                    .totalPrincipleBalance(totalPrinciple - totalPrinciplePaid)
+                    .totalPrincipleBalance(totalPrinciple.add(totalPrinciplePaid))
                     .totalPrinciplePaid(totalPrinciplePaid)
                     .totalInterest(totalInterest)
                     .totalInterestPaid(totalInterestPaid)
-                    .totalInterestBalance(totalPastDueInterest)
+                    .totalInterestBalance(totalInterest.add(totalInterestPaid))
                     .totalPenalty(totalPenalty)
                     .totalPenaltyPaid(totalPenaltyPaid)
-                    .totalPenaltyBalance(totalPastDuePenalty)
+                    .totalPenaltyBalance(totalPenalty.subtract(totalPenaltyPaid))
                     .moratoriumExpiryDate(model.getMoratoriumExpiryDate())
                     .isMoratoriumPeriodActive(isMoratoriumActive)
                     .nextRepaymentDate(nextScheduledRepayment.isPresent() ? nextScheduledRepayment.get().getDueDate() : null)

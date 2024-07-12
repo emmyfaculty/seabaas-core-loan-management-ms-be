@@ -317,14 +317,13 @@ public class LoanRestructuringService {
         for (LoanRepaymentScheduleModel model : loanOutstandingBalanceDto.getLoanRepaymentSchedule()) {
             for (OutstandingBalPaidPerScheduleDto obpps : loanOutstandingBalanceDto.getBalPaidPerScheduleDtoList()) {
                 if (model.getId().equals(obpps.getScheduleId())) {
-                    model.setTotalAmountPaid(obpps.getTotalAmountPaid().doubleValue());
-                    model.setInterestPaid(obpps.getInterestPaid().doubleValue());
-                    model.setPrincipalPaid(obpps.getPrincipalPaid().doubleValue());
+                    model.setTotalAmountPaid(obpps.getTotalAmountPaid());
+                    model.setInterestPaid(obpps.getInterestPaid());
+                    model.setPrincipalPaid(obpps.getPrincipalPaid());
                     model.setPaymentStatus(obpps.getPaymentStatus());
                     break;
                 }
             }
-
         }
         loanRepaymentScheduleRepository.saveAll(loanOutstandingBalanceDto.getLoanRepaymentSchedule());
 

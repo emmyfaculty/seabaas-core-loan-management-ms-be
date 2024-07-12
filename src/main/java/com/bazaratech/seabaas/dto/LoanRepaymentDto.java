@@ -15,17 +15,17 @@ import java.time.LocalDateTime;
 @JsonIgnoreProperties(ignoreUnknown = true)
 public class LoanRepaymentDto {
 
-    private Double totalPrinciple;
-    private Double totalPrinciplePaid;
-    private Double totalPrincipleBalance;
-    private Double totalInterest;
-    private Double totalInterestPaid;
-    private Double totalInterestBalance;
-    private Double totalPenalty;
-    private Double pastDueObligationAmt;
-    private Double totalOutstandingAmt;
-    private Double totalPenaltyPaid;
-    private Double totalPenaltyBalance;
+    private BigDecimal totalPrinciple;
+    private BigDecimal totalPrinciplePaid;
+    private BigDecimal totalPrincipleBalance;
+    private BigDecimal totalInterest;
+    private BigDecimal totalInterestPaid;
+    private BigDecimal totalInterestBalance;
+    private BigDecimal totalPenalty;
+    private BigDecimal pastDueObligationAmt;
+    private BigDecimal totalOutstandingAmt;
+    private BigDecimal totalPenaltyPaid;
+    private BigDecimal totalPenaltyBalance;
     private LocalDate moratoriumExpiryDate;
     private BigDecimal OutstandingPrincipal;
     private Integer outstandingTenor;
