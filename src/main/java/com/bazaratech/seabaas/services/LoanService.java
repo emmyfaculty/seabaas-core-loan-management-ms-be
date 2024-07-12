@@ -91,6 +91,11 @@ public class LoanService {
     private final PropConfigs propConfigs;
     Map<String, String> loanMap = new HashMap<>();
     ObligorLimitResponseDto obligorLimitResponseDto = new ObligorLimitResponseDto();
+    private static final String CUSTOMER_CATEGORY = "Individual";
+    public static final String WAIVER_REQUEST_AUTHORITY = "INITIATE_LOAN_WAIVER_REQUESTS";
+    public static final String AUTHORIZE_WAIVER_REQUEST_AUTHORITY = "AUTHORIZE_LOAN_WAIVER_REQUESTS";
+    public static final String LOAN_MODIFICATION_REQUEST_AUTHORITY = "CREATE_OR_MODIFICATION_OR_RE_AND_DE_ACTIVATION_CREDIT_PRODUCT";
+    public static final String REVIEW_LOAN_MODIFICATION_REQUEST_AUTHORITY = "AUTORIZE_BOOKING_OR_RESTRUCTURING_REQUEST_OR_LIQUIDATION_OR_WRITE_OFF_REQUESTS";
 
     @Autowired
     public LoanService(LoanRepository loanRepository, LoanRequestRepository loanRequestRepository,
@@ -406,7 +411,7 @@ public class LoanService {
             }
 
             //TODO: What is obligor limit for?
-//            validateObligorLimit(request.getLoan(), token);
+            validateObligorLimit(request.getLoan(), token);
 
             if (loanRequestModel.getDisburseAmount() != null) {
                 validateDisbursementDate(request.getLoan());
@@ -501,10 +506,10 @@ public class LoanService {
                 startTime = LocalDateTime.now();
                 systemsAuditUtil.populateUnsuccessfulCall(auditLogPublisherService,token,userProfile,httpServletRequest, mapper.writeValueAsString(request),"",startTime,"Loan Modification Request", loanMap.toString(),
                         "", "", "", request.getLoan().getPrincipal().toString(), request.getLoan().getProductId().toString(), request.getLoan().getCustomerId(), request.getLoan().getAcctNo());
-            } catch (JsonProcessingException ex) {
+            } catch (Exception ex) {
                 log.info("LoanService | modifyLoan | Exception: {}", ex.getLocalizedMessage());
             }
-            log.info("LoanService | createLoan | Exception: ", e);
+            log.info("LoanService | modifyLoan | Exception: ", e);
             throw e;
         }
 
@@ -630,12 +635,16 @@ public class LoanService {
             return new ResponseBodyWrapperDto<>(createResponseStatusDto(), loanResponse);
         } catch (Exception e) {
 
-            log.info("LoanService | IndividualLoanModification : individual loan modification failed");
-            systemsAuditUtil.populateUnsuccessfulCall(auditLogPublisherService,token,userProfile,httpServletRequest,
-                    mapper.writeValueAsString(requestReviewDto), mapper.writeValueAsString(loanRecordToBeModified == null ? "" : loanRecordToBeModified), LocalDateTime.now(),
-                    "Modify loan", loanRequestModel == null ? "" : loanRequestModel.getChangedColumns(), auditMetaInfoDto.getDebitAccountLedgers(), auditMetaInfoDto.getCreditAccountLedgers(),
-                    loanRecordToBeModified == null ? "" : loanRecordToBeModified.getLoanId().toString(), loanRecordToBeModified == null ? "" : loanRecordToBeModified.getPrincipal().toString(),
-                    loanRecordToBeModified == null ? "" : loanRecordToBeModified.getProductId().toString(), loanRecordToBeModified.getCustomerId(), loanRecordToBeModified.getAcctNo());
+            log.info("LoanService | IndividualLoanModification : individual loan modification failed: error message ::: {}", e.getMessage(), e);
+            try {
+                systemsAuditUtil.populateUnsuccessfulCall(auditLogPublisherService,token,userProfile,httpServletRequest,
+                        mapper.writeValueAsString(requestReviewDto), mapper.writeValueAsString(loanRecordToBeModified == null ? "" : loanRecordToBeModified), LocalDateTime.now(),
+                        "Modify loan", loanRequestModel == null ? "" : loanRequestModel.getChangedColumns(), auditMetaInfoDto.getDebitAccountLedgers(), auditMetaInfoDto.getCreditAccountLedgers(),
+                        loanRecordToBeModified == null ? "" : loanRecordToBeModified.getLoanId().toString(), loanRecordToBeModified == null ? "" : loanRecordToBeModified.getPrincipal().toString(),
+                        loanRecordToBeModified == null ? "" : loanRecordToBeModified.getProductId().toString(), loanRecordToBeModified == null ? "" : loanRecordToBeModified.getCustomerId(), loanRecordToBeModified == null ? "" : loanRecordToBeModified.getAcctNo());
+            } catch (Exception ex) {
+                log.info("LoanService | ReviewLoanModificationRequest : An exception occurred while posting unsuccessful audit log | error message : {}", ex.getMessage(), ex);
+            }
 
             throw e;
 

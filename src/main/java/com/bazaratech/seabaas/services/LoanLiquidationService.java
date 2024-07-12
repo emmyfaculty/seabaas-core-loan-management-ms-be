@@ -19,7 +19,6 @@ import com.bazaratech.seabaas.model.LoanLiquidationModel;
 import com.bazaratech.seabaas.model.LoanModel;
 import com.bazaratech.seabaas.model.LoanRepaymentScheduleModel;
 import com.bazaratech.seabaas.model.LoanRequestModel;
-import com.bazaratech.seabaas.services.LoanDisbursementService;
 import com.bazaratech.seabaas.repository.*;
 import com.bazaratech.seabaas.util.CommonUtil;
 import com.bazaratech.seabaas.util.SystemsAuditUtil;
@@ -121,10 +120,14 @@ public class LoanLiquidationService {
             return new ResponseBodyWrapperDto<>(createResponseStatusDto(), "Loan Liquidation request created Successfully");
         } catch (Exception ex) {
 
-            systemsAuditUtil.populateUnsuccessfulCall(auditLogPublisherService,token,userProfileDto,httpServletRequest,
-                    mapper.writeValueAsString(loanLiquidationRequestDto),"",LocalDateTime.now(),
-                    "full loan liquidation", changedFields.toString(), "", "",
-                    loanLiquidationRequestDto.getLoanId().toString(), "", "", "", "");
+            try {
+                systemsAuditUtil.populateUnsuccessfulCall(auditLogPublisherService,token,userProfileDto,httpServletRequest,
+                        mapper.writeValueAsString(loanLiquidationRequestDto),"",LocalDateTime.now(),
+                        "full loan liquidation", changedFields.toString(), "", "",
+                        loanLiquidationRequestDto.getLoanId().toString(), "", "", "", "");
+            } catch (Exception e) {
+                log.info("LoanLiquidationService | RequestFullLoanLiquidation : An exception occurred while posting unsuccessful audit log | error message : {}", e.getMessage(), e);
+            }
             throw ex;
         }
     }
@@ -172,10 +175,14 @@ public class LoanLiquidationService {
             logLoanActivities(loan.getLoanId(), "PARTIAL LOAN LIQUIDATION REQUEST", "Partial loan liquidation request initiated by " + userProfileDto.getFirstname(), userProfileDto, "REVIEW", loanActivityRepository);
             return new ResponseBodyWrapperDto<>(createResponseStatusDto(), "Loan Liquidation request created Successfully");
         } catch (Exception ex) {
-            systemsAuditUtil.populateUnsuccessfulCall(auditLogPublisherService,token,userProfileDto,httpServletRequest,
-                    mapper.writeValueAsString(loanLiquidationRequestDto),"",LocalDateTime.now(),
-                    "Partial loan liquidation", changedFields.toString(), "", "",
-                    loanLiquidationRequestDto.getLoanId().toString(), "", "", "", "");
+            try {
+                systemsAuditUtil.populateUnsuccessfulCall(auditLogPublisherService,token,userProfileDto,httpServletRequest,
+                        mapper.writeValueAsString(loanLiquidationRequestDto),"",LocalDateTime.now(),
+                        "Partial loan liquidation", changedFields.toString(), "", "",
+                        loanLiquidationRequestDto.getLoanId().toString(), "", "", "", "");
+            } catch (Exception e) {
+                log.info("LoanLiquidationService | RequestPartialLoanLiquidation : An exception occurred while posting unsuccessful audit log | error message : {}", e.getMessage(), e);
+            }
 
             throw ex;
         }
@@ -230,6 +237,7 @@ public class LoanLiquidationService {
 
                 loan.setStatus(LoanStatus.CLOSED_PAID_OFF);
                 loan.setApplicationStage(LoanActivityState.CLOSED);
+                loan.setLoanRequestType(LoanRequestType.FULL_LIQUIDATION);
                 loanRepository.save(loan);
                 updateAndStoreLoanRequest(loanLiquidationModel.getLoanRequestId(), LoanStatus.APPROVED, LoanActivityState.APPROVED, userProfileDto);
                 responseMessage = "Full Loan Prepayment request approved.";
@@ -250,11 +258,15 @@ public class LoanLiquidationService {
             logLoanActivities(loan.getLoanId(), loanActivityState, loanActivityComment + userProfileDto.getFirstname(), userProfileDto, loanActivityNextAction, loanActivityRepository);
             return new ResponseBodyWrapperDto<>(createResponseStatusDto(), responseMessage);
         } catch (Exception ex) {
-            log.info("LoanLiquidationService | ReviewFullLoanLiquidation : Loan liquidation review failed");
-            systemsAuditUtil.populateUnsuccessfulCall(auditLogPublisherService,token,userProfileDto,httpServletRequest,
-                    mapper.writeValueAsString(requestReviewDto), mapper.writeValueAsString(loan == null ? "" : loan), LocalDateTime.now(),
-                    "Review full loan liquidation", changedFields.toString(), auditMetaInfoDto.getDebitAccountLedgers(), auditMetaInfoDto.getCreditAccountLedgers(),
-                    loan == null ? "" : loan.getLoanId().toString(), loan == null ? "" : loan.getPrincipal().toString(), loan == null ? "" : loan.getProductId().toString(), "", "");
+            log.info("LoanLiquidationService | ReviewFullLoanLiquidation : Loan liquidation review failed | error message : {}", ex.getMessage(), ex);
+            try {
+                systemsAuditUtil.populateUnsuccessfulCall(auditLogPublisherService,token,userProfileDto,httpServletRequest,
+                        mapper.writeValueAsString(requestReviewDto), mapper.writeValueAsString(loan == null ? "" : loan), LocalDateTime.now(),
+                        "Review full loan liquidation", changedFields.toString(), auditMetaInfoDto.getDebitAccountLedgers(), auditMetaInfoDto.getCreditAccountLedgers(),
+                        loan == null ? "" : loan.getLoanId().toString(), loan == null ? "" : loan.getPrincipal().toString(), loan == null ? "" : loan.getProductId().toString(), "", "");
+            } catch (Exception e) {
+                log.info("LoanLiquidationService | ReviewFullLoanLiquidation : An exception occurred while posting unsuccessful audit log | error message : {}", e.getMessage(), e);
+            }
 
             throw ex;
         }
@@ -317,6 +329,8 @@ public class LoanLiquidationService {
                 loanLiquidationModel.setTotalPaidInterest(repaidAmountsDto.getRepaidInterest());
                 updateAndStoreLoanRequest(loanLiquidationModel.getLoanRequestId(), LoanStatus.APPROVED, LoanActivityState.APPROVED, userProfileDto);
 
+                loan.setLoanRequestType(LoanRequestType.PARTIAL_LIQUIDATION);
+                loanRepository.save(loan);
                 responseMessage = "Partial Loan Prepayment request approved.";
                 loanActivityState = "APPROVED PARTIAL LOAN LIQUIDATION";
                 loanActivityComment = "Approved partial loan liquidation by ";
@@ -335,10 +349,14 @@ public class LoanLiquidationService {
             return new ResponseBodyWrapperDto<>(createResponseStatusDto(), responseMessage);
         } catch (Exception ex) {
             log.info("LoanLiquidationService | ReviewPartialLoanLiquidation : Partial Loan liquidation review failed");
-            systemsAuditUtil.populateUnsuccessfulCall(auditLogPublisherService,token,userProfileDto,httpServletRequest,
-                    mapper.writeValueAsString(requestReviewDto), mapper.writeValueAsString(loan == null ? "" : loan), LocalDateTime.now(),
-                    "Review full loan liquidation", changedFields.toString(), auditMetaInfoDto.getDebitAccountLedgers(), auditMetaInfoDto.getCreditAccountLedgers(),
-                    loan == null ? "" : loan.getLoanId().toString(), loan == null ? "" : loan.getPrincipal().toString(), loan == null ? "" : loan.getProductId().toString(), "", "");
+            try {
+                systemsAuditUtil.populateUnsuccessfulCall(auditLogPublisherService,token,userProfileDto,httpServletRequest,
+                        mapper.writeValueAsString(requestReviewDto), mapper.writeValueAsString(loan == null ? "" : loan), LocalDateTime.now(),
+                        "Review full loan liquidation", changedFields.toString(), auditMetaInfoDto.getDebitAccountLedgers(), auditMetaInfoDto.getCreditAccountLedgers(),
+                        loan == null ? "" : loan.getLoanId().toString(), loan == null ? "" : loan.getPrincipal().toString(), loan == null ? "" : loan.getProductId().toString(), "", "");
+            } catch (Exception e) {
+                log.info("LoanLiquidationService | ReviewPartialLoanLiquidation : An exception occurred while posting unsuccessful audit log | error message : {}", e.getMessage(), e);
+            }
 
             throw ex;
         }
