@@ -79,7 +79,9 @@ public class OverdraftController {
 
         String token = retrieveToken(authorizationHeader);
         UserProfileDto userProfile = CommonUtil.getUserDetails(retrieveUserDetailsService, token);
-        
+
+        CommonUtil.validateThatUserHasTheLoanAuthorizerAuthority(userProfile);
+
         return ResponseEntity.ok(overdraftService.CreateOverdraftContract(overdraftContractDto, userProfile, token));
                    
     }

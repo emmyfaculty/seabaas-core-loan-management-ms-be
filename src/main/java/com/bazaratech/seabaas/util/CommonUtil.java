@@ -17,9 +17,7 @@ import com.bazaratech.seabaas.dto.response.ChargeResponseBodyDto;
 import com.bazaratech.seabaas.dto.response.LoanResponseBodyDto;
 import com.bazaratech.seabaas.dto.response.LoanResponseDto;
 import com.bazaratech.seabaas.enums.*;
-import com.bazaratech.seabaas.exceptions.BadRequestException;
-import com.bazaratech.seabaas.exceptions.InsufficientFundsException;
-import com.bazaratech.seabaas.exceptions.InternalErrorException;
+import com.bazaratech.seabaas.exceptions.*;
 import com.bazaratech.seabaas.model.*;
 import com.bazaratech.seabaas.repository.*;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -33,6 +31,7 @@ import org.modelmapper.ModelMapper;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 
 import java.math.BigDecimal;
@@ -65,6 +64,11 @@ public class CommonUtil {
     public static final int WEEKS_IN_MONTH = 4;
 
     public static final int DECIMAL_RESOLUTION = 4;
+    public static final String CUSTOMER_CATEGORY = "Individual";
+    public static final String WAIVER_REQUEST_AUTHORITY = "INITIATE_LOAN_WAIVER_REQUESTS";
+    public static final String AUTHORIZE_WAIVER_REQUEST_AUTHORITY = "AUTHORIZE_LOAN_WAIVER_REQUESTS";
+    public static final String LOAN_MODIFICATION_REQUEST_AUTHORITY = "CREATE_OR_MODIFICATION_OR_RE_AND_DE_ACTIVATION_CREDIT_PRODUCT";
+    public static final String REVIEW_LOAN_MODIFICATION_REQUEST_AUTHORITY = "AUTHORIZE_CREDIT_PRODUCT_CREATION_OR_MODIFICATION_OR_RE_AND_DE_ACTIVATION_REQUESTS";
 
 
     static LoanResponseBodyDto loanResponse = new LoanResponseBodyDto();
@@ -720,5 +724,23 @@ public class CommonUtil {
             case QUARTERS -> MONTHS_IN_QUARTER * DAYS_IN_MONTH;
             case YEARS -> DAYS_IN_MONTH * MONTHS_IN_YEAR;
         };
+    }
+
+    public static void validateThatUserHasTheLoanAuthorizerAuthority(UserProfileDto userProfileDto) {
+
+        String errorMessage = "";
+        if (userProfileDto.getIs_superuser()) {
+            return;
+        }
+
+
+        if (userProfileDto.getPermissions().contains(REVIEW_LOAN_MODIFICATION_REQUEST_AUTHORITY)) {
+            return;
+        } else{
+            errorMessage = "User lacks the right permission to authorize modification";
+        }
+
+        throw new LoanModificationException("Access denied: " + errorMessage,
+                HttpStatus.FORBIDDEN);
     }
 }

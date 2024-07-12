@@ -48,6 +48,10 @@ public class CustomerObligorLimitController {
 
         String token = retrieveToken(authorizationHeader);
 
+        UserProfileDto userProfile = CommonUtil.getUserDetails(retrieveUserDetailsService, token);
+
+        CommonUtil.validateThatUserHasTheLoanAuthorizerAuthority(userProfile);
+
         ResponseStatusDto statusDto = new ResponseStatusDto();
 
         customerObligorLimitDto = customerObligorLimitService.updateCustomerObligorLimit(customerObligorLimitDto);

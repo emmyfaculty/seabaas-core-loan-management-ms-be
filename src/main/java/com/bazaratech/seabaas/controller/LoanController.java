@@ -650,4 +650,35 @@ public class LoanController {
         return ResponseEntity.ok(loanService.routingLoans(request,loanId, token, httpServletRequest, userProfile));
     }
 
+    @Operation(summary = "Update loan relationship officer")
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "Successful operation", content = {
+                    @Content(mediaType = "application/json", schema = @Schema(implementation = ResponseBodyWrapperDto.class)) }),
+            @ApiResponse(responseCode = "401",description = "Unauthorized", content = { @Content(schema = @Schema()) })
+    })
+    @PutMapping(value = "modify-relationship-officer/{loanId}",consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
+    public ResponseEntity<ResponseStatusDto> updateRelationshipOfficer(@PathVariable("loanId") UUID loanId, @RequestHeader("Authorization") String authorizationHeader,
+                                                                              @RequestBody UpdateLoanRelationshipOfficerRequestDto request) {
+
+        token = retrieveToken(authorizationHeader);
+        userProfile = CommonUtil.getUserDetails(retrieveUserDetailsService, token);
+
+        CommonUtil.validateThatUserHasTheLoanAuthorizerAuthority(userProfile);
+
+        ResponseStatusDto statusDto = new ResponseStatusDto();
+
+        Boolean result = loanService.updateLoanRelationshipOfficer(request, loanId);
+
+        if (result) {
+            statusDto.setStatusDesc("Success");
+            statusDto.setStatusCode("0");
+
+        } else {
+            statusDto.setStatusDesc("Loan not found");
+            statusDto.setStatusCode("-1");
+        }
+
+        return ResponseEntity.ok(statusDto);
+
+    }
 }

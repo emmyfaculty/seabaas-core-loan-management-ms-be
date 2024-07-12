@@ -91,11 +91,6 @@ public class LoanService {
     private final PropConfigs propConfigs;
     Map<String, String> loanMap = new HashMap<>();
     ObligorLimitResponseDto obligorLimitResponseDto = new ObligorLimitResponseDto();
-    private static final String CUSTOMER_CATEGORY = "Individual";
-    public static final String WAIVER_REQUEST_AUTHORITY = "INITIATE_LOAN_WAIVER_REQUESTS";
-    public static final String AUTHORIZE_WAIVER_REQUEST_AUTHORITY = "AUTHORIZE_LOAN_WAIVER_REQUESTS";
-    public static final String LOAN_MODIFICATION_REQUEST_AUTHORITY = "CREATE_OR_MODIFICATION_OR_RE_AND_DE_ACTIVATION_CREDIT_PRODUCT";
-    public static final String REVIEW_LOAN_MODIFICATION_REQUEST_AUTHORITY = "AUTHORIZE_CREDIT_PRODUCT_CREATION_OR_MODIFICATION_OR_RE_AND_DE_ACTIVATION_REQUESTS";
 
     @Autowired
     public LoanService(LoanRepository loanRepository, LoanRequestRepository loanRequestRepository,
@@ -1704,30 +1699,23 @@ public class LoanService {
 
         if (isARequest) {
             if (!waiverObjectIsNull) {
-                for (String permission : userProfileDto.getPermissions()) {
-                    if (permission.equals(WAIVER_REQUEST_AUTHORITY)) {
-                        return;
-                    } else {
-                        errorMessage = "User lacks the right permission to initiate a waiver request";
-                    }
+                if(userProfileDto.getPermissions().contains(WAIVER_REQUEST_AUTHORITY)) {
+                    return;
+                } else {
+                    errorMessage = "User lacks the right permission to initiate a waiver request";
                 }
             } else if (waiverObjectIsNull) {
-                for (String permission : userProfileDto.getPermissions()) {
-                    if (permission.equals(LOAN_MODIFICATION_REQUEST_AUTHORITY)) {
-                        return;
-                    } else {
-                        errorMessage = "User lacks the right permission to modify a performing loan";
-                    }
+                if (userProfileDto.getPermissions().contains(LOAN_MODIFICATION_REQUEST_AUTHORITY)) {
+                    return;
+                } else {
+                    errorMessage = "User lacks the right permission to modify a performing loan";
                 }
-
             }
         } else {
-            for (String permission : userProfileDto.getPermissions()) {
-                if (permission.equals(REVIEW_LOAN_MODIFICATION_REQUEST_AUTHORITY)) {
-                    return;
-                } else{
-                    errorMessage = "User lacks the right permission to review loan modification";
-                }
+            if (userProfileDto.getPermissions().contains(REVIEW_LOAN_MODIFICATION_REQUEST_AUTHORITY)) {
+                return;
+            } else{
+                errorMessage = "User lacks the right permission to review loan modification";
             }
         }
 
@@ -1851,5 +1839,25 @@ public class LoanService {
 
             throw new InternalErrorException("Error occurred: " + exception.getLocalizedMessage());
         }
+    }
+
+    public boolean updateLoanRelationshipOfficer(UpdateLoanRelationshipOfficerRequestDto relationshipOfficerRequestDto, UUID loanId) {
+
+
+        Optional<LoanModel> loanModelOptional = loanRepository.findByLoanId(loanId);
+
+        if(loanModelOptional.isEmpty()) {
+            return false;
+        }
+
+        LoanModel loanModel = loanModelOptional.get();
+
+        loanModel.setRelationshipOfficer(relationshipOfficerRequestDto.getRelationshipOfficerId());
+        loanModel.setRelationshipOfficerName(relationshipOfficerRequestDto.getRelationshipOfficerName());
+        loanModel.setRelationshipOfficerBranch(relationshipOfficerRequestDto.getRelationshipOfficerBranch());
+
+        loanRepository.save(loanModel);
+
+        return true;
     }
 }
