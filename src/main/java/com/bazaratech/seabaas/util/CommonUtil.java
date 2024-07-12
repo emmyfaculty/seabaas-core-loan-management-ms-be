@@ -10,10 +10,8 @@ import com.bazaratech.seabaas.client.user.RetrieveUserDetailsService;
 import com.bazaratech.seabaas.client.user.UserProfileDto;
 import com.bazaratech.seabaas.configs.PropConfigs;
 import com.bazaratech.seabaas.dto.AccountingEntryDto;
-import com.bazaratech.seabaas.dto.LoanAssetDto;
 import com.bazaratech.seabaas.dto.LoanDto;
 import com.bazaratech.seabaas.dto.LoanRepaymentDto;
-import com.bazaratech.seabaas.dto.ObligorLimitResponseDto;
 import com.bazaratech.seabaas.dto.request.ImpactedLedgerDto;
 import com.bazaratech.seabaas.dto.response.ChargeResponseBodyDto;
 import com.bazaratech.seabaas.dto.response.LoanResponseBodyDto;
@@ -23,10 +21,7 @@ import com.bazaratech.seabaas.exceptions.BadRequestException;
 import com.bazaratech.seabaas.exceptions.InsufficientFundsException;
 import com.bazaratech.seabaas.exceptions.InternalErrorException;
 import com.bazaratech.seabaas.model.*;
-import com.bazaratech.seabaas.repository.LoanActivityRepository;
-import com.bazaratech.seabaas.repository.LoanAssetRepository;
-import com.bazaratech.seabaas.repository.LoanRepository;
-import com.bazaratech.seabaas.repository.LoanRequestRepository;
+import com.bazaratech.seabaas.repository.*;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.google.gson.Gson;
 import com.google.gson.JsonElement;
@@ -662,7 +657,7 @@ public class CommonUtil {
 
     }
 
-    public static void customerWithinAllowedObligorLimit(LoanRepository loanRepository, LoanRequestRepository loanRequestRepository, LoanDto loanDto, BigDecimal obligorLimit){
+    public static void customerWithinAllowedObligorLimit(LoanRepository loanRepository, LoanRequestRepository loanRequestRepository, CustomerObligorLimitRepository customerObligorLimitRepository, LoanDto loanDto, BigDecimal obligorLimit){
         String customerId = "";
         if (loanDto != null && loanDto.getCustomerId() != null) {
             customerId = loanDto.getCustomerId();
@@ -671,6 +666,16 @@ public class CommonUtil {
 
             BigDecimal requestedPrincipal = loanDto.getPrincipal();
             BigDecimal totalAfterNewLoan = totalLoans.add(requestedPrincipal);
+
+            Optional<CustomerObligorLimitModel> customerObligorLimitModel =
+                    customerObligorLimitRepository.findByCustomerId(loanDto.getCustomerId());
+
+
+            if(customerObligorLimitModel.isPresent()) {
+                obligorLimit = customerObligorLimitModel.get().getObligorLimit();
+
+                //TODO: Include customer group obligor limit when a customer group is created
+            }
 
             if (obligorLimit.compareTo(totalAfterNewLoan) < 0) {
                 throw new InsufficientFundsException(String.format(
