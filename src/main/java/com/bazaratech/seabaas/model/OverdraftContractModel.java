@@ -17,6 +17,7 @@ import lombok.Getter;
 import lombok.Setter;
 import org.hibernate.annotations.GenericGenerator;
 
+import java.math.BigDecimal;
 import java.sql.Timestamp;
 import java.time.LocalDateTime;
 import java.util.UUID;
@@ -52,16 +53,16 @@ public class OverdraftContractModel {
     private UUID accountUUID;
 
     @Column(name = "lm_max_principal_limit")
-    private Double maxPrincipalLimit;
+    private BigDecimal maxPrincipalLimit;
 
     @Column(name = "lm_min_principal_limit")
-    private Double minPrincipalLimit;
+    private BigDecimal minPrincipalLimit;
 
     @Column(name = "lm_total_principal")
-    private Double totalPrincipal;
+    private BigDecimal totalPrincipal;
 
     @Column(name = "lm_interest_rate")
-    private Double interestRate;
+    private BigDecimal interestRate;
 
     @Column(name = "lm_status")
     private String status;

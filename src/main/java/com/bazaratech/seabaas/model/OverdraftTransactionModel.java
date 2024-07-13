@@ -16,6 +16,7 @@ import lombok.Getter;
 import lombok.Setter;
 import org.hibernate.annotations.GenericGenerator;
 
+import java.math.BigDecimal;
 import java.sql.Timestamp;
 import java.util.UUID;
 
@@ -36,7 +37,7 @@ public class OverdraftTransactionModel {
     private UUID overdraftSessionId;
 
     @Column(name = "lm_value")
-    private Double value;
+    private BigDecimal value;
 
     @Enumerated(EnumType.STRING)
     @Column(name = "lm_transaction_type")

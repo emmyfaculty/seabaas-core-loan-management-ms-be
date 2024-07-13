@@ -3,21 +3,23 @@ package com.bazaratech.seabaas.dto.response;
 import lombok.Getter;
 import lombok.Setter;
 
-    @Setter
+import java.math.BigDecimal;
+
+@Setter
     @Getter
     public class InnerOverDraftResponseDto {
         private String overdraftProduct;
         private String status;
         private String accountNumber;
-        private Double overdraftLimit;
-        private Double amountOverdrown;
-        private Double interest;
-        private Double totalRepayment;
-        private Double amountPaid;
-        private Double outstandingBalance;
-        private Double principalBalance;
-        private Double interestBalance;
+        private BigDecimal overdraftLimit;
+        private BigDecimal amountOverdrown;
+        private BigDecimal interest;
+        private BigDecimal totalRepayment;
+        private BigDecimal amountPaid;
+        private BigDecimal outstandingBalance;
+        private BigDecimal principalBalance;
+        private BigDecimal interestBalance;
         private Long daysLate;
-        private Double penaltyDue;
+        private BigDecimal penaltyDue;
         private String currency;
     }

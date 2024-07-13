@@ -7,6 +7,8 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 
+import java.math.BigDecimal;
+
 @Setter
 @Getter
 @AllArgsConstructor
@@ -18,13 +20,13 @@ public class EODLogObjectDto {
     private String accountNumber;
 
     @JsonProperty("CalculatedInterest")
-    private double calculatedInterest;
+    private BigDecimal calculatedInterest;
 
     @JsonProperty("AvailableBalance")
-    private double availableBalance;
+    private BigDecimal availableBalance;
 
     @JsonProperty("AmountToAccrue")
-    private double amountToAccrue;
+    private BigDecimal amountToAccrue;
 
     @JsonProperty("InterestAccuralLedgerCode")
     private String interestAccuralLedgerCode;
@@ -39,5 +41,5 @@ public class EODLogObjectDto {
     private String principalRepaymentLedgerCode;
 
     @JsonProperty("RepaymentAmount")
-    private double repaymentAmount;
+    private BigDecimal repaymentAmount;
 }

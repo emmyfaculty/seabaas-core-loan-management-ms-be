@@ -1,5 +1,6 @@
 package com.bazaratech.seabaas.model;
 
+import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.UUID;
 
@@ -37,7 +38,7 @@ public class AccuralRecordModel {
     private LocalDateTime accuralDate;
 
     @Column(name = "lm_amount")
-    private Double amount;
+    private BigDecimal amount;
 
     @Column(name = "lm_type")
     private String type;

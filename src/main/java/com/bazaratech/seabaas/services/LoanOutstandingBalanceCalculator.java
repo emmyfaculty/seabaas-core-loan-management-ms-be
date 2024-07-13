@@ -132,9 +132,9 @@ public class LoanOutstandingBalanceCalculator {
     }
 
 
-    public Map<String, Double> sumInterestOrPrincipalRepaymentTaxToJournal(Map<String, Double> postedTaxChargeResultMap, HashMap<String, TaxResponseBodyDto> taxResponsesCacheMap, final Double amount, String eventName,
-                                                                           final ProductResponseDto productResponseDto,
-                                                                           final String accessToken) {
+    public Map<String, BigDecimal> sumInterestOrPrincipalRepaymentTaxToJournal(Map<String, BigDecimal> postedTaxChargeResultMap, HashMap<String, TaxResponseBodyDto> taxResponsesCacheMap, final BigDecimal amount, String eventName,
+                                                                               final ProductResponseDto productResponseDto,
+                                                                               final String accessToken) {
 
         if (productResponseDto.getResponseData().getChargeAndTaxResponse() != null) {
             ProductChargeAndTaxResponseBodyDto chargeAndTaxResponseDto = productResponseDto.getResponseData().getChargeAndTaxResponse();
@@ -152,8 +152,8 @@ public class LoanOutstandingBalanceCalculator {
                                 taxResponsesCacheMap.put(tax.getEventId(), taxResponseBodyDto);
                             }
 
-                            Double taxAmt = loanDisbursementService.calculateTotalPayableTaxChargeOnLoan(taxResponseBodyDto.getData().getTax_values(), BigDecimal.valueOf(amount));
-                            postedTaxChargeResultMap.put(POSTED_TAX_AMOUNT, postedTaxChargeResultMap.getOrDefault(POSTED_TAX_AMOUNT, 0.00) + taxAmt.doubleValue());
+                            BigDecimal taxAmt = loanDisbursementService.calculateTotalPayableTaxChargeOnLoan(taxResponseBodyDto.getData().getTax_values(), amount);
+                            postedTaxChargeResultMap.put(POSTED_TAX_AMOUNT, postedTaxChargeResultMap.getOrDefault(POSTED_TAX_AMOUNT, BigDecimal.ZERO).add(taxAmt));
                         });
             }
         }
@@ -161,8 +161,8 @@ public class LoanOutstandingBalanceCalculator {
     }
 
 
-    public Map<String, Double> postInterestOrPrincipalChargesToJournal(Map<String, Double> postedTaxChargeResultMap, HashMap<String, ChargeResponseBodyDto> chargeResponseCacheMap, final ProductResponseDto productResponseDto, Double amount,
-                                                                       String eventName, final String accessToken) {
+    public Map<String, BigDecimal> postInterestOrPrincipalChargesToJournal(Map<String, BigDecimal> postedTaxChargeResultMap, HashMap<String, ChargeResponseBodyDto> chargeResponseCacheMap, final ProductResponseDto productResponseDto, BigDecimal amount,
+                                                                           String eventName, final String accessToken) {
 
         if (productResponseDto.getResponseData().getChargeAndTaxResponse() != null) {
             ProductChargeAndTaxResponseBodyDto chargeAndTaxResponseDto = productResponseDto.getResponseData().getChargeAndTaxResponse();
@@ -180,9 +180,9 @@ public class LoanOutstandingBalanceCalculator {
                             }
 
 
-                            Double totalPayableCharge = loanDisbursementService.calculateTotalPayableChargesOnLoan(chargeResponseBodyDto.getData().getCharge_value(), BigDecimal.valueOf(amount));
+                            BigDecimal totalPayableCharge = loanDisbursementService.calculateTotalPayableChargesOnLoan(chargeResponseBodyDto.getData().getCharge_value(), amount);
 
-                            postedTaxChargeResultMap.put(POSTED_CHARGE_AMOUNT, postedTaxChargeResultMap.getOrDefault(POSTED_CHARGE_AMOUNT, 0.00) + totalPayableCharge);
+                            postedTaxChargeResultMap.put(POSTED_CHARGE_AMOUNT, postedTaxChargeResultMap.getOrDefault(POSTED_CHARGE_AMOUNT, BigDecimal.ZERO).add(totalPayableCharge));
                         });
             }
         }

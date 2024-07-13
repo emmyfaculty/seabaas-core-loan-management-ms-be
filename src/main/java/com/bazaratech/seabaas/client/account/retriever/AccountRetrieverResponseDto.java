@@ -1,4 +1,5 @@
 package com.bazaratech.seabaas.client.account.retriever;
+import java.math.BigDecimal;
 import java.util.UUID;
 
 import lombok.Getter;
@@ -7,7 +8,7 @@ import lombok.Setter;
 @Getter
 @Setter
 public class AccountRetrieverResponseDto {
-    private Double totalBalance;
+    private BigDecimal totalBalance;
     private AccountValue value;
     private String requestId;
     private String errorMessage;
@@ -24,14 +25,14 @@ public class AccountRetrieverResponseDto {
         private int accountId;
         private UUID accountUUID;
         private String accountName;
-        private Double unClearedBalance;
-        private Double clearedBalance;
-        private Double lienAmount;
-        private Double minBalance;
-        private Double maxBalance;
-        private Double maxDailyCredit;
-        private Double maxDailyDebit;
-        private Double maxOneTimeDebit;
+        private BigDecimal unClearedBalance;
+        private BigDecimal clearedBalance;
+        private BigDecimal lienAmount;
+        private BigDecimal minBalance;
+        private BigDecimal maxBalance;
+        private BigDecimal maxDailyCredit;
+        private BigDecimal maxDailyDebit;
+        private BigDecimal maxOneTimeDebit;
     }
 }
 

@@ -661,15 +661,15 @@ public class CommonUtil {
 
     }
 
-    public static void customerWithinAllowedObligorLimit(LoanRepository loanRepository, LoanRequestRepository loanRequestRepository, CustomerObligorLimitRepository customerObligorLimitRepository, LoanDto loanDto, BigDecimal obligorLimit){
+    public static void customerWithinAllowedObligorLimit(LoanRepository loanRepository, OverdraftContractRepository overdraftContractRepository, CustomerObligorLimitRepository customerObligorLimitRepository, LoanDto loanDto, BigDecimal obligorLimit){
         String customerId = "";
         if (loanDto != null && loanDto.getCustomerId() != null) {
             customerId = loanDto.getCustomerId();
 
-            BigDecimal totalLoans = calculateTotalLoans(loanRepository, loanRequestRepository, customerId);
+            BigDecimal totalLoanObligation = calculateTotalCustomerLoanObligation(customerId, loanRepository, overdraftContractRepository);
 
             BigDecimal requestedPrincipal = loanDto.getPrincipal();
-            BigDecimal totalAfterNewLoan = totalLoans.add(requestedPrincipal);
+            BigDecimal totalAfterNewLoan = totalLoanObligation.add(requestedPrincipal);
 
             Optional<CustomerObligorLimitModel> customerObligorLimitModel =
                     customerObligorLimitRepository.findByCustomerId(loanDto.getCustomerId());
@@ -685,29 +685,28 @@ public class CommonUtil {
                 throw new InsufficientFundsException(String.format(
                         "The customer's principal loan amount exceeds the allowed obligor limit. Configured obligor limit: '%s'. Total principal amounts: '%s'. Please reduce the principal amount to proceed",
                         obligorLimit.setScale(2, RoundingMode.CEILING),
-                        totalLoans.setScale(2, RoundingMode.CEILING)));
+                        totalLoanObligation.setScale(2, RoundingMode.CEILING)));
             }
         }else {
             throw new InsufficientFundsException("An error occurred: CustomerId missing!");
         }
     }
 
-    private static BigDecimal calculateTotalLoans(
-            LoanRepository loanRepository,
-            LoanRequestRepository loanRequestRepository,
-            String customerId) {
+    public static BigDecimal calculateTotalCustomerLoanObligation(
+            String customerId, LoanRepository loanRepository,
+            OverdraftContractRepository overdraftContractRepository) {
 
         BigDecimal totalLoans = loanRepository.findByCustomerIdAndRequestStatusAndIsLoanRecord(
                         customerId, RequestStatusEnum.ACTIVE, true).stream()
                 .map(LoanModel::getPrincipal)
                 .reduce(BigDecimal.ZERO, BigDecimal::add);
 
-        BigDecimal totalLoanRequests = loanRequestRepository.findByCustomerIdAndRequestStatusAndIsLoanRequest(
-                        customerId, RequestStatusEnum.ACTIVE, true).stream()
-                .map(LoanRequestModel::getPrincipal)
+        BigDecimal totalOverdraft = overdraftContractRepository.findAllByCustomerId(UUID.fromString(customerId))
+                .stream().map(OverdraftContractModel::getTotalPrincipal)
                 .reduce(BigDecimal.ZERO, BigDecimal::add);
 
-        return totalLoans.add(totalLoanRequests);
+        return totalLoans.add(totalOverdraft);
+
     }
 
     public static String safeUUIDConverter(UUID source) {

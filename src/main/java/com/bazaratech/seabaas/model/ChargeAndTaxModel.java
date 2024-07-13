@@ -37,7 +37,7 @@ public class ChargeAndTaxModel implements Serializable {
 
     @Basic(optional = false)
     @Column(name = "lm_charge")
-    private Double charge;
+    private BigDecimal charge;
 
     @Column(name = "lm_unit")
     private String unit;

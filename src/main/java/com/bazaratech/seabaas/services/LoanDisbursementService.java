@@ -1,8 +1,7 @@
 package com.bazaratech.seabaas.services;
 
 import static com.bazaratech.seabaas.constants.Constants.*;
-import static com.bazaratech.seabaas.util.CommonUtil.extractAccountLedger;
-import static com.bazaratech.seabaas.util.CommonUtil.formatValueToDecimalPrecision;
+import static com.bazaratech.seabaas.util.CommonUtil.*;
 import static com.bazaratech.seabaas.util.DateTimeUtil.getCurrentTimestamp;
 import static com.bazaratech.seabaas.util.DateTimeUtil.getUTCDateTimeStamp;
 
@@ -142,13 +141,13 @@ public class LoanDisbursementService {
 
                         String recipientAccountNumber = isDisbursementToOtherCustomerAccount(loanRequest) ? loanRequest.getOtherAcctNo() : loanRequest.getDisburseAcct();
                         CustomerJournalDto.CreditEntries creditEntry = CustomerJournalDto.CreditEntries.builder()
-                                .creditAmount(disbursement.getAmount().doubleValue())
+                                .creditAmount(roundBigDecimalAmount(disbursement.getAmount()))
                                 .creditAccountNumber(recipientAccountNumber)
                                 .creditNarration("Tranches Disbursement | For LoanRequest ID " + disbursement.getRequestId() + " | Loan amount: " + loanRequest.getCurrency() + ". " + disbursement.getAmount().doubleValue())
                                 .build();
 
                         CustomerJournalDto.DebitEntries debitEntry = CustomerJournalDto.DebitEntries.builder()
-                                .debitAmount(disbursement.getAmount().doubleValue())
+                                .debitAmount(roundBigDecimalAmount(disbursement.getAmount()))
                                 .debitAccountNumber(loanRequest.getLoanAccount())
                                 .debitNarration("Tranches Disbursement | For LoanRequest ID " + loanRequest.getRequestId() + " | Loan amount:" + loanRequest.getCurrency() + ". " + disbursement.getAmount().doubleValue() + " to customer:" + (isDisbursementToOtherCustomerAccount(loanRequest) ? loanRequest.getDisbursementAccountSource().name() : loanRequest.getCustomerName()) + " accountNumber: " + recipientAccountNumber)
                                 .build();
@@ -348,20 +347,21 @@ public class LoanDisbursementService {
                 isDisbursementToOtherCustomerAccount(loanRequest)) {
             try {
                 ResponseEntity<AccountRetrieverResponseDto> accountdetails = accountRetrieverClient.fetchAccountDetails(loanRequest.getRepaymentAcct(), CommonUtil.prependBearerToAccessToken(accessToken));
-                BigDecimal equityAmount = loanRequest.getPrincipal().multiply(new BigDecimal(loanRequest.getEquityContribution()).divide(new BigDecimal("100")));
+                BigDecimal equityAmount = loanRequest.getPrincipal().multiply(new BigDecimal(loanRequest.getEquityContribution())
+                        .divide(new BigDecimal("100"), DECIMAL_RESOLUTION, RoundingMode.HALF_UP));
 
                 if (accountdetails.getBody() == null || accountdetails.getBody().getValue() == null ||
                         accountdetails.getBody().getValue().getClearedBalance() == null) {
                     throw new UnProcessableEntityException("Exception occurred while processing the account balance. Account response is missing account balance attribute");
                 }
-                if (accountdetails.getBody().getValue().getClearedBalance() < equityAmount.doubleValue()) {
+                if (accountdetails.getBody().getValue().getClearedBalance().compareTo(equityAmount) < 0) {
                     String msg = String.format("Insufficient balance. Equity contribution amount of %s. %s must be available in the repayment account: %s to complete this transaction", loanRequest.getCurrency(), equityAmount, loanRequest.getRepaymentAcct());
                     log.info(msg);
                     throw new NotFoundException(msg);
                 } else {
 
                     CustomerJournalDto.CreditEntries creditEntry = CustomerJournalDto.CreditEntries.builder()
-                            .creditAmount(equityAmount.doubleValue())
+                            .creditAmount(roundBigDecimalAmount(equityAmount))
                             .creditNarration("Equity contribution |  For Loan Request [" + loanRequest.getRequestId() + "] | Applied by customer : "
                                     + loanRequest.getCustomerName() + " | Deducted from Account Number: "
                                     + loanRequest.getRepaymentAcct())
@@ -369,7 +369,7 @@ public class LoanDisbursementService {
                             .build();
 
                     CustomerJournalDto.DebitEntries debitEntry = CustomerJournalDto.DebitEntries.builder()
-                            .debitAmount(equityAmount.doubleValue())
+                            .debitAmount(roundBigDecimalAmount(equityAmount))
                             .debitNarration("Equity contribution Deduction | Loan product applied : " + loanRequest.getProductName())
                             .debitAccountNumber(loanRequest.getRepaymentAcct())
                             .build();
@@ -437,14 +437,14 @@ public class LoanDisbursementService {
                             .filter((charge) -> charge.getAccountingEventType().equals(eventName) && charge.getCharge_value() != null)
                             .forEach((charge) -> {
 
-                                Double totalPayableCharge = calculateTotalPayableChargesOnLoan(charge.getCharge_value(), loanDisbursement.getAmount());
+                                BigDecimal totalPayableCharge = calculateTotalPayableChargesOnLoan(charge.getCharge_value(), loanDisbursement.getAmount());
 
                                 // If charge is > 0 then create a journal for the charge
-                                if (totalPayableCharge > 0) {
+                                if (totalPayableCharge.compareTo(BigDecimal.ZERO) > 0) {
                                     String currency = charge.getCurrency();
                                     String revenueLedger = extractAccountLedger(charge.getImpactedLedgers(), LedgerTypeEnum.Revenue).getLedgerCode();
                                     CustomerJournalDto.CreditEntries chargeCreditEntry = CustomerJournalDto.CreditEntries.builder()
-                                            .creditAmount(totalPayableCharge)
+                                            .creditAmount(roundBigDecimalAmount(totalPayableCharge))
                                             .creditNarration(eventName + " | Upfront charge [" + charge.getName()
                                                     + "]  | LoanRequest ID[" + loanDisbursement.getRequestId() + "] | on loan disbursement of " + currency + ". " + loanDisbursement.getAmount())
                                             .creditAccountNumber(revenueLedger)
@@ -452,7 +452,7 @@ public class LoanDisbursementService {
 
                                     // create debit entry - that will later be posted to the journal
                                     CustomerJournalDto.DebitEntries chargeDebitEntry = CustomerJournalDto.DebitEntries.builder()
-                                            .debitAmount(totalPayableCharge)
+                                            .debitAmount(roundBigDecimalAmount(totalPayableCharge))
                                             .debitNarration(eventName + " | Upfront charge deduction for [" + charge.getName()
                                                     + "] | LoanRequest ID[" + loanDisbursement.getRequestId() + "]| Of amount " + currency + ". " + loanDisbursement.getAmount())
                                             .debitAccountNumber(loanDetailDto.getDisbursementAcct())
@@ -470,11 +470,11 @@ public class LoanDisbursementService {
                                             .forEach((applicableTax) -> {
 
                                                 TaxResponseBodyDto taxResponseBodyDto = taxDetailRetriever.retrieveTaxDetails(applicableTax.getTaxId().toString(), CommonUtil.prependBearerToAccessToken(accessToken));
-                                                double totalPayableTax = calculateTotalPayableTaxChargeOnLoan(taxResponseBodyDto.getData().getTax_values(), BigDecimal.valueOf(totalPayableCharge));
+                                                BigDecimal totalPayableTax = calculateTotalPayableTaxChargeOnLoan(taxResponseBodyDto.getData().getTax_values(), totalPayableCharge);
 
-                                                if (totalPayableTax > 0) {
+                                                if (totalPayableTax.compareTo(BigDecimal.ZERO) > 0) {
                                                     CustomerJournalDto.CreditEntries taxCreditEntry = CustomerJournalDto.CreditEntries.builder()
-                                                            .creditAmount(totalPayableTax)
+                                                            .creditAmount(roundBigDecimalAmount(totalPayableTax))
                                                             .creditNarration(eventName + "| Tax charge on charge [" + charge.getName()
                                                                     + "]  | LoanRequest ID[" + loanDisbursement.getRequestId() + "] | Of total charge amount of [" + taxResponseBodyDto.getData().getCurrency() + ". " + totalPayableCharge +
                                                                     "] | on loan disbursement of amount " + taxResponseBodyDto.getData().getCurrency() + ". " + loanDisbursement.getAmount())
@@ -482,7 +482,7 @@ public class LoanDisbursementService {
                                                             .build();
 
                                                     CustomerJournalDto.DebitEntries taxDebitEntry = CustomerJournalDto.DebitEntries.builder()
-                                                            .debitAmount(totalPayableTax)
+                                                            .debitAmount(roundBigDecimalAmount(totalPayableTax))
                                                             .debitNarration(eventName + "| Tax charge on for Charge  [" + charge.getName() + "]  |" +
                                                                     " LoanRequest ID[" + loanDisbursement.getRequestId() + "] " +
                                                                     "| Of of total amount of " + taxResponseBodyDto.getData().getCurrency() + ". " + totalPayableCharge)
@@ -519,20 +519,20 @@ public class LoanDisbursementService {
                                 && entry.getEvent().equalsIgnoreCase(eventName.name()))
                         .forEach((tax) -> {
                             TaxResponseBodyDto taxResponseBodyDto = taxDetailRetriever.retrieveTaxDetails(tax.getEventId(), CommonUtil.prependBearerToAccessToken(accessToken));
-                            double totalPayableTax = calculateTotalPayableTaxChargeOnLoan(taxResponseBodyDto.getData().getTax_values(), disbursementModel.getAmount());
+                            BigDecimal totalPayableTax = calculateTotalPayableTaxChargeOnLoan(taxResponseBodyDto.getData().getTax_values(), disbursementModel.getAmount());
 
                             // If totalPayableTax is > 0 then create a journal for the charge
-                            if (totalPayableTax > 0) {
+                            if (totalPayableTax.compareTo(BigDecimal.ZERO) > 0) {
                                 String currency = taxResponseBodyDto.getData().getCurrency();
                                 CustomerJournalDto.CreditEntries taxCreditEntry = CustomerJournalDto.CreditEntries.builder()
-                                        .creditAmount(totalPayableTax)
+                                        .creditAmount(roundBigDecimalAmount(totalPayableTax))
                                         .creditNarration(eventName + "| Tax charge for  [" + tax.getChargeName() + "]  |" +
                                                 " Loan ID[" + loanDetailDto.getId() + "] | on loan disbursement of " + currency + ". " + disbursementModel.getAmount())
                                         .creditAccountNumber(taxResponseBodyDto.getData().getTax_impacted_ledgers().get(0).getLedger_code())
                                         .build();
 
                                 CustomerJournalDto.DebitEntries taxDebitEntry = CustomerJournalDto.DebitEntries.builder()
-                                        .debitAmount(totalPayableTax)
+                                        .debitAmount(roundBigDecimalAmount(totalPayableTax))
                                         .debitNarration(eventName + "| Tax charge for  [" + tax.getChargeName() + "]  |" +
                                                 " Loan ID[" + loanDetailDto.getId() + "]")
                                         .debitAccountNumber(loanDetailDto.getDisbursementAcct())
@@ -551,7 +551,7 @@ public class LoanDisbursementService {
     }
 
     private ChargeAndTaxModel createChargeObjectAppendToCollections(LoanDetailDto loanDetailDto, LoanDisbursementModel disbursementModel,
-                                                                    ChargeResponseDto charge, Double totalPayableCharge) {
+                                                                    ChargeResponseDto charge, BigDecimal totalPayableCharge) {
 
         ChargeValue chargeValue = charge.getCharge_value().stream().findFirst().get();
         ChargeAndTaxModel chargeModel = new ChargeAndTaxModel();
@@ -573,7 +573,7 @@ public class LoanDisbursementService {
     }
 
     private ChargeAndTaxModel createTaxObjectAppendToCollections(LoanDetailDto loanDetailDto, LoanDisbursementModel disbursementModel,
-                                                                 TaxResponseBodyDto taxResponseBodyDto, Double totalTaxCharge) {
+                                                                 TaxResponseBodyDto taxResponseBodyDto, BigDecimal totalTaxCharge) {
 
         ChargeAndTaxModel chargeModel = new ChargeAndTaxModel();
         chargeModel.setName(taxResponseBodyDto.getData().getName());
@@ -593,49 +593,49 @@ public class LoanDisbursementService {
         return chargeModel;
     }
 
-    public double getTotalTaxAmountPerAccountEvent(final ProductResponseDto productResponseDto,
-                                                   String eventName, double amount, final String accessToken) {
+    public BigDecimal getTotalTaxAmountPerAccountEvent(final ProductResponseDto productResponseDto,
+                                                       String eventName, BigDecimal amount, final String accessToken) {
 
-        double totalPayableTax = 0.00;
+        BigDecimal totalPayableTax = BigDecimal.ZERO;
         if (productResponseDto.getResponseData().getChargeAndTaxResponse() != null) {
             ProductChargeAndTaxResponseBodyDto chargeAndTaxResponseDto = productResponseDto.getResponseData().getChargeAndTaxResponse();
             if (!chargeAndTaxResponseDto.getChargesTaxesPenalties().isEmpty()) {
                 totalPayableTax = chargeAndTaxResponseDto.getChargesTaxesPenalties().stream()
                         .filter((entry) -> entry.getApplicableType().equals(ChargeAndTaxApplicableType.Taxes) && entry.getEvent().equalsIgnoreCase(eventName))
-                        .mapToDouble((tax) -> {
+                        .map((tax) -> {
                             TaxResponseBodyDto taxResponseBodyDto = taxDetailRetriever.retrieveTaxDetails(tax.getEventId(), CommonUtil.prependBearerToAccessToken(accessToken));
-                            return calculateTotalPayableTaxChargeOnLoan(taxResponseBodyDto.getData().getTax_values(), BigDecimal.valueOf(amount));
-                        }).sum();
+                            return calculateTotalPayableTaxChargeOnLoan(taxResponseBodyDto.getData().getTax_values(), amount);
+                        }).reduce(BigDecimal.ZERO, BigDecimal::add);
             }
         }
         return totalPayableTax;
     }
 
-    public double getTotalChargesAmountPerAccountEvent(final ProductResponseDto productResponseDto,
-                                                       String eventName, double amount, final String accessToken) {
+    public BigDecimal getTotalChargesAmountPerAccountEvent(final ProductResponseDto productResponseDto,
+                                                           String eventName, BigDecimal amount, final String accessToken) {
 
-        double totalPayableCharges = 0.00;
+        BigDecimal totalPayableCharges = BigDecimal.ZERO;
         if (productResponseDto.getResponseData().getChargeAndTaxResponse() != null) {
             ProductChargeAndTaxResponseBodyDto chargeAndTaxResponseDto = productResponseDto.getResponseData().getChargeAndTaxResponse();
             if (!chargeAndTaxResponseDto.getChargesTaxesPenalties().isEmpty()) {
                 totalPayableCharges = chargeAndTaxResponseDto.getChargesTaxesPenalties().stream()
                         .filter((entry) -> entry.getApplicableType().equals(ChargeAndTaxApplicableType.Charges)
                                 && entry.getEvent().equalsIgnoreCase(eventName))
-                        .mapToDouble((charge) -> {
+                        .map((charge) -> {
                             ChargeResponseBodyDto chargeResponseBodyDto = chargeDetailsRetriever.retrieveChargeDetails(charge.getEventId(), CommonUtil.prependBearerToAccessToken(accessToken));
-                            return calculateTotalPayableChargesOnLoan(chargeResponseBodyDto.getData().getCharge_value(), BigDecimal.valueOf(amount));
+                            return calculateTotalPayableChargesOnLoan(chargeResponseBodyDto.getData().getCharge_value(), amount);
                         })
-                        .sum();
+                        .reduce(BigDecimal.ZERO, BigDecimal::add);
             }
         }
 
         return totalPayableCharges;
     }
 
-    public double getTotalTaxAppliedToChargesPerAccountEvent(final ProductResponseDto productResponseDto,
-                                                             String eventName, double amount, final String accessToken) {
+    public BigDecimal getTotalTaxAppliedToChargesPerAccountEvent(final ProductResponseDto productResponseDto,
+                                                                 String eventName, BigDecimal amount, final String accessToken) {
 
-        double totalPayableTaxOnCharges = 0.00;
+        BigDecimal totalPayableTaxOnCharges = BigDecimal.ZERO;
         if (productResponseDto.getResponseData().getChargeAndTaxResponse() != null) {
             ProductChargeAndTaxResponseBodyDto chargeAndTaxResponseDto = productResponseDto.getResponseData().getChargeAndTaxResponse();
             if (!chargeAndTaxResponseDto.getChargesTaxesPenalties().isEmpty()) {
@@ -645,10 +645,10 @@ public class LoanDisbursementService {
                         ChargeResponseBodyDto chargeResponseBodyDto = chargeDetailsRetriever.retrieveChargeDetails(charge.getEventId(), CommonUtil.prependBearerToAccessToken(accessToken));
 
                         totalPayableTaxOnCharges = chargeResponseBodyDto.getData().getCharge_applicable_taxes().stream()
-                                .mapToDouble((applicableTax) -> {
+                                .map((applicableTax) -> {
                                     TaxResponseBodyDto taxResponseBodyDto = taxDetailRetriever.retrieveTaxDetails(applicableTax.getTax_id(), CommonUtil.prependBearerToAccessToken(accessToken));
-                                    return calculateTotalPayableTaxChargeOnLoan(taxResponseBodyDto.getData().getTax_values(), BigDecimal.valueOf(amount));
-                                }).sum();
+                                    return calculateTotalPayableTaxChargeOnLoan(taxResponseBodyDto.getData().getTax_values(), amount);
+                                }).reduce(BigDecimal.ZERO, BigDecimal::add);
                     }
                 }
             }
@@ -657,7 +657,7 @@ public class LoanDisbursementService {
     }
 
     @SneakyThrows
-    public Double calculateTotalPayableChargesOnLoan(Collection<ChargeValue> chargeValues, BigDecimal principleAmount) {
+    public BigDecimal calculateTotalPayableChargesOnLoan(Collection<ChargeValue> chargeValues, BigDecimal principleAmount) {
         log.info("LoanDisbursementService | calculateTotalPayableChargesOnLoan | calculate charge on loan of {}", objectMapper.writeValueAsString(chargeValues));
 
         BigDecimal totalCharge = BigDecimal.ZERO;
@@ -668,7 +668,8 @@ public class LoanDisbursementService {
 
             switch (chargeType) {
                 case FIXED_CHARGE_TYPE -> {
-                    BigDecimal percentageValue = chargeValue.getCharge_amount().divide(new BigDecimal("100"));
+                    BigDecimal percentageValue = chargeValue.getCharge_amount()
+                            .divide(new BigDecimal("100"), DECIMAL_RESOLUTION, RoundingMode.HALF_UP);
                     BigDecimal perIntervalChargeAmount = chargeValue.getCharge_interval_value();
 
                     int totalIntervals = 0;
@@ -704,10 +705,12 @@ public class LoanDisbursementService {
                     boolean principalWithinTransactionRange = principleAmount.compareTo(minimumTransactionValue) > 0 && principleAmount.compareTo(maximumTransactionValue) < 0;
                     BigDecimal totalIntervals = BigDecimal.ZERO;
                     if (perIntervalChargeAmount.intValue() > 0) {
-                        totalIntervals = maximumTransactionValue.subtract(minimumTransactionValue).divide(perIntervalChargeAmount);
+                        totalIntervals = maximumTransactionValue.subtract(minimumTransactionValue)
+                                .divide(perIntervalChargeAmount, DECIMAL_RESOLUTION, RoundingMode.HALF_UP);
                     }
                     if (applicableAmountType.equals(ChargeType.Percent)) {
-                        BigDecimal percentageValue = chargeValue.getCharge_amount().divide(new BigDecimal("100"));
+                        BigDecimal percentageValue = chargeValue.getCharge_amount()
+                                .divide(new BigDecimal("100"), DECIMAL_RESOLUTION, RoundingMode.HALF_UP);
 
                         if (principalWithinTransactionRange && perIntervalChargeAmount.intValue() > 0) {
                             totalIntervals = principleAmount.subtract(minimumTransactionValue).divide(perIntervalChargeAmount, 3, RoundingMode.HALF_DOWN);
@@ -726,7 +729,8 @@ public class LoanDisbursementService {
                     }
                 }
                 case COMPARE_CHARGE_TYPE -> {
-                    BigDecimal percentageValue = chargeValue.getCompare_charge_percentage_value().divide(new BigDecimal("100"));
+                    BigDecimal percentageValue = chargeValue.getCompare_charge_percentage_value()
+                            .divide(new BigDecimal("100"), DECIMAL_RESOLUTION, RoundingMode.HALF_UP);
                     BigDecimal chargeAmount = chargeValue.getCompare_charge_currency_value();
                     BigDecimal computedPercentageCharge = percentageValue.multiply(principleAmount);
 
@@ -738,12 +742,12 @@ public class LoanDisbursementService {
                 }
             }
         }
-        return formatValueToDecimalPrecision(totalCharge, DECIMAL_PATTERN);
+        return totalCharge;
     }
 
 
-    public Double calculateTotalPayableTaxChargeOnLoan(Collection<TaxResponseBodyDto.TaxData.TaxValue> applicableTaxValues,
-                                                       BigDecimal principleAmount) {
+    public BigDecimal calculateTotalPayableTaxChargeOnLoan(Collection<TaxResponseBodyDto.TaxData.TaxValue> applicableTaxValues,
+                                                           BigDecimal principleAmount) {
 
         BigDecimal totalTax = BigDecimal.ZERO;
         for (TaxResponseBodyDto.TaxData.TaxValue taxValue : applicableTaxValues) {
@@ -823,7 +827,7 @@ public class LoanDisbursementService {
                 }
             }
         }
-        return formatValueToDecimalPrecision(totalTax, DECIMAL_PATTERN);
+        return CommonUtil.roundBigDecimalAmount(totalTax);
     }
 
     /**

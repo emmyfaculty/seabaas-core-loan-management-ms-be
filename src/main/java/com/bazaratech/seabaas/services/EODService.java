@@ -47,6 +47,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Service;
 
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
 import java.util.*;
@@ -360,7 +361,7 @@ public class EODService {
                                 eodLogDataDto.setTimeStamp(LocalDateTime.now());
 
                                 EODLogObjectDto eodLogObjectDto = EODLogObjectDto.builder()
-                                                .calculatedInterest(0)
+                                                .calculatedInterest(BigDecimal.ZERO)
                                                 .accountNumber(loan.getLoanAccount())
                                                 .interestAccuralLedgerCode(null)
                                                 .interestIncomeLedgerCode(null)
@@ -398,7 +399,7 @@ public class EODService {
                                 eodLogDataDto.setTimeStamp(LocalDateTime.now());
 
                                 EODLogObjectDto eodLogObjectDto = EODLogObjectDto.builder()
-                                                .calculatedInterest(0)
+                                                .calculatedInterest(BigDecimal.ZERO)
                                                 .accountNumber(loan.getLoanAccount())
                                                 .interestAccuralLedgerCode(null)
                                                 .interestIncomeLedgerCode(null)
@@ -585,7 +586,7 @@ public class EODService {
 
                 // }
 
-                Double amountPayable = Double.NaN;
+                BigDecimal amountPayable = BigDecimal.ZERO;
 
                 try {
                         if (schedule.getPaymentStatus() != LoanRepaymentStatus.PAID) {
@@ -596,10 +597,9 @@ public class EODService {
                                                                                 accessToken));
 
                                 amountPayable = accountdetails.getBody().getValue().getClearedBalance()
-                                                - accountdetails.getBody().getValue().getMinBalance();
+                                        .subtract(accountdetails.getBody().getValue().getMinBalance());
 
-                                if (amountPayable == null
-                                                || amountPayable <= 0.0) {
+                                if (amountPayable.compareTo(BigDecimal.ZERO) <= 0) {
 
                                         log.info("EodActivitiesService | skipped : {} | Insufficient balance in customer account",
                                                         loan.getRepaymentAcct());
@@ -618,17 +618,17 @@ public class EODService {
                                 } else {
 
                                         amountPayable = accountdetails.getBody().getValue().getClearedBalance()
-                                                        - accountdetails.getBody().getValue().getMinBalance();
+                                                                .subtract(accountdetails.getBody().getValue().getMinBalance());
 
                                         BigDecimal totalOwed = schedule.getTotalAmount();
                                         BigDecimal totalInterestOwed = schedule.getInterest();
                                         BigDecimal totalPrincipalOwed = schedule.getPrincipal();
 
-                                        Double totalChargesOwed = 0.0;
-                                        Double totalPenalty = 0.0;
-                                        Double totalTaxesOwed = 0.0;
-                                        Double totalTaxAppliedToChargesOnInterestRepayment = 0.0;
-                                        Double totalTaxAppliedToChargesOnInterestPrincipal = 0.0;
+                                        BigDecimal totalChargesOwed = BigDecimal.ZERO;
+                                        BigDecimal totalPenalty = BigDecimal.ZERO;
+                                        BigDecimal totalTaxesOwed = BigDecimal.ZERO;
+                                        BigDecimal totalTaxAppliedToChargesOnInterestRepayment = BigDecimal.ZERO;
+                                        BigDecimal totalTaxAppliedToChargesOnInterestPrincipal = BigDecimal.ZERO;
                                         Map<String, BigDecimal> postedTaxChargeResultMap = new HashMap<>();
 
                                         ProductResponseDto productResponseDto = productDetails
@@ -639,57 +639,60 @@ public class EODService {
 
                                         if (LoanRepaymentStatus.DUE == schedule.getPaymentStatus()) {
                                                 // charges and taxes on interest repayments
-                                                Double totalChargeAmountOnInterestRepayment = 0.0;
-                                                Double totalTaxAmountOnInterestRepayment = 0.0;
+                                                BigDecimal totalChargeAmountOnInterestRepayment = BigDecimal.ZERO;
+                                                BigDecimal totalTaxAmountOnInterestRepayment = BigDecimal.ZERO;
                                                 if (totalInterestOwed.compareTo(BigDecimal.ZERO) > 0) {
                                                         totalChargeAmountOnInterestRepayment = loanDisbursementService
                                                                         .getTotalChargesAmountPerAccountEvent(
                                                                                         productResponseDto,
                                                                                         INTEREST_REPAYMENT,
-                                                                                        roundBigDecimalAmount(totalInterestOwed).doubleValue(),
+                                                                                        roundBigDecimalAmount(totalInterestOwed),
                                                                                         accessToken);
                                                         totalTaxAppliedToChargesOnInterestRepayment = loanDisbursementService
                                                                         .getTotalTaxAppliedToChargesPerAccountEvent(
                                                                                         productResponseDto,
                                                                                         INTEREST_REPAYMENT,
-                                                                                        roundBigDecimalAmount(totalInterestOwed).doubleValue(),
+                                                                                        roundBigDecimalAmount(totalInterestOwed),
                                                                                         accessToken);
                                                         totalTaxAmountOnInterestRepayment = loanDisbursementService
                                                                         .getTotalTaxAmountPerAccountEvent(
                                                                                         productResponseDto,
                                                                                         INTEREST_REPAYMENT,
-                                                                                        roundBigDecimalAmount(totalInterestOwed).doubleValue(),
+                                                                                        totalInterestOwed,
                                                                                         accessToken);
                                                 }
                                                 // charges and taxes on principal repayments
-                                                Double totalChargeAmountOnInterestPrincipal = 0.00;
-                                                Double totalTaxAmountOnInterestPrincipal = 0.00;
+                                                BigDecimal totalChargeAmountOnInterestPrincipal = BigDecimal.ZERO;
+                                                BigDecimal totalTaxAmountOnInterestPrincipal = BigDecimal.ZERO;
                                                 if (totalPrincipalOwed.compareTo(BigDecimal.ZERO) > 0) {
                                                         totalChargeAmountOnInterestPrincipal = loanDisbursementService
                                                                         .getTotalChargesAmountPerAccountEvent(
                                                                                         productResponseDto,
                                                                                         PRINCIPAL_REPAYMENT,
-                                                                                        roundBigDecimalAmount(totalPrincipalOwed).doubleValue(),
+                                                                                        roundBigDecimalAmount(totalPrincipalOwed),
                                                                                         accessToken);
                                                         totalTaxAppliedToChargesOnInterestPrincipal = loanDisbursementService
                                                                         .getTotalTaxAppliedToChargesPerAccountEvent(
                                                                                         productResponseDto,
                                                                                         PRINCIPAL_REPAYMENT,
-                                                                                        roundBigDecimalAmount(totalPrincipalOwed).doubleValue(),
+                                                                                        roundBigDecimalAmount(totalPrincipalOwed),
                                                                                         accessToken);
                                                         totalTaxAmountOnInterestPrincipal = loanDisbursementService
                                                                         .getTotalTaxAmountPerAccountEvent(
                                                                                         productResponseDto,
                                                                                         PRINCIPAL_REPAYMENT,
-                                                                                        roundBigDecimalAmount(totalPrincipalOwed).doubleValue(),
+                                                                                        totalPrincipalOwed,
                                                                                         accessToken);
                                                 }
-                                                
-                                                totalTaxesOwed = totalTaxAppliedToChargesOnInterestRepayment + totalTaxAmountOnInterestRepayment + totalTaxAppliedToChargesOnInterestPrincipal + totalTaxAmountOnInterestPrincipal;
-                                                totalChargesOwed = totalChargeAmountOnInterestRepayment + totalChargeAmountOnInterestPrincipal;
 
-                                                schedule.setFees(BigDecimal.valueOf(totalChargesOwed));
-                                                schedule.setTaxes(BigDecimal.valueOf(totalTaxesOwed));
+                                                totalTaxesOwed = totalTaxAppliedToChargesOnInterestRepayment
+                                                                        .add(totalTaxAmountOnInterestRepayment)
+                                                                        .add(totalTaxAppliedToChargesOnInterestPrincipal)
+                                                                        .add(totalTaxAmountOnInterestPrincipal);
+                                                totalChargesOwed = totalChargeAmountOnInterestRepayment.add(totalChargeAmountOnInterestPrincipal);
+
+                                                schedule.setFees(totalChargesOwed);
+                                                schedule.setTaxes(totalTaxesOwed);
                                                 schedule = loanRepaymentScheduleRepository.save(schedule);
                                         }
 
@@ -697,39 +700,39 @@ public class EODService {
                                                 totalOwed = schedule.getTotalAmount().subtract(schedule.getTotalAmountPaid());
                                                 totalInterestOwed = schedule.getInterest().subtract(schedule.getInterestPaid());
                                                 totalPrincipalOwed = schedule.getPrincipal().subtract(schedule.getPrincipalPaid());
-                                                totalChargesOwed = (schedule.getFees().subtract(schedule.getFeesPaid())).doubleValue();
-                                                totalTaxesOwed = (schedule.getTaxes().subtract(schedule.getTaxesPaid())).doubleValue();
+                                                totalChargesOwed = (schedule.getFees().subtract(schedule.getFeesPaid()));
+                                                totalTaxesOwed = (schedule.getTaxes().subtract(schedule.getTaxesPaid()));
                                         }
 
                                         if (schedule.getPaymentStatus() == LoanRepaymentStatus.LATE) {
-                                                totalPenalty = (schedule.getPenalty().subtract(schedule.getPenaltyPaid())).doubleValue();
+                                                totalPenalty = (schedule.getPenalty().subtract(schedule.getPenaltyPaid()));
                                         }
 
                                         log.info("EodActivitiesService | Loan ID [{}] | Interest [{}] | Principal [{}]",
                                                         loan.getLoanId(), totalInterestOwed,
                                                         totalPrincipalOwed);
 
-                                        if (totalPenalty > 0) {
-                                                totalOwed = totalOwed.add(BigDecimal.valueOf(totalPenalty));
+                                        if (totalPenalty.compareTo(BigDecimal.ZERO) > 0) {
+                                                totalOwed = totalOwed.add(totalPenalty);
                                         }
 
-                                        Double totalOwedChargesAndTaxes = totalChargesOwed + totalTaxesOwed;
+                                        BigDecimal totalOwedChargesAndTaxes = totalChargesOwed.add(totalTaxesOwed);
 
-                                        if (totalOwedChargesAndTaxes > 0
-                                                        && totalOwedChargesAndTaxes < amountPayable) {
-                                                amountPayable = amountPayable - totalOwedChargesAndTaxes;
+                                        if (totalOwedChargesAndTaxes.compareTo(BigDecimal.ZERO) > 0
+                                                        && totalOwedChargesAndTaxes.compareTo(amountPayable) < 0) {
+                                                amountPayable = amountPayable.subtract(totalOwedChargesAndTaxes);
                                                 try {
                                                         if (totalInterestOwed.compareTo(BigDecimal.ZERO) > 0) {
                                                                 postInterestOrPrincipalRepaymentTaxToJournal(
                                                                                 postedTaxChargeResultMap, loan,
-                                                                                roundBigDecimalAmount(totalInterestOwed).doubleValue(),
+                                                                                roundBigDecimalAmount(totalInterestOwed),
                                                                                 INTEREST_REPAYMENT,
                                                                                 schedule, productResponseDto,
                                                                                 accessToken);
                                                                 postInterestOrPrincipalChargesToJournal(
                                                                                 postedTaxChargeResultMap, loan,
                                                                                 productResponseDto,
-                                                                                roundBigDecimalAmount(totalInterestOwed).doubleValue(),
+                                                                                roundBigDecimalAmount(totalInterestOwed),
                                                                                 INTEREST_REPAYMENT, schedule,
                                                                                 accessToken);
 
@@ -774,14 +777,14 @@ public class EODService {
                                                         if (totalPrincipalOwed.compareTo(BigDecimal.ZERO) > 0) {
                                                                 postInterestOrPrincipalRepaymentTaxToJournal(
                                                                                 postedTaxChargeResultMap, loan,
-                                                                                roundBigDecimalAmount(totalPrincipalOwed).doubleValue(),
+                                                                                roundBigDecimalAmount(totalPrincipalOwed),
                                                                                 PRINCIPAL_REPAYMENT,
                                                                                 schedule, productResponseDto,
                                                                                 accessToken);
                                                                 postInterestOrPrincipalChargesToJournal(
                                                                                 postedTaxChargeResultMap, loan,
                                                                                 productResponseDto,
-                                                                                roundBigDecimalAmount(totalPrincipalOwed).doubleValue(),
+                                                                                roundBigDecimalAmount(totalPrincipalOwed),
                                                                                 PRINCIPAL_REPAYMENT, schedule,
                                                                                 accessToken);
 
@@ -852,15 +855,15 @@ public class EODService {
                                                 }
                                         }
 
-                                        if (totalOwed.doubleValue() < amountPayable) {
+                                        if (totalOwed.compareTo(amountPayable) < 0) {
 
                                                 try {
-                                                        postInterestPaymentJournal(loan,  roundBigDecimalAmount(totalInterestOwed).doubleValue(),
+                                                        postInterestPaymentJournal(loan,  roundBigDecimalAmount(totalInterestOwed),
                                                                         accessToken);
-                                                        postPrincialPaymentJournal(loan, roundBigDecimalAmount(totalPrincipalOwed).doubleValue(),
+                                                        postPrincialPaymentJournal(loan, roundBigDecimalAmount(totalPrincipalOwed),
                                                                         accessToken);
 
-                                                        if (totalPenalty > 0) {
+                                                        if (totalPenalty.compareTo(BigDecimal.ZERO) > 0) {
                                                                 postPenaltyPaymentJournal(loan, totalPenalty,
                                                                                 accessToken);
                                                         }
@@ -897,19 +900,19 @@ public class EODService {
                                                                 + "] for loan ID ["
                                                                 + loan.getLoanId() + "]");
 
-                                                if (amountPayable > totalInterestOwed.doubleValue()) {
-                                                        amountPayable = amountPayable - totalInterestOwed.doubleValue();
+                                                if (amountPayable.compareTo(totalInterestOwed) > 0) {
+                                                        amountPayable = amountPayable.subtract(totalInterestOwed);
 
                                                         try {
                                                                 postInterestPaymentJournal(loan,
-                                                                                roundBigDecimalAmount(totalInterestOwed).doubleValue(),
+                                                                                roundBigDecimalAmount(totalInterestOwed),
                                                                                 accessToken);
                                                                 postPrincialPaymentJournal(loan, amountPayable,
                                                                                 accessToken);
 
-                                                                schedule.setTotalAmountPaid(BigDecimal.valueOf(amountPayable));
+                                                                schedule.setTotalAmountPaid(amountPayable);
                                                                 schedule.setInterestPaid(totalInterestOwed);
-                                                                schedule.setPrincipalPaid(BigDecimal.valueOf(amountPayable));
+                                                                schedule.setPrincipalPaid(amountPayable);
                                                                 schedule.setPaymentStatus(
                                                                                 LoanRepaymentStatus.PARTIALLY_PAID);
                                                                 loanRepaymentScheduleRepository.save(schedule);
@@ -943,8 +946,8 @@ public class EODService {
                                                                 postInterestPaymentJournal(loan, amountPayable,
                                                                                 accessToken);
 
-                                                                schedule.setTotalAmountPaid(BigDecimal.valueOf(amountPayable));
-                                                                schedule.setInterestPaid(BigDecimal.valueOf(amountPayable));
+                                                                schedule.setTotalAmountPaid(amountPayable);
+                                                                schedule.setInterestPaid(amountPayable);
                                                                 schedule.setPrincipalPaid(BigDecimal.ZERO);
                                                                 schedule.setPaymentStatus(
                                                                                 LoanRepaymentStatus.PARTIALLY_PAID);
@@ -1037,8 +1040,8 @@ public class EODService {
         ///////////////////////////////////////////////////////////////////////////////////////////////////
 
         public Map<String, BigDecimal> postInterestOrPrincipalChargesToJournal(Map<String, BigDecimal> postedTaxChargeResultMap,
-                        final LoanModel loan, final ProductResponseDto productResponseDto, Double amount,
-                        String eventName, final LoanRepaymentScheduleModel scheduleModel, final String accessToken) {
+                                                                               final LoanModel loan, final ProductResponseDto productResponseDto, BigDecimal amount,
+                                                                               String eventName, final LoanRepaymentScheduleModel scheduleModel, final String accessToken) {
 
                 List<CustomerJournalDto.CreditEntries> creditEntries = new ArrayList<>();
                 List<CustomerJournalDto.DebitEntries> debitEntries = new ArrayList<>();
@@ -1058,27 +1061,27 @@ public class EODService {
                                                                                         charge.getEventId(),
                                                                                         CommonUtil.prependBearerToAccessToken(
                                                                                                         accessToken));
-                                                        Double totalPayableCharge = loanDisbursementService
+                                                        BigDecimal totalPayableCharge = loanDisbursementService
                                                                         .calculateTotalPayableChargesOnLoan(
                                                                                         chargeResponseBodyDto.getData()
                                                                                                         .getCharge_value(),
-                                                                                        BigDecimal.valueOf(amount));
+                                                                                        amount);
 
                                                         postedTaxChargeResultMap.put(POSTED_CHARGE_AMOUNT,
                                                                         postedTaxChargeResultMap.getOrDefault(
-                                                                                        POSTED_CHARGE_AMOUNT, BigDecimal.ZERO).add(BigDecimal.valueOf(totalPayableCharge)));
+                                                                                        POSTED_CHARGE_AMOUNT, BigDecimal.ZERO).add(totalPayableCharge));
 
                                                         // If charge is > 0 then create a journal for the charge
                                                         String revenueLedger = findAccountLedgerByLedgerType(
                                                                         chargeResponseBodyDto.getData()
                                                                                         .getCharge_impacted_ledgers(),
                                                                         LedgerTypeEnum.Revenue).getLedger_code();
-                                                        if (totalPayableCharge > 0) {
+                                                        if (totalPayableCharge.compareTo(BigDecimal.ZERO) > 0) {
                                                                 String currency = chargeResponseBodyDto.getData()
                                                                                 .getCurrency();
                                                                 CustomerJournalDto.CreditEntries chargeCreditEntry = CustomerJournalDto.CreditEntries
                                                                                 .builder()
-                                                                                .creditAmount(totalPayableCharge)
+                                                                                .creditAmount(roundBigDecimalAmount(totalPayableCharge))
                                                                                 .creditNarration(eventName + " | "
                                                                                                 + charge.getChargeName()
                                                                                                 + " | for loan repayment schedule ID ["
@@ -1091,7 +1094,7 @@ public class EODService {
                                                                 // journal
                                                                 CustomerJournalDto.DebitEntries chargeDebitEntry = CustomerJournalDto.DebitEntries
                                                                                 .builder()
-                                                                                .debitAmount(totalPayableCharge)
+                                                                                .debitAmount(roundBigDecimalAmount(totalPayableCharge))
                                                                                 .debitNarration(eventName + " | "
                                                                                                 + charge.getChargeName())
                                                                                 .debitAccountNumber(
@@ -1113,24 +1116,23 @@ public class EODService {
                                                                                                                         applicableTax.getTax_id(),
                                                                                                                         CommonUtil.prependBearerToAccessToken(
                                                                                                                                         accessToken));
-                                                                                        Double totalPayableTax = loanDisbursementService
+                                                                                        BigDecimal totalPayableTax = loanDisbursementService
                                                                                                         .calculateTotalPayableTaxChargeOnLoan(
                                                                                                                         taxResponseBodyDto
                                                                                                                                         .getData()
                                                                                                                                         .getTax_values(),
-                                                                                                                        BigDecimal.valueOf(
-                                                                                                                                        totalPayableCharge));
+                                                                                                                                        totalPayableCharge);
                                                                                         postedTaxChargeResultMap.put(
                                                                                                         POSTED_TAX_AMOUNT,
                                                                                                         postedTaxChargeResultMap
                                                                                                                         .getOrDefault(POSTED_TAX_AMOUNT,
-                                                                                                                                        BigDecimal.ZERO).add(BigDecimal.valueOf(totalPayableTax)));
+                                                                                                                                        BigDecimal.ZERO).add(totalPayableTax));
 
                                                                                         if (totalPayableTax
                                                                                                         .intValue() > 0) {
                                                                                                 CustomerJournalDto.CreditEntries taxCreditEntry = CustomerJournalDto.CreditEntries
                                                                                                                 .builder()
-                                                                                                                .creditAmount(totalPayableTax)
+                                                                                                                .creditAmount(roundBigDecimalAmount(totalPayableTax))
                                                                                                                 .creditNarration(
                                                                                                                                 eventName + " | Tax charged on "
                                                                                                                                                 + charge.getChargeName()
@@ -1147,7 +1149,7 @@ public class EODService {
 
                                                                                                 CustomerJournalDto.DebitEntries taxDebitEntry = CustomerJournalDto.DebitEntries
                                                                                                                 .builder()
-                                                                                                                .debitAmount(totalPayableTax)
+                                                                                                                .debitAmount(roundBigDecimalAmount(totalPayableTax))
                                                                                                                 .debitNarration(eventName
                                                                                                                                 + " | Tax charged on "
                                                                                                                                 + charge.getChargeName())
@@ -1169,7 +1171,7 @@ public class EODService {
         }
 
         public Map<String, BigDecimal> postInterestOrPrincipalRepaymentTaxToJournal(
-                        Map<String, BigDecimal> postedTaxChargeResultMap, LoanModel loan, final Double amount,
+                        Map<String, BigDecimal> postedTaxChargeResultMap, LoanModel loan, final BigDecimal amount,
                         String eventName,
                         LoanRepaymentScheduleModel scheduleModel, final ProductResponseDto productResponseDto,
                         final String accessToken) {
@@ -1190,14 +1192,14 @@ public class EODService {
                                                                                         tax.getEventId(),
                                                                                         CommonUtil.prependBearerToAccessToken(
                                                                                                         accessToken));
-                                                        Double taxAmt = loanDisbursementService
+                                                        BigDecimal taxAmt = loanDisbursementService
                                                                         .calculateTotalPayableTaxChargeOnLoan(
                                                                                         taxResponseBodyDto.getData()
                                                                                                         .getTax_values(),
-                                                                                        BigDecimal.valueOf(amount));
+                                                                                        amount);
                                                         postedTaxChargeResultMap.put(POSTED_TAX_AMOUNT,
                                                                         postedTaxChargeResultMap.getOrDefault(
-                                                                                        POSTED_TAX_AMOUNT, BigDecimal.ZERO).add(BigDecimal.valueOf(taxAmt)));
+                                                                                        POSTED_TAX_AMOUNT, BigDecimal.ZERO).add(taxAmt));
 
                                                         // If totalPayableTax is > 0 then create a journal
                                                         if (taxAmt.intValue() > 0) {
@@ -1205,7 +1207,7 @@ public class EODService {
                                                                                 .getCurrency();
                                                                 CustomerJournalDto.CreditEntries taxCreditEntry = CustomerJournalDto.CreditEntries
                                                                                 .builder()
-                                                                                .creditAmount(taxAmt)
+                                                                                .creditAmount(roundBigDecimalAmount(taxAmt))
                                                                                 .creditNarration(eventName + " | "
                                                                                                 + tax.getChargeName()
                                                                                                 + " | for loan repayment schedule ID ["
@@ -1220,7 +1222,7 @@ public class EODService {
 
                                                                 CustomerJournalDto.DebitEntries taxDebitEntry = CustomerJournalDto.DebitEntries
                                                                                 .builder()
-                                                                                .debitAmount(taxAmt.doubleValue())
+                                                                                .debitAmount(roundBigDecimalAmount(taxAmt))
                                                                                 .debitNarration(eventName + " | "
                                                                                                 + tax.getChargeName())
                                                                                 .debitAccountNumber(
@@ -1264,7 +1266,7 @@ public class EODService {
                 return postedTaxChargeResultMap;
         }
 
-        private void postInterestPaymentJournal(LoanModel loan, Double amountPaid, String accessToken) {
+        private void postInterestPaymentJournal(LoanModel loan, BigDecimal amountPaid, String accessToken) {
 
                 log.info("EodActivitiesService | Processing interest payment for Approver branch [{}]",
                                 loan.getReviewerBranch());
@@ -1284,7 +1286,7 @@ public class EODService {
                                                         .creditAccountNumber(ledger.getAccountNumber())
                                                         .creditNarration("Interest Payment | Loan ID ["
                                                                         + loan.getLoanId() + "]")
-                                                        .creditAmount(amountPaid)
+                                                        .creditAmount(roundBigDecimalAmount(amountPaid))
                                                         .build();
 
                                         creditEntries.add(creditEntry);
@@ -1295,7 +1297,7 @@ public class EODService {
                         DebitEntries debitEntries = DebitEntries.builder()
                                         .debitAccountNumber(loan.getRepaymentAcct())
                                         .debitNarration("Interest Payment | Loan ID [" + loan.getLoanId() + "]")
-                                        .debitAmount(amountPaid)
+                                        .debitAmount(roundBigDecimalAmount(amountPaid))
                                         .build();
 
                         CustomerJournalDto customerJournalDto = CustomerJournalDto.builder()
@@ -1344,7 +1346,7 @@ public class EODService {
                                                         .debitAccountNumber(ledger.getAccountNumber())
                                                         .debitNarration("Penalty Accrual | Loan ID [" + loan.getLoanId()
                                                                         + "]")
-                                                        .debitAmount(roundBigDecimalAmount(penalty).doubleValue())
+                                                        .debitAmount(roundBigDecimalAmount(penalty))
                                                         .build();
 
                                         debitEntries.add(debitEntry);
@@ -1353,7 +1355,7 @@ public class EODService {
                                                         .creditAccountNumber(ledger.getAccountNumber())
                                                         .creditNarration("Penalty Accrual | Loan ID ["
                                                                         + loan.getLoanId() + "]")
-                                                        .creditAmount(roundBigDecimalAmount(penalty).doubleValue())
+                                                        .creditAmount(roundBigDecimalAmount(penalty))
                                                         .build();
 
                                         creditEntries.add(creditEntry);
@@ -1395,7 +1397,7 @@ public class EODService {
                 }
         }
 
-        private void postPenaltyPaymentJournal(LoanModel loan, Double penalty, String accessToken) {
+        private void postPenaltyPaymentJournal(LoanModel loan, BigDecimal penalty, String accessToken) {
 
                 List<CustomerJournalDto.CreditEntries> creditEntries = new ArrayList<>();
 
@@ -1413,7 +1415,7 @@ public class EODService {
                                                         .creditAccountNumber(ledger.getAccountNumber())
                                                         .creditNarration("Penalty Repayment | Loan ID ["
                                                                         + loan.getLoanId() + "]")
-                                                        .creditAmount(penalty)
+                                                        .creditAmount(roundBigDecimalAmount(penalty))
                                                         .build();
 
                                         creditEntries.add(creditEntry);
@@ -1423,7 +1425,7 @@ public class EODService {
                         DebitEntries debitEntries = DebitEntries.builder()
                                         .debitAccountNumber(loan.getRepaymentAcct())
                                         .debitNarration("Penalty Repayment | Loan ID [" + loan.getLoanId() + "]")
-                                        .debitAmount(penalty)
+                                        .debitAmount(roundBigDecimalAmount(penalty))
                                         .build();
 
                         CustomerJournalDto customerJournalDto = CustomerJournalDto.builder()
@@ -1461,7 +1463,7 @@ public class EODService {
                 }
         }
 
-        private void postPrincialPaymentJournal(LoanModel loan, Double amountPaid, String accessToken) {
+        private void postPrincialPaymentJournal(LoanModel loan, BigDecimal amountPaid, String accessToken) {
 
                 List<CustomerJournalDto.CreditEntries> creditEntries = new ArrayList<>();
 
@@ -1479,7 +1481,7 @@ public class EODService {
                                                         .creditAccountNumber(ledger.getAccountNumber())
                                                         .creditNarration("Principal Payment | Loan ID ["
                                                                         + loan.getLoanId() + "]")
-                                                        .creditAmount(amountPaid)
+                                                        .creditAmount(roundBigDecimalAmount(amountPaid))
                                                         .build();
 
                                         creditEntries.add(creditEntry);
@@ -1490,7 +1492,7 @@ public class EODService {
                         DebitEntries debitEntries = DebitEntries.builder()
                                         .debitAccountNumber(loan.getRepaymentAcct())
                                         .debitNarration("Principal Payment | Loan ID [" + loan.getLoanId() + "]")
-                                        .debitAmount(amountPaid)
+                                        .debitAmount(roundBigDecimalAmount(amountPaid))
                                         .build();
 
                         CustomerJournalDto customerJournalDto = CustomerJournalDto.builder()
@@ -1551,7 +1553,7 @@ public class EODService {
                                                                 .debitAccountNumber(ledger.getAccountNumber())
                                                                 .debitNarration("Interest Accrued | Loan ID ["
                                                                                 + loan.getLoanId() + "]")
-                                                                .debitAmount(schedule.getInterestAccrued().doubleValue())
+                                                                .debitAmount(roundBigDecimalAmount(schedule.getInterestAccrued()))
                                                                 .build();
 
                                                 debitEntries.add(debitEntry);
@@ -1560,7 +1562,7 @@ public class EODService {
                                                                 .creditAccountNumber(ledger.getAccountNumber())
                                                                 .creditNarration("Interest Accrued | Loan ID ["
                                                                                 + loan.getLoanId() + "]")
-                                                                .creditAmount(schedule.getInterest().doubleValue())
+                                                                .creditAmount(roundBigDecimalAmount(schedule.getInterest()))
                                                                 .build();
 
                                                 creditEntries.add(creditEntry);
@@ -1611,8 +1613,8 @@ public class EODService {
                                 .findByLoanIdOrderByDueDateAsc(loan.getLoanId());
 
                 String errorMsg = null;
-                Double accrueInterest = 0.0;
-                Double currentInterestAccrued = 0.0;
+                BigDecimal accrueInterest = BigDecimal.ZERO;
+                BigDecimal currentInterestAccrued = BigDecimal.ZERO;
                 Pair<List<DebitEntries>, List<CreditEntries>> accountingEntries = null;
 
                 int j = 0;
@@ -1621,9 +1623,9 @@ public class EODService {
                         try {
 
                                 int i = j++; // increment j after assigning to i for use in the loop
-                                accrueInterest = 0.0;
-                                currentInterestAccrued = loanRepaymentSchedule.get(i).getInterestAccrued() != null ? 0.0
-                                                : loanRepaymentSchedule.get(i).getInterestAccrued().doubleValue();
+                                accrueInterest = BigDecimal.ZERO;
+                                currentInterestAccrued = loanRepaymentSchedule.get(i).getInterestAccrued() != null ? BigDecimal.ZERO
+                                                : loanRepaymentSchedule.get(i).getInterestAccrued();
 
                                 if (loanRepaymentSchedule.get(i).getPaymentStatus() == LoanRepaymentStatus.PAID) {
                                         return;
@@ -1636,8 +1638,8 @@ public class EODService {
                                 }
 
                                 // check if interest has been fully accured for the schedule except the last
-                                if ((currentInterestAccrued >= loanRepaymentSchedule.get(i)
-                                                .getInterest().doubleValue()) && ((i + 1) != loanRepaymentSchedule.size())) {
+                                if (currentInterestAccrued.compareTo(loanRepaymentSchedule.get(i)
+                                                .getInterest()) >= 0 && ((i + 1) != loanRepaymentSchedule.size())) {
                                         return;
                                 }
 
@@ -1657,99 +1659,98 @@ public class EODService {
                                 switch (loan.getRepaymentFrequency()) {
                                         case DAILY:
                                                 accrueInterest = effectiveLoanDetails.getDailyRate()
-                                                                * loan.getPrincipal().doubleValue();
+                                                        .multiply(loan.getPrincipal());
                                                 break;
                                         case WEEKLY:
                                                 if (isPastDue) {
                                                         accrueInterest = ((effectiveLoanDetails.getDailyRate()
-                                                                        * loan.getPrincipal().doubleValue())
-                                                                        / CommonUtil.DAYS_IN_WEEK)
-                                                                        * (daysToDueDate + CommonUtil.DAYS_IN_WEEK);
+                                                                        .multiply(loan.getPrincipal()))
+                                                                        .divide(BigDecimal.valueOf(CommonUtil.DAYS_IN_WEEK), DECIMAL_RESOLUTION, RoundingMode.HALF_UP))
+                                                                        .multiply(BigDecimal.valueOf(daysToDueDate + CommonUtil.DAYS_IN_WEEK));
                                                 } else {
                                                         accrueInterest = ((effectiveLoanDetails.getDailyRate()
-                                                                        * loan.getPrincipal().doubleValue())
-                                                                        / CommonUtil.DAYS_IN_WEEK)
-                                                                        * Math.abs(CommonUtil.DAYS_IN_WEEK
-                                                                                        - daysToDueDate);
+                                                                        .multiply(loan.getPrincipal()))
+                                                                        .divide(BigDecimal.valueOf(CommonUtil.DAYS_IN_WEEK), DECIMAL_RESOLUTION, RoundingMode.HALF_UP))
+                                                                        .multiply(BigDecimal.valueOf(Math.abs(CommonUtil.DAYS_IN_WEEK - daysToDueDate)));
                                                 }
                                                 break;
                                         case MONTHLY:
                                                 if (isPastDue) {
                                                         accrueInterest = ((effectiveLoanDetails.getDailyRate()
-                                                                        * loan.getPrincipal().doubleValue())
-                                                                        / CommonUtil.DAYS_IN_MONTH)
-                                                                        * (daysToDueDate + CommonUtil.DAYS_IN_MONTH);
+                                                                .multiply(loan.getPrincipal()))
+                                                                .divide(BigDecimal.valueOf(CommonUtil.DAYS_IN_MONTH), DECIMAL_RESOLUTION, RoundingMode.HALF_UP))
+                                                                .multiply(BigDecimal.valueOf(daysToDueDate + CommonUtil.DAYS_IN_MONTH));
                                                 } else {
                                                         accrueInterest = ((effectiveLoanDetails.getDailyRate()
-                                                                        * loan.getPrincipal().doubleValue())
-                                                                        / CommonUtil.DAYS_IN_MONTH)
-                                                                        * Math.abs(CommonUtil.DAYS_IN_MONTH
-                                                                                        - daysToDueDate);
+                                                                .multiply(loan.getPrincipal()))
+                                                                .divide(BigDecimal.valueOf(CommonUtil.DAYS_IN_MONTH), DECIMAL_RESOLUTION, RoundingMode.HALF_UP))
+                                                                .multiply(BigDecimal.valueOf(Math.abs(CommonUtil.DAYS_IN_MONTH - daysToDueDate)));
                                                 }
                                                 break;
                                         case QUARTERLY:
                                                 if (isPastDue) {
                                                         accrueInterest = ((effectiveLoanDetails.getDailyRate()
-                                                                        * loan.getPrincipal().doubleValue())
-                                                                        / CommonUtil.MONTHS_IN_QUARTER)
-                                                                        * (daysToDueDate + CommonUtil.MONTHS_IN_QUARTER);
+                                                                .multiply(loan.getPrincipal()))
+                                                                .divide(BigDecimal.valueOf(CommonUtil.MONTHS_IN_QUARTER), DECIMAL_RESOLUTION, RoundingMode.HALF_UP))
+                                                                .multiply(BigDecimal.valueOf(daysToDueDate + CommonUtil.MONTHS_IN_QUARTER));
                                                 } else {
                                                         accrueInterest = ((effectiveLoanDetails.getDailyRate()
-                                                                        * loan.getPrincipal().doubleValue())
-                                                                        / CommonUtil.MONTHS_IN_QUARTER)
-                                                                        * Math.abs(CommonUtil.MONTHS_IN_QUARTER
-                                                                                        - daysToDueDate);
+                                                                .multiply(loan.getPrincipal()))
+                                                                .divide(BigDecimal.valueOf(CommonUtil.MONTHS_IN_QUARTER), DECIMAL_RESOLUTION, RoundingMode.HALF_UP))
+                                                                .multiply(BigDecimal.valueOf(Math.abs(CommonUtil.MONTHS_IN_QUARTER - daysToDueDate)));
                                                 }
+
                                                 break;
 
                                         case BI_ANNUALLY:
                                                 if (isPastDue) {
                                                         accrueInterest = ((effectiveLoanDetails.getDailyRate()
-                                                                        * loan.getPrincipal().doubleValue())
-                                                                        / CommonUtil.MONTHS_IN_HALF_YEAR)
-                                                                        * (daysToDueDate + CommonUtil.MONTHS_IN_HALF_YEAR);
+                                                                .multiply(loan.getPrincipal()))
+                                                                .divide(BigDecimal.valueOf(CommonUtil.MONTHS_IN_HALF_YEAR), DECIMAL_RESOLUTION, RoundingMode.HALF_UP))
+                                                                .multiply(BigDecimal.valueOf(daysToDueDate + CommonUtil.MONTHS_IN_HALF_YEAR));
                                                 } else {
                                                         accrueInterest = ((effectiveLoanDetails.getDailyRate()
-                                                                        * loan.getPrincipal().doubleValue())
-                                                                        / CommonUtil.MONTHS_IN_HALF_YEAR)
-                                                                        * Math.abs(CommonUtil.MONTHS_IN_HALF_YEAR
-                                                                                        - daysToDueDate);
+                                                                .multiply(loan.getPrincipal()))
+                                                                .divide(BigDecimal.valueOf(CommonUtil.MONTHS_IN_HALF_YEAR), DECIMAL_RESOLUTION, RoundingMode.HALF_UP))
+                                                                .multiply(BigDecimal.valueOf(Math.abs(CommonUtil.MONTHS_IN_HALF_YEAR - daysToDueDate)));
+
                                                 }
-                                                accrueInterest = ((effectiveLoanDetails.getDailyRate()
-                                                                * loan.getPrincipal().doubleValue())
-                                                                / (CommonUtil.DAYS_IN_MONTH
-                                                                                * CommonUtil.MONTHS_IN_HALF_YEAR))
-                                                                * daysToDueDate;
+                                                //TODO: Confirm from Mayowa if this is a bug or was intentional
+//                                                accrueInterest = ((effectiveLoanDetails.getDailyRate()
+//                                                                * loan.getPrincipal().doubleValue())
+//                                                                / (CommonUtil.DAYS_IN_MONTH
+//                                                                                * CommonUtil.MONTHS_IN_HALF_YEAR))
+//                                                                * daysToDueDate;
 
                                                 break;
                                         case ANNUALLY:
                                                 if (isPastDue) {
                                                         accrueInterest = ((effectiveLoanDetails.getDailyRate()
-                                                                        * loan.getPrincipal().doubleValue())
-                                                                        / CommonUtil.MONTHS_IN_YEAR)
-                                                                        * (daysToDueDate + CommonUtil.MONTHS_IN_YEAR);
+                                                                .multiply(loan.getPrincipal()))
+                                                                .divide(BigDecimal.valueOf(CommonUtil.MONTHS_IN_YEAR), DECIMAL_RESOLUTION, RoundingMode.HALF_UP))
+                                                                .multiply(BigDecimal.valueOf(daysToDueDate + CommonUtil.MONTHS_IN_YEAR));
                                                 } else {
                                                         accrueInterest = ((effectiveLoanDetails.getDailyRate()
-                                                                        * loan.getPrincipal().doubleValue())
-                                                                        / CommonUtil.MONTHS_IN_YEAR)
-                                                                        * (CommonUtil.MONTHS_IN_YEAR - daysToDueDate);
+                                                                .multiply(loan.getPrincipal()))
+                                                                .divide(BigDecimal.valueOf(CommonUtil.MONTHS_IN_YEAR), DECIMAL_RESOLUTION, RoundingMode.HALF_UP))
+                                                                .multiply(BigDecimal.valueOf(Math.abs(CommonUtil.MONTHS_IN_YEAR - daysToDueDate)));
+
                                                 }
                                                 break;
 
                                         case CUSTOM:
                                                 accrueInterest = ((effectiveLoanDetails.getDailyRate()
-                                                                * loan.getPrincipal().doubleValue())
-                                                                / (loan.getCustomTenor()
-                                                                                * CommonUtil.convertCustomTenorToDays(
-                                                                                                loan.getCustomTenorDuration())))
-                                                                * daysToDueDate;
+                                                                .multiply(loan.getPrincipal()))
+                                                                .divide(BigDecimal.valueOf(loan.getCustomTenor() * CommonUtil.convertCustomTenorToDays(
+                                                                                                loan.getCustomTenorDuration()) * daysToDueDate), DECIMAL_RESOLUTION, RoundingMode.HALF_UP));
+                                                break;
 
                                 }
 
-                                loanRepaymentSchedule.get(i).setInterestAccrued(BigDecimal.valueOf(accrueInterest));
+                                loanRepaymentSchedule.get(i).setInterestAccrued(accrueInterest);
                                 loanRepaymentScheduleRepository.save(loanRepaymentSchedule.get(i));
 
-                                if (accrueInterest == 0.0) {
+                                if (BigDecimal.ZERO.equals(accrueInterest)) {
                                         log.info(
                                                         "EodActivitiesService | Zero interested calculated for loan, journal skipping | Loan ID: {} | Interest [{}]",
                                                         loan.getLoanId(), accrueInterest);
@@ -1760,13 +1761,13 @@ public class EODService {
                                                 "EodActivitiesService | calculated Interest accured for loan | Loan ID: {} | Interest [{}]",
                                                 loan.getLoanId(), accrueInterest);
 
-                                accountingEntries = postInterestAccural(loan, accessToken,
-                                                accrueInterest - currentInterestAccrued);
+                                accountingEntries = postInterestAccural(loan, accrueInterest.subtract(currentInterestAccrued), accessToken
+                                );
                                 interestAccuralStatus = "SUCCESS";
 
                                 AccuralRecordModel accuralRecord = new AccuralRecordModel();
                                 accuralRecord.setLoanId(loan.getLoanId());
-                                accuralRecord.setAmount(accrueInterest - currentInterestAccrued);
+                                accuralRecord.setAmount(accrueInterest.subtract(currentInterestAccrued));
                                 accuralRecord.setAccuralDate(LocalDateTime.now());
                                 accuralRecord.setType("INTEREST ACCRUAL");
                                 accuralRecord.setDescription("Interest Accrual for loan ID [" + loan.getLoanId() + "]");
@@ -1839,7 +1840,7 @@ public class EODService {
                                 eodLogDataDto.setTimeStamp(LocalDateTime.now());
 
                                 EODLogObjectDto eodLogObjectDto = EODLogObjectDto.builder()
-                                                .calculatedInterest(accrueInterest - currentInterestAccrued)
+                                                .calculatedInterest(accrueInterest.subtract(currentInterestAccrued))
                                                 .accountNumber(loan.getLoanAccount())
                                                 .interestAccuralLedgerCode(accountingEntries != null ? accountingEntries
                                                                 .getLeft().stream()
@@ -1860,8 +1861,7 @@ public class EODService {
                 }
         }
 
-        private Pair<List<DebitEntries>, List<CreditEntries>> postInterestAccural(LoanModel loan, String accessToken,
-                        Double interestAccrued) throws Exception {
+        private Pair<List<DebitEntries>, List<CreditEntries>> postInterestAccural(LoanModel loan, BigDecimal interestAccrued, String accessToken) throws Exception {
 
                 List<CustomerJournalDto.CreditEntries> creditEntries = new ArrayList<>();
                 List<CustomerJournalDto.DebitEntries> debitEntries = new ArrayList<>();
@@ -1888,7 +1888,7 @@ public class EODService {
                                 DebitEntries debitEntry = DebitEntries.builder()
                                                 .debitAccountNumber(ledger.getAccountNumber())
                                                 .debitNarration("Interest Accrued | Loan ID [" + loan.getLoanId() + "]")
-                                                .debitAmount(interestAccrued)
+                                                .debitAmount(roundBigDecimalAmount(interestAccrued))
                                                 .build();
 
                                 debitEntries.add(debitEntry);
@@ -1897,7 +1897,7 @@ public class EODService {
                                                 .creditAccountNumber(ledger.getAccountNumber())
                                                 .creditNarration(
                                                                 "Interest Accrued | Loan ID [" + loan.getLoanId() + "]")
-                                                .creditAmount(interestAccrued)
+                                                .creditAmount(roundBigDecimalAmount(interestAccrued))
                                                 .build();
 
                                 creditEntries.add(creditEntry);

@@ -11,6 +11,7 @@ import lombok.Getter;
 import lombok.Setter;
 import org.hibernate.annotations.GenericGenerator;
 
+import java.math.BigDecimal;
 import java.sql.Timestamp;
 import java.time.LocalDateTime;
 import java.util.UUID;
@@ -32,28 +33,28 @@ public class OverdraftSessionModel {
     private UUID overdraftId;
 
     @Column(name = "lm_principal")
-    private Double principal;
+    private BigDecimal principal;
 
     @Column(name = "lm_accrued_interest")
-    private Double accruedInterest;
+    private BigDecimal accruedInterest;
 
     @Column(name = "lm_taxes_and_charges")
-    private Double taxesAndCharges;
+    private BigDecimal taxesAndCharges;
 
     @Column(name = "lm_penalty")
-    private Double penalty;
+    private BigDecimal penalty;
 
     @Column(name = "lm_principal_paid")
-    private Double principalPaid;
+    private BigDecimal principalPaid;
 
     @Column(name = "lm_interest_paid")
-    private Double interestPaid;
+    private BigDecimal interestPaid;
 
     @Column(name = "lm_taxes_and_charges_paid")
-    private Double taxesAndChargesPaid;
+    private BigDecimal taxesAndChargesPaid;
 
     @Column(name = "lm_penalty_paid")
-    private Double penaltyPaid;
+    private BigDecimal penaltyPaid;
 
     @Column(name = "lm_status")
     private String status;

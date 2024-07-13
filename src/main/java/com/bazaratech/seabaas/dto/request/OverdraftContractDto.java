@@ -1,4 +1,5 @@
 package com.bazaratech.seabaas.dto.request;
+import java.math.BigDecimal;
 import java.util.UUID;
 
 import org.springframework.cglib.core.Local;
@@ -18,8 +19,8 @@ public class OverdraftContractDto {
     private UUID productId;
     private UUID customerId;
     private String accountNumber;
-    private double interestRate;
-    private Double overdraftLimit;
+    private BigDecimal interestRate;
+    private BigDecimal overdraftLimit;
     private Integer tenor; 
     private LoanTenorPeriod tenorPeriod;
     private UUID initiatedById;

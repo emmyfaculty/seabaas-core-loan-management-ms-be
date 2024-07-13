@@ -1,5 +1,6 @@
 package com.bazaratech.seabaas.dto.request;
 
+import java.math.BigDecimal;
 import java.util.List;
 
 import org.checkerframework.checker.units.qual.s;
@@ -47,7 +48,7 @@ public class CustomerJournalDto {
     public static class DebitEntries {
         private String debitAccountNumber;
         private String debitNarration;
-        private Double debitAmount;
+        private BigDecimal debitAmount;
 
     }
 
@@ -56,7 +57,7 @@ public class CustomerJournalDto {
     public static class CreditEntries {
         private String creditAccountNumber;
         private String creditNarration;
-        private Double creditAmount;
+        private BigDecimal creditAmount;
     }
 }
 

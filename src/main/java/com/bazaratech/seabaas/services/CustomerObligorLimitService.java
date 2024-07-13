@@ -1,23 +1,29 @@
 package com.bazaratech.seabaas.services;
 
 import com.bazaratech.seabaas.dto.CustomerObligorLimitDto;
-import com.bazaratech.seabaas.model.AccuralRecordModel;
 import com.bazaratech.seabaas.model.CustomerObligorLimitModel;
-import com.bazaratech.seabaas.repository.AccuralRecordRepository;
 import com.bazaratech.seabaas.repository.CustomerObligorLimitRepository;
+import com.bazaratech.seabaas.repository.LoanRepository;
+import com.bazaratech.seabaas.repository.OverdraftContractRepository;
+import com.bazaratech.seabaas.util.CommonUtil;
 import org.springframework.stereotype.Service;
 
-import java.util.List;
+import java.math.BigDecimal;
 import java.util.Optional;
-import java.util.UUID;
 
 @Service
 public class CustomerObligorLimitService {
 
     private final CustomerObligorLimitRepository customerObligorLimitRepository;
 
-    public CustomerObligorLimitService(CustomerObligorLimitRepository customerObligorLimitRepository) {
+    private final LoanRepository loanRepository;
+
+    private final OverdraftContractRepository overdraftContractRepository;
+
+    public CustomerObligorLimitService(CustomerObligorLimitRepository customerObligorLimitRepository, LoanRepository loanRepository, OverdraftContractRepository overdraftContractRepository) {
         this.customerObligorLimitRepository = customerObligorLimitRepository;
+        this.loanRepository = loanRepository;
+        this.overdraftContractRepository = overdraftContractRepository;
     }
 
     public CustomerObligorLimitDto updateCustomerObligorLimit(CustomerObligorLimitDto customerObligorLimitDto) {
@@ -52,10 +58,13 @@ public class CustomerObligorLimitService {
 
         Optional<CustomerObligorLimitModel> customerObligorLimitModelOptional  = customerObligorLimitRepository.findByCustomerId(customerId);
 
+        BigDecimal totalLoanObiligation = CommonUtil.calculateTotalCustomerLoanObligation(customerId,  loanRepository, overdraftContractRepository);
+
         return customerObligorLimitModelOptional.map(customerObligorLimitModel -> CustomerObligorLimitDto.builder()
                 .customerId(customerObligorLimitModel.getCustomerId())
                 .customerCategory(customerObligorLimitModel.getCustomerCategoryId())
                 .obligorLimit(customerObligorLimitModel.getObligorLimit())
+                .totalCreditAmount(totalLoanObiligation)
                 .build()).orElse(null);
     }
 }

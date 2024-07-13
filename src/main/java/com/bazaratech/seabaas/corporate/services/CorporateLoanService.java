@@ -70,6 +70,8 @@ public class CorporateLoanService {
     private final LoanRepository loanRepository;
     private final LoanActivityRepository loanActivityRepository;
 
+    private final OverdraftContractRepository overdraftContractRepository;
+
     private final CustomerObligorLimitRepository customerObligorLimitRepository;
 
     private final ModelMapper modelMapper;
@@ -103,12 +105,13 @@ public class CorporateLoanService {
                                 LoanActivityRepository loanActivityRepository,
                                 EmailNotificationService emailNotificationService,
                                 InAppNotificationService inAppNotificationService,
-                                LoanRepaymentScheduleRepository repaymentScheduleRepository,
+                                LoanRepaymentScheduleRepository repaymentScheduleRepository, OverdraftContractRepository overdraftContractRepository,
                                 ModelMapper modelMapper, CorporateDisbursementMethodService disbursementMethodService,
                                 RetrieveProductCreditFactoryDetails retrieveProductDetails, LoanDisbursementsRepository loanDisbursementsRepository, CustomerObligorLimitRepository customerObligorLimitRepository,
                                 LoanDisbursementService loanDisbursementService, LoanAssetRepository loanAssetRepository, AuditLogPublisherService auditLogPublisherService, SystemsAuditUtil systemsAuditUtil, AccountOpeningClient accountOpeningClient, PropConfigs propConfigs, LoanRepaymentScheduleService loanRepaymentScheduleService, InvestmentCashLockClient investmentCashLockClient, CollateralDocumentsClient collateralDocumentsClient) {
         this.loanRepository = loanRepository;
         this.loanActivityRepository = loanActivityRepository;
+        this.overdraftContractRepository = overdraftContractRepository;
         this.modelMapper = modelMapper;
         this.disbursementMethodService = disbursementMethodService;
         this.retrieveProductDetails = retrieveProductDetails;
@@ -142,7 +145,7 @@ public class CorporateLoanService {
             product = retrieveProductDetails.retrieveProductDetails(request.getLoan().getProductId());
             BigDecimal obligorLimit = retrieveProductDetails.retrieveObligorLimit(CUSTOMER_CATEGORY, "Bearer "+token);
 
-            customerWithinAllowedObligorLimit(loanRepository, loanRequestRepository, customerObligorLimitRepository, request.getLoan(),obligorLimit);
+            customerWithinAllowedObligorLimit(loanRepository, overdraftContractRepository, customerObligorLimitRepository, request.getLoan(),obligorLimit);
 
         } catch (Exception e) {
             systemsAuditUtil.populateUnsuccessfulCall(auditLogPublisherService,token,userProfile,httpServletRequest, mapper.writeValueAsString(request),"",startTime,"New Booking", loanMap.toString(),
@@ -381,7 +384,7 @@ public class CorporateLoanService {
         ProductResponseDto product = retrieveProductDetails.retrieveProductDetails(updatedLoan.getProductId());
         BigDecimal obligorLimit = retrieveProductDetails.retrieveObligorLimit(CUSTOMER_CATEGORY, "Bearer "+token);
 
-        customerWithinAllowedObligorLimit(loanRepository, loanRequestRepository, customerObligorLimitRepository, request.getLoan(),obligorLimit);
+        customerWithinAllowedObligorLimit(loanRepository, overdraftContractRepository, customerObligorLimitRepository, request.getLoan(),obligorLimit);
 
         LoanResponseBodyDto loanResponse = new LoanResponseBodyDto();
         LoanDto originalLoanDto = new LoanDto();
@@ -775,7 +778,7 @@ public class CorporateLoanService {
                 RequestBodyWrapperDto requestDto = new RequestBodyWrapperDto();
                 BeanUtils.copyProperties(request, requestDto);
 
-                customerWithinAllowedObligorLimit(loanRepository, loanRequestRepository, customerObligorLimitRepository, requestDto.getLoan(),obligorLimit);
+                customerWithinAllowedObligorLimit(loanRepository, overdraftContractRepository, customerObligorLimitRepository, requestDto.getLoan(),obligorLimit);
 
                 draftLoan.setProductName(product.getResponseData().getName());
             }
@@ -826,7 +829,7 @@ public class CorporateLoanService {
 
             RequestBodyWrapperDto requestDto = mapper.convertValue(request,RequestBodyWrapperDto.class);
 
-            customerWithinAllowedObligorLimit(loanRepository, loanRequestRepository, customerObligorLimitRepository, requestDto.getLoan(),obligorLimit);
+            customerWithinAllowedObligorLimit(loanRepository, overdraftContractRepository, customerObligorLimitRepository, requestDto.getLoan(),obligorLimit);
 
             LoanDto updatedLoanDto = mapper.convertValue(requestDto.getLoan(),LoanDto.class);
 
@@ -1164,7 +1167,7 @@ public class CorporateLoanService {
     }
 
     private boolean isPrincipalAmountWithinProductMinAndMax(LoanDto updatedLoan, ProductResponseDto.ProductDataDto productModel) {
-        return isBetween(updatedLoan.getPrincipal(), BigDecimal.valueOf(productModel.getMinLoanPrincipal()), BigDecimal.valueOf(productModel.getMaxLoanPrincipal()));
+        return isBetween(updatedLoan.getPrincipal(), productModel.getMinLoanPrincipal(), productModel.getMaxLoanPrincipal());
     }
 
     // Helper method to get null property names

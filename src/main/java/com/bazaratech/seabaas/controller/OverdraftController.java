@@ -36,6 +36,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.math.BigDecimal;
 import java.sql.Timestamp;
 import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
@@ -164,13 +165,13 @@ public class OverdraftController {
         innerResponse.setOverdraftLimit(overdraftContract.getMaxPrincipalLimit());
         innerResponse.setAmountOverdrown(overdraftContract.getTotalPrincipal());
         innerResponse.setInterest(overdraftContract.getInterestRate());
-        innerResponse.setPrincipalBalance(overdraftContract.getMaxPrincipalLimit()-overdraftContract.getTotalPrincipal());
+        innerResponse.setPrincipalBalance(overdraftContract.getMaxPrincipalLimit().subtract(overdraftContract.getTotalPrincipal()));
         innerResponse.setCurrency(overdraftContract.getCurrency());
 
         if (activeOverdraft.isPresent()) {
             OverdraftSessionModel session = activeOverdraft.get();
-            Double totalAmount = session.getPrincipal() + session.getAccruedInterest() + session.getTaxesAndCharges() + session.getPenalty();
-            Double totalPaid = session.getPrincipalPaid() + session.getInterestPaid() + session.getTaxesAndChargesPaid() + session.getPenaltyPaid();
+            BigDecimal totalAmount = session.getPrincipal().add(session.getAccruedInterest()).add(session.getTaxesAndCharges()).add(session.getPenalty());
+            BigDecimal totalPaid = session.getPrincipalPaid().add(session.getInterestPaid()).add(session.getTaxesAndChargesPaid()).add(session.getPenaltyPaid());
 
             if(session.getDueDate().isBefore(LocalDateTime.now())){
                  daysLate = ChronoUnit.DAYS.between(session.getDueDate(), LocalDateTime.now());
@@ -178,17 +179,17 @@ public class OverdraftController {
             
             innerResponse.setTotalRepayment(totalAmount);
             innerResponse.setAmountPaid(totalPaid);
-            innerResponse.setOutstandingBalance(totalAmount - totalPaid);
-            innerResponse.setPenaltyDue(session.getPenalty() - session.getPenaltyPaid());
+            innerResponse.setOutstandingBalance(totalAmount.add(totalPaid));
+            innerResponse.setPenaltyDue(session.getPenalty().add(session.getPenaltyPaid()));
             innerResponse.setDaysLate(daysLate);
-            innerResponse.setInterestBalance(session.getAccruedInterest() - session.getInterestPaid());
+            innerResponse.setInterestBalance(session.getAccruedInterest().add(session.getInterestPaid()));
         } else {
-            innerResponse.setTotalRepayment(0.0);
-            innerResponse.setAmountPaid(0.0);
-            innerResponse.setOutstandingBalance(0.0);
-            innerResponse.setPenaltyDue(0.0);
+            innerResponse.setTotalRepayment(BigDecimal.ZERO);
+            innerResponse.setAmountPaid(BigDecimal.ZERO);
+            innerResponse.setOutstandingBalance(BigDecimal.ZERO);
+            innerResponse.setPenaltyDue(BigDecimal.ZERO);
             innerResponse.setDaysLate(daysLate);
-            innerResponse.setInterestBalance(0.0);
+            innerResponse.setInterestBalance(BigDecimal.ZERO);
         }
         
         response.setOverdraftData(innerResponse);

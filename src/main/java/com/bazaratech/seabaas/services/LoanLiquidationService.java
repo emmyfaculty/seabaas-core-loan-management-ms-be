@@ -497,21 +497,21 @@ public class LoanLiquidationService {
                 .fetchAccountDetails(loan.getRepaymentAcct(), CommonUtil.prependBearerToAccessToken(accessToken));
 
 
-        double clearedBalance = Optional.ofNullable(accountDetails.getBody())
+        BigDecimal clearedBalance = Optional.ofNullable(accountDetails.getBody())
                 .map(body -> body.getValue().getClearedBalance())
                 .orElseThrow(() -> new LoanLiquidationException("Invalid account balance", HttpStatus.BAD_REQUEST));
 
-        if (clearedBalance < 1) {
+        if (clearedBalance.compareTo(BigDecimal.ONE) < 0) {
             throw new LoanLiquidationException("Invalid account balance", HttpStatus.BAD_REQUEST);
         }
 
-        double minBalance = Optional.ofNullable(accountDetails.getBody())
+        BigDecimal minBalance = Optional.ofNullable(accountDetails.getBody())
                 .map(body -> body.getValue().getMinBalance())
-                .orElse(0.0);
+                .orElse(BigDecimal.ZERO);
 
-        double availableBalance = clearedBalance - minBalance;
+        BigDecimal availableBalance = clearedBalance.subtract(minBalance);
 
-        if (BigDecimal.valueOf(availableBalance).compareTo(prepaymentAmount) < 0) {
+        if (availableBalance.compareTo(prepaymentAmount) < 0) {
             throw new LoanLiquidationException("Customer has insufficient balance to liquidate loan", HttpStatus.BAD_REQUEST);
         }
 
@@ -659,7 +659,7 @@ public class LoanLiquidationService {
                     CustomerJournalDto.CreditEntries creditEntry = CustomerJournalDto.CreditEntries.builder()
                             .creditAccountNumber(ledger.getAccountNumber())
                             .creditNarration(String.format("%s | %s for Loan ID [%s]", AccountEventEnum.PenaltyRepayment, liquidationType,  loan.getLoanId()))
-                            .creditAmount(totalPenalty.doubleValue())
+                            .creditAmount(roundBigDecimalAmount(totalPenalty))
                             .build();
 
                     creditEntries.add(creditEntry);
@@ -691,7 +691,7 @@ public class LoanLiquidationService {
                     CustomerJournalDto.CreditEntries creditEntry = CustomerJournalDto.CreditEntries.builder()
                             .creditAccountNumber(ledger.getAccountNumber())
                             .creditNarration(String.format("%s | %s for Loan ID [%s]", AccountEventEnum.InterestRepayment, liquidationType, loan.getLoanId()))
-                            .creditAmount(interestAccrued.doubleValue())
+                            .creditAmount(roundBigDecimalAmount(interestAccrued))
                             .build();
 
                     creditEntries.add(creditEntry);
@@ -714,7 +714,7 @@ public class LoanLiquidationService {
             CustomerJournalDto.CreditEntries creditEntry = CustomerJournalDto.CreditEntries.builder()
                     .creditAccountNumber(loan.getLoanAccount())
                     .creditNarration(String.format("%s | %s for Loan ID [%s]", AccountEventEnum.PrincipalRepayment, liquidationType, loan.getLoanId()))
-                    .creditAmount(principalOwed.doubleValue())
+                    .creditAmount(roundBigDecimalAmount(principalOwed))
                     .build();
             creditEntries.add(creditEntry);
 
@@ -733,7 +733,7 @@ public class LoanLiquidationService {
         CustomerJournalDto.DebitEntries debitEntry = CustomerJournalDto.DebitEntries.builder()
                 .debitAccountNumber(debitAccountNumber)
                 .debitNarration(String.format("Outstanding loan balance repayment for %s | Loan ID [%s]", liquidationType, loan.getLoanId()))
-                .debitAmount(totalDebitAmount.doubleValue())
+                .debitAmount(roundBigDecimalAmount(totalDebitAmount))
                 .build();
 
         return CustomerJournalDto.builder()

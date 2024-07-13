@@ -5,6 +5,8 @@ import com.fasterxml.jackson.annotation.JsonProperty;
 import lombok.Getter;
 import lombok.Setter;
 
+import java.math.BigDecimal;
+
 @Getter
 @Setter
 @JsonIgnoreProperties(ignoreUnknown = true)
@@ -32,10 +34,10 @@ public class AccountUpdateRequestDto {
     private Boolean pnc;
 
     @JsonProperty("maximumAllowableBalance")
-    private Double maximumAllowableBalance;
+    private BigDecimal maximumAllowableBalance;
 
     @JsonProperty("minimumAllowableBalance")
-    private Double minimumAllowableBalance;
+    private BigDecimal minimumAllowableBalance;
 
     @JsonProperty("accountStatus")
     private String accountStatus;
@@ -50,6 +52,6 @@ public class AccountUpdateRequestDto {
     private String accountType;
 
     @JsonProperty("overdraftLimit")
-    private Double overdraftLimit;
+    private BigDecimal overdraftLimit;
 
 }

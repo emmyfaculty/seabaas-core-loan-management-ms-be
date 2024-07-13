@@ -64,6 +64,8 @@ public class LoanService {
     public static HashMap<String, String> tokenMap = new HashMap<>();
     private final LoanRequestRepository loanRequestRepository;
     private final LoanRepository loanRepository;
+
+    private final OverdraftContractRepository overdraftContractRepository;
     private final LoanActivityRepository loanActivityRepository;
     private final ModelMapper modelMapper;
     private final DisbursementMethodService disbursementMethodService;
@@ -99,7 +101,7 @@ public class LoanService {
     public static final String REVIEW_LOAN_MODIFICATION_REQUEST_AUTHORITY = "AUTORIZE_BOOKING_OR_RESTRUCTURING_REQUEST_OR_LIQUIDATION_OR_WRITE_OFF_REQUESTS";
 
     @Autowired
-    public LoanService(LoanRepository loanRepository, LoanRequestRepository loanRequestRepository,
+    public LoanService(LoanRepository loanRepository, LoanRequestRepository loanRequestRepository, OverdraftContractRepository overdraftContractRepository,
                        LoanActivityRepository loanActivityRepository, LoanRepaymentScheduleRepository repaymentScheduleRepository,
                        ModelMapper modelMapper, DisbursementMethodService disbursementMethodService,
                        InAppNotificationService inAppNotificationService, EmailNotificationService emailNotificationService,
@@ -110,6 +112,7 @@ public class LoanService {
                        LoanOutstandingBalanceCalculator loanOutstandingBalanceCalculator, WaiverRequestRepository waiverRequestRepository, InvestmentCashLockClient investmentCashLockClient,
                        CustomerObligorLimitRepository customerObligorLimitRepository, CustomerGroupObligorLimitRepository customerGroupObligorLimitRepository, CollateralDocumentsClient collateralDocumentsClient) {
         this.loanRepository = loanRepository;
+        this.overdraftContractRepository = overdraftContractRepository;
         this.loanActivityRepository = loanActivityRepository;
         this.modelMapper = modelMapper;
         this.disbursementMethodService = disbursementMethodService;
@@ -281,7 +284,7 @@ public class LoanService {
         obligorLimit = retrieveProductDetails.retrieveObligorLimit(CUSTOMER_CATEGORY, "Bearer "+token);
 
 
-        customerWithinAllowedObligorLimit(loanRepository, loanRequestRepository, customerObligorLimitRepository, loanDto,obligorLimit);
+        customerWithinAllowedObligorLimit(loanRepository, overdraftContractRepository, customerObligorLimitRepository, loanDto,obligorLimit);
     }
 
     private void validateDisbursementDate(LoanDto loanDto) {
@@ -665,7 +668,7 @@ public class LoanService {
         product = retrieveProductDetails.retrieveProductDetails(updatedLoan.getProductId());
         BigDecimal obligorLimit = retrieveProductDetails.retrieveObligorLimit(CUSTOMER_CATEGORY,"Bearer "+token);
 
-        customerWithinAllowedObligorLimit(loanRepository, loanRequestRepository, customerObligorLimitRepository, request.getLoan(),obligorLimit);
+        customerWithinAllowedObligorLimit(loanRepository, overdraftContractRepository, customerObligorLimitRepository, request.getLoan(),obligorLimit);
 
         LoanResponseBodyDto loanResponse;
         LoanDto originalLoanDto;
@@ -1140,7 +1143,7 @@ public class LoanService {
 
 
 
-            customerWithinAllowedObligorLimit(loanRepository, loanRequestRepository, customerObligorLimitRepository, requestDto.getLoan(),obligorLimit);
+            customerWithinAllowedObligorLimit(loanRepository, overdraftContractRepository, customerObligorLimitRepository, requestDto.getLoan(),obligorLimit);
 
             draftLoan.setProductName(product.getResponseData().getName());
         }
@@ -1198,7 +1201,7 @@ public class LoanService {
 
         RequestBodyWrapperDto requestDto = mapper.convertValue(request,RequestBodyWrapperDto.class);
 
-        customerWithinAllowedObligorLimit(loanRepository, loanRequestRepository, customerObligorLimitRepository, requestDto.getLoan(),obligorLimit);
+        customerWithinAllowedObligorLimit(loanRepository, overdraftContractRepository, customerObligorLimitRepository, requestDto.getLoan(),obligorLimit);
 
         LoanDto updatedLoanDto = mapper.convertValue(requestDto.getLoan(),LoanDto.class);
 
@@ -1572,7 +1575,7 @@ public class LoanService {
     }
 
     private boolean isPrincipalAmountWithinProductMinAndMax(LoanDto updatedLoan, ProductResponseDto.ProductDataDto productModel) {
-        return isBetween(updatedLoan.getPrincipal(), BigDecimal.valueOf(productModel.getMinLoanPrincipal()), BigDecimal.valueOf(productModel.getMaxLoanPrincipal()));
+        return isBetween(updatedLoan.getPrincipal(), productModel.getMinLoanPrincipal(), productModel.getMaxLoanPrincipal());
     }
 
     // Helper method to get null property names

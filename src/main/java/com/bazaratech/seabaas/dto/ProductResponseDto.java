@@ -7,6 +7,8 @@ import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import lombok.Getter;
 import lombok.Setter;
+
+import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.UUID;
@@ -42,12 +44,12 @@ public class ProductResponseDto {
         private int minLoanTenure;
         private LoanTenorPeriod maxLoanTenurePeriod;
         private LoanTenorPeriod minLoanTenurePeriod;
-        private double minLoanPrincipal;
-        private double maxLoanPrincipal;
+        private BigDecimal minLoanPrincipal;
+        private BigDecimal maxLoanPrincipal;
         private boolean isInterestRequired;
         private boolean hasPenalty;
-        private double minInterestRate;
-        private double maxInterestRate;
+        private BigDecimal minInterestRate;
+        private BigDecimal maxInterestRate;
         private String customerCategory;
         private boolean allowMultipleReq;
         private boolean isDraft;
