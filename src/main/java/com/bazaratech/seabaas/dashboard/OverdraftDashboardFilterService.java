@@ -9,11 +9,13 @@ import com.bazaratech.seabaas.dto.response.RequestDashboardSummaryDto;
 import com.bazaratech.seabaas.dto.response.ResponseBodyWrapperDto;
 import com.bazaratech.seabaas.dto.response.ResponseStatusDto;
 import com.bazaratech.seabaas.enums.ApprovalByEnum;
+import com.bazaratech.seabaas.enums.RequestsBranchEnum;
 import com.bazaratech.seabaas.enums.InitiatedByEnum;
 import com.bazaratech.seabaas.enums.LoanActivityState;
 import com.bazaratech.seabaas.enums.LoanFilterRecordStatus;
 import com.bazaratech.seabaas.enums.LoanFilterRequestStatus;
 import com.bazaratech.seabaas.enums.LoanTypesEnum;
+import com.bazaratech.seabaas.enums.RecordsBranchEnum;
 import com.bazaratech.seabaas.enums.RequestStatusEnum;
 import com.bazaratech.seabaas.model.LoanModel;
 import com.bazaratech.seabaas.model.LoanRequestModel;
@@ -116,7 +118,7 @@ public class OverdraftDashboardFilterService {
     }
 
     public ResponseBodyWrapperDto<RequestDashboardSummaryDto> getRequestDashboardSummary(HttpServletRequest httpServletRequest
-            , UserProfileDto userProfile, String token, ApprovalByEnum sentTo, InitiatedByEnum initiatedBy, String branch) {
+            , UserProfileDto userProfile, String token, ApprovalByEnum sentTo, InitiatedByEnum initiatedBy, RequestsBranchEnum branch) {
         return DashboardFiltersCommonUtil.getRequestDashboardSummary(httpServletRequest, userProfile, token, sentTo, initiatedBy, branch, true, PRODUCT_TYPE_NAME, systemsAuditUtil, auditLogPublisherService, applicationStageCountCriteria);
     }
 
@@ -132,7 +134,7 @@ public class OverdraftDashboardFilterService {
     }
 
     //FILTERING LOAN RECORDS
-    public ResponseBodyWrapperDto<Page<LoanResponseBodyDto>> getAllLoansRecordsWithFilters(List<LoanFilterRecordStatus> loanStatus, List<String> productIds, String branch,
+    public ResponseBodyWrapperDto<Page<LoanResponseBodyDto>> getAllLoansRecordsWithFilters(List<LoanFilterRecordStatus> loanStatus, List<String> productIds, RecordsBranchEnum branch,
                                                                                            ApprovalByEnum approvedBy, InitiatedByEnum createdBy,
                                                                                            String startDate, String endDate,
                                                                                            Pageable pageable, HttpServletRequest httpServletRequest, UserProfileDto userProfile, String token) {
@@ -154,7 +156,7 @@ public class OverdraftDashboardFilterService {
 
 
     private Page<LoanModel> applyRecordFilters(UserProfileDto userProfile, List<LoanActivityState> loanStatuses,
-                                               List<String> productIds, String branch, ApprovalByEnum approvedBy, InitiatedByEnum createdBy,
+                                               List<String> productIds, RecordsBranchEnum branch, ApprovalByEnum approvedBy, InitiatedByEnum createdBy,
                                                String startDate, String endDate,
                                                Pageable pageable) {
 
@@ -165,7 +167,7 @@ public class OverdraftDashboardFilterService {
     }
 
     //FILTERING LOAN REQUESTS
-    public ResponseBodyWrapperDto<Page<LoanResponseBodyDto>> getAllLoanRequestsWithFilters(List<LoanFilterRequestStatus> loanStatuses, String reviewers, String branch
+    public ResponseBodyWrapperDto<Page<LoanResponseBodyDto>> getAllLoanRequestsWithFilters(List<LoanFilterRequestStatus> loanStatuses, String reviewers, RequestsBranchEnum branch
             , ApprovalByEnum sentTo, InitiatedByEnum initiatedBy, String startDate, String endDate
             , Pageable pageable, HttpServletRequest httpServletRequest, UserProfileDto userProfile, String token) {
 
@@ -239,7 +241,7 @@ public class OverdraftDashboardFilterService {
         return loanStageStatus;
     }
 
-    public ResponseBodyWrapperDto<RecordDashboardSummaryDto> getRecordDashboardSummary(HttpServletRequest httpServletRequest, UserProfileDto userProfile, String token, ApprovalByEnum sentTo, InitiatedByEnum initiatedBy, String branch) {
+    public ResponseBodyWrapperDto<RecordDashboardSummaryDto> getRecordDashboardSummary(HttpServletRequest httpServletRequest, UserProfileDto userProfile, String token, ApprovalByEnum sentTo, InitiatedByEnum initiatedBy, RecordsBranchEnum branch) {
         return DashboardFiltersCommonUtil.getRecordDashboardSummary(httpServletRequest, userProfile, token, sentTo, initiatedBy, branch, true, PRODUCT_TYPE_NAME, systemsAuditUtil, auditLogPublisherService, applicationStageCountCriteria);
     }
 }

@@ -73,7 +73,7 @@ public class DashboardFilterController {
             @RequestParam(value = "loanType", required = false) LoanTypesEnum loanType,
             @RequestParam(name = "loanStatus", required = false) List<LoanFilterRequestStatus> loanStatus,
             @RequestParam(name = "reviewers", required = false) String reviewers,
-            @RequestParam(name = "branch", required = false) String branch,
+            @RequestParam(name = "branch", required = false) RequestsBranchEnum branch,
             @RequestParam(name = "sentTo", required = false) ApprovalByEnum sentTo,
             @RequestParam(name = "initiatedBy", required = false) InitiatedByEnum initiatedBy,
             @RequestParam(value = "fromDate", required = false) String startDate,
@@ -106,7 +106,7 @@ public class DashboardFilterController {
             @RequestParam(value = "loanType", required = false) LoanTypesEnum loanType,
             @RequestParam(name = "loanStatus", required = false) List<LoanFilterRecordStatus> loanStatus,
             @RequestParam(name = "productIds", required = false) List<String> productIds,
-            @RequestParam(name = "branch", required = false) String branch,
+            @RequestParam(name = "branch", required = false) RecordsBranchEnum branch,
             @RequestParam(name = "approvedBy", required = false) ApprovalByEnum approvedBy,
             @RequestParam(name = "createdBy", required = false) InitiatedByEnum createdBy,
             @RequestParam(value = "fromDate", required = false) String startDate,
@@ -138,7 +138,7 @@ public class DashboardFilterController {
                                                                                                            @RequestParam(value = "loanType", required = false) LoanTypesEnum loanType,
                                                                                                            @RequestParam(name = "sentTo", required = false) ApprovalByEnum sentTo,
                                                                                                            @RequestParam(name = "initiatedBy", required = false) InitiatedByEnum initiatedBy,
-                                                                                                           @RequestParam(name = "branch", required = false) String branch) {
+                                                                                                           @RequestParam(name = "branch", required = false) RequestsBranchEnum branch) {
         token = retrieveToken(authorizationHeader);
         UserProfileDto userProfile = CommonUtil.getUserDetails(retrieveUserDetailsService, token);
         if (isCorporateLoan(loanType))
@@ -160,7 +160,7 @@ public class DashboardFilterController {
                                                                                                          @RequestParam(value = "loanType", required = false) LoanTypesEnum loanType,
                                                                                                          @RequestParam(name = "sentTo", required = false) ApprovalByEnum sentTo,
                                                                                                          @RequestParam(name = "initiatedBy", required = false) InitiatedByEnum initiatedBy,
-                                                                                                         @RequestParam(name = "branch", required = false) String branch) {
+                                                                                                         @RequestParam(name = "branch", required = false) RecordsBranchEnum branch) {
         token = retrieveToken(authorizationHeader);
         UserProfileDto userProfile = CommonUtil.getUserDetails(retrieveUserDetailsService, token);
         if (isCorporateLoan(loanType))

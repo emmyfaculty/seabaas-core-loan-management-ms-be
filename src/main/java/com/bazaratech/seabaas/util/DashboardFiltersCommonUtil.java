@@ -9,8 +9,10 @@ import com.bazaratech.seabaas.dto.response.RequestDashboardSummaryDto;
 import com.bazaratech.seabaas.dto.response.ResponseBodyWrapperDto;
 import com.bazaratech.seabaas.dto.response.ResponseStatusDto;
 import com.bazaratech.seabaas.enums.ApprovalByEnum;
+import com.bazaratech.seabaas.enums.RequestsBranchEnum;
 import com.bazaratech.seabaas.enums.InitiatedByEnum;
 import com.bazaratech.seabaas.enums.LoanActivityState;
+import com.bazaratech.seabaas.enums.RecordsBranchEnum;
 import com.bazaratech.seabaas.enums.RequestStatusEnum;
 import com.bazaratech.seabaas.exceptions.NotFoundException;
 import com.bazaratech.seabaas.interfaces.LoanModelInterface;
@@ -23,6 +25,7 @@ import com.bazaratech.seabaas.repository.LoanRequestRepository;
 import com.google.common.base.Strings;
 import jakarta.persistence.criteria.Predicate;
 import jakarta.servlet.http.HttpServletRequest;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.domain.Specification;
@@ -43,6 +46,7 @@ import java.util.stream.Collectors;
 import static com.bazaratech.seabaas.util.CommonUtil.extractBranchCode;
 import static com.bazaratech.seabaas.util.CommonUtil.logLoanActivities;
 
+@Slf4j
 public class DashboardFiltersCommonUtil {
     public final static String START_OF_DAY_DATE_FORMAT= "yyyy-MM-dd 00:00:00.0000";
     public final static String END_OF_DAY_DATE_FORMAT= "yyyy-MM-dd HH:mm:ss.SSSS";
@@ -53,7 +57,7 @@ public class DashboardFiltersCommonUtil {
             String token,
             ApprovalByEnum sentTo,
             InitiatedByEnum initiatedBy,
-            String branch,
+            RecordsBranchEnum branch,
             boolean includeProductType,
             String productTypeName,
             SystemsAuditUtil systemsAuditUtil,
@@ -63,7 +67,7 @@ public class DashboardFiltersCommonUtil {
         RecordDashboardSummaryDto recordDashboardSummaryDto = new RecordDashboardSummaryDto();
         long totalCount = 0;
 
-        List<ApplicationStageCountDto> applicationStageCountDtos = retrieveApplicationStageCountDtos(sentTo, initiatedBy, userProfile.getId(), branch, null, true, productTypeName, applicationStageCountCriteria);
+        List<ApplicationStageCountDto> applicationStageCountDtos = retrieveRecordApplicationStageCountDtos(sentTo, initiatedBy, userProfile, branch, null, true, productTypeName, applicationStageCountCriteria);
 
         for (ApplicationStageCountDto applicationStageCountDto : applicationStageCountDtos) {
             if (applicationStageCountDto.getApplicationStage() != null) {
@@ -94,21 +98,32 @@ public class DashboardFiltersCommonUtil {
         return new ResponseBodyWrapperDto<>(createResponseStatusDto(), recordDashboardSummaryDto);
     }
 
-    private static List<ApplicationStageCountDto> retrieveApplicationStageCountDtos(ApprovalByEnum sentToOrApprovedBy,
+    private static List<ApplicationStageCountDto> retrieveRecordApplicationStageCountDtos(ApprovalByEnum sentToOrApprovedBy,
                                                                                     InitiatedByEnum initiatedByOrCreatedBy,
-                                                                                    UUID userId,
-                                                                                    String branch,
+                                                                                    UserProfileDto userProfile,
+                                                                                    RecordsBranchEnum branch,
                                                                                     Boolean isLoanRequest,
                                                                                     Boolean isLoanRecord,
                                                                                     String PRODUCT_TYPE_NAME, ApplicationStageCountCriteria applicationStageCountCriteria) {
+        String filterBranch;
+        if (branch != null && (branch.equals(RecordsBranchEnum.INITIATED_BY_MY_BRANCH) || branch.equals(RecordsBranchEnum.REVIEWED_BY_MY_BRANCH))){
+            if (userProfile.getBranch_code() != null  && userProfile.getBranch_code().size() > 0)
+                filterBranch = extractBranchCode(userProfile.getBranch_code().get(0));
+            else {
+                filterBranch = "HQ";
+            }
+        }else{
+            filterBranch = null;
+        }
+
         if (initiatedByOrCreatedBy != null) {
             switch (initiatedByOrCreatedBy) {
                 case ME:
-                    return applicationStageCountCriteria.countAllByApplicationStage(userId, null, null,
+                    return applicationStageCountCriteria.countAllByApplicationStage(userProfile.getId(), null, null,
                             isLoanRequest, isLoanRecord, PRODUCT_TYPE_NAME);
 
                 case MY_TEAM:
-                    return applicationStageCountCriteria.countAllByApplicationStage(null, null, branch,
+                    return applicationStageCountCriteria.countAllByApplicationStage(null, null, filterBranch,
                             isLoanRequest, isLoanRecord, PRODUCT_TYPE_NAME);
 
                 case SYSTEM_WIDE:
@@ -120,10 +135,88 @@ public class DashboardFiltersCommonUtil {
         if (sentToOrApprovedBy != null) {
             switch (sentToOrApprovedBy) {
                 case ME:
-                    return applicationStageCountCriteria.countAllByApplicationStage(null, userId, null,
+                    return applicationStageCountCriteria.countAllByApplicationStage(null, userProfile.getId(), null,
                             isLoanRequest, isLoanRecord, PRODUCT_TYPE_NAME);
                 case MY_TEAM:
-                    return applicationStageCountCriteria.countAllByApplicationStage(null, null, branch,
+                    return applicationStageCountCriteria.countAllByApplicationStage(null, null, filterBranch,
+                            isLoanRequest, isLoanRecord,PRODUCT_TYPE_NAME);
+
+                case SYSTEM_WIDE:
+                    break;
+            }
+        }
+
+        if (branch!= null && branch.equals(RecordsBranchEnum.INITIATED_BY_MY_BRANCH) && filterBranch != null){
+            return applicationStageCountCriteria.countAllByApplicationStageAndInitiatorBranch(null, null, filterBranch,
+                    isLoanRequest, isLoanRecord, PRODUCT_TYPE_NAME);
+        }
+        else if (branch != null && branch.equals(RecordsBranchEnum.REVIEWED_BY_MY_BRANCH) && filterBranch != null){
+            return applicationStageCountCriteria.countAllByApplicationStage(null, null, filterBranch,
+                    isLoanRequest, isLoanRecord, PRODUCT_TYPE_NAME);
+        }
+
+        return applicationStageCountCriteria.countAllByApplicationStage(null, null, null,
+                isLoanRequest, isLoanRecord, PRODUCT_TYPE_NAME);
+
+    }
+    private static List<ApplicationStageCountDto> retrieveRequestApplicationStageCountDtos(ApprovalByEnum sentToOrApprovedBy,
+                                                                                    InitiatedByEnum initiatedByOrCreatedBy,
+                                                                                    UserProfileDto userProfile,
+                                                                                    RequestsBranchEnum branch,
+                                                                                    Boolean isLoanRequest,
+                                                                                    Boolean isLoanRecord,
+                                                                                    String PRODUCT_TYPE_NAME, ApplicationStageCountCriteria applicationStageCountCriteria) {
+        String filterBranch;
+        if (branch != null && (branch.equals(RequestsBranchEnum.INITIATED_BY_MY_BRANCH))){
+            if (userProfile.getBranch_code() != null  && userProfile.getBranch_code().size() > 0)
+                filterBranch = extractBranchCode(userProfile.getBranch_code().get(0));
+            else {
+                filterBranch = "HQ";
+            }
+        }else{
+            filterBranch = null;
+        }
+
+
+        log.info("BRANCH: {} | PRODUCT_TYPE_NAME: {}", filterBranch,PRODUCT_TYPE_NAME);
+
+        if (branch!= null && branch.equals(RequestsBranchEnum.INITIATED_BY_MY_BRANCH) && filterBranch != null){
+            log.info("INITIATED_BY_MY_BRANCH: {}", filterBranch);
+            return applicationStageCountCriteria.countAllByApplicationStageAndInitiatorBranch(userProfile.getId(), null, filterBranch,
+                    isLoanRequest, isLoanRecord, PRODUCT_TYPE_NAME);
+        }
+        /*
+        else if (branch != null && branch.equals(RecordsBranchEnum.REVIEWED_BY_MY_BRANCH) && filterBranch != null){
+            log.info("REVIEWED_BY_MY_BRANCH: {}", filterBranch);
+            return applicationStageCountCriteria.countAllByApplicationStage(userProfile.getId(), null, filterBranch,
+                    isLoanRequest, isLoanRecord, PRODUCT_TYPE_NAME);
+        }
+
+         */
+
+        if (initiatedByOrCreatedBy != null) {
+            switch (initiatedByOrCreatedBy) {
+                case ME:
+                    return applicationStageCountCriteria.countAllByApplicationStage(userProfile.getId(), null, null,
+                            isLoanRequest, isLoanRecord, PRODUCT_TYPE_NAME);
+
+                case MY_TEAM:
+                    return applicationStageCountCriteria.countAllByApplicationStage(null, null, filterBranch,
+                            isLoanRequest, isLoanRecord, PRODUCT_TYPE_NAME);
+
+                case SYSTEM_WIDE:
+                    break;
+            }
+        }
+
+        // Apply filtering logic based on sentTo
+        if (sentToOrApprovedBy != null) {
+            switch (sentToOrApprovedBy) {
+                case ME:
+                    return applicationStageCountCriteria.countAllByApplicationStage(null, userProfile.getId(), null,
+                            isLoanRequest, isLoanRecord, PRODUCT_TYPE_NAME);
+                case MY_TEAM:
+                    return applicationStageCountCriteria.countAllByApplicationStage(null, null, filterBranch,
                             isLoanRequest, isLoanRecord,PRODUCT_TYPE_NAME);
 
                 case SYSTEM_WIDE:
@@ -136,14 +229,13 @@ public class DashboardFiltersCommonUtil {
 
     }
 
-
     public static ResponseBodyWrapperDto<RequestDashboardSummaryDto> getRequestDashboardSummary(
             HttpServletRequest httpServletRequest,
             UserProfileDto userProfile,
             String token,
             ApprovalByEnum sentTo,
             InitiatedByEnum initiatedBy,
-            String branch,
+            RequestsBranchEnum branch,
             boolean includeProductType,
             String productTypeName,
             SystemsAuditUtil systemsAuditUtil,
@@ -154,7 +246,7 @@ public class DashboardFiltersCommonUtil {
         RequestDashboardSummaryDto requestDashboardSummaryDto = new RequestDashboardSummaryDto();
         long totalCount = 0;
 
-        List<ApplicationStageCountDto> applicationStageCountDtos = retrieveApplicationStageCountDtos(sentTo, initiatedBy, userProfile.getId(), branch, true, null, productTypeName, applicationStageCountCriteria);
+        List<ApplicationStageCountDto> applicationStageCountDtos = retrieveRequestApplicationStageCountDtos(sentTo, initiatedBy, userProfile, branch, true, null, productTypeName, applicationStageCountCriteria);
 
         for (ApplicationStageCountDto applicationStageCountDto : applicationStageCountDtos) {
             if (applicationStageCountDto.getApplicationStage() != null) {
@@ -226,11 +318,22 @@ public class DashboardFiltersCommonUtil {
     }
 
     public static Page<LoanModel> applyLoanRecordFilters(UserProfileDto userProfile, List<LoanActivityState> loanStatuses,
-                                                     List<String> productIds, String branch, ApprovalByEnum approvedBy, InitiatedByEnum createdBy,
-                                                     String startDate, String endDate,
-                                                     Pageable pageable, LoanRepository loanRepository, String PRODUCT_TYPE_NAME) {
+                                                         List<String> productIds, RecordsBranchEnum branch, ApprovalByEnum approvedBy, InitiatedByEnum createdBy,
+                                                         String startDate, String endDate,
+                                                         Pageable pageable, LoanRepository loanRepository, String PRODUCT_TYPE_NAME) {
 
         Specification<LoanModel> spec = Specification.where(null);
+        String filterBranch;
+
+        if (branch !=null && branch.equals(RecordsBranchEnum.REVIEWED_BY_MY_BRANCH) || branch != null && branch.equals(RecordsBranchEnum.INITIATED_BY_MY_BRANCH)){
+            if (userProfile.getBranch_code() != null  && userProfile.getBranch_code().size() > 0)
+                filterBranch = extractBranchCode(userProfile.getBranch_code().get(0));
+            else {
+                filterBranch = "HQ";
+            }
+        }else{
+            filterBranch = null;
+        }
 
         Timestamp fromDate;
         Timestamp toDate;
@@ -242,6 +345,16 @@ public class DashboardFiltersCommonUtil {
             toDate = null;
             fromDate = null;
         }
+        if (branch != null){
+            if (branch.equals(RecordsBranchEnum.REVIEWED_BY_MY_BRANCH))
+                spec = spec.and((root, query, criteriaBuilder) ->
+                        criteriaBuilder.equal(root.get("reviewerBranch"),filterBranch));
+            else if (branch.equals(RecordsBranchEnum.INITIATED_BY_MY_BRANCH)) {
+                spec = spec.and((root, query, criteriaBuilder) ->
+                        criteriaBuilder.equal(root.get("initiatorBranch"),filterBranch));
+            }
+
+        }
         // Apply filtering logic based on initiatedBy
         if (createdBy != null) {
             switch (createdBy) {
@@ -251,9 +364,9 @@ public class DashboardFiltersCommonUtil {
                     );
                     break;
                 case MY_TEAM:
-                    if (branch != null) {
+                    if (filterBranch != null) {
                         spec = spec.and((root, query, criteriaBuilder) ->
-                                criteriaBuilder.equal(root.get("reviewerBranch"), branch)
+                                criteriaBuilder.equal(root.get("reviewerBranch"), filterBranch)
                         );
                     }
                     break;
@@ -275,9 +388,9 @@ public class DashboardFiltersCommonUtil {
                     );
                     break;
                 case MY_TEAM:
-                    if (branch != null) {
+                    if (filterBranch != null) {
                         spec = spec.and((root, query, criteriaBuilder) ->
-                                criteriaBuilder.equal(root.get("reviewerBranch"), branch)
+                                criteriaBuilder.equal(root.get("reviewerBranch"), filterBranch)
                         );
                     }
                     break;
@@ -324,17 +437,22 @@ public class DashboardFiltersCommonUtil {
     }
 
     public static Page<LoanRequestModel> applyFilters(UserProfileDto userProfile, List<LoanActivityState> loanStatuses, String reviewers,
-                                                String branch, ApprovalByEnum sentTo, InitiatedByEnum initiatedBy,
-                                                String startDate, String endDate,
-                                                Pageable pageable, LoanRequestRepository loanRequestRepository, String PRODUCT_TYPE_NAME) {
+                                                      RequestsBranchEnum branch, ApprovalByEnum sentTo, InitiatedByEnum initiatedBy,
+                                                      String startDate, String endDate,
+                                                      Pageable pageable, LoanRequestRepository loanRequestRepository, String PRODUCT_TYPE_NAME) {
         Specification<LoanRequestModel> spec = Specification.where(null);
 
-        String filterBranch = "HQ";
-        if (branch != null)
-            filterBranch = branch;
-        if (userProfile != null && !userProfile.getBranch_code().isEmpty()) {
-            filterBranch = extractBranchCode(userProfile.getBranch_code().get(0));
+        String filterBranch;
+        if (branch != null && branch.equals(RequestsBranchEnum.INITIATED_BY_MY_BRANCH)){
+            if (userProfile.getBranch_code() != null  && userProfile.getBranch_code().size() > 0)
+                filterBranch = extractBranchCode(userProfile.getBranch_code().get(0));
+            else {
+                filterBranch = "HQ";
+            }
+        }else{
+            filterBranch = null;
         }
+
         Timestamp fromDate;
         Timestamp toDate;
         if (startDate != null && endDate != null){
@@ -347,6 +465,12 @@ public class DashboardFiltersCommonUtil {
             fromDate = null;
         }
 
+        if (branch != null){
+            if (branch.equals(RequestsBranchEnum.INITIATED_BY_MY_BRANCH))
+                spec = spec.and((root, query, criteriaBuilder) ->
+                        criteriaBuilder.equal(root.get("initiatorBranch"),filterBranch));
+
+        }
         // Apply filtering logic based on initiatedBy
         if (initiatedBy != null) {
             switch (initiatedBy) {
@@ -357,9 +481,8 @@ public class DashboardFiltersCommonUtil {
                     break;
                 case MY_TEAM:
                     if (filterBranch != null) {
-                        String finalFilterBranch = filterBranch;
                         spec = spec.and((root, query, criteriaBuilder) ->
-                                criteriaBuilder.equal(root.get("initiatorBranch"), finalFilterBranch)
+                                criteriaBuilder.equal(root.get("initiatorBranch"), filterBranch)
                         );
                     }
                     break;
@@ -388,9 +511,8 @@ public class DashboardFiltersCommonUtil {
                     break;
                 case MY_TEAM:
                     if (filterBranch != null) {
-                        String finalFilterBranch = filterBranch;
                         spec = spec.and((root, query, criteriaBuilder) ->
-                                criteriaBuilder.equal(root.get("reviewerBranch"), finalFilterBranch)
+                                criteriaBuilder.equal(root.get("reviewerBranch"), filterBranch)
                         );
                     }
                     break;
