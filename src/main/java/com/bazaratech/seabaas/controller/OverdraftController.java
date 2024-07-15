@@ -179,10 +179,10 @@ public class OverdraftController {
             
             innerResponse.setTotalRepayment(totalAmount);
             innerResponse.setAmountPaid(totalPaid);
-            innerResponse.setOutstandingBalance(totalAmount.add(totalPaid));
-            innerResponse.setPenaltyDue(session.getPenalty().add(session.getPenaltyPaid()));
+            innerResponse.setOutstandingBalance(totalAmount.subtract(totalPaid));
+            innerResponse.setPenaltyDue(session.getPenalty().subtract(session.getPenaltyPaid()));
             innerResponse.setDaysLate(daysLate);
-            innerResponse.setInterestBalance(session.getAccruedInterest().add(session.getInterestPaid()));
+            innerResponse.setInterestBalance(session.getAccruedInterest().subtract(session.getInterestPaid()));
         } else {
             innerResponse.setTotalRepayment(BigDecimal.ZERO);
             innerResponse.setAmountPaid(BigDecimal.ZERO);
