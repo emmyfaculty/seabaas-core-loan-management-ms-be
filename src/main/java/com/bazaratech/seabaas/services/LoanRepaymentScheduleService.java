@@ -756,15 +756,15 @@ public class LoanRepaymentScheduleService {
         for (LoanRepaymentScheduleModel loanRepaymentScheduleModel : rawLoanSchedule) {
 
 
-            totalPrincipal = loanRepaymentScheduleModel.getPrincipal().add(totalPrincipal);   
-            totalInterest = loanRepaymentScheduleModel.getInterest().add(totalInterest);   
-            totalAccuredInterest = loanRepaymentScheduleModel.getInterestAccrued().add(totalAccuredInterest);
-            totalFees = loanRepaymentScheduleModel.getFees().add(totalFees);
-            totalPaidPrincipal = loanRepaymentScheduleModel.getPrincipalPaid().add(totalPaidPrincipal);
-            totalPaidInterest = loanRepaymentScheduleModel.getInterestPaid().add(totalPaidInterest);
-            totalPaidFees = loanRepaymentScheduleModel.getFeesPaid().add(totalPaidFees);
-            totalAccuredPenalty = loanRepaymentScheduleModel.getPenaltyAccrued().add(totalAccuredPenalty);
-            totalLoanRepaymentAmount = loanRepaymentScheduleModel.getTotalAmount().add(totalLoanRepaymentAmount);
+            totalPrincipal = loanRepaymentScheduleModel.getPrincipal() != null ? loanRepaymentScheduleModel.getPrincipal().add(totalPrincipal) : totalPrincipal;
+            totalInterest = loanRepaymentScheduleModel.getInterest() != null ? loanRepaymentScheduleModel.getInterest().add(totalInterest) : totalInterest;
+            totalAccuredInterest = loanRepaymentScheduleModel.getInterestAccrued() != null ? loanRepaymentScheduleModel.getInterestAccrued().add(totalAccuredInterest) : totalAccuredInterest;
+            totalFees = loanRepaymentScheduleModel.getFees() != null ? loanRepaymentScheduleModel.getFees().add(totalFees): totalFees;
+            totalPaidPrincipal = loanRepaymentScheduleModel.getPrincipalPaid() != null ? loanRepaymentScheduleModel.getPrincipalPaid().add(totalPaidPrincipal) : totalPaidPrincipal;
+            totalPaidInterest = loanRepaymentScheduleModel.getInterestPaid() != null ? loanRepaymentScheduleModel.getInterestPaid().add(totalPaidInterest) : totalPaidInterest;
+            totalPaidFees = loanRepaymentScheduleModel.getFeesPaid() != null ? loanRepaymentScheduleModel.getFeesPaid().add(totalPaidFees) : totalPaidFees;
+            totalAccuredPenalty = loanRepaymentScheduleModel.getPenaltyAccrued() != null ? loanRepaymentScheduleModel.getPenaltyAccrued().add(totalAccuredPenalty) : totalAccuredPenalty;
+            totalLoanRepaymentAmount = loanRepaymentScheduleModel.getTotalAmount() != null ? loanRepaymentScheduleModel.getTotalAmount().add(totalLoanRepaymentAmount) : totalLoanRepaymentAmount;
 
             if(loanRepaymentScheduleModel.getPaymentStatus().equals(LoanRepaymentStatus.PARTIALLY_PAID)){
                 daysInArrears += ChronoUnit.DAYS.between(loanRepaymentScheduleModel.getDueDate(), LocalDateTime.now());
