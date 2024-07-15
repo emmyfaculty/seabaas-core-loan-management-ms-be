@@ -1,7 +1,8 @@
 package com.bazaratech.seabaas.client.auth;
 
-import com.bazaratech.seabaas.constants.Constants;
 import com.bazaratech.seabaas.exceptions.UnAuthorizedAccess;
+import com.bazaratech.seabaas.util.Constants;
+
 import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Service;
 

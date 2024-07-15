@@ -1,10 +1,11 @@
 package com.bazaratech.seabaas.client.user;
 
-import com.bazaratech.seabaas.constants.Constants;
 import com.bazaratech.seabaas.exceptions.InternalErrorException;
 import com.bazaratech.seabaas.exceptions.NotFoundException;
 import com.bazaratech.seabaas.exceptions.UnAuthorizedAccess;
 import com.bazaratech.seabaas.exceptions.UnProcessableEntityException;
+import com.bazaratech.seabaas.util.Constants;
+
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.ResponseEntity;

@@ -1,6 +1,6 @@
 package com.bazaratech.seabaas.services;
 
-import static com.bazaratech.seabaas.constants.Constants.*;
+import static com.bazaratech.seabaas.util.Constants.*;
 import static com.bazaratech.seabaas.util.CommonUtil.DECIMAL_RESOLUTION;
 import static com.bazaratech.seabaas.util.CommonUtil.roundBigDecimalAmount;
 import static com.bazaratech.seabaas.util.DateTimeUtil.getUTCDateTimeStamp;

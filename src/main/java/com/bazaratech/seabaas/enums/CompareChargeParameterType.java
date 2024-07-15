@@ -1,7 +1,7 @@
 package com.bazaratech.seabaas.enums;
 
-import static com.bazaratech.seabaas.constants.Constants.LARGEST_OF_COMPARE_PARAMETER;
-import static com.bazaratech.seabaas.constants.Constants.SMALLEST_OF_COMPARE_PARAMETER;
+import static com.bazaratech.seabaas.util.Constants.LARGEST_OF_COMPARE_PARAMETER;
+import static com.bazaratech.seabaas.util.Constants.SMALLEST_OF_COMPARE_PARAMETER;
 
 public enum CompareChargeParameterType {
 

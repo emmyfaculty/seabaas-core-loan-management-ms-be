@@ -1,5 +1,1080 @@
 package com.bazaratech.seabaas.services;
 
+import static com.bazaratech.seabaas.util.CommonUtil.findAccountLedgerByLedgerType;
+import static com.bazaratech.seabaas.util.CommonUtil.roundBigDecimalAmount;
+import static com.bazaratech.seabaas.util.Constants.*;
+import static com.bazaratech.seabaas.util.DateTimeUtil.getUTCDateTimeStamp;
+
+import java.math.BigDecimal;
+import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.UUID;
+
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.beans.BeanUtils;
+import org.springframework.http.ResponseEntity;
+import org.springframework.stereotype.Service;
+
+import com.bazaratech.seabaas.client.account.management.AccountManagementClient;
+import com.bazaratech.seabaas.client.account.retriever.AccountRetrieverClient;
+import com.bazaratech.seabaas.client.account.retriever.AccountRetrieverResponseDto;
+import com.bazaratech.seabaas.client.charge.ChargeDetailRetriever;
+import com.bazaratech.seabaas.client.eod.EODActivityLoggingClient;
+import com.bazaratech.seabaas.client.product.RetrieveProductCreditFactoryDetails;
+import com.bazaratech.seabaas.client.tax.TaxDetailRetriever;
+import com.bazaratech.seabaas.dto.AccountingEntryDto;
+import com.bazaratech.seabaas.dto.ProductResponseDto;
+import com.bazaratech.seabaas.dto.request.CustomerJournalDto;
+import com.bazaratech.seabaas.dto.request.CustomerJournalDto.CreditEntries;
+import com.bazaratech.seabaas.dto.request.CustomerJournalDto.DebitEntries;
+import com.bazaratech.seabaas.dto.request.EODLogDataDto;
+import com.bazaratech.seabaas.dto.request.EODLogDto;
+import com.bazaratech.seabaas.dto.request.EODLogObjectDto;
+import com.bazaratech.seabaas.dto.request.EODRunTriggerDto;
+import com.bazaratech.seabaas.dto.response.ChargeResponseBodyDto;
+import com.bazaratech.seabaas.dto.response.JournalResponseStatus;
+import com.bazaratech.seabaas.dto.response.ProductChargeAndTaxResponseBodyDto;
+import com.bazaratech.seabaas.dto.response.TaxResponseBodyDto;
+import com.bazaratech.seabaas.enums.AccountEventEnum;
+import com.bazaratech.seabaas.enums.ChargeAndTaxApplicableType;
+import com.bazaratech.seabaas.enums.LedgerTypeEnum;
+import com.bazaratech.seabaas.enums.LoanRepaymentStatus;
+import com.bazaratech.seabaas.model.EODRepaymentRecordModel;
+import com.bazaratech.seabaas.model.LoanModel;
+import com.bazaratech.seabaas.model.LoanRepaymentScheduleModel;
+import com.bazaratech.seabaas.repository.EODRepaymentRecordRepository;
+import com.bazaratech.seabaas.repository.LoanRepaymentScheduleRepository;
+import com.bazaratech.seabaas.repository.LoanRepository;
+import com.bazaratech.seabaas.util.CommonUtil;
+
+@Service
 public class EODLoanRepaymentService {
+        private final Logger log = LoggerFactory.getLogger(this.getClass());
+        private final EODRepaymentRecordRepository eodRecordRepository;
+        private final LoanRepository loanRepository;
+        private final LoanDisbursementService loanDisbursementService;
+        private final RetrieveProductCreditFactoryDetails productDetails;
+        private final AccountRetrieverClient accountRetrieverClient;
+        private final AccountManagementClient accountManagementClient;
+        private final EODActivityLoggingClient eodActivityLoggingClient;
+        private final LoanRepaymentScheduleRepository loanRepaymentScheduleRepository;
+        private final TaxDetailRetriever taxDetailRetriever;
+        private final ChargeDetailRetriever chargeDetailsRetriever;
+
+        private String EodStatus;
+        private String EodMessage;
+
+        public EODLoanRepaymentService(EODRepaymentRecordRepository eodRecordRepository,
+                        LoanRepository loanRepository, LoanDisbursementService loanDisbursementService,
+                        RetrieveProductCreditFactoryDetails productDetails,
+                        AccountRetrieverClient accountRetrieverClient,
+                        AccountManagementClient accountManagementClient,
+                        EODActivityLoggingClient eodActivityLoggingClient,
+                        LoanRepaymentScheduleRepository loanRepaymentScheduleRepository,
+                        TaxDetailRetriever taxDetailRetriever, ChargeDetailRetriever chargeDetailsRetriever) {
+                this.eodRecordRepository = eodRecordRepository;
+                this.loanRepository = loanRepository;
+                this.loanDisbursementService = loanDisbursementService;
+                this.productDetails = productDetails;
+                this.accountRetrieverClient = accountRetrieverClient;
+                this.accountManagementClient = accountManagementClient;
+                this.eodActivityLoggingClient = eodActivityLoggingClient;
+                this.loanRepaymentScheduleRepository = loanRepaymentScheduleRepository;
+                this.taxDetailRetriever = taxDetailRetriever;
+                this.chargeDetailsRetriever = chargeDetailsRetriever;
+        }
+
+        public void processEODForDueRepayments(String accessToken, List<LoanRepaymentScheduleModel> dueLoanRepayments,
+                        EODRunTriggerDto eodRunTriggerDto) {
+
+                EODLogDataDto eodLogDataDtoTemplate = initializeEODActivityLogging(eodRunTriggerDto,
+                                dueLoanRepayments.size(), EOD_LOAN_REPAYMENTS);
+
+                log.info("EodActivitiesService | LOANS DUE FOR REPAYMENT | COUNT [{}]", dueLoanRepayments.size());
+
+                final int[] count = { 0 };
+
+                dueLoanRepayments.forEach(dueLoanRepayment -> {
+
+                        boolean executorIsLast = dueLoanRepayments.size() - (count[0] + 1) == 0;
+
+                        try {
+                                processRepayment(dueLoanRepayment, accessToken);
+
+                                EODRepaymentRecordModel eodRepaymentRecord = new EODRepaymentRecordModel();
+                                eodRepaymentRecord.setLoanId(dueLoanRepayment.getLoanId());
+                                eodRepaymentRecord.setRepaymentDate(LocalDateTime.now());
+                                eodRepaymentRecord.setRepaymentScheduleId(dueLoanRepayment.getId());
+                                eodRepaymentRecord.setAmount(dueLoanRepayment.getTotalAmount());
+                                eodRepaymentRecord.setStatus(EodStatus);
+                                eodRepaymentRecord.setDescription(EodMessage);
+                                eodRecordRepository.save(eodRepaymentRecord);
+
+                                Optional<LoanModel> loanModel = loanRepository.findByLoanId(dueLoanRepayment.getId());
+                                LoanModel loan;
+                                EODLogObjectDto eodLogObjectDto = new EODLogObjectDto();
+
+                                if (loanModel.isPresent()) {
+                                        loan = loanModel.get();
+
+                                        eodLogObjectDto = EODLogObjectDto.builder()
+                                                        .accountNumber(loan.getRepaymentAcct() != null
+                                                                        ? loan.getRepaymentAcct()
+                                                                        : "")
+                                                        .principalRepaymentLedgerCode(loan.getLoanAccount() != null
+                                                                        ? loan.getLoanAccount()
+                                                                        : "")
+                                                        .repaymentAmount(dueLoanRepayment.getTotalAmount())
+                                                        .build();
+
+                                        loan.setLastEodDate(LocalDateTime.now());
+                                        loanRepository.save(loan);
+                                }
+
+                                EODLogDataDto eodLogDataDto = new EODLogDataDto();
+                                BeanUtils.copyProperties(eodLogDataDtoTemplate, eodLogDataDto);
+                                eodLogDataDto.setActivityStatus("Successful");
+                                eodLogDataDto.setTotalSuccessful(1);
+                                eodLogDataDto.setLogMessage(String.format("Loan Repayment for %s: %s",
+                                                dueLoanRepayment.getLoanId(), EodStatus));
+                                eodLogDataDto.setHasEocRunEnded(executorIsLast);
+                                eodLogDataDto.setActivityName(EOD_LOAN_REPAYMENTS);
+                                eodLogDataDto.setTimeStamp(LocalDateTime.now());
+                                eodLogDataDto.setLogObjects(List.of(eodLogObjectDto));
+                                logEODActivity(eodLogDataDto);
+
+                        } catch (Exception e) {
+                                EodStatus = "Failed";
+                                EodMessage = e.getMessage();
+
+                                log.error("EodActivitiesService | Error processing repayment for loan ID ["
+                                                + dueLoanRepayment.getLoanId() + "]",
+                                                e);
+
+                                EODRepaymentRecordModel eodRepaymentRecord = new EODRepaymentRecordModel();
+                                eodRepaymentRecord.setLoanId(dueLoanRepayment.getLoanId());
+                                eodRepaymentRecord.setRepaymentDate(LocalDateTime.now());
+                                eodRepaymentRecord.setRepaymentScheduleId(dueLoanRepayment.getId());
+                                eodRepaymentRecord.setAmount(dueLoanRepayment.getTotalAmount());
+                                eodRepaymentRecord.setStatus(EodStatus);
+                                eodRepaymentRecord.setDescription(EodMessage);
+                                eodRecordRepository.save(eodRepaymentRecord);
+
+                                Optional<LoanModel> loanModel = loanRepository.findByLoanId(dueLoanRepayment.getId());
+                                LoanModel loan;
+                                EODLogObjectDto eodLogObjectDto = new EODLogObjectDto();
+
+                                if (loanModel.isPresent()) {
+                                        loan = loanModel.get();
+
+                                        loan.setLastEodDate(LocalDateTime.now());
+                                        loanRepository.save(loan);
+
+                                        eodLogObjectDto = EODLogObjectDto.builder()
+                                                        .accountNumber(loan.getRepaymentAcct() != null
+                                                                        ? loan.getRepaymentAcct()
+                                                                        : "")
+                                                        .principalRepaymentLedgerCode(loan.getLoanAccount() != null
+                                                                        ? loan.getLoanAccount()
+                                                                        : "")
+                                                        .repaymentAmount(dueLoanRepayment.getTotalAmount())
+                                                        .build();
+                                }
+
+                                EODLogDataDto eodLogDataDto = new EODLogDataDto();
+
+                                BeanUtils.copyProperties(eodLogDataDtoTemplate, eodLogDataDto);
+                                eodLogDataDto.setActivityStatus("Failed");
+                                eodLogDataDto.setTotalFailed(1);
+                                eodLogDataDto.setLogMessage(String.format("Loan Repayment for %s: %s",
+                                                dueLoanRepayment.getLoanId(), EodStatus));
+                                eodLogDataDto.setHasEocRunEnded(executorIsLast);
+
+                                eodLogDataDto.setActivityName(EOD_LOAN_REPAYMENTS);
+                                eodLogDataDto.setTimeStamp(LocalDateTime.now());
+                                eodLogDataDto.setLogObjects(List.of(eodLogObjectDto));
+
+                                logEODActivity(eodLogDataDto);
+
+                        } finally {
+                                count[0] += 1;
+                        }
+                });
+
+        }
+
+        private void processRepayment(LoanRepaymentScheduleModel schedule, String accessToken) {
+
+                log.info("EodActivitiesService | Processing repayment for loan ID [{}]", schedule.getLoanId());
+
+                LoanModel loan = loanRepository.findByLoanId(schedule.getLoanId()).get();
+
+                BigDecimal amountPayable = BigDecimal.ZERO;
+
+                if (schedule.getPaymentStatus() != LoanRepaymentStatus.PAID) {
+
+                        ResponseEntity<AccountRetrieverResponseDto> accountdetails = accountRetrieverClient
+                                        .fetchAccountDetails(loan.getRepaymentAcct(),
+                                                        CommonUtil.prependBearerToAccessToken(
+                                                                        accessToken));
+
+                        amountPayable = accountdetails.getBody().getValue().getClearedBalance()
+                                        .subtract(accountdetails.getBody().getValue().getMinBalance());
+
+                        if (amountPayable == null || amountPayable.compareTo(BigDecimal.ZERO) <= 0.0) {
+
+                                log.info("EodActivitiesService | skipped : {} | Insufficient balance in customer account",
+                                                loan.getRepaymentAcct());
+
+                                EodStatus = "FAILED";
+                                EodMessage = "Insufficient balance in customer account "
+                                                + loan.getRepaymentAcct() + " | balance "
+                                                + accountdetails.getBody().getValue()
+                                                                .getClearedBalance();
+
+                        } else {
+
+                                amountPayable = accountdetails.getBody().getValue().getClearedBalance()
+                                                .subtract(accountdetails.getBody().getValue().getMinBalance());
+
+                                BigDecimal totalOwed = schedule.getTotalAmount();
+                                BigDecimal totalInterestOwed = schedule.getInterest();
+                                BigDecimal totalPrincipalOwed = schedule.getPrincipal();
+
+                                BigDecimal totalChargesOwed = BigDecimal.ZERO;
+                                BigDecimal totalPenalty = BigDecimal.ZERO;
+                                BigDecimal totalTaxesOwed = BigDecimal.ZERO;
+                                BigDecimal totalTaxAppliedToChargesOnInterestRepayment = BigDecimal.ZERO;
+                                BigDecimal totalTaxAppliedToChargesOnInterestPrincipal = BigDecimal.ZERO;
+                                Map<String, BigDecimal> postedTaxChargeResultMap = new HashMap<>();
+
+                                ProductResponseDto productResponseDto = productDetails
+                                                .retrieveProductDetails(loan.getProductId());
+
+                                List<CustomerJournalDto.CreditEntries> creditEntries = new ArrayList<>();
+                                List<CustomerJournalDto.DebitEntries> debitEntries = new ArrayList<>();
+
+                                if (LoanRepaymentStatus.DUE == schedule.getPaymentStatus()) {
+                                        // charges and taxes on interest repayments
+                                        BigDecimal totalChargeAmountOnInterestRepayment = BigDecimal.ZERO;
+                                        BigDecimal totalTaxAmountOnInterestRepayment = BigDecimal.ZERO;
+                                        if (totalInterestOwed.compareTo(BigDecimal.ZERO) > 0) {
+                                                totalChargeAmountOnInterestRepayment = loanDisbursementService
+                                                                .getTotalChargesAmountPerAccountEvent(
+                                                                                productResponseDto,
+                                                                                INTEREST_REPAYMENT,
+                                                                                roundBigDecimalAmount(
+                                                                                                totalInterestOwed),
+                                                                                accessToken);
+                                                totalTaxAppliedToChargesOnInterestRepayment = loanDisbursementService
+                                                                .getTotalTaxAppliedToChargesPerAccountEvent(
+                                                                                productResponseDto,
+                                                                                INTEREST_REPAYMENT,
+                                                                                roundBigDecimalAmount(
+                                                                                                totalInterestOwed),
+                                                                                accessToken);
+                                                totalTaxAmountOnInterestRepayment = loanDisbursementService
+                                                                .getTotalTaxAmountPerAccountEvent(
+                                                                                productResponseDto,
+                                                                                INTEREST_REPAYMENT,
+                                                                                roundBigDecimalAmount(
+                                                                                                totalInterestOwed),
+                                                                                accessToken);
+                                        }
+                                        // charges and taxes on principal repayments
+                                        BigDecimal totalChargeAmountOnInterestPrincipal = BigDecimal.ZERO;
+                                        BigDecimal totalTaxAmountOnInterestPrincipal = BigDecimal.ZERO;
+                                        if (totalPrincipalOwed.compareTo(BigDecimal.ZERO) > 0) {
+                                                totalChargeAmountOnInterestPrincipal = loanDisbursementService
+                                                                .getTotalChargesAmountPerAccountEvent(
+                                                                                productResponseDto,
+                                                                                PRINCIPAL_REPAYMENT,
+                                                                                roundBigDecimalAmount(
+                                                                                                totalPrincipalOwed),
+                                                                                accessToken);
+                                                totalTaxAppliedToChargesOnInterestPrincipal = loanDisbursementService
+                                                                .getTotalTaxAppliedToChargesPerAccountEvent(
+                                                                                productResponseDto,
+                                                                                PRINCIPAL_REPAYMENT,
+                                                                                roundBigDecimalAmount(
+                                                                                                totalPrincipalOwed),
+                                                                                accessToken);
+                                                totalTaxAmountOnInterestPrincipal = loanDisbursementService
+                                                                .getTotalTaxAmountPerAccountEvent(
+                                                                                productResponseDto,
+                                                                                PRINCIPAL_REPAYMENT,
+                                                                                roundBigDecimalAmount(
+                                                                                                totalPrincipalOwed),
+                                                                                accessToken);
+                                        }
+
+                                        totalTaxesOwed = totalTaxAppliedToChargesOnInterestRepayment
+                                                        .add(totalTaxAmountOnInterestRepayment)
+                                                        .add(totalTaxAppliedToChargesOnInterestPrincipal)
+                                                        .add(totalTaxAmountOnInterestPrincipal);
+                                        totalChargesOwed = totalChargeAmountOnInterestRepayment
+                                                        .add(totalChargeAmountOnInterestPrincipal);
+
+                                        schedule.setFees(totalChargesOwed);
+                                        schedule.setTaxes(totalTaxesOwed);
+                                        schedule = loanRepaymentScheduleRepository.save(schedule);
+                                }
+
+                                if (LoanRepaymentStatus.PARTIALLY_PAID == schedule.getPaymentStatus()) {
+                                        totalOwed = schedule.getTotalAmount().subtract(schedule.getTotalAmountPaid());
+                                        totalInterestOwed = schedule.getInterest().subtract(schedule.getInterestPaid());
+                                        totalPrincipalOwed = schedule.getPrincipal()
+                                                        .subtract(schedule.getPrincipalPaid());
+                                        totalChargesOwed = schedule.getFees().subtract(schedule.getFeesPaid());
+                                        totalTaxesOwed = schedule.getTaxes().subtract(schedule.getTaxesPaid());
+                                }
+
+                                if (schedule.getPaymentStatus() == LoanRepaymentStatus.LATE) {
+                                        totalPenalty = schedule.getPenalty().subtract(schedule.getPenaltyPaid());
+                                }
+
+                                log.info("EodActivitiesService | Loan ID [{}] | Interest [{}] | Principal [{}]",
+                                                loan.getLoanId(), totalInterestOwed,
+                                                totalPrincipalOwed);
+
+                                if (totalPenalty.compareTo(BigDecimal.ZERO) != 0) {
+                                        totalOwed = totalOwed.add(totalPenalty);
+                                }
+
+                                BigDecimal totalOwedChargesAndTaxes = totalChargesOwed.add(totalTaxesOwed);
+
+                                if (totalOwedChargesAndTaxes.compareTo(BigDecimal.ZERO) > 0
+                                                && totalOwedChargesAndTaxes.compareTo(amountPayable) < 0) {
+                                        amountPayable = amountPayable.subtract(totalOwedChargesAndTaxes);
+                                        try {
+                                                if (totalInterestOwed.compareTo(BigDecimal.ZERO) > 0) {
+                                                        postInterestOrPrincipalRepaymentTaxToJournal(
+                                                                        postedTaxChargeResultMap, loan,
+                                                                        roundBigDecimalAmount(totalInterestOwed),
+                                                                        INTEREST_REPAYMENT,
+                                                                        schedule, productResponseDto,
+                                                                        accessToken);
+                                                        postInterestOrPrincipalChargesToJournal(
+                                                                        postedTaxChargeResultMap, loan,
+                                                                        productResponseDto,
+                                                                        roundBigDecimalAmount(totalInterestOwed),
+                                                                        INTEREST_REPAYMENT, schedule,
+                                                                        accessToken);
+
+                                                        CustomerJournalDto customerJournalDto = CustomerJournalDto
+                                                                        .builder()
+                                                                        .requestId(UUID.randomUUID()
+                                                                                        .toString())
+                                                                        .initiatedBy(loan
+                                                                                        .getCreatedBy())
+                                                                        .approvedBy(loan.getReviewedBy())
+                                                                        .transactionCategory(
+                                                                                        TRANSACTION_CATEGORY)
+                                                                        .loanContractId(loan.getLoanId()
+                                                                                        .toString())
+                                                                        .transactionSource(
+                                                                                        TRANSACTION_SOURCE)
+                                                                        .transactionSubSource(
+                                                                                        TRANSACTION_SUBSOURCE)
+                                                                        .initiatedByBranchCode(loan
+                                                                                        .getInitiatorBranch())
+                                                                        .approvedByBranchCode(loan
+                                                                                        .getReviewerBranch())
+                                                                        .thirdPartySource(SYSTEM_NAME)
+                                                                        .currencyCode(loan
+                                                                                        .getCurrency())
+                                                                        .approvedDate(getUTCDateTimeStamp())
+                                                                        .initiatedDate(getUTCDateTimeStamp())
+                                                                        .valueDate(getUTCDateTimeStamp())
+                                                                        .loanContractId(loan
+                                                                                        .getLoanAccount())
+                                                                        .isFuture(false)
+                                                                        .isCrossCurrency(true)
+                                                                        .creditEntries(creditEntries)
+                                                                        .debitEntries(debitEntries)
+                                                                        .build();
+                                                        loanDisbursementService
+                                                                        .postJournalEntry(
+                                                                                        customerJournalDto);
+
+                                                }
+
+                                                if (totalPrincipalOwed.compareTo(BigDecimal.ZERO) > 0) {
+                                                        postInterestOrPrincipalRepaymentTaxToJournal(
+                                                                        postedTaxChargeResultMap, loan,
+                                                                        roundBigDecimalAmount(totalPrincipalOwed),
+                                                                        PRINCIPAL_REPAYMENT,
+                                                                        schedule, productResponseDto,
+                                                                        accessToken);
+                                                        postInterestOrPrincipalChargesToJournal(
+                                                                        postedTaxChargeResultMap, loan,
+                                                                        productResponseDto,
+                                                                        roundBigDecimalAmount(totalPrincipalOwed),
+                                                                        PRINCIPAL_REPAYMENT, schedule,
+                                                                        accessToken);
+
+                                                        CustomerJournalDto customerJournalDto = CustomerJournalDto
+                                                                        .builder()
+                                                                        .requestId(UUID.randomUUID()
+                                                                                        .toString())
+                                                                        .initiatedBy(loan
+                                                                                        .getCreatedBy())
+                                                                        .approvedBy(loan.getReviewedBy())
+                                                                        .transactionCategory(
+                                                                                        TRANSACTION_CATEGORY)
+                                                                        .loanContractId(loan.getLoanId()
+                                                                                        .toString())
+                                                                        .transactionSource(
+                                                                                        TRANSACTION_SOURCE)
+                                                                        .transactionSubSource(
+                                                                                        TRANSACTION_SUBSOURCE)
+                                                                        .initiatedByBranchCode(loan
+                                                                                        .getInitiatorBranch())
+                                                                        .approvedByBranchCode(loan
+                                                                                        .getReviewerBranch())
+                                                                        .thirdPartySource(SYSTEM_NAME)
+                                                                        .currencyCode(loan
+                                                                                        .getCurrency())
+                                                                        .approvedDate(getUTCDateTimeStamp())
+                                                                        .initiatedDate(getUTCDateTimeStamp())
+                                                                        .valueDate(getUTCDateTimeStamp())
+                                                                        .loanContractId(loan
+                                                                                        .getLoanAccount())
+                                                                        .isFuture(false)
+                                                                        .isCrossCurrency(true)
+                                                                        .creditEntries(creditEntries)
+                                                                        .debitEntries(debitEntries)
+                                                                        .build();
+                                                        loanDisbursementService
+                                                                        .postJournalEntry(
+                                                                                        customerJournalDto);
+                                                }
+
+                                                if (postedTaxChargeResultMap.get(POSTED_TAX_AMOUNT)
+                                                                .compareTo(BigDecimal.ZERO) > 0) {
+                                                        schedule.setTaxesPaid(postedTaxChargeResultMap
+                                                                        .get(POSTED_TAX_AMOUNT));
+
+                                                }
+
+                                                if (postedTaxChargeResultMap.get(POSTED_CHARGE_AMOUNT)
+                                                                .compareTo(BigDecimal.ZERO) > 0) {
+                                                        schedule.setFeesPaid(postedTaxChargeResultMap
+                                                                        .get(POSTED_CHARGE_AMOUNT));
+
+                                                }
+                                        } catch (Exception e) {
+                                                log.error("EodActivitiesService | Error paying taxes and charges for loan ID ["
+                                                                + loan.getLoanId() + "]", e);
+
+                                                EodStatus = "FAILED";
+                                                EodMessage = "EodActivitiesService | Error paying taxes and charges for loan ID ["
+                                                                + loan.getLoanId() + "]" + e.getMessage();
+
+                                                throw e;
+                                        }
+                                }
+
+                                if (totalOwed.compareTo(amountPayable) < 0) {
+
+                                        try {
+                                                postInterestPaymentJournal(loan,
+                                                                roundBigDecimalAmount(totalInterestOwed),
+                                                                accessToken);
+                                                postPrincialPaymentJournal(loan,
+                                                                roundBigDecimalAmount(totalPrincipalOwed),
+                                                                accessToken);
+
+                                                if (totalPenalty.compareTo(BigDecimal.ZERO) > 0) {
+                                                        postPenaltyPaymentJournal(loan, totalPenalty, accessToken);
+                                                }
+
+                                                schedule.setTotalAmountPaid(schedule.getTotalAmount());
+                                                schedule.setInterestPaid(schedule.getInterest());
+                                                schedule.setPrincipalPaid(schedule.getPrincipal());
+                                                schedule.setPaymentStatus(LoanRepaymentStatus.PAID);
+
+                                                loanRepaymentScheduleRepository.save(schedule);
+
+                                        } catch (Exception e) {
+                                                log.error("EodActivitiesService | Error paying interest for loan ID ["
+                                                                + loan.getLoanId() + "]", e);
+
+                                                EodStatus = "FAILED";
+                                                EodMessage = "EodActivitiesService | Error paying interest for loan ID ["
+                                                                + loan.getLoanId() + "]";
+
+                                                throw e;
+                                        }
+                                } else {
+
+                                        log.error("EodActivitiesService | Attempting partial payment Total owed ["
+                                                        + totalOwed + "] Payable amount + ["
+                                                        + amountPayable
+                                                        + "] for loan ID ["
+                                                        + loan.getLoanId() + "]");
+
+                                        if (amountPayable.compareTo(totalInterestOwed) > 0) {
+                                                amountPayable = amountPayable.subtract(totalInterestOwed);
+
+                                                try {
+                                                        postInterestPaymentJournal(loan,
+                                                                        roundBigDecimalAmount(totalInterestOwed),
+                                                                        accessToken);
+                                                        postPrincialPaymentJournal(loan, amountPayable,
+                                                                        accessToken);
+
+                                                        schedule.setTotalAmountPaid(amountPayable);
+                                                        schedule.setInterestPaid(totalInterestOwed);
+                                                        schedule.setPrincipalPaid(amountPayable);
+                                                        schedule.setPaymentStatus(
+                                                                        LoanRepaymentStatus.PARTIALLY_PAID);
+                                                        loanRepaymentScheduleRepository.save(schedule);
+
+                                                } catch (Exception e) {
+                                                        log.error(
+                                                                        "EodActivitiesService | Error paying partial interest and principal for loan ID ["
+                                                                                        + loan.getLoanId()
+                                                                                        + "]",
+                                                                        e);
+
+                                                        EodStatus = "FAILED";
+                                                        EodMessage = "EodActivitiesService | Error paying partial interest for loan ID ["
+                                                                        + loan.getLoanId() + "]" + e.getMessage();
+
+                                                        throw e;
+                                                }
+
+                                        } else {
+                                                try {
+                                                        postInterestPaymentJournal(loan, amountPayable,
+                                                                        accessToken);
+
+                                                        schedule.setTotalAmountPaid(amountPayable);
+                                                        schedule.setInterestPaid(amountPayable);
+                                                        schedule.setPrincipalPaid(BigDecimal.ZERO);
+                                                        schedule.setPaymentStatus(
+                                                                        LoanRepaymentStatus.PARTIALLY_PAID);
+                                                        loanRepaymentScheduleRepository.save(schedule);
+
+                                                } catch (Exception e) {
+                                                        log.error(
+                                                                        "EodActivitiesService | Error paying partial interest and principal for loan ID ["
+                                                                                        + loan.getLoanId()
+                                                                                        + "]",
+                                                                        e);
+
+                                                        EodStatus = "FAILED";
+                                                        EodMessage = "EodActivitiesService | Error paying partial interest for loan ID ["
+                                                                        + loan.getLoanId() + "]" + e.getMessage();
+
+                                                        throw e;
+                                                }
+                                        }
+
+                                }
+
+                        }
+                }
+
+                EodStatus = "Success";
+                EodMessage = "Loan repayment success for [" + loan.getLoanId() + "]";
+
+        }
+
+        /////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+        public EODLogDataDto initializeEODActivityLogging(EODRunTriggerDto eodRunTriggerDto,
+                        int totalCount, String activityName) {
+
+                EODLogDataDto eodLogDataDtoTemplate = new EODLogDataDto();
+
+                eodLogDataDtoTemplate.setEocRunId(eodRunTriggerDto.getEocRunId());
+                eodLogDataDtoTemplate.setEocRunName(eodRunTriggerDto.getEocRunName());
+                eodLogDataDtoTemplate.setStageId(eodRunTriggerDto.getStageId());
+                eodLogDataDtoTemplate.setStageName(eodRunTriggerDto.getStageName());
+                eodLogDataDtoTemplate.setModule(eodRunTriggerDto.getModule());
+                eodLogDataDtoTemplate.setBranchCode(eodRunTriggerDto.getBranchCode());
+                eodLogDataDtoTemplate.setBranchName(eodRunTriggerDto.getBranchName());
+                eodLogDataDtoTemplate.setTotalNumberOfStages(eodRunTriggerDto.getTotalNumberOfStages());
+                eodLogDataDtoTemplate.setTotalNumberOfActivities(eodRunTriggerDto.getTotalNumberOfActivities());
+                eodLogDataDtoTemplate.setLogLevel("Info");
+                eodLogDataDtoTemplate.setTotalCount(totalCount);
+
+                eodLogDataDtoTemplate.setActivityId(UUID.randomUUID().toString());
+                eodLogDataDtoTemplate.setActivityName(activityName);
+
+                // Log EOD session start
+                EODLogDataDto eodLogDataDto = new EODLogDataDto();
+
+                BeanUtils.copyProperties(eodLogDataDtoTemplate, eodLogDataDto);
+
+                eodLogDataDto.setActivityStatus("Initiated");
+                eodLogDataDto.setLogMessage(String.format("Initiated %s EOD Process", activityName));
+                eodLogDataDto.setTimeStamp(LocalDateTime.now());
+
+                logEODActivity(eodLogDataDto);
+
+                return eodLogDataDtoTemplate;
+
+        }
+
+        public void logEODActivity(EODLogDataDto eodLogDataDto) {
+
+                try {
+                        EODLogDto eodLogDto = new EODLogDto();
+
+                        eodLogDataDto.setTimeStamp(LocalDateTime.now());
+
+                        eodLogDto.setLogData(List.of(eodLogDataDto));
+
+                        eodActivityLoggingClient.logEODActivity(eodLogDto);
+
+                } catch (Exception ex) {
+                        log.info("Error logging EOC activity {}", ex.getMessage());
+                }
+
+        }
+
+        private void postPenaltyPaymentJournal(LoanModel loan, BigDecimal penalty, String accessToken) {
+
+                List<CustomerJournalDto.CreditEntries> creditEntries = new ArrayList<>();
+
+                try {
+                        // get loan product accounting entry details
+                        ProductResponseDto productResponseDto = productDetails
+                                        .retrieveProductDetails(loan.getProductId());
+                        Optional<AccountingEntryDto> accountingEntry = CommonUtil.findAccountingEntryByEventName(
+                                        productResponseDto.getResponseData().getAccountingEntry(),
+                                        AccountEventEnum.PenaltyRepayment);
+
+                        accountingEntry.get().getAccountingEntryLedgers().forEach(ledger -> {
+                                if (ledger.getType().equalsIgnoreCase("Credit")) {
+                                        CreditEntries creditEntry = CreditEntries.builder()
+                                                        .creditAccountNumber(ledger.getAccountNumber())
+                                                        .creditNarration("Penalty Repayment | Loan ID ["
+                                                                        + loan.getLoanId() + "]")
+                                                        .creditAmount(penalty)
+                                                        .build();
+
+                                        creditEntries.add(creditEntry);
+                                }
+                        });
+
+                        DebitEntries debitEntries = DebitEntries.builder()
+                                        .debitAccountNumber(loan.getRepaymentAcct())
+                                        .debitNarration("Penalty Repayment | Loan ID [" + loan.getLoanId() + "]")
+                                        .debitAmount(penalty)
+                                        .build();
+
+                        CustomerJournalDto customerJournalDto = CustomerJournalDto.builder()
+                                        .requestId(UUID.randomUUID().toString())
+                                        .initiatedBy(loan.getCreatedBy())
+                                        .approvedBy(loan.getReviewedBy())
+                                        .transactionCategory(TRANSACTION_CATEGORY)
+                                        .loanContractId(loan.getLoanId().toString())
+                                        .transactionSource(TRANSACTION_SOURCE)
+                                        .transactionSubSource(TRANSACTION_SUBSOURCE)
+                                        .initiatedByBranchCode(loan.getInitiatorBranch())
+                                        .approvedByBranchCode(loan.getReviewerBranch())
+                                        .thirdPartySource(SYSTEM_NAME)
+                                        .currencyCode(loan.getCurrency())
+                                        .approvedDate(getUTCDateTimeStamp())
+                                        .initiatedDate(getUTCDateTimeStamp())
+                                        .valueDate(getUTCDateTimeStamp())
+                                        .loanContractId(loan.getLoanAccount())
+                                        .isFuture(false)
+                                        .isCrossCurrency(true)
+                                        .creditEntries(creditEntries)
+                                        .debitEntries(List.of(debitEntries))
+                                        .build();
+
+                        JournalResponseStatus response = loanDisbursementService.postJournalEntry(customerJournalDto);
+                        log.info("EodActivitiesService | Penalty accrual journal posted | ", response);
+
+                        EodStatus = "Success";
+                        EodMessage = "Penalty repayment success for [" + loan.getLoanId() + "]";
+
+                } catch (Exception e) {
+                        log.error("EodActivitiesService | Error processing penalty accrual | " + penalty + " ", e);
+
+                        EodStatus = "Failed";
+                        EodMessage = "Penalty repayment success for [" + loan.getLoanId() + "] FAILED | "
+                                        + e.getMessage();
+
+                        throw e;
+                }
+        }
+
+        private void postPrincialPaymentJournal(LoanModel loan, BigDecimal amountPaid, String accessToken) {
+
+                List<CustomerJournalDto.CreditEntries> creditEntries = new ArrayList<>();
+
+                try {
+
+                        ProductResponseDto productResponseDto = productDetails
+                                        .retrieveProductDetails(loan.getProductId());
+                        Optional<AccountingEntryDto> accountingEntry = CommonUtil.findAccountingEntryByEventName(
+                                        productResponseDto.getResponseData().getAccountingEntry(),
+                                        AccountEventEnum.PrincipalRepayment);
+
+                        accountingEntry.get().getAccountingEntryLedgers().forEach(ledger -> {
+                                if (ledger.getType().equalsIgnoreCase("Credit")) {
+                                        CreditEntries creditEntry = CreditEntries.builder()
+                                                        .creditAccountNumber(ledger.getAccountNumber())
+                                                        .creditNarration("Principal Payment | Loan ID ["
+                                                                        + loan.getLoanId() + "]")
+                                                        .creditAmount(amountPaid)
+                                                        .build();
+
+                                        creditEntries.add(creditEntry);
+                                }
+
+                        });
+
+                        DebitEntries debitEntries = DebitEntries.builder()
+                                        .debitAccountNumber(loan.getRepaymentAcct())
+                                        .debitNarration("Principal Payment | Loan ID [" + loan.getLoanId() + "]")
+                                        .debitAmount(amountPaid)
+                                        .build();
+
+                        CustomerJournalDto customerJournalDto = CustomerJournalDto.builder()
+                                        .requestId(UUID.randomUUID().toString())
+                                        .initiatedBy(loan.getCreatedBy())
+                                        .approvedBy(loan.getReviewedBy())
+                                        .transactionCategory(TRANSACTION_CATEGORY)
+                                        .transactionSource(TRANSACTION_SOURCE)
+                                        .loanContractId(loan.getLoanId().toString())
+                                        .transactionSubSource(TRANSACTION_SUBSOURCE)
+                                        .initiatedByBranchCode(loan.getInitiatorBranch())
+                                        .approvedByBranchCode(loan.getReviewerBranch())
+                                        .thirdPartySource(SYSTEM_NAME)
+                                        .currencyCode(loan.getCurrency())
+                                        .approvedDate(getUTCDateTimeStamp())
+                                        .initiatedDate(getUTCDateTimeStamp())
+                                        .valueDate(getUTCDateTimeStamp())
+                                        .loanContractId(loan.getLoanAccount())
+                                        .isFuture(false)
+                                        .isCrossCurrency(true)
+                                        .creditEntries(creditEntries)
+                                        .debitEntries(List.of(debitEntries))
+                                        .build();
+
+                        JournalResponseStatus journalResponseStatus = loanDisbursementService.postJournalEntry(customerJournalDto);
+                        log.info("EodActivitiesService | Interest principal payment journal posted | ",
+                                        journalResponseStatus.getJournal_response_body());
+                } catch (Exception e) {
+                        log.error("EodActivitiesService | Error processing principal payment | " + amountPaid + " ", e);
+                        throw e;
+                }
+
+        }
+
+        private void postInterestPaymentJournal(LoanModel loan, BigDecimal amountPaid, String accessToken) {
+
+                log.info("EodActivitiesService | Processing interest payment for Approver branch [{}]",
+                                loan.getReviewerBranch());
+
+                List<CustomerJournalDto.CreditEntries> creditEntries = new ArrayList<>();
+
+                try {
+                        ProductResponseDto productResponseDto = productDetails
+                                        .retrieveProductDetails(loan.getProductId());
+                        Optional<AccountingEntryDto> accountingEntry = CommonUtil.findAccountingEntryByEventName(
+                                        productResponseDto.getResponseData().getAccountingEntry(),
+                                        AccountEventEnum.InterestRepayment);
+
+                        accountingEntry.get().getAccountingEntryLedgers().forEach(ledger -> {
+                                if (ledger.getType().equalsIgnoreCase("Credit")) {
+                                        CreditEntries creditEntry = CreditEntries.builder()
+                                                        .creditAccountNumber(ledger.getAccountNumber())
+                                                        .creditNarration("Interest Payment | Loan ID ["
+                                                                        + loan.getLoanId() + "]")
+                                                        .creditAmount(amountPaid)
+                                                        .build();
+
+                                        creditEntries.add(creditEntry);
+                                }
+
+                        });
+
+                        DebitEntries debitEntries = DebitEntries.builder()
+                                        .debitAccountNumber(loan.getRepaymentAcct())
+                                        .debitNarration("Interest Payment | Loan ID [" + loan.getLoanId() + "]")
+                                        .debitAmount(amountPaid)
+                                        .build();
+
+                        CustomerJournalDto customerJournalDto = CustomerJournalDto.builder()
+                                        .requestId(UUID.randomUUID().toString())
+                                        .initiatedBy(loan.getCreatedBy())
+                                        .approvedBy(loan.getReviewedBy())
+                                        .transactionCategory(TRANSACTION_CATEGORY)
+                                        .loanContractId(loan.getLoanId().toString())
+                                        .transactionSource(TRANSACTION_SOURCE)
+                                        .transactionSubSource(TRANSACTION_SUBSOURCE)
+                                        .initiatedByBranchCode(loan.getInitiatorBranch())
+                                        .approvedByBranchCode(loan.getReviewerBranch())
+                                        .thirdPartySource(SYSTEM_NAME)
+                                        .currencyCode(loan.getCurrency())
+                                        .approvedDate(getUTCDateTimeStamp())
+                                        .initiatedDate(getUTCDateTimeStamp())
+                                        .valueDate(getUTCDateTimeStamp())
+                                        .loanContractId(loan.getLoanAccount())
+                                        .isFuture(false)
+                                        .isCrossCurrency(true)
+                                        .creditEntries(creditEntries)
+                                        .debitEntries(List.of(debitEntries))
+                                        .build();
+
+                        JournalResponseStatus journalResponseStatus = loanDisbursementService
+                                        .postJournalEntry(customerJournalDto);
     
+                        log.info("EodActivitiesService | Interest payment journal posted | ",
+                                        journalResponseStatus.getJournal_response_body());
+                } catch (Exception e) {
+                        log.error("EodActivitiesService | Error processing interest payment | " + amountPaid + " ", e);
+                        throw e;
+                }
+
+        }
+
+        public Map<String, BigDecimal> postInterestOrPrincipalChargesToJournal(
+                        Map<String, BigDecimal> postedTaxChargeResultMap,
+                        final LoanModel loan, final ProductResponseDto productResponseDto, BigDecimal amount,
+                        String eventName, final LoanRepaymentScheduleModel scheduleModel, final String accessToken) {
+
+                List<CustomerJournalDto.CreditEntries> creditEntries = new ArrayList<>();
+                List<CustomerJournalDto.DebitEntries> debitEntries = new ArrayList<>();
+
+                if (productResponseDto.getResponseData().getChargeAndTaxResponse() != null) {
+                        ProductChargeAndTaxResponseBodyDto chargeAndTaxResponseDto = productResponseDto
+                                        .getResponseData()
+                                        .getChargeAndTaxResponse();
+                        if (!chargeAndTaxResponseDto.getChargesTaxesPenalties().isEmpty()) {
+                                chargeAndTaxResponseDto.getChargesTaxesPenalties().stream()
+                                                .filter((entry) -> entry.getApplicableType()
+                                                                .equals(ChargeAndTaxApplicableType.Charges)
+                                                                && entry.getEvent().equalsIgnoreCase(eventName))
+                                                .forEach((charge) -> {
+                                                        ChargeResponseBodyDto chargeResponseBodyDto = chargeDetailsRetriever
+                                                                        .retrieveChargeDetails(
+                                                                                        charge.getEventId(),
+                                                                                        CommonUtil.prependBearerToAccessToken(
+                                                                                                        accessToken));
+                                                        BigDecimal totalPayableCharge = loanDisbursementService
+                                                                        .calculateTotalPayableChargesOnLoan(
+                                                                                        chargeResponseBodyDto.getData()
+                                                                                                        .getCharge_value(),
+                                                                                        amount);
+
+                                                        postedTaxChargeResultMap.put(POSTED_CHARGE_AMOUNT,
+                                                                        postedTaxChargeResultMap.getOrDefault(
+                                                                                        POSTED_CHARGE_AMOUNT,
+                                                                                        BigDecimal.ZERO)
+                                                                                        .add(totalPayableCharge));
+
+                                                        // If charge is > 0 then create a journal for the charge
+                                                        String revenueLedger = findAccountLedgerByLedgerType(
+                                                                        chargeResponseBodyDto.getData()
+                                                                                        .getCharge_impacted_ledgers(),
+                                                                        LedgerTypeEnum.Revenue).getLedger_code();
+                                                        if (totalPayableCharge.compareTo(BigDecimal.ZERO) > 0) {
+                                                                String currency = chargeResponseBodyDto.getData()
+                                                                                .getCurrency();
+                                                                CustomerJournalDto.CreditEntries chargeCreditEntry = CustomerJournalDto.CreditEntries
+                                                                                .builder()
+                                                                                .creditAmount(totalPayableCharge)
+                                                                                .creditNarration(eventName + " | "
+                                                                                                + charge.getChargeName()
+                                                                                                + " | for loan repayment schedule ID ["
+                                                                                                + scheduleModel.getId()
+                                                                                                + "]")
+                                                                                .creditAccountNumber(revenueLedger)
+                                                                                .build();
+
+                                                                // create debit entry - that will later be posted to the
+                                                                // journal
+                                                                CustomerJournalDto.DebitEntries chargeDebitEntry = CustomerJournalDto.DebitEntries
+                                                                                .builder()
+                                                                                .debitAmount(totalPayableCharge)
+                                                                                .debitNarration(eventName + " | "
+                                                                                                + charge.getChargeName())
+                                                                                .debitAccountNumber(
+                                                                                                loan.getDisburseAcct())
+                                                                                .build();
+
+                                                                creditEntries.add(chargeCreditEntry);
+                                                                debitEntries.add(chargeDebitEntry);
+
+                                                                // if this charge is subject to tax, then calculate the
+                                                                // tax amount and create a
+                                                                // journal for each of the applicable tax.
+                                                                chargeResponseBodyDto.getData()
+                                                                                .getCharge_applicable_taxes().stream()
+                                                                                .forEach((applicableTax) -> {
+
+                                                                                        TaxResponseBodyDto taxResponseBodyDto = taxDetailRetriever
+                                                                                                        .retrieveTaxDetails(
+                                                                                                                        applicableTax.getTax_id(),
+                                                                                                                        CommonUtil.prependBearerToAccessToken(
+                                                                                                                                        accessToken));
+                                                                                        BigDecimal totalPayableTax = loanDisbursementService
+                                                                                                        .calculateTotalPayableTaxChargeOnLoan(
+                                                                                                                        taxResponseBodyDto
+                                                                                                                                        .getData()
+                                                                                                                                        .getTax_values(),
+
+                                                                                                                        totalPayableCharge);
+                                                                                        postedTaxChargeResultMap.put(
+                                                                                                        POSTED_TAX_AMOUNT,
+                                                                                                        postedTaxChargeResultMap
+                                                                                                                        .getOrDefault(POSTED_TAX_AMOUNT,
+                                                                                                                                        BigDecimal.ZERO)
+                                                                                                                        .add(totalPayableTax));
+
+                                                                                        if (totalPayableTax
+                                                                                                        .intValue() > 0) {
+                                                                                                CustomerJournalDto.CreditEntries taxCreditEntry = CustomerJournalDto.CreditEntries
+                                                                                                                .builder()
+                                                                                                                .creditAmount(totalPayableTax)
+                                                                                                                .creditNarration(
+                                                                                                                                eventName + " | Tax charged on "
+                                                                                                                                                + charge.getChargeName()
+                                                                                                                                                + " | for loan repayment schedule ID ["
+                                                                                                                                                + scheduleModel.getId()
+                                                                                                                                                + "]")
+                                                                                                                .creditAccountNumber(
+                                                                                                                                taxResponseBodyDto
+                                                                                                                                                .getData()
+                                                                                                                                                .getTax_impacted_ledgers()
+                                                                                                                                                .get(0)
+                                                                                                                                                .getLedger_code())
+                                                                                                                .build();
+
+                                                                                                CustomerJournalDto.DebitEntries taxDebitEntry = CustomerJournalDto.DebitEntries
+                                                                                                                .builder()
+                                                                                                                .debitAmount(totalPayableTax)
+                                                                                                                .debitNarration(eventName
+                                                                                                                                + " | Tax charged on "
+                                                                                                                                + charge.getChargeName())
+                                                                                                                .debitAccountNumber(
+                                                                                                                                revenueLedger)
+                                                                                                                .build();
+
+                                                                                                creditEntries.add(
+                                                                                                                taxCreditEntry);
+                                                                                                debitEntries.add(
+                                                                                                                taxDebitEntry);
+                                                                                        }
+                                                                                });
+                                                        }
+                                                });
+                        }
+                }
+                return postedTaxChargeResultMap;
+        }
+
+        public Map<String, BigDecimal> postInterestOrPrincipalRepaymentTaxToJournal(
+                        Map<String, BigDecimal> postedTaxChargeResultMap, LoanModel loan, final BigDecimal amount,
+                        String eventName,
+                        LoanRepaymentScheduleModel scheduleModel, final ProductResponseDto productResponseDto,
+                        final String accessToken) {
+
+                if (productResponseDto.getResponseData().getChargeAndTaxResponse() != null) {
+                        ProductChargeAndTaxResponseBodyDto chargeAndTaxResponseDto = productResponseDto
+                                        .getResponseData()
+                                        .getChargeAndTaxResponse();
+                        if (!chargeAndTaxResponseDto.getChargesTaxesPenalties().isEmpty()) {
+                                // for interest repayment
+                                chargeAndTaxResponseDto.getChargesTaxesPenalties().stream()
+                                                .filter((entry) -> entry.getApplicableType()
+                                                                .equals(ChargeAndTaxApplicableType.Taxes)
+                                                                && entry.getEvent().equalsIgnoreCase(eventName))
+                                                .forEach((tax) -> {
+                                                        TaxResponseBodyDto taxResponseBodyDto = taxDetailRetriever
+                                                                        .retrieveTaxDetails(
+                                                                                        tax.getEventId(),
+                                                                                        CommonUtil.prependBearerToAccessToken(
+                                                                                                        accessToken));
+                                                        BigDecimal taxAmt = loanDisbursementService
+                                                                        .calculateTotalPayableTaxChargeOnLoan(
+                                                                                        taxResponseBodyDto.getData()
+                                                                                                        .getTax_values(),
+                                                                                        amount);
+                                                        postedTaxChargeResultMap.put(POSTED_TAX_AMOUNT,
+                                                                        postedTaxChargeResultMap.getOrDefault(
+                                                                                        POSTED_TAX_AMOUNT,
+                                                                                        BigDecimal.ZERO)
+                                                                                        .add(taxAmt));
+
+                                                        // If totalPayableTax is > 0 then create a journal
+                                                        if (taxAmt.intValue() > 0) {
+                                                                String currency = taxResponseBodyDto.getData()
+                                                                                .getCurrency();
+                                                                CustomerJournalDto.CreditEntries taxCreditEntry = CustomerJournalDto.CreditEntries
+                                                                                .builder()
+                                                                                .creditAmount(taxAmt)
+                                                                                .creditNarration(eventName + " | "
+                                                                                                + tax.getChargeName()
+                                                                                                + " | for loan repayment schedule ID ["
+                                                                                                + scheduleModel.getId()
+                                                                                                + "]")
+                                                                                .creditAccountNumber(taxResponseBodyDto
+                                                                                                .getData()
+                                                                                                .getTax_impacted_ledgers()
+                                                                                                .get(0)
+                                                                                                .getLedger_code())
+                                                                                .build();
+
+                                                                CustomerJournalDto.DebitEntries taxDebitEntry = CustomerJournalDto.DebitEntries
+                                                                                .builder()
+                                                                                .debitAmount(taxAmt)
+                                                                                .debitNarration(eventName + " | "
+                                                                                                + tax.getChargeName())
+                                                                                .debitAccountNumber(
+                                                                                                loan.getDisburseAcct())
+                                                                                .build();
+
+                                                                CustomerJournalDto customerJournalDto = CustomerJournalDto
+                                                                                .builder()
+                                                                                .requestId(UUID.randomUUID().toString())
+                                                                                .initiatedBy(scheduleModel
+                                                                                                .getCreatedBy())
+                                                                                .approvedBy(loan.getReviewedBy())
+                                                                                .transactionCategory(
+                                                                                                TRANSACTION_CATEGORY)
+                                                                                .loanContractId(loan.getLoanId()
+                                                                                                .toString())
+                                                                                .transactionSource(TRANSACTION_SOURCE)
+                                                                                .transactionSubSource(
+                                                                                                TRANSACTION_SUBSOURCE)
+                                                                                .initiatedByBranchCode(loan
+                                                                                                .getInitiatorBranch())
+                                                                                .approvedByBranchCode(loan
+                                                                                                .getReviewerBranch())
+                                                                                .thirdPartySource(SYSTEM_NAME)
+                                                                                .currencyCode(currency)
+                                                                                .approvedDate(getUTCDateTimeStamp())
+                                                                                .initiatedDate(getUTCDateTimeStamp())
+                                                                                .valueDate(getUTCDateTimeStamp())
+                                                                                .loanContractId(loan.getLoanAccount())
+                                                                                .isFuture(false)
+                                                                                .isCrossCurrency(true)
+                                                                                .creditEntries(List.of(taxCreditEntry))
+                                                                                .debitEntries(List.of(taxDebitEntry))
+                                                                                .build();
+                                                                loanDisbursementService
+                                                                                .postJournalEntry(customerJournalDto);
+                                                        }
+                                                });
+                        }
+                }
+                return postedTaxChargeResultMap;
+        }
+
 }

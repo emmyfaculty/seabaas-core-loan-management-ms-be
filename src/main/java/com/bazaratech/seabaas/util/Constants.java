@@ -1,4 +1,4 @@
-package com.bazaratech.seabaas.constants;
+package com.bazaratech.seabaas.util;
 
 public class Constants {
 
@@ -21,4 +21,12 @@ public class Constants {
     public static final String PERCENT_EARNING_TYPE = "percent";
     public static final String MODULE_NAME = "credit-mgt";
     public static final String AUTHORIZATION_HEADER_TEXT = "Authorization";
+
+    public static final String EOD_CUSTOMER_LOAN_ACCURALS = "Customer Loan Accruals";
+    public static final String EOD_LOAN_REPAYMENTS = "Loan repayments";
+
+    public static final String POSTED_TAX_AMOUNT = "tax";
+    public static final String POSTED_CHARGE_AMOUNT = "charge";
+    public static final String INTEREST_REPAYMENT = "Interest Repayment";
+    public static final String PRINCIPAL_REPAYMENT = "Principal Repayment";
 }

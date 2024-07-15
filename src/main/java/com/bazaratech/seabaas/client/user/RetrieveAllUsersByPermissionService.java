@@ -1,8 +1,9 @@
 package com.bazaratech.seabaas.client.user;
 
-import com.bazaratech.seabaas.constants.Constants;
 import com.bazaratech.seabaas.dto.response.UsersResponseDto;
 import com.bazaratech.seabaas.exceptions.UnAuthorizedAccess;
+import com.bazaratech.seabaas.util.Constants;
+
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.ResponseEntity;

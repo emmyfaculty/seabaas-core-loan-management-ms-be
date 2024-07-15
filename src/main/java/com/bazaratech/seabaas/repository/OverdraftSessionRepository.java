@@ -1,6 +1,5 @@
 package com.bazaratech.seabaas.repository;
 
-import com.bazaratech.seabaas.model.EODRecordModel;
 import com.bazaratech.seabaas.model.OverdraftContractModel;
 import com.bazaratech.seabaas.model.OverdraftSessionModel;
 

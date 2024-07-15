@@ -4,7 +4,6 @@ import com.bazaratech.seabaas.client.notificationTemplates.EmailNotificationSend
 import com.bazaratech.seabaas.client.user.RetrieveAllUsersByPermissionService;
 import com.bazaratech.seabaas.client.user.RetrieveAllUsersByUserIdsService;
 import com.bazaratech.seabaas.client.user.UserProfileDto;
-import com.bazaratech.seabaas.constants.Constants;
 import com.bazaratech.seabaas.dto.LoanRepaymentScheduleDto;
 import com.bazaratech.seabaas.dto.request.EmailNotificationRequestDto;
 import com.bazaratech.seabaas.enums.*;
@@ -12,6 +11,7 @@ import com.bazaratech.seabaas.exceptions.BadRequestException;
 import com.bazaratech.seabaas.model.*;
 import com.bazaratech.seabaas.repository.EmailNotificationsRepository;
 import com.bazaratech.seabaas.repository.LoanRepaymentScheduleRepository;
+import com.bazaratech.seabaas.util.Constants;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import jakarta.servlet.http.HttpServletRequest;

@@ -23,8 +23,8 @@ import org.springframework.web.bind.annotation.*;
 import java.util.List;
 import java.util.UUID;
 
-import static com.bazaratech.seabaas.constants.Constants.AUTHORIZATION_HEADER_TEXT;
 import static com.bazaratech.seabaas.util.CommonUtil.retrieveToken;
+import static com.bazaratech.seabaas.util.Constants.AUTHORIZATION_HEADER_TEXT;
 
 @Tag(name = "Charges", description = "Loan Management Charges APIs")
 @CrossOrigin

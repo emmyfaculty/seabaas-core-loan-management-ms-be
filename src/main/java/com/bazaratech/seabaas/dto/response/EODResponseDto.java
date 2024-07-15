@@ -7,6 +7,7 @@ import lombok.Setter;
 @Setter
 @Getter
 public class EODResponseDto {
-    private int recordCount;
+    private int accuralCount;
+    private int repaymentCount;
     private String message;    
 }

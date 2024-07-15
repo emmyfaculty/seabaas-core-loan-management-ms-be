@@ -1,0 +1,1 @@
+drop table IF EXISTS lm_eod_record CASCADE;

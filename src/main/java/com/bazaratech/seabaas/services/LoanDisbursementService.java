@@ -1,7 +1,7 @@
 package com.bazaratech.seabaas.services;
 
-import static com.bazaratech.seabaas.constants.Constants.*;
 import static com.bazaratech.seabaas.util.CommonUtil.*;
+import static com.bazaratech.seabaas.util.Constants.*;
 import static com.bazaratech.seabaas.util.DateTimeUtil.getCurrentTimestamp;
 import static com.bazaratech.seabaas.util.DateTimeUtil.getUTCDateTimeStamp;
 
