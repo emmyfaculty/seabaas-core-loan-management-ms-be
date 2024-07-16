@@ -354,6 +354,7 @@ public class CommonUtil {
         loanResponse.setDisbursedDate(existingLoan.getDisburseDate());
         loanResponse.setLoanRequestType(existingLoan.getLoanRequestType());
 
+        try {
         loanRequestRepository.findByLoanId(existingLoan.getLoanId())
                 .stream()
                 .findFirst()
@@ -370,6 +371,9 @@ public class CommonUtil {
 
                     loanResponse.setCollaterals(loanAssetModelList);
                 });
+        }catch (Exception e){
+            log.error("CommonUtil | getLoanResponseBodyDto | Exception: {}",e.getLocalizedMessage());
+        }
 
         return loanResponse;
     }
@@ -397,18 +401,21 @@ public class CommonUtil {
         loanResponse.setReviewedOn(existingLoanRequest.getReviewedDate());
         loanResponse.setBookedDate(existingLoanRequest.getDateCreated());
 
-        List<LoanAssetModel> loanAssetList = loanAssetRepository.findAllByRequestId(existingLoanRequest.getRequestId())
-                .stream()
-                .peek(loanAsset -> {
-                    if (!loanAsset.getIsCashCollateral()) {
-                        // Call getUrl endpoint
-                        String fileUrl = retrieveCollateralUrl(loanAsset.getDocumentReferenceId(), token, collateralDocumentsClient);
-                        loanAsset.setFileUrl(fileUrl);
-                    }
-                })
-                .collect(Collectors.toList());
-        loanResponse.setCollaterals(loanAssetList);
-
+        try {
+            List<LoanAssetModel> loanAssetList = loanAssetRepository.findAllByRequestId(existingLoanRequest.getRequestId())
+                    .stream()
+                    .peek(loanAsset -> {
+                        if (!loanAsset.getIsCashCollateral()) {
+                            // Call getUrl endpoint
+                            String fileUrl = retrieveCollateralUrl(loanAsset.getDocumentReferenceId(), token, collateralDocumentsClient);
+                            loanAsset.setFileUrl(fileUrl);
+                        }
+                    })
+                    .collect(Collectors.toList());
+            loanResponse.setCollaterals(loanAssetList);
+        }catch (Exception e){
+            log.error("CommonUtil | getLoanResponseBodyDto | Exception: {}",e.getLocalizedMessage());
+        }
 
         return loanResponse;
     }
@@ -422,7 +429,8 @@ public class CommonUtil {
         } else if (collateralDetails.getStatusCode().is4xxClientError() ) {
             return null;
         } else {
-            throw new InternalErrorException("Oops! An error occurred while processing your request. Kindly contact systems administrator");
+            log.error("Oops! An error occurred while processing your request. Kindly contact systems administrator");
+            return null;
         }
     }
 
@@ -490,7 +498,7 @@ public class CommonUtil {
                     .findFirst();
 
             if (model.getIsMoratoriumReq()) {
-                if (model.getMoratoriumExpiryDate() != null && model.getMoratoriumExpiryDate() != null) {
+                if (model.getMoratoriumExpiryDate() != null) {
                     if (model.getMoratoriumExpiryDate().isAfter(LocalDate.now())) {
                         isMoratoriumActive = Boolean.TRUE;
                     }
@@ -514,7 +522,7 @@ public class CommonUtil {
                     .totalPenaltyBalance(totalPenalty.subtract(totalPenaltyPaid))
                     .moratoriumExpiryDate(model.getMoratoriumExpiryDate())
                     .isMoratoriumPeriodActive(isMoratoriumActive)
-                    .nextRepaymentDate(nextScheduledRepayment.isPresent() ? nextScheduledRepayment.get().getDueDate() : null)
+                    .nextRepaymentDate(nextScheduledRepayment.map(LoanRepaymentScheduleModel::getDueDate).orElse(null))
                     .pastDueObligationAmt(pastDueObligation)
                     .totalOutstandingAmt(totalOutstandingAmt)
                     .build();

@@ -1,6 +1,5 @@
 package com.bazaratech.seabaas.dto.response;
 
-import com.bazaratech.seabaas.dto.LoanAssetDto;
 import com.bazaratech.seabaas.dto.LoanRepaymentDto;
 import com.bazaratech.seabaas.enums.LoanActivityState;
 import com.bazaratech.seabaas.enums.LoanRequestType;
@@ -9,7 +8,6 @@ import com.bazaratech.seabaas.model.LoanAssetModel;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import lombok.Getter;
 import lombok.Setter;
-
 import java.sql.Timestamp;
 import java.util.List;
 import java.util.UUID;
