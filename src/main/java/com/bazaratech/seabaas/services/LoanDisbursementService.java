@@ -143,13 +143,13 @@ public class LoanDisbursementService {
                         CustomerJournalDto.CreditEntries creditEntry = CustomerJournalDto.CreditEntries.builder()
                                 .creditAmount(roundBigDecimalAmount(disbursement.getAmount()))
                                 .creditAccountNumber(recipientAccountNumber)
-                                .creditNarration("Tranches Disbursement | For LoanRequest ID " + disbursement.getRequestId() + " | Loan amount: " + loanRequest.getCurrency() + ". " + disbursement.getAmount().doubleValue())
+                                .creditNarration("Disbursement For LoanRequest ID " + disbursement.getRequestId() + " | Loan amount: " + loanRequest.getCurrency() + ". " + disbursement.getAmount().doubleValue())
                                 .build();
 
                         CustomerJournalDto.DebitEntries debitEntry = CustomerJournalDto.DebitEntries.builder()
                                 .debitAmount(roundBigDecimalAmount(disbursement.getAmount()))
                                 .debitAccountNumber(loanRequest.getLoanAccount())
-                                .debitNarration("Tranches Disbursement | For LoanRequest ID " + loanRequest.getRequestId() + " | Loan amount:" + loanRequest.getCurrency() + ". " + disbursement.getAmount().doubleValue() + " to customer:" + (isDisbursementToOtherCustomerAccount(loanRequest) ? loanRequest.getDisbursementAccountSource().name() : loanRequest.getCustomerName()) + " accountNumber: " + recipientAccountNumber)
+                                .debitNarration("Disbursement For LoanRequest ID " + loanRequest.getRequestId() + " | Loan amount:" + loanRequest.getCurrency() + ". " + disbursement.getAmount().doubleValue() + " to customer:" + (isDisbursementToOtherCustomerAccount(loanRequest) ? loanRequest.getDisbursementAccountSource().name() : loanRequest.getCustomerName()) + " accountNumber: " + recipientAccountNumber)
                                 .build();
 
                         creditEntries.add(creditEntry);
