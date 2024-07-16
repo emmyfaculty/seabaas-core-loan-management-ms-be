@@ -28,6 +28,7 @@ import com.bazaratech.seabaas.util.SystemsAuditUtil;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotNull;
+import lombok.extern.java.Log;
 
 import static com.bazaratech.seabaas.util.CommonUtil.roundBigDecimalAmount;
 
@@ -163,9 +164,7 @@ public class LoanRepaymentScheduleService {
     public LoanRepaymentScheduleDto[] generateLoanRepaymentSchedule(LoanModel loanDetails, String token,
                                                                     HttpServletRequest httpServletRequest, UserProfileDto userProfile, Boolean isLoanRequest, Boolean isPartLiquidation) {
 
-
         LocalDate startDate = LocalDate.now();
-
 
         if (loanDetails.getRepaymentPattern() == null || loanDetails.getRepaymentFrequency() == null
                 || loanDetails.getTenorValue() == 0 || loanDetails.getTenorPeriod() == null) {
@@ -639,27 +638,27 @@ public class LoanRepaymentScheduleService {
             case DAILY -> {
                 tenorInRepaymentFrequencyTerms = convertLoanTenorToRepaymentFrequencyPeriod(LoanRepaymentFrequency.DAILY,
                         loanDetails.getTenorPeriod(), loanDetails.getTenorValue(), loanDetails);
-                denominator = BigDecimal.valueOf(100 * CommonUtil.DAYS_IN_YEAR);
+                denominator = BigDecimal.valueOf(100L * CommonUtil.DAYS_IN_YEAR);
             }
             case WEEKLY -> {
                 tenorInRepaymentFrequencyTerms = convertLoanTenorToRepaymentFrequencyPeriod(LoanRepaymentFrequency.WEEKLY,
                         loanDetails.getTenorPeriod(), loanDetails.getTenorValue(), loanDetails);
-                denominator = BigDecimal.valueOf(100 * CommonUtil.WEEKS_IN_YEAR);
+                denominator = BigDecimal.valueOf(100L * CommonUtil.WEEKS_IN_YEAR);
             }
             case MONTHLY -> {
                 tenorInRepaymentFrequencyTerms = convertLoanTenorToRepaymentFrequencyPeriod(LoanRepaymentFrequency.MONTHLY,
                         loanDetails.getTenorPeriod(), loanDetails.getTenorValue(), loanDetails);
-                denominator = BigDecimal.valueOf(100 * CommonUtil.MONTHS_IN_YEAR);
+                denominator = BigDecimal.valueOf(100L * CommonUtil.MONTHS_IN_YEAR);
             }
             case QUARTERLY -> {
                 tenorInRepaymentFrequencyTerms = convertLoanTenorToRepaymentFrequencyPeriod(LoanRepaymentFrequency.QUARTERLY,
                         loanDetails.getTenorPeriod(), loanDetails.getTenorValue(), loanDetails);
-                denominator = BigDecimal.valueOf((100 * CommonUtil.MONTHS_IN_YEAR) / CommonUtil.MONTHS_IN_QUARTER);
+                denominator = BigDecimal.valueOf((100L * CommonUtil.MONTHS_IN_YEAR) / CommonUtil.MONTHS_IN_QUARTER);
             }
             case BI_ANNUALLY -> {
                 tenorInRepaymentFrequencyTerms = convertLoanTenorToRepaymentFrequencyPeriod(LoanRepaymentFrequency.BI_ANNUALLY,
                         loanDetails.getTenorPeriod(), loanDetails.getTenorValue(), loanDetails);
-                denominator = BigDecimal.valueOf((100 * CommonUtil.MONTHS_IN_YEAR) / CommonUtil.MONTHS_IN_HALF_YEAR);
+                denominator = BigDecimal.valueOf((100L * CommonUtil.MONTHS_IN_YEAR) / CommonUtil.MONTHS_IN_HALF_YEAR);
             }
             case ANNUALLY -> {
                 tenorInRepaymentFrequencyTerms = convertLoanTenorToRepaymentFrequencyPeriod(LoanRepaymentFrequency.ANNUALLY,
@@ -670,10 +669,10 @@ public class LoanRepaymentScheduleService {
                 tenorInRepaymentFrequencyTerms = loanDetails.getCustomTenor();
                 switch (loanDetails.getCustomTenorDuration()) {
                     case WEEKS->{
-                        denominator = BigDecimal.valueOf(100 * CommonUtil.WEEKS_IN_YEAR);
+                        denominator = BigDecimal.valueOf(100L * CommonUtil.WEEKS_IN_YEAR);
                     }
                     case MONTHS->{
-                        denominator = BigDecimal.valueOf(100 * CommonUtil.MONTHS_IN_YEAR);
+                        denominator = BigDecimal.valueOf(100L * CommonUtil.MONTHS_IN_YEAR);
                     }
                     case QUARTERS->{
                         denominator = BigDecimal.valueOf((100 * CommonUtil.MONTHS_IN_YEAR) / CommonUtil.MONTHS_IN_QUARTER);
@@ -687,9 +686,14 @@ public class LoanRepaymentScheduleService {
 
         BigDecimal interestRate = loanDetails.getInterestRate();
 
+        log.info("interestRate: {}", interestRate);
+        log.info("denominator: {}", denominator);
+
         if (interestRate != null && interestRate.compareTo(BigDecimal.ZERO) != 0) {
-            dailyRate = interestRate.divide(denominator, 2, RoundingMode.HALF_UP);
+            dailyRate = interestRate.divide(denominator, 6, RoundingMode.HALF_UP);
         }
+
+        log.info("daily rate: {}", dailyRate);
 
         EffectiveLoanDetailsDto effectiveLoanDetails = new EffectiveLoanDetailsDto();
         effectiveLoanDetails.setDailyRate(dailyRate);

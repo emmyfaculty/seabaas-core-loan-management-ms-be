@@ -142,7 +142,7 @@ public class EODLoanRepaymentService {
                                 eodLogDataDto.setTotalSuccessful(1);
                                 eodLogDataDto.setLogMessage(String.format("Loan Repayment for %s: %s",
                                                 dueLoanRepayment.getLoanId(), EodStatus));
-                                eodLogDataDto.setHasEocRunEnded(executorIsLast);
+                                eodLogDataDto.setHasActivityRunEnded(executorIsLast);
                                 eodLogDataDto.setActivityName(EOD_LOAN_REPAYMENTS);
                                 eodLogDataDto.setTimeStamp(LocalDateTime.now());
                                 eodLogDataDto.setLogObjects(List.of(eodLogObjectDto));
@@ -193,7 +193,7 @@ public class EODLoanRepaymentService {
                                 eodLogDataDto.setTotalFailed(1);
                                 eodLogDataDto.setLogMessage(String.format("Loan Repayment for %s: %s",
                                                 dueLoanRepayment.getLoanId(), EodStatus));
-                                eodLogDataDto.setHasEocRunEnded(executorIsLast);
+                                eodLogDataDto.setHasActivityRunEnded(executorIsLast);
 
                                 eodLogDataDto.setActivityName(EOD_LOAN_REPAYMENTS);
                                 eodLogDataDto.setTimeStamp(LocalDateTime.now());
