@@ -129,8 +129,7 @@ public class EODService {
 
                 updateLoanRepaymentStatus(accessToken);
                 processScheduledDisbursement(accessToken, loanMap, httpServletRequest, auditMetaInfoDto);
-                eodInterestAccuralService.processInterestAccrualForDisbursedLoans(accessToken, disbursedLoans,
-                                eodRunTriggerDto);
+                
                 overdraftService.OverDraftEODActivites(accessToken, userProfile);
 
                 systemsAuditUtil.populateSuccessCall(auditLogPublisherService, accessToken, userProfile,
