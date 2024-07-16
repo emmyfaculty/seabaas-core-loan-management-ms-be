@@ -963,7 +963,7 @@ public class EODLoanRepaymentService {
                                                                                                                                 + " | Tax charged on "
                                                                                                                                 + charge.getChargeName())
                                                                                                                 .debitAccountNumber(
-                                                                                                                                revenueLedger)
+                                                                                                                        loan.getDisburseAcct())
                                                                                                                 .build();
 
                                                                                                 creditEntries.add(

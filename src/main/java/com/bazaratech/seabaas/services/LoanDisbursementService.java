@@ -486,7 +486,7 @@ public class LoanDisbursementService {
                                                             .debitNarration(eventName + "| Tax charge on for Charge  [" + charge.getName() + "]  |" +
                                                                     " LoanRequest ID[" + loanDisbursement.getRequestId() + "] " +
                                                                     "| Of of total amount of " + taxResponseBodyDto.getData().getCurrency() + ". " + totalPayableCharge)
-                                                            .debitAccountNumber(revenueLedger)
+                                                            .debitAccountNumber(loanDetailDto.getDisbursementAcct())
                                                             .build();
 
                                                     creditEntries.add(taxCreditEntry);
