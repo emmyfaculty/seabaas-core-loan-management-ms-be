@@ -30,6 +30,7 @@ on:
         - gc
         - pp
         - prod
+
 jobs:
   code_quality:
     uses: sterling-retailcore-team/workflow-templates/.github/workflows/code_quality.yml@main
