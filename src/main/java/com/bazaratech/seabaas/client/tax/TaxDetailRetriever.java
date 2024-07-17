@@ -20,17 +20,24 @@ public class TaxDetailRetriever {
 
     public TaxResponseBodyDto retrieveTaxDetails(String taxId, String token) {
 
-        ResponseEntity<TaxResponseBodyDto> response = taxFeignClient.fetchTaxDetails(taxId, token);
+        try {
+            ResponseEntity<TaxResponseBodyDto> response = taxFeignClient.fetchTaxDetails(taxId, token);
 
-        if (response.getStatusCode().is2xxSuccessful()) {
-            if (response.getBody().getData() != null && response.getBody().getData().getTax_values().size() > 0
-                    && response.getBody().getData().getTax_impacted_ledgers().size() > 0) {
-                return response.getBody();
-            } else {
-                log.error("Taxes are not configured for this tax [id={}]. Please configure this tax properly and try again", taxId);
+            if (response.getStatusCode().is2xxSuccessful()) {
+                if (response.getBody().getData() != null && response.getBody().getData().getTax_values().size() > 0
+                        && response.getBody().getData().getTax_impacted_ledgers().size() > 0) {
+                    return response.getBody();
+                } else {
+                    log.error("Taxes are not configured for this tax [id={}]. Please configure this tax properly and try again", taxId);
+                }
+            } else if (response.getStatusCode().is4xxClientError()) {
+                log.error("TaxDetailRetriever | retrieveTaxDetails | Tax with taxId : {} not found", taxId);
             }
-        } else if (response.getStatusCode().is4xxClientError()) {
-            log.error("TaxDetailRetriever | retrieveTaxDetails | Tax with taxId : {} not found", taxId);
+            return null;
+
+        } catch(Exception ex) {
+            log.error("TaxDetailRetriever | error retrieving TaxDetails | Tax with taxId : {} {}", taxId, ex.getMessage());
+
         }
         return null;
     }
