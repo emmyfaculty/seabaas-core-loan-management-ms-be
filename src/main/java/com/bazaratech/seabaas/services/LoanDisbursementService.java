@@ -466,37 +466,41 @@ public class LoanDisbursementService {
                                     chargeAndTaxModels.add(chargeModel);
 
                                     // if this charge is subject to tax, then calculate the tax amount and create a journal for each of the applicable tax.
-                                    charge.getChargeApplicableTaxArray().stream()
-                                            .forEach((applicableTax) -> {
+                                    if (charge.getChargeApplicableTaxArray() != null) {
+                                        charge.getChargeApplicableTaxArray().stream()
+                                                .forEach((applicableTax) -> {
 
-                                                TaxResponseBodyDto taxResponseBodyDto = taxDetailRetriever.retrieveTaxDetails(applicableTax.getTaxId().toString(), CommonUtil.prependBearerToAccessToken(accessToken));
-                                                BigDecimal totalPayableTax = calculateTotalPayableTaxChargeOnLoan(taxResponseBodyDto.getData().getTax_values(), totalPayableCharge);
+                                                    TaxResponseBodyDto taxResponseBodyDto = taxDetailRetriever.retrieveTaxDetails(applicableTax.getTaxId().toString(), CommonUtil.prependBearerToAccessToken(accessToken));
+                                                    if (taxResponseBodyDto != null) {
+                                                        BigDecimal totalPayableTax = calculateTotalPayableTaxChargeOnLoan(taxResponseBodyDto.getData().getTax_values(), totalPayableCharge);
 
-                                                if (totalPayableTax.compareTo(BigDecimal.ZERO) > 0) {
-                                                    CustomerJournalDto.CreditEntries taxCreditEntry = CustomerJournalDto.CreditEntries.builder()
-                                                            .creditAmount(roundBigDecimalAmount(totalPayableTax))
-                                                            .creditNarration(eventName + "| Tax charge on charge [" + charge.getName()
-                                                                    + "]  | LoanRequest ID[" + loanDisbursement.getRequestId() + "] | Of total charge amount of [" + taxResponseBodyDto.getData().getCurrency() + ". " + totalPayableCharge +
-                                                                    "] | on loan disbursement of amount " + taxResponseBodyDto.getData().getCurrency() + ". " + loanDisbursement.getAmount())
-                                                            .creditAccountNumber(taxResponseBodyDto.getData().getTax_impacted_ledgers().get(0).getLedger_code())
-                                                            .build();
+                                                        if (totalPayableTax.compareTo(BigDecimal.ZERO) > 0) {
+                                                            CustomerJournalDto.CreditEntries taxCreditEntry = CustomerJournalDto.CreditEntries.builder()
+                                                                    .creditAmount(roundBigDecimalAmount(totalPayableTax))
+                                                                    .creditNarration(eventName + "| Tax charge on charge [" + charge.getName()
+                                                                            + "]  | LoanRequest ID[" + loanDisbursement.getRequestId() + "] | Of total charge amount of [" + taxResponseBodyDto.getData().getCurrency() + ". " + totalPayableCharge +
+                                                                            "] | on loan disbursement of amount " + taxResponseBodyDto.getData().getCurrency() + ". " + loanDisbursement.getAmount())
+                                                                    .creditAccountNumber(taxResponseBodyDto.getData().getTax_impacted_ledgers().get(0).getLedger_code())
+                                                                    .build();
 
-                                                    CustomerJournalDto.DebitEntries taxDebitEntry = CustomerJournalDto.DebitEntries.builder()
-                                                            .debitAmount(roundBigDecimalAmount(totalPayableTax))
-                                                            .debitNarration(eventName + "| Tax charge on for Charge  [" + charge.getName() + "]  |" +
-                                                                    " LoanRequest ID[" + loanDisbursement.getRequestId() + "] " +
-                                                                    "| Of of total amount of " + taxResponseBodyDto.getData().getCurrency() + ". " + totalPayableCharge)
-                                                            .debitAccountNumber(loanDetailDto.getDisbursementAcct())
-                                                            .build();
+                                                            CustomerJournalDto.DebitEntries taxDebitEntry = CustomerJournalDto.DebitEntries.builder()
+                                                                    .debitAmount(roundBigDecimalAmount(totalPayableTax))
+                                                                    .debitNarration(eventName + "| Tax charge on for Charge  [" + charge.getName() + "]  |" +
+                                                                            " LoanRequest ID[" + loanDisbursement.getRequestId() + "] " +
+                                                                            "| Of of total amount of " + taxResponseBodyDto.getData().getCurrency() + ". " + totalPayableCharge)
+                                                                    .debitAccountNumber(loanDetailDto.getDisbursementAcct())
+                                                                    .build();
 
-                                                    creditEntries.add(taxCreditEntry);
-                                                    debitEntries.add(taxDebitEntry);
+                                                            creditEntries.add(taxCreditEntry);
+                                                            debitEntries.add(taxDebitEntry);
 
-                                                    // create a tax object representing the transaction that will later be logged into the database
-                                                    ChargeAndTaxModel taxModel = createTaxObjectAppendToCollections(loanDetailDto, loanDisbursement, taxResponseBodyDto, totalPayableTax);
-                                                    chargeAndTaxModels.add(taxModel);
-                                                }
-                                            });
+                                                            // create a tax object representing the transaction that will later be logged into the database
+                                                            ChargeAndTaxModel taxModel = createTaxObjectAppendToCollections(loanDetailDto, loanDisbursement, taxResponseBodyDto, totalPayableTax);
+                                                            chargeAndTaxModels.add(taxModel);
+                                                        }
+                                                    }
+                                                });
+                                    }
                                 }
                             });
                 }
@@ -519,31 +523,33 @@ public class LoanDisbursementService {
                                 && entry.getEvent().equalsIgnoreCase(eventName.name()))
                         .forEach((tax) -> {
                             TaxResponseBodyDto taxResponseBodyDto = taxDetailRetriever.retrieveTaxDetails(tax.getEventId(), CommonUtil.prependBearerToAccessToken(accessToken));
-                            BigDecimal totalPayableTax = calculateTotalPayableTaxChargeOnLoan(taxResponseBodyDto.getData().getTax_values(), disbursementModel.getAmount());
+                            if (taxResponseBodyDto != null) {
+                                BigDecimal totalPayableTax = calculateTotalPayableTaxChargeOnLoan(taxResponseBodyDto.getData().getTax_values(), disbursementModel.getAmount());
 
-                            // If totalPayableTax is > 0 then create a journal for the charge
-                            if (totalPayableTax.compareTo(BigDecimal.ZERO) > 0) {
-                                String currency = taxResponseBodyDto.getData().getCurrency();
-                                CustomerJournalDto.CreditEntries taxCreditEntry = CustomerJournalDto.CreditEntries.builder()
-                                        .creditAmount(roundBigDecimalAmount(totalPayableTax))
-                                        .creditNarration(eventName + "| Tax charge for  [" + tax.getChargeName() + "]  |" +
-                                                " Loan ID[" + loanDetailDto.getId() + "] | on loan disbursement of " + currency + ". " + disbursementModel.getAmount())
-                                        .creditAccountNumber(taxResponseBodyDto.getData().getTax_impacted_ledgers().get(0).getLedger_code())
-                                        .build();
+                                // If totalPayableTax is > 0 then create a journal for the charge
+                                if (totalPayableTax.compareTo(BigDecimal.ZERO) > 0) {
+                                    String currency = taxResponseBodyDto.getData().getCurrency();
+                                    CustomerJournalDto.CreditEntries taxCreditEntry = CustomerJournalDto.CreditEntries.builder()
+                                            .creditAmount(roundBigDecimalAmount(totalPayableTax))
+                                            .creditNarration(eventName + "| Tax charge for  [" + tax.getChargeName() + "]  |" +
+                                                    " Loan ID[" + loanDetailDto.getId() + "] | on loan disbursement of " + currency + ". " + disbursementModel.getAmount())
+                                            .creditAccountNumber(taxResponseBodyDto.getData().getTax_impacted_ledgers().get(0).getLedger_code())
+                                            .build();
 
-                                CustomerJournalDto.DebitEntries taxDebitEntry = CustomerJournalDto.DebitEntries.builder()
-                                        .debitAmount(roundBigDecimalAmount(totalPayableTax))
-                                        .debitNarration(eventName + "| Tax charge for  [" + tax.getChargeName() + "]  |" +
-                                                " Loan ID[" + loanDetailDto.getId() + "]")
-                                        .debitAccountNumber(loanDetailDto.getDisbursementAcct())
-                                        .build();
+                                    CustomerJournalDto.DebitEntries taxDebitEntry = CustomerJournalDto.DebitEntries.builder()
+                                            .debitAmount(roundBigDecimalAmount(totalPayableTax))
+                                            .debitNarration(eventName + "| Tax charge for  [" + tax.getChargeName() + "]  |" +
+                                                    " Loan ID[" + loanDetailDto.getId() + "]")
+                                            .debitAccountNumber(loanDetailDto.getDisbursementAcct())
+                                            .build();
 
-                                creditEntries.add(taxCreditEntry);
-                                debitEntries.add(taxDebitEntry);
+                                    creditEntries.add(taxCreditEntry);
+                                    debitEntries.add(taxDebitEntry);
 
-                                // create a chargeAndTax object representing the transaction that will later be logged into the database
-                                ChargeAndTaxModel taxModel = createTaxObjectAppendToCollections(loanDetailDto, disbursementModel, taxResponseBodyDto, totalPayableTax);
-                                chargeAndTaxModels.add(taxModel);
+                                    // create a chargeAndTax object representing the transaction that will later be logged into the database
+                                    ChargeAndTaxModel taxModel = createTaxObjectAppendToCollections(loanDetailDto, disbursementModel, taxResponseBodyDto, totalPayableTax);
+                                    chargeAndTaxModels.add(taxModel);
+                                }
                             }
                         });
             }
