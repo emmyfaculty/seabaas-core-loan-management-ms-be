@@ -4,12 +4,18 @@ import lombok.Getter;
 import lombok.Setter;
 
 import java.math.BigDecimal;
+import java.sql.Timestamp;
+import java.time.LocalDateTime;
+import java.util.UUID;
 
-@Setter
+import com.bazaratech.seabaas.enums.OverdraftContractStatus;
+
+    @Setter
     @Getter
     public class InnerOverDraftResponseDto {
         private String overdraftProduct;
-        private String status;
+        private String productId;
+        private OverdraftContractStatus status;
         private String accountNumber;
         private BigDecimal overdraftLimit;
         private BigDecimal amountOverdrown;
@@ -22,4 +28,14 @@ import java.math.BigDecimal;
         private Long daysLate;
         private BigDecimal penaltyDue;
         private String currency;
+
+        private String accountName;
+        private BigDecimal interestRate;
+        private LocalDateTime expiryDate;
+        private UUID initiatedById;
+        private String initiatedByName;
+        private UUID approvedById;
+        private String approvedByName;
+        private Timestamp dateCreated;
+        private Timestamp dateUpdated;
     }

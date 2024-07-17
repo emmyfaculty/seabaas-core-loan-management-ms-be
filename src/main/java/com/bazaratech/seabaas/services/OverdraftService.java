@@ -38,6 +38,7 @@ import com.bazaratech.seabaas.dto.request.OverdraftTransactionDto;
 import com.bazaratech.seabaas.dto.response.JournalResponseStatus;
 import com.bazaratech.seabaas.dto.response.RecordDashboardSummaryDto;
 import com.bazaratech.seabaas.enums.AccountEventEnum;
+import com.bazaratech.seabaas.enums.OverdraftContractStatus;
 import com.bazaratech.seabaas.enums.OverdraftTransactionTypeEnum;
 import com.bazaratech.seabaas.enums.ProductTypeEnum;
 import com.bazaratech.seabaas.exceptions.InternalErrorException;
@@ -141,7 +142,7 @@ public class OverdraftService {
             overdraftContractModel.setMinPrincipalLimit(productResponseDto.getResponseData().getMinLoanPrincipal());
             overdraftContractModel.setTotalPrincipal(BigDecimal.ZERO);
             overdraftContractModel.setInterestRate(overdraftContractDto.getInterestRate());
-            overdraftContractModel.setStatus("ACTIVE");
+            overdraftContractModel.setStatus(OverdraftContractStatus.INACTIVE);
             overdraftContractModel.setCurrency(productResponseDto.getResponseData().getCurrency());
             overdraftContractModel.setDueDateDuration(overdraftContractDto.getTenorPeriod());
             overdraftContractModel.setDueDateDurationValue(overdraftContractDto.getTenor());
@@ -257,7 +258,7 @@ public class OverdraftService {
             throw new InternalErrorException("Overdraft contract has outstanding balance");
         }
 
-        overdraftContractModel.setStatus("INACTIVE");
+        overdraftContractModel.setStatus(OverdraftContractStatus.CLOSED);
 
         // Update Account number, to include overdraft
         AccountUpdateRequestDto accountUpdateRequestDto = new AccountUpdateRequestDto();
@@ -336,11 +337,20 @@ public class OverdraftService {
     public OverdraftSessionModel registerOverdraftTransaction(OverdraftTransactionDto newOverdraftTransaction) {
 
         Optional<OverdraftContractModel> overdraftContractPromise = overdraftContractRepository
-                .findByAccountNumberAndStatus(newOverdraftTransaction.getAccountNumber(), "ACTIVE");
+                .findByAccountNumber(newOverdraftTransaction.getAccountNumber());
 
         if (overdraftContractPromise.isPresent()) {
 
             OverdraftContractModel overdraftContract = overdraftContractPromise.get();
+
+            if(overdraftContract.getStatus().equals(OverdraftContractStatus.CLOSED) || overdraftContract.getStatus().equals(OverdraftContractStatus.EXPIRED)){
+                throw new InternalErrorException("Overdraft contract is invalid"); 
+            } else if(overdraftContract.getStatus().equals(OverdraftContractStatus.INACTIVE)){
+                overdraftContract.setStatus(OverdraftContractStatus.ACTIVE);
+                overdraftContractRepository.save(overdraftContract);
+            }
+
+
 
             log.info("Overdraft Session: {}", newOverdraftTransaction);
 
@@ -351,6 +361,9 @@ public class OverdraftService {
 
                 if (overdraftSessionPromise.isPresent()) {
                     OverdraftSessionModel currentOverdraftSession = overdraftSessionPromise.get();
+
+                    
+                    
 
                     log.info("Overdraft Session getMaxPrincipalimit: {}", overdraftContract.getMaxPrincipalLimit());
                     log.info("Overdraft Session getPrincipal: {}", currentOverdraftSession.getPrincipal());
@@ -605,7 +618,7 @@ public class OverdraftService {
         // check for expired overdraft contracts and set to inactive
         for (OverdraftContractModel overdraftContract : activeOverdraftContracts) {
            if(overdraftContract.getExpiryDate() != null && overdraftContract.getExpiryDate().isBefore(LocalDateTime.now())){
-               overdraftContract.setStatus("INACTIVE");
+               overdraftContract.setStatus(OverdraftContractStatus.EXPIRED);
                overdraftContractRepository.save(overdraftContract);
 
                 log.info("Overdraft Session | Overdraft contract has expired");
@@ -622,7 +635,7 @@ public class OverdraftService {
                 OverdraftContractModel overdraftContract = overdraftContractPromise.get();
 
                 // check if overdraft contract is inactive and has no outstanding balance then make overdraft session inactive
-                if(overdraftContract.getStatus().equals("INACTIVE") && overdraftContract.getTotalPrincipal().equals(BigDecimal.ZERO)){
+                if((overdraftContract.getStatus() !=  OverdraftContractStatus.ACTIVE) && overdraftContract.getTotalPrincipal().equals(BigDecimal.ZERO)){
                     overdraftSession.setStatus("INACTIVE");
                     overdraftSessionRepository.save(overdraftSession);
 

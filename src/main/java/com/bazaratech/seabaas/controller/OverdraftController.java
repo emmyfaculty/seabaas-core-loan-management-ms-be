@@ -167,6 +167,16 @@ public class OverdraftController {
         innerResponse.setInterest(overdraftContract.getInterestRate());
         innerResponse.setPrincipalBalance(overdraftContract.getMaxPrincipalLimit().subtract(overdraftContract.getTotalPrincipal()));
         innerResponse.setCurrency(overdraftContract.getCurrency());
+        innerResponse.setAccountName(overdraftContract.getAccountName());
+        innerResponse.setInterestRate(overdraftContract.getInterestRate());
+        innerResponse.setExpiryDate(overdraftContract.getExpiryDate());
+        innerResponse.setInitiatedById(overdraftContract.getCustomerId());
+        innerResponse.setInitiatedByName(overdraftContract.getAccountName());
+        innerResponse.setApprovedById(overdraftContract.getCustomerId());
+        innerResponse.setApprovedByName(overdraftContract.getAccountName());
+        innerResponse.setDateCreated(overdraftContract.getDateCreated());
+        innerResponse.setDateUpdated(overdraftContract.getDateUpdated());
+
 
         if (activeOverdraft.isPresent()) {
             OverdraftSessionModel session = activeOverdraft.get();
@@ -207,6 +217,7 @@ public class OverdraftController {
         String token = retrieveToken(authorizationHeader);
         
         UserProfileDto userProfile = CommonUtil.getUserDetails(retrieveUserDetailsService, token);
+        
         return ResponseEntity.ok(overdraftService.getOverdraftTransactionsPerCustomer(customerUUID, CommonUtil.pageable(page,size))); 
     }
 
