@@ -28,14 +28,10 @@ public class TaxDetailRetriever {
                 return response.getBody();
             } else {
                 log.error("Taxes are not configured for this tax [id={}]. Please configure this tax properly and try again", taxId);
-                throw new UnProcessableEntityException("Taxes are not configured for this tax [id=" + taxId + "]." +
-                        "Please configure this tax properly and try again");
             }
         } else if (response.getStatusCode().is4xxClientError()) {
-            log.error("Tax with taxId : {} not found", taxId);
-            throw new NotFoundException("Tax with taxId : " + taxId + " not found");
-        } else {
-            throw new InternalErrorException("An error occurred while fetching tax");
+            log.error("TaxDetailRetriever | retrieveTaxDetails | Tax with taxId : {} not found", taxId);
         }
+        return null;
     }
 }

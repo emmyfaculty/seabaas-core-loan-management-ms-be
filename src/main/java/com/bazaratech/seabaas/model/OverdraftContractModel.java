@@ -1,6 +1,7 @@
 package com.bazaratech.seabaas.model;
 
 import com.bazaratech.seabaas.enums.LoanTenorPeriod;
+import com.bazaratech.seabaas.enums.OverdraftContractStatus;
 
 import io.micrometer.common.lang.Nullable;
 import jakarta.persistence.Column;
@@ -64,8 +65,9 @@ public class OverdraftContractModel {
     @Column(name = "lm_interest_rate")
     private BigDecimal interestRate;
 
+    @Enumerated(EnumType.STRING)
     @Column(name = "lm_status")
-    private String status;
+    private OverdraftContractStatus status;
 
     @Column(name = "lm_currency")
     private String currency;
