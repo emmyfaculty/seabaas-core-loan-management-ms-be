@@ -1,4 +1,3 @@
 * @sterling-retailcore-team/releasemgt
-
 # These two lines MUST be last in the CODEOWNERS file.
 .github/CODEOWNERS @sterling-retailcore-team/admins
