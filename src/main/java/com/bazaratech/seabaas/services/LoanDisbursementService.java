@@ -73,6 +73,7 @@ public class LoanDisbursementService {
     private List<CustomerJournalDto.DebitEntries> debitEntries;
     private Collection<ChargeAndTaxModel> chargeAndTaxModels;
     private AccountRetrieverClient accountRetrieverClient;
+    private final LoanAssetRepository loanAssetRepository;
 
     @Autowired
     public LoanDisbursementService(final LoanRepository loanRepository, LoanRestructuringRepository loanRestructuringRepository, final RetrieveProductCreditFactoryDetails productDetails, final ChargeDetailRetriever chargeDetailsRetriever,
@@ -81,7 +82,7 @@ public class LoanDisbursementService {
                                    final EquityContributionRepository equityContributionRepository,
                                    final RetrieveUserDetailsService retrieveUserDetailsService, final LoanDisbursementsRepository loanDisbursementsRepository, LoanRepaymentScheduleService loanRepaymentScheduleService, LoanRepaymentScheduleRepository loanRepaymentScheduleRepository,
                                    final EmailNotificationService emailNotificationService, final InAppNotificationService inAppNotificationService,
-                                   final ChargeService chargeService) {
+                                   final ChargeService chargeService, LoanAssetRepository loanAssetRepository) {
         this.loanRepository = loanRepository;
         this.loanRestructuringRepository = loanRestructuringRepository;
         this.productDetails = productDetails;
@@ -100,6 +101,7 @@ public class LoanDisbursementService {
         this.emailNotificationService = emailNotificationService;
         this.inAppNotificationService = inAppNotificationService;
         this.chargeService = chargeService;
+        this.loanAssetRepository = loanAssetRepository;
     }
 
     public void disburseLoanToCustomer(LoanRequestModel loanRequest, Collection<LoanDisbursementModel> loanDisbursements, String accessToken, Map<String, String> loanMap,
@@ -217,6 +219,7 @@ public class LoanDisbursementService {
                         loanRequest.setIsLoanRecord(false);
                         loanRequest.setIsLoanDraft(false);
                         loanRequestRepository.save(loanRequest);
+                        updateLoanCollateralWithLoanId(loanRequest.getRequestId(), updatedLoanModel.getLoanId());
 
                         auditMetaInfoDto.setLoanAmount(loanModel.getPrincipal().toString());
                         auditMetaInfoDto.setLoanProduct(loanModel.getPrincipal().toString());
@@ -268,9 +271,15 @@ public class LoanDisbursementService {
         }
     }
 
+    private void updateLoanCollateralWithLoanId(UUID requestId, UUID loanId) {
+        loanAssetRepository.findAllByRequestId(requestId).stream()
+                .peek(loanRequest -> loanRequest.setLoanId(loanId))
+                .forEach(loanAssetRepository::save);
+    }
+
     private void updateAndSaveDisbursements(LoanRequestModel loanRequest, Collection<LoanDisbursementModel> updatedLoanDisbursementModels, String customerJournalRequestString,
                                             JournalResponseStatus journalStatusResponse) {
-        updatedLoanDisbursementModels.stream()
+        updatedLoanDisbursementModels
                 .forEach(disbursement -> {
                     disbursement.setJournal_request_body(customerJournalRequestString);
                     disbursement.setJournal_response_body(journalStatusResponse.getJournal_response_body());
@@ -282,7 +291,7 @@ public class LoanDisbursementService {
 
     private void updateAndSaveChargesAndTaxes(LoanRequestModel loanRequest, String customerJournalRequestString,
                                               JournalResponseStatus journalStatusResponse) {
-        chargeAndTaxModels.stream()
+        chargeAndTaxModels
                 .forEach(chargeAndTaxModel -> {
                     chargeAndTaxModel.setJournalPosted(journalStatusResponse.is_posting_success());
                     chargeAndTaxModel.setChargeTaxRequestJson(customerJournalRequestString);
