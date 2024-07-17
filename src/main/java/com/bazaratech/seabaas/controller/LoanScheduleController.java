@@ -70,6 +70,7 @@ public class LoanScheduleController {
 
         token = retrieveToken(authorizationHeader);
         UserProfileDto userProfile = CommonUtil.getUserDetails(retrieveUserDetailsService, token);
+        //UserProfileDto userProfile = new UserProfileDto();
 
         if (isRequest.equals("TRUE"))
             isRequest = true;
