@@ -705,7 +705,7 @@ public class CommonUtil {
                 //TODO: Include customer group obligor limit when a customer group is created
             }
 
-            if (obligorLimit.compareTo(totalAfterNewLoan) < 0) {
+            if (obligorLimit != null && obligorLimit.compareTo(totalAfterNewLoan) < 0) {
                 throw new InsufficientFundsException(String.format(
                         "The customer's principal loan amount exceeds the allowed obligor limit. Configured obligor limit: '%s'. Total principal amounts: '%s'. Please reduce the principal amount to proceed",
                         obligorLimit.setScale(2, RoundingMode.CEILING),

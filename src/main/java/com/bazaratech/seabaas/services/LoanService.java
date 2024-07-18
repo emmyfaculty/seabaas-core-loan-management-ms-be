@@ -286,7 +286,7 @@ public class LoanService {
 
         BigDecimal obligorLimit;
 
-        obligorLimit = retrieveProductDetails.retrieveObligorLimit(CUSTOMER_CATEGORY, "Bearer "+token);
+        obligorLimit = retrieveProductDetails.retrieveGlobalObligorLimit(CUSTOMER_CATEGORY, "Bearer "+token);
 
 
         customerWithinAllowedObligorLimit(loanRepository, overdraftContractRepository, customerObligorLimitRepository, loanDto,obligorLimit);
@@ -671,7 +671,7 @@ public class LoanService {
         tokenMap.put("ACCESS_TOKEN", token);
         LoanDto updatedLoan = request.getLoan();
         product = retrieveProductDetails.retrieveProductDetails(updatedLoan.getProductId());
-        BigDecimal obligorLimit = retrieveProductDetails.retrieveObligorLimit(CUSTOMER_CATEGORY,"Bearer "+token);
+        BigDecimal obligorLimit = retrieveProductDetails.retrieveGlobalObligorLimit(CUSTOMER_CATEGORY,"Bearer "+token);
 
         customerWithinAllowedObligorLimit(loanRepository, overdraftContractRepository, customerObligorLimitRepository, request.getLoan(),obligorLimit);
 
@@ -1145,7 +1145,7 @@ public class LoanService {
         try{
         if (request.getLoan() != null && request.getLoan().getProductId() != null && request.getLoan().getProductId().toString().isEmpty()) {
             product = retrieveProductDetails.retrieveProductDetails(request.getLoan().getProductId());
-            BigDecimal obligorLimit = retrieveProductDetails.retrieveObligorLimit(CUSTOMER_CATEGORY,"Bearer "+token);
+            BigDecimal obligorLimit = retrieveProductDetails.retrieveGlobalObligorLimit(CUSTOMER_CATEGORY,"Bearer "+token);
 
             RequestBodyWrapperDto requestDto = new RequestBodyWrapperDto();
             BeanUtils.copyProperties(request, requestDto);
@@ -1206,7 +1206,7 @@ public class LoanService {
 
         try {
         //product = retrieveProductDetails.retrieveProductDetails(request.getLoan().getProductId());
-        BigDecimal obligorLimit = retrieveProductDetails.retrieveObligorLimit(CUSTOMER_CATEGORY,"Bearer "+token);
+        BigDecimal obligorLimit = retrieveProductDetails.retrieveGlobalObligorLimit(CUSTOMER_CATEGORY,"Bearer "+token);
 
         RequestBodyWrapperDto requestDto = mapper.convertValue(request,RequestBodyWrapperDto.class);
 

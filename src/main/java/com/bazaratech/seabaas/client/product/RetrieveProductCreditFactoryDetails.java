@@ -57,17 +57,24 @@ public class RetrieveProductCreditFactoryDetails {
      * @param token
      * @return
      */
-    public BigDecimal retrieveObligorLimit(String customerCategory, String token){
-        ResponseEntity<ObligorLimitResponseDto> obligorLimitDetails = productRetrieverClient.fetchObligorLimitDetails(customerCategory, token);
+    public BigDecimal retrieveGlobalObligorLimit(String customerCategory, String token){
 
-        if (obligorLimitDetails.getStatusCode().is2xxSuccessful()) {
+        try {
 
-            return obligorLimitDetails.getBody().getResponseData() != null ?
-                    obligorLimitDetails.getBody().getResponseData().get(0).getAllowedAmount() : BigDecimal.ZERO;
-        } else if (obligorLimitDetails.getStatusCode().is4xxClientError() ) {
-            return BigDecimal.ZERO;
-        } else {
-            throw new InternalErrorException("Oops! An error occurred while processing your request. Kindly contact systems administrator");
+            ResponseEntity<ObligorLimitResponseDto> obligorLimitDetails = productRetrieverClient.fetchObligorLimitDetails(customerCategory, token);
+
+            if (obligorLimitDetails.getStatusCode().is2xxSuccessful()) {
+
+                return obligorLimitDetails.getBody().getResponseData() != null ?
+                        obligorLimitDetails.getBody().getResponseData().get(0).getAllowedAmount() : null;
+            } else if (obligorLimitDetails.getStatusCode().is4xxClientError()) {
+                log.error("RetrieveProductCreditFactoryDetails | retrieveGlobalObligorLimit | {} not found", customerCategory);
+            } else {
+                log.error("RetrieveProductCreditFactoryDetails | retrieveGlobalObligorLimit | {} not found", customerCategory);
+            }
+        } catch(Exception ex) {
+            log.error("RetrieveProductCreditFactoryDetails | retrieveGlobalObligorLimit | {} not found", customerCategory);
         }
+        return null;
     }
 }

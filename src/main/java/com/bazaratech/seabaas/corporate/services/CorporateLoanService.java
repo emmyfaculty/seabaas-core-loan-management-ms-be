@@ -56,7 +56,6 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.*;
-import java.util.concurrent.atomic.AtomicReference;
 import java.util.stream.Collectors;
 
 import static com.bazaratech.seabaas.util.CommonUtil.*;
@@ -145,7 +144,7 @@ public class CorporateLoanService {
         //retrieving the product to validate all the product related checks before creating the loan
         try {
             product = retrieveProductDetails.retrieveProductDetails(request.getLoan().getProductId());
-            BigDecimal obligorLimit = retrieveProductDetails.retrieveObligorLimit(CUSTOMER_CATEGORY, "Bearer "+token);
+            BigDecimal obligorLimit = retrieveProductDetails.retrieveGlobalObligorLimit(CUSTOMER_CATEGORY, "Bearer "+token);
 
             customerWithinAllowedObligorLimit(loanRepository, overdraftContractRepository, customerObligorLimitRepository, request.getLoan(),obligorLimit);
 
@@ -388,7 +387,7 @@ public class CorporateLoanService {
         tokenMap.put("ACCESS_TOKEN", token);
         LoanDto updatedLoan = request.getLoan();
         ProductResponseDto product = retrieveProductDetails.retrieveProductDetails(updatedLoan.getProductId());
-        BigDecimal obligorLimit = retrieveProductDetails.retrieveObligorLimit(CUSTOMER_CATEGORY, "Bearer "+token);
+        BigDecimal obligorLimit = retrieveProductDetails.retrieveGlobalObligorLimit(CUSTOMER_CATEGORY, "Bearer "+token);
 
         customerWithinAllowedObligorLimit(loanRepository, overdraftContractRepository, customerObligorLimitRepository, request.getLoan(),obligorLimit);
 
@@ -783,7 +782,7 @@ public class CorporateLoanService {
         try{
             if (request.getLoan() != null && request.getLoan().getProductId() != null && request.getLoan().getProductId().toString().isEmpty()) {
                 product = retrieveProductDetails.retrieveProductDetails(request.getLoan().getProductId());
-                BigDecimal obligorLimit = retrieveProductDetails.retrieveObligorLimit(CUSTOMER_CATEGORY,"Bearer "+token);
+                BigDecimal obligorLimit = retrieveProductDetails.retrieveGlobalObligorLimit(CUSTOMER_CATEGORY,"Bearer "+token);
 
                 RequestBodyWrapperDto requestDto = new RequestBodyWrapperDto();
                 BeanUtils.copyProperties(request, requestDto);
@@ -835,7 +834,7 @@ public class CorporateLoanService {
 
         try {
             //product = retrieveProductDetails.retrieveProductDetails(request.getLoan().getProductId());
-            BigDecimal obligorLimit = retrieveProductDetails.retrieveObligorLimit(CUSTOMER_CATEGORY,"Bearer "+token);
+            BigDecimal obligorLimit = retrieveProductDetails.retrieveGlobalObligorLimit(CUSTOMER_CATEGORY,"Bearer "+token);
 
             RequestBodyWrapperDto requestDto = mapper.convertValue(request,RequestBodyWrapperDto.class);
 
