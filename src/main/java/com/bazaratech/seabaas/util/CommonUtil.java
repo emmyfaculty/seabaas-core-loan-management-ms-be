@@ -42,6 +42,7 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.*;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.stream.Collectors;
 
 @Slf4j
@@ -333,7 +334,7 @@ public class CommonUtil {
         return loanType != null && loanType.equals(LoanTypesEnum.OVERDRAFT);
     }
 
-    public static  LoanResponseBodyDto getLoanResponseBodyDto(LoanModel existingLoan, LoanRequestRepository loanRequestRepository, LoanAssetRepository loanAssetRepository, String token, CollateralDocumentsClient collateralDocumentClient) {
+    public static  LoanResponseBodyDto getLoanResponseBodyDto(LoanModel existingLoan, LoanRequestRepository loanRequestRepository, LoanAssetRepository loanAssetRepository, String token, CollateralDocumentsClient collateralDocumentClient, AdditionalFacilityDetailsRepo additionalFacilityDetailsRepo) {
         loanResponse = new LoanResponseBodyDto();
         loanResponse.setLoan(convertModelToDto(existingLoan));
         loanResponse.setLoanAccount(existingLoan.getLoanAccount());
@@ -373,13 +374,20 @@ public class CommonUtil {
                     loanResponse.setCollaterals(loanAssetModelList);
                 });
         }catch (Exception e){
-            log.error("CommonUtil | getLoanResponseBodyDto | Exception: {}",e.getLocalizedMessage());
+            log.error("CommonUtil | getLoanResponseBodyDto | Collateral | Exception: {}",e.getLocalizedMessage());
+        }
+
+        try {
+            additionalFacilityDetailsRepo.findByRequestId(existingLoan.getLoanId()).forEach(additionalDetails -> loanResponse.setAdditionalFacilityDetails(additionalDetails));
+
+        }catch (Exception e){
+            log.error("CommonUtil | getLoanResponseBodyDto | additionalFacilityDetailsRepo | Exception: {}",e.getLocalizedMessage());
         }
 
         return loanResponse;
     }
 
-    public static  LoanResponseBodyDto getLoanResponseBodyDto(LoanRequestModel existingLoanRequest, LoanAssetRepository loanAssetRepository, String token, CollateralDocumentsClient collateralDocumentsClient) {
+    public static  LoanResponseBodyDto getLoanResponseBodyDto(LoanRequestModel existingLoanRequest, LoanAssetRepository loanAssetRepository, String token, CollateralDocumentsClient collateralDocumentsClient, AdditionalFacilityDetailsRepo additionalFacilityDetailsRepo) {
         loanResponse = new LoanResponseBodyDto();
         loanResponse.setLoan(convertModelToDto(existingLoanRequest));
         loanResponse.setLoanAccount(existingLoanRequest.getLoanAccount());
@@ -416,6 +424,13 @@ public class CommonUtil {
             loanResponse.setCollaterals(loanAssetList);
         }catch (Exception e){
             log.error("CommonUtil | getLoanResponseBodyDto | Exception: {}",e.getLocalizedMessage());
+        }
+
+        try {
+            additionalFacilityDetailsRepo.findByRequestId(existingLoanRequest.getRequestId()).forEach(additionalDetails -> loanResponse.setAdditionalFacilityDetails(additionalDetails));
+
+        }catch (Exception e){
+            log.error("CommonUtil | getLoanResponseBodyDto | additionalFacilityDetailsRepo | Exception: {}",e.getLocalizedMessage());
         }
 
         return loanResponse;
@@ -750,5 +765,29 @@ public class CommonUtil {
 
         throw new LoanModificationException("Access denied: " + errorMessage,
                 HttpStatus.FORBIDDEN);
+    }
+    public static AdditionalFacilityDetailsModel associateAdditionalDetailsToLoan(AdditionalFacilityDetailsModel additionalFacilityDetails, UUID requestId, AdditionalFacilityDetailsRepo additionalFacilityDetailsRepo) {
+        try {
+            additionalFacilityDetails.setRequestId(requestId);
+            return additionalFacilityDetailsRepo.save(additionalFacilityDetails);
+        }catch (Exception e){
+            log.error("CommonUtil | associateAdditionalDetailsToLoan | Exception: {}", e.getLocalizedMessage());
+
+            return null;
+        }
+    }
+
+    public static AdditionalFacilityDetailsModel updateAdditionalDetails(AdditionalFacilityDetailsModel newAdditionalDetails, AdditionalFacilityDetailsRepo additionalFacilityDetailsRepo,UUID requestId){
+        AtomicReference<AdditionalFacilityDetailsModel> additionalFacilityUpdate = new AtomicReference<>(new AdditionalFacilityDetailsModel());
+        additionalFacilityDetailsRepo.findByRequestId(requestId)
+                .forEach(additionalDetails ->{
+                    additionalDetails.setBusinessLines(newAdditionalDetails.getBusinessLines());
+                    additionalDetails.setLegalStatus(newAdditionalDetails.getLegalStatus());
+                    additionalDetails.setSubSector(newAdditionalDetails.getSubSector());
+                    additionalDetails.setRelationshipType(newAdditionalDetails.getRelationshipType());
+                    additionalFacilityUpdate.set(additionalFacilityDetailsRepo.save(additionalDetails));
+                });
+
+        return additionalFacilityUpdate.get();
     }
 }
