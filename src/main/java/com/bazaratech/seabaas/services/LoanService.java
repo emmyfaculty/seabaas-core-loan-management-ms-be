@@ -151,6 +151,12 @@ public class LoanService {
             product = retrieveProductDetails.retrieveProductDetails(request.getLoan().getProductId());
             validateObligorLimit(request.getLoan(), token);
 
+            boolean isValidationSuccess = validatePortfolioLimit(product,loanRequestRepository, repaymentScheduleRepository,request, loanRepository);
+
+            if (!isValidationSuccess){
+                throw new BadRequestException("The booked loans exceed the portfolio limit. Please try with smaller principal amounts.");
+            }
+
         } catch (Exception e) {
             try {
                 startTime = LocalDateTime.now();

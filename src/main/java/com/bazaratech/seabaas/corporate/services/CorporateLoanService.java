@@ -144,6 +144,12 @@ public class CorporateLoanService {
         //retrieving the product to validate all the product related checks before creating the loan
         try {
             product = retrieveProductDetails.retrieveProductDetails(request.getLoan().getProductId());
+
+            boolean isValidationSuccess = validatePortfolioLimit(product,loanRequestRepository, repaymentScheduleRepository,request, loanRepository);
+
+            if (!isValidationSuccess){
+                throw new BadRequestException("The booked loans exceed the portfolio limit. Please try with smaller principal amounts.");
+            }
             BigDecimal obligorLimit = retrieveProductDetails.retrieveGlobalObligorLimit(CUSTOMER_CATEGORY, "Bearer "+token);
 
             customerWithinAllowedObligorLimit(loanRepository, overdraftContractRepository, customerObligorLimitRepository, request.getLoan(),obligorLimit);

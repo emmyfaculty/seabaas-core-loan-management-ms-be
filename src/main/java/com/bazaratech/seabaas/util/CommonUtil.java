@@ -12,7 +12,9 @@ import com.bazaratech.seabaas.configs.PropConfigs;
 import com.bazaratech.seabaas.dto.AccountingEntryDto;
 import com.bazaratech.seabaas.dto.LoanDto;
 import com.bazaratech.seabaas.dto.LoanRepaymentDto;
+import com.bazaratech.seabaas.dto.ProductResponseDto;
 import com.bazaratech.seabaas.dto.request.ImpactedLedgerDto;
+import com.bazaratech.seabaas.dto.request.RequestBodyWrapperDto;
 import com.bazaratech.seabaas.dto.response.ChargeResponseBodyDto;
 import com.bazaratech.seabaas.dto.response.LoanResponseBodyDto;
 import com.bazaratech.seabaas.dto.response.LoanResponseDto;
@@ -766,6 +768,70 @@ public class CommonUtil {
         throw new LoanModificationException("Access denied: " + errorMessage,
                 HttpStatus.FORBIDDEN);
     }
+
+    public static boolean validatePortfolioLimit(ProductResponseDto product, LoanRequestRepository loanRequestRepository,
+                                                 LoanRepaymentScheduleRepository repaymentScheduleRepository,
+                                                 RequestBodyWrapperDto request, LoanRepository loanRepository) {
+        // Initialize the total disbursed amounts
+        boolean isValidationSuccess = true;
+        BigDecimal totalDisbursedAmounts = BigDecimal.ZERO;
+
+        try {
+            // Get portfolio limit and product ID
+            String portfolioLimitStr = Optional.ofNullable(product)
+                    .map(ProductResponseDto::getResponseData)
+                    .map(ProductResponseDto.ProductDataDto::getPortfolioLimit)
+                    .orElse("0");
+            UUID productId = Optional.ofNullable(product)
+                    .map(ProductResponseDto::getResponseData)
+                    .map(ProductResponseDto.ProductDataDto::getId)
+                    .orElse(null);
+
+            log.info("CommonUtil | validatePortfolioLimit | portfolioLimit: {}", portfolioLimitStr);
+
+            BigDecimal portfolioLimit = new BigDecimal(portfolioLimitStr);
+
+            if (portfolioLimit.compareTo(BigDecimal.ZERO) > 0 && productId != null) {
+                // Process active loans to calculate total disbursed amounts
+                List<LoanRequestModel> activeLoans = loanRequestRepository.findByProductIdAndRequestStatusOrderByDateCreatedDesc(productId, RequestStatusEnum.ACTIVE);
+
+                totalDisbursedAmounts = activeLoans.stream()
+                        .flatMap(loanRequest -> repaymentScheduleRepository.findByLoanId(loanRequest.getLoanId()).stream())
+                        .filter(repaymentSchedule -> repaymentSchedule.getPaymentStatus() != LoanRepaymentStatus.PAID)
+                        .map(repaymentSchedule -> {
+                            if (repaymentSchedule.getPaymentStatus().equals(LoanRepaymentStatus.PARTIALLY_PAID)) {
+                                return repaymentSchedule.getPrincipal().subtract(Optional.ofNullable(repaymentSchedule.getPrincipalPaid()).orElse(BigDecimal.ZERO));
+                            } else {
+                                return repaymentSchedule.getPrincipal();
+                            }
+                        })
+                        .reduce(BigDecimal.ZERO, BigDecimal::add);
+
+                // Log intermediate results
+                log.info("CommonUtil | validatePortfolioLimit | totalDisbursedAmounts after repayment calculations: {}", totalDisbursedAmounts);
+
+                // Add principal amounts from loan requests
+                totalDisbursedAmounts = activeLoans.stream()
+                        .map(loanRequest -> loanRequest.getPrincipal().setScale(2, RoundingMode.CEILING))
+                        .reduce(totalDisbursedAmounts, BigDecimal::add);
+
+                // Log final results
+                log.info("CommonUtil | validatePortfolioLimit | portfolioLimit: {} | totalDisbursedAmounts: {}", portfolioLimit, totalDisbursedAmounts);
+
+                // Compare total disbursed amounts with portfolio limit
+                if (totalDisbursedAmounts.compareTo(portfolioLimit) > 0) {
+                    isValidationSuccess = false;
+                    log.error("The booked loans exceed the portfolio limit. Please try with smaller principal amounts. Portfolio limit: {} | Total Loan Amounts: {}", portfolioLimit, totalDisbursedAmounts);
+                }
+            } else {
+                log.info("CommonUtil | validatePortfolioLimit | No portfolioLimit set for this product: {}", productId);
+            }
+        } catch (Exception e) {
+            log.error("CommonUtil | validatePortfolioLimit | Exception: {}", e.getLocalizedMessage(), e);
+        }
+
+        return isValidationSuccess;
+}
     public static AdditionalFacilityDetailsModel associateAdditionalDetailsToLoan(AdditionalFacilityDetailsModel additionalFacilityDetails, UUID requestId, AdditionalFacilityDetailsRepo additionalFacilityDetailsRepo) {
         try {
             additionalFacilityDetails.setRequestId(requestId);

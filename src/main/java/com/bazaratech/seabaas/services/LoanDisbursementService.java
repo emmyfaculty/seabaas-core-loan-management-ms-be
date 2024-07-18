@@ -209,7 +209,7 @@ public class LoanDisbursementService {
                         LoanModel updatedLoanModel = loanRepository.save(loanModel);
                         loanId = updatedLoanModel.getLoanId();
                         UUID finalLoanId = loanId;
-                        loanDisbursements.stream()
+                        loanDisbursements
                                 .forEach(disbursementModel -> {
                                     disbursementModel.setLoanId(finalLoanId);
                                     loanDisbursementsRepository.save(disbursementModel);
@@ -220,6 +220,7 @@ public class LoanDisbursementService {
                         loanRequest.setIsLoanRequest(false);
                         loanRequest.setIsLoanRecord(false);
                         loanRequest.setIsLoanDraft(false);
+                        loanRequest.setRequestStatus(RequestStatusEnum.INACTIVE);
                         loanRequestRepository.save(loanRequest);
                         updateLoanCollateralWithLoanId(loanRequest.getRequestId(), updatedLoanModel.getLoanId());
                         updateAdditionalFacilityDetailsWithLoanId(loanRequest.getRequestId(), updatedLoanModel.getLoanId());
