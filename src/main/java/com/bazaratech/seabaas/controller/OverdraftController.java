@@ -215,6 +215,7 @@ public class OverdraftController {
         UserProfileDto userProfile = CommonUtil.getUserDetails(retrieveUserDetailsService, token);
         
         return ResponseEntity.ok(overdraftService.getOverdraftContractsPerCustomer(customerUUID, CommonUtil.pageable(page,size)));
+
     }
 
     @GetMapping(value = "/get-overdraft-session-by-overdraft-id", produces = MediaType.APPLICATION_JSON_VALUE)
