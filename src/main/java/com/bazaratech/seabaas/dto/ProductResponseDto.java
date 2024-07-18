@@ -61,6 +61,7 @@ public class ProductResponseDto {
         private String productCategoryName;
         private UUID productTypeId;
         private String productTypeName;
+        private String portfolioLimit;
         @JsonProperty("accountingEntry")
         private List<AccountingEntryDto> accountingEntry;
         @JsonProperty("productEligibilityCriteria")

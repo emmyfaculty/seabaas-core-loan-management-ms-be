@@ -70,6 +70,7 @@ public class LoanRestructuringService {
     public static final String REVIEW_RESTRUCTURING_REQUEST_AUTHORITY = "AUTORIZE_BOOKING_OR_RESTRUCTURING_REQUEST_OR_LIQUIDATION_OR_WRITE_OFF_REQUESTS";
     Map<String, String> changedFields = new HashMap<>();
     private final CollateralDocumentsClient collateralDocumentsClient;
+    private final AdditionalFacilityDetailsRepo additionalFacilityDetailsRepo;
 
     @Transactional
     public ResponseBodyWrapperDto<LoanResponseBodyDto>requestLoanRestructuring(LoanRestructureRequestDto request,
@@ -301,7 +302,7 @@ public class LoanRestructuringService {
             loanRequestModel.setLastModifiedById(userProfile.getId());
             loanRequestModel.setLastModifiedDate(getCurrentTimestamp());
             LoanRequestModel updatedLoanRequest = loanRequestRepository.save(loanRequestModel);
-            return getLoanResponseBodyDto(updatedLoanRequest, loanAssetRepository, token, collateralDocumentsClient);
+            return getLoanResponseBodyDto(updatedLoanRequest, loanAssetRepository, token, collateralDocumentsClient,additionalFacilityDetailsRepo);
         }
 
         if (isACorporateLoan(loanRequestModel.getLoanTypeName())) {
