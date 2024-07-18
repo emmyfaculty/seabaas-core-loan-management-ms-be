@@ -4,6 +4,7 @@ import com.bazaratech.seabaas.dto.LoanRepaymentDto;
 import com.bazaratech.seabaas.enums.LoanActivityState;
 import com.bazaratech.seabaas.enums.LoanRequestType;
 import com.bazaratech.seabaas.enums.RequestStatusEnum;
+import com.bazaratech.seabaas.model.AdditionalFacilityDetailsModel;
 import com.bazaratech.seabaas.model.LoanAssetModel;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import lombok.Getter;
@@ -40,5 +41,7 @@ public class LoanResponseBodyDto {
     private Timestamp bookedDate;
     private Timestamp disbursedDate;
     private List<LoanAssetModel> collaterals;
+    private AdditionalFacilityDetailsModel additionalFacilityDetails;
+
 
 }

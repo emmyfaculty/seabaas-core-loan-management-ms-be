@@ -19,4 +19,6 @@ public class CustomerObligorLimitDto implements Serializable {
     private String customerCategory;
     private BigDecimal totalCreditAmount;
     private BigDecimal obligorLimit;
+
+    private String justification;
 }

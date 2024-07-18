@@ -7,23 +7,21 @@ import com.bazaratech.seabaas.dto.request.OverdraftTransactionDto;
 import com.bazaratech.seabaas.dto.response.InnerOverDraftResponseDto;
 import com.bazaratech.seabaas.dto.response.OverDraftResponseDto;
 import com.bazaratech.seabaas.dto.response.RecordDashboardSummaryDto;
-import com.bazaratech.seabaas.dto.response.ResponseBodyWrapperDto;
 import com.bazaratech.seabaas.model.OverdraftContractModel;
 import com.bazaratech.seabaas.model.OverdraftSessionModel;
 import com.bazaratech.seabaas.model.OverdraftTransactionModel;
 import com.bazaratech.seabaas.services.OverdraftService;
+import com.bazaratech.seabaas.enums.OverdraftContractStatus;
 import com.bazaratech.seabaas.util.CommonUtil;
 
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 
-import org.checkerframework.checker.units.qual.s;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.propertyeditors.UUIDEditor;
 import org.springframework.data.domain.Page;
-import org.springframework.data.repository.query.Param;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.WebDataBinder;
@@ -37,14 +35,12 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.math.BigDecimal;
-import java.sql.Timestamp;
 import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
-import static com.bazaratech.seabaas.util.CommonUtil.isCorporateLoan;
 import static com.bazaratech.seabaas.util.CommonUtil.retrieveToken;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -147,7 +143,7 @@ public class OverdraftController {
         UserProfileDto userProfile = CommonUtil.getUserDetails(retrieveUserDetailsService, token);
         long daysLate = 0;
 
-        OverdraftContractModel overdraftContract = overdraftService.getOverdraftContract(accountUUID, "ACTIVE");
+        OverdraftContractModel overdraftContract = overdraftService.getOverdraftContractWithStatusIn(accountUUID, List.of(OverdraftContractStatus.ACTIVE, OverdraftContractStatus.INACTIVE));
 
         OverDraftResponseDto response = new OverDraftResponseDto();
 
@@ -218,7 +214,8 @@ public class OverdraftController {
         
         UserProfileDto userProfile = CommonUtil.getUserDetails(retrieveUserDetailsService, token);
         
-        return ResponseEntity.ok(overdraftService.getOverdraftTransactionsPerCustomer(customerUUID, CommonUtil.pageable(page,size))); 
+        return ResponseEntity.ok(overdraftService.getOverdraftContractsPerCustomer(customerUUID, CommonUtil.pageable(page,size)));
+
     }
 
     @GetMapping(value = "/get-overdraft-session-by-overdraft-id", produces = MediaType.APPLICATION_JSON_VALUE)

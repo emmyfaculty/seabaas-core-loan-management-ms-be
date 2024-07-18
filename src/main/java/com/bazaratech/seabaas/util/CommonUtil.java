@@ -12,7 +12,9 @@ import com.bazaratech.seabaas.configs.PropConfigs;
 import com.bazaratech.seabaas.dto.AccountingEntryDto;
 import com.bazaratech.seabaas.dto.LoanDto;
 import com.bazaratech.seabaas.dto.LoanRepaymentDto;
+import com.bazaratech.seabaas.dto.ProductResponseDto;
 import com.bazaratech.seabaas.dto.request.ImpactedLedgerDto;
+import com.bazaratech.seabaas.dto.request.RequestBodyWrapperDto;
 import com.bazaratech.seabaas.dto.response.ChargeResponseBodyDto;
 import com.bazaratech.seabaas.dto.response.LoanResponseBodyDto;
 import com.bazaratech.seabaas.dto.response.LoanResponseDto;
@@ -42,6 +44,7 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.*;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.stream.Collectors;
 
 @Slf4j
@@ -333,7 +336,7 @@ public class CommonUtil {
         return loanType != null && loanType.equals(LoanTypesEnum.OVERDRAFT);
     }
 
-    public static  LoanResponseBodyDto getLoanResponseBodyDto(LoanModel existingLoan, LoanRequestRepository loanRequestRepository, LoanAssetRepository loanAssetRepository, String token, CollateralDocumentsClient collateralDocumentClient) {
+    public static  LoanResponseBodyDto getLoanResponseBodyDto(LoanModel existingLoan, LoanRequestRepository loanRequestRepository, LoanAssetRepository loanAssetRepository, String token, CollateralDocumentsClient collateralDocumentClient, AdditionalFacilityDetailsRepo additionalFacilityDetailsRepo) {
         loanResponse = new LoanResponseBodyDto();
         loanResponse.setLoan(convertModelToDto(existingLoan));
         loanResponse.setLoanAccount(existingLoan.getLoanAccount());
@@ -373,13 +376,20 @@ public class CommonUtil {
                     loanResponse.setCollaterals(loanAssetModelList);
                 });
         }catch (Exception e){
-            log.error("CommonUtil | getLoanResponseBodyDto | Exception: {}",e.getLocalizedMessage());
+            log.error("CommonUtil | getLoanResponseBodyDto | Collateral | Exception: {}",e.getLocalizedMessage());
+        }
+
+        try {
+            additionalFacilityDetailsRepo.findByRequestId(existingLoan.getLoanId()).forEach(additionalDetails -> loanResponse.setAdditionalFacilityDetails(additionalDetails));
+
+        }catch (Exception e){
+            log.error("CommonUtil | getLoanResponseBodyDto | additionalFacilityDetailsRepo | Exception: {}",e.getLocalizedMessage());
         }
 
         return loanResponse;
     }
 
-    public static  LoanResponseBodyDto getLoanResponseBodyDto(LoanRequestModel existingLoanRequest, LoanAssetRepository loanAssetRepository, String token, CollateralDocumentsClient collateralDocumentsClient) {
+    public static  LoanResponseBodyDto getLoanResponseBodyDto(LoanRequestModel existingLoanRequest, LoanAssetRepository loanAssetRepository, String token, CollateralDocumentsClient collateralDocumentsClient, AdditionalFacilityDetailsRepo additionalFacilityDetailsRepo) {
         loanResponse = new LoanResponseBodyDto();
         loanResponse.setLoan(convertModelToDto(existingLoanRequest));
         loanResponse.setLoanAccount(existingLoanRequest.getLoanAccount());
@@ -416,6 +426,13 @@ public class CommonUtil {
             loanResponse.setCollaterals(loanAssetList);
         }catch (Exception e){
             log.error("CommonUtil | getLoanResponseBodyDto | Exception: {}",e.getLocalizedMessage());
+        }
+
+        try {
+            additionalFacilityDetailsRepo.findByRequestId(existingLoanRequest.getRequestId()).forEach(additionalDetails -> loanResponse.setAdditionalFacilityDetails(additionalDetails));
+
+        }catch (Exception e){
+            log.error("CommonUtil | getLoanResponseBodyDto | additionalFacilityDetailsRepo | Exception: {}",e.getLocalizedMessage());
         }
 
         return loanResponse;
@@ -690,7 +707,7 @@ public class CommonUtil {
                 //TODO: Include customer group obligor limit when a customer group is created
             }
 
-            if (obligorLimit.compareTo(totalAfterNewLoan) < 0) {
+            if (obligorLimit != null && obligorLimit.compareTo(totalAfterNewLoan) < 0) {
                 throw new InsufficientFundsException(String.format(
                         "The customer's principal loan amount exceeds the allowed obligor limit. Configured obligor limit: '%s'. Total principal amounts: '%s'. Please reduce the principal amount to proceed",
                         obligorLimit.setScale(2, RoundingMode.CEILING),
@@ -750,5 +767,93 @@ public class CommonUtil {
 
         throw new LoanModificationException("Access denied: " + errorMessage,
                 HttpStatus.FORBIDDEN);
+    }
+
+    public static boolean validatePortfolioLimit(ProductResponseDto product, LoanRequestRepository loanRequestRepository,
+                                                 LoanRepaymentScheduleRepository repaymentScheduleRepository,
+                                                 RequestBodyWrapperDto request, LoanRepository loanRepository) {
+        // Initialize the total disbursed amounts
+        boolean isValidationSuccess = true;
+        BigDecimal totalDisbursedAmounts = BigDecimal.ZERO;
+
+        try {
+            // Get portfolio limit and product ID
+            String portfolioLimitStr = Optional.ofNullable(product)
+                    .map(ProductResponseDto::getResponseData)
+                    .map(ProductResponseDto.ProductDataDto::getPortfolioLimit)
+                    .orElse("0");
+            UUID productId = Optional.ofNullable(product)
+                    .map(ProductResponseDto::getResponseData)
+                    .map(ProductResponseDto.ProductDataDto::getId)
+                    .orElse(null);
+
+            log.info("CommonUtil | validatePortfolioLimit | portfolioLimit: {}", portfolioLimitStr);
+
+            BigDecimal portfolioLimit = new BigDecimal(portfolioLimitStr);
+
+            if (portfolioLimit.compareTo(BigDecimal.ZERO) > 0 && productId != null) {
+                // Process active loans to calculate total disbursed amounts
+                List<LoanRequestModel> activeLoans = loanRequestRepository.findByProductIdAndRequestStatusOrderByDateCreatedDesc(productId, RequestStatusEnum.ACTIVE);
+
+                totalDisbursedAmounts = activeLoans.stream()
+                        .flatMap(loanRequest -> repaymentScheduleRepository.findByLoanId(loanRequest.getLoanId()).stream())
+                        .filter(repaymentSchedule -> repaymentSchedule.getPaymentStatus() != LoanRepaymentStatus.PAID)
+                        .map(repaymentSchedule -> {
+                            if (repaymentSchedule.getPaymentStatus().equals(LoanRepaymentStatus.PARTIALLY_PAID)) {
+                                return repaymentSchedule.getPrincipal().subtract(Optional.ofNullable(repaymentSchedule.getPrincipalPaid()).orElse(BigDecimal.ZERO));
+                            } else {
+                                return repaymentSchedule.getPrincipal();
+                            }
+                        })
+                        .reduce(BigDecimal.ZERO, BigDecimal::add);
+
+                // Log intermediate results
+                log.info("CommonUtil | validatePortfolioLimit | totalDisbursedAmounts after repayment calculations: {}", totalDisbursedAmounts);
+
+                // Add principal amounts from loan requests
+                totalDisbursedAmounts = activeLoans.stream()
+                        .map(loanRequest -> loanRequest.getPrincipal().setScale(2, RoundingMode.CEILING))
+                        .reduce(totalDisbursedAmounts, BigDecimal::add);
+
+                // Log final results
+                log.info("CommonUtil | validatePortfolioLimit | portfolioLimit: {} | totalDisbursedAmounts: {}", portfolioLimit, totalDisbursedAmounts);
+
+                // Compare total disbursed amounts with portfolio limit
+                if (totalDisbursedAmounts.compareTo(portfolioLimit) > 0) {
+                    isValidationSuccess = false;
+                    log.error("The booked loans exceed the portfolio limit. Please try with smaller principal amounts. Portfolio limit: {} | Total Loan Amounts: {}", portfolioLimit, totalDisbursedAmounts);
+                }
+            } else {
+                log.info("CommonUtil | validatePortfolioLimit | No portfolioLimit set for this product: {}", productId);
+            }
+        } catch (Exception e) {
+            log.error("CommonUtil | validatePortfolioLimit | Exception: {}", e.getLocalizedMessage(), e);
+        }
+
+        return isValidationSuccess;
+}
+    public static AdditionalFacilityDetailsModel associateAdditionalDetailsToLoan(AdditionalFacilityDetailsModel additionalFacilityDetails, UUID requestId, AdditionalFacilityDetailsRepo additionalFacilityDetailsRepo) {
+        try {
+            additionalFacilityDetails.setRequestId(requestId);
+            return additionalFacilityDetailsRepo.save(additionalFacilityDetails);
+        }catch (Exception e){
+            log.error("CommonUtil | associateAdditionalDetailsToLoan | Exception: {}", e.getLocalizedMessage());
+
+            return null;
+        }
+    }
+
+    public static AdditionalFacilityDetailsModel updateAdditionalDetails(AdditionalFacilityDetailsModel newAdditionalDetails, AdditionalFacilityDetailsRepo additionalFacilityDetailsRepo,UUID requestId){
+        AtomicReference<AdditionalFacilityDetailsModel> additionalFacilityUpdate = new AtomicReference<>(new AdditionalFacilityDetailsModel());
+        additionalFacilityDetailsRepo.findByRequestId(requestId)
+                .forEach(additionalDetails ->{
+                    additionalDetails.setBusinessLines(newAdditionalDetails.getBusinessLines());
+                    additionalDetails.setLegalStatus(newAdditionalDetails.getLegalStatus());
+                    additionalDetails.setSubSector(newAdditionalDetails.getSubSector());
+                    additionalDetails.setRelationshipType(newAdditionalDetails.getRelationshipType());
+                    additionalFacilityUpdate.set(additionalFacilityDetailsRepo.save(additionalDetails));
+                });
+
+        return additionalFacilityUpdate.get();
     }
 }

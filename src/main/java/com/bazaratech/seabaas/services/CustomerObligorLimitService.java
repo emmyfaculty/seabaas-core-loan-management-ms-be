@@ -36,12 +36,14 @@ public class CustomerObligorLimitService {
 
             customerObligorLimitModel = customerObligorLimitModelOptional.get();
             customerObligorLimitModel.setObligorLimit(customerObligorLimitDto.getObligorLimit());
+            customerObligorLimitModel.setJustification(customerObligorLimitDto.getJustification());
 
         } else {
             customerObligorLimitModel = CustomerObligorLimitModel.builder()
                     .customerId(customerObligorLimitDto.getCustomerId())
                     .customerCategoryId(customerObligorLimitDto.getCustomerCategory())
                     .obligorLimit(customerObligorLimitDto.getObligorLimit())
+                    .justification(customerObligorLimitDto.getJustification())
                     .build();
         }
 
@@ -51,6 +53,7 @@ public class CustomerObligorLimitService {
                 .customerId(customerObligorLimitModel.getCustomerId())
                 .customerCategory(customerObligorLimitDto.getCustomerCategory())
                 .obligorLimit(customerObligorLimitModel.getObligorLimit())
+                .justification(customerObligorLimitDto.getJustification())
                 .build();
     }
 
@@ -63,7 +66,8 @@ public class CustomerObligorLimitService {
         return customerObligorLimitModelOptional.map(customerObligorLimitModel -> CustomerObligorLimitDto.builder()
                 .customerId(customerObligorLimitModel.getCustomerId())
                 .customerCategory(customerObligorLimitModel.getCustomerCategoryId())
-                .obligorLimit(customerObligorLimitModel.getObligorLimit())
+                .obligorLimit(CommonUtil.roundBigDecimalAmount(customerObligorLimitModel.getObligorLimit()))
+                .justification(customerObligorLimitModel.getJustification())
                 .totalCreditAmount(totalLoanObiligation)
                 .build()).orElse(null);
     }

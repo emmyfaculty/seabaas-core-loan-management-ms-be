@@ -31,6 +31,7 @@ public class CustomerGroupObligorLimitModel {
     @Column(name = "lm_obligor_limit")
     private BigDecimal obligorLimit;
 
-
+    @Column(name = "lm_justification")
+    private String justification;
 
 }

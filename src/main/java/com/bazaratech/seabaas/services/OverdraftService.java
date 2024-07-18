@@ -127,10 +127,10 @@ public class OverdraftService {
             accountUUID = accountdetails.getBody().getValue().getAccountUUID();
 
             // check if overdraft contract already exists
-            overdraftContractRepository.findByAccountUUIDAndStatus(accountUUID, "ACTIVE")
-                    .ifPresent(overdraftResponse -> {
-                        throw new InternalErrorException("Overdraft contract already exists for account");
-                    });
+           if(overdraftContractRepository.findByAccountUUIDAndStatusIn(accountUUID, List.of(OverdraftContractStatus.ACTIVE, OverdraftContractStatus.INACTIVE))
+                            .get(0) != null) {
+                throw new InternalErrorException("Overdraft contract already exists for account");
+            }
 
             overdraftContractModel.setAccountNumber(overdraftContractDto.getAccountNumber());
             overdraftContractModel.setAccountName(accountdetails.getBody().getValue().getAccountName());
@@ -247,8 +247,8 @@ public class OverdraftService {
 
 
     public void CancelOverdraftContract(UUID AccountUUID, String token, UserProfileDto userProfileDto) {
-        OverdraftContractModel overdraftContractModel = overdraftContractRepository.findByAccountUUIDAndStatus(AccountUUID, "ACTIVE")
-                .orElse(null);
+        OverdraftContractModel overdraftContractModel = overdraftContractRepository.findByAccountUUIDAndStatusIn(AccountUUID, List.of(OverdraftContractStatus.ACTIVE, OverdraftContractStatus.INACTIVE))
+                .get(0);
 
         if (overdraftContractModel == null) {
             throw new InternalErrorException("Overdraft contract not found");
@@ -307,15 +307,22 @@ public class OverdraftService {
         }
     }
 
-    public OverdraftContractModel getOverdraftContract(UUID accountUUID, String status) {
+    public OverdraftContractModel getOverdraftContract(UUID accountUUID, OverdraftContractStatus status) {
         return overdraftContractRepository.findByAccountUUIDAndStatus(accountUUID,status).orElse(null);
     }
+
+    public OverdraftContractModel getOverdraftContractWithStatusIn(UUID accountUUID, List<OverdraftContractStatus> statuses) {
+        List<OverdraftContractModel> results = overdraftContractRepository.findByAccountUUIDAndStatusIn(accountUUID,statuses);
+
+        return !results.isEmpty() ? results.get(0) : null;
+    }
+
 
     public List<OverdraftTransactionModel> getOverdraftTransactions(UUID OverdraftSessionId) {
         return overdraftTransactionRepository.findByOverdraftSessionId(OverdraftSessionId);
     }
 
-    public List<OverdraftContractModel> getOverdraftTransactionsPerCustomer(UUID CustomerID, Pageable pageable) {
+    public List<OverdraftContractModel> getOverdraftContractsPerCustomer(UUID CustomerID, Pageable pageable) {
         return overdraftContractRepository.findAllByCustomerId(CustomerID, pageable);
     }
 

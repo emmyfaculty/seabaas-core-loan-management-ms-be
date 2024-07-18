@@ -2,6 +2,7 @@ package com.bazaratech.seabaas.dto.request;
 
 import com.bazaratech.seabaas.dto.LoanAssetDto;
 import com.bazaratech.seabaas.dto.LoanDto;
+import com.bazaratech.seabaas.model.AdditionalFacilityDetailsModel;
 import com.bazaratech.seabaas.model.LoanAssetModel;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import lombok.Getter;
@@ -18,4 +19,5 @@ public class RequestBodyWrapperDto {
     //@Valid
     private LoanDto loan;
     private List<LoanAssetModel> collaterals;
+    private AdditionalFacilityDetailsModel additionalFacilityDetails;
 }

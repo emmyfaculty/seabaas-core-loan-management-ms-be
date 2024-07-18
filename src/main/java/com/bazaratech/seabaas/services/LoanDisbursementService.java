@@ -74,6 +74,8 @@ public class LoanDisbursementService {
     private Collection<ChargeAndTaxModel> chargeAndTaxModels;
     private AccountRetrieverClient accountRetrieverClient;
     private final LoanAssetRepository loanAssetRepository;
+    private final AdditionalFacilityDetailsRepo additionalFacilityDetailsRepo;
+
 
     @Autowired
     public LoanDisbursementService(final LoanRepository loanRepository, LoanRestructuringRepository loanRestructuringRepository, final RetrieveProductCreditFactoryDetails productDetails, final ChargeDetailRetriever chargeDetailsRetriever,
@@ -82,7 +84,7 @@ public class LoanDisbursementService {
                                    final EquityContributionRepository equityContributionRepository,
                                    final RetrieveUserDetailsService retrieveUserDetailsService, final LoanDisbursementsRepository loanDisbursementsRepository, LoanRepaymentScheduleService loanRepaymentScheduleService, LoanRepaymentScheduleRepository loanRepaymentScheduleRepository,
                                    final EmailNotificationService emailNotificationService, final InAppNotificationService inAppNotificationService,
-                                   final ChargeService chargeService, LoanAssetRepository loanAssetRepository) {
+                                   final ChargeService chargeService, LoanAssetRepository loanAssetRepository, AdditionalFacilityDetailsRepo additionalFacilityDetailsRepo) {
         this.loanRepository = loanRepository;
         this.loanRestructuringRepository = loanRestructuringRepository;
         this.productDetails = productDetails;
@@ -102,6 +104,7 @@ public class LoanDisbursementService {
         this.inAppNotificationService = inAppNotificationService;
         this.chargeService = chargeService;
         this.loanAssetRepository = loanAssetRepository;
+        this.additionalFacilityDetailsRepo = additionalFacilityDetailsRepo;
     }
 
     public void disburseLoanToCustomer(LoanRequestModel loanRequest, Collection<LoanDisbursementModel> loanDisbursements, String accessToken, Map<String, String> loanMap,
@@ -207,7 +210,7 @@ public class LoanDisbursementService {
                         LoanModel updatedLoanModel = loanRepository.save(loanModel);
                         loanId = updatedLoanModel.getLoanId();
                         UUID finalLoanId = loanId;
-                        loanDisbursements.stream()
+                        loanDisbursements
                                 .forEach(disbursementModel -> {
                                     disbursementModel.setLoanId(finalLoanId);
                                     loanDisbursementsRepository.save(disbursementModel);
@@ -218,8 +221,10 @@ public class LoanDisbursementService {
                         loanRequest.setIsLoanRequest(false);
                         loanRequest.setIsLoanRecord(false);
                         loanRequest.setIsLoanDraft(false);
+                        loanRequest.setRequestStatus(RequestStatusEnum.INACTIVE);
                         loanRequestRepository.save(loanRequest);
                         updateLoanCollateralWithLoanId(loanRequest.getRequestId(), updatedLoanModel.getLoanId());
+                        updateAdditionalFacilityDetailsWithLoanId(loanRequest.getRequestId(), updatedLoanModel.getLoanId());
 
                         auditMetaInfoDto.setLoanAmount(loanModel.getPrincipal().toString());
                         auditMetaInfoDto.setLoanProduct(loanModel.getPrincipal().toString());
@@ -275,6 +280,11 @@ public class LoanDisbursementService {
         loanAssetRepository.findAllByRequestId(requestId).stream()
                 .peek(loanRequest -> loanRequest.setLoanId(loanId))
                 .forEach(loanAssetRepository::save);
+    }
+    private void updateAdditionalFacilityDetailsWithLoanId(UUID requestId, UUID loanId) {
+        additionalFacilityDetailsRepo.findByRequestId(requestId).stream()
+                .peek(additionalDetails -> additionalDetails.setLoanId(loanId))
+                .forEach(additionalFacilityDetailsRepo::save);
     }
 
     private void updateAndSaveDisbursements(LoanRequestModel loanRequest, Collection<LoanDisbursementModel> updatedLoanDisbursementModels, String customerJournalRequestString,
