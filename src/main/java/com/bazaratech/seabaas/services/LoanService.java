@@ -906,8 +906,9 @@ public class LoanService {
                         accessToken, true, loan.getLoanId());
                 emailNotificationService.sendEmailNotificationOnSuccessfulLoanApprovalAction(loan, accessToken);
 
-                if (request.getApprovalStatus().equals(LoanActivityState.APPROVED))
+                if (request.getApprovalStatus().equals(LoanActivityState.APPROVED)) {
                     loanDisbursementService.disburseLoanToCustomer(updatedLoanRequest, disbursements, accessToken, loanMap, httpServletRequest, auditMetaInfoDto);
+                }
 
                 loanResponse = getLoanResponseBodyDto(updatedLoanRequest, loanAssetRepository, accessToken, collateralDocumentsClient,additionalFacilityDetailsRepo);
 
