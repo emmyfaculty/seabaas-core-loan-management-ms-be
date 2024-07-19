@@ -95,7 +95,7 @@ public class LoanRestructuringService {
         validateOutstandingBalance(request.getOutstandingBalance(),
                 loanOutstandingBalanceDto.getTotalOutstandingAmountOwed());
 
-        RequestBodyWrapperDto requestWrapper = buildLoanRequest(request);
+        RequestBodyWrapperDto requestWrapper = buildLoanRequest(request, oldLoan);
 
         ResponseBodyWrapperDto<LoanResponseBodyDto> loanCreationResp;
         if (isACorporateLoan(oldLoan.getLoanTypeName())) {
@@ -353,11 +353,16 @@ public class LoanRestructuringService {
         }
     }
 
-    private RequestBodyWrapperDto buildLoanRequest(LoanRestructureRequestDto request) {
+    private RequestBodyWrapperDto buildLoanRequest(LoanRestructureRequestDto request, LoanModel loanModel) {
         RequestBodyWrapperDto requestWrapper = new RequestBodyWrapperDto();
-        LoanDto loanDto = request.getLoan();
 
+        LoanDto loanDto = modelMapper.map(loanModel, LoanDto.class);
+        loanDto.setInterestRate(request.getInterestRate());
+        loanDto.setTenorPeriod(request.getTenorPeriod());
+        loanDto.setTenorValue(request.getTenorValue());
         loanDto.setPrincipal(request.getNewPrincipal());
+        loanDto.setRepaymentPattern(request.getRepaymentPattern());
+        loanDto.setRepaymentFrequency(request.getRepaymentFrequency());
         loanDto.setLoanRequestType(LoanRequestType.RESTRUCTURING);
 
         // Difference between total outstanding balance and the new principal value
@@ -372,7 +377,8 @@ public class LoanRestructuringService {
         }
 
         requestWrapper.setLoan(loanDto);
-        requestWrapper.setCollaterals(request.getCollaterals());
+        List<LoanAssetModel> loanAssetModels = loanAssetRepository.findAllByLoanId(request.getLoanId());
+        requestWrapper.setCollaterals(loanAssetModels);
         return requestWrapper;
     }
 

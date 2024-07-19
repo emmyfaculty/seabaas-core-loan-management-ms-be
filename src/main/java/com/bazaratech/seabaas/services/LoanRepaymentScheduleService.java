@@ -148,6 +148,7 @@ public class LoanRepaymentScheduleService {
         oldLoanRequest.setBulletType(request.getBulletType());
         oldLoanRequest.setGraceValue(request.getGraceValue());
         oldLoanRequest.setProductId(request.getProductId());
+        oldLoanRequest.setRepaymentStartDate(request.getRepaymentStartDate());
 
         return generateLoanRepaymentSchedule(oldLoanRequest, token, httpServletRequest, userProfile, isLoanRequest,
                 isPartLiquidation);

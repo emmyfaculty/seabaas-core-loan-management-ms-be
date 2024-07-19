@@ -97,7 +97,7 @@ public class LoanService {
     private static final String CUSTOMER_CATEGORY = "Individual";
     public static final String WAIVER_REQUEST_AUTHORITY = "INITIATE_LOAN_WAIVER_REQUESTS";
     public static final String AUTHORIZE_WAIVER_REQUEST_AUTHORITY = "AUTHORIZE_LOAN_WAIVER_REQUESTS";
-    public static final String LOAN_MODIFICATION_REQUEST_AUTHORITY = "CREATE_OR_MODIFICATION_OR_RE_AND_DE_ACTIVATION_CREDIT_PRODUCT";
+    public static final String LOAN_MODIFICATION_REQUEST_AUTHORITY = "BOOK_LOAN_OR_LIQUIDATE_LOAN_OR_WRITE_OFF_LOAN";
     public static final String REVIEW_LOAN_MODIFICATION_REQUEST_AUTHORITY = "AUTORIZE_BOOKING_OR_RESTRUCTURING_REQUEST_OR_LIQUIDATION_OR_WRITE_OFF_REQUESTS";
 
     @Autowired
@@ -381,6 +381,7 @@ public class LoanService {
 
 
     @SneakyThrows
+    @Transactional
     public ResponseBodyWrapperDto<LoanResponseBodyDto> requestPerformingLoanModification(UUID loanId, LoanModificationRequest request, String token, HttpServletRequest httpServletRequest, UserProfileDto userProfile) {
         try {
             ProductResponseDto product = retrieveProductDetails.retrieveProductDetails(request.getLoan().getProductId());
@@ -402,6 +403,7 @@ public class LoanService {
             LoanOutstandingBalanceDto loanOutstandingBalanceDto = loanOutstandingBalanceCalculator.calculate(loan);
 
             LoanRequestModel loanRequestModel = modelMapper.map(request.getLoan(), LoanRequestModel.class);
+            loanRequestModel.setIsDisburseNotReq(false);
             validateNewPrincipalAndUpdateLoanRequest(request.getLoan().getPrincipal(), loanOutstandingBalanceDto.getTotalPrincipalOwed(),  loanRequestModel);
 
             Integer tenorValue;
@@ -425,16 +427,18 @@ public class LoanService {
                 interestRate = loan.getInterestRate();
             }
 
-            //TODO: What is obligor limit for?
             validateObligorLimit(request.getLoan(), token);
 
             if (loanRequestModel.getDisburseAmount() != null) {
                 validateDisbursementDate(request.getLoan());
             }
 
+            if (!request.getLoan().isRepaymentStartDateValid()) {
+                throw new BadRequestException("Repayment start date cannot be before today");
+            }
 
             LoanDto updatedLoanDetailsCopy = new LoanDto();
-            modelMapper.map(request.getLoan(), updatedLoanDetailsCopy);
+            modelMapper.map(loanRequestModel, updatedLoanDetailsCopy);
             updatedLoanDetailsCopy.setInterestRate(loan.getInterestRate().intValue());
             updatedLoanDetailsCopy.setPrincipal(principal);
             updatedLoanDetailsCopy.setInterestRate(interestRate.intValue());
@@ -460,8 +464,6 @@ public class LoanService {
             loanRequestModel.setLoanTypeName(product.getResponseData().getProductTypeName().toUpperCase());
             loanRequestModel.setTranches(null);
             loanRequestModel.setLoanId(loanId);
-            loanRequestModel.setIsDisburseNotReq(false);
-            loanRequestModel.setTenorValue(request.getLoan().getTenorValue().equals(loan.getTenorValue()) ? loan.getTenorValue() : request.getLoan().getTenorValue());
             loanRequestModel.setTenorPeriod(tenorPeriod);
             loanRequestModel.setTenorValue(tenorValue);
             loanRequestModel.setPrincipal(principal);
@@ -482,26 +484,57 @@ public class LoanService {
             validateDisbursementDetail(request.getLoan());
             validateCurrency(request.getLoan(), product);
 
-            if (request.getLoan().getIsMoratoriumReq() && request.getLoan().getMoratoriumValue() <= 0)
+            if (request.getLoan().getIsMoratoriumReq() && request.getLoan().getMoratoriumValue() <= 0) {
                 loanRequestModel.setMoratoriumValue(1);
+            }
 
             loanRequestModel.setRequestStatus(RequestStatusEnum.ACTIVE);
             LoanRequestModel createdLoanRequest;
-            try {
-                createdLoanRequest = loanRequestRepository.save(loanRequestModel);
 
-                if (request.getWaiverRequest() != null) {
-                    buildAndStoreWaiverRequest(loanId, createdLoanRequest.getRequestId(), userProfile, request);
+            createdLoanRequest = loanRequestRepository.save(loanRequestModel);
+
+            if (request.getWaiverRequest() != null) {
+                buildAndStoreWaiverRequest(loanId, createdLoanRequest.getRequestId(), userProfile, request);
+            }
+
+            if (request.getCollateral() != null && !request.getCollateral().isEmpty()) {
+                // Fetch collateral already saved for this loan
+                List<LoanAssetModel> existingAssetList = loanAssetRepository.findAllByLoanId(loan.getLoanId());
+
+                // Map existing assets by their IDs for quick lookup
+                Map<UUID, LoanAssetModel> existingAssetMap = existingAssetList.stream()
+                        .collect(Collectors.toMap(LoanAssetModel::getId, asset -> asset));
+
+                // Iterate over received collaterals
+                List<LoanAssetModel> newAssets = new ArrayList<>();
+                for (LoanAssetModel receivedAsset : request.getCollateral()) {
+                    LoanAssetModel existingAsset = existingAssetMap.get(receivedAsset.getId());
+                    if (existingAsset != null) {
+                        // Update existing asset
+                        existingAsset.setAssetValue(receivedAsset.getAssetValue());
+                        existingAsset.setFileUrl(receivedAsset.getFileUrl());
+                        existingAsset.setDocumentName(receivedAsset.getDocumentName());
+                        existingAsset.setDescription(receivedAsset.getDescription());
+                        existingAsset.setDocumentId(receivedAsset.getDocumentId());
+                        existingAsset.setCashInvestmentBookingId(receivedAsset.getCashInvestmentBookingId());
+                        existingAsset.setIsCashCollateral(receivedAsset.getIsCashCollateral());
+                        existingAsset.setDocumentReferenceId(receivedAsset.getDocumentReferenceId());
+                        existingAsset.setContractId(receivedAsset.getContractId());
+                        existingAsset.setRequestId(createdLoanRequest.getRequestId());
+                    } else {
+                        // Collect new asset
+                        receivedAsset.setRequestId(createdLoanRequest.getRequestId());
+                        newAssets.add(receivedAsset);
+                    }
                 }
 
-                if (request.getCollateral() != null && !request.getCollateral().isEmpty()) {
-                    associateCollateralsWithLoan(request.getCollateral(), createdLoanRequest.getRequestId());
+                // Save all updated existing assets
+                loanAssetRepository.saveAll(existingAssetList);
+
+                // If there are new collaterals, associate them with the loan
+                if (!newAssets.isEmpty()) {
+                    associateCollateralsWithLoan(newAssets, createdLoanRequest.getRequestId());
                 }
-            } catch (Exception e) {
-                systemsAuditUtil.populateUnsuccessfulCall(auditLogPublisherService,token,userProfile,httpServletRequest, mapper.writeValueAsString(request),"",startTime,"Loan Modification Request", loanMap.toString(),
-                        "", "", "", request.getLoan().getPrincipal().toString(), request.getLoan().getProductId().toString(), request.getLoan().getCustomerId(), request.getLoan().getAcctNo());
-                log.info("LoanService | createLoan | Exception: ", e);
-                throw new InternalErrorException("Oops! Something went wrong. Contact system administrator: " + e.getLocalizedMessage());
             }
             LoanResponseBodyDto loanRequestResponse = getLoanResponseBodyDto(createdLoanRequest, loanAssetRepository, token, collateralDocumentsClient,additionalFacilityDetailsRepo);
 
@@ -1650,8 +1683,9 @@ public class LoanService {
         boolean interestRateChanged = loanRequestModel.getInterestRate() != null &&
                 existingLoan.getInterestRate() != null &&
                 loanRequestModel.getInterestRate().compareTo(existingLoan.getInterestRate()) != 0;
+        boolean repaymentStartDateChanged = loanRequestModel.getRepaymentStartDate() !=  null;
 
-        return principalChanged || tenorPeriodChanged || tenorValueChanged || interestRateChanged;
+        return principalChanged || tenorPeriodChanged || tenorValueChanged || interestRateChanged || repaymentStartDateChanged;
     }
 
     private void buildAndStoreWaiverRequest(UUID loanId, UUID requestId, UserProfileDto userProfile, LoanModificationRequest request) {
