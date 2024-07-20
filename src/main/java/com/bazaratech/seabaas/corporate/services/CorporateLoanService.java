@@ -940,10 +940,15 @@ public class CorporateLoanService {
         return new ResponseBodyWrapperDto<>(createResponseStatusDto(), loanList);
     }
 
-    public ResponseBodyWrapperDto<Page<LoanResponseBodyDto>> getAllLoans(Pageable pageable, String token, HttpServletRequest httpServletRequest, UserProfileDto userProfile) {
+    public ResponseBodyWrapperDto<Page<LoanResponseBodyDto>> getAllLoans(Pageable pageable, String token, HttpServletRequest httpServletRequest, UserProfileDto userProfile, Boolean isLoanRecord) {
         mapper.registerModule(new JavaTimeModule());
-        Page<LoanResponseBodyDto> loanBody = loanRepository.findAllByRequestStatus(pageable, RequestStatusEnum.ACTIVE)
+        Page<LoanResponseBodyDto> loanBody;
+        if (isLoanRecord)
+            loanBody = loanRepository.findAllByRequestStatus(pageable, RequestStatusEnum.ACTIVE)
                 .map(loan -> getLoanResponseBodyDto(loan,loanRequestRepository,loanAssetRepository, token, collateralDocumentsClient,additionalFacilityDetailsRepo));
+        else
+            loanBody = loanRequestRepository.findAllByRequestStatus(pageable, RequestStatusEnum.ACTIVE)
+                    .map(loan -> getLoanResponseBodyDto(mapper.convertValue(loan,LoanModel.class),loanRequestRepository,loanAssetRepository, token, collateralDocumentsClient,additionalFacilityDetailsRepo));
         systemsAuditUtil.populateSuccessCall(auditLogPublisherService,token,userProfile,httpServletRequest, "","",startTime,"View", loanMap.toString(),
                 "", "", "", "", "", "", "");
 
@@ -1077,7 +1082,11 @@ public class CorporateLoanService {
 
     public ResponseBodyWrapperDto<List<LoanSuggestionDto>> fetchLoanSuggestionByCustomerNameOrAccountNumber(String customerNameOrAccountNumber, Boolean isLoanRecord, UserProfileDto userProfile, HttpServletRequest httpServletRequest) {
         mapper.registerModule(new JavaTimeModule());
-        List<LoanSuggestionDto> loanSuggestions = loanRepository.findAllByAcctNoLikeOrCustomerNameLike(customerNameOrAccountNumber.trim().toLowerCase(), isLoanRecord);
+        List<LoanSuggestionDto> loanSuggestions;
+        if (isLoanRecord)
+            loanSuggestions = loanRepository.findAllByAcctNoLikeOrCustomerNameLike(customerNameOrAccountNumber.trim().toLowerCase(), isLoanRecord);
+        else
+            loanSuggestions = loanRequestRepository.findAllByAcctNoLikeOrCustomerNameLike(customerNameOrAccountNumber.trim().toLowerCase());
         return new ResponseBodyWrapperDto<>(createResponseStatusDto(), loanSuggestions);
     }
 

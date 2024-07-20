@@ -98,12 +98,13 @@ class LoanControllerTest {
         UUID userId = UUID.randomUUID();
         String username = "testUser";
         String accessToken = "validToken";
+        boolean isLoanRecord = true;
 
         //when(tokenValidationService.isTokenInvalid(anyString())).thenReturn(false);
         UserProfileDto userProfile = retrieveUserDetailsService.decodeTokenToUserDetails(decodeDto,accessToken);
         decodeDto.setToken(accessToken);
 
-        ResponseEntity<ResponseBodyWrapperDto<Page<LoanResponseBodyDto>>> responseEntity = loanController.getAllLoans(0, 0, accessToken, null,httpServletRequest);
+        ResponseEntity<ResponseBodyWrapperDto<Page<LoanResponseBodyDto>>> responseEntity = loanController.getAllLoans(0, 0, accessToken, null,isLoanRecord,httpServletRequest);
 
         assertEquals(HttpStatus.OK, responseEntity.getStatusCode());
 

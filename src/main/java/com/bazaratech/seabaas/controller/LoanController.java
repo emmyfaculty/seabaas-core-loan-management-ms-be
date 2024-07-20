@@ -430,14 +430,15 @@ public class LoanController {
             @RequestParam(name = "size", defaultValue = "50") int size,
             @RequestHeader("Authorization") String authorizationHeader,
             @RequestParam(value = "loanType", required = false) LoanTypesEnum loanType,
+            @RequestParam(value = "isLoanRecord", defaultValue = "true",required = false) boolean isLoanRecord,
             HttpServletRequest httpServletRequest) {
 
         token = retrieveToken(authorizationHeader);
         userProfile = CommonUtil.getUserDetails(retrieveUserDetailsService, token);
         if (isCorporateLoan(loanType)){
-            return ResponseEntity.ok(corporateLoanService.getAllLoans(CommonUtil.pageable(page,size),token,httpServletRequest, userProfile));
+            return ResponseEntity.ok(corporateLoanService.getAllLoans(CommonUtil.pageable(page,size),token,httpServletRequest, userProfile,isLoanRecord));
         }
-        return ResponseEntity.ok(loanService.getAllLoans(CommonUtil.pageable(page, size),token,httpServletRequest, userProfile));
+        return ResponseEntity.ok(loanService.getAllLoans(CommonUtil.pageable(page, size),token,httpServletRequest, userProfile, isLoanRecord));
     }
 
     @Operation(summary = "Get all pending loans", description = "Retrieve a paginated list of all pending loans")
@@ -570,7 +571,7 @@ public class LoanController {
                                                                                                             @RequestHeader("Authorization") String authorizationHeader,
                                                                                                             @RequestParam(value = "loanType", required = false) LoanTypesEnum loanType,
                                                                                                             HttpServletRequest httpServletRequest,
-                                                                                                            @RequestParam("isLoanRecord") Boolean isLoanRecord) {
+                                                                                                            @RequestParam(value = "isLoanRecord", defaultValue = "true", required = false) boolean isLoanRecord) {
         token = retrieveToken(authorizationHeader);
         userProfile = CommonUtil.getUserDetails(retrieveUserDetailsService, token);
 

@@ -66,8 +66,7 @@ public interface LoanRepository extends JpaRepository<LoanModel, UUID> {
         "(LOWER(l.acctNo) LIKE CONCAT('%', LOWER(:acctNoOrCustomerName), '%') OR " +
         "LOWER(l.customerName) LIKE CONCAT('%', LOWER(:acctNoOrCustomerName), '%')) AND " +
         "l.isLoanRecord = :isLoanRecord")
-    List<LoanSuggestionDto> findAllByAcctNoLikeOrCustomerNameLike(@Param("acctNoOrCustomerName") String acctNoOrCustomerName,
-                                                                  @Param("isLoanRecord") boolean isLoanRecord);
+    List<LoanSuggestionDto> findAllByAcctNoLikeOrCustomerNameLike(@Param("acctNoOrCustomerName") String acctNoOrCustomerName, Boolean isLoanRecord);
 
 
 
