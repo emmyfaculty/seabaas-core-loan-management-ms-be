@@ -367,12 +367,15 @@ public class LoanController {
     public ResponseEntity<ResponseBodyWrapperDto<Page<LoanResponseBodyDto>>> getAllLoans(
             @RequestParam(name = "page", defaultValue = "0") int page,
             @RequestParam(name = "size", defaultValue = "50") int size,
-            @RequestParam(value = "loanType", required = false) LoanTypesEnum loanType) {
+            @RequestHeader("Authorization") String authorizationHeader,
+            @RequestParam(value = "loanType", required = false) LoanTypesEnum loanType,
+            @RequestParam(value = "isLoanRecord", defaultValue = "true",required = false) boolean isLoanRecord,
+            HttpServletRequest httpServletRequest) {
 
         if (isCorporateLoan(loanType)){
-            return ResponseEntity.ok(corporateLoanService.getAllLoans(CommonUtil.pageable(page,size)));
+            return ResponseEntity.ok(corporateLoanService.getAllLoans(CommonUtil.pageable(page,size),token,httpServletRequest, userProfile,isLoanRecord));
         }
-        return ResponseEntity.ok(loanService.getAllLoans(CommonUtil.pageable(page, size)));
+        return ResponseEntity.ok(loanService.getAllLoans(CommonUtil.pageable(page, size),token,httpServletRequest, userProfile, isLoanRecord));
     }
 
     @Operation(summary = "Get all pending loans", description = "Retrieve a paginated list of all pending loans")
@@ -475,15 +478,20 @@ public class LoanController {
                     @Content(mediaType = "application/json", schema = @Schema(implementation = Map.class)) }),
             @ApiResponse(responseCode = "401", description = "Unauthorized", content = { @Content(schema = @Schema()) })
     })
-    @GetMapping("/search/loan-suggestions/{customerNameOrAccountNumber}")
-    public ResponseEntity<ResponseBodyWrapperDto<List<LoanSuggestionDto>>> searchLoanByCustomerNameOrAcctNo(@PathVariable(name = "customerNameOrAccountNumber")
-                                                                                                            String customerNameOrAccountNumber,
-                                                                                                            @RequestParam(value = "loanType", required = false) LoanTypesEnum loanType,
-                                                                                                            @RequestParam("isLoanRecord") Boolean isLoanRecord) {
+
+    @GetMapping("/search/loan-suggestions/{loanAccountOrAccountNumber}")
+    public ResponseEntity<ResponseBodyWrapperDto<List<LoanSuggestionDto>>> searchLoanByLoanAccountOrAcctNo(@PathVariable(name = "loanAccountOrAccountNumber")
+                                                                                                            String loanAccountOrAccountNumber,
+                                                                                                           @RequestHeader("Authorization") String authorizationHeader,
+                                                                                                           @RequestParam(value = "loanType", required = false) LoanTypesEnum loanType,
+                                                                                                           HttpServletRequest httpServletRequest,
+                                                                                                           @RequestParam(value = "isLoanRecord", defaultValue = "true", required = false) boolean isLoanRecord) {
+        token = retrieveToken(authorizationHeader);
+        userProfile = CommonUtil.getUserDetails(retrieveUserDetailsService, token);
 
         if (isCorporateLoan(loanType))
-            return ResponseEntity.ok(corporateLoanService.fetchLoanSuggestionByCustomerNameOrAccountNumber(customerNameOrAccountNumber, isLoanRecord));
-        return ResponseEntity.ok(loanService.fetchLoanSuggestionByCustomerNameOrAccountNumber(customerNameOrAccountNumber, isLoanRecord));
+            return ResponseEntity.ok(corporateLoanService.fetchLoanSuggestionByLoanAccountOrAccountNumber(loanAccountOrAccountNumber, isLoanRecord, userProfile, httpServletRequest));
+        return ResponseEntity.ok(loanService.fetchLoanSuggestionByLoanAccountOrAccountNumber(loanAccountOrAccountNumber, isLoanRecord, userProfile, httpServletRequest));
     }
 
     @Operation(summary = "Filter loans by product ID", description = "Filter loans based on the specified product ID")
