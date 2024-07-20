@@ -8,8 +8,12 @@ import com.bazaratech.seabaas.dto.response.EODResponseDto;
 import com.bazaratech.seabaas.dto.response.ResponseBodyWrapperDto;
 import com.bazaratech.seabaas.enums.LoanStatus;
 import com.bazaratech.seabaas.model.AccuralRecordModel;
+import com.bazaratech.seabaas.model.EODAccuralRecordModel;
+import com.bazaratech.seabaas.model.EODRepaymentRecordModel;
 import com.bazaratech.seabaas.model.LoanModel;
 import com.bazaratech.seabaas.model.LoanRepaymentScheduleModel;
+import com.bazaratech.seabaas.repository.EODAccuralRecordRepository;
+import com.bazaratech.seabaas.repository.EODRepaymentRecordRepository;
 import com.bazaratech.seabaas.repository.LoanRepaymentScheduleRepository;
 import com.bazaratech.seabaas.repository.LoanRepository;
 import com.bazaratech.seabaas.services.AccuralRecordService;
@@ -64,13 +68,15 @@ public class EODController {
     private final LoanRepaymentScheduleRepository loanRepaymentScheduleRepository;
     private final EODLoanRepaymentService eodLoanRepaymentService;
     private final EODInterestAccuralService eodInterestAccuralService;
+    private final EODAccuralRecordRepository eodAccuralRecordRepository;
+    private final EODRepaymentRecordRepository eodRepaymentRecordRepository;
     private ThreadPoolExecutor executor;
     
         private ExecutorService executorService;
 
     public EODController(EODService eodService, RetrieveUserDetailsService retrieveUserDetailsService, AccuralRecordService accuralRecordService, LoanRepository loanRepository, 
     LoanRepaymentScheduleRepository loanRepaymentScheduleRepository,
-    EODLoanRepaymentService eodLoanRepaymentService, EODInterestAccuralService eodInterestAccuralService) {
+    EODLoanRepaymentService eodLoanRepaymentService, EODInterestAccuralService eodInterestAccuralService, EODAccuralRecordRepository eodAccuralRecordRepository, EODRepaymentRecordRepository eodRepaymentRecordRepository) {
         this.eodService = eodService;
         this.accuralRecordService = accuralRecordService;
         this.retrieveUserDetailsService = retrieveUserDetailsService;
@@ -78,6 +84,8 @@ public class EODController {
         this.loanRepaymentScheduleRepository = loanRepaymentScheduleRepository;
         this.eodLoanRepaymentService = eodLoanRepaymentService;
         this.eodInterestAccuralService = eodInterestAccuralService;
+        this.eodAccuralRecordRepository = eodAccuralRecordRepository;
+        this.eodRepaymentRecordRepository = eodRepaymentRecordRepository;
 
         executor = (ThreadPoolExecutor) Executors.newFixedThreadPool(5);
         executorService = MoreExecutors.getExitingExecutorService(executor, 10000, TimeUnit.MILLISECONDS);
@@ -124,11 +132,17 @@ public class EODController {
         
     }
 
-    // @GetMapping(value = "/getRecords",produces = MediaType.APPLICATION_JSON_VALUE)
-    // public ResponseEntity<List<EODRecordModel>> getRecords(
-    //         HttpServletRequest httpServletRequest) {
-    //     return ResponseEntity.ok(eodService.getRecords());
-    // }
+    @GetMapping(value = "/getAccuralRecords",produces = MediaType.APPLICATION_JSON_VALUE)
+    public ResponseEntity<List<EODAccuralRecordModel>> getAccuralRecords(
+            HttpServletRequest httpServletRequest) {
+        return ResponseEntity.ok(eodAccuralRecordRepository.findAll());
+    }
+
+    @GetMapping(value = "/getRepaymentRecords",produces = MediaType.APPLICATION_JSON_VALUE)
+    public ResponseEntity<List<EODRepaymentRecordModel>> getInterestRecords(
+            HttpServletRequest httpServletRequest) {
+        return ResponseEntity.ok(eodRepaymentRecordRepository.findAll());
+    }
 
     @GetMapping(value = "/accural_transactions",produces = MediaType.APPLICATION_JSON_VALUE)
         public ResponseEntity<List<AccuralRecordModel>> getAccuralsPerLoan(@RequestParam UUID loanId, @RequestHeader("Authorization") String authorizationHeader) {

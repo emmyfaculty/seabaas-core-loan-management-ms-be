@@ -69,8 +69,8 @@ public class LoanScheduleController {
                                                                          @RequestParam(value = "loanType", required = false) LoanTypesEnum loanType){
 
         token = retrieveToken(authorizationHeader);
-        UserProfileDto userProfile = CommonUtil.getUserDetails(retrieveUserDetailsService, token);
-        //UserProfileDto userProfile = new UserProfileDto();
+        //UserProfileDto userProfile = CommonUtil.getUserDetails(retrieveUserDetailsService, token);
+        UserProfileDto userProfile = new UserProfileDto();
 
         if (isRequest.equals("TRUE"))
             isRequest = true;

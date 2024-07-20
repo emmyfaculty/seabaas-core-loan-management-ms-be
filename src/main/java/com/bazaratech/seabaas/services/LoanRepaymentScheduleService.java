@@ -157,7 +157,16 @@ public class LoanRepaymentScheduleService {
     public LoanRepaymentScheduleDto[] generateLoanRepaymentSchedule(LoanModel loanDetails, String token,
                                                                     HttpServletRequest httpServletRequest, UserProfileDto userProfile, Boolean isLoanRequest, Boolean isPartLiquidation) {
 
+
+                                                                
         LocalDate startDate = LocalDate.now();
+        if (loanDetails.getRepaymentStartDate() != null) {
+            startDate = loanDetails.getRepaymentStartDate();
+        }
+
+        if (loanDetails.getRepaymentFrequency().equals("CUSTOM")){
+            startDate = loanDetails.getCustomStartDate().toLocalDateTime().toLocalDate();
+         }
 
         if (loanDetails.getRepaymentPattern() == null || loanDetails.getRepaymentFrequency() == null
                 || loanDetails.getTenorValue() == 0 || loanDetails.getTenorPeriod() == null) {
@@ -667,19 +676,21 @@ public class LoanRepaymentScheduleService {
                 denominator = BigDecimal.valueOf(100);
             }
             case CUSTOM -> {
-                tenorInRepaymentFrequencyTerms = convertLoanTenorToRepaymentFrequencyPeriod(LoanRepaymentFrequency.CUSTOM,
-                        loanDetails.getTenorPeriod(), loanDetails.getTenorValue(), loanDetails);
                 switch (loanDetails.getCustomTenorDuration()) {
                     case WEEKS->{
+                        tenorInRepaymentFrequencyTerms = convertLoanTenorToRepaymentFrequencyPeriod(LoanRepaymentFrequency.WEEKLY,LoanTenorPeriod.WEEKS,loanDetails.getCustomTenor(),loanDetails);
                         denominator = BigDecimal.valueOf(100L * CommonUtil.WEEKS_IN_YEAR);
                     }
                     case MONTHS->{
+                        tenorInRepaymentFrequencyTerms = convertLoanTenorToRepaymentFrequencyPeriod(LoanRepaymentFrequency.MONTHLY,LoanTenorPeriod.MONTHS,loanDetails.getCustomTenor(),loanDetails);
                         denominator = BigDecimal.valueOf(100L * CommonUtil.MONTHS_IN_YEAR);
                     }
                     case QUARTERS->{
+                        tenorInRepaymentFrequencyTerms = convertLoanTenorToRepaymentFrequencyPeriod(LoanRepaymentFrequency.QUARTERLY,LoanTenorPeriod.MONTHS,loanDetails.getCustomTenor(),loanDetails);
                         denominator = BigDecimal.valueOf((100 * CommonUtil.MONTHS_IN_YEAR) / CommonUtil.MONTHS_IN_QUARTER);
                     }
                     case YEARS->{
+                        tenorInRepaymentFrequencyTerms = convertLoanTenorToRepaymentFrequencyPeriod(LoanRepaymentFrequency.ANNUALLY,LoanTenorPeriod.YEARS,loanDetails.getCustomTenor(),loanDetails);
                         denominator = BigDecimal.valueOf(100);
                     }
                 }
