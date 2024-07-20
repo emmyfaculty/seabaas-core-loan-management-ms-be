@@ -29,8 +29,6 @@ import org.springframework.web.bind.annotation.*;
 import java.util.Map;
 import java.util.UUID;
 
-import static com.bazaratech.seabaas.util.CommonUtil.retrieveToken;
-
 @Tag(name = "Loan-Liquidation", description = "Loan Liquidation APIs")
 @CrossOrigin
 @RestController
@@ -65,12 +63,9 @@ public class LoanLiquidationController {
     })
 
     @PostMapping(value = "full-liquidation/request", produces = MediaType.APPLICATION_JSON_VALUE)
-    public ResponseEntity<ResponseBodyWrapperDto<String>> requestFullLoanLiquidation(@RequestHeader("Authorization") String authorizationHeader,
-                                                                                     @RequestBody @Valid LoanLiquidationRequestDto loanLiquidationRequestDto){
+    public ResponseEntity<ResponseBodyWrapperDto<String>> requestFullLoanLiquidation(@RequestBody @Valid LoanLiquidationRequestDto loanLiquidationRequestDto){
 
-        String token = retrieveToken(authorizationHeader);
-        UserProfileDto userProfile = CommonUtil.getUserDetails(retrieveUserDetailsService, token);
-        return ResponseEntity.ok(loanLiquidationService.requestFullLoanLiquidation(loanLiquidationRequestDto, userProfile, token, httpServletRequest));
+        return ResponseEntity.ok(loanLiquidationService.requestFullLoanLiquidation(loanLiquidationRequestDto));
     }
 
 
@@ -82,12 +77,10 @@ public class LoanLiquidationController {
     })
 
     @PostMapping(value = "partial-liquidation/request", produces = MediaType.APPLICATION_JSON_VALUE)
-    public ResponseEntity<ResponseBodyWrapperDto<String>> requestLoanPartialLiquidation(@RequestHeader("Authorization") String authorizationHeader,
-                                                                                     @RequestBody @Valid LoanLiquidationRequestDto loanLiquidationRequestDto){
+    public ResponseEntity<ResponseBodyWrapperDto<String>> requestLoanPartialLiquidation(@RequestBody @Valid LoanLiquidationRequestDto loanLiquidationRequestDto){
 
-        String token = retrieveToken(authorizationHeader);
-        UserProfileDto userProfile = CommonUtil.getUserDetails(retrieveUserDetailsService, token);
-        return ResponseEntity.ok(loanLiquidationService.requestPartialLoanLiquidation(loanLiquidationRequestDto, userProfile, token, httpServletRequest));
+
+        return ResponseEntity.ok(loanLiquidationService.requestPartialLoanLiquidation(loanLiquidationRequestDto));
     }
 
 
@@ -99,13 +92,9 @@ public class LoanLiquidationController {
     })
 
     @PostMapping(value = "full-liquidation/review", produces = MediaType.APPLICATION_JSON_VALUE)
-    public ResponseEntity<ResponseBodyWrapperDto<String>> reviewFullLoanLiquidation(@RequestHeader("Authorization") String authorizationHeader,
-                                                                                     @RequestBody @Valid RequestReviewDto requestReviewDto){
+    public ResponseEntity<ResponseBodyWrapperDto<String>> reviewFullLoanLiquidation(@RequestBody @Valid RequestReviewDto requestReviewDto){
 
-        String token = retrieveToken(authorizationHeader);
-        UserProfileDto userProfile = CommonUtil.getUserDetails(retrieveUserDetailsService, token);
-
-        return ResponseEntity.ok(loanLiquidationService.reviewFullLoanLiquidation(requestReviewDto, userProfile, token,  httpServletRequest));
+        return ResponseEntity.ok(loanLiquidationService.reviewFullLoanLiquidation(requestReviewDto));
     }
 
 
@@ -117,13 +106,9 @@ public class LoanLiquidationController {
     })
 
     @PostMapping(value = "partial-liquidation/review", produces = MediaType.APPLICATION_JSON_VALUE)
-    public ResponseEntity<ResponseBodyWrapperDto<String>> reviewLoanPartialLiquidation(@RequestHeader("Authorization") String authorizationHeader,
-                                                                                    @RequestBody @Valid RequestReviewDto requestReviewDto){
+    public ResponseEntity<ResponseBodyWrapperDto<String>> reviewLoanPartialLiquidation(@RequestBody @Valid RequestReviewDto requestReviewDto){
 
-        String token = retrieveToken(authorizationHeader);
-        UserProfileDto userProfile = CommonUtil.getUserDetails(retrieveUserDetailsService, token);
-
-        return ResponseEntity.ok(loanLiquidationService.reviewPartialLoanLiquidation(requestReviewDto, userProfile, token,  httpServletRequest));
+        return ResponseEntity.ok(loanLiquidationService.reviewPartialLoanLiquidation(requestReviewDto));
     }
 
     @Operation(summary = "fetch all loan liquidation requests", description = "fetch all loan liquidation requests")
@@ -134,12 +119,8 @@ public class LoanLiquidationController {
     })
 
     @GetMapping(value = "", produces = MediaType.APPLICATION_JSON_VALUE)
-    public ResponseEntity<ResponseBodyWrapperDto<Page<LoanLiquidationModel>>> fetchAllLoanLiquidationRequests(@RequestHeader("Authorization") String authorizationHeader,
-                                                                                                              @RequestParam(value = "page",  defaultValue = "0") int page,
+    public ResponseEntity<ResponseBodyWrapperDto<Page<LoanLiquidationModel>>> fetchAllLoanLiquidationRequests(@RequestParam(value = "page",  defaultValue = "0") int page,
                                                                                                               @RequestParam(value = "size", defaultValue = "50") int size){
-
-        String token = retrieveToken(authorizationHeader);
-        UserProfileDto userProfile = CommonUtil.getUserDetails(retrieveUserDetailsService, token);
 
         return ResponseEntity.ok(loanLiquidationService.fetchAllLoanLiquidationRequest(page, size));
     }
@@ -153,11 +134,7 @@ public class LoanLiquidationController {
     })
 
     @GetMapping(value = "/{requestId}", produces = MediaType.APPLICATION_JSON_VALUE)
-    public ResponseEntity<ResponseBodyWrapperDto<LoanLiquidationModel>> fetchLoanLiquidation(@RequestHeader("Authorization") String authorizationHeader,
-                                                                                             @PathVariable UUID requestId){
-
-        String token = retrieveToken(authorizationHeader);
-        UserProfileDto userProfile = CommonUtil.getUserDetails(retrieveUserDetailsService, token);
+    public ResponseEntity<ResponseBodyWrapperDto<LoanLiquidationModel>> fetchLoanLiquidation(@PathVariable UUID requestId){
 
         return ResponseEntity.ok(loanLiquidationService.fetchLiquidationByRequestId(requestId));
     }
@@ -173,11 +150,8 @@ public class LoanLiquidationController {
     })
 
     @GetMapping(value = "/outstanding-balance/{loanId}", produces = MediaType.APPLICATION_JSON_VALUE)
-    public ResponseEntity<ResponseBodyWrapperDto<LoanOutstandingBalanceDto>> fetchLoanOutstandingBalance(@RequestHeader("Authorization") String authorizationHeader,
-                                                                                                        @PathVariable(value = "loanId") UUID loanId){
+    public ResponseEntity<ResponseBodyWrapperDto<LoanOutstandingBalanceDto>> fetchLoanOutstandingBalance(@PathVariable(value = "loanId") UUID loanId){
 
-        String token = retrieveToken(authorizationHeader);
-        UserProfileDto userProfile = CommonUtil.getUserDetails(retrieveUserDetailsService, token);
         return ResponseEntity.ok(loanLiquidationService.fetchLoanOutstandingBalance(loanId));
     }
 

@@ -1,7 +1,6 @@
 package com.bazaratech.seabaas.controller;
 
 import com.bazaratech.seabaas.client.user.RetrieveUserDetailsService;
-import com.bazaratech.seabaas.client.user.UserProfileDto;
 import com.bazaratech.seabaas.dto.request.RepaymentScheduleRequestDto;
 import com.bazaratech.seabaas.enums.LoanTypesEnum;
 import jakarta.servlet.http.HttpServletRequest;
@@ -14,7 +13,6 @@ import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.WebDataBinder;
 import org.springframework.web.bind.annotation.*;
 import com.bazaratech.seabaas.services.LoanRepaymentScheduleService;
-import com.bazaratech.seabaas.util.CommonUtil;
 
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.media.Content;
@@ -26,8 +24,6 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
-
-import static com.bazaratech.seabaas.util.CommonUtil.retrieveToken;
 
 @Tag(name = "Loan-Schedule", description = "Loan Schedule and Liquidation APIs")
 @CrossOrigin
@@ -65,12 +61,9 @@ public class LoanScheduleController {
     })
 
     @GetMapping(value = "generate-schedule/{loanId}", produces = MediaType.APPLICATION_JSON_VALUE)
-    public ResponseEntity<Map<String, Object>> generateRepaymentSchedule(@PathVariable("loanId") UUID loanId, @RequestParam( value = "isRequest", required = false, defaultValue = "TRUE") Boolean isRequest,  @RequestHeader("Authorization") String authorizationHeader,
+    public ResponseEntity<Map<String, Object>> generateRepaymentSchedule(@PathVariable("loanId") UUID loanId, @RequestParam( value = "isRequest", required = false, defaultValue = "TRUE") Boolean isRequest,
                                                                          @RequestParam(value = "loanType", required = false) LoanTypesEnum loanType){
 
-        token = retrieveToken(authorizationHeader);
-        //UserProfileDto userProfile = CommonUtil.getUserDetails(retrieveUserDetailsService, token);
-        UserProfileDto userProfile = new UserProfileDto();
 
         if (isRequest.equals("TRUE"))
             isRequest = true;
@@ -78,7 +71,7 @@ public class LoanScheduleController {
         Map<String, Object> response = new HashMap<>();
         response.put("statusCode", "0");
         response.put("statusDesc", "Success");
-        response.put("data", loanRepaymentScheduleService.generateLoanRepaymentSchedule(loanId, token, httpServletRequest, userProfile, isRequest, false));
+        response.put("data", loanRepaymentScheduleService.generateLoanRepaymentSchedule(loanId, isRequest, false));
 
         return ResponseEntity.ok(response);
     }
@@ -94,18 +87,12 @@ public class LoanScheduleController {
 
 
     @PostMapping(value = "generate-schedule", produces = MediaType.APPLICATION_JSON_VALUE)
-    public ResponseEntity<Map<String, Object>> generateRepaymentScheduleUsingLoanTerms(@RequestHeader("Authorization") String authorizationHeader,
-                                                                         @RequestBody RepaymentScheduleRequestDto request){
-
-        token = retrieveToken(authorizationHeader);
-        UserProfileDto userProfile = CommonUtil.getUserDetails(retrieveUserDetailsService, token);
-
-        
+    public ResponseEntity<Map<String, Object>> generateRepaymentScheduleUsingLoanTerms(@RequestBody RepaymentScheduleRequestDto request){
 
         Map<String, Object> response = new HashMap<>();
         response.put("statusCode", "0");
         response.put("statusDesc", "Success");
-        response.put("data", loanRepaymentScheduleService.generateLoanRepaymentSchedule(request, token, httpServletRequest, userProfile, true, false));
+        response.put("data", loanRepaymentScheduleService.generateLoanRepaymentSchedule(request, true, false));
 
         return ResponseEntity.ok(response);
     }
@@ -120,15 +107,12 @@ public class LoanScheduleController {
     })
     @GetMapping(value = "get-schedule/{loanId}", produces = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<Map<String, Object>> getRepaymentScheduleList(@PathVariable("loanId") UUID loanId,
-                                                                        @RequestHeader("Authorization") String authorizationHeader,
                                                                         @RequestParam(value = "loanType", required = false) LoanTypesEnum loanType){
-        token = retrieveToken(authorizationHeader);
-        UserProfileDto userProfile = CommonUtil.getUserDetails(retrieveUserDetailsService, token);
         
         Map<String, Object> response = new HashMap<>();
         response.put("statusCode", "0");
         response.put("statusDesc", "Success");
-        response.put("data", loanRepaymentScheduleService.getLoanRepaymentScheduleList(loanId,token, httpServletRequest, userProfile));
+        response.put("data", loanRepaymentScheduleService.getLoanRepaymentScheduleList(loanId));
 
         return ResponseEntity.ok(response);
     }

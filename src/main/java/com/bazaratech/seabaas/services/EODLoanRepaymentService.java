@@ -89,8 +89,8 @@ public class EODLoanRepaymentService {
                 this.chargeDetailsRetriever = chargeDetailsRetriever;
         }
 
-        public void processEODForDueRepayments(String accessToken, List<LoanRepaymentScheduleModel> dueLoanRepayments,
-                        EODRunTriggerDto eodRunTriggerDto) {
+        public void processEODForDueRepayments(List<LoanRepaymentScheduleModel> dueLoanRepayments,
+                                               EODRunTriggerDto eodRunTriggerDto) {
 
                 EODLogDataDto eodLogDataDtoTemplate = initializeEODActivityLogging(eodRunTriggerDto,
                                 dueLoanRepayments.size(), EOD_LOAN_REPAYMENTS);
@@ -99,12 +99,14 @@ public class EODLoanRepaymentService {
 
                 final int[] count = { 0 };
 
+                String token = CommonUtil.getCurrentUserToken();
+
                 dueLoanRepayments.forEach(dueLoanRepayment -> {
 
                         boolean executorIsLast = dueLoanRepayments.size() - (count[0] + 1) == 0;
 
                         try {
-                                processRepayment(dueLoanRepayment, accessToken);
+                                processRepayment(dueLoanRepayment, token);
 
                                 EODRepaymentRecordModel eodRepaymentRecord = new EODRepaymentRecordModel();
                                 eodRepaymentRecord.setLoanId(dueLoanRepayment.getLoanId());

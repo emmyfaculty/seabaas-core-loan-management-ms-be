@@ -5,8 +5,6 @@ import static com.bazaratech.seabaas.util.DateTimeUtil.getCurrentTimestamp;
 import com.bazaratech.seabaas.client.account.opening.AccountOpeningRequestDto;
 import com.bazaratech.seabaas.client.dms.CollateralDocumentsClient;
 import com.bazaratech.seabaas.client.dms.CollateralResponseWrapper;
-import com.bazaratech.seabaas.client.user.DecodeDto;
-import com.bazaratech.seabaas.client.user.RetrieveUserDetailsService;
 import com.bazaratech.seabaas.client.user.UserProfileDto;
 import com.bazaratech.seabaas.configs.PropConfigs;
 import com.bazaratech.seabaas.dto.AccountingEntryDto;
@@ -28,6 +26,7 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonPrimitive;
 import com.google.gson.JsonSyntaxException;
+import jakarta.servlet.http.HttpServletRequest;
 import lombok.extern.slf4j.Slf4j;
 import org.modelmapper.ModelMapper;
 import org.springframework.data.domain.PageRequest;
@@ -35,6 +34,9 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.web.context.request.RequestContextHolder;
+import org.springframework.web.context.request.ServletRequestAttributes;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
@@ -189,7 +191,9 @@ public class CommonUtil {
         return loanRequestModel;
     }
 
-    public static Collection<LoanDisbursementModel> populateDisbursementTranches(LoanRequestModel loanRequest, Collection<LoanDto.DisbursementTranche> tranches, UserProfileDto userProfile) {
+    public static Collection<LoanDisbursementModel> populateDisbursementTranches(LoanRequestModel loanRequest, Collection<LoanDto.DisbursementTranche> tranches) {
+
+        UserProfileDto userProfile = CommonUtil.getCurrentUserProfile();
         int maxPercent = 100;
         double disbursementAmount = CommonUtil.getNetPrincipleAfterEquityDeduction(loanRequest);
         Collection<LoanDisbursementModel> disbursementModels = new ArrayList<>();
@@ -243,11 +247,24 @@ public class CommonUtil {
         return disbursementModels;
     }
 
-    public static UserProfileDto getUserDetails(RetrieveUserDetailsService retrieveUserDetailsService, String token){
-        DecodeDto decode = new DecodeDto();
-        decode.setToken(token);
+    public static UserProfileDto getCurrentUserProfile(){
 
-        return retrieveUserDetailsService.decodeTokenToUserDetails(decode,token);
+
+        return (UserProfileDto) SecurityContextHolder.getContext().getAuthentication().getPrincipal();
+    }
+
+    public static String getCurrentUserToken(){
+
+
+        return (String) SecurityContextHolder.getContext().getAuthentication().getCredentials();
+    }
+
+    public static HttpServletRequest getCurrentHttpServletRequest() {
+        ServletRequestAttributes attributes = (ServletRequestAttributes) RequestContextHolder.getRequestAttributes();
+        if (attributes != null) {
+            return attributes.getRequest();
+        }
+        return null;
     }
 
     public static String extractBranchCode(String jsonString) {
@@ -310,17 +327,6 @@ public class CommonUtil {
         return branchName;
     }
 
-    public static String retrieveToken(String authorizationHeader){
-        String token = "token";
-
-        String[] tokens = authorizationHeader.split(" ");
-        if (tokens.length > 1) {
-            token = tokens[1];
-        }
-        
-        return token;
-    }
-
     public static boolean hasAnyDueDisbursement(LoanRequestModel loanRequest) {
         return (loanRequest.getDisbursements().stream().anyMatch(disbursement ->
                 (disbursement != null && disbursement.getScheduledDisbursementDate() != null &&
@@ -336,7 +342,7 @@ public class CommonUtil {
         return loanType != null && loanType.equals(LoanTypesEnum.OVERDRAFT);
     }
 
-    public static  LoanResponseBodyDto getLoanResponseBodyDto(LoanModel existingLoan, LoanRequestRepository loanRequestRepository, LoanAssetRepository loanAssetRepository, String token, CollateralDocumentsClient collateralDocumentClient, AdditionalFacilityDetailsRepo additionalFacilityDetailsRepo) {
+    public static  LoanResponseBodyDto getLoanResponseBodyDto(LoanModel existingLoan, LoanRequestRepository loanRequestRepository, LoanAssetRepository loanAssetRepository, CollateralDocumentsClient collateralDocumentClient, AdditionalFacilityDetailsRepo additionalFacilityDetailsRepo) {
         loanResponse = new LoanResponseBodyDto();
         loanResponse.setLoan(convertModelToDto(existingLoan));
         loanResponse.setLoanAccount(existingLoan.getLoanAccount());
@@ -359,6 +365,9 @@ public class CommonUtil {
         loanResponse.setLoanRequestType(existingLoan.getLoanRequestType());
 
         try {
+
+        String token = getCurrentUserToken();
+
         loanRequestRepository.findByLoanId(existingLoan.getLoanId())
                 .stream()
                 .findFirst()
@@ -389,7 +398,7 @@ public class CommonUtil {
         return loanResponse;
     }
 
-    public static  LoanResponseBodyDto getLoanResponseBodyDto(LoanRequestModel existingLoanRequest, LoanAssetRepository loanAssetRepository, String token, CollateralDocumentsClient collateralDocumentsClient, AdditionalFacilityDetailsRepo additionalFacilityDetailsRepo) {
+    public static  LoanResponseBodyDto getLoanResponseBodyDto(LoanRequestModel existingLoanRequest, LoanAssetRepository loanAssetRepository, CollateralDocumentsClient collateralDocumentsClient, AdditionalFacilityDetailsRepo additionalFacilityDetailsRepo) {
         loanResponse = new LoanResponseBodyDto();
         loanResponse.setLoan(convertModelToDto(existingLoanRequest));
         loanResponse.setLoanAccount(existingLoanRequest.getLoanAccount());
@@ -413,6 +422,8 @@ public class CommonUtil {
         loanResponse.setBookedDate(existingLoanRequest.getDateCreated());
 
         try {
+            String token = getCurrentUserToken();
+
             List<LoanAssetModel> loanAssetList = loanAssetRepository.findAllByRequestId(existingLoanRequest.getRequestId())
                     .stream()
                     .peek(loanAsset -> {
@@ -751,7 +762,9 @@ public class CommonUtil {
         };
     }
 
-    public static void validateThatUserHasTheLoanAuthorizerAuthority(UserProfileDto userProfileDto) {
+    public static void validateThatUserHasTheLoanAuthorizerAuthority() {
+
+        UserProfileDto userProfileDto = getCurrentUserProfile();
 
         String errorMessage = "";
         if (userProfileDto.getIs_superuser()) {

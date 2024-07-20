@@ -66,6 +66,8 @@ logging:
         org:
             springframework:
                 web: DEBUG
+                security: DEBUG
+
 params:
     account-opening:
         account-category: ${ACCOUNT_CATEGORY:2}

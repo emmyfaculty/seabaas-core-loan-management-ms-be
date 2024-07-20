@@ -11,10 +11,10 @@ import com.bazaratech.seabaas.exceptions.BadRequestException;
 import com.bazaratech.seabaas.model.*;
 import com.bazaratech.seabaas.repository.EmailNotificationsRepository;
 import com.bazaratech.seabaas.repository.LoanRepaymentScheduleRepository;
+import com.bazaratech.seabaas.util.CommonUtil;
 import com.bazaratech.seabaas.util.Constants;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import jakarta.servlet.http.HttpServletRequest;
 import lombok.SneakyThrows;
 import lombok.extern.slf4j.Slf4j;
 import org.json.JSONArray;
@@ -107,9 +107,11 @@ public class EmailNotificationService {
 
     @SneakyThrows
     @Async
-    public void sendEmailNotificationOnSuccessfulLoanApprovalAction(LoanModel loan, final String accessToken) {
+    public void sendEmailNotificationOnSuccessfulLoanApprovalAction(LoanModel loan) {
 
         log.info("EmailNotificationService | sendEmailNotificationOnSuccessfulLoanApprovalAction |  sending loan approval notification emails for loan ID [{}]", loan.getLoanId());
+
+        String accessToken = CommonUtil.getCurrentUserToken();
         StringBuilder userIds = new StringBuilder().append(loan.getCreatedById()).append(",").append(loan.getReviewedById());
         List<UserProfileDto> users = retrieveAllUsersByUserIdsService.fetchAllUsersByUsersIds(userIds.toString(), accessToken);
 
@@ -156,7 +158,7 @@ public class EmailNotificationService {
                     emailNotificationRequestDto.setTemplateCode(loanRequestApprovedTemplate);
 
                     // send email notification
-                    ResponseEntity<JsonNode> response = emailNotificationSender.sendEmailNotification(emailNotificationRequestDto, accessToken);
+                    ResponseEntity<JsonNode> response = emailNotificationSender.sendEmailNotification(emailNotificationRequestDto);
                     String errors = null;
                     if (!response.getStatusCode().is2xxSuccessful()) {
                         if (response.getBody().has(MESSAGE))
@@ -185,8 +187,11 @@ public class EmailNotificationService {
 
     @SneakyThrows
     @Async
-    public void sendEmailNotificationOnLoanRejectionAction(LoanRequestModel loanRequest, final String accessToken,
-                                                           HttpServletRequest httpServletRequest, UserProfileDto userProfile) {
+    public void sendEmailNotificationOnLoanRejectionAction(LoanRequestModel loanRequest) {
+
+        UserProfileDto userProfile = CommonUtil.getCurrentUserProfile();
+
+        String accessToken = CommonUtil.getCurrentUserToken();
 
         log.info("EmailNotificationService | sendEmailNotificationOnLoanRejectionAction |  sending rejection notification emails for loanRequest ID [{}]", loanRequest.getLoanId());
         inAppNotificationService.reduceNotificationEventCount(NotificationEventType.LOAN_APPROVAL_REJECTION_EVENT, userProfile);
@@ -199,8 +204,8 @@ public class EmailNotificationService {
         customer.setEmail(loanRequest.getEmail());
         users.add(customer);
 
-        LoanRepaymentScheduleDto[] loanRequestRepaymentScheduleDtos = repaymentScheduleService.generateLoanRepaymentSchedule(loanRequest.getRequestId(), accessToken,
-                httpServletRequest, userProfile, true, false);
+        LoanRepaymentScheduleDto[] loanRequestRepaymentScheduleDtos = repaymentScheduleService.generateLoanRepaymentSchedule(loanRequest.getRequestId(),
+                true, false);
 
         BigDecimal totalRepaymentPrincipleAmount = Arrays.stream(loanRequestRepaymentScheduleDtos)
                 .map(LoanRepaymentScheduleDto::getPrincipal)
@@ -243,7 +248,7 @@ public class EmailNotificationService {
                 emailNotificationRequestDto.setTemplateCode(loanRequestRejectedTemplate);
 
                 // send email notification
-                ResponseEntity<JsonNode> response = emailNotificationSender.sendEmailNotification(emailNotificationRequestDto, accessToken);
+                ResponseEntity<JsonNode> response = emailNotificationSender.sendEmailNotification(emailNotificationRequestDto);
                 String errors = null;
                 if (!response.getStatusCode().is2xxSuccessful()) {
                     if (response.getBody().has(MESSAGE))
@@ -271,7 +276,7 @@ public class EmailNotificationService {
 
     @SneakyThrows
     @Async
-    public void sendLoanDisbursementEmailNotification(LoanModel loan, Double disbursedAmount, final String accessToken) {
+    public void sendLoanDisbursementEmailNotification(LoanModel loan, Double disbursedAmount) {
 
         log.info("EmailNotificationService | sendLoanDisbursementEmailNotification |  sending loan disbursement notification ....");
         if (loan.getEmail() == null) {
@@ -320,7 +325,7 @@ public class EmailNotificationService {
                 emailNotificationRequestDto.setTemplateCode(loanDisbursementCustomerTemplate);
 
                 // send email notification
-                ResponseEntity<JsonNode> response = emailNotificationSender.sendEmailNotification(emailNotificationRequestDto, accessToken);
+                ResponseEntity<JsonNode> response = emailNotificationSender.sendEmailNotification(emailNotificationRequestDto);
                 String errors = null;
                 if (!response.getStatusCode().is2xxSuccessful()) {
                     if (response.getBody().has(MESSAGE))
@@ -348,9 +353,9 @@ public class EmailNotificationService {
 
     @SneakyThrows
     @Async
-    public void sendNewLoanRequestsEmailNotification(LoanRequestModel loanRequest, final String accessToken) {
+    public void sendNewLoanRequestsEmailNotification(LoanRequestModel loanRequest) {
         log.info("EmailNotificationService | sendNewLoanRequestsEmailNotification |  sending notifications for new loan requests...");
-        List<UserProfileDto> users = fetchAllUsersByPermission(LOAN_APPROVE_REJECT_PERMISSION, accessToken);
+        List<UserProfileDto> users = fetchAllUsersByPermission(LOAN_APPROVE_REJECT_PERMISSION);
 
         for (UserProfileDto user : users) {
 
@@ -375,7 +380,7 @@ public class EmailNotificationService {
                 emailNotificationRequestDto.setMeta(meta);
 
                 // send email notification
-                ResponseEntity<JsonNode> response = emailNotificationSender.sendEmailNotification(emailNotificationRequestDto, accessToken);
+                ResponseEntity<JsonNode> response = emailNotificationSender.sendEmailNotification(emailNotificationRequestDto);
                 String errors = null;
                 if (!response.getStatusCode().is2xxSuccessful()) {
                     if (response.getBody().has(MESSAGE))
@@ -423,8 +428,9 @@ public class EmailNotificationService {
         return user.getFirstname();
     }
 
-    public List<UserProfileDto> fetchAllUsersByPermission(final String userPermission, String accessToken) {
-        List<UserProfileDto> users = retrieveAllUsersByPermissionService.fetchAllUsersByPermission(userPermission, accessToken);
+    public List<UserProfileDto> fetchAllUsersByPermission(final String userPermission) {
+
+        List<UserProfileDto> users = retrieveAllUsersByPermissionService.fetchAllUsersByPermission(userPermission, CommonUtil.getCurrentUserToken());
         return users;
     }
 

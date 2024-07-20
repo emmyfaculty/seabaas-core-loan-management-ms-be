@@ -8,10 +8,8 @@ import com.bazaratech.seabaas.client.account.management.AccountUpdateResponseDto
 import com.bazaratech.seabaas.client.account.retriever.AccountRetrieverClient;
 import com.bazaratech.seabaas.client.account.retriever.AccountRetrieverResponseDto;
 import com.bazaratech.seabaas.client.audit.AuditLogPublisherService;
-import com.bazaratech.seabaas.client.charge.ChargeDetailRetriever;
 import com.bazaratech.seabaas.client.eod.EODActivityLoggingClient;
 import com.bazaratech.seabaas.client.product.RetrieveProductCreditFactoryDetails;
-import com.bazaratech.seabaas.client.tax.TaxDetailRetriever;
 import com.bazaratech.seabaas.client.user.UserProfileDto;
 import com.bazaratech.seabaas.dto.AccountingEntryDto;
 import com.bazaratech.seabaas.dto.AuditMetaInfoDto;
@@ -19,11 +17,7 @@ import com.bazaratech.seabaas.dto.ProductResponseDto;
 import com.bazaratech.seabaas.dto.request.*;
 import com.bazaratech.seabaas.dto.request.CustomerJournalDto.CreditEntries;
 import com.bazaratech.seabaas.dto.request.CustomerJournalDto.DebitEntries;
-import com.bazaratech.seabaas.dto.response.ChargeResponseBodyDto;
-import com.bazaratech.seabaas.dto.response.EODResponseDto;
 import com.bazaratech.seabaas.dto.response.JournalResponseStatus;
-import com.bazaratech.seabaas.dto.response.ProductChargeAndTaxResponseBodyDto;
-import com.bazaratech.seabaas.dto.response.TaxResponseBodyDto;
 import com.bazaratech.seabaas.enums.*;
 import com.bazaratech.seabaas.exceptions.NotFoundException;
 import com.bazaratech.seabaas.model.*;
@@ -37,12 +31,10 @@ import jakarta.servlet.http.HttpServletRequest;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.beans.BeanUtils;
 import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Service;
 
 import java.math.BigDecimal;
-import java.math.RoundingMode;
 import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
 import java.util.*;
@@ -115,11 +107,10 @@ public class EODService {
 
         }
 
-        public void runEODService(HttpServletRequest httpServletRequest, String accessToken,
-                        List<LoanModel> disbursedLoans,
+        public void runEODService(HttpServletRequest httpServletRequest,
+                                  List<LoanModel> disbursedLoans,
                         UserProfileDto userProfile,
-                        Map<String, String> loanMap,
-                        EODRunTriggerDto eodRunTriggerDto) {
+                        Map<String, String> loanMap) {
                 LocalDateTime startTime = LocalDateTime.now();
                 log.info("EodActivitiesService | STARTED");
 
@@ -127,13 +118,13 @@ public class EODService {
 
                 disbursedLoans.forEach(this::loanPerformance);
 
-                updateLoanRepaymentStatus(accessToken);
-                processScheduledDisbursement(accessToken, loanMap, httpServletRequest, auditMetaInfoDto);
+                updateLoanRepaymentStatus();
+                processScheduledDisbursement(loanMap, httpServletRequest, auditMetaInfoDto);
                 
-                overdraftService.OverDraftEODActivites(accessToken, userProfile);
+                overdraftService.overDraftEODActivites();
 
-                systemsAuditUtil.populateSuccessCall(auditLogPublisherService, accessToken, userProfile,
-                                httpServletRequest, "",
+                systemsAuditUtil.populateSuccessCall(auditLogPublisherService,
+                        "",
                                 "", startTime, "run-eod-service", changedFields.toString(),
                                 auditMetaInfoDto.getDebitAccountLedgers(),
                                 auditMetaInfoDto.getCreditAccountLedgers(),
@@ -143,7 +134,7 @@ public class EODService {
 
         }
 
-        private void updateLoanRepaymentStatus(String accessToken) {
+        private void updateLoanRepaymentStatus() {
                 loanRepaymentScheduleRepository
                                 .findAllUnpaidSchedules()
                                 .forEach(schedule -> {
@@ -161,7 +152,7 @@ public class EODService {
                                                 } else if (schedule.getGracePeriod()
                                                                 .isBefore(LocalDateTime.now().minusDays(1))) {
                                                         schedule.setPaymentStatus(LoanRepaymentStatus.LATE);
-                                                        processPenalties(accessToken, schedule);
+                                                        processPenalties(schedule);
 
                                                         log.info("EodActivitiesService | SCHEDULE SET TO LATE | LOAN ID ["
                                                                         + schedule.getLoanId()
@@ -174,7 +165,7 @@ public class EODService {
 
         }
 
-        private void processPenalties(String accessToken, LoanRepaymentScheduleModel schedule) {
+        private void processPenalties(LoanRepaymentScheduleModel schedule) {
 
                 Optional<LoanModel> loanModelOptional = loanRepository.findById(schedule.getLoanId());
                 LoanModel loan = null;
@@ -184,6 +175,8 @@ public class EODService {
                                                         schedule.getLoanId()));
                 }
                 ProductResponseDto productResponseDto = productDetails.retrieveProductDetails(loan.getProductId());
+
+                String accessToken = CommonUtil.getCurrentUserToken();
 
                 // get account details for the repayment account
                 ResponseEntity<AccountRetrieverResponseDto> accountdetails = accountRetrieverClient
@@ -239,8 +232,8 @@ public class EODService {
 
         }
 
-        private void processScheduledDisbursement(String accessToken, Map<String, String> loanMap,
-                        HttpServletRequest httpServletRequest, AuditMetaInfoDto auditMetaInfoDto) {
+        private void processScheduledDisbursement(Map<String, String> loanMap,
+                                                  HttpServletRequest httpServletRequest, AuditMetaInfoDto auditMetaInfoDto) {
                 loanRequestRepository
                                 .findAllByStatusInAndLoanTypeNameIn(Arrays.asList(LoanStatus.APPROVED),
                                                 Arrays.asList(LoanTypesEnum.CORPORATE.name(),
@@ -254,9 +247,8 @@ public class EODService {
                                                 Collection<LoanDisbursementModel> loanDisbursements = loanDisbursementsRepository
                                                                 .findAllByRequestId(loanRequest.getRequestId());
                                                 loanDisbursementService.disburseLoanToCustomer(loanRequest,
-                                                                loanDisbursements, accessToken,
-                                                                loanMap,
-                                                                httpServletRequest, auditMetaInfoDto);
+                                                                loanDisbursements, loanMap,
+                                                        auditMetaInfoDto);
                                         } catch (Exception e) {
                                                 log.error(
                                                                 "EodActivitiesService | Error disbursing loan for Loan Request ID ["

@@ -25,9 +25,9 @@ import com.bazaratech.seabaas.repository.LoanActivityRepository;
 import com.bazaratech.seabaas.repository.LoanAssetRepository;
 import com.bazaratech.seabaas.repository.LoanRepository;
 import com.bazaratech.seabaas.repository.LoanRequestRepository;
+import com.bazaratech.seabaas.util.CommonUtil;
 import com.bazaratech.seabaas.util.DashboardFiltersCommonUtil;
 import com.bazaratech.seabaas.util.SystemsAuditUtil;
-import jakarta.servlet.http.HttpServletRequest;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -86,8 +86,7 @@ public class DashboardFilterService {
 
 
     //Todo: To confirm and ascertain the type of request this is meant for
-    public ResponseBodyWrapperDto<Page<LoanResponseBodyDto>> getAllLoansByLastUpdatedOn(String startDate, String endDate, Pageable pageable
-            , HttpServletRequest httpServletRequest, UserProfileDto userProfile, String token) {
+    public ResponseBodyWrapperDto<Page<LoanResponseBodyDto>> getAllLoansByLastUpdatedOn(String startDate, String endDate, Pageable pageable) {
 
         startTime = LocalDateTime.now();
         Timestamp fromDate = getFormattedDate(extractDatePartFromString(startDate).atStartOfDay(), START_OF_DAY_DATE_FORMAT);
@@ -96,11 +95,11 @@ public class DashboardFilterService {
 
         Page<LoanResponseBodyDto> loans = loanRepository.findAllByLastModifiedDateBetweenAndRequestStatusAndLoanTypeNameInOrderByDateCreatedDesc(fromDate, toDate, RequestStatusEnum.ACTIVE, pageable, LOAN_TYPES)
                 .map(model -> {
-                    loanResponse = getLoanResponseBodyDto(model, loanRequestRepository, loanAssetRepository, token, collateralDocumentsClient,additionalFacilityDetailsRepo );
+                    loanResponse = getLoanResponseBodyDto(model, loanRequestRepository, loanAssetRepository, collateralDocumentsClient,additionalFacilityDetailsRepo );
 
                     return loanResponse;
                 });
-        systemsAuditUtil.populateSuccessCall(auditLogPublisherService,token,userProfile,httpServletRequest, "",""
+        systemsAuditUtil.populateSuccessCall(auditLogPublisherService, "",""
                 ,startTime,"dashboard-filter", changedFields.toString(), null, "", "");
         return new ResponseBodyWrapperDto<>(createResponseStatusDto(), loans);
     }
@@ -113,18 +112,13 @@ public class DashboardFilterService {
         return statusDto;
     }
 
-    public ResponseBodyWrapperDto<RequestDashboardSummaryDto> getRequestDashboardSummary(HttpServletRequest httpServletRequest
-            , UserProfileDto userProfile, String token, ApprovalByEnum sentTo, InitiatedByEnum initiatedBy, RequestsBranchEnum branch) {
-        return DashboardFiltersCommonUtil.getRequestDashboardSummary(httpServletRequest, userProfile, token, sentTo, initiatedBy, branch, true, PRODUCT_TYPE_NAME, systemsAuditUtil, auditLogPublisherService, applicationStageCountCriteria);
+    public ResponseBodyWrapperDto<RequestDashboardSummaryDto> getRequestDashboardSummary(ApprovalByEnum sentTo, InitiatedByEnum initiatedBy, RequestsBranchEnum branch) {
+        return DashboardFiltersCommonUtil.getRequestDashboardSummary(sentTo, initiatedBy, branch, true, PRODUCT_TYPE_NAME, systemsAuditUtil, auditLogPublisherService, applicationStageCountCriteria);
     }
 
-    public ResponseBodyWrapperDto<LoanResponseBodyDto> cancelLoan(UUID loanId, HttpServletRequest httpServletRequest
-            , UserProfileDto userProfile, String token) {
+    public ResponseBodyWrapperDto<LoanResponseBodyDto> cancelLoan(UUID loanId) {
 
         return DashboardFiltersCommonUtil.cancelLoan(loanId,
-                httpServletRequest,
-                userProfile,
-                token,
                 loanRequestRepository,
                  systemsAuditUtil,
                  auditLogPublisherService, loanActivityRepository);
@@ -134,31 +128,31 @@ public class DashboardFilterService {
     public ResponseBodyWrapperDto<Page<LoanResponseBodyDto>> getAllLoansRecordsWithFilters(List<LoanFilterRecordStatus> loanStatus, List<String> productIds, RecordsBranchEnum branch,
                                                                                            ApprovalByEnum approvedBy, InitiatedByEnum createdBy,
                                                                                            String startDate, String endDate,
-                                                                                           Pageable pageable, HttpServletRequest httpServletRequest, UserProfileDto userProfile, String token) {
+                                                                                           Pageable pageable) {
 
         startTime = LocalDateTime.now();
 
         List<LoanActivityState> activityStates = retrieveLoanActivityStates(loanStatus);
         // Apply filters based on the provided parameters
-        Page<LoanModel> loansPage = applyRecordFilters(userProfile, activityStates, productIds, branch, approvedBy, createdBy,startDate,endDate, pageable);
+        Page<LoanModel> loansPage = applyRecordFilters(activityStates, productIds, branch, approvedBy, createdBy,startDate,endDate, pageable);
 
         // Convert entities to DTOs
         Page<LoanResponseBodyDto> loanDtoPage = loansPage.map(model -> {
-            loanResponse = getLoanResponseBodyDto(model, loanRequestRepository, loanAssetRepository, token, collateralDocumentsClient, additionalFacilityDetailsRepo);
+            loanResponse = getLoanResponseBodyDto(model, loanRequestRepository, loanAssetRepository, collateralDocumentsClient, additionalFacilityDetailsRepo);
 
             return loanResponse;
         });
-        systemsAuditUtil.populateSuccessCall(auditLogPublisherService,token,userProfile,httpServletRequest,
+        systemsAuditUtil.populateSuccessCall(auditLogPublisherService,
                 "","",startTime,"dashboard-loan-record-filters", changedFields.toString(), null, "", "");
         return new ResponseBodyWrapperDto<>(createResponseStatusDto(), loanDtoPage);
     }
 
-    private Page<LoanModel> applyRecordFilters(UserProfileDto userProfile, List<LoanActivityState> loanStatuses,
+    private Page<LoanModel> applyRecordFilters(List<LoanActivityState> loanStatuses,
                                                List<String> productIds, RecordsBranchEnum branch, ApprovalByEnum approvedBy, InitiatedByEnum createdBy,
                                                String startDate, String endDate,
                                                Pageable pageable) {
 
-        return applyLoanRecordFilters(userProfile, loanStatuses,
+        return applyLoanRecordFilters(loanStatuses,
                 productIds, branch, approvedBy, createdBy,
                 startDate, endDate,
                 pageable, loanRepository, PRODUCT_TYPE_NAME);
@@ -167,20 +161,21 @@ public class DashboardFilterService {
     //FILTERING LOAN REQUESTS
     public ResponseBodyWrapperDto<Page<LoanResponseBodyDto>> getAllLoanRequestsWithFilters(List<LoanFilterRequestStatus> loanStatuses, String reviewers, RequestsBranchEnum branch
             , ApprovalByEnum sentTo, InitiatedByEnum initiatedBy, String startDate, String endDate
-            , Pageable pageable, HttpServletRequest httpServletRequest, UserProfileDto userProfile, String token) {
+            , Pageable pageable) {
 
         startTime = LocalDateTime.now();
+        UserProfileDto userProfile = CommonUtil.getCurrentUserProfile();
 
         List<LoanActivityState> activityStates = retrieveLoanActivityStates(loanStatuses);
         // Apply filters based on the provided parameters
-        Page<LoanRequestModel> loansPage = applyFilters(userProfile, activityStates, reviewers, branch, sentTo, initiatedBy,startDate,endDate, pageable, loanRequestRepository, PRODUCT_TYPE_NAME);
+        Page<LoanRequestModel> loansPage = applyFilters(activityStates, reviewers, branch, sentTo, initiatedBy,startDate,endDate, pageable, loanRequestRepository, PRODUCT_TYPE_NAME);
 
         // Convert entities to DTOs
         Page<LoanResponseBodyDto> loanDtoPage = loansPage.map(loanRequest -> {
-            loanResponse = getLoanResponseBodyDto(loanRequest, loanAssetRepository, token, collateralDocumentsClient,additionalFacilityDetailsRepo);
+            loanResponse = getLoanResponseBodyDto(loanRequest, loanAssetRepository, collateralDocumentsClient,additionalFacilityDetailsRepo);
             return loanResponse;
         });
-        systemsAuditUtil.populateSuccessCall(auditLogPublisherService,token,userProfile,httpServletRequest,
+        systemsAuditUtil.populateSuccessCall(auditLogPublisherService,
                 "","",startTime,"dashboard-loan-request-filter", changedFields.toString(), null, "", "");
         return new ResponseBodyWrapperDto<>(createResponseStatusDto(), loanDtoPage);
     }
@@ -231,7 +226,7 @@ public class DashboardFilterService {
         return loanStageStatus;
     }
 
-    public ResponseBodyWrapperDto<RecordDashboardSummaryDto> getRecordDashboardSummary(HttpServletRequest httpServletRequest, UserProfileDto userProfile, String token, ApprovalByEnum sentTo, InitiatedByEnum initiatedBy, RecordsBranchEnum branch) {
-        return DashboardFiltersCommonUtil.getRecordDashboardSummary(httpServletRequest, userProfile, token, sentTo, initiatedBy, branch, true, PRODUCT_TYPE_NAME, systemsAuditUtil, auditLogPublisherService, applicationStageCountCriteria);
+    public ResponseBodyWrapperDto<RecordDashboardSummaryDto> getRecordDashboardSummary(ApprovalByEnum sentTo, InitiatedByEnum initiatedBy, RecordsBranchEnum branch) {
+        return DashboardFiltersCommonUtil.getRecordDashboardSummary(sentTo, initiatedBy, branch, true, PRODUCT_TYPE_NAME, systemsAuditUtil, auditLogPublisherService, applicationStageCountCriteria);
     }
 }

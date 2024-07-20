@@ -20,7 +20,6 @@ import java.net.UnknownHostException;
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;
 import java.time.format.DateTimeFormatter;
-import java.util.Objects;
 import java.util.concurrent.CompletableFuture;
 import java.util.zip.CRC32;
 import java.util.zip.Checksum;
@@ -33,8 +32,8 @@ import static com.bazaratech.seabaas.util.CommonUtil.extractBranchName;
 public class SystemsAuditUtil {
 
     public static CompletableFuture<AuditResponseDto> publishLogManagementEvents(
-            AuditLogPublisherService auditLogPublisherService, String token, UserProfileDto userProfile,
-            LocalDateTime startTime, String activityType, String status, HttpServletRequest httpServletRequest,
+            AuditLogPublisherService auditLogPublisherService,
+            LocalDateTime startTime, String activityType, String status,
             String oldPayload, String newPayload, String affectedColumns, String debitAccountLedgers,
             String creditAccountLedgers, String loanEntryInformation, String loanAmount, String loanProduct, String customerId, String customerAccountId) {
 
@@ -42,11 +41,16 @@ public class SystemsAuditUtil {
         
         try {
 
-            AuditDto requestPayload = formulateAuditRequestPayload(userProfile, token, startTime, activityType,
+            UserProfileDto userProfile = CommonUtil.getCurrentUserProfile();
+
+            HttpServletRequest httpServletRequest = CommonUtil.getCurrentHttpServletRequest();
+
+
+            AuditDto requestPayload = formulateAuditRequestPayload(startTime, activityType,
                     status, httpServletRequest, oldPayload, newPayload, affectedColumns, debitAccountLedgers, creditAccountLedgers,
                     loanEntryInformation, loanAmount, loanProduct, customerId, customerAccountId);
 
-            future = auditLogPublisherService.publishAuditLogsAsync(requestPayload, token);
+            future = auditLogPublisherService.publishAuditLogsAsync(requestPayload);
 
             future.thenAccept(auditResponseDto -> {
                 if (auditResponseDto.getResponseCode().equals("00")) {
@@ -69,11 +73,13 @@ public class SystemsAuditUtil {
     }
 
 
-    private static AuditDto formulateAuditRequestPayload(UserProfileDto userProfileDto,
-                                                         String token, LocalDateTime startTime,
+    private static AuditDto formulateAuditRequestPayload(LocalDateTime startTime,
                                                          String activityType, String status, HttpServletRequest httpServletRequest,
                                                          String oldPayload, String newPayload, String affectedColumns, String debitAccountLedgers,
                                                          String creditAccountLedgers, String loanEntryInformation, String loanAmount, String loanProduct, String customerId, String customerAccountId){
+        UserProfileDto userProfileDto = CommonUtil.getCurrentUserProfile();
+        String token = CommonUtil.getCurrentUserToken();
+
         assert userProfileDto != null && userProfileDto.getBranch_code() != null;
         String branchCode = userProfileDto.getBranch_code().isEmpty() ? "HQ" : extractBranchCode(userProfileDto.getBranch_code().get(0));
         String branchName = userProfileDto.getBranch_code().isEmpty() ? "HQ" : extractBranchName(userProfileDto.getBranch_code().get(0));
@@ -225,42 +231,38 @@ public class SystemsAuditUtil {
     }
 
     @Async
-    public void populateSuccessCall(AuditLogPublisherService auditLogPublisherService, String token,
-                                    UserProfileDto userProfile, HttpServletRequest httpServletRequest,
+    public void populateSuccessCall(AuditLogPublisherService auditLogPublisherService,
                                     String request, String oldPayload, LocalDateTime startTime, String activityType, String affectedColumns,
                                     String debitAccountLedgers, String creditAccountLedgers, String loanEntryInformation, String loanAmount, String loanProduct, String customerId, String customerAccountId){
                                                     
-        publishLogManagementEvents(auditLogPublisherService, token,userProfile,
-                startTime,activityType,"Success",httpServletRequest,oldPayload,request, affectedColumns,
+        publishLogManagementEvents(auditLogPublisherService,
+                startTime,activityType,"Success", oldPayload,request, affectedColumns,
                 debitAccountLedgers, creditAccountLedgers, loanEntryInformation, loanAmount, loanProduct, customerId, customerAccountId);
     }
 
     //Todo: Remove this after testing. The purpose of this overloading is to quickly deliver this task
-    public void populateSuccessCall(AuditLogPublisherService auditLogPublisherService, String token,
-                                    UserProfileDto userProfile, HttpServletRequest httpServletRequest,
+    public void populateSuccessCall(AuditLogPublisherService auditLogPublisherService,
                                     String request, String oldPayload, LocalDateTime startTime, String activityType, String affectedColumns, String loanEntryInformation, String customerId, String customerAccountId){
 
-        publishLogManagementEvents(auditLogPublisherService, token,userProfile,
-                startTime,activityType,"Success",httpServletRequest,oldPayload,request, affectedColumns,
+        publishLogManagementEvents(auditLogPublisherService,
+                startTime,activityType,"Success", oldPayload,request, affectedColumns,
                 "", "", loanEntryInformation, "", "", customerId, customerAccountId);
     }
 
     //Todo: Remove this after testing. The purpose of this overloading is to quickly deliver this task
-    public void populateUnsuccessfulCall(AuditLogPublisherService auditLogPublisherService, String token,
-                                         UserProfileDto userProfile, HttpServletRequest httpServletRequest,
+    public void populateUnsuccessfulCall(AuditLogPublisherService auditLogPublisherService,
                                          String request, String oldPayload, LocalDateTime startTime, String activityType, String affectedColumns, String loanEntryInformation, String customerId, String customerAccountId){
-        publishLogManagementEvents(auditLogPublisherService, token,userProfile,
-                startTime,activityType,"Failed",httpServletRequest,oldPayload,request, affectedColumns,
+        publishLogManagementEvents(auditLogPublisherService,
+                startTime,activityType,"Failed", oldPayload,request, affectedColumns,
                 "", "", loanEntryInformation, "", "", customerId, customerAccountId);
     }
 
 
-    public void populateUnsuccessfulCall(AuditLogPublisherService auditLogPublisherService, String token,
-                                         UserProfileDto userProfile, HttpServletRequest httpServletRequest,
+    public void populateUnsuccessfulCall(AuditLogPublisherService auditLogPublisherService,
                                          String request, String oldPayload, LocalDateTime startTime, String activityType, String affectedColumns,
                                          String debitAccountLedgers, String creditAccountLedgers, String loanEntryInformation, String loanAmount, String loanProduct, String customerId, String customerAccountId){
-        publishLogManagementEvents(auditLogPublisherService, token,userProfile,
-                startTime,activityType,"Failed",httpServletRequest,oldPayload,request, affectedColumns,
+        publishLogManagementEvents(auditLogPublisherService,
+                startTime,activityType,"Failed", oldPayload,request, affectedColumns,
                 debitAccountLedgers, creditAccountLedgers, loanEntryInformation, loanAmount, loanProduct, customerId, customerAccountId);
     }
     public String getRequestBody(HttpServletRequest request) {

@@ -33,11 +33,11 @@ public class LoanActivityService {
         this.systemsAuditUtil = systemsAuditUtil;
         this.auditLogPublisherService = auditLogPublisherService;
     }
-    public ResponseBodyWrapperDto<List<LoanActivityModel>> getLoanActivityByLoanId(UUID loanId, HttpServletRequest httpServletRequest, UserProfileDto userProfile, String token){
+    public ResponseBodyWrapperDto<List<LoanActivityModel>> getLoanActivityByLoanId(UUID loanId, HttpServletRequest httpServletRequest, UserProfileDto userProfile){
 
         startTime = LocalDateTime.now();
         List<LoanActivityModel> loanActivity = loanActivityRepository.findByLoanIdOrderByDateCreatedAsc(loanId);
-        systemsAuditUtil.populateSuccessCall(auditLogPublisherService,token,userProfile,httpServletRequest,
+        systemsAuditUtil.populateSuccessCall(auditLogPublisherService,
                 "","",startTime,"retrieve-loan-activity-logs",changedFields.toString(), CommonUtil.safeUUIDConverter(loanId), "", "");
         //log.info("LoanActivityService | getLoanActivityByLoanId | AuditLog Response: {}", new Gson().toJson(responseDto));
         return new ResponseBodyWrapperDto<>(createStatusResponse(), loanActivity);

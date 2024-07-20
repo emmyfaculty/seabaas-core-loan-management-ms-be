@@ -77,8 +77,8 @@ public class EODInterestAccuralService {
                 this.eodActivityLoggingClient = eodActivityLoggingClient;
         }
 
-        public void processInterestAccrualForDisbursedLoans(String accessToken, List<LoanModel> disbursedLoans,
-                        EODRunTriggerDto eodRunTriggerDto) {
+        public void processInterestAccrualForDisbursedLoans(List<LoanModel> disbursedLoans,
+                                                            EODRunTriggerDto eodRunTriggerDto) {
 
                 EODLogDataDto eodLogDataDtoTemplate = initializeEODActivityLogging(eodRunTriggerDto,
                                 disbursedLoans.size(), EOD_CUSTOMER_LOAN_ACCURALS);
@@ -87,6 +87,8 @@ public class EODInterestAccuralService {
 
                 int count = 0;
                 Boolean executorIsLast = false;
+
+                String accessToken = CommonUtil.getCurrentUserToken();
 
                 for (LoanModel loan : disbursedLoans) {
 

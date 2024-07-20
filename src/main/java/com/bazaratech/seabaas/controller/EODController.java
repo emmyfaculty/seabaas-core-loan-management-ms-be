@@ -3,9 +3,7 @@ package com.bazaratech.seabaas.controller;
 import com.bazaratech.seabaas.client.user.RetrieveUserDetailsService;
 import com.bazaratech.seabaas.client.user.UserProfileDto;
 import com.bazaratech.seabaas.dto.request.EODRunTriggerDto;
-import com.bazaratech.seabaas.dto.request.OverdraftContractDto;
 import com.bazaratech.seabaas.dto.response.EODResponseDto;
-import com.bazaratech.seabaas.dto.response.ResponseBodyWrapperDto;
 import com.bazaratech.seabaas.enums.LoanStatus;
 import com.bazaratech.seabaas.model.AccuralRecordModel;
 import com.bazaratech.seabaas.model.EODAccuralRecordModel;
@@ -52,9 +50,6 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
 
-import static com.bazaratech.seabaas.util.CommonUtil.isCorporateLoan;
-import static com.bazaratech.seabaas.util.CommonUtil.retrieveToken;
-
 @Tag(name = "EOD", description = "End of day services API")
 @CrossOrigin
 @RestController
@@ -97,11 +92,10 @@ public class EODController {
     }
 
     @PostMapping(value = "/run", consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
-    public ResponseEntity<EODResponseDto> runEodSerivce(@RequestHeader("Authorization") String authorizationHeader,
-            HttpServletRequest httpServletRequest, @RequestBody @Valid EODRunTriggerDto eodRunTriggerDto) {
+    public ResponseEntity<EODResponseDto> runEodSerivce(HttpServletRequest httpServletRequest,
+                                                        @RequestBody @Valid EODRunTriggerDto eodRunTriggerDto) {
 
-       String token = retrieveToken(authorizationHeader);
-       UserProfileDto userProfile = CommonUtil.getUserDetails(retrieveUserDetailsService, token);
+       UserProfileDto userProfile = CommonUtil.getCurrentUserProfile();
         Map<String, String> loanMap = new HashMap<>();
 
         List<LoanModel> disbursedLoans = loanRepository.findAllByStatus(LoanStatus.DISBURSED);
@@ -109,16 +103,16 @@ public class EODController {
                                 .findAllUnpaidSchedules();
 
         executor.execute(() -> {
-            eodService.runEODService(httpServletRequest, token, disbursedLoans, userProfile,loanMap, eodRunTriggerDto);
+            eodService.runEODService(httpServletRequest, disbursedLoans, userProfile,loanMap);
         });
         
         executor.execute(() -> {
-                eodLoanRepaymentService.processEODForDueRepayments(token, loansDueForRepayment,
+                eodLoanRepaymentService.processEODForDueRepayments(loansDueForRepayment,
                                 eodRunTriggerDto);
         });
 
         executor.execute(() -> {
-                eodInterestAccuralService.processInterestAccrualForDisbursedLoans(token, disbursedLoans,
+                eodInterestAccuralService.processInterestAccrualForDisbursedLoans(disbursedLoans,
                                 eodRunTriggerDto);
         });
 
@@ -146,7 +140,6 @@ public class EODController {
 
     @GetMapping(value = "/accural_transactions",produces = MediaType.APPLICATION_JSON_VALUE)
         public ResponseEntity<List<AccuralRecordModel>> getAccuralsPerLoan(@RequestParam UUID loanId, @RequestHeader("Authorization") String authorizationHeader) {
-                String token = retrieveToken(authorizationHeader);
                 return ResponseEntity.ok(accuralRecordService.getAccuralsPerLoan(loanId));
         }
 

@@ -11,6 +11,7 @@ import java.sql.Timestamp;
 import java.time.LocalDateTime;
 import java.util.*;
 
+import com.bazaratech.seabaas.client.user.UserProfileDto;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -18,7 +19,6 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Service;
-import com.bazaratech.seabaas.services.LoanDisbursementService;
 
 
 import com.bazaratech.seabaas.client.account.management.AccountUpdateRequestDto;
@@ -27,7 +27,6 @@ import com.bazaratech.seabaas.client.account.retriever.AccountRetrieverClient;
 import com.bazaratech.seabaas.client.account.retriever.AccountRetrieverResponseDto;
 import com.bazaratech.seabaas.client.product.RetrieveProductCreditFactoryDetails;
 import com.bazaratech.seabaas.client.account.management.AccountManagementClient;
-import com.bazaratech.seabaas.client.user.UserProfileDto;
 import com.bazaratech.seabaas.dto.AccountingEntryDto;
 import com.bazaratech.seabaas.dto.ProductResponseDto;
 import com.bazaratech.seabaas.dto.request.CustomerJournalDto;
@@ -84,15 +83,14 @@ public class OverdraftService {
         this.loanDisbursementService = loanDisbursementService;
     }
 
-    public OverdraftContractModel CreateOverdraftContract(OverdraftContractDto overdraftContractDto,
-                                                          UserProfileDto userProfileDto, String token) {
+    public OverdraftContractModel createOverdraftContract(OverdraftContractDto overdraftContractDto) {
 
         ProductResponseDto productResponseDto;
         OverdraftContractModel overdraftContractModel = new OverdraftContractModel();
         UUID accountUUID = null;
 
         BigDecimal overdraftLimit = overdraftContractDto.getOverdraftLimit();
-
+        UserProfileDto userProfileDto = CommonUtil.getCurrentUserProfile();
 
         try {
             productResponseDto = productDetails.retrieveProductDetails(overdraftContractDto.getProductId());
@@ -113,6 +111,7 @@ public class OverdraftService {
         }
 
         try {
+            String token = CommonUtil.getCurrentUserToken();
             // get account details
             ResponseEntity<AccountRetrieverResponseDto> accountdetails = accountRetrieverClient
                     .fetchAccountDetails(overdraftContractDto.getAccountNumber(),
@@ -202,7 +201,7 @@ public class OverdraftService {
             log.info("Overdraft Create | Account Update Request: {}",
                     objectMapper.writeValueAsString(accountUpdateRequestDto));
             ResponseEntity<AccountUpdateResponseDto> response = accountManagementClient
-                    .updateAccount(accountUpdateRequestDto, token);
+                    .updateAccount(accountUpdateRequestDto, CommonUtil.getCurrentUserToken());
 
             log.info("Overdraft Create | Account Update Response: {}", response);
 
@@ -246,7 +245,7 @@ public class OverdraftService {
     }
 
 
-    public void CancelOverdraftContract(UUID AccountUUID, String token, UserProfileDto userProfileDto) {
+    public void cancelOverdraftContract(UUID AccountUUID) {
         OverdraftContractModel overdraftContractModel = overdraftContractRepository.findByAccountUUIDAndStatusIn(AccountUUID, List.of(OverdraftContractStatus.ACTIVE, OverdraftContractStatus.INACTIVE))
                 .get(0);
 
@@ -259,6 +258,8 @@ public class OverdraftService {
         }
 
         overdraftContractModel.setStatus(OverdraftContractStatus.CLOSED);
+
+        UserProfileDto userProfileDto = CommonUtil.getCurrentUserProfile();
 
         // Update Account number, to include overdraft
         AccountUpdateRequestDto accountUpdateRequestDto = new AccountUpdateRequestDto();
@@ -275,9 +276,10 @@ public class OverdraftService {
         accountUpdateRequestDto.setOverdraftLimit(BigDecimal.ZERO);
 
         try {
-            token = CommonUtil.prependBearerToAccessToken(token);
+
+            String token = CommonUtil.getCurrentUserToken();
             ResponseEntity<AccountUpdateResponseDto> response = accountManagementClient
-                    .updateAccount(accountUpdateRequestDto, token);
+                    .updateAccount(accountUpdateRequestDto, CommonUtil.prependBearerToAccessToken(token));
 
             if (response.getStatusCode().is2xxSuccessful()) { // cancel overdraft contract if account update is
                 // successful
@@ -294,9 +296,11 @@ public class OverdraftService {
     }
 
     @SuppressWarnings("unchecked")
-    public Page<OverdraftContractModel> getOverdraftContracts(Pageable pageable, String approvedBy, String initiatedBy, UserProfileDto userProfileDto) {
+    public Page<OverdraftContractModel> getOverdraftContracts(Pageable pageable, String approvedBy, String initiatedBy) {
         boolean isApprovedByMe = approvedBy.equals("ME");
         boolean isInitiatedByMe = initiatedBy.equals("ME");
+
+        UserProfileDto userProfileDto = CommonUtil.getCurrentUserProfile();
 
         if(isApprovedByMe){
             return (Page<OverdraftContractModel>) overdraftContractRepository.findAllByApprovedById(userProfileDto.getId(), pageable);
@@ -331,7 +335,7 @@ public class OverdraftService {
     }
 
 
-    public RecordDashboardSummaryDto getOverdraftDashboard(UserProfileDto userProfile) {
+    public RecordDashboardSummaryDto getOverdraftDashboard() {
         RecordDashboardSummaryDto recordDashboardSummaryDto = new RecordDashboardSummaryDto();
         recordDashboardSummaryDto.setAll(overdraftContractRepository.count());
         recordDashboardSummaryDto.setApproved(overdraftContractRepository.count());
@@ -618,7 +622,7 @@ public class OverdraftService {
         return overdraftSessionRepository.findByOverdraftIdAndStatus(accountUUID, "ACTIVE");
     }
 
-    public void OverDraftEODActivites(String token, UserProfileDto userProfileDt) {
+    public void overDraftEODActivites() {
 
         List<OverdraftContractModel> activeOverdraftContracts = overdraftContractRepository.findAllByStatus("ACTIVE");
         

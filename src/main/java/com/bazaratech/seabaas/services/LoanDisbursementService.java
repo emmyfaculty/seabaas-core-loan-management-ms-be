@@ -27,7 +27,6 @@ import com.bazaratech.seabaas.util.CommonUtil;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import jakarta.servlet.http.HttpServletRequest;
 import lombok.SneakyThrows;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang.StringUtils;
@@ -107,10 +106,10 @@ public class LoanDisbursementService {
         this.additionalFacilityDetailsRepo = additionalFacilityDetailsRepo;
     }
 
-    public void disburseLoanToCustomer(LoanRequestModel loanRequest, Collection<LoanDisbursementModel> loanDisbursements, String accessToken, Map<String, String> loanMap,
-                                       HttpServletRequest httpServletRequest, AuditMetaInfoDto auditMetaInfoDto) {
+    public void disburseLoanToCustomer(LoanRequestModel loanRequest, Collection<LoanDisbursementModel> loanDisbursements, Map<String, String> loanMap,
+                                       AuditMetaInfoDto auditMetaInfoDto) {
 
-        UserProfileDto userProfile = CommonUtil.getUserDetails(retrieveUserDetailsService, accessToken);
+        UserProfileDto userProfile = CommonUtil.getCurrentUserProfile();
         AccountEventEnum eventName = AccountEventEnum.Disbursement;
         UUID loanId = loanRequest.getLoanId();
         Collection<LoanDisbursementModel> updatedLoanDisbursementModels = new HashSet<>();
@@ -135,7 +134,7 @@ public class LoanDisbursementService {
                     .build();
 
             if (loanRequest.getStatus().equals(LoanStatus.APPROVED)) {
-                transferEquityContributionAmount(loanRequest, accessToken);
+                transferEquityContributionAmount(loanRequest);
             }
 
             loanDisbursements.stream()
@@ -169,9 +168,9 @@ public class LoanDisbursementService {
                         updatedLoanDisbursementModels.add(disbursement);
 
                         // calculate and apply upfront charge deductions on loanRequest
-                        applyUpfrontChargeDeductionsOnLoanDisbursed(loanDetailDto, disbursement, productResponseDto, eventName, accessToken);
+                        applyUpfrontChargeDeductionsOnLoanDisbursed(loanDetailDto, disbursement, productResponseDto, eventName);
                         // calculate and apply upfront tax deductions on loanRequest
-                        applyUpfrontTaxDeductionsOnLoanDisbursed(loanDetailDto, disbursement, productResponseDto, eventName, accessToken);
+                        applyUpfrontTaxDeductionsOnLoanDisbursed(loanDetailDto, disbursement, productResponseDto, eventName);
                     });
 
             if (!updatedLoanDisbursementModels.isEmpty()) {
@@ -231,7 +230,7 @@ public class LoanDisbursementService {
                         auditMetaInfoDto.setLoanEntryInformation(loanModel.getLoanId().toString());
 
                         //upon successful disbursement generate repayment schedule
-                        generateRepaymentSchedule(updatedLoanModel.getLoanId(), accessToken, userProfile, loanMap, httpServletRequest);
+                        generateRepaymentSchedule(updatedLoanModel.getLoanId(), loanMap);
                     }
 
                     Double totalDisbursedAmount;
@@ -255,9 +254,9 @@ public class LoanDisbursementService {
                             loanRepository.save(loan);
 
                             // Generate & persist in-app notification event and send email notifications to loan iniatiator, and other approvers
-                            inAppNotificationService.generateInAppNotificationEvent(NotificationEventType.LOAN_DISBURSEMENT_EVENT, userProfile,
-                                    accessToken, true, loan.getLoanId());
-                            emailNotificationService.sendLoanDisbursementEmailNotification(loan, totalDisbursedAmount, accessToken);
+                            inAppNotificationService.generateInAppNotificationEvent(NotificationEventType.LOAN_DISBURSEMENT_EVENT,
+                                    true, loan.getLoanId());
+                            emailNotificationService.sendLoanDisbursementEmailNotification(loan, totalDisbursedAmount);
                         }
                     }
                 } else {
@@ -333,8 +332,8 @@ public class LoanDisbursementService {
     }
 
     @Async
-    protected void generateRepaymentSchedule(UUID loanId, String accessToken, UserProfileDto userProfile, Map<String, String> loanMap, HttpServletRequest httpServletRequest) {
-        loanRepaymentScheduleService.generateLoanRepaymentSchedule(loanId, accessToken, httpServletRequest, userProfile, false, false);
+    protected void generateRepaymentSchedule(UUID loanId, Map<String, String> loanMap) {
+        loanRepaymentScheduleService.generateLoanRepaymentSchedule(loanId, false, false);
 
         Collection<LoanRepaymentScheduleModel> repaymentScheduleModelCollection = loanRepaymentScheduleRepository.findByLoanId(loanId);
         LocalDateTime dueDate = getLongestDueDateForLoanId(repaymentScheduleModelCollection, loanId);
@@ -358,13 +357,15 @@ public class LoanDisbursementService {
         return result.map(LoanRepaymentScheduleModel::getDueDate).orElse(null);
     }
 
-    private void transferEquityContributionAmount(LoanRequestModel loanRequest, String accessToken) {
+    private void transferEquityContributionAmount(LoanRequestModel loanRequest) {
         log.info("LoanDisbursementService | transferEquityContributionAmount |  initiating equity contribution deductions for loan request id [{}] ", loanRequest.getRequestId());
         JournalResponseStatus journalResponse;
         Optional<EquityContributionModel> equity = equityContributionRepository.findEquityByRequestId(loanRequest.getRequestId());
         if ((loanRequest.getEquityContribution() != null && loanRequest.getEquityContribution().intValue() > 0) && (equity.isEmpty() || !equity.get().isTransactionSuccess()) &&
                 isDisbursementToOtherCustomerAccount(loanRequest)) {
             try {
+                String accessToken = CommonUtil.getCurrentUserToken();
+
                 ResponseEntity<AccountRetrieverResponseDto> accountdetails = accountRetrieverClient.fetchAccountDetails(loanRequest.getRepaymentAcct(), CommonUtil.prependBearerToAccessToken(accessToken));
                 BigDecimal equityAmount = loanRequest.getPrincipal().multiply(new BigDecimal(loanRequest.getEquityContribution())
                         .divide(new BigDecimal("100"), DECIMAL_RESOLUTION, RoundingMode.HALF_UP));
@@ -443,7 +444,7 @@ public class LoanDisbursementService {
     @Transactional
     public void applyUpfrontChargeDeductionsOnLoanDisbursed(final LoanDetailDto loanDetailDto, final LoanDisbursementModel loanDisbursement,
                                                             final ProductResponseDto productResponseDtos,
-                                                            AccountEventEnum eventName, final String accessToken) {
+                                                            AccountEventEnum eventName) {
 
         ResponseBodyWrapperDto<List<ChargeResponseDto>> chargesResponseWrapperDto = chargeService.getAllChargesByLoanIdOrRequestId(loanDetailDto.getId(), loanDetailDto.isRequest());
 
@@ -488,6 +489,7 @@ public class LoanDisbursementService {
                                     if (charge.getChargeApplicableTaxArray() != null) {
                                         charge.getChargeApplicableTaxArray().stream()
                                                 .forEach((applicableTax) -> {
+                                                    String accessToken = CommonUtil.getCurrentUserToken();
 
                                                     TaxResponseBodyDto taxResponseBodyDto = taxDetailRetriever.retrieveTaxDetails(applicableTax.getTaxId().toString(), CommonUtil.prependBearerToAccessToken(accessToken));
                                                     if (taxResponseBodyDto != null) {
@@ -531,7 +533,9 @@ public class LoanDisbursementService {
 
     @Transactional
     public void applyUpfrontTaxDeductionsOnLoanDisbursed(final LoanDetailDto loanDetailDto, final LoanDisbursementModel disbursementModel, final ProductResponseDto productResponseDto,
-                                                         AccountEventEnum eventName, final String accessToken) {
+                                                         AccountEventEnum eventName) {
+
+        String accessToken = CommonUtil.getCurrentUserToken();
 
         if (productResponseDto.getResponseData().getChargeAndTaxResponse() != null) {
             ProductChargeAndTaxResponseBodyDto chargeAndTaxResponseDto = productResponseDto.getResponseData().getChargeAndTaxResponse();

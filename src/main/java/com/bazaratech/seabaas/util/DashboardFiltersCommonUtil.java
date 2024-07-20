@@ -24,7 +24,6 @@ import com.bazaratech.seabaas.repository.LoanRepository;
 import com.bazaratech.seabaas.repository.LoanRequestRepository;
 import com.google.common.base.Strings;
 import jakarta.persistence.criteria.Predicate;
-import jakarta.servlet.http.HttpServletRequest;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -52,9 +51,6 @@ public class DashboardFiltersCommonUtil {
     public final static String END_OF_DAY_DATE_FORMAT= "yyyy-MM-dd HH:mm:ss.SSSS";
 
     public static ResponseBodyWrapperDto<RecordDashboardSummaryDto> getRecordDashboardSummary(
-            HttpServletRequest httpServletRequest,
-            UserProfileDto userProfile,
-            String token,
             ApprovalByEnum sentTo,
             InitiatedByEnum initiatedBy,
             RecordsBranchEnum branch,
@@ -66,6 +62,8 @@ public class DashboardFiltersCommonUtil {
         LocalDateTime startTime = LocalDateTime.now();
         RecordDashboardSummaryDto recordDashboardSummaryDto = new RecordDashboardSummaryDto();
         long totalCount = 0;
+
+        UserProfileDto userProfile = CommonUtil.getCurrentUserProfile();
 
         List<ApplicationStageCountDto> applicationStageCountDtos = retrieveRecordApplicationStageCountDtos(sentTo, initiatedBy, userProfile, branch, null, true, productTypeName, applicationStageCountCriteria);
 
@@ -92,7 +90,7 @@ public class DashboardFiltersCommonUtil {
             }
         }
         recordDashboardSummaryDto.setAll(totalCount);
-        systemsAuditUtil.populateSuccessCall(auditLogPublisherService, token, userProfile, httpServletRequest, "", "",
+        systemsAuditUtil.populateSuccessCall(auditLogPublisherService, "", "",
                 startTime, "dashboard-filter-record-summary", "", null, "", "");
 
         return new ResponseBodyWrapperDto<>(createResponseStatusDto(), recordDashboardSummaryDto);
@@ -161,11 +159,12 @@ public class DashboardFiltersCommonUtil {
     }
     private static List<ApplicationStageCountDto> retrieveRequestApplicationStageCountDtos(ApprovalByEnum sentToOrApprovedBy,
                                                                                     InitiatedByEnum initiatedByOrCreatedBy,
-                                                                                    UserProfileDto userProfile,
-                                                                                    RequestsBranchEnum branch,
+                                                                                           RequestsBranchEnum branch,
                                                                                     Boolean isLoanRequest,
                                                                                     Boolean isLoanRecord,
                                                                                     String PRODUCT_TYPE_NAME, ApplicationStageCountCriteria applicationStageCountCriteria) {
+        UserProfileDto userProfile = CommonUtil.getCurrentUserProfile();
+
         String filterBranch;
         if (branch != null && (branch.equals(RequestsBranchEnum.INITIATED_BY_MY_BRANCH))){
             if (userProfile.getBranch_code() != null  && userProfile.getBranch_code().size() > 0)
@@ -230,9 +229,6 @@ public class DashboardFiltersCommonUtil {
     }
 
     public static ResponseBodyWrapperDto<RequestDashboardSummaryDto> getRequestDashboardSummary(
-            HttpServletRequest httpServletRequest,
-            UserProfileDto userProfile,
-            String token,
             ApprovalByEnum sentTo,
             InitiatedByEnum initiatedBy,
             RequestsBranchEnum branch,
@@ -246,7 +242,7 @@ public class DashboardFiltersCommonUtil {
         RequestDashboardSummaryDto requestDashboardSummaryDto = new RequestDashboardSummaryDto();
         long totalCount = 0;
 
-        List<ApplicationStageCountDto> applicationStageCountDtos = retrieveRequestApplicationStageCountDtos(sentTo, initiatedBy, userProfile, branch, true, null, productTypeName, applicationStageCountCriteria);
+        List<ApplicationStageCountDto> applicationStageCountDtos = retrieveRequestApplicationStageCountDtos(sentTo, initiatedBy, branch, true, null, productTypeName, applicationStageCountCriteria);
 
         for (ApplicationStageCountDto applicationStageCountDto : applicationStageCountDtos) {
             if (applicationStageCountDto.getApplicationStage() != null) {
@@ -271,7 +267,7 @@ public class DashboardFiltersCommonUtil {
             }
         }
         requestDashboardSummaryDto.setAll(totalCount);
-        systemsAuditUtil.populateSuccessCall(auditLogPublisherService, token, userProfile, httpServletRequest, "", "",
+        systemsAuditUtil.populateSuccessCall(auditLogPublisherService, "", "",
                 startTime, "dashboard-filter-request-summary", "", null, "", "");
 
         return new ResponseBodyWrapperDto<>(createResponseStatusDto(), requestDashboardSummaryDto);
@@ -280,14 +276,12 @@ public class DashboardFiltersCommonUtil {
 
     public static <T extends LoanModelInterface> ResponseBodyWrapperDto<LoanResponseBodyDto> cancelLoan(
             UUID loanId,
-            HttpServletRequest httpServletRequest,
-            UserProfileDto userProfile,
-            String token,
             JpaRepository<T, UUID> loanRepository,
             SystemsAuditUtil systemsAuditUtil,
             AuditLogPublisherService auditLogPublisherService,LoanActivityRepository loanActivityRepository
     ) {
         LocalDateTime startTime = LocalDateTime.now();
+        UserProfileDto userProfile = CommonUtil.getCurrentUserProfile();
 
         Optional<T> existingLoanOptional = loanRepository.findById(loanId);
         //.orElseThrow(() -> new NotFoundException("Loan with loan id: " + loanId + " not found"));
@@ -306,7 +300,7 @@ public class DashboardFiltersCommonUtil {
             loanResponse.setLoanId(null);
             loanRepository.save(existingLoan);
             // log loan activities
-            systemsAuditUtil.populateSuccessCall(auditLogPublisherService, token, userProfile, httpServletRequest,
+            systemsAuditUtil.populateSuccessCall(auditLogPublisherService,
                     "", "", startTime, "cancel-loan", "", CommonUtil.safeUUIDConverter(loanId), "", "");
             logLoanActivities(existingLoan.getLoanId(), "CANCELLED", "Individual loan booking cancelled by " +
                     String.format("%s %s", userProfile.getFirstname(), userProfile.getLastname()), userProfile, "", loanActivityRepository);
@@ -317,13 +311,14 @@ public class DashboardFiltersCommonUtil {
         }
     }
 
-    public static Page<LoanModel> applyLoanRecordFilters(UserProfileDto userProfile, List<LoanActivityState> loanStatuses,
+    public static Page<LoanModel> applyLoanRecordFilters(List<LoanActivityState> loanStatuses,
                                                          List<String> productIds, RecordsBranchEnum branch, ApprovalByEnum approvedBy, InitiatedByEnum createdBy,
                                                          String startDate, String endDate,
                                                          Pageable pageable, LoanRepository loanRepository, String PRODUCT_TYPE_NAME) {
 
         Specification<LoanModel> spec = Specification.where(null);
         String filterBranch;
+        UserProfileDto userProfile = CommonUtil.getCurrentUserProfile();
 
         if (branch !=null && branch.equals(RecordsBranchEnum.REVIEWED_BY_MY_BRANCH) || branch != null && branch.equals(RecordsBranchEnum.INITIATED_BY_MY_BRANCH)){
             if (userProfile.getBranch_code() != null  && userProfile.getBranch_code().size() > 0)
@@ -436,13 +431,15 @@ public class DashboardFiltersCommonUtil {
         return loanRepository.findAll(spec, pageable);
     }
 
-    public static Page<LoanRequestModel> applyFilters(UserProfileDto userProfile, List<LoanActivityState> loanStatuses, String reviewers,
+    public static Page<LoanRequestModel> applyFilters(List<LoanActivityState> loanStatuses, String reviewers,
                                                       RequestsBranchEnum branch, ApprovalByEnum sentTo, InitiatedByEnum initiatedBy,
                                                       String startDate, String endDate,
                                                       Pageable pageable, LoanRequestRepository loanRequestRepository, String PRODUCT_TYPE_NAME) {
         Specification<LoanRequestModel> spec = Specification.where(null);
 
         String filterBranch;
+        UserProfileDto userProfile = CommonUtil.getCurrentUserProfile();
+
         if (branch != null && branch.equals(RequestsBranchEnum.INITIATED_BY_MY_BRANCH)){
             if (userProfile.getBranch_code() != null  && userProfile.getBranch_code().size() > 0)
                 filterBranch = extractBranchCode(userProfile.getBranch_code().get(0));

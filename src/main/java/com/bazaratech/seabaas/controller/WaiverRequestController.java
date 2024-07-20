@@ -23,8 +23,6 @@ import org.springframework.web.bind.annotation.*;
 import java.util.Map;
 import java.util.UUID;
 
-import static com.bazaratech.seabaas.util.CommonUtil.retrieveToken;
-
 @Tag(name = "waiver-request", description = "Waiver request APIs")
 @CrossOrigin
 @RestController
@@ -57,9 +55,6 @@ public class WaiverRequestController {
     @GetMapping(value = "/by-request-id/{requestId}", produces = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<ResponseBodyWrapperDto<WaiverRequestResponseDto>> fetchWaiverRequestByRequestId(@RequestHeader(value = "Authorization") String authorization,
                                                                                                           @PathVariable(value = "requestId") UUID requestId){
-
-        String token = retrieveToken(authorization);
-        CommonUtil.getUserDetails(retrieveUserDetailsService, token);
 
         return ResponseEntity.ok(waiverRequestService.fetchByRequestId(requestId));
     }
