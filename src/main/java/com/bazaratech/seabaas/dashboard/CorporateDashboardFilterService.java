@@ -132,12 +132,12 @@ public class CorporateDashboardFilterService {
     public ResponseBodyWrapperDto<Page<LoanResponseBodyDto>> getAllLoansRecordsWithFilters(List<LoanFilterRecordStatus> loanStatus, List<String> productIds, RecordsBranchEnum branch,
                                                                                            ApprovalByEnum approvedBy, InitiatedByEnum createdBy,
                                                                                            String startDate, String endDate,
-                                                                                           Pageable pageable) {
+                                                                                           String acctOrLoanAcctNo, Pageable pageable) {
         startTime = LocalDateTime.now();
 
         List<LoanActivityState> activityStates = retrieveLoanActivityStates(loanStatus);
         // Apply filters based on the provided parameters
-        Page<LoanModel> loansPage = applyRecordFilters(activityStates, productIds, branch, approvedBy, createdBy,startDate,endDate, pageable);
+        Page<LoanModel> loansPage = applyRecordFilters(activityStates, productIds, branch, approvedBy, createdBy,startDate,endDate, acctOrLoanAcctNo, pageable);
 
         // Convert entities to DTOs
         Page<LoanResponseBodyDto> loanDtoPage = loansPage.map(model -> {
@@ -153,25 +153,25 @@ public class CorporateDashboardFilterService {
     private Page<LoanModel> applyRecordFilters(List<LoanActivityState> loanStatuses,
                                                List<String> productIds, RecordsBranchEnum branch, ApprovalByEnum approvedBy, InitiatedByEnum createdBy,
                                                String startDate, String endDate,
-                                               Pageable pageable) {
+                                               String acctOrLoanAcctNo, Pageable pageable) {
 
         return applyLoanRecordFilters(loanStatuses,
                 productIds, branch, approvedBy, createdBy,
                  startDate, endDate,
-                 pageable, loanRepository, PRODUCT_TYPE_NAME);
+                PRODUCT_TYPE_NAME, acctOrLoanAcctNo, pageable, loanRepository);
     }
 
     //FILTERING LOAN REQUESTS
     public ResponseBodyWrapperDto<Page<LoanResponseBodyDto>> getAllLoanRequestsWithFilters(List<LoanFilterRequestStatus> loanStatuses, String reviewers, RequestsBranchEnum branch
             , ApprovalByEnum sentTo, InitiatedByEnum initiatedBy, String startDate, String endDate
-            , Pageable pageable) {
+            , String acctNo, Pageable pageable) {
 
         startTime = LocalDateTime.now();
 
         List<LoanActivityState> activityStates = retrieveLoanActivityStates(loanStatuses);
 
         // Apply filters based on the provided parameters
-        Page<LoanRequestModel> loansPage = applyFilters(activityStates, reviewers, branch, sentTo, initiatedBy,startDate,endDate, pageable, loanRequestRepository, PRODUCT_TYPE_NAME);
+        Page<LoanRequestModel> loansPage = applyFilters(activityStates, reviewers, branch, sentTo, initiatedBy,startDate,endDate, PRODUCT_TYPE_NAME, acctNo, pageable, loanRequestRepository);
 
         // Convert entities to DTOs
         Page<LoanResponseBodyDto> loanDtoPage = loansPage.map(loanRequest -> {

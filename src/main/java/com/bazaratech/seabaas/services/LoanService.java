@@ -1384,17 +1384,17 @@ public class LoanService {
         return new ResponseBodyWrapperDto<>(createResponseStatusDto(), loanList);
     }
 
-    public ResponseBodyWrapperDto<Page<LoanResponseBodyDto>> getAllLoans(Pageable pageable, String token, HttpServletRequest httpServletRequest, UserProfileDto userProfile, Boolean isLoanRecord) {
+    public ResponseBodyWrapperDto<Page<LoanResponseBodyDto>> getAllLoans(Pageable pageable, Boolean isLoanRecord) {
         mapper.registerModule(new JavaTimeModule());
         Page<LoanResponseBodyDto> loanBody;
         if (isLoanRecord)
             loanBody = loanRepository.findAllByRequestStatus(pageable, RequestStatusEnum.ACTIVE)
-                    .map(loan -> getLoanResponseBodyDto(loan,loanRequestRepository,loanAssetRepository, token, collateralDocumentsClient,additionalFacilityDetailsRepo));
+                    .map(loan -> getLoanResponseBodyDto(loan,loanRequestRepository,loanAssetRepository, collateralDocumentsClient,additionalFacilityDetailsRepo));
         else
             loanBody = loanRequestRepository.findAllByRequestStatus(pageable, RequestStatusEnum.ACTIVE)
-                    .map(loan -> getLoanResponseBodyDto(mapper.convertValue(loan,LoanModel.class),loanRequestRepository,loanAssetRepository, token, collateralDocumentsClient,additionalFacilityDetailsRepo));
+                    .map(loan -> getLoanResponseBodyDto(mapper.convertValue(loan,LoanModel.class),loanRequestRepository,loanAssetRepository, collateralDocumentsClient,additionalFacilityDetailsRepo));
 
-        systemsAuditUtil.populateSuccessCall(auditLogPublisherService,token,userProfile,httpServletRequest, "","",startTime,"View", loanMap.toString(),
+        systemsAuditUtil.populateSuccessCall(auditLogPublisherService, "","",startTime,"View", loanMap.toString(),
                 "", "", "", "", "", "", "");
 
         return new ResponseBodyWrapperDto<>(createResponseStatusDto(), loanBody);
@@ -1546,7 +1546,7 @@ public class LoanService {
         return new ResponseBodyWrapperDto<>(createResponseStatusDto(), loanDtoPage);
     }
 
-    public ResponseBodyWrapperDto<List<LoanSuggestionDto>> fetchLoanSuggestionByLoanAccountOrAccountNumber(String loanAccountOrAccountNumber, Boolean isLoanRecord, UserProfileDto userProfile, HttpServletRequest httpServletRequest) {
+    public ResponseBodyWrapperDto<List<LoanSuggestionDto>> fetchLoanSuggestionByLoanAccountOrAccountNumber(String loanAccountOrAccountNumber, Boolean isLoanRecord) {
         mapper.registerModule(new JavaTimeModule());
         List<LoanSuggestionDto> loanSuggestions;
         if (isLoanRecord)

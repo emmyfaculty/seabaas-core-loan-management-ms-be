@@ -103,7 +103,7 @@ class LoanControllerTest {
         UserProfileDto userProfile = retrieveUserDetailsService.decodeTokenToUserDetails(decodeDto,accessToken);
         decodeDto.setToken(accessToken);
 
-        ResponseEntity<ResponseBodyWrapperDto<Page<LoanResponseBodyDto>>> responseEntity = loanController.getAllLoans(0, 0, accessToken, null,isLoanRecord,httpServletRequest);
+        ResponseEntity<ResponseBodyWrapperDto<Page<LoanResponseBodyDto>>> responseEntity = loanController.getAllLoans(0, 0, null,isLoanRecord);
         assertEquals(HttpStatus.OK, responseEntity.getStatusCode());
 
     }

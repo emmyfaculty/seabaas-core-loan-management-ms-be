@@ -1,6 +1,5 @@
 package com.bazaratech.seabaas.dashboard;
 
-import com.bazaratech.seabaas.client.user.RetrieveUserDetailsService;
 import com.bazaratech.seabaas.dto.response.LoanResponseBodyDto;
 import com.bazaratech.seabaas.dto.response.RecordDashboardSummaryDto;
 import com.bazaratech.seabaas.dto.response.RequestDashboardSummaryDto;
@@ -15,7 +14,6 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.tags.Tag;
-import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.data.domain.Page;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -24,7 +22,6 @@ import org.springframework.web.bind.annotation.CrossOrigin;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
-import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
@@ -44,17 +41,12 @@ public class DashboardFilterController {
     private final DashboardFilterService dashboardFilterService;
     private final CorporateDashboardFilterService corporateDashboardFilterService;
     private final OverdraftDashboardFilterService overdraftDashboardFilterService;
-    private final HttpServletRequest httpServletRequest;
-    private final RetrieveUserDetailsService retrieveUserDetailsService;
-
     String token = "Token";
 
-    public DashboardFilterController(DashboardFilterService dashboardFilterService, CorporateDashboardFilterService corporateDashboardFilterService, OverdraftDashboardFilterService overdraftDashboardFilterService, HttpServletRequest httpServletRequest, RetrieveUserDetailsService retrieveUserDetailsService) {
+    public DashboardFilterController(DashboardFilterService dashboardFilterService, CorporateDashboardFilterService corporateDashboardFilterService, OverdraftDashboardFilterService overdraftDashboardFilterService) {
         this.dashboardFilterService = dashboardFilterService;
         this.corporateDashboardFilterService = corporateDashboardFilterService;
         this.overdraftDashboardFilterService = overdraftDashboardFilterService;
-        this.httpServletRequest = httpServletRequest;
-        this.retrieveUserDetailsService = retrieveUserDetailsService;
     }
 
     @Operation(summary = "Get all loan requests", description = "Retrieve a paginated list of all loan requests")
@@ -67,7 +59,6 @@ public class DashboardFilterController {
     public ResponseEntity<ResponseBodyWrapperDto<Page<LoanResponseBodyDto>>> loanRequestFilters(
             @RequestParam(name = "page", defaultValue = "0") int page,
             @RequestParam(name = "size", defaultValue = "50") int size,
-            @RequestHeader("Authorization") String authorizationHeader,
             @RequestParam(value = "loanType", required = false) LoanTypesEnum loanType,
             @RequestParam(name = "loanStatus", required = false) List<LoanFilterRequestStatus> loanStatus,
             @RequestParam(name = "reviewers", required = false) String reviewers,
@@ -75,17 +66,17 @@ public class DashboardFilterController {
             @RequestParam(name = "sentTo", required = false) ApprovalByEnum sentTo,
             @RequestParam(name = "initiatedBy", required = false) InitiatedByEnum initiatedBy,
             @RequestParam(value = "fromDate", required = false) String startDate,
-            @RequestParam(value = "toDate", required = false) String endDate,HttpServletRequest httpServletRequest
-    ) {
+            @RequestParam(value = "toDate", required = false) String endDate,
+            @RequestParam(name = "search", required = false) String acctNo) {
 
         if (isCorporateLoan(loanType))
             return ResponseEntity.ok(corporateDashboardFilterService.getAllLoanRequestsWithFilters(loanStatus, reviewers, branch, sentTo, initiatedBy,startDate,endDate
-                    , CommonUtil.pageable(page, size)));
+                    , acctNo, CommonUtil.pageable(page, size)));
         else if (isOverdraftLoan(loanType))
             return ResponseEntity.ok(overdraftDashboardFilterService.getAllLoanRequestsWithFilters(loanStatus, reviewers, branch, sentTo, initiatedBy,startDate,endDate
-                    , CommonUtil.pageable(page, size)));
+                   , acctNo, CommonUtil.pageable(page, size)));
         return ResponseEntity.ok(dashboardFilterService.getAllLoanRequestsWithFilters(loanStatus, reviewers, branch, sentTo, initiatedBy,startDate,endDate
-                , CommonUtil.pageable(page, size)));
+                , acctNo, CommonUtil.pageable(page, size)));
 
     }
 
@@ -99,7 +90,6 @@ public class DashboardFilterController {
     public ResponseEntity<ResponseBodyWrapperDto<Page<LoanResponseBodyDto>>> loanRecordFilters(
             @RequestParam(name = "page", defaultValue = "0") int page,
             @RequestParam(name = "size", defaultValue = "50") int size,
-            @RequestHeader("Authorization") String authorizationHeader,
             @RequestParam(value = "loanType", required = false) LoanTypesEnum loanType,
             @RequestParam(name = "loanStatus", required = false) List<LoanFilterRecordStatus> loanStatus,
             @RequestParam(name = "productIds", required = false) List<String> productIds,
@@ -107,17 +97,18 @@ public class DashboardFilterController {
             @RequestParam(name = "approvedBy", required = false) ApprovalByEnum approvedBy,
             @RequestParam(name = "createdBy", required = false) InitiatedByEnum createdBy,
             @RequestParam(value = "fromDate", required = false) String startDate,
-            @RequestParam(value = "toDate", required = false) String endDate
-    ) {
+            @RequestParam(value = "toDate", required = false) String endDate,
+            @RequestParam(name = "search", required = false) String acctOrLoanAcctNo
+            ) {
 
         if (isCorporateLoan(loanType))
             return ResponseEntity.ok(corporateDashboardFilterService.getAllLoansRecordsWithFilters(loanStatus, productIds, branch, approvedBy, createdBy,startDate,endDate
-                    , CommonUtil.pageable(page, size)));
+                    , acctOrLoanAcctNo, CommonUtil.pageable(page, size)));
         else if (isOverdraftLoan(loanType))
             return ResponseEntity.ok(overdraftDashboardFilterService.getAllLoansRecordsWithFilters(loanStatus, productIds, branch, approvedBy, createdBy,startDate,endDate
-                    , CommonUtil.pageable(page, size)));
+                    , acctOrLoanAcctNo, CommonUtil.pageable(page, size)));
         return ResponseEntity.ok(dashboardFilterService.getAllLoansRecordsWithFilters(loanStatus, productIds, branch, approvedBy, createdBy,startDate,endDate
-                , CommonUtil.pageable(page, size)));
+                , acctOrLoanAcctNo, CommonUtil.pageable(page, size)));
 
     }
 
