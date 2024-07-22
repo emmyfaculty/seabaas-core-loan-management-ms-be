@@ -60,5 +60,8 @@ public class LoanAssetModel implements Serializable {
     private UUID documentReferenceId;
     @Column(name = "lm_contract_id")
     private String contractId;
+
+    @Column(name = "lm_collateral_metadata")
+    private String collateralMetadata;
 }
 
