@@ -132,6 +132,7 @@ public class OverdraftService {
             }
 
             overdraftContractModel.setAccountNumber(overdraftContractDto.getAccountNumber());
+            overdraftContractModel.setPenalRate(overdraftContractDto.getPenalRate());
             overdraftContractModel.setAccountName(accountdetails.getBody().getValue().getAccountName());
             overdraftContractModel.setAccountUUID(accountUUID);
             overdraftContractModel.setCustomerId(overdraftContractDto.getCustomerId());
@@ -655,14 +656,28 @@ public class OverdraftService {
                     return;
                 }
 
-                BigDecimal overDraftInterest = ((overdraftContract.getInterestRate()
-                        .divide(BigDecimal.valueOf(100), DECIMAL_RESOLUTION, RoundingMode.HALF_UP))
-                        .divide(BigDecimal.valueOf(365), DECIMAL_RESOLUTION, RoundingMode.HALF_UP))
-                        .multiply(overdraftSession.getPrincipal());
-                overdraftSession.setAccruedInterest(overdraftSession.getAccruedInterest().add(overDraftInterest));
+
+                try {
+                        //Calculate penal interest if loan is overdue
+                        if (overdraftSession.getDueDate().isBefore(LocalDateTime.now())) {
+                            BigDecimal penalInterest = ((overdraftContract.getPenalRate()
+                                    .divide(BigDecimal.valueOf(100), DECIMAL_RESOLUTION, RoundingMode.HALF_UP))
+                                    .divide(BigDecimal.valueOf(365), DECIMAL_RESOLUTION, RoundingMode.HALF_UP))
+                                    .multiply(overdraftSession.getPrincipal());
+                            overdraftSession.setPenalty(overdraftSession.getPenalty().add(penalInterest));
+                        }
+                } catch (Exception e) {
+                    log.error("Overdraft Session | Error calculating overdraft penal interest: ", e);
+                }
 
                 try {
                     // post journal entry for overdraft mapping
+                    BigDecimal overDraftInterest = ((overdraftContract.getInterestRate()
+                    .divide(BigDecimal.valueOf(100), DECIMAL_RESOLUTION, RoundingMode.HALF_UP))
+                    .divide(BigDecimal.valueOf(365), DECIMAL_RESOLUTION, RoundingMode.HALF_UP))
+                    .multiply(overdraftSession.getPrincipal());
+                    overdraftSession.setAccruedInterest(overdraftSession.getAccruedInterest().add(overDraftInterest));
+
                     if(overDraftInterest.compareTo(BigDecimal.ZERO) > 0){
                         postJournalInterestAccural(overdraftContract, overDraftInterest);
                     }                  

@@ -20,6 +20,7 @@ public class OverdraftContractDto {
     private UUID customerId;
     private String accountNumber;
     private BigDecimal interestRate;
+    private BigDecimal penalRate;
     private BigDecimal overdraftLimit;
     private Integer tenor; 
     private LoanTenorPeriod tenorPeriod;
