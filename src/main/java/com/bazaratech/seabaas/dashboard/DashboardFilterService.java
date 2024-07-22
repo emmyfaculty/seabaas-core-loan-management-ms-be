@@ -28,6 +28,7 @@ import com.bazaratech.seabaas.repository.LoanRequestRepository;
 import com.bazaratech.seabaas.util.CommonUtil;
 import com.bazaratech.seabaas.util.DashboardFiltersCommonUtil;
 import com.bazaratech.seabaas.util.SystemsAuditUtil;
+import jakarta.servlet.http.HttpServletRequest;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -88,6 +89,10 @@ public class DashboardFilterService {
     //Todo: To confirm and ascertain the type of request this is meant for
     public ResponseBodyWrapperDto<Page<LoanResponseBodyDto>> getAllLoansByLastUpdatedOn(String startDate, String endDate, Pageable pageable) {
 
+        UserProfileDto userProfile = CommonUtil.getCurrentUserProfile();
+        String token = CommonUtil.getCurrentUserToken();
+        HttpServletRequest httpServletRequest = CommonUtil.getCurrentHttpServletRequest();
+
         startTime = LocalDateTime.now();
         Timestamp fromDate = getFormattedDate(extractDatePartFromString(startDate).atStartOfDay(), START_OF_DAY_DATE_FORMAT);
         LocalDateTime endDateLocalDateTime = LocalDateTime.of(extractDatePartFromString(endDate), LocalTime.MAX); // This formats the date to 2024-04-08 23:59:0000 (sets it to midnight)
@@ -100,7 +105,7 @@ public class DashboardFilterService {
                     return loanResponse;
                 });
         systemsAuditUtil.populateSuccessCall(auditLogPublisherService, "",""
-                ,startTime,"dashboard-filter", changedFields.toString(), null, "", "");
+                ,startTime,"dashboard-filter", changedFields.toString(), null, "", "", httpServletRequest, token, userProfile);
         return new ResponseBodyWrapperDto<>(createResponseStatusDto(), loans);
     }
 
@@ -132,6 +137,10 @@ public class DashboardFilterService {
 
         startTime = LocalDateTime.now();
 
+        UserProfileDto userProfile = CommonUtil.getCurrentUserProfile();
+        String token = CommonUtil.getCurrentUserToken();
+        HttpServletRequest httpServletRequest = CommonUtil.getCurrentHttpServletRequest();
+
         List<LoanActivityState> activityStates = retrieveLoanActivityStates(loanStatus);
         // Apply filters based on the provided parameters
         Page<LoanModel> loansPage = applyRecordFilters(activityStates, productIds, branch, approvedBy, createdBy,startDate,endDate, acctOrLoanAcctNo, pageable);
@@ -143,7 +152,7 @@ public class DashboardFilterService {
             return loanResponse;
         });
         systemsAuditUtil.populateSuccessCall(auditLogPublisherService,
-                "","",startTime,"dashboard-loan-record-filters", changedFields.toString(), null, "", "");
+                "","",startTime,"dashboard-loan-record-filters", changedFields.toString(), null, "", "", httpServletRequest, token, userProfile);
         return new ResponseBodyWrapperDto<>(createResponseStatusDto(), loanDtoPage);
     }
 
@@ -165,6 +174,8 @@ public class DashboardFilterService {
 
         startTime = LocalDateTime.now();
         UserProfileDto userProfile = CommonUtil.getCurrentUserProfile();
+        String token = CommonUtil.getCurrentUserToken();
+        HttpServletRequest httpServletRequest = CommonUtil.getCurrentHttpServletRequest();
 
         List<LoanActivityState> activityStates = retrieveLoanActivityStates(loanStatuses);
         // Apply filters based on the provided parameters
@@ -176,7 +187,7 @@ public class DashboardFilterService {
             return loanResponse;
         });
         systemsAuditUtil.populateSuccessCall(auditLogPublisherService,
-                "","",startTime,"dashboard-loan-request-filter", changedFields.toString(), null, "", "");
+                "","",startTime,"dashboard-loan-request-filter", changedFields.toString(), null, "", "", httpServletRequest, token, userProfile);
         return new ResponseBodyWrapperDto<>(createResponseStatusDto(), loanDtoPage);
     }
 

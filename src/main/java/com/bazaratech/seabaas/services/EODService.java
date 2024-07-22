@@ -109,8 +109,8 @@ public class EODService {
 
         public void runEODService(HttpServletRequest httpServletRequest,
                                   List<LoanModel> disbursedLoans,
-                        UserProfileDto userProfile,
-                        Map<String, String> loanMap) {
+                                  String token, UserProfileDto userProfile,
+                                  Map<String, String> loanMap) {
                 LocalDateTime startTime = LocalDateTime.now();
                 log.info("EodActivitiesService | STARTED");
 
@@ -130,7 +130,7 @@ public class EODService {
                                 auditMetaInfoDto.getCreditAccountLedgers(),
                                 auditMetaInfoDto.getLoanEntryInformation(),
                                 auditMetaInfoDto.getLoanAmount(), auditMetaInfoDto.getLoanProduct(), null,
-                                null);
+                                null, httpServletRequest, token, userProfile);
 
         }
 

@@ -90,7 +90,7 @@ public class EODLoanRepaymentService {
         }
 
         public void processEODForDueRepayments(List<LoanRepaymentScheduleModel> dueLoanRepayments,
-                                               EODRunTriggerDto eodRunTriggerDto) {
+                                               EODRunTriggerDto eodRunTriggerDto, String token) {
 
                 EODLogDataDto eodLogDataDtoTemplate = initializeEODActivityLogging(eodRunTriggerDto,
                                 dueLoanRepayments.size(), EOD_LOAN_REPAYMENTS);
@@ -99,7 +99,6 @@ public class EODLoanRepaymentService {
 
                 final int[] count = { 0 };
 
-                String token = CommonUtil.getCurrentUserToken();
 
                 dueLoanRepayments.forEach(dueLoanRepayment -> {
 

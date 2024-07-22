@@ -24,6 +24,7 @@ import com.bazaratech.seabaas.repository.LoanRepository;
 import com.bazaratech.seabaas.repository.LoanRequestRepository;
 import com.google.common.base.Strings;
 import jakarta.persistence.criteria.Predicate;
+import jakarta.servlet.http.HttpServletRequest;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang.StringUtils;
 import org.springframework.data.domain.Page;
@@ -65,6 +66,8 @@ public class DashboardFiltersCommonUtil {
         long totalCount = 0;
 
         UserProfileDto userProfile = CommonUtil.getCurrentUserProfile();
+        String token = CommonUtil.getCurrentUserToken();
+        HttpServletRequest httpServletRequest = CommonUtil.getCurrentHttpServletRequest();
 
         List<ApplicationStageCountDto> applicationStageCountDtos = retrieveRecordApplicationStageCountDtos(sentTo, initiatedBy, userProfile, branch, null, true, productTypeName, applicationStageCountCriteria);
 
@@ -92,7 +95,7 @@ public class DashboardFiltersCommonUtil {
         }
         recordDashboardSummaryDto.setAll(totalCount);
         systemsAuditUtil.populateSuccessCall(auditLogPublisherService, "", "",
-                startTime, "dashboard-filter-record-summary", "", null, "", "");
+                startTime, "dashboard-filter-record-summary", "", null, "", "", httpServletRequest, token, userProfile);
 
         return new ResponseBodyWrapperDto<>(createResponseStatusDto(), recordDashboardSummaryDto);
     }
@@ -239,6 +242,10 @@ public class DashboardFiltersCommonUtil {
             AuditLogPublisherService auditLogPublisherService,
             ApplicationStageCountCriteria applicationStageCountCriteria
     ) {
+        UserProfileDto userProfile = CommonUtil.getCurrentUserProfile();
+        String token = CommonUtil.getCurrentUserToken();
+        HttpServletRequest httpServletRequest = CommonUtil.getCurrentHttpServletRequest();
+
         LocalDateTime startTime = LocalDateTime.now();
         RequestDashboardSummaryDto requestDashboardSummaryDto = new RequestDashboardSummaryDto();
         long totalCount = 0;
@@ -269,7 +276,7 @@ public class DashboardFiltersCommonUtil {
         }
         requestDashboardSummaryDto.setAll(totalCount);
         systemsAuditUtil.populateSuccessCall(auditLogPublisherService, "", "",
-                startTime, "dashboard-filter-request-summary", "", null, "", "");
+                startTime, "dashboard-filter-request-summary", "", null, "", "", httpServletRequest, token, userProfile);
 
         return new ResponseBodyWrapperDto<>(createResponseStatusDto(), requestDashboardSummaryDto);
     }
@@ -283,6 +290,8 @@ public class DashboardFiltersCommonUtil {
     ) {
         LocalDateTime startTime = LocalDateTime.now();
         UserProfileDto userProfile = CommonUtil.getCurrentUserProfile();
+        String token = CommonUtil.getCurrentUserToken();
+        HttpServletRequest httpServletRequest = CommonUtil.getCurrentHttpServletRequest();
 
         Optional<T> existingLoanOptional = loanRepository.findById(loanId);
         //.orElseThrow(() -> new NotFoundException("Loan with loan id: " + loanId + " not found"));
@@ -302,7 +311,7 @@ public class DashboardFiltersCommonUtil {
             loanRepository.save(existingLoan);
             // log loan activities
             systemsAuditUtil.populateSuccessCall(auditLogPublisherService,
-                    "", "", startTime, "cancel-loan", "", CommonUtil.safeUUIDConverter(loanId), "", "");
+                    "", "", startTime, "cancel-loan", "", CommonUtil.safeUUIDConverter(loanId), "", "", httpServletRequest, token, userProfile);
             logLoanActivities(existingLoan.getLoanId(), "CANCELLED", "Individual loan booking cancelled by " +
                     String.format("%s %s", userProfile.getFirstname(), userProfile.getLastname()), userProfile, "", loanActivityRepository);
 

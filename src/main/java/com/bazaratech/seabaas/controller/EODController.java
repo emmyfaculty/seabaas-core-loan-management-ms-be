@@ -96,6 +96,7 @@ public class EODController {
                                                         @RequestBody @Valid EODRunTriggerDto eodRunTriggerDto) {
 
        UserProfileDto userProfile = CommonUtil.getCurrentUserProfile();
+       String token = CommonUtil.getCurrentUserToken();
         Map<String, String> loanMap = new HashMap<>();
 
         List<LoanModel> disbursedLoans = loanRepository.findAllByStatus(LoanStatus.DISBURSED);
@@ -103,17 +104,17 @@ public class EODController {
                                 .findAllUnpaidSchedules();
 
         executor.execute(() -> {
-            eodService.runEODService(httpServletRequest, disbursedLoans, userProfile,loanMap);
+            eodService.runEODService(httpServletRequest, disbursedLoans, token, userProfile,loanMap);
         });
         
         executor.execute(() -> {
                 eodLoanRepaymentService.processEODForDueRepayments(loansDueForRepayment,
-                                eodRunTriggerDto);
+                                eodRunTriggerDto, token);
         });
 
         executor.execute(() -> {
                 eodInterestAccuralService.processInterestAccrualForDisbursedLoans(disbursedLoans,
-                                eodRunTriggerDto);
+                                eodRunTriggerDto, token);
         });
 
 

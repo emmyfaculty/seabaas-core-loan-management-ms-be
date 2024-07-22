@@ -29,6 +29,7 @@ import java.math.RoundingMode;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 
+import jakarta.servlet.http.HttpServletRequest;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.BeanUtils;
@@ -115,8 +116,12 @@ public class LoanRepaymentScheduleService {
                     isPartLiquidation);
 
         } else {
+            UserProfileDto userProfile = CommonUtil.getCurrentUserProfile();
+            String token = CommonUtil.getCurrentUserToken();
+            HttpServletRequest httpServletRequest = CommonUtil.getCurrentHttpServletRequest();
+
             systemsAuditUtil.populateUnsuccessfulCall(auditLogPublisherService,
-                    "", "", LocalDateTime.now(), "generate-repayment-schedule", changedFields.toString(), null, "", "");
+                    "", "", LocalDateTime.now(), "generate-repayment-schedule", changedFields.toString(), null, "", "", httpServletRequest, token, userProfile);
             throw new BadRequestException("Loan with loan ID " + loanId + " not found");
         }
 
@@ -156,7 +161,9 @@ public class LoanRepaymentScheduleService {
     public LoanRepaymentScheduleDto[] generateLoanRepaymentSchedule(LoanModel loanDetails,
                                                                     Boolean isLoanRequest, Boolean isPartLiquidation) {
 
-
+        UserProfileDto userProfile = CommonUtil.getCurrentUserProfile();
+        String token = CommonUtil.getCurrentUserToken();
+        HttpServletRequest httpServletRequest = CommonUtil.getCurrentHttpServletRequest();
                                                                 
         LocalDate startDate = LocalDate.now();
         if (loanDetails.getRepaymentStartDate() != null) {
@@ -231,8 +238,6 @@ public class LoanRepaymentScheduleService {
             }
 
             LocalDate repaymentDate = repaymentDateDto.getStartDate();
-
-            UserProfileDto userProfile = CommonUtil.getCurrentUserProfile();
 
 
             for (int i = 0; i < repaymentDateDto.getRemainTenure(); i++) {
@@ -315,8 +320,6 @@ public class LoanRepaymentScheduleService {
 
             log.info("periodicRepaymentAmount: {}", periodicRepaymentAmount);
 
-            UserProfileDto userProfile = CommonUtil.getCurrentUserProfile();
-
             for (int i = 0; i < repaymentDateDto.getRemainTenure(); i++) {
                 LoanRepaymentScheduleDto nextLoanSchedule = new LoanRepaymentScheduleDto();
                 LocalDate repaymentDate = repaymentDateDto.getStartDate();
@@ -379,7 +382,6 @@ public class LoanRepaymentScheduleService {
                 throw new BadRequestException("Error retrieving product details");
             }
 
-            UserProfileDto userProfile = CommonUtil.getCurrentUserProfile();
 
             for (int i = 0; i < repaymentDateDto.getRemainTenure(); i++) {
                 LoanRepaymentScheduleDto nextLoanSchedule = new LoanRepaymentScheduleDto();
@@ -456,8 +458,9 @@ public class LoanRepaymentScheduleService {
                 finalLoanSchedule[i] = nextLoanSchedule;
             }
         } else {
+
             systemsAuditUtil.populateUnsuccessfulCall(auditLogPublisherService, loanDetails.getLoanId().toString(),""
-                    ,LocalDateTime.now(),"generate-repayment-schedule",changedFields.toString(), CommonUtil.safeUUIDConverter(loanDetails.getLoanId()), "", "");
+                    ,LocalDateTime.now(),"generate-repayment-schedule",changedFields.toString(), CommonUtil.safeUUIDConverter(loanDetails.getLoanId()), "", "", httpServletRequest, token, userProfile);
 
             if(!isLoanRequest){
                 updateLoanRepaymentSchedule(loanDetails.getLoanId(), finalLoanSchedule, loanDetails, repaymentDateDto.getStartDate(), isPartLiquidation);
@@ -468,7 +471,7 @@ public class LoanRepaymentScheduleService {
 
 
         systemsAuditUtil.populateSuccessCall(auditLogPublisherService, loanDetails.getLoanId().toString(),""
-                ,LocalDateTime.now(),"generate-repayment-schedule",changedFields.toString(), CommonUtil.safeUUIDConverter(loanDetails.getLoanId()), loanDetails.getCustomerId(), loanDetails.getAcctNo());
+                ,LocalDateTime.now(),"generate-repayment-schedule",changedFields.toString(), CommonUtil.safeUUIDConverter(loanDetails.getLoanId()), loanDetails.getCustomerId(), loanDetails.getAcctNo(), httpServletRequest, token, userProfile);
         
            if(!isLoanRequest){
                 updateLoanRepaymentSchedule(loanDetails.getLoanId(), finalLoanSchedule, loanDetails,repaymentDateDto.getStartDate(), isPartLiquidation);
@@ -741,13 +744,17 @@ public class LoanRepaymentScheduleService {
     }
 
     public LoanRepaymentScheduleResponseDto getLoanRepaymentScheduleList(UUID loanId) {
+        UserProfileDto userProfile = CommonUtil.getCurrentUserProfile();
+        String token = CommonUtil.getCurrentUserToken();
+        HttpServletRequest httpServletRequest = CommonUtil.getCurrentHttpServletRequest();
+
         LoanModel loan = loanRepository.findById(loanId)
                 .orElseThrow(() -> new NotFoundException("Loan for loanId: " + loanId + " not found"));
 
 
         LoanRepaymentScheduleResponseDto loanRepaymentScheduleResponseDto =  generateLoanRepaymentDetails(loan);
         systemsAuditUtil.populateSuccessCall(auditLogPublisherService, "",""
-                ,LocalDateTime.now(),"retrieve-repayment-schedule",changedFields.toString(), CommonUtil.safeUUIDConverter(loanId), "", "");
+                ,LocalDateTime.now(),"retrieve-repayment-schedule",changedFields.toString(), CommonUtil.safeUUIDConverter(loanId), "", "", httpServletRequest, token, userProfile);
         //log.info("LoanRepaymentScheduleService | getLoanRepaymentScheduleList | AuditLog Response: {}", new Gson().toJson(responseDto));
         return loanRepaymentScheduleResponseDto;
     }
