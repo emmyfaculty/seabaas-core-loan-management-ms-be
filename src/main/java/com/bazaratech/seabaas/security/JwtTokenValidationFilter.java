@@ -1,5 +1,6 @@
 package com.bazaratech.seabaas.security;
 
+import com.bazaratech.seabaas.client.user.DecodeDto;
 import com.bazaratech.seabaas.client.user.RetrieveUserDetailsService;
 import com.bazaratech.seabaas.client.user.UserProfileDto;
 import com.bazaratech.seabaas.util.CommonUtil;
@@ -44,8 +45,10 @@ public class JwtTokenValidationFilter extends OncePerRequestFilter {
         // Get jwt token and validate
         final String token = header.split(" ")[1].trim();
 
-        UserProfileDto userProfile = CommonUtil.getCurrentUserProfile();
+        DecodeDto decodeDto = new DecodeDto();
+        decodeDto.setToken(token);
 
+        UserProfileDto userProfile = retrieveUserDetailsService.decodeTokenToUserDetails(decodeDto, token);
 
         UsernamePasswordAuthenticationToken authenticationToken =  new UsernamePasswordAuthenticationToken(
                 userProfile,
