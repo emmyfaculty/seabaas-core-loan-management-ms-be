@@ -7,6 +7,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Service;
 
+import static com.bazaratech.seabaas.util.CommonUtil.getCurrentUserToken;
 import static com.bazaratech.seabaas.util.CommonUtil.prependBearerToAccessToken;
 
 @Service
@@ -19,13 +20,13 @@ public class EmailNotificationSender {
         this.emailNotificationSenderFeignClient = emailNotificationSenderFeignClient;
     }
 
-    public ResponseEntity<JsonNode> sendEmailNotification(EmailNotificationRequestDto emailRequestDto, String token) {
+    public ResponseEntity<JsonNode> sendEmailNotification(EmailNotificationRequestDto emailRequestDto) {
         log.info("EmailNotificationSender | sendEmailNotification | Sending email notification| Payload {} ", emailRequestDto.toString());
         ResponseEntity<JsonNode> response = null;
-        token = prependBearerToAccessToken(token);
+        String token = getCurrentUserToken();
 
         try {
-            response = emailNotificationSenderFeignClient.sendEmailNotification(emailRequestDto, token);
+            response = emailNotificationSenderFeignClient.sendEmailNotification(emailRequestDto, prependBearerToAccessToken(token));
             if (!response.getStatusCode().is2xxSuccessful()) {
                 log.error("EmailNotificationSender | sendEmailNotification | Notification sending failed with status code: {} ", response.getStatusCode());
                 throw new InternalErrorException("Notification sending failed with status code: "+ response.getStatusCode());

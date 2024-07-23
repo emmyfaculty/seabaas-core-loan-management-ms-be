@@ -222,6 +222,9 @@ public class LoanModel implements LoanModelInterface, Serializable {
     @Column(name = "lm_repayment_pattern")
     private LoanRepaymentPattern repaymentPattern;
 
+    @Column(name = "lm_repayment_start_date")
+    private LocalDate repaymentStartDate;
+
     @Column(name = "lm_disbursement_account_ledger_id")
     private String disbursementAccountLedgerId;
 

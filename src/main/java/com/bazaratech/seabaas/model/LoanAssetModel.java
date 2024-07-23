@@ -4,9 +4,9 @@ import java.io.Serializable;
 import java.math.BigDecimal;
 import java.util.UUID;
 
-import com.fasterxml.jackson.annotation.JsonBackReference;
 import jakarta.persistence.*;
 import lombok.Getter;
+import lombok.NoArgsConstructor;
 import lombok.Setter;
 import org.hibernate.annotations.GenericGenerator;
 
@@ -18,6 +18,7 @@ import org.hibernate.annotations.GenericGenerator;
 @Table(name = "lm_loan_asset")
 @Getter
 @Setter
+@NoArgsConstructor
 public class LoanAssetModel implements Serializable {
     private static final long serialVersionUID = 1L;
 
@@ -60,5 +61,14 @@ public class LoanAssetModel implements Serializable {
     private UUID documentReferenceId;
     @Column(name = "lm_contract_id")
     private String contractId;
+
+    @Column(name = "lm_collateral_metadata")
+    private String collateralMetadata;
+
+    @Column(name = "lm_is_request")
+    private Boolean isRequest;
+
+    @Column(name = "lm_modification_request_data")
+    private String modificationRequestData;
 }
 

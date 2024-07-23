@@ -61,6 +61,10 @@ logging:
             bazaratech:
                 seabaas:
                     client: DEBUG
+        org:
+            springframework:
+                web: DEBUG
+                security: DEBUG
 params:
     account-opening:
         account-category: ${ACCOUNT_CATEGORY:2}
@@ -97,8 +101,8 @@ spring:
             client:
                 config:
                     default:
-                        connectTimeout: 30000
-                        readTimeout: 30000
+                        connectTimeout: 60000
+                        readTimeout: 60000
                         logger-level: FULL
     datasource:
         driver-class-name: org.postgresql.Driver

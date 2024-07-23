@@ -77,8 +77,8 @@ public class EODInterestAccuralService {
                 this.eodActivityLoggingClient = eodActivityLoggingClient;
         }
 
-        public void processInterestAccrualForDisbursedLoans(String accessToken, List<LoanModel> disbursedLoans,
-                        EODRunTriggerDto eodRunTriggerDto) {
+        public void processInterestAccrualForDisbursedLoans(List<LoanModel> disbursedLoans,
+                                                            EODRunTriggerDto eodRunTriggerDto, String accessToken) {
 
                 EODLogDataDto eodLogDataDtoTemplate = initializeEODActivityLogging(eodRunTriggerDto,
                                 disbursedLoans.size(), EOD_CUSTOMER_LOAN_ACCURALS);
@@ -106,13 +106,7 @@ public class EODInterestAccuralService {
                                                 loan.getLoanId());
                         }
 
-                        EODLogDataDto eodLogDataDto = calculateInterestAccrued(loan, accessToken, executorIsLast);
-
-                        BeanUtils.copyProperties(eodLogDataDtoTemplate, eodLogDataDto);
-
-                        eodLogDataDto.setHasActivityRunEnded(executorIsLast);
-                        eodLogDataDto.setTimeStamp(LocalDateTime.now());
-                        logEODActivity(eodLogDataDto);
+                        calculateInterestAccrued(loan, accessToken, executorIsLast, eodLogDataDtoTemplate);
 
                         count += 1;
 
@@ -120,7 +114,7 @@ public class EODInterestAccuralService {
 
         }
 
-        public EODLogDataDto calculateInterestAccrued(LoanModel loan, String accessToken, Boolean executorIsLast) {
+        public EODLogDataDto calculateInterestAccrued(LoanModel loan, String accessToken, Boolean executorIsLast, EODLogDataDto eodLogDataDtoTemplate) {
                 // calculate interest accured for the day
 
                 log.info("EodActivitiesService | calculating Interest accured for loan | Loan ID: {}",
@@ -383,6 +377,13 @@ public class EODInterestAccuralService {
                                                         .build();
                                         eodLogDataDto.setLogObjects(List.of(eodLogObjectDto));
 
+                                        BeanUtils.copyProperties(eodLogDataDtoTemplate, eodLogDataDto);
+
+                                        eodLogDataDto.setHasActivityRunEnded(executorIsLast);
+                                        eodLogDataDto.setTimeStamp(LocalDateTime.now());
+                                        logEODActivity(eodLogDataDto);
+
+
                                         loan.setLastEodDate(LocalDateTime.now());
                                         loanRepository.save(loan);
 
@@ -429,7 +430,12 @@ public class EODInterestAccuralService {
                                                                         : "")
                                                         .reasonForFailure(null)
                                                         .build();
-                                        eodLogDataDto.setLogObjects(List.of(eodLogObjectDto));
+                                        eodLogDataDto.setLogObjects(List.of(eodLogObjectDto));                                
+                                        BeanUtils.copyProperties(eodLogDataDtoTemplate, eodLogDataDto);
+
+                                        eodLogDataDto.setHasActivityRunEnded(executorIsLast);
+                                        eodLogDataDto.setTimeStamp(LocalDateTime.now());
+                                        logEODActivity(eodLogDataDto);
 
                                         loan.setLastEodDate(LocalDateTime.now());
                                         loanRepository.save(loan);
@@ -477,6 +483,13 @@ public class EODInterestAccuralService {
                                                 .build();
 
                                 eodLogDataDto.setLogObjects(List.of(eodLogObjectDto));
+                                
+                                BeanUtils.copyProperties(eodLogDataDtoTemplate, eodLogDataDto);
+
+                                eodLogDataDto.setHasActivityRunEnded(executorIsLast);
+                                eodLogDataDto.setTimeStamp(LocalDateTime.now());
+                                logEODActivity(eodLogDataDto);
+                                
 
                                 loan.setLastEodDate(LocalDateTime.now());
                                 loanRepository.save(loan);
@@ -502,7 +515,7 @@ public class EODInterestAccuralService {
                 eodLogDataDtoTemplate.setEocRunName(eodRunTriggerDto.getEocRunName());
                 eodLogDataDtoTemplate.setStageId(eodRunTriggerDto.getStageId());
                 eodLogDataDtoTemplate.setStageName(eodRunTriggerDto.getStageName());
-                eodLogDataDtoTemplate.setModule(eodRunTriggerDto.getModule());
+                //eodLogDataDtoTemplate.setModule(eodRunTriggerDto.getModule());
                 eodLogDataDtoTemplate.setBranchCode(eodRunTriggerDto.getBranchCode());
                 eodLogDataDtoTemplate.setBranchName(eodRunTriggerDto.getBranchName());
                 eodLogDataDtoTemplate.setTotalNumberOfStages(eodRunTriggerDto.getTotalNumberOfStages());

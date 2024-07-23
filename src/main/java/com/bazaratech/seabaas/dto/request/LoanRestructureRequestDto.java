@@ -1,8 +1,8 @@
 package com.bazaratech.seabaas.dto.request;
 
-import com.bazaratech.seabaas.dto.LoanAssetDto;
-import com.bazaratech.seabaas.dto.LoanDto;
-import com.bazaratech.seabaas.model.LoanAssetModel;
+import com.bazaratech.seabaas.enums.LoanRepaymentFrequency;
+import com.bazaratech.seabaas.enums.LoanRepaymentPattern;
+import com.bazaratech.seabaas.enums.LoanTenorPeriod;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.NotNull;
@@ -11,7 +11,6 @@ import lombok.Setter;
 
 import java.io.Serializable;
 import java.math.BigDecimal;
-import java.util.List;
 import java.util.UUID;
 
 @Getter
@@ -26,6 +25,15 @@ public class LoanRestructureRequestDto implements Serializable {
     @NotNull(message = "new Principal cannot be null")
     @DecimalMin(value = "1.00", message = "new principal be at least 1.00")
     private BigDecimal newPrincipal;
-    private LoanDto loan;
-    private List<LoanAssetModel> collaterals;
+    @NotNull(message = "interest rate cannot be null")
+    private Integer interestRate;
+    @NotNull(message = "tenor value cannot be null")
+    private Integer tenorValue;
+    @NotNull(message = "tenor period cannot be null")
+    private LoanTenorPeriod tenorPeriod;
+    @NotNull(message = "repayment frequency cannot be null")
+    private LoanRepaymentFrequency repaymentFrequency;
+    @NotNull(message = "repayment pattern cannot be null")
+    private LoanRepaymentPattern repaymentPattern;
+
 }

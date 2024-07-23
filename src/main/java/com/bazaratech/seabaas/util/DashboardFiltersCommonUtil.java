@@ -26,6 +26,7 @@ import com.google.common.base.Strings;
 import jakarta.persistence.criteria.Predicate;
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.extern.slf4j.Slf4j;
+import org.apache.commons.lang.StringUtils;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.domain.Specification;
@@ -52,9 +53,6 @@ public class DashboardFiltersCommonUtil {
     public final static String END_OF_DAY_DATE_FORMAT= "yyyy-MM-dd HH:mm:ss.SSSS";
 
     public static ResponseBodyWrapperDto<RecordDashboardSummaryDto> getRecordDashboardSummary(
-            HttpServletRequest httpServletRequest,
-            UserProfileDto userProfile,
-            String token,
             ApprovalByEnum sentTo,
             InitiatedByEnum initiatedBy,
             RecordsBranchEnum branch,
@@ -66,6 +64,10 @@ public class DashboardFiltersCommonUtil {
         LocalDateTime startTime = LocalDateTime.now();
         RecordDashboardSummaryDto recordDashboardSummaryDto = new RecordDashboardSummaryDto();
         long totalCount = 0;
+
+        UserProfileDto userProfile = CommonUtil.getCurrentUserProfile();
+        String token = CommonUtil.getCurrentUserToken();
+        HttpServletRequest httpServletRequest = CommonUtil.getCurrentHttpServletRequest();
 
         List<ApplicationStageCountDto> applicationStageCountDtos = retrieveRecordApplicationStageCountDtos(sentTo, initiatedBy, userProfile, branch, null, true, productTypeName, applicationStageCountCriteria);
 
@@ -92,8 +94,8 @@ public class DashboardFiltersCommonUtil {
             }
         }
         recordDashboardSummaryDto.setAll(totalCount);
-        systemsAuditUtil.populateSuccessCall(auditLogPublisherService, token, userProfile, httpServletRequest, "", "",
-                startTime, "dashboard-filter-record-summary", "", null, "", "");
+        systemsAuditUtil.populateSuccessCall(auditLogPublisherService, "", "",
+                startTime, "dashboard-filter-record-summary", "", null, "", "", httpServletRequest, token, userProfile);
 
         return new ResponseBodyWrapperDto<>(createResponseStatusDto(), recordDashboardSummaryDto);
     }
@@ -161,11 +163,12 @@ public class DashboardFiltersCommonUtil {
     }
     private static List<ApplicationStageCountDto> retrieveRequestApplicationStageCountDtos(ApprovalByEnum sentToOrApprovedBy,
                                                                                     InitiatedByEnum initiatedByOrCreatedBy,
-                                                                                    UserProfileDto userProfile,
-                                                                                    RequestsBranchEnum branch,
+                                                                                           RequestsBranchEnum branch,
                                                                                     Boolean isLoanRequest,
                                                                                     Boolean isLoanRecord,
                                                                                     String PRODUCT_TYPE_NAME, ApplicationStageCountCriteria applicationStageCountCriteria) {
+        UserProfileDto userProfile = CommonUtil.getCurrentUserProfile();
+
         String filterBranch;
         if (branch != null && (branch.equals(RequestsBranchEnum.INITIATED_BY_MY_BRANCH))){
             if (userProfile.getBranch_code() != null  && userProfile.getBranch_code().size() > 0)
@@ -230,9 +233,6 @@ public class DashboardFiltersCommonUtil {
     }
 
     public static ResponseBodyWrapperDto<RequestDashboardSummaryDto> getRequestDashboardSummary(
-            HttpServletRequest httpServletRequest,
-            UserProfileDto userProfile,
-            String token,
             ApprovalByEnum sentTo,
             InitiatedByEnum initiatedBy,
             RequestsBranchEnum branch,
@@ -242,11 +242,15 @@ public class DashboardFiltersCommonUtil {
             AuditLogPublisherService auditLogPublisherService,
             ApplicationStageCountCriteria applicationStageCountCriteria
     ) {
+        UserProfileDto userProfile = CommonUtil.getCurrentUserProfile();
+        String token = CommonUtil.getCurrentUserToken();
+        HttpServletRequest httpServletRequest = CommonUtil.getCurrentHttpServletRequest();
+
         LocalDateTime startTime = LocalDateTime.now();
         RequestDashboardSummaryDto requestDashboardSummaryDto = new RequestDashboardSummaryDto();
         long totalCount = 0;
 
-        List<ApplicationStageCountDto> applicationStageCountDtos = retrieveRequestApplicationStageCountDtos(sentTo, initiatedBy, userProfile, branch, true, null, productTypeName, applicationStageCountCriteria);
+        List<ApplicationStageCountDto> applicationStageCountDtos = retrieveRequestApplicationStageCountDtos(sentTo, initiatedBy, branch, true, null, productTypeName, applicationStageCountCriteria);
 
         for (ApplicationStageCountDto applicationStageCountDto : applicationStageCountDtos) {
             if (applicationStageCountDto.getApplicationStage() != null) {
@@ -271,8 +275,8 @@ public class DashboardFiltersCommonUtil {
             }
         }
         requestDashboardSummaryDto.setAll(totalCount);
-        systemsAuditUtil.populateSuccessCall(auditLogPublisherService, token, userProfile, httpServletRequest, "", "",
-                startTime, "dashboard-filter-request-summary", "", null, "", "");
+        systemsAuditUtil.populateSuccessCall(auditLogPublisherService, "", "",
+                startTime, "dashboard-filter-request-summary", "", null, "", "", httpServletRequest, token, userProfile);
 
         return new ResponseBodyWrapperDto<>(createResponseStatusDto(), requestDashboardSummaryDto);
     }
@@ -280,14 +284,14 @@ public class DashboardFiltersCommonUtil {
 
     public static <T extends LoanModelInterface> ResponseBodyWrapperDto<LoanResponseBodyDto> cancelLoan(
             UUID loanId,
-            HttpServletRequest httpServletRequest,
-            UserProfileDto userProfile,
-            String token,
             JpaRepository<T, UUID> loanRepository,
             SystemsAuditUtil systemsAuditUtil,
             AuditLogPublisherService auditLogPublisherService,LoanActivityRepository loanActivityRepository
     ) {
         LocalDateTime startTime = LocalDateTime.now();
+        UserProfileDto userProfile = CommonUtil.getCurrentUserProfile();
+        String token = CommonUtil.getCurrentUserToken();
+        HttpServletRequest httpServletRequest = CommonUtil.getCurrentHttpServletRequest();
 
         Optional<T> existingLoanOptional = loanRepository.findById(loanId);
         //.orElseThrow(() -> new NotFoundException("Loan with loan id: " + loanId + " not found"));
@@ -306,8 +310,8 @@ public class DashboardFiltersCommonUtil {
             loanResponse.setLoanId(null);
             loanRepository.save(existingLoan);
             // log loan activities
-            systemsAuditUtil.populateSuccessCall(auditLogPublisherService, token, userProfile, httpServletRequest,
-                    "", "", startTime, "cancel-loan", "", CommonUtil.safeUUIDConverter(loanId), "", "");
+            systemsAuditUtil.populateSuccessCall(auditLogPublisherService,
+                    "", "", startTime, "cancel-loan", "", CommonUtil.safeUUIDConverter(loanId), "", "", httpServletRequest, token, userProfile);
             logLoanActivities(existingLoan.getLoanId(), "CANCELLED", "Individual loan booking cancelled by " +
                     String.format("%s %s", userProfile.getFirstname(), userProfile.getLastname()), userProfile, "", loanActivityRepository);
 
@@ -317,248 +321,270 @@ public class DashboardFiltersCommonUtil {
         }
     }
 
-    public static Page<LoanModel> applyLoanRecordFilters(UserProfileDto userProfile, List<LoanActivityState> loanStatuses,
+    public static Page<LoanModel> applyLoanRecordFilters(List<LoanActivityState> loanStatuses,
                                                          List<String> productIds, RecordsBranchEnum branch, ApprovalByEnum approvedBy, InitiatedByEnum createdBy,
                                                          String startDate, String endDate,
-                                                         Pageable pageable, LoanRepository loanRepository, String PRODUCT_TYPE_NAME) {
+                                                         String PRODUCT_TYPE_NAME, String acctOrLoanAcctNo, Pageable pageable, LoanRepository loanRepository) {
 
         Specification<LoanModel> spec = Specification.where(null);
         String filterBranch;
+        UserProfileDto userProfile = CommonUtil.getCurrentUserProfile();
 
-        if (branch !=null && branch.equals(RecordsBranchEnum.REVIEWED_BY_MY_BRANCH) || branch != null && branch.equals(RecordsBranchEnum.INITIATED_BY_MY_BRANCH)){
-            if (userProfile.getBranch_code() != null  && userProfile.getBranch_code().size() > 0)
-                filterBranch = extractBranchCode(userProfile.getBranch_code().get(0));
-            else {
-                filterBranch = "HQ";
-            }
-        }else{
-            filterBranch = null;
-        }
+        if(StringUtils.isNotBlank(acctOrLoanAcctNo)) {
+            spec = spec.and((root, query, criteriaBuilder) ->
+                    criteriaBuilder.equal(root.get("acctNo"), acctOrLoanAcctNo)
+            );
 
-        Timestamp fromDate;
-        Timestamp toDate;
-        if (startDate != null && endDate != null){
-            fromDate = getFormattedDate(extractDatePartFromString(startDate).atStartOfDay(), START_OF_DAY_DATE_FORMAT);
-            LocalDateTime endDateLocalDateTime = LocalDateTime.of(extractDatePartFromString(endDate), LocalTime.MAX); // This formats the date to 2024-04-08 23:59:0000 (sets it to midnight)
-            toDate = getFormattedDate(endDateLocalDateTime, END_OF_DAY_DATE_FORMAT);
+            spec = spec.or((root, query, criteriaBuilder) ->
+                    criteriaBuilder.equal(root.get("loanAccount"), acctOrLoanAcctNo)
+            );
         } else {
-            toDate = null;
-            fromDate = null;
-        }
-        if (branch != null){
-            if (branch.equals(RecordsBranchEnum.REVIEWED_BY_MY_BRANCH))
-                spec = spec.and((root, query, criteriaBuilder) ->
-                        criteriaBuilder.equal(root.get("reviewerBranch"),filterBranch));
-            else if (branch.equals(RecordsBranchEnum.INITIATED_BY_MY_BRANCH)) {
-                spec = spec.and((root, query, criteriaBuilder) ->
-                        criteriaBuilder.equal(root.get("initiatorBranch"),filterBranch));
+
+            if (branch != null && branch.equals(RecordsBranchEnum.REVIEWED_BY_MY_BRANCH) || branch != null && branch.equals(RecordsBranchEnum.INITIATED_BY_MY_BRANCH)) {
+                if (userProfile.getBranch_code() != null && userProfile.getBranch_code().size() > 0)
+                    filterBranch = extractBranchCode(userProfile.getBranch_code().get(0));
+                else {
+                    filterBranch = "HQ";
+                }
+            } else {
+                filterBranch = null;
             }
 
-        }
-        // Apply filtering logic based on initiatedBy
-        if (createdBy != null) {
-            switch (createdBy) {
-                case ME:
-                    spec = spec.and((root, query, criteriaBuilder) ->
-                            criteriaBuilder.equal(root.get("createdById"), userProfile.getId())
-                    );
-                    break;
-                case MY_TEAM:
-                    if (filterBranch != null) {
-                        spec = spec.and((root, query, criteriaBuilder) ->
-                                criteriaBuilder.equal(root.get("reviewerBranch"), filterBranch)
-                        );
-                    }
-                    break;
-                case SYSTEM_WIDE:
-                    break;
+            Timestamp fromDate;
+            Timestamp toDate;
+            if (startDate != null && endDate != null) {
+                fromDate = getFormattedDate(extractDatePartFromString(startDate).atStartOfDay(), START_OF_DAY_DATE_FORMAT);
+                LocalDateTime endDateLocalDateTime = LocalDateTime.of(extractDatePartFromString(endDate), LocalTime.MAX); // This formats the date to 2024-04-08 23:59:0000 (sets it to midnight)
+                toDate = getFormattedDate(endDateLocalDateTime, END_OF_DAY_DATE_FORMAT);
+            } else {
+                toDate = null;
+                fromDate = null;
             }
+            if (branch != null) {
+                if (branch.equals(RecordsBranchEnum.REVIEWED_BY_MY_BRANCH))
+                    spec = spec.and((root, query, criteriaBuilder) ->
+                            criteriaBuilder.equal(root.get("reviewerBranch"), filterBranch));
+                else if (branch.equals(RecordsBranchEnum.INITIATED_BY_MY_BRANCH)) {
+                    spec = spec.and((root, query, criteriaBuilder) ->
+                            criteriaBuilder.equal(root.get("initiatorBranch"), filterBranch));
+                }
+
+            }
+            // Apply filtering logic based on initiatedBy
+            if (createdBy != null) {
+                switch (createdBy) {
+                    case ME:
+                        spec = spec.and((root, query, criteriaBuilder) ->
+                                criteriaBuilder.equal(root.get("createdById"), userProfile.getId())
+                        );
+                        break;
+                    case MY_TEAM:
+                        if (filterBranch != null) {
+                            spec = spec.and((root, query, criteriaBuilder) ->
+                                    criteriaBuilder.equal(root.get("reviewerBranch"), filterBranch)
+                            );
+                        }
+                        break;
+                    case SYSTEM_WIDE:
+                        break;
+                }
+                spec = spec.and((root, query, criteriaBuilder) ->
+                        criteriaBuilder.equal(root.get("isLoanRecord"), true)
+                ).and((root, query, criteriaBuilder) ->
+                        criteriaBuilder.equal(root.get("requestStatus"), RequestStatusEnum.ACTIVE)
+                );
+            }
+
+            if (approvedBy != null) {
+                switch (approvedBy) {
+                    case ME:
+                        spec = spec.and((root, query, criteriaBuilder) ->
+                                criteriaBuilder.equal(root.get("reviewedById"), userProfile.getId())
+                        );
+                        break;
+                    case MY_TEAM:
+                        if (filterBranch != null) {
+                            spec = spec.and((root, query, criteriaBuilder) ->
+                                    criteriaBuilder.equal(root.get("reviewerBranch"), filterBranch)
+                            );
+                        }
+                        break;
+                    case SYSTEM_WIDE:
+                        break;
+                }
+                // Common criteria for all sentTo cases
+                spec = spec.and((root, query, criteriaBuilder) ->
+                        criteriaBuilder.equal(root.get("isLoanRecord"), true)
+                ).and((root, query, criteriaBuilder) ->
+                        criteriaBuilder.equal(root.get("requestStatus"), RequestStatusEnum.ACTIVE)
+                );
+            }
+
+            if (fromDate != null && toDate != null) {
+                spec = spec.and((root, query, criteriaBuilder) -> {
+                    Predicate fromDatePredicate = criteriaBuilder.greaterThanOrEqualTo(root.get("lastModifiedDate"), fromDate);
+                    Predicate toDatePredicate = criteriaBuilder.lessThanOrEqualTo(root.get("lastModifiedDate"), toDate);
+                    return criteriaBuilder.and(fromDatePredicate, toDatePredicate);
+                });
+            }
+
+            if (productIds != null && !productIds.isEmpty()) {
+
+                List<UUID> productIdList = productIds.stream()
+                        .map(UUID::fromString).toList();
+                spec = spec.and((root, query, criteriaBuilder) ->
+                        root.get("productId").in(productIdList));
+            }
+
+            // Apply filtering logic based on loanStatus
+
+            if (!loanStatuses.isEmpty()) {
+                spec = spec.and((root, query, criteriaBuilder) ->
+                        root.get("applicationStage").in(loanStatuses));
+            }
+            spec = spec.and(((root, query, criteriaBuilder) -> criteriaBuilder.equal(root.get("loanTypeName"), PRODUCT_TYPE_NAME)));
+            // Always filter for isLoanRecord = true
             spec = spec.and((root, query, criteriaBuilder) ->
                     criteriaBuilder.equal(root.get("isLoanRecord"), true)
-            ).and((root, query, criteriaBuilder) ->
-                    criteriaBuilder.equal(root.get("requestStatus"), RequestStatusEnum.ACTIVE)
             );
         }
-
-        if (approvedBy != null) {
-            switch (approvedBy) {
-                case ME:
-                    spec = spec.and((root, query, criteriaBuilder) ->
-                            criteriaBuilder.equal(root.get("reviewedById"), userProfile.getId())
-                    );
-                    break;
-                case MY_TEAM:
-                    if (filterBranch != null) {
-                        spec = spec.and((root, query, criteriaBuilder) ->
-                                criteriaBuilder.equal(root.get("reviewerBranch"), filterBranch)
-                        );
-                    }
-                    break;
-                case SYSTEM_WIDE:
-                    break;
-            }
-            // Common criteria for all sentTo cases
-            spec = spec.and((root, query, criteriaBuilder) ->
-                    criteriaBuilder.equal(root.get("isLoanRecord"), true)
-            ).and((root, query, criteriaBuilder) ->
-                    criteriaBuilder.equal(root.get("requestStatus"), RequestStatusEnum.ACTIVE)
-            );
-        }
-
-        if (fromDate != null && toDate != null){
-            spec = spec.and((root, query, criteriaBuilder) -> {
-                Predicate fromDatePredicate = criteriaBuilder.greaterThanOrEqualTo(root.get("lastModifiedDate"), fromDate);
-                Predicate toDatePredicate = criteriaBuilder.lessThanOrEqualTo(root.get("lastModifiedDate"), toDate);
-                return criteriaBuilder.and(fromDatePredicate, toDatePredicate);
-            });
-        }
-
-        if (productIds != null && !productIds.isEmpty()){
-
-            List<UUID> productIdList = productIds.stream()
-                    .map(UUID::fromString).toList();
-            spec = spec.and((root, query, criteriaBuilder) ->
-                    root.get("productId").in(productIdList));
-        }
-
-        // Apply filtering logic based on loanStatus
-
-        if (!loanStatuses.isEmpty()) {
-            spec = spec.and((root, query, criteriaBuilder) ->
-                    root.get("applicationStage").in(loanStatuses));
-        }
-        spec = spec.and(((root, query, criteriaBuilder) -> criteriaBuilder.equal(root.get("loanTypeName"),PRODUCT_TYPE_NAME)));
-        // Always filter for isLoanRecord = true
-        spec = spec.and((root, query, criteriaBuilder) ->
-                criteriaBuilder.equal(root.get("isLoanRecord"), true)
-        );
 
         return loanRepository.findAll(spec, pageable);
     }
 
-    public static Page<LoanRequestModel> applyFilters(UserProfileDto userProfile, List<LoanActivityState> loanStatuses, String reviewers,
+    public static Page<LoanRequestModel> applyFilters(List<LoanActivityState> loanStatuses, String reviewers,
                                                       RequestsBranchEnum branch, ApprovalByEnum sentTo, InitiatedByEnum initiatedBy,
                                                       String startDate, String endDate,
-                                                      Pageable pageable, LoanRequestRepository loanRequestRepository, String PRODUCT_TYPE_NAME) {
+                                                      String PRODUCT_TYPE_NAME, String acctNo, Pageable pageable, LoanRequestRepository loanRequestRepository) {
         Specification<LoanRequestModel> spec = Specification.where(null);
 
         String filterBranch;
-        if (branch != null && branch.equals(RequestsBranchEnum.INITIATED_BY_MY_BRANCH)){
-            if (userProfile.getBranch_code() != null  && userProfile.getBranch_code().size() > 0)
-                filterBranch = extractBranchCode(userProfile.getBranch_code().get(0));
-            else {
-                filterBranch = "HQ";
-            }
-        }else{
-            filterBranch = null;
-        }
+        UserProfileDto userProfile = CommonUtil.getCurrentUserProfile();
 
-        Timestamp fromDate;
-        Timestamp toDate;
-        if (startDate != null && endDate != null){
-            fromDate = getFormattedDate(extractDatePartFromString(startDate).atStartOfDay(), START_OF_DAY_DATE_FORMAT);
+        //Account number search should out weigh all other parameters
+        if(StringUtils.isNotBlank(acctNo)) {
+            spec = spec.and((root, query, criteriaBuilder) ->
+                    criteriaBuilder.equal(root.get("acctNo"), acctNo));
 
-            LocalDateTime endDateLocalDateTime = LocalDateTime.of(extractDatePartFromString(endDate), LocalTime.MAX); // This formats the date to 2024-04-08 23:59:0000 (sets it to midnight)
-            toDate = getFormattedDate(endDateLocalDateTime, END_OF_DAY_DATE_FORMAT);
         } else {
-            toDate = null;
-            fromDate = null;
-        }
 
-        if (branch != null){
-            if (branch.equals(RequestsBranchEnum.INITIATED_BY_MY_BRANCH))
+            if (branch != null && branch.equals(RequestsBranchEnum.INITIATED_BY_MY_BRANCH)) {
+                if (userProfile.getBranch_code() != null && userProfile.getBranch_code().size() > 0)
+                    filterBranch = extractBranchCode(userProfile.getBranch_code().get(0));
+                else {
+                    filterBranch = "HQ";
+                }
+            } else {
+                filterBranch = null;
+            }
+
+            Timestamp fromDate;
+            Timestamp toDate;
+            if (startDate != null && endDate != null) {
+                fromDate = getFormattedDate(extractDatePartFromString(startDate).atStartOfDay(), START_OF_DAY_DATE_FORMAT);
+
+                LocalDateTime endDateLocalDateTime = LocalDateTime.of(extractDatePartFromString(endDate), LocalTime.MAX); // This formats the date to 2024-04-08 23:59:0000 (sets it to midnight)
+                toDate = getFormattedDate(endDateLocalDateTime, END_OF_DAY_DATE_FORMAT);
+            } else {
+                toDate = null;
+                fromDate = null;
+            }
+
+            if (branch != null) {
+                if (branch.equals(RequestsBranchEnum.INITIATED_BY_MY_BRANCH))
+                    spec = spec.and((root, query, criteriaBuilder) ->
+                            criteriaBuilder.equal(root.get("initiatorBranch"), filterBranch));
+
+            }
+            // Apply filtering logic based on initiatedBy
+            if (initiatedBy != null) {
+                switch (initiatedBy) {
+                    case ME:
+                        spec = spec.and((root, query, criteriaBuilder) ->
+                                criteriaBuilder.equal(root.get("createdById"), userProfile.getId())
+                        );
+                        break;
+                    case MY_TEAM:
+                        if (filterBranch != null) {
+                            spec = spec.and((root, query, criteriaBuilder) ->
+                                    criteriaBuilder.equal(root.get("initiatorBranch"), filterBranch)
+                            );
+                        }
+                        break;
+                    case SYSTEM_WIDE:
+                        // No additional criteria for SYSTEM_WIDE
+                        break;
+                }
+                // Common criteria for all initiatedBy cases
                 spec = spec.and((root, query, criteriaBuilder) ->
-                        criteriaBuilder.equal(root.get("initiatorBranch"),filterBranch));
-
-        }
-        // Apply filtering logic based on initiatedBy
-        if (initiatedBy != null) {
-            switch (initiatedBy) {
-                case ME:
-                    spec = spec.and((root, query, criteriaBuilder) ->
-                            criteriaBuilder.equal(root.get("createdById"), userProfile.getId())
-                    );
-                    break;
-                case MY_TEAM:
-                    if (filterBranch != null) {
-                        spec = spec.and((root, query, criteriaBuilder) ->
-                                criteriaBuilder.equal(root.get("initiatorBranch"), filterBranch)
-                        );
-                    }
-                    break;
-                case SYSTEM_WIDE:
-                    // No additional criteria for SYSTEM_WIDE
-                    break;
+                        criteriaBuilder.equal(root.get("isLoanRequest"), true)
+                ).and((root, query, criteriaBuilder) ->
+                        criteriaBuilder.equal(root.get("requestStatus"), RequestStatusEnum.ACTIVE)
+                );
             }
-            // Common criteria for all initiatedBy cases
-            spec = spec.and((root, query, criteriaBuilder) ->
-                    criteriaBuilder.equal(root.get("isLoanRequest"), true)
-            ).and((root, query, criteriaBuilder) ->
-                    criteriaBuilder.equal(root.get("requestStatus"), RequestStatusEnum.ACTIVE)
-            );
-        }
 
-        // Apply filtering logic based on sentTo
-        if (sentTo != null) {
-            switch (sentTo) {
-                case ME:
-                    spec = spec.and((root, query, criteriaBuilder) ->
-                            {
-                                assert userProfile != null;
-                                return criteriaBuilder.equal(root.get("reviewedById"), userProfile.getId());
-                            }
-                    );
-                    break;
-                case MY_TEAM:
-                    if (filterBranch != null) {
+            // Apply filtering logic based on sentTo
+            if (sentTo != null) {
+                switch (sentTo) {
+                    case ME:
                         spec = spec.and((root, query, criteriaBuilder) ->
-                                criteriaBuilder.equal(root.get("reviewerBranch"), filterBranch)
+                                {
+                                    assert userProfile != null;
+                                    return criteriaBuilder.equal(root.get("reviewedById"), userProfile.getId());
+                                }
                         );
-                    }
-                    break;
-                case SYSTEM_WIDE:
-                    // No additional criteria for SYSTEM_WIDE
-                    break;
+                        break;
+                    case MY_TEAM:
+                        if (filterBranch != null) {
+                            spec = spec.and((root, query, criteriaBuilder) ->
+                                    criteriaBuilder.equal(root.get("reviewerBranch"), filterBranch)
+                            );
+                        }
+                        break;
+                    case SYSTEM_WIDE:
+                        // No additional criteria for SYSTEM_WIDE
+                        break;
+                }
+                // Common criteria for all sentTo cases
+                spec = spec.and((root, query, criteriaBuilder) ->
+                        criteriaBuilder.equal(root.get("isLoanRequest"), true)
+                ).and((root, query, criteriaBuilder) ->
+                        criteriaBuilder.equal(root.get("requestStatus"), RequestStatusEnum.ACTIVE)
+                );
             }
-            // Common criteria for all sentTo cases
+
+            //Filter by list of reviewers
+            List<UUID> arrayOfReviewers = !Strings.isNullOrEmpty(reviewers) ? Arrays.stream(reviewers.split(","))
+                    .map(val -> UUID.fromString(val.trim())).collect(Collectors.toList()) : null;
+
+            if (arrayOfReviewers != null) {
+                spec = spec.and(((root, query, criteriaBuilder) ->
+                        root.get("reviewedById").in(arrayOfReviewers)));
+            }
+
+            if (fromDate != null && toDate != null) {
+                spec = spec.and((root, query, criteriaBuilder) -> {
+                    Predicate fromDatePredicate = criteriaBuilder.greaterThanOrEqualTo(root.get("lastModifiedDate"), fromDate);
+                    Predicate toDatePredicate = criteriaBuilder.lessThanOrEqualTo(root.get("lastModifiedDate"), toDate);
+                    return criteriaBuilder.and(fromDatePredicate, toDatePredicate);
+                });
+            }
+            // Apply filtering logic based on loanStatuses
+            if (!loanStatuses.isEmpty()) {
+                spec = spec.and((root, query, criteriaBuilder) ->
+                        root.get("applicationStage").in(loanStatuses));
+            }
+
+
+            spec = spec.and((root, query, criteriaBuilder) -> criteriaBuilder.or(
+                    criteriaBuilder.equal(root.get("loanTypeName"), PRODUCT_TYPE_NAME),
+                    criteriaBuilder.isNull(root.get("loanTypeName"))
+            ));
+
+
             spec = spec.and((root, query, criteriaBuilder) ->
-                    criteriaBuilder.equal(root.get("isLoanRequest"), true)
-            ).and((root, query, criteriaBuilder) ->
-                    criteriaBuilder.equal(root.get("requestStatus"), RequestStatusEnum.ACTIVE)
-            );
+                    criteriaBuilder.equal(root.get("isLoanRequest"), true));
         }
-
-        //Filter by list of reviewers
-        List<UUID> arrayOfReviewers = !Strings.isNullOrEmpty(reviewers) ? Arrays.stream(reviewers.split(","))
-                .map(val -> UUID.fromString(val.trim())).collect(Collectors.toList()) : null;
-
-        if (arrayOfReviewers != null) {
-            spec = spec.and(((root, query, criteriaBuilder) ->
-                    root.get("reviewedById").in(arrayOfReviewers)));
-        }
-
-        if (fromDate != null && toDate != null){
-            spec = spec.and((root, query, criteriaBuilder) -> {
-                Predicate fromDatePredicate = criteriaBuilder.greaterThanOrEqualTo(root.get("lastModifiedDate"), fromDate);
-                Predicate toDatePredicate = criteriaBuilder.lessThanOrEqualTo(root.get("lastModifiedDate"), toDate);
-                return criteriaBuilder.and(fromDatePredicate, toDatePredicate);
-            });
-        }
-        // Apply filtering logic based on loanStatuses
-        if (!loanStatuses.isEmpty()) {
-            spec = spec.and((root, query, criteriaBuilder) ->
-                    root.get("applicationStage").in(loanStatuses));
-        }
-
-
-        spec = spec.and((root, query, criteriaBuilder) -> criteriaBuilder.or(
-                criteriaBuilder.equal(root.get("loanTypeName"), PRODUCT_TYPE_NAME),
-                criteriaBuilder.isNull(root.get("loanTypeName"))
-        ));
-
-
-        spec = spec.and((root, query, criteriaBuilder) ->
-                criteriaBuilder.equal(root.get("isLoanRequest"), true));
 
         return loanRequestRepository.findAll(spec, pageable);
     }

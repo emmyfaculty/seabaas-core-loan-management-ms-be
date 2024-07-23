@@ -13,13 +13,17 @@ import lombok.Setter;
 @Builder
 public class EODRunTriggerDto {
 
+    private String cycleId;
     private String eocRunId;
-    private String eocRunName;
     private String stageId;
+    private String eocRunName;
     private String stageName;
-    private String module;
+    private String activityName;
     private String branchCode;
     private String branchName;
     private Integer totalNumberOfStages;
     private Integer totalNumberOfActivities;
+    private String lastActivityInStage;
+    private String lastStage;
+    private String activityStage;
 }

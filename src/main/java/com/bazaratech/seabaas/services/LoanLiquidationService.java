@@ -41,8 +41,7 @@ import java.time.LocalDateTime;
 import java.util.*;
 import java.util.stream.Collectors;
 
-import static com.bazaratech.seabaas.util.CommonUtil.logLoanActivities;
-import static com.bazaratech.seabaas.util.CommonUtil.roundBigDecimalAmount;
+import static com.bazaratech.seabaas.util.CommonUtil.*;
 import static com.bazaratech.seabaas.util.Constants.*;
 import static com.bazaratech.seabaas.util.DateTimeUtil.getCurrentTimestamp;
 import static com.bazaratech.seabaas.util.DateTimeUtil.getUTCDateTimeStamp;
@@ -78,23 +77,26 @@ public class LoanLiquidationService {
 
     @Transactional
     @SneakyThrows
-    public ResponseBodyWrapperDto<String> requestFullLoanLiquidation(LoanLiquidationRequestDto loanLiquidationRequestDto, UserProfileDto userProfileDto,
-                                                                     String token, HttpServletRequest httpServletRequest) {
+    public ResponseBodyWrapperDto<String> requestFullLoanLiquidation(LoanLiquidationRequestDto loanLiquidationRequestDto) {
+        UserProfileDto userProfileDto = CommonUtil.getCurrentUserProfile();
+        String token = getCurrentUserToken();
+        HttpServletRequest httpServletRequest = CommonUtil.getCurrentHttpServletRequest();
 
         try {
+
             validateThatUserHasTheRightAuthority(userProfileDto, true);
             validatePendingApproval(loanLiquidationRequestDto, LiquidationEvent.FULL_LIQUIDATION);
 
             LoanModel loan = getDisbursedLoan(loanLiquidationRequestDto.getLoanId());
 
-            LoanOutstandingBalanceDto loanOutstandingBalanceDto = loanOutstandingBalanceCalculator.calculate(loan);
+            LoanOutstandingBalanceDto loanOutstandingBalanceDto = loanOutstandingBalanceCalculator.calculate(loan, token);
 
             validateOutstandingBalance(loanOutstandingBalanceDto);
 
             validateThatPrepaymentAmountIsValid(loanLiquidationRequestDto.getPrepaymentAmount(), loanOutstandingBalanceDto.getTotalOutstandingAmountOwed(), LiquidationEvent.FULL_LIQUIDATION);
 
             //Validate that customer can pay off total Outstanding Amount
-            validateThatCustomerCanLiquidateLoan(loan, loanOutstandingBalanceDto, token, loanLiquidationRequestDto.getPrepaymentAmount());
+            validateThatCustomerCanLiquidateLoan(loan, loanOutstandingBalanceDto, loanLiquidationRequestDto.getPrepaymentAmount());
 
             LoanRequestModel loanRequestModel = buildAndPersistLoanRequestModel(loan, userProfileDto, LoanRequestType.FULL_LIQUIDATION);
 
@@ -108,12 +110,12 @@ public class LoanLiquidationService {
                 requestReviewDto.setApprovalStatus(LoanRequestReview.APPROVED);
                 requestReviewDto.setRequestId(liquidationModel.getLoanRequestId());
 
-               return automaticallyApproveLoanLiquidation(requestReviewDto, userProfileDto, token, httpServletRequest, LiquidationEvent.FULL_LIQUIDATION);
+               return automaticallyApproveLoanLiquidation(requestReviewDto, LiquidationEvent.FULL_LIQUIDATION);
             }
 
-            systemsAuditUtil.populateSuccessCall(auditLogPublisherService,token,userProfileDto,httpServletRequest, mapper.writeValueAsString(loanLiquidationRequestDto)
+            systemsAuditUtil.populateSuccessCall(auditLogPublisherService, mapper.writeValueAsString(loanLiquidationRequestDto)
                     ,"",LocalDateTime.now(),"full loan liquidation", changedFields.toString(), "", "",  loan.getLoanId().toString(),
-                    loan.getPrincipal().toString(), loan.getProductId().toString(), loan.getCustomerId(), loan.getAcctNo());
+                    loan.getPrincipal().toString(), loan.getProductId().toString(), loan.getCustomerId(), loan.getAcctNo(), httpServletRequest, token, userProfileDto);
 
             logLoanActivities(loan.getLoanId(), "FULL LOAN LIQUIDATION REQUEST", "Full loan liquidation request initiated by " + userProfileDto.getFirstname(), userProfileDto, "REVIEW", loanActivityRepository);
 
@@ -121,10 +123,10 @@ public class LoanLiquidationService {
         } catch (Exception ex) {
 
             try {
-                systemsAuditUtil.populateUnsuccessfulCall(auditLogPublisherService,token,userProfileDto,httpServletRequest,
+                systemsAuditUtil.populateUnsuccessfulCall(auditLogPublisherService,
                         mapper.writeValueAsString(loanLiquidationRequestDto),"",LocalDateTime.now(),
                         "full loan liquidation", changedFields.toString(), "", "",
-                        loanLiquidationRequestDto.getLoanId().toString(), "", "", "", "");
+                        loanLiquidationRequestDto.getLoanId().toString(), "", "", "", "", httpServletRequest, token, userProfileDto);
             } catch (Exception e) {
                 log.info("LoanLiquidationService | RequestFullLoanLiquidation : An exception occurred while posting unsuccessful audit log | error message : {}", e.getMessage(), e);
             }
@@ -135,24 +137,27 @@ public class LoanLiquidationService {
 
     @Transactional
     @SneakyThrows
-    public ResponseBodyWrapperDto<String> requestPartialLoanLiquidation(LoanLiquidationRequestDto loanLiquidationRequestDto, UserProfileDto userProfileDto,
-                                                                        String token, HttpServletRequest httpServletRequest) {
+    public ResponseBodyWrapperDto<String> requestPartialLoanLiquidation(LoanLiquidationRequestDto loanLiquidationRequestDto) {
 
+        UserProfileDto userProfileDto = CommonUtil.getCurrentUserProfile();
+        String token = getCurrentUserToken();
+        HttpServletRequest httpServletRequest = CommonUtil.getCurrentHttpServletRequest();
 
         try {
+
             validateThatUserHasTheRightAuthority(userProfileDto, true);
             validatePendingApproval(loanLiquidationRequestDto, LiquidationEvent.PARTIAL_LIQUIDATION);
 
             LoanModel loan = getDisbursedLoan(loanLiquidationRequestDto.getLoanId());
 
-            LoanOutstandingBalanceDto loanOutstandingBalanceDto = loanOutstandingBalanceCalculator.calculate(loan);
+            LoanOutstandingBalanceDto loanOutstandingBalanceDto = loanOutstandingBalanceCalculator.calculate(loan, token);
 
             validateOutstandingBalance(loanOutstandingBalanceDto);
 
             validateThatPrepaymentAmountIsValid(loanLiquidationRequestDto.getPrepaymentAmount(), loanOutstandingBalanceDto.getTotalOutstandingAmountOwed(), LiquidationEvent.PARTIAL_LIQUIDATION);
 
             //Validate that customer can pay off total Outstanding Amount
-            validateThatCustomerCanLiquidateLoan(loan, loanOutstandingBalanceDto, token, loanLiquidationRequestDto.getPrepaymentAmount());
+            validateThatCustomerCanLiquidateLoan(loan, loanOutstandingBalanceDto, loanLiquidationRequestDto.getPrepaymentAmount());
 
             LoanRequestModel loanRequestModel = buildAndPersistLoanRequestModel(loan, userProfileDto, LoanRequestType.PARTIAL_LIQUIDATION);
 
@@ -165,21 +170,21 @@ public class LoanLiquidationService {
                 requestReviewDto.setApprovalStatus(LoanRequestReview.APPROVED);
                 requestReviewDto.setRequestId(liquidationModel.getLoanRequestId());
 
-                return automaticallyApproveLoanLiquidation(requestReviewDto, userProfileDto, token, httpServletRequest, LiquidationEvent.PARTIAL_LIQUIDATION);
+                return automaticallyApproveLoanLiquidation(requestReviewDto, LiquidationEvent.PARTIAL_LIQUIDATION);
             }
 
-            systemsAuditUtil.populateSuccessCall(auditLogPublisherService,token,userProfileDto,httpServletRequest, mapper.writeValueAsString(loanLiquidationRequestDto)
+            systemsAuditUtil.populateSuccessCall(auditLogPublisherService, mapper.writeValueAsString(loanLiquidationRequestDto)
                     ,"",LocalDateTime.now(),"Partial loan liquidation", changedFields.toString(), "", "",  loan.getLoanId().toString(),
-                    loan.getPrincipal().toString(), loan.getProductId().toString(), loan.getCustomerId(), loan.getAcctNo());
+                    loan.getPrincipal().toString(), loan.getProductId().toString(), loan.getCustomerId(), loan.getAcctNo(), httpServletRequest, token, userProfileDto);
 
             logLoanActivities(loan.getLoanId(), "PARTIAL LOAN LIQUIDATION REQUEST", "Partial loan liquidation request initiated by " + userProfileDto.getFirstname(), userProfileDto, "REVIEW", loanActivityRepository);
             return new ResponseBodyWrapperDto<>(createResponseStatusDto(), "Loan Liquidation request created Successfully");
         } catch (Exception ex) {
             try {
-                systemsAuditUtil.populateUnsuccessfulCall(auditLogPublisherService,token,userProfileDto,httpServletRequest,
+                systemsAuditUtil.populateUnsuccessfulCall(auditLogPublisherService,
                         mapper.writeValueAsString(loanLiquidationRequestDto),"",LocalDateTime.now(),
                         "Partial loan liquidation", changedFields.toString(), "", "",
-                        loanLiquidationRequestDto.getLoanId().toString(), "", "", "", "");
+                        loanLiquidationRequestDto.getLoanId().toString(), "", "", "", "", httpServletRequest, token, userProfileDto);
             } catch (Exception e) {
                 log.info("LoanLiquidationService | RequestPartialLoanLiquidation : An exception occurred while posting unsuccessful audit log | error message : {}", e.getMessage(), e);
             }
@@ -191,12 +196,17 @@ public class LoanLiquidationService {
 
     @Transactional
     @SneakyThrows
-    public ResponseBodyWrapperDto<String> reviewFullLoanLiquidation(RequestReviewDto requestReviewDto, UserProfileDto userProfileDto,
-                                                                    String token, HttpServletRequest httpServletRequest) {
+    public ResponseBodyWrapperDto<String> reviewFullLoanLiquidation(RequestReviewDto requestReviewDto) {
 
         LoanModel loan = null;
         AuditMetaInfoDto auditMetaInfoDto = new AuditMetaInfoDto();
+
+        UserProfileDto userProfileDto = CommonUtil.getCurrentUserProfile();
+        String token = getCurrentUserToken();
+        HttpServletRequest httpServletRequest = CommonUtil.getCurrentHttpServletRequest();
+
         try {
+
             validateThatUserHasTheRightAuthority(userProfileDto, false);
             String responseMessage = "";
             String loanActivityState = "";
@@ -215,7 +225,7 @@ public class LoanLiquidationService {
 
                 loanLiquidationModel.setStatus(LiquidationStatus.DECLINED);
                 loanLiquidationRepository.save(loanLiquidationModel);
-                updateAndStoreLoanRequest(loanLiquidationModel.getLoanRequestId(), LoanStatus.CLOSED_REJECTED, LoanActivityState.CLOSED, userProfileDto);
+                updateAndStoreLoanRequest(loanLiquidationModel.getLoanRequestId(), LoanStatus.CLOSED_REJECTED, LoanActivityState.IN_ISSUE, userProfileDto);
                 responseMessage = "Full Loan Prepayment request rejected.";
                 loanActivityState = "REJECTED FULL LOAN LIQUIDATION";
                 loanActivityComment = "Rejected full loan liquidation by ";
@@ -224,7 +234,7 @@ public class LoanLiquidationService {
             } else if (requestReviewDto.getApprovalStatus().equals(LoanRequestReview.APPROVED)) {
                 log.info("LoanLiquidationService | ReviewFullLoanLiquidation : Approving full loan liquidation");
 
-                LoanOutstandingBalanceDto loanOutstandingBalanceDto = loanOutstandingBalanceCalculator.calculate(loan);
+                LoanOutstandingBalanceDto loanOutstandingBalanceDto = loanOutstandingBalanceCalculator.calculate(loan, token);
 
                 RepaidAmountsDto repaidAmountsDto = processPayment(loanOutstandingBalanceDto,loan,false, loanLiquidationModel.getPrepaymentAmount(), auditMetaInfoDto, "Full loan liquidation");
 
@@ -251,19 +261,19 @@ public class LoanLiquidationService {
 
             log.info("LoanLiquidationService | ReviewFullLoanLiquidation : Loan liquidation review successfully processed");
 
-            systemsAuditUtil.populateSuccessCall(auditLogPublisherService,token,userProfileDto,httpServletRequest, mapper.writeValueAsString(requestReviewDto)
+            systemsAuditUtil.populateSuccessCall(auditLogPublisherService, mapper.writeValueAsString(requestReviewDto)
                     ,mapper.writeValueAsString(loan), LocalDateTime.now(),"Review full loan liquidation", changedFields.toString(), auditMetaInfoDto.getDebitAccountLedgers(), auditMetaInfoDto.getCreditAccountLedgers(),  loan.getLoanId().toString(),
-                    loan.getPrincipal().toString(), loan.getProductId().toString(), loan.getCustomerId(), loan.getAcctNo());
+                    loan.getPrincipal().toString(), loan.getProductId().toString(), loan.getCustomerId(), loan.getAcctNo(), httpServletRequest, token, userProfileDto);
 
             logLoanActivities(loan.getLoanId(), loanActivityState, loanActivityComment + userProfileDto.getFirstname(), userProfileDto, loanActivityNextAction, loanActivityRepository);
             return new ResponseBodyWrapperDto<>(createResponseStatusDto(), responseMessage);
         } catch (Exception ex) {
             log.info("LoanLiquidationService | ReviewFullLoanLiquidation : Loan liquidation review failed | error message : {}", ex.getMessage(), ex);
             try {
-                systemsAuditUtil.populateUnsuccessfulCall(auditLogPublisherService,token,userProfileDto,httpServletRequest,
+                systemsAuditUtil.populateUnsuccessfulCall(auditLogPublisherService,
                         mapper.writeValueAsString(requestReviewDto), mapper.writeValueAsString(loan == null ? "" : loan), LocalDateTime.now(),
                         "Review full loan liquidation", changedFields.toString(), auditMetaInfoDto.getDebitAccountLedgers(), auditMetaInfoDto.getCreditAccountLedgers(),
-                        loan == null ? "" : loan.getLoanId().toString(), loan == null ? "" : loan.getPrincipal().toString(), loan == null ? "" : loan.getProductId().toString(), "", "");
+                        loan == null ? "" : loan.getLoanId().toString(), loan == null ? "" : loan.getPrincipal().toString(), loan == null ? "" : loan.getProductId().toString(), "", "", httpServletRequest, token, userProfileDto);
             } catch (Exception e) {
                 log.info("LoanLiquidationService | ReviewFullLoanLiquidation : An exception occurred while posting unsuccessful audit log | error message : {}", e.getMessage(), e);
             }
@@ -275,13 +285,17 @@ public class LoanLiquidationService {
 
     @Transactional
     @SneakyThrows
-    public ResponseBodyWrapperDto<String> reviewPartialLoanLiquidation(RequestReviewDto requestReviewDto, UserProfileDto userProfileDto,
-                                                                       String token, HttpServletRequest httpServletRequest) {
+    public ResponseBodyWrapperDto<String> reviewPartialLoanLiquidation(RequestReviewDto requestReviewDto) {
 
         AuditMetaInfoDto auditMetaInfoDto = new AuditMetaInfoDto();
         LoanModel loan = null;
 
+        UserProfileDto userProfileDto = CommonUtil.getCurrentUserProfile();
+        String token = getCurrentUserToken();
+        HttpServletRequest httpServletRequest = CommonUtil.getCurrentHttpServletRequest();
+
         try {
+
             String responseMessage = null;
             validateThatUserHasTheRightAuthority(userProfileDto, false);
             responseMessage = "";
@@ -300,7 +314,7 @@ public class LoanLiquidationService {
                 log.info("LoanLiquidationService | ReviewPartialLoanLiquidation : rejecting Partial loan liquidation");
                 loanLiquidationModel.setStatus(LiquidationStatus.DECLINED);
                 loanLiquidationRepository.save(loanLiquidationModel);
-                updateAndStoreLoanRequest(loanLiquidationModel.getLoanRequestId(), LoanStatus.CLOSED_REJECTED, LoanActivityState.CLOSED, userProfileDto);
+                updateAndStoreLoanRequest(loanLiquidationModel.getLoanRequestId(), LoanStatus.CLOSED_REJECTED, LoanActivityState.IN_ISSUE, userProfileDto);
                 responseMessage = "Partial Loan Prepayment request rejected.";
                 loanActivityState = "REJECTED PARTIAL LOAN LIQUIDATION";
                 loanActivityComment = "Rejected partial loan liquidation by ";
@@ -308,7 +322,7 @@ public class LoanLiquidationService {
 
             } else if (requestReviewDto.getApprovalStatus().equals(LoanRequestReview.APPROVED)) {
                 log.info("LoanLiquidationService | ReviewPartialLoanLiquidation : Approving partial loan liquidation");
-                LoanOutstandingBalanceDto loanOutstandingBalanceDto = loanOutstandingBalanceCalculator.calculate(loan);
+                LoanOutstandingBalanceDto loanOutstandingBalanceDto = loanOutstandingBalanceCalculator.calculate(loan, token);
 
                 RepaidAmountsDto repaidAmountsDto = processPayment(loanOutstandingBalanceDto, loan, true, loanLiquidationModel.getPrepaymentAmount(), auditMetaInfoDto, "Partial loan liquidation");
 
@@ -321,7 +335,7 @@ public class LoanLiquidationService {
                 loanCopy.setTenorValue(loanOutstandingBalanceDto.getRemainingTenorCount());
                 loanCopy.setEquityContributionRequired(false);
                 loanCopy.setEquityContribution(null);
-                loanRepaymentScheduleService.generateLoanRepaymentSchedule(loanCopy, token, httpServletRequest, userProfileDto, false, true);
+                loanRepaymentScheduleService.generateLoanRepaymentSchedule(loanCopy, false, true);
 
                 loanLiquidationModel.setStatus(LiquidationStatus.APPROVED);
                 loanLiquidationModel.setTotalPaidPrincipal(repaidAmountsDto.getRepaidPrincipal());
@@ -341,19 +355,19 @@ public class LoanLiquidationService {
 
             log.info("LoanLiquidationService | ReviewPartialLoanLiquidation : Partial Loan liquidation review successfully processed");
 
-            systemsAuditUtil.populateSuccessCall(auditLogPublisherService,token,userProfileDto,httpServletRequest, mapper.writeValueAsString(requestReviewDto)
+            systemsAuditUtil.populateSuccessCall(auditLogPublisherService, mapper.writeValueAsString(requestReviewDto)
                     ,mapper.writeValueAsString(loan), LocalDateTime.now(),"Review partial loan liquidation", changedFields.toString(), auditMetaInfoDto.getDebitAccountLedgers(), auditMetaInfoDto.getCreditAccountLedgers(),  loan.getLoanId().toString(),
-                    loan.getPrincipal().toString(), loan.getProductId().toString(), loan.getCustomerId(), loan.getAcctNo());
+                    loan.getPrincipal().toString(), loan.getProductId().toString(), loan.getCustomerId(), loan.getAcctNo(), httpServletRequest, token, userProfileDto);
 
             logLoanActivities(loan.getLoanId(), loanActivityState, loanActivityComment + userProfileDto.getFirstname(), userProfileDto, loanActivityNextAction, loanActivityRepository);
             return new ResponseBodyWrapperDto<>(createResponseStatusDto(), responseMessage);
         } catch (Exception ex) {
             log.info("LoanLiquidationService | ReviewPartialLoanLiquidation : Partial Loan liquidation review failed");
             try {
-                systemsAuditUtil.populateUnsuccessfulCall(auditLogPublisherService,token,userProfileDto,httpServletRequest,
+                systemsAuditUtil.populateUnsuccessfulCall(auditLogPublisherService,
                         mapper.writeValueAsString(requestReviewDto), mapper.writeValueAsString(loan == null ? "" : loan), LocalDateTime.now(),
                         "Review full loan liquidation", changedFields.toString(), auditMetaInfoDto.getDebitAccountLedgers(), auditMetaInfoDto.getCreditAccountLedgers(),
-                        loan == null ? "" : loan.getLoanId().toString(), loan == null ? "" : loan.getPrincipal().toString(), loan == null ? "" : loan.getProductId().toString(), "", "");
+                        loan == null ? "" : loan.getLoanId().toString(), loan == null ? "" : loan.getPrincipal().toString(), loan == null ? "" : loan.getProductId().toString(), "", "", httpServletRequest, token, userProfileDto);
             } catch (Exception e) {
                 log.info("LoanLiquidationService | ReviewPartialLoanLiquidation : An exception occurred while posting unsuccessful audit log | error message : {}", e.getMessage(), e);
             }
@@ -380,10 +394,11 @@ public class LoanLiquidationService {
 
     public ResponseBodyWrapperDto<LoanOutstandingBalanceDto> fetchLoanOutstandingBalance(UUID loanId) {
 
+        String token = getCurrentUserToken();
         LoanModel  loan = loanRepository.findByLoanId(loanId)
                 .orElseThrow(() -> new LoanLiquidationException("Loan with loan id: " + loanId + "does not exist", HttpStatus.BAD_REQUEST));
 
-        return new ResponseBodyWrapperDto<>(createResponseStatusDto(), loanOutstandingBalanceCalculator.calculate(loan));
+        return new ResponseBodyWrapperDto<>(createResponseStatusDto(), loanOutstandingBalanceCalculator.calculate(loan, token));
     }
 
     private void updateAndStoreLoanRequest(UUID loanRequestId, LoanStatus status, LoanActivityState loanActivityState, UserProfileDto userProfileDto) {
@@ -475,26 +490,23 @@ public class LoanLiquidationService {
     }
 
 
-    private ResponseBodyWrapperDto<String> automaticallyApproveLoanLiquidation(RequestReviewDto requestReviewDto, UserProfileDto userProfileDto,
-                                                                               String token, HttpServletRequest httpServletRequest, LiquidationEvent liquidationEvent) {
+    private ResponseBodyWrapperDto<String> automaticallyApproveLoanLiquidation(RequestReviewDto requestReviewDto, LiquidationEvent liquidationEvent) {
 
         if (liquidationEvent.equals(LiquidationEvent.FULL_LIQUIDATION)) {
 
-            return reviewFullLoanLiquidation(requestReviewDto, userProfileDto,
-                    token, httpServletRequest);
+            return reviewFullLoanLiquidation(requestReviewDto);
         } else  {
-            return reviewPartialLoanLiquidation(requestReviewDto, userProfileDto,
-                    token, httpServletRequest);
+            return reviewPartialLoanLiquidation(requestReviewDto);
         }
 
     }
 
 
-    private void validateThatCustomerCanLiquidateLoan(LoanModel loan, LoanOutstandingBalanceDto loanOutstandingBalanceDto, String accessToken, BigDecimal prepaymentAmount) {
+    private void validateThatCustomerCanLiquidateLoan(LoanModel loan, LoanOutstandingBalanceDto loanOutstandingBalanceDto, BigDecimal prepaymentAmount) {
 
 
         ResponseEntity<AccountRetrieverResponseDto> accountDetails = accountRetrieverClient
-                .fetchAccountDetails(loan.getRepaymentAcct(), CommonUtil.prependBearerToAccessToken(accessToken));
+                .fetchAccountDetails(loan.getRepaymentAcct(), CommonUtil.prependBearerToAccessToken(getCurrentUserToken()));
 
 
         BigDecimal clearedBalance = Optional.ofNullable(accountDetails.getBody())

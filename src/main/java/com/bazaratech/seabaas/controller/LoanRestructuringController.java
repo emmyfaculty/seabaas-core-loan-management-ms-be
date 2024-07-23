@@ -1,7 +1,6 @@
 package com.bazaratech.seabaas.controller;
 
 import com.bazaratech.seabaas.client.user.RetrieveUserDetailsService;
-import com.bazaratech.seabaas.client.user.UserProfileDto;
 import com.bazaratech.seabaas.dto.request.LoanCheckerRequestDto;
 import com.bazaratech.seabaas.dto.request.LoanRestructureRequestDto;
 import com.bazaratech.seabaas.dto.request.RequestBodyWrapperDto;
@@ -10,7 +9,6 @@ import com.bazaratech.seabaas.dto.response.LoanRestructureHistoryResponseDto;
 import com.bazaratech.seabaas.dto.response.ResponseBodyWrapperDto;
 import com.bazaratech.seabaas.dto.response.RestructuringLoanResponseDto;
 import com.bazaratech.seabaas.services.LoanRestructuringService;
-import com.bazaratech.seabaas.util.CommonUtil;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.Schema;
@@ -30,8 +28,6 @@ import org.springframework.web.bind.annotation.*;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
-
-import static com.bazaratech.seabaas.util.CommonUtil.retrieveToken;
 
 @Tag(name = "Loan-Restructuring", description = "Loan Restructuring APIs")
 @CrossOrigin
@@ -68,13 +64,9 @@ public class LoanRestructuringController {
     })
 
     @PostMapping(value = "/request", produces = MediaType.APPLICATION_JSON_VALUE)
-    public ResponseEntity<ResponseBodyWrapperDto<LoanResponseBodyDto>> requestLoanRestructuring(@RequestHeader("Authorization") String authorizationHeader,
-                                                                                                @RequestBody @Valid LoanRestructureRequestDto loanRestructureRequestDto){
+    public ResponseEntity<ResponseBodyWrapperDto<LoanResponseBodyDto>> requestLoanRestructuring(@RequestBody @Valid LoanRestructureRequestDto loanRestructureRequestDto){
 
-        String token = retrieveToken(authorizationHeader);
-        UserProfileDto userProfile = CommonUtil.getUserDetails(retrieveUserDetailsService, token);
-
-        return ResponseEntity.ok(loanRestructuringService.requestLoanRestructuring(loanRestructureRequestDto, userProfile, token, httpServletRequest));
+        return ResponseEntity.ok(loanRestructuringService.requestLoanRestructuring(loanRestructureRequestDto));
     }
 
     @Operation(summary = "fetch loan restructuring history by loan id", description = "fetch loan restructuring history by loan id")
@@ -85,11 +77,7 @@ public class LoanRestructuringController {
     })
 
     @GetMapping(value = "/by-loan-id/{loanId}", produces = MediaType.APPLICATION_JSON_VALUE)
-    public ResponseEntity<ResponseBodyWrapperDto<List<LoanRestructureHistoryResponseDto>>> fetchLoanRestructuringHistoryByLoanId(@RequestHeader(value = "Authorization") String authorization,
-                                                                                                                         @PathVariable(value = "loanId") UUID loanId){
-
-        String token = retrieveToken(authorization);
-        CommonUtil.getUserDetails(retrieveUserDetailsService, token);
+    public ResponseEntity<ResponseBodyWrapperDto<List<LoanRestructureHistoryResponseDto>>> fetchLoanRestructuringHistoryByLoanId(@PathVariable(value = "loanId") UUID loanId){
 
         return ResponseEntity.ok(loanRestructuringService.fetchLoanRestructuringByLoanId(loanId));
     }
@@ -102,11 +90,7 @@ public class LoanRestructuringController {
     })
 
     @GetMapping(value = "/by-request-id/{requestId}", produces = MediaType.APPLICATION_JSON_VALUE)
-    public ResponseEntity<ResponseBodyWrapperDto<List<LoanRestructureHistoryResponseDto>>> fetchLoanRestructuringHistoryByRequestId(@RequestHeader(value = "Authorization") String authorization,
-                                                                                                                         @PathVariable(value = "requestId") UUID requestId){
-
-        String token = retrieveToken(authorization);
-        CommonUtil.getUserDetails(retrieveUserDetailsService, token);
+    public ResponseEntity<ResponseBodyWrapperDto<List<LoanRestructureHistoryResponseDto>>> fetchLoanRestructuringHistoryByRequestId(@PathVariable(value = "requestId") UUID requestId){
 
         return ResponseEntity.ok(loanRestructuringService.fetchLoanRestructuringByRequestId(requestId));
     }
@@ -118,13 +102,9 @@ public class LoanRestructuringController {
             @ApiResponse(responseCode = "401",description = "Unauthorized", content = { @Content(schema = @Schema()) })
     })
     @GetMapping(value = "/retrieve-loan/{loanId}", produces = MediaType.APPLICATION_JSON_VALUE)
-    public ResponseBodyWrapperDto<RestructuringLoanResponseDto> getLoanByLoanId(@PathVariable("loanId") UUID loanId,
-                                                                                @RequestHeader("Authorization") String authorizationHeader,
-                                                                                HttpServletRequest httpServletRequest) {
-        token = retrieveToken(authorizationHeader);
-        UserProfileDto userProfile = CommonUtil.getUserDetails(retrieveUserDetailsService, token);
+    public ResponseBodyWrapperDto<RestructuringLoanResponseDto> getLoanByLoanId(@PathVariable("loanId") UUID loanId) {
 
-        return loanRestructuringService.retrieveLoanByLoanId(loanId, token, httpServletRequest,userProfile);
+        return loanRestructuringService.retrieveLoanByLoanId(loanId);
     }
 
 
@@ -136,14 +116,9 @@ public class LoanRestructuringController {
             @ApiResponse(responseCode = "401",description = "Unauthorized", content = { @Content(schema = @Schema()) }),
             @ApiResponse(responseCode = "500", content = { @Content(schema = @Schema()) }) })
     @PostMapping(value = "/confirm-action", produces = MediaType.APPLICATION_JSON_VALUE)
-    public ResponseEntity<ResponseBodyWrapperDto<LoanResponseBodyDto>> confirmAction(@RequestHeader("Authorization") String authorizationHeader,
-                                                                                     HttpServletRequest httpServletRequest,
-                                                                                     @RequestBody LoanCheckerRequestDto request) {
-        token = retrieveToken(authorizationHeader);
-        UserProfileDto userProfile = CommonUtil.getUserDetails(retrieveUserDetailsService, token);
+    public ResponseEntity<ResponseBodyWrapperDto<LoanResponseBodyDto>> confirmAction(@RequestBody LoanCheckerRequestDto request) {
 
-
-        return ResponseEntity.ok(loanRestructuringService.reviewLoanRestructuring(userProfile, request, token, httpServletRequest, false));
+        return ResponseEntity.ok(loanRestructuringService.reviewLoanRestructuring(request, false));
     }
 
 
@@ -154,12 +129,9 @@ public class LoanRestructuringController {
             @ApiResponse(responseCode = "401",description = "Unauthorized", content = { @Content(schema = @Schema()) })
     })
     @PostMapping(value = "/request-approval/{requestId}", produces = MediaType.APPLICATION_JSON_VALUE)
-    public ResponseEntity<ResponseBodyWrapperDto<LoanResponseBodyDto>> requestApproval(@PathVariable UUID requestId, @RequestHeader("Authorization") String authorizationHeader
-                                                                                        , HttpServletRequest httpServletRequest){
-        token = retrieveToken(authorizationHeader);
-        UserProfileDto userProfile = CommonUtil.getUserDetails(retrieveUserDetailsService, token);
+    public ResponseEntity<ResponseBodyWrapperDto<LoanResponseBodyDto>> requestApproval(@PathVariable UUID requestId){
 
-        return ResponseEntity.ok(loanRestructuringService.requestLoanRestructureReview(requestId, token, httpServletRequest, userProfile));
+        return ResponseEntity.ok(loanRestructuringService.requestLoanRestructureReview(requestId));
     }
 
 
