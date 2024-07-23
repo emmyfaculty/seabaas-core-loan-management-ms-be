@@ -210,9 +210,13 @@ public class EODService {
 
                         // calculate penalty
                         if (schedule.getInterestAccrued() != null) {
+
+                                //get number days between grace period and now 
+                                BigDecimal dpd = BigDecimal.valueOf(ChronoUnit.DAYS.between(schedule.getGracePeriod(), LocalDateTime.now()));
+
                                 BigDecimal penalty = BigDecimal.valueOf(productResponseDto.getResponseData()
                                                 .getChargeAndTaxResponse().getInterestRate()
-                                                / 100).multiply(schedule.getInterestAccrued());
+                                                / 100).multiply(schedule.getPrincipal().subtract(schedule.getPrincipalPaid())).multiply(dpd);
                                 schedule.setPenalty(penalty);
                                 loanRepaymentScheduleRepository.save(schedule);
 
@@ -405,7 +409,11 @@ public class EODService {
                 LoanRepaymentScheduleModel oldestLoanSchedule = loanRepaymentScheduleRepository
                                 .findOldestUnpaidSchedule(loan.getLoanId());
 
-                int dpd = (int) ChronoUnit.DAYS.between(oldestLoanSchedule.getGracePeriod(), LocalDateTime.now());
+                int dpd = 0;
+
+                if (oldestLoanSchedule.getGracePeriod().isBefore(LocalDateTime.now())){
+                        dpd = (int) ChronoUnit.DAYS.between(oldestLoanSchedule.getGracePeriod(), LocalDateTime.now());
+                }
 
                 PerformanceConfigurationModel performanceConfiguration = performanceConfigurationRepository
                                 .findWhereStartDpdIsGreaterThanEqualAndEndDpdIsLessThanEqual(dpd, dpd);

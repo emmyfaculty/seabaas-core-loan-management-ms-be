@@ -599,13 +599,14 @@ public class EODLoanRepaymentService {
                 eodLogDataDtoTemplate.setEocRunName(eodRunTriggerDto.getEocRunName());
                 eodLogDataDtoTemplate.setStageId(eodRunTriggerDto.getStageId());
                 eodLogDataDtoTemplate.setStageName(eodRunTriggerDto.getStageName());
-                eodLogDataDtoTemplate.setModule(eodRunTriggerDto.getModule());
+                //eodLogDataDtoTemplate.setModule(eodRunTriggerDto.getModule());
                 eodLogDataDtoTemplate.setBranchCode(eodRunTriggerDto.getBranchCode());
                 eodLogDataDtoTemplate.setBranchName(eodRunTriggerDto.getBranchName());
                 eodLogDataDtoTemplate.setTotalNumberOfStages(eodRunTriggerDto.getTotalNumberOfStages());
                 eodLogDataDtoTemplate.setTotalNumberOfActivities(eodRunTriggerDto.getTotalNumberOfActivities());
                 eodLogDataDtoTemplate.setLogLevel("Info");
                 eodLogDataDtoTemplate.setTotalCount(totalCount);
+
 
                 eodLogDataDtoTemplate.setActivityId(UUID.randomUUID().toString());
                 eodLogDataDtoTemplate.setActivityName(activityName);

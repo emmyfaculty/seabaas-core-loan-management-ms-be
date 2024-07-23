@@ -191,16 +191,20 @@ public class LoanRepaymentScheduleService {
                 .getRemainTenure()];
 
         // calculate loan principal by factoring in equity contribution
-        // TODO: refactor this to a method to use the isEquityContribution flag once done from frontend 
-        if (loanDetails.getEquityContribution() != null) {
-            BigDecimal equityContribution = loanDetails.getPrincipal()
-                .multiply(new BigDecimal(loanDetails.getEquityContribution()))
-                .divide(new BigDecimal(100),  CommonUtil.LARGE_DECIMAL_RESOLUTION, RoundingMode.HALF_EVEN);
+        // TODO: refactor this to a method to use the isEquityContribution flag once done from frontend
+        // commenting this out to ignore equity contribution in loan schedule creation 
+         
+        // if (loanDetails.getEquityContribution() != null) {
+        //     BigDecimal equityContribution = loanDetails.getPrincipal()
+        //         .multiply(new BigDecimal(loanDetails.getEquityContribution()))
+        //         .divide(new BigDecimal(100),  CommonUtil.LARGE_DECIMAL_RESOLUTION, RoundingMode.HALF_EVEN);
 
-            loanPrincipal = loanDetails.getPrincipal().subtract(equityContribution);
-        } else {
-            loanPrincipal = loanDetails.getPrincipal();
-        }
+        //     loanPrincipal = loanDetails.getPrincipal().subtract(equityContribution);
+        // } else {
+        //     loanPrincipal = loanDetails.getPrincipal();
+        // }
+
+        loanPrincipal = loanDetails.getPrincipal();
 
         if (loanPrincipal.doubleValue() <= 0) {
             throw new BadRequestException("Invalid loan principal: Principal cannot be less than or equal to 0.0");
@@ -211,15 +215,7 @@ public class LoanRepaymentScheduleService {
             BigDecimal installmentInterest = BigDecimal.ZERO;
             BigDecimal installmentPrincipal;
             BigDecimal outstandingPrincipal = loanPrincipal;
-
-            // if(effectiveInterestRatePerPeriod.getDailyRate()==0.0 ){
-            //     periodicRepaymentAmount = outstandingPrincipal.divide(new BigDecimal(repaymentDateDto.getRemainTenure()),  CommonUtil.DECIMAL_RESOLUTION, RoundingMode.HALF_EVEN);
-            // } else {
-            //     periodicRepaymentAmount = outstandingPrincipal
-            //         .multiply(BigDecimal.valueOf(effectiveInterestRatePerPeriod.getDailyRate().doubleValue() * Math.pow((1 + effectiveInterestRatePerPeriod.getDailyRate().doubleValue()), repaymentDateDto.getRemainTenure())))
-            //         .divide(BigDecimal.valueOf(Math.pow((1 + effectiveInterestRatePerPeriod.getDailyRate().doubleValue()), repaymentDateDto.getRemainTenure()) - 1),  CommonUtil.DECIMAL_RESOLUTION, RoundingMode.HALF_EVEN);
-            // }
-
+            
             if(BigDecimal.ZERO.equals(effectiveInterestRatePerPeriod.getDailyRate())){
                 periodicRepaymentAmount = outstandingPrincipal.divide(new BigDecimal(repaymentDateDto.getRemainTenure()),  CommonUtil.DECIMAL_RESOLUTION, RoundingMode.HALF_EVEN);
             } else {

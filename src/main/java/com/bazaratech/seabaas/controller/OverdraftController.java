@@ -205,9 +205,19 @@ public class OverdraftController {
     }
 
     @GetMapping(value = "/get-transaction-history-by-session-id", produces = MediaType.APPLICATION_JSON_VALUE) 
-    public ResponseEntity<List<OverdraftTransactionModel>> getTransactions(@RequestParam UUID overdraftSessionId) {
+    public ResponseEntity<Page<OverdraftTransactionModel>> getTransactions(@RequestParam UUID overdraftSessionId,
+            @RequestParam(name = "page", defaultValue = "0") int page,
+            @RequestParam(name = "size", defaultValue = "50") int size) {
 
-        return ResponseEntity.ok(overdraftService.getOverdraftTransactions(overdraftSessionId));
+        return ResponseEntity.ok(overdraftService.getOverdraftTransactions((CommonUtil.pageable(page,size)), overdraftSessionId));
+    }
+
+    @GetMapping(value = "/get-transaction-history-by-contract-id", produces = MediaType.APPLICATION_JSON_VALUE) 
+    public ResponseEntity<Page<OverdraftTransactionModel>> getTransactionsByContract(@RequestParam UUID overdraftContractId,
+            @RequestParam(name = "page", defaultValue = "0") int page,
+            @RequestParam(name = "size", defaultValue = "50") int size) {
+
+        return ResponseEntity.ok(overdraftService.getOverdraftTransactionsByContract((CommonUtil.pageable(page,size)), overdraftContractId));
     }
 
     

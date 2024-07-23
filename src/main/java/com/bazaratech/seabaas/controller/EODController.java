@@ -1,7 +1,11 @@
 package com.bazaratech.seabaas.controller;
 
+import static com.bazaratech.seabaas.util.Constants.*;
+
 import com.bazaratech.seabaas.client.user.RetrieveUserDetailsService;
 import com.bazaratech.seabaas.client.user.UserProfileDto;
+import com.bazaratech.seabaas.dto.AccountingEntryDto;
+import com.bazaratech.seabaas.dto.request.EODRequestDto;
 import com.bazaratech.seabaas.dto.request.EODRunTriggerDto;
 import com.bazaratech.seabaas.dto.response.EODResponseDto;
 import com.bazaratech.seabaas.enums.LoanStatus;
@@ -44,6 +48,7 @@ import org.springframework.web.bind.annotation.RestController;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -93,11 +98,23 @@ public class EODController {
 
     @PostMapping(value = "/run", consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<EODResponseDto> runEodSerivce(HttpServletRequest httpServletRequest,
-                                                        @RequestBody @Valid EODRunTriggerDto eodRunTriggerDto) {
+                                                        @RequestBody @Valid EODRequestDto eodRequestDto) {
 
-       UserProfileDto userProfile = CommonUtil.getCurrentUserProfile();
-       String token = CommonUtil.getCurrentUserToken();
+        UserProfileDto userProfile = CommonUtil.getCurrentUserProfile();
+        String token = CommonUtil.getCurrentUserToken();
         Map<String, String> loanMap = new HashMap<>();
+
+        Optional<EODRunTriggerDto> eodRunTriggerLoanRepayment = eodRequestDto.getEodRunTriggerDtoList().stream()
+                .filter(eodTrigger ->
+                        eodTrigger.getActivityName().equalsIgnoreCase(EOD_LOAN_REPAYMENTS))
+                .findFirst();
+
+        Optional<EODRunTriggerDto> eodRunTriggerLoanAccural = eodRequestDto.getEodRunTriggerDtoList().stream()
+                .filter(eodTrigger ->
+                        eodTrigger.getActivityName().equalsIgnoreCase(EOD_CUSTOMER_LOAN_ACCURALS))
+                .findFirst();
+
+
 
         List<LoanModel> disbursedLoans = loanRepository.findAllByStatus(LoanStatus.DISBURSED);
         List<LoanRepaymentScheduleModel> loansDueForRepayment = loanRepaymentScheduleRepository
@@ -109,12 +126,12 @@ public class EODController {
         
         executor.execute(() -> {
                 eodLoanRepaymentService.processEODForDueRepayments(loansDueForRepayment,
-                                eodRunTriggerDto, token);
+                eodRunTriggerLoanRepayment.get(), token);
         });
 
         executor.execute(() -> {
                 eodInterestAccuralService.processInterestAccrualForDisbursedLoans(disbursedLoans,
-                                eodRunTriggerDto, token);
+                eodRunTriggerLoanAccural.get(), token);
         });
 
 
@@ -127,19 +144,19 @@ public class EODController {
         
     }
 
-    @GetMapping(value = "/getAccuralRecords",produces = MediaType.APPLICATION_JSON_VALUE)
+    @GetMapping(value = "/get-accural-records",produces = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<List<EODAccuralRecordModel>> getAccuralRecords(
             HttpServletRequest httpServletRequest) {
         return ResponseEntity.ok(eodAccuralRecordRepository.findAll());
     }
 
-    @GetMapping(value = "/getRepaymentRecords",produces = MediaType.APPLICATION_JSON_VALUE)
+    @GetMapping(value = "/get-repayment-records",produces = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<List<EODRepaymentRecordModel>> getInterestRecords(
             HttpServletRequest httpServletRequest) {
         return ResponseEntity.ok(eodRepaymentRecordRepository.findAll());
     }
 
-    @GetMapping(value = "/accural_transactions",produces = MediaType.APPLICATION_JSON_VALUE)
+    @GetMapping(value = "/accural-transactions",produces = MediaType.APPLICATION_JSON_VALUE)
         public ResponseEntity<List<AccuralRecordModel>> getAccuralsPerLoan(@RequestParam UUID loanId, @RequestHeader("Authorization") String authorizationHeader) {
                 return ResponseEntity.ok(accuralRecordService.getAccuralsPerLoan(loanId));
         }

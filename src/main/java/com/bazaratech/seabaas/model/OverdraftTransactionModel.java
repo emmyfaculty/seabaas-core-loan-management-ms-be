@@ -36,6 +36,9 @@ public class OverdraftTransactionModel {
     @Column(name = "lm_overdraft_session_id")
     private UUID overdraftSessionId;
 
+    @Column(name = "lm_overdraft_contract_id")
+    private UUID overdraftContractId;
+
     @Column(name = "lm_value")
     private BigDecimal value;
 
