@@ -1,5 +1,6 @@
 package com.bazaratech.seabaas.services;
 
+import com.bazaratech.seabaas.client.account.retriever.AccountRetrieverClient;
 import com.bazaratech.seabaas.client.charge.ChargeDetailRetriever;
 import com.bazaratech.seabaas.client.product.RetrieveProductCreditFactoryDetails;
 import com.bazaratech.seabaas.client.tax.TaxDetailRetriever;
@@ -24,7 +25,7 @@ import org.springframework.stereotype.Service;
 import java.math.BigDecimal;
 import java.util.*;
 
-import static com.bazaratech.seabaas.util.CommonUtil.roundBigDecimalAmount;
+import static com.bazaratech.seabaas.util.CommonUtil.*;
 
 @Service
 @Slf4j
@@ -36,12 +37,13 @@ public class LoanOutstandingBalanceCalculator {
     private final ChargeDetailRetriever chargeDetailsRetriever;
     private final LoanRepository loanRepository;
     private final LoanRepaymentScheduleRepository loanRepaymentScheduleRepository;
+    private final AccountRetrieverClient accountRetrieverClient;
     public static final String POSTED_TAX_AMOUNT = "tax";
     public static final String POSTED_CHARGE_AMOUNT = "charge";
 
 
 
-    public LoanOutstandingBalanceDto calculate(LoanModel loan) {
+    public LoanOutstandingBalanceDto calculate(LoanModel loan, String token) {
 
         List<LoanRepaymentScheduleModel> loanRepaymentSchedule = loanRepaymentScheduleRepository
                 .findByLoanId(loan.getLoanId());
@@ -56,7 +58,7 @@ public class LoanOutstandingBalanceCalculator {
 
         BigDecimal totalInterestOwed =  BigDecimal.ZERO;
         BigDecimal totalInterestAccrued =  BigDecimal.ZERO;
-        BigDecimal totalPrincipalOwed =  BigDecimal.ZERO;
+//        BigDecimal totalPrincipalOwed =  BigDecimal.ZERO;
         int remainingTenor = 0;
 
         BigDecimal totalPenalty =  BigDecimal.ZERO;
@@ -98,7 +100,7 @@ public class LoanOutstandingBalanceCalculator {
                 }
 
                 totalInterestOwed = totalInterestOwed.add(interestOwedPerSchedule);
-                totalPrincipalOwed = totalPrincipalOwed.add(principalOwedPerSchedule);
+//                totalPrincipalOwed = totalPrincipalOwed.add(principalOwedPerSchedule);
 
                     OutstandingBalPaidPerScheduleDto balPaidPerScheduleDto = new OutstandingBalPaidPerScheduleDto();
                     balPaidPerScheduleDto.setScheduleId(schedule.getId());
@@ -113,7 +115,10 @@ public class LoanOutstandingBalanceCalculator {
             }
         }
 
-        totalPrincipalOwed = totalPrincipalOwed.compareTo(loan.getPrincipal()) > 0 ? loan.getPrincipal() : totalPrincipalOwed;
+//        totalPrincipalOwed = totalPrincipalOwed.compareTo(loan.getPrincipal()) > 0 ? loan.getPrincipal() : totalPrincipalOwed;
+        BigDecimal totalPrincipalOwed = getPrincipalBalance(loan.getLoanAccount(), token, accountRetrieverClient);
+
+        totalPrincipalOwed =  totalPrincipalOwed.compareTo(BigDecimal.ZERO) < 0 ? BigDecimal.ZERO : totalPrincipalOwed;
 
         totalOutstandingAmountOwed = totalInterestAccrued.add(totalPrincipalOwed).add(totalPenalty);
 

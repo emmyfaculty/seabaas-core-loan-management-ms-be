@@ -92,7 +92,7 @@ public class LoanRestructuringService {
                 .orElseThrow(() -> new LoanRestructuringException("Loan has not been disbursed yet",
                         HttpStatus.BAD_REQUEST));
 
-        LoanOutstandingBalanceDto loanOutstandingBalanceDto = loanOutstandingBalanceCalculator.calculate(oldLoan);
+        LoanOutstandingBalanceDto loanOutstandingBalanceDto = loanOutstandingBalanceCalculator.calculate(oldLoan, token);
 
         validateOutstandingBalance(request.getOutstandingBalance(),
                 loanOutstandingBalanceDto.getTotalOutstandingAmountOwed());
@@ -153,7 +153,7 @@ public class LoanRestructuringService {
         LoanModel existingLoan = loanRepository.findByLoanIdAndStatus(loanId, LoanStatus.DISBURSED).orElseThrow(
                 () -> new NotFoundException("Loan with loan id: " + loanId + " has not been disbursed"));
 
-        RestructuringLoanResponseDto restructuringLoanResponseDto = buildRestructureLoanResponse(existingLoan);
+        RestructuringLoanResponseDto restructuringLoanResponseDto = buildRestructureLoanResponse(existingLoan, token);
 
         systemsAuditUtil.populateSuccessCall(auditLogPublisherService, "", "",
                 LocalDateTime.now(), "retrieve-by-loanId-for-restructuring", changedFields.toString(), CommonUtil.safeUUIDConverter(loanId), "", "", httpServletRequest, token, userProfile);
@@ -193,7 +193,7 @@ public class LoanRestructuringService {
                 .orElseThrow(() -> new LoanRestructuringException(
                         "Loan cannot be restructured. Kindly check loan status.", HttpStatus.BAD_REQUEST));
 
-        LoanOutstandingBalanceDto loanOutstandingBalanceDto = loanOutstandingBalanceCalculator.calculate(oldLoan);
+        LoanOutstandingBalanceDto loanOutstandingBalanceDto = loanOutstandingBalanceCalculator.calculate(oldLoan, token);
 
         if (loanOutstandingBalanceDto.getLoanRepaymentSchedule().isEmpty()) {
             throw new LoanRestructuringException("Loan has no repayment schedule", HttpStatus.NOT_ACCEPTABLE);
@@ -387,13 +387,13 @@ public class LoanRestructuringService {
         }
 
         requestWrapper.setLoan(loanDto);
-        List<LoanAssetModel> loanAssetModels = loanAssetRepository.findAllByLoanId(request.getLoanId());
+        List<LoanAssetModel> loanAssetModels = loanAssetRepository.findAllByLoanIdAndIsRequestFalse(request.getLoanId());
         requestWrapper.setCollaterals(loanAssetModels);
         return requestWrapper;
     }
 
-    public RestructuringLoanResponseDto buildRestructureLoanResponse(LoanModel existingLoan) {
-        LoanOutstandingBalanceDto loanOutstandingBalanceDto = loanOutstandingBalanceCalculator.calculate(existingLoan);
+    public RestructuringLoanResponseDto buildRestructureLoanResponse(LoanModel existingLoan, String token) {
+        LoanOutstandingBalanceDto loanOutstandingBalanceDto = loanOutstandingBalanceCalculator.calculate(existingLoan, token);
         RestructuringLoanResponseDto restructuringLoanResponseDto = new RestructuringLoanResponseDto();
         restructuringLoanResponseDto
                 .setTotalOutstandingBalance(loanOutstandingBalanceDto.getTotalOutstandingAmountOwed());

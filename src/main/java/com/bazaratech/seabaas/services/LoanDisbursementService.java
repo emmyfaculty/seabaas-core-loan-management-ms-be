@@ -277,7 +277,10 @@ public class LoanDisbursementService {
 
     private void updateLoanCollateralWithLoanId(UUID requestId, UUID loanId) {
         loanAssetRepository.findAllByRequestId(requestId).stream()
-                .peek(loanRequest -> loanRequest.setLoanId(loanId))
+                .peek(loanRequest -> {
+                    loanRequest.setLoanId(loanId);
+                    loanRequest.setIsRequest(false);
+                })
                 .forEach(loanAssetRepository::save);
     }
     private void updateAdditionalFacilityDetailsWithLoanId(UUID requestId, UUID loanId) {

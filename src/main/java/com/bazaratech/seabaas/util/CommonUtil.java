@@ -3,6 +3,8 @@ package com.bazaratech.seabaas.util;
 import static com.bazaratech.seabaas.util.DateTimeUtil.getCurrentTimestamp;
 
 import com.bazaratech.seabaas.client.account.opening.AccountOpeningRequestDto;
+import com.bazaratech.seabaas.client.account.retriever.AccountRetrieverClient;
+import com.bazaratech.seabaas.client.account.retriever.AccountRetrieverResponseDto;
 import com.bazaratech.seabaas.client.dms.CollateralDocumentsClient;
 import com.bazaratech.seabaas.client.dms.CollateralResponseWrapper;
 import com.bazaratech.seabaas.client.user.UserProfileDto;
@@ -21,6 +23,7 @@ import com.bazaratech.seabaas.exceptions.*;
 import com.bazaratech.seabaas.model.*;
 import com.bazaratech.seabaas.repository.*;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
 import com.google.gson.Gson;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
@@ -78,6 +81,7 @@ public class CommonUtil {
 
 
     static LoanResponseBodyDto loanResponse = new LoanResponseBodyDto();
+    private static final ObjectMapper mapper = new ObjectMapper().registerModule(new JavaTimeModule());
 
     public static Double formatValueToDecimalPrecision(BigDecimal value, String decimalPattern) {
         DecimalFormat decimalFormat = new DecimalFormat(decimalPattern);
@@ -424,16 +428,31 @@ public class CommonUtil {
         try {
             String token = getCurrentUserToken();
 
-            List<LoanAssetModel> loanAssetList = loanAssetRepository.findAllByRequestId(existingLoanRequest.getRequestId())
-                    .stream()
-                    .peek(loanAsset -> {
+            // Retrieve the loan asset list by request ID
+            List<LoanAssetModel> loanAssetList = loanAssetRepository.findAllByRequestId(existingLoanRequest.getRequestId());
+
+            // If the loan ID is not null, retrieve existing assets and handle modifications
+            if (existingLoanRequest.getLoanId() != null) {
+                List<LoanAssetModel> exisitingAssetList = loanAssetRepository
+                        .findAllByLoanIdAndIsRequestFalse(existingLoanRequest.getLoanId());
+
+                // Process each existing asset and add modified assets to the loan asset list
+                for (LoanAssetModel loanAsset : exisitingAssetList) {
+                    if (loanAsset.getModificationRequestData() != null) {
+                        LoanAssetModel modifiedAsset = mapper.readValue(loanAsset.getModificationRequestData(), LoanAssetModel.class);
+                        loanAssetList.add(modifiedAsset);
+                    }
+                }
+
+            }
+            loanAssetList.forEach(loanAsset -> {
                         if (!loanAsset.getIsCashCollateral()) {
                             // Call getUrl endpoint
                             String fileUrl = retrieveCollateralUrl(loanAsset.getDocumentReferenceId(), token, collateralDocumentsClient);
                             loanAsset.setFileUrl(fileUrl);
                         }
-                    })
-                    .collect(Collectors.toList());
+                    });
+
             loanResponse.setCollaterals(loanAssetList);
         }catch (Exception e){
             log.error("CommonUtil | getLoanResponseBodyDto | Exception: {}",e.getLocalizedMessage());
@@ -462,6 +481,16 @@ public class CommonUtil {
             return null;
         }
     }
+
+    public static BigDecimal getPrincipalBalance(String loanAccount, String accessToken, AccountRetrieverClient accountRetrieverClient) {
+        ResponseEntity<AccountRetrieverResponseDto> accountDetails = accountRetrieverClient
+                .fetchAccountDetails(loanAccount, CommonUtil.prependBearerToAccessToken(accessToken));
+
+        return Optional.ofNullable(accountDetails.getBody())
+                .map(body -> body.getValue().getClearedBalance())
+                .orElseThrow(() -> new LoanLiquidationException("Invalid account balance", HttpStatus.BAD_REQUEST));
+    }
+
 
     public static LoanRepaymentDto formulateLoanRepaymentsDto(LoanModel model, List<LoanRepaymentScheduleModel> repaymentSchedules) {
 

@@ -333,6 +333,7 @@ public class LoanService {
         List<LoanAssetModel> collateralResponse = new ArrayList<>();
         collaterals.forEach(collateral -> {
             collateral.setRequestId(loanRequestId);
+            collateral.setIsRequest(true);
             LoanAssetModel loanAssetModel = loanAssetRepository.save(collateral);
             collateralResponse.add(loanAssetModel);
         });
@@ -410,7 +411,7 @@ public class LoanService {
 
             validateCustomerAndProductDetails(request.getLoan(), loan);
 
-            LoanOutstandingBalanceDto loanOutstandingBalanceDto = loanOutstandingBalanceCalculator.calculate(loan);
+            LoanOutstandingBalanceDto loanOutstandingBalanceDto = loanOutstandingBalanceCalculator.calculate(loan, token);
 
             LoanRequestModel loanRequestModel = modelMapper.map(request.getLoan(), LoanRequestModel.class);
             loanRequestModel.setIsDisburseNotReq(false);
@@ -509,7 +510,7 @@ public class LoanService {
 
             if (request.getCollateral() != null && !request.getCollateral().isEmpty()) {
                 // Fetch collateral already saved for this loan
-                List<LoanAssetModel> existingAssetList = loanAssetRepository.findAllByLoanId(loan.getLoanId());
+                List<LoanAssetModel> existingAssetList = loanAssetRepository.findAllByLoanIdAndIsRequestFalse(loan.getLoanId());
 
                 // Map existing assets by their IDs for quick lookup
                 Map<UUID, LoanAssetModel> existingAssetMap = existingAssetList.stream()
@@ -521,25 +522,30 @@ public class LoanService {
                     LoanAssetModel existingAsset = existingAssetMap.get(receivedAsset.getId());
                     if (existingAsset != null) {
                         // Update existing asset
-                        existingAsset.setAssetValue(receivedAsset.getAssetValue());
-                        existingAsset.setFileUrl(receivedAsset.getFileUrl());
-                        existingAsset.setDocumentName(receivedAsset.getDocumentName());
-                        existingAsset.setDescription(receivedAsset.getDescription());
-                        existingAsset.setDocumentId(receivedAsset.getDocumentId());
-                        existingAsset.setCashInvestmentBookingId(receivedAsset.getCashInvestmentBookingId());
-                        existingAsset.setIsCashCollateral(receivedAsset.getIsCashCollateral());
-                        existingAsset.setDocumentReferenceId(receivedAsset.getDocumentReferenceId());
-                        existingAsset.setContractId(receivedAsset.getContractId());
-                        existingAsset.setRequestId(createdLoanRequest.getRequestId());
+                        LoanAssetModel assetModelRequest = new LoanAssetModel();
+                        assetModelRequest.setAssetValue(receivedAsset.getAssetValue());
+                        assetModelRequest.setFileUrl(receivedAsset.getFileUrl());
+                        assetModelRequest.setDocumentName(receivedAsset.getDocumentName());
+                        assetModelRequest.setDescription(receivedAsset.getDescription());
+                        assetModelRequest.setDocumentId(receivedAsset.getDocumentId());
+                        assetModelRequest.setCashInvestmentBookingId(receivedAsset.getCashInvestmentBookingId());
+                        assetModelRequest.setIsCashCollateral(receivedAsset.getIsCashCollateral());
+                        assetModelRequest.setDocumentReferenceId(receivedAsset.getDocumentReferenceId());
+                        assetModelRequest.setContractId(receivedAsset.getContractId());
+                        assetModelRequest.setRequestId(createdLoanRequest.getRequestId());
+                        assetModelRequest.setId(existingAsset.getId());
+                        assetModelRequest.setLoanId(existingAsset.getLoanId());
+
+                        //Create a Json to store the modification on the loan asset
+                        String assetJson = mapper.writeValueAsString(assetModelRequest);
+                        existingAsset.setModificationRequestData(assetJson);
+                        loanAssetRepository.save(existingAsset);
                     } else {
                         // Collect new asset
                         receivedAsset.setRequestId(createdLoanRequest.getRequestId());
                         newAssets.add(receivedAsset);
                     }
                 }
-
-                // Save all updated existing assets
-                loanAssetRepository.saveAll(existingAssetList);
 
                 // If there are new collaterals, associate them with the loan
                 if (!newAssets.isEmpty()) {
@@ -686,6 +692,33 @@ public class LoanService {
 
             LoanModel updatedLoanModel = loanRepository.save(loanRecordToBeModified);
             loanRequestRepository.save(loanRequestModel);
+
+            //Associate collaterals appropriately
+
+            // Retrieve the loan asset list by request ID
+            List<LoanAssetModel> loanAssetList = loanAssetRepository.findAllByRequestId(loanRequestModel.getRequestId());
+
+            // Retrieve existing assets and handle modifications
+
+            List<LoanAssetModel> exisitingAssetList = loanAssetRepository
+                    .findAllByLoanIdAndIsRequestFalse(loanRecordToBeModified.getLoanId());
+
+            // Process each existing asset and add modified assets to the loan asset list
+            for (LoanAssetModel loanAsset : exisitingAssetList) {
+                if (loanAsset.getModificationRequestData() != null) {
+                    LoanAssetModel modifiedAsset = mapper.readValue(loanAsset.getModificationRequestData(), LoanAssetModel.class);
+                    loanAssetList.add(modifiedAsset);
+                }
+            }
+
+            loanAssetList.forEach(loanAsset -> {
+                loanAsset.setIsRequest(false);
+                loanAsset.setModificationRequestData(null);
+            });
+
+            loanAssetRepository.saveAll(loanAssetList);
+
+
             LoanResponseBodyDto loanResponse = getLoanResponseBodyDto(updatedLoanModel,loanRequestRepository, loanAssetRepository, collateralDocumentsClient,additionalFacilityDetailsRepo);
 
             inAppNotificationService.generateInAppNotificationEvent(NotificationEventType.LOAN_MODIFICATION_EVENT,
@@ -1172,7 +1205,7 @@ public class LoanService {
         List<LoanRepaymentScheduleModel> repaymentSchedules = repaymentScheduleRepository.findByLoanId(existingLoan.getLoanId());
         LoanRepaymentDto loanRepayment = formulateLoanRepaymentsDto(existingLoan, repaymentSchedules);
 
-        LoanOutstandingBalanceDto loanOutstandingBalanceDto = loanOutstandingBalanceCalculator.calculate(existingLoan);
+        LoanOutstandingBalanceDto loanOutstandingBalanceDto = loanOutstandingBalanceCalculator.calculate(existingLoan, token);
         loanRepayment.setOutstandingPrincipal(loanOutstandingBalanceDto.getTotalPrincipalOwed());
         loanRepayment.setOutstandingTenor(loanOutstandingBalanceDto.getRemainingTenorCount());
         loanResponse.setLoanRepayments(loanRepayment);
@@ -1887,7 +1920,8 @@ public class LoanService {
                 }
             }
         } else {
-            if (userProfileDto.getPermissions().contains(REVIEW_LOAN_MODIFICATION_REQUEST_AUTHORITY)) {
+            if (userProfileDto.getPermissions().contains(REVIEW_LOAN_MODIFICATION_REQUEST_AUTHORITY) ||
+            userProfileDto.getPermissions().contains("AUTHORIZE_BOOKING_OR_RESTRUCTURING_REQUEST_OR_LIQUIDATION_OR_WRITE_OFF_REQUESTS")) {
                 return;
             } else{
                 errorMessage = "User lacks the right permission to review loan modification";
