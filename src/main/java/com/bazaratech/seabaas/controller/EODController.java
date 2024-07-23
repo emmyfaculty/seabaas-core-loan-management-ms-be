@@ -43,6 +43,7 @@ import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.data.domain.Page;
 
 import java.util.HashMap;
 import java.util.List;
@@ -156,8 +157,11 @@ public class EODController {
     }
 
     @GetMapping(value = "/accural-transactions",produces = MediaType.APPLICATION_JSON_VALUE)
-        public ResponseEntity<List<AccuralRecordModel>> getAccuralsPerLoan(@RequestParam UUID loanId, @RequestHeader("Authorization") String authorizationHeader) {
-                return ResponseEntity.ok(accuralRecordService.getAccuralsPerLoan(loanId));
+        public ResponseEntity<Page<AccuralRecordModel>> getAccuralsPerLoan(@RequestParam UUID loanId, 
+                @RequestHeader("Authorization") String authorizationHeader,
+                @RequestParam(name = "page", defaultValue = "0") int page,
+                @RequestParam(name = "size", defaultValue = "50") int size) {
+                return ResponseEntity.ok(accuralRecordService.getAccuralsPerLoan((CommonUtil.pageable(page,size)),loanId));
         }
 
 

@@ -134,6 +134,7 @@ public class OverdraftController {
         Optional<OverdraftSessionModel> activeOverdraft = overdraftService.getActiveOverdraftSession(accountUUID);
 
         InnerOverDraftResponseDto innerResponse = new InnerOverDraftResponseDto();
+        innerResponse.setContractId(overdraftContract.getId());
         innerResponse.setOverdraftProduct(overdraftContract.getProductName());
         innerResponse.setStatus(overdraftContract.getStatus());
         innerResponse.setAccountNumber(overdraftContract.getAccountNumber());

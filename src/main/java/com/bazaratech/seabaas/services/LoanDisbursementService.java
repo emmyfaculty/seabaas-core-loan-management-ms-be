@@ -163,7 +163,7 @@ public class LoanDisbursementService {
                         auditMetaInfoDto.setCreditAccountLedgers(recipientAccountNumber);
 
                         disbursement.setCreatedById(userProfile.getId());
-                        disbursement.setCreatedBy(userProfile.getUsername());
+                        disbursement.setCreatedBy(getUsername(userProfile));
                         disbursement.setDateCreated(LocalDateTime.now());
                         updatedLoanDisbursementModels.add(disbursement);
 

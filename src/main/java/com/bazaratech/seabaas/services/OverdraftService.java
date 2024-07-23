@@ -9,6 +9,7 @@ import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.sql.Timestamp;
 import java.time.LocalDateTime;
+import java.time.temporal.ChronoUnit;
 import java.util.*;
 
 import com.bazaratech.seabaas.client.user.UserProfileDto;
@@ -637,6 +638,10 @@ public class OverdraftService {
         return overdraftSessionRepository.findByOverdraftIdAndStatus(accountUUID, "ACTIVE");
     }
 
+
+    ///////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+
     public void overDraftEODActivites() {
 
         List<OverdraftContractModel> activeOverdraftContracts = overdraftContractRepository.findAllByStatus("ACTIVE");
@@ -674,22 +679,37 @@ public class OverdraftService {
                 try {
                         //Calculate penal interest if loan is overdue
                         if (overdraftSession.getDueDate().isBefore(LocalDateTime.now())) {
+                            BigDecimal dpd = BigDecimal.valueOf(ChronoUnit.DAYS.between(overdraftSession.getDueDate(), LocalDateTime.now()));
+
                             BigDecimal penalInterest = ((overdraftContract.getPenalRate()
                                     .divide(BigDecimal.valueOf(100), DECIMAL_RESOLUTION, RoundingMode.HALF_UP))
                                     .divide(BigDecimal.valueOf(365), DECIMAL_RESOLUTION, RoundingMode.HALF_UP))
-                                    .multiply(overdraftSession.getPrincipal());
+                                    .multiply(overdraftSession.getPrincipal()).multiply(dpd);
                             overdraftSession.setPenalty(overdraftSession.getPenalty().add(penalInterest));
                         }
                 } catch (Exception e) {
                     log.error("Overdraft Session | Error calculating overdraft penal interest: ", e);
                 }
 
+                if(overdraftSession.getLastEodDate() != null){
+                    // get the number of days from the last EOD date
+                    BigDecimal dpd = BigDecimal.valueOf(ChronoUnit.DAYS.between(overdraftSession.getDueDate(), LocalDateTime.now()));
+                    
+                } else {
+                    
+                }
+                
+
                 try {
-                    // post journal entry for overdraft mapping
+                    BigDecimal interestPeriod  = BigDecimal.valueOf(ChronoUnit.DAYS.between(overdraftSession.getDateCreated().toLocalDateTime(), LocalDateTime.now()));
+
                     BigDecimal overDraftInterest = ((overdraftContract.getInterestRate()
                     .divide(BigDecimal.valueOf(100), DECIMAL_RESOLUTION, RoundingMode.HALF_UP))
                     .divide(BigDecimal.valueOf(365), DECIMAL_RESOLUTION, RoundingMode.HALF_UP))
-                    .multiply(overdraftSession.getPrincipal());
+                    .multiply(overdraftSession.getPrincipal()).multiply(interestPeriod);
+
+                    //BigDecimal interestDifference = Math.abs(overDraftInterest.subtract(overdraftSession.getAccruedInterest()));
+
                     overdraftSession.setAccruedInterest(overdraftSession.getAccruedInterest().add(overDraftInterest));
 
                     if(overDraftInterest.compareTo(BigDecimal.ZERO) > 0){
