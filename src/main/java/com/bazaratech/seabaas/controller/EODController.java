@@ -5,7 +5,6 @@ import static com.bazaratech.seabaas.util.Constants.*;
 import com.bazaratech.seabaas.client.user.RetrieveUserDetailsService;
 import com.bazaratech.seabaas.client.user.UserProfileDto;
 import com.bazaratech.seabaas.dto.AccountingEntryDto;
-import com.bazaratech.seabaas.dto.request.EODRequestDto;
 import com.bazaratech.seabaas.dto.request.EODRunTriggerDto;
 import com.bazaratech.seabaas.dto.response.EODResponseDto;
 import com.bazaratech.seabaas.enums.LoanStatus;
@@ -98,18 +97,18 @@ public class EODController {
 
     @PostMapping(value = "/run", consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<EODResponseDto> runEodSerivce(HttpServletRequest httpServletRequest,
-                                                        @RequestBody @Valid EODRequestDto eodRequestDto) {
+                                                        @RequestBody @Valid List<EODRunTriggerDto> eodRequestDto) {
 
         UserProfileDto userProfile = CommonUtil.getCurrentUserProfile();
         String token = CommonUtil.getCurrentUserToken();
         Map<String, String> loanMap = new HashMap<>();
 
-        Optional<EODRunTriggerDto> eodRunTriggerLoanRepayment = eodRequestDto.getEodRunTriggerDtoList().stream()
+        Optional<EODRunTriggerDto> eodRunTriggerLoanRepayment = eodRequestDto.stream()
                 .filter(eodTrigger ->
                         eodTrigger.getActivityName().equalsIgnoreCase(EOD_LOAN_REPAYMENTS))
                 .findFirst();
 
-        Optional<EODRunTriggerDto> eodRunTriggerLoanAccural = eodRequestDto.getEodRunTriggerDtoList().stream()
+        Optional<EODRunTriggerDto> eodRunTriggerLoanAccural = eodRequestDto.stream()
                 .filter(eodTrigger ->
                         eodTrigger.getActivityName().equalsIgnoreCase(EOD_CUSTOMER_LOAN_ACCURALS))
                 .findFirst();

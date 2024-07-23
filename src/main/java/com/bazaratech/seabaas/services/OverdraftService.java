@@ -405,10 +405,12 @@ public class OverdraftService {
 
                         OverdraftTransactionModel overdraftTransactionModel = new OverdraftTransactionModel();
                         overdraftTransactionModel.setOverdraftSessionId(currentOverdraftSession.getId());
+                        overdraftTransactionModel.setOverdraftContractId(overdraftContract.getId());
                         overdraftTransactionModel.setValue(newOverdraftTransaction.getAmount());
                         overdraftTransactionModel.setTransactionType(newOverdraftTransaction.getTransactionType());
                         overdraftTransactionModel.setTransactionId(newOverdraftTransaction.getTransactionId());
                         overdraftTransactionModel.setDateCreated(new Timestamp(System.currentTimeMillis()));
+                        overdraftTransactionModel.setPrincipalBalance(overdraftContract.getTotalPrincipal().add(newOverdraftTransaction.getAmount()));
 
                         try {
                             // post journal entry for overdraft mapping
@@ -460,10 +462,12 @@ public class OverdraftService {
 
                         OverdraftTransactionModel overdraftTransactionModel = new OverdraftTransactionModel();
                         overdraftTransactionModel.setOverdraftSessionId(savedOverdraftSessionModel.getId());
+                        overdraftTransactionModel.setOverdraftContractId(overdraftContract.getId());
                         overdraftTransactionModel.setValue(newOverdraftTransaction.getAmount());
                         overdraftTransactionModel.setTransactionType(newOverdraftTransaction.getTransactionType());
                         overdraftTransactionModel.setTransactionId(newOverdraftTransaction.getTransactionId());
                         overdraftTransactionModel.setDateCreated(new Timestamp(System.currentTimeMillis()));
+                        overdraftTransactionModel.setPrincipalBalance(newOverdraftTransaction.getAmount());
                         overdraftTransactionRepository.save(overdraftTransactionModel);
 
                         overdraftContract.setTotalPrincipal(
@@ -581,9 +585,10 @@ public class OverdraftService {
                                         " Error posting journal for overdraft contract : " + e.getLocalizedMessage());
                             }
 
-                            overdraftSession.setPrincipal(overdraftSession.getPrincipal().add(outstandingPaidAmount));
+                            overdraftSession.setPrincipal(overdraftSession.getPrincipal().subtract(outstandingPaidAmount));
                             overdraftTransactionModel.setValue(outstandingPaidAmount);
                             overdraftTransactionModel.setTransactionType(OverdraftTransactionTypeEnum.PrincipalRepayment);
+                            overdraftTransactionModel.setPrincipalBalance(overdraftSession.getPrincipal().subtract(outstandingPaidAmount));
                             outstandingPaidAmount = BigDecimal.ZERO;
                         } else {
                             try {
@@ -599,15 +604,19 @@ public class OverdraftService {
                             overdraftTransactionModel.setTransactionType(OverdraftTransactionTypeEnum.PrincipalRepayment);
                             outstandingPaidAmount = outstandingPaidAmount.add(overdraftSession.getPrincipal());
                             overdraftSession.setPrincipal(BigDecimal.ZERO);
+                            overdraftTransactionModel.setPrincipalBalance(BigDecimal.ZERO);
                         }
                     }
 
                     overdraftSession.setDateUpdated(new Timestamp(System.currentTimeMillis()));
 
+                    overdraftTransactionModel.setOverdraftContractId(overdraftContract.getId());
                     overdraftTransactionModel.setDateCreated(new Timestamp(System.currentTimeMillis()));
                     overdraftTransactionModel.setOverdraftSessionId(overdraftSession.getId());
                     overdraftTransactionModel.setTransactionType(newOverdraftTransaction.getTransactionType());
                     overdraftTransactionModel.setTransactionId(newOverdraftTransaction.getTransactionId());
+                    
+
 
                     overdraftTransactionRepository.save(overdraftTransactionModel);
                     return overdraftSessionRepository.save(overdraftSession);

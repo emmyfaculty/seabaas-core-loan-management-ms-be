@@ -14,6 +14,8 @@ import jakarta.persistence.Temporal;
 import jakarta.persistence.TemporalType;
 import lombok.Getter;
 import lombok.Setter;
+
+import org.checkerframework.checker.units.qual.C;
 import org.hibernate.annotations.GenericGenerator;
 
 import java.math.BigDecimal;
@@ -45,6 +47,9 @@ public class OverdraftTransactionModel {
     @Enumerated(EnumType.STRING)
     @Column(name = "lm_transaction_type")
     private OverdraftTransactionTypeEnum transactionType;
+
+    @Column(name = "lm_principal_balance")
+    private BigDecimal principalBalance;
 
     @Column(name = "lm_transaction_id", nullable = true)
     private UUID transactionId;
