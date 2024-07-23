@@ -482,6 +482,10 @@ public class CommonUtil {
         }
     }
 
+    public static String getUsername(UserProfileDto userProfile) {
+        return userProfile.getUsername() != null ? userProfile.getUsername() : (userProfile.getFirstname() + userProfile.getLastname());
+    }
+
     public static BigDecimal getPrincipalBalance(String loanAccount, String accessToken, AccountRetrieverClient accountRetrieverClient) {
         ResponseEntity<AccountRetrieverResponseDto> accountDetails = accountRetrieverClient
                 .fetchAccountDetails(loanAccount, CommonUtil.prependBearerToAccessToken(accessToken));
