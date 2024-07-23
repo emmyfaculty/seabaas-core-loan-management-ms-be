@@ -63,6 +63,10 @@ public class OverdraftSessionModel {
     @Temporal(TemporalType.TIMESTAMP)
     private LocalDateTime dueDate;
 
+    @Column(name = "lm_last_eod_date")
+    @Temporal(TemporalType.TIMESTAMP)
+    private LocalDateTime lastEodDate;
+
     @Column(name = "lm_date_created")
     @Temporal(TemporalType.TIMESTAMP)
     private Timestamp dateCreated;
