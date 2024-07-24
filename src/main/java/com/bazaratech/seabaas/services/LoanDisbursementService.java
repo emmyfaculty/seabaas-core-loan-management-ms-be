@@ -745,7 +745,7 @@ public class LoanDisbursementService {
                                 .divide(new BigDecimal("100"), DECIMAL_RESOLUTION, RoundingMode.HALF_UP);
 
                         if (principalWithinTransactionRange && perIntervalChargeAmount.intValue() > 0) {
-                            totalIntervals = principleAmount.subtract(minimumTransactionValue).divide(perIntervalChargeAmount, 3, RoundingMode.HALF_DOWN);
+                            totalIntervals = principleAmount.subtract(minimumTransactionValue).divide(perIntervalChargeAmount, DECIMAL_RESOLUTION, RoundingMode.HALF_UP);
                         }
                         if (chargeValue.isCharge_interval()) {
                             totalCharge = totalCharge.add(minimumTransactionValue.multiply(percentageValue).multiply(totalIntervals));
