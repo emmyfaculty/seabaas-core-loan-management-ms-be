@@ -17,16 +17,12 @@ import org.springframework.web.bind.annotation.CrossOrigin;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.InitBinder;
 import org.springframework.web.bind.annotation.PathVariable;
-import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
 import java.util.UUID;
-
-import static com.bazaratech.seabaas.util.CommonUtil.isCorporateLoan;
-import static com.bazaratech.seabaas.util.CommonUtil.retrieveToken;
 
 @Tag(name = "Loan-Activity", description = "Loan Activity Logs APIs")
 @CrossOrigin
@@ -51,22 +47,18 @@ public class LoanActivityLogController {
     @GetMapping(value = "/loan-activity-log/{loanId}", produces = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<ResponseBodyWrapperDto<List<LoanActivityModel>>> getLoanActivityByLoanId(
             @PathVariable UUID loanId,
-            @RequestHeader("Authorization") String authorizationHeader,
             @RequestParam(value = "loanType", required = false) LoanTypesEnum loanType,
             HttpServletRequest httpServletRequest) {
 
-        // Step 1: Retrieve the token
-        String token = retrieveToken(authorizationHeader);
-
         // Step 2: Get user profile details
-        UserProfileDto userProfile = CommonUtil.getUserDetails(retrieveUserDetailsService, token);
+        UserProfileDto userProfile = CommonUtil.getCurrentUserProfile();
 
         // Ensure userProfile is not null
         if (userProfile == null) {
             throw new IllegalArgumentException("User profile cannot be null");
         }
         // Step 3: Check loan type and call the appropriate service method
-            return ResponseEntity.ok(loanActivityService.getLoanActivityByLoanId(loanId, httpServletRequest, userProfile, token));
+            return ResponseEntity.ok(loanActivityService.getLoanActivityByLoanId(loanId, httpServletRequest, userProfile));
         }
 
 }

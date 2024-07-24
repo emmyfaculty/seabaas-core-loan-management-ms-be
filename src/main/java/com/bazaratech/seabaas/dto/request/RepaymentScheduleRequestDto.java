@@ -9,6 +9,7 @@ import lombok.ToString;
 
 import java.math.BigDecimal;
 import java.math.BigInteger;
+import java.time.LocalDate;
 import java.util.UUID;
 
 @Getter
@@ -19,7 +20,7 @@ public class RepaymentScheduleRequestDto {
     @NotNull(message = "InterestRate cannot be null")
     private BigDecimal interestRate;
     @NotNull(message = "Tenor value cannot be null")
-    @Min(value = 1, message = "tenorValue canan")
+    @Min(value = 1, message = "tenorValue cannot be less than 1")
     private Integer tenorValue;
     @NotNull(message = "Tenor period cannot be null")
     private LoanTenorPeriod tenorPeriod;
@@ -49,5 +50,6 @@ public class RepaymentScheduleRequestDto {
     private UUID loanId;
     @NotNull(message = "product id cannot be null")
     private UUID productId;
+    private LocalDate repaymentStartDate;
 
 }

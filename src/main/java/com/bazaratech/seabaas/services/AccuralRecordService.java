@@ -3,6 +3,8 @@ package com.bazaratech.seabaas.services;
 import java.util.List;
 import java.util.UUID;
 
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 
 import com.bazaratech.seabaas.repository.AccuralRecordRepository;
@@ -17,8 +19,8 @@ public class AccuralRecordService {
         this.accuralRecordRepository = accuralRecordRepository;
     }
 
-    public List<AccuralRecordModel> getAccuralsPerLoan(UUID loanId) {
-        return accuralRecordRepository.findByLoanId(loanId);
+    public Page<AccuralRecordModel> getAccuralsPerLoan(Pageable pageable, UUID loanId) {
+        return accuralRecordRepository.findByLoanId(loanId, pageable);
     }
     
 }

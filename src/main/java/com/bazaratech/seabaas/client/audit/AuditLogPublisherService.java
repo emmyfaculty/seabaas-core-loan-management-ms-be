@@ -3,6 +3,7 @@ package com.bazaratech.seabaas.client.audit;
 import com.bazaratech.seabaas.exceptions.InternalErrorException;
 import com.bazaratech.seabaas.exceptions.UnAuthorizedAccess;
 import com.bazaratech.seabaas.exceptions.UnProcessableEntityException;
+import com.bazaratech.seabaas.util.CommonUtil;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.ResponseEntity;
@@ -25,10 +26,8 @@ public class AuditLogPublisherService {
     @Async
     public CompletableFuture<AuditResponseDto> publishAuditLogsAsync(AuditDto auditPayload, String token) {
         try {
-            token = "Bearer " + token;
-            log.info("access token: {}", token);
 
-            ResponseEntity<AuditResponseDto> response = auditLogPublisherClient.publishLogs(auditPayload, token);
+            ResponseEntity<AuditResponseDto> response = auditLogPublisherClient.publishLogs(auditPayload, CommonUtil.prependBearerToAccessToken(token));
 
             if (response.getStatusCode().is2xxSuccessful()) {
                 if (response.getBody() != null) {

@@ -89,8 +89,8 @@ public class EODLoanRepaymentService {
                 this.chargeDetailsRetriever = chargeDetailsRetriever;
         }
 
-        public void processEODForDueRepayments(String accessToken, List<LoanRepaymentScheduleModel> dueLoanRepayments,
-                        EODRunTriggerDto eodRunTriggerDto) {
+        public void processEODForDueRepayments(List<LoanRepaymentScheduleModel> dueLoanRepayments,
+                                               EODRunTriggerDto eodRunTriggerDto, String token) {
 
                 EODLogDataDto eodLogDataDtoTemplate = initializeEODActivityLogging(eodRunTriggerDto,
                                 dueLoanRepayments.size(), EOD_LOAN_REPAYMENTS);
@@ -99,12 +99,13 @@ public class EODLoanRepaymentService {
 
                 final int[] count = { 0 };
 
+
                 dueLoanRepayments.forEach(dueLoanRepayment -> {
 
                         boolean executorIsLast = dueLoanRepayments.size() - (count[0] + 1) == 0;
 
                         try {
-                                processRepayment(dueLoanRepayment, accessToken);
+                                processRepayment(dueLoanRepayment, token);
 
                                 EODRepaymentRecordModel eodRepaymentRecord = new EODRepaymentRecordModel();
                                 eodRepaymentRecord.setLoanId(dueLoanRepayment.getLoanId());
@@ -598,13 +599,14 @@ public class EODLoanRepaymentService {
                 eodLogDataDtoTemplate.setEocRunName(eodRunTriggerDto.getEocRunName());
                 eodLogDataDtoTemplate.setStageId(eodRunTriggerDto.getStageId());
                 eodLogDataDtoTemplate.setStageName(eodRunTriggerDto.getStageName());
-                eodLogDataDtoTemplate.setModule(eodRunTriggerDto.getModule());
+                //eodLogDataDtoTemplate.setModule(eodRunTriggerDto.getModule());
                 eodLogDataDtoTemplate.setBranchCode(eodRunTriggerDto.getBranchCode());
                 eodLogDataDtoTemplate.setBranchName(eodRunTriggerDto.getBranchName());
                 eodLogDataDtoTemplate.setTotalNumberOfStages(eodRunTriggerDto.getTotalNumberOfStages());
                 eodLogDataDtoTemplate.setTotalNumberOfActivities(eodRunTriggerDto.getTotalNumberOfActivities());
                 eodLogDataDtoTemplate.setLogLevel("Info");
                 eodLogDataDtoTemplate.setTotalCount(totalCount);
+
 
                 eodLogDataDtoTemplate.setActivityId(UUID.randomUUID().toString());
                 eodLogDataDtoTemplate.setActivityName(activityName);

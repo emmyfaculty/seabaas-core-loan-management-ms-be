@@ -19,8 +19,6 @@ import org.springframework.web.bind.annotation.*;
 import java.util.List;
 import java.util.Map;
 
-import static com.bazaratech.seabaas.util.CommonUtil.retrieveToken;
-
 @Tag(name = "In App Notification")
 @RequestMapping("/api/v1/in-app-notifications")
 @RestController
@@ -45,10 +43,9 @@ public class InAppNotificationController {
     })
 
     @GetMapping(produces = MediaType.APPLICATION_JSON_VALUE)
-    public ResponseEntity<ResponseBodyWrapperDto<List<String>>> fetchAllInAppNotifications(@RequestHeader("Authorization") String authorizationHeader){
+    public ResponseEntity<ResponseBodyWrapperDto<List<String>>> fetchAllInAppNotifications(){
 
-        String token = retrieveToken(authorizationHeader);
-        UserProfileDto userProfile = CommonUtil.getUserDetails(retrieveUserDetailsService, token);
+        UserProfileDto userProfile = CommonUtil.getCurrentUserProfile();
         return ResponseEntity.ok(inAppNotificationService.fetchNotification(userProfile));
     }
 }

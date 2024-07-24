@@ -11,6 +11,7 @@ import com.bazaratech.seabaas.model.InAppNotification;
 import com.bazaratech.seabaas.model.LoanModel;
 import com.bazaratech.seabaas.repository.InAppNotificationRepository;
 import com.bazaratech.seabaas.repository.LoanRepository;
+import com.bazaratech.seabaas.util.CommonUtil;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
@@ -47,8 +48,13 @@ public class InAppNotificationService {
     }
 
     @Async
-    public void generateInAppNotificationEvent(NotificationEventType notificationEventType, UserProfileDto userProfileDto, String accessToken, Boolean isLoan, UUID loanId) {
+    public void generateInAppNotificationEvent(NotificationEventType notificationEventType, Boolean isLoan, UUID loanId) {
         try {
+
+            String accessToken = CommonUtil.getCurrentUserToken();
+
+            UserProfileDto userProfileDto = CommonUtil.getCurrentUserProfile();
+
             InAppNotification notification = null;
             List<String> recipientEmails = new ArrayList<>();
             List<String> recipientRoles = new ArrayList<>();

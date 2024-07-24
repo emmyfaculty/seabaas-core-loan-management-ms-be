@@ -23,9 +23,6 @@ import org.springframework.web.bind.annotation.*;
 import java.util.List;
 import java.util.UUID;
 
-import static com.bazaratech.seabaas.util.CommonUtil.retrieveToken;
-import static com.bazaratech.seabaas.util.Constants.AUTHORIZATION_HEADER_TEXT;
-
 @Tag(name = "Charges", description = "Loan Management Charges APIs")
 @CrossOrigin
 @RestController
@@ -55,12 +52,10 @@ public class ChargeController {
             @ApiResponse(responseCode = "401", description = "Unauthorized", content = {@Content(schema = @Schema())})
     })
     @PostMapping(value = "/{loanId}", consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
-    public ResponseEntity<List<ChargeResponseDto>> createChargesInBulkByLoanId(@RequestHeader(AUTHORIZATION_HEADER_TEXT) String authorizationHeader,
-                                                                 @PathVariable(value = "loanId", required = true) UUID loanId,
+    public ResponseEntity<List<ChargeResponseDto>> createChargesInBulkByLoanId(@PathVariable(value = "loanId", required = true) UUID loanId,
                                                                  @RequestParam(value = "isRequest", required = true) Boolean isRequest,
                                                                  @RequestBody ChargeRequestDtoWrapper chargeRequestDtoWrapper) {
-        token = retrieveToken(authorizationHeader);
-        userProfile = CommonUtil.getUserDetails(retrieveUserDetailsService, token);
+        userProfile = CommonUtil.getCurrentUserProfile();
         return ResponseEntity.ok(chargeService.createChargesInBulkByLoanId(chargeRequestDtoWrapper.getCharges(), userProfile, loanId, isRequest));
     }
 
@@ -73,10 +68,7 @@ public class ChargeController {
             @ApiResponse(responseCode = "401", description = "Unauthorized", content = {@Content(schema = @Schema())})
     })
     @GetMapping(value = "/{chargeId}", produces = MediaType.APPLICATION_JSON_VALUE)
-    public ResponseEntity<ResponseBodyWrapperDto<ChargeResponseDto>> getChargeByChargeId(@RequestHeader(AUTHORIZATION_HEADER_TEXT) String authorizationHeader,
-                                                                                         @PathVariable(value = "chargeId", required = true) UUID chargeId) {
-        token = retrieveToken(authorizationHeader);
-        userProfile = CommonUtil.getUserDetails(retrieveUserDetailsService, token);
+    public ResponseEntity<ResponseBodyWrapperDto<ChargeResponseDto>> getChargeByChargeId(@PathVariable(value = "chargeId", required = true) UUID chargeId) {
         return ResponseEntity.ok(chargeService.getChargeByChargeId(chargeId));
     }
 
@@ -89,11 +81,9 @@ public class ChargeController {
             @ApiResponse(responseCode = "401", description = "Unauthorized", content = {@Content(schema = @Schema())})
     })
     @GetMapping(value = "/{loanId}/all", produces = MediaType.APPLICATION_JSON_VALUE)
-    public ResponseEntity<ResponseBodyWrapperDto<List<ChargeResponseDto>>> getAllChargesByLoanIdOrRequestId(@RequestHeader(AUTHORIZATION_HEADER_TEXT) String authorizationHeader,
-                                                                                                            @PathVariable(value = "loanId", required = true) UUID loanId,
+    public ResponseEntity<ResponseBodyWrapperDto<List<ChargeResponseDto>>> getAllChargesByLoanIdOrRequestId(@PathVariable(value = "loanId", required = true) UUID loanId,
                                                                                                             @RequestParam(value = "isRequest", required = true) Boolean isRequest) {
-        token = retrieveToken(authorizationHeader);
-        userProfile = CommonUtil.getUserDetails(retrieveUserDetailsService, token);
+        userProfile = CommonUtil.getCurrentUserProfile();
         return ResponseEntity.ok(chargeService.getAllChargesByLoanIdOrRequestId(loanId, isRequest));
     }
 
@@ -106,12 +96,10 @@ public class ChargeController {
             @ApiResponse(responseCode = "401", description = "Unauthorized", content = {@Content(schema = @Schema())})
     })
     @PatchMapping(value = "/{chargeId}", consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
-    public ResponseEntity<ResponseBodyWrapperDto<ChargeResponseDto>> updateCharge(@RequestHeader(AUTHORIZATION_HEADER_TEXT) String authorizationHeader,
-                                                                                  @PathVariable(value = "chargeId", required = true) UUID chargeId,
+    public ResponseEntity<ResponseBodyWrapperDto<ChargeResponseDto>> updateCharge(@PathVariable(value = "chargeId", required = true) UUID chargeId,
                                                                                   @RequestBody @Valid ChargeRequestDto chargeRequestDto) {
 
-        token = retrieveToken(authorizationHeader);
-        userProfile = CommonUtil.getUserDetails(retrieveUserDetailsService, token);
+        userProfile = CommonUtil.getCurrentUserProfile();
         return ResponseEntity.ok(chargeService.updateChargeByChargeId(chargeId, chargeRequestDto, userProfile));
     }
 
@@ -124,13 +112,11 @@ public class ChargeController {
             @ApiResponse(responseCode = "401", description = "Unauthorized", content = {@Content(schema = @Schema())})
     })
     @PatchMapping(value = "/{loanId}", consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
-    public ResponseEntity<List<ChargeResponseDto>> updateChargesInBulk(@RequestHeader(AUTHORIZATION_HEADER_TEXT) String authorizationHeader,
-                                                                                         @PathVariable(value = "loanId", required = true) UUID loanId,
-                                                                                         @RequestParam(value = "isRequest", required = true) Boolean isRequest,
-                                                                                         @RequestBody @Valid ChargeRequestDtoWrapper chargeRequestDtoWrapper) {
+    public ResponseEntity<List<ChargeResponseDto>> updateChargesInBulk(@PathVariable(value = "loanId", required = true) UUID loanId,
+                                                                       @RequestParam(value = "isRequest", required = true) Boolean isRequest,
+                                                                       @RequestBody @Valid ChargeRequestDtoWrapper chargeRequestDtoWrapper) {
 
-        token = retrieveToken(authorizationHeader);
-        userProfile = CommonUtil.getUserDetails(retrieveUserDetailsService, token);
+        userProfile = CommonUtil.getCurrentUserProfile();
         return ResponseEntity.ok(chargeService.updateChargesInBulkByLoanId(chargeRequestDtoWrapper.getCharges(), userProfile, loanId, isRequest));
     }
 
@@ -143,10 +129,8 @@ public class ChargeController {
             @ApiResponse(responseCode = "401", description = "Unauthorized", content = {@Content(schema = @Schema())})
     })
     @DeleteMapping(value = "/{chargeId}", produces = MediaType.APPLICATION_JSON_VALUE)
-    public ResponseEntity<ResponseBodyWrapperDto> deleteChargeByChargeId(@RequestHeader(AUTHORIZATION_HEADER_TEXT) String authorizationHeader,
-                                                                         @PathVariable(value = "chargeId", required = true) final UUID chargeId) {
-        token = retrieveToken(authorizationHeader);
-        userProfile = CommonUtil.getUserDetails(retrieveUserDetailsService, token);
+    public ResponseEntity<ResponseBodyWrapperDto> deleteChargeByChargeId(@PathVariable(value = "chargeId", required = true) final UUID chargeId) {
+
         chargeService.deleteChargeByChargeId(chargeId);
         return ResponseEntity.noContent().build();
     }

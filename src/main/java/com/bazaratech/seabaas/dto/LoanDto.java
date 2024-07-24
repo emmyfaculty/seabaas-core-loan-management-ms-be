@@ -2,15 +2,13 @@ package com.bazaratech.seabaas.dto;
 
 import com.bazaratech.seabaas.enums.*;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
-import jakarta.persistence.Column;
-import jakarta.persistence.EnumType;
-import jakarta.persistence.Enumerated;
 import jakarta.validation.constraints.NotNull;
 import lombok.Getter;
 import lombok.Setter;
 import java.math.BigDecimal;
 import java.math.BigInteger;
 import java.sql.Timestamp;
+import java.time.LocalDate;
 import java.util.Collection;
 import java.util.UUID;
 
@@ -55,6 +53,7 @@ public class LoanDto {
     private Boolean isDisburseNotReq;
     private String notificationChannel;
     private String repaymentChannel;
+    private LocalDate repaymentStartDate;
     private RepaymentAccountSourceEnum repaymentSource;
     private String repaymentAcct;
     private LoanStatus status;
@@ -107,4 +106,10 @@ public class LoanDto {
         private Timestamp scheduledDisbursementDate;
     }
 
+    public Boolean isRepaymentStartDateValid() {
+        if (repaymentStartDate != null) {
+            return repaymentStartDate.isAfter(LocalDate.now());
+        }
+        return true;
+    }
 }

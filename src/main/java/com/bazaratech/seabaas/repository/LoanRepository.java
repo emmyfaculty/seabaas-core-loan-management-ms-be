@@ -62,14 +62,9 @@ public interface LoanRepository extends JpaRepository<LoanModel, UUID> {
     Page<LoanModel> findAllByCustomerIdAndStatusInAndRequestStatusAndApplicationStageIn(String customerId, List<LoanStatus> statuses, RequestStatusEnum requestStatus, List<LoanActivityState> applicationStages, Pageable pageable);
     Page<LoanModel> findAllByCustomerId(String customerId, Pageable pageable);
 
-    @Query("SELECT new com.bazaratech.seabaas.dto.response.LoanSuggestionDto(l.productName, l.loanId) FROM LoanModel l WHERE " +
-        "(LOWER(l.acctNo) LIKE CONCAT('%', LOWER(:acctNoOrCustomerName), '%') OR " +
-        "LOWER(l.customerName) LIKE CONCAT('%', LOWER(:acctNoOrCustomerName), '%')) AND " +
-        "l.isLoanRecord = :isLoanRecord")
-    List<LoanSuggestionDto> findAllByAcctNoLikeOrCustomerNameLike(@Param("acctNoOrCustomerName") String acctNoOrCustomerName,
-                                                                  @Param("isLoanRecord") boolean isLoanRecord);
-
-
+    @Query("SELECT new com.bazaratech.seabaas.dto.response.LoanSuggestionDto(l.productName, l.loanId) FROM LoanModel l WHERE LOWER(l.acctNo) = LOWER(:acctNoOrLoanAccount) OR " +
+        "LOWER(l.loanAccount) = LOWER(:acctNoOrLoanAccount)")
+    List<LoanSuggestionDto> findAllByAcctNoOrLoanAccount(@Param("acctNoOrLoanAccount") String acctNoOrLoanAccount);
 
     @Transactional
     @Modifying

@@ -13,6 +13,7 @@ import com.bazaratech.seabaas.enums.OverdraftContractStatus;
     @Setter
     @Getter
     public class InnerOverDraftResponseDto {
+        private UUID contractId;
         private String overdraftProduct;
         private String productId;
         private OverdraftContractStatus status;

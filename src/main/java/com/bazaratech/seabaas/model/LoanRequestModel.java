@@ -44,6 +44,7 @@ import java.io.Serializable;
 import java.math.BigDecimal;
 import java.math.BigInteger;
 import java.sql.Timestamp;
+import java.time.LocalDate;
 import java.util.Collection;
 import java.util.UUID;
 
@@ -175,6 +176,9 @@ public class LoanRequestModel implements LoanModelInterface, Serializable {
 
     @Column(name = "lm_repayment_acct")
     private String repaymentAcct;
+
+    @Column(name = "lm_repayment_start_date")
+    private LocalDate repaymentStartDate;
 
     @Enumerated(EnumType.STRING)
     @Column(name = "lm_status")

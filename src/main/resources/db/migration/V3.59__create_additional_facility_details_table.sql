@@ -9,8 +9,8 @@ CREATE TABLE IF NOT EXISTS lm_additional_facility_details (
 );
 
 -- Create an index on the lm_loan_id column
-CREATE INDEX idx_lm_loan_id ON lm_additional_facility_details (lm_loan_id);
+CREATE INDEX IF NOT EXISTS idx_lm_additional_facility_details_loan_id ON lm_additional_facility_details (lm_loan_id);
 
 -- Create an index on the lm_request_id column
-CREATE INDEX idx_lm_request_id ON lm_additional_facility_details (lm_request_id);
+CREATE INDEX IF NOT EXISTS idx_lm_additional_facility_details_request_id ON lm_additional_facility_details (lm_request_id);
 

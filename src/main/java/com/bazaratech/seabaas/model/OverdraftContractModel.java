@@ -65,6 +65,9 @@ public class OverdraftContractModel {
     @Column(name = "lm_interest_rate")
     private BigDecimal interestRate;
 
+    @Column(name = "lm_penal_rate")
+    private BigDecimal penalRate;
+
     @Enumerated(EnumType.STRING)
     @Column(name = "lm_status")
     private OverdraftContractStatus status;
