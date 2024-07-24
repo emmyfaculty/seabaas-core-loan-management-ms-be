@@ -71,7 +71,7 @@ public class CommonUtil {
     public static final int HOURS_IN_DAY =  24;
     public static final int WEEKS_IN_MONTH = 4;
 
-    public static final int DECIMAL_RESOLUTION = 4;
+    public static final int DECIMAL_RESOLUTION = 6;
     public static final int LARGE_DECIMAL_RESOLUTION = 6;
     public static final String CUSTOMER_CATEGORY = "Individual";
     public static final String WAIVER_REQUEST_AUTHORITY = "INITIATE_LOAN_WAIVER_REQUESTS";
