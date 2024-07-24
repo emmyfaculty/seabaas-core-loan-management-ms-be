@@ -346,9 +346,9 @@ public class OverdraftService {
         RecordDashboardSummaryDto recordDashboardSummaryDto = new RecordDashboardSummaryDto();
         recordDashboardSummaryDto.setAll(overdraftContractRepository.count());
         recordDashboardSummaryDto.setApproved(overdraftContractRepository.count());
-        recordDashboardSummaryDto.setPerforming(overdraftContractRepository.countByStatus("ACTIVE"));
+        recordDashboardSummaryDto.setPerforming(overdraftContractRepository.countByStatus(OverdraftContractStatus.ACTIVE));
         recordDashboardSummaryDto.setNonPerforming(0);
-        recordDashboardSummaryDto.setClosed(overdraftContractRepository.countByStatus("INACTIVE"));
+        recordDashboardSummaryDto.setClosed(overdraftContractRepository.countByStatus(OverdraftContractStatus.CLOSED));
         return recordDashboardSummaryDto;
     }
 

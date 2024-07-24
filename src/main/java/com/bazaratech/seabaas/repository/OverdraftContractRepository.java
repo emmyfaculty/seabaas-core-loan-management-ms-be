@@ -38,6 +38,6 @@ public interface OverdraftContractRepository extends JpaRepository<OverdraftCont
 
         List<OverdraftContractModel> findAllByApprovedById(UUID id, Pageable pageable);
 
-        long countByStatus(String string);
+        long countByStatus(OverdraftContractStatus overdraftContractStatus);
 
 }
