@@ -1,7 +1,6 @@
 package com.bazaratech.seabaas.controller;
 
 import com.bazaratech.seabaas.client.user.RetrieveUserDetailsService;
-import com.bazaratech.seabaas.client.user.UserProfileDto;
 import com.bazaratech.seabaas.dto.request.OverdraftContractDto;
 import com.bazaratech.seabaas.dto.request.OverdraftTransactionDto;
 import com.bazaratech.seabaas.dto.response.InnerOverDraftResponseDto;
@@ -28,7 +27,6 @@ import org.springframework.web.bind.annotation.CrossOrigin;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.InitBinder;
-import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
@@ -108,9 +106,10 @@ public class OverdraftController {
     public ResponseEntity<Page<OverdraftContractModel>> getAllOverDraft(
             @RequestParam(name = "approvedBy", defaultValue = "SYSTEM_WIDE") String approvedBy,
             @RequestParam(name = "createdBy", defaultValue = "SYSTEM_WIDE") String createdBy,
+            @RequestParam(name = "search") String accountNumber,
             @RequestParam(name = "page", defaultValue = "0") int page,
             @RequestParam(name = "size", defaultValue = "50") int size) {
-        return ResponseEntity.ok(overdraftService.getOverdraftContracts(CommonUtil.pageable(page,size), approvedBy, createdBy));
+        return ResponseEntity.ok(overdraftService.getOverdraftContracts(CommonUtil.pageable(page,size), accountNumber, approvedBy, createdBy));
     }
 
     @GetMapping(value = "dashboard", produces = MediaType.APPLICATION_JSON_VALUE)

@@ -1,9 +1,12 @@
 package com.bazaratech.seabaas.repository;
 
 import com.bazaratech.seabaas.enums.OverdraftContractStatus;
+import com.bazaratech.seabaas.model.LoanModel;
 import com.bazaratech.seabaas.model.OverdraftContractModel;
 
+import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.domain.Specification;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.stereotype.Repository;
@@ -31,6 +34,8 @@ public interface OverdraftContractRepository extends JpaRepository<OverdraftCont
         Optional<OverdraftContractModel> findByAccountNumber(String accountNumber);
 
         Optional<OverdraftContractModel> findByAccountNumberAndStatus(String accountNumber, String status);
+
+        Page<OverdraftContractModel> findAll(Specification<OverdraftContractModel> spec, Pageable pageable);
 
         List<OverdraftContractModel> findAllByStatus(String string);
 

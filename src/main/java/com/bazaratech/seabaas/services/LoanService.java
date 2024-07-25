@@ -56,6 +56,7 @@ import java.util.*;
 import java.util.stream.Collectors;
 
 import static com.bazaratech.seabaas.util.CommonUtil.*;
+import static com.bazaratech.seabaas.util.DateTimeUtil.getCurrentTimestamp;
 
 @Service
 @Slf4j
@@ -97,8 +98,8 @@ public class LoanService {
     private static final String CUSTOMER_CATEGORY = "Individual";
     public static final String WAIVER_REQUEST_AUTHORITY = "INITIATE_LOAN_WAIVER_REQUESTS";
     public static final String AUTHORIZE_WAIVER_REQUEST_AUTHORITY = "AUTHORIZE_LOAN_WAIVER_REQUESTS";
-    public static final String LOAN_MODIFICATION_REQUEST_AUTHORITY = "BOOK_LOAN_OR_LIQUIDATE_LOAN_OR_WRITE_OFF_LOAN";
-    public static final String REVIEW_LOAN_MODIFICATION_REQUEST_AUTHORITY = "AUTORIZE_BOOKING_OR_RESTRUCTURING_REQUEST_OR_LIQUIDATION_OR_WRITE_OFF_REQUESTS";
+    public static final String LOAN_MODIFICATION_BOOKING_WRITE_OFF_LIQUIDATION_REQUEST_AUTHORITY = "BOOK_LOAN_OR_LIQUIDATE_LOAN_OR_WRITE_OFF_LOAN";
+    public static final String REVIEW_LOAN_MODIFICATION_BOOKING_WRITE_OFF_REQUEST_AUTHORITY = "AUTORIZE_BOOKING_OR_RESTRUCTURING_REQUEST_OR_LIQUIDATION_OR_WRITE_OFF_REQUESTS";
 
     @Autowired
     public LoanService(LoanRepository loanRepository, LoanRequestRepository loanRequestRepository, OverdraftContractRepository overdraftContractRepository,
@@ -401,7 +402,7 @@ public class LoanService {
 
             tokenMap.put("ACCESS_TOKEN", token);
 
-            validateThatUserHasTheLoanModificationAuthority(userProfile, true, request.getWaiverRequest() == null);
+            validateThatUserHasLoanModificationCreationWriteOffAuthority(userProfile, true, request.getWaiverRequest() == null);
 
             validateThatLoanTermIsWithinProductMinMax(request.getLoan(), request.getWaiverRequest(), product);
 
@@ -579,6 +580,81 @@ public class LoanService {
 
     }
 
+    public ResponseBodyWrapperDto<LoanResponseBodyDto> requestLoanWriteOff(UUID loanId) {
+
+        UserProfileDto userProfile = CommonUtil.getCurrentUserProfile();
+        validateThatUserHasLoanModificationCreationWriteOffAuthority(userProfile, true, true);
+
+        Optional<LoanRequestModel> loanRequestModelOptional = loanRequestRepository
+                .findByLoanIdAndLoanRequestTypeAndApplicationStage(loanId, LoanRequestType.WRITE_OFF, LoanActivityState.IN_REVIEW);
+
+        if (loanRequestModelOptional.isPresent()) {
+            throw new BadRequestException("There is a pending write off request on this loan");
+        }
+
+        LoanModel  loanModel = getDisbursedLoan(loanId);
+        String creatorFullName = String.format("%s %s", userProfile.getFirstname(), userProfile.getLastname());
+
+        if (userProfile.getIs_superuser()) {
+
+            loanModel.setLastModifiedBy(creatorFullName);
+            loanModel.setLastModifiedById(userProfile.getId());
+            loanModel.setLastModifiedDate(getCurrentTimestamp());
+
+            loanModel.setLoanRequestType(LoanRequestType.WRITE_OFF);
+            loanModel.setApplicationStage(LoanActivityState.CLOSED);
+            loanModel.setStatus(LoanStatus.CLOSED_WRITTEN_OFF);
+            LoanModel updatedLoan = loanRepository.save(loanModel);
+
+            LoanResponseBodyDto loanResponseBodyDto = getLoanResponseBodyDto(updatedLoan, loanRequestRepository,
+                    loanAssetRepository,  collateralDocumentsClient, additionalFacilityDetailsRepo);
+
+            return new ResponseBodyWrapperDto<>(createResponseStatusDto(), loanResponseBodyDto);
+        }
+
+        LoanRequestModel  loanRequestModel = modelMapper.map(loanModel, LoanRequestModel.class);
+        loanRequestModel.setLoanId(loanId);
+        loanRequestModel.setStatus(LoanStatus.PENDING_APPROVAL);
+        loanRequestModel.setApplicationStage(LoanActivityState.IN_REVIEW);
+        loanRequestModel.setLoanRequestType(LoanRequestType.WRITE_OFF);
+
+        updateGateKeeperFields(userProfile, loanRequestModel);
+        LoanRequestModel updatedLoanRequest = loanRequestRepository.save(loanRequestModel);
+        LoanResponseBodyDto loanResponseBodyDto = getLoanResponseBodyDto(updatedLoanRequest, loanAssetRepository,
+                collateralDocumentsClient,additionalFacilityDetailsRepo);
+
+        return new ResponseBodyWrapperDto<>(createResponseStatusDto(), loanResponseBodyDto);
+    }
+
+
+    public ResponseBodyWrapperDto<LoanResponseBodyDto> reviewLoanWriteOffRequest(RequestReviewDto requestReviewDto) {
+
+        UserProfileDto userProfile = CommonUtil.getCurrentUserProfile();
+        validateThatUserHasLoanModificationCreationWriteOffAuthority(userProfile, false, true);
+
+        LoanRequestModel loanRequestModel = loanRequestRepository
+                .findByRequestIdAndLoanRequestTypeAndApplicationStage(requestReviewDto.getRequestId(),
+                        LoanRequestType.WRITE_OFF, LoanActivityState.IN_REVIEW)
+                .orElseThrow( () -> new BadRequestException("There is no pending write off request on this loan"));
+
+        String reviewerFullName = String.format("%s %s", userProfile.getFirstname(), userProfile.getLastname());
+
+        LoanModel loanModel = getDisbursedLoan(loanRequestModel.getLoanId());
+
+        loanModel.setLastModifiedBy(reviewerFullName);
+        loanModel.setLastModifiedById(userProfile.getId());
+        loanModel.setLastModifiedDate(getCurrentTimestamp());
+
+        loanModel.setLoanRequestType(LoanRequestType.WRITE_OFF);
+        loanModel.setApplicationStage(LoanActivityState.CLOSED);
+        loanModel.setStatus(LoanStatus.CLOSED_WRITTEN_OFF);
+        LoanModel updatedLoan = loanRepository.save(loanModel);
+
+        LoanResponseBodyDto loanResponseBodyDto = getLoanResponseBodyDto(updatedLoan, loanRequestRepository,
+                loanAssetRepository,  collateralDocumentsClient, additionalFacilityDetailsRepo);
+
+        return new ResponseBodyWrapperDto<>(createResponseStatusDto(), loanResponseBodyDto);
+    }
 
     @SneakyThrows
     @Transactional
@@ -598,7 +674,7 @@ public class LoanService {
 
 
             //Validate that user has the right to review loan modification
-            validateThatUserHasTheLoanModificationAuthority(userProfile, false, true);
+            validateThatUserHasLoanModificationCreationWriteOffAuthority(userProfile, false, true);
 
             reviewer = String.format(userProfile.getFirstname() + " " + userProfile.getLastname());
             List<LoanRequestType> modificationRequestTypes = List.of(LoanRequestType.MODIFICATION, LoanRequestType.WAIVER_MODIFICATION);
@@ -1898,7 +1974,7 @@ public class LoanService {
     }
 
 
-    private void validateThatUserHasTheLoanModificationAuthority(UserProfileDto userProfileDto, boolean isARequest, boolean waiverObjectIsNull) {
+    private void validateThatUserHasLoanModificationCreationWriteOffAuthority(UserProfileDto userProfileDto, boolean isARequest, boolean waiverObjectIsNull) {
 
         String errorMessage = "";
         if (userProfileDto.getIs_superuser()) {
@@ -1913,14 +1989,14 @@ public class LoanService {
                     errorMessage = "User lacks the right permission to initiate a waiver request";
                 }
             } else if (waiverObjectIsNull) {
-                if (userProfileDto.getPermissions().contains(LOAN_MODIFICATION_REQUEST_AUTHORITY)) {
+                if (userProfileDto.getPermissions().contains(LOAN_MODIFICATION_BOOKING_WRITE_OFF_LIQUIDATION_REQUEST_AUTHORITY)) {
                     return;
                 } else {
                     errorMessage = "User lacks the right permission to modify a performing loan";
                 }
             }
         } else {
-            if (userProfileDto.getPermissions().contains(REVIEW_LOAN_MODIFICATION_REQUEST_AUTHORITY) ||
+            if (userProfileDto.getPermissions().contains(REVIEW_LOAN_MODIFICATION_BOOKING_WRITE_OFF_REQUEST_AUTHORITY) ||
             userProfileDto.getPermissions().contains("AUTHORIZE_BOOKING_OR_RESTRUCTURING_REQUEST_OR_LIQUIDATION_OR_WRITE_OFF_REQUESTS")) {
                 return;
             } else{
