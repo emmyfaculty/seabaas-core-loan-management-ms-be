@@ -83,6 +83,7 @@ public class LoanResponseDto {
     private BulletType bulletType;
     private String relationshipOfficerBranch;
     private LoanRequestType loanRequestType;
+    private String crmsCode;
     @Setter
     @Getter
     public static class DisbursementTranche {

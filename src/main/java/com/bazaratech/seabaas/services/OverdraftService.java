@@ -1,23 +1,28 @@
 package com.bazaratech.seabaas.services;
 
+import static com.bazaratech.seabaas.util.CommonUtil.*;
 import static com.bazaratech.seabaas.util.Constants.*;
-import static com.bazaratech.seabaas.util.CommonUtil.DECIMAL_RESOLUTION;
-import static com.bazaratech.seabaas.util.CommonUtil.roundBigDecimalAmount;
 import static com.bazaratech.seabaas.util.DateTimeUtil.getUTCDateTimeStamp;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.sql.Timestamp;
 import java.time.LocalDateTime;
+import java.time.LocalTime;
 import java.time.temporal.ChronoUnit;
 import java.util.*;
 
 import com.bazaratech.seabaas.client.user.UserProfileDto;
+import com.bazaratech.seabaas.enums.*;
+import com.bazaratech.seabaas.model.LoanModel;
+import jakarta.persistence.criteria.Predicate;
+import org.apache.commons.lang.StringUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.domain.Specification;
 import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Service;
 
@@ -37,10 +42,6 @@ import com.bazaratech.seabaas.dto.request.OverdraftContractDto;
 import com.bazaratech.seabaas.dto.request.OverdraftTransactionDto;
 import com.bazaratech.seabaas.dto.response.JournalResponseStatus;
 import com.bazaratech.seabaas.dto.response.RecordDashboardSummaryDto;
-import com.bazaratech.seabaas.enums.AccountEventEnum;
-import com.bazaratech.seabaas.enums.OverdraftContractStatus;
-import com.bazaratech.seabaas.enums.OverdraftTransactionTypeEnum;
-import com.bazaratech.seabaas.enums.ProductTypeEnum;
 import com.bazaratech.seabaas.exceptions.InternalErrorException;
 import com.bazaratech.seabaas.exceptions.NotFoundException;
 import com.bazaratech.seabaas.model.OverdraftContractModel;
@@ -298,13 +299,25 @@ public class OverdraftService {
     }
 
     @SuppressWarnings("unchecked")
-    public Page<OverdraftContractModel> getOverdraftContracts(Pageable pageable, String approvedBy, String initiatedBy) {
+    public Page<OverdraftContractModel> getOverdraftContracts(Pageable pageable, String accountNumber, String approvedBy, String initiatedBy) {
         boolean isApprovedByMe = approvedBy.equals("ME");
         boolean isInitiatedByMe = initiatedBy.equals("ME");
 
         UserProfileDto userProfileDto = CommonUtil.getCurrentUserProfile();
 
-        if(isApprovedByMe){
+        Specification<OverdraftContractModel> spec = Specification.where(null);
+        String filterBranch;
+        UserProfileDto userProfile = CommonUtil.getCurrentUserProfile();
+
+        if(StringUtils.isNotBlank(accountNumber)) {
+            spec = spec.and((root, query, criteriaBuilder) ->
+                    criteriaBuilder.equal(root.get("accountNumber"), accountNumber)
+            );
+
+            return overdraftContractRepository.findAll(spec, pageable);
+
+
+        } else if(isApprovedByMe){
             return (Page<OverdraftContractModel>) overdraftContractRepository.findAllByApprovedById(userProfileDto.getId(), pageable);
         } else if(isInitiatedByMe) {
             return (Page<OverdraftContractModel>) overdraftContractRepository.findAllByInitiatedById(userProfileDto.getId(), pageable);

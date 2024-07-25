@@ -21,9 +21,6 @@ import com.bazaratech.seabaas.repository.LoanRequestRepository;
 import com.bazaratech.seabaas.util.CommonUtil;
 import com.bazaratech.seabaas.util.SystemsAuditUtil;
 
-import static com.bazaratech.seabaas.util.CommonUtil.convertCustomTenorToDays;
-import static com.bazaratech.seabaas.util.CommonUtil.roundBigDecimalAmount;
-
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.temporal.ChronoUnit;
@@ -45,6 +42,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
+
+import static com.bazaratech.seabaas.util.CommonUtil.*;
 
 @Service
 public class LoanRepaymentScheduleService {
@@ -342,7 +341,7 @@ public class LoanRepaymentScheduleService {
                 nextLoanSchedule
                         .setOpeningPrincialBalance(roundBigDecimalAmount(outstandingPrincipal));
 
-                outstandingPrincipal = outstandingPrincipal.subtract(installmentPrincipal).setScale(0, RoundingMode.HALF_UP);
+                outstandingPrincipal = outstandingPrincipal.subtract(installmentPrincipal).setScale(DECIMAL_RESOLUTION, RoundingMode.HALF_UP);
 
                 // set balance principal after repayment.
                 nextLoanSchedule.setOutstandingPrincialBalance(roundBigDecimalAmount(outstandingPrincipal));
@@ -681,21 +680,20 @@ public class LoanRepaymentScheduleService {
                 denominator = BigDecimal.valueOf(100);
             }
             case CUSTOM -> {
+                tenorInRepaymentFrequencyTerms = convertLoanTenorToRepaymentFrequencyPeriod(LoanRepaymentFrequency.CUSTOM,
+                        loanDetails.getTenorPeriod(), loanDetails.getTenorValue(), loanDetails);
+
                 switch (loanDetails.getCustomTenorDuration()) {
                     case WEEKS->{
-                        tenorInRepaymentFrequencyTerms = convertLoanTenorToRepaymentFrequencyPeriod(LoanRepaymentFrequency.WEEKLY,LoanTenorPeriod.WEEKS,loanDetails.getCustomTenor(),loanDetails);
                         denominator = BigDecimal.valueOf(100L * CommonUtil.WEEKS_IN_YEAR);
                     }
                     case MONTHS->{
-                        tenorInRepaymentFrequencyTerms = convertLoanTenorToRepaymentFrequencyPeriod(LoanRepaymentFrequency.MONTHLY,LoanTenorPeriod.MONTHS,loanDetails.getCustomTenor(),loanDetails);
                         denominator = BigDecimal.valueOf(100L * CommonUtil.MONTHS_IN_YEAR);
                     }
                     case QUARTERS->{
-                        tenorInRepaymentFrequencyTerms = convertLoanTenorToRepaymentFrequencyPeriod(LoanRepaymentFrequency.QUARTERLY,LoanTenorPeriod.MONTHS,loanDetails.getCustomTenor(),loanDetails);
                         denominator = BigDecimal.valueOf((100 * CommonUtil.MONTHS_IN_YEAR) / CommonUtil.MONTHS_IN_QUARTER);
                     }
                     case YEARS->{
-                        tenorInRepaymentFrequencyTerms = convertLoanTenorToRepaymentFrequencyPeriod(LoanRepaymentFrequency.ANNUALLY,LoanTenorPeriod.YEARS,loanDetails.getCustomTenor(),loanDetails);
                         denominator = BigDecimal.valueOf(100);
                     }
                 }

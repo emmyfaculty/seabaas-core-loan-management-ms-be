@@ -232,6 +232,30 @@ public class LoanController {
     }
 
 
+    @Operation(summary = "Request a loan write-off")
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "Successful operation", content = {
+                    @Content(mediaType = "application/json", schema = @Schema(implementation = ResponseBodyWrapperDto.class)) }),
+            @ApiResponse(responseCode = "401",description = "Unauthorized", content = { @Content(schema = @Schema()) })
+    })
+    @PutMapping(value = "/request/write-off/{loanId}",produces = MediaType.APPLICATION_JSON_VALUE)
+    public ResponseEntity<ResponseBodyWrapperDto<LoanResponseBodyDto>> createLoanWriteOffRequest(@PathVariable UUID loanId){
+
+        return ResponseEntity.ok(loanService.requestLoanWriteOff(loanId));
+    }
+
+
+    @Operation(summary = "Review loan write-off request")
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", content = {
+                    @Content(schema = @Schema(implementation = RequestBodyWrapperDto.class), mediaType = "application/json") }),
+            @ApiResponse(responseCode = "401",description = "Unauthorized", content = { @Content(schema = @Schema()) }),
+            @ApiResponse(responseCode = "500", content = { @Content(schema = @Schema()) }) })
+    @PostMapping(value = "/request/write-off/review", produces = MediaType.APPLICATION_JSON_VALUE)
+    public ResponseEntity<ResponseBodyWrapperDto<LoanResponseBodyDto>> reviewWriteOffRequest(@RequestBody RequestReviewDto request) {
+        return ResponseEntity.ok(loanService.reviewLoanWriteOffRequest(request));
+    }
+
 
 
     @Operation(summary = "Delete loan by ID", description = "Deletes a loan with the specified ID")
