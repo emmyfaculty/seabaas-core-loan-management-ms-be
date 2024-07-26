@@ -701,6 +701,7 @@ public class LoanDisbursementService {
         for (ChargeValue chargeValue : chargeValues) {
             String chargeType = chargeValue.getCharge_type().toLowerCase();
             ChargeType applicableAmountType = chargeValue.getCharge_amount_type();
+            BigDecimal chargeAmount = chargeValue.getCharge_amount() != null ? new BigDecimal(String.valueOf(chargeValue.getCharge_amount())) : BigDecimal.ZERO;
 
             switch (chargeType) {
                 case FIXED_CHARGE_TYPE -> {
@@ -723,7 +724,7 @@ public class LoanDisbursementService {
                         }
                     } else {
                         if (chargeValue.isCharge_interval()) {
-                            totalCharge = totalCharge.add(perIntervalChargeAmount.multiply(new BigDecimal(totalIntervals)));
+                            totalCharge = totalCharge.add(chargeAmount.multiply(new BigDecimal(totalIntervals)));
                         } else {
                             totalCharge = totalCharge.add(chargeValue.getCharge_amount());
                         }
@@ -758,7 +759,7 @@ public class LoanDisbursementService {
                         }
                     } else {
                         if (chargeValue.isCharge_interval()) {
-                            totalCharge = totalCharge.add(perIntervalChargeAmount.multiply(totalIntervals));
+                            totalCharge = totalCharge.add(chargeAmount.multiply(totalIntervals));
                         } else {
                             totalCharge = totalCharge.add(chargeValue.getCharge_amount());
                         }
@@ -767,7 +768,7 @@ public class LoanDisbursementService {
                 case COMPARE_CHARGE_TYPE -> {
                     BigDecimal percentageValue = chargeValue.getCompare_charge_percentage_value()
                             .divide(new BigDecimal("100"), DECIMAL_RESOLUTION, RoundingMode.HALF_UP);
-                    BigDecimal chargeAmount = chargeValue.getCompare_charge_currency_value();
+                    chargeAmount = chargeValue.getCompare_charge_currency_value();
                     BigDecimal computedPercentageCharge = percentageValue.multiply(principleAmount);
 
                     if (chargeValue.getCompare_charge_parameter().equalsIgnoreCase(LARGEST_OF_COMPARE_PARAMETER)) {
@@ -790,6 +791,7 @@ public class LoanDisbursementService {
             if (taxValue.getTax_amount() != null) {
                 String taxType = taxValue.getTax_type().toLowerCase();
                 ChargeType applicableAmountType = taxValue.getTax_amount_type();
+                BigDecimal taxAmount = taxValue.getTax_amount() != null ? new BigDecimal(taxValue.getTax_amount()) : BigDecimal.ZERO;
 
                 switch (taxType) {
                     case FIXED_TAX_TYPE -> {
@@ -813,9 +815,9 @@ public class LoanDisbursementService {
                             }
                         } else {
                             if (taxValue.isTax_interval()) {
-                                totalTax = totalTax.add(perIntervalTaxAmount.multiply(new BigDecimal(totalIntervals)));
+                                totalTax = totalTax.add(taxAmount.multiply(new BigDecimal(totalIntervals)));
                             } else {
-                                totalTax = totalTax.add(new BigDecimal(taxValue.getTax_amount()));
+                                totalTax = totalTax.add(new BigDecimal(String.valueOf(taxAmount)));
                             }
                         }
                     }
@@ -824,7 +826,7 @@ public class LoanDisbursementService {
                             continue;
                         }
 
-                        BigDecimal perIntervalTaxAmount = new BigDecimal(taxValue.getTax_amount());
+                        BigDecimal perIntervalTaxAmount = new BigDecimal(taxValue.getTax_interval_value());
                         BigDecimal maximumTransactionValue = new BigDecimal(taxValue.getMaximum_transaction_value() != null ? taxValue.getMaximum_transaction_value() : "0.0");
                         BigDecimal minimumTransactionValue = new BigDecimal(taxValue.getMinimum_transaction_value() != null ? taxValue.getMinimum_transaction_value() : "0.0");
 
@@ -849,16 +851,16 @@ public class LoanDisbursementService {
                             }
                         } else {
                             if (taxValue.isTax_interval()) {
-                                totalTax = totalTax.add(perIntervalTaxAmount.multiply(totalIntervals));
+                                totalTax = totalTax.add(taxAmount.multiply(totalIntervals));
                             } else {
-                                totalTax = totalTax.add(new BigDecimal(taxValue.getTax_amount()));
+                                totalTax = totalTax.add(new BigDecimal(String.valueOf(taxAmount)));
                             }
                         }
                     }
                     case COMPARE_TAX_TYPE -> {
                         BigDecimal percentageValue = new BigDecimal(taxValue.getCompare_tax_percentage_value() != null ? taxValue.getCompare_tax_percentage_value() : "0.0").divide(new BigDecimal("100"), 3, RoundingMode.HALF_DOWN);
                         BigDecimal computedPercentageCharge = percentageValue.multiply(principleAmount);
-                        totalTax = totalTax.add(computedPercentageCharge.max(new BigDecimal(taxValue.getTax_amount())));
+                        totalTax = totalTax.add(computedPercentageCharge.max(new BigDecimal(String.valueOf(taxAmount))));
                     }
                 }
             }
