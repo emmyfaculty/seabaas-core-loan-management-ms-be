@@ -194,7 +194,6 @@ public class LoanService {
                 loanRequestModel.setTranchedDisbursementEnabled(false);
                 loanRequestModel.setTranches(null);
                 loanRequestModel.setLoanId(null);
-                loanRequestModel.setIsDisburseNotReq(false);
 
                 loanRequestModel.setApplicationStage(LoanActivityState.INITIATED);
                 loanRequestModel.setDisbursementAccountSource(request.getLoan().getDisbursementAccountSource());
@@ -1034,7 +1033,7 @@ public class LoanService {
         UserProfileDto userProfile = CommonUtil.getCurrentUserProfile();
         // check if loan disbursement is set to disbursed on SCHEDULED_DISBURSEMENT_DATE or upon approval
         try {
-            if (existingLoanRequest.getIsDisburseNotReq()) {
+            if (existingLoanRequest.getIsDisburseNotReq() != null && existingLoanRequest.getIsDisburseNotReq()) {
 
                 updatedLoanRequest = changeLoanObjectStatusToApproved(request.getApprovalStatus(), request.getApproverComment(), existingLoanRequest);
                 createLoanRecordWithoutDisbursement(updatedLoanRequest);
@@ -2028,6 +2027,7 @@ public class LoanService {
     private void validateNewPrincipalAndUpdateLoanRequest(BigDecimal newPrincipal, BigDecimal systemCalcOutstandingPrincipal, LoanRequestModel loanRequestModel) {
 
         loanRequestModel.setPrincipal(newPrincipal);
+        loanRequestModel.setDisburseAmount(null);
 
         // Difference between total outstanding principal and the new principal value
         BigDecimal difference = newPrincipal.subtract(systemCalcOutstandingPrincipal);
