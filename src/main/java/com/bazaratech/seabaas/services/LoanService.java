@@ -1280,7 +1280,9 @@ public class LoanService {
         List<LoanRepaymentScheduleModel> repaymentSchedules = repaymentScheduleRepository.findByLoanId(existingLoan.getLoanId());
         LoanRepaymentDto loanRepayment = formulateLoanRepaymentsDto(existingLoan, repaymentSchedules);
 
+        log.info("LoanService | retrievePerformingLoanForModificationByLoanId |  fetching principal balance and remaining tenor count");
         LoanOutstandingBalanceDto loanOutstandingBalanceDto = loanOutstandingBalanceCalculator.calculate(existingLoan, token);
+        log.info("LoanService | retrievePerformingLoanForModificationByLoanId |  successfully fetched principal balance and remaining tenor count");
         loanRepayment.setOutstandingPrincipal(loanOutstandingBalanceDto.getTotalPrincipalOwed());
         loanRepayment.setOutstandingTenor(loanOutstandingBalanceDto.getRemainingTenorCount());
         loanResponse.setLoanRepayments(loanRepayment);

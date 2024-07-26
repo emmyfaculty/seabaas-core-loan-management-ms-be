@@ -38,6 +38,9 @@ import org.springframework.data.domain.Sort;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.web.client.HttpClientErrorException;
+import org.springframework.web.client.HttpServerErrorException;
+import org.springframework.web.client.ResourceAccessException;
 import org.springframework.web.context.request.RequestContextHolder;
 import org.springframework.web.context.request.ServletRequestAttributes;
 
@@ -470,13 +473,29 @@ public class CommonUtil {
         return userProfile.getUsername() != null ? userProfile.getUsername() : (userProfile.getFirstname() + userProfile.getLastname());
     }
 
-    public static BigDecimal getPrincipalBalance(String loanAccount, String accessToken, AccountRetrieverClient accountRetrieverClient) {
-        ResponseEntity<AccountRetrieverResponseDto> accountDetails = accountRetrieverClient
-                .fetchAccountDetails(loanAccount, CommonUtil.prependBearerToAccessToken(accessToken));
 
-        return Optional.ofNullable(accountDetails.getBody())
-                .map(body -> body.getValue().getClearedBalance())
-                .orElseThrow(() -> new LoanLiquidationException("Invalid account balance", HttpStatus.BAD_REQUEST));
+    public static BigDecimal getPrincipalBalance(String loanAccount, String accessToken, AccountRetrieverClient accountRetrieverClient) {
+        try {
+            ResponseEntity<AccountRetrieverResponseDto> accountDetails = accountRetrieverClient
+                    .fetchAccountDetails(loanAccount, CommonUtil.prependBearerToAccessToken(accessToken));
+
+            return Optional.ofNullable(accountDetails.getBody())
+                    .map(body -> {
+                        if (body.getValue() == null || body.getValue().getClearedBalance() == null) {
+                            throw new AccountOperationException("Unable to fetch principal balance", HttpStatus.UNPROCESSABLE_ENTITY);
+                        }
+                        return body.getValue().getClearedBalance();
+                    })
+                    .orElseThrow(() -> new AccountOperationException("Unable to fetch principal balance", HttpStatus.UNPROCESSABLE_ENTITY));
+        } catch (HttpClientErrorException e) {
+            throw new AccountOperationException("Client error when fetching account details: " + e.getMessage(), HttpStatus.BAD_REQUEST);
+        } catch (HttpServerErrorException e) {
+            throw new AccountOperationException("Server error when fetching account details: " + e.getMessage(), HttpStatus.INTERNAL_SERVER_ERROR);
+        } catch (ResourceAccessException e) {
+            throw new AccountOperationException("Network error when fetching account details: " + e.getMessage(), HttpStatus.SERVICE_UNAVAILABLE);
+        } catch (Exception e) {
+            throw new AccountOperationException("An unexpected error occurred: " + e.getMessage(), HttpStatus.INTERNAL_SERVER_ERROR);
+        }
     }
 
 
