@@ -113,39 +113,23 @@ public class CommonUtil {
         //     debitEntries[i] = debitEntry;
         // }
 
-        
-
-
-
         return accountingEntryDto;
     }
 
-    public static ChargeResponseBodyDto.ResponseData.ChargeImpactedLedger findAccountLedgerByLedgerType(List<ChargeResponseBodyDto.ResponseData.ChargeImpactedLedger> impactedLedgers, final LedgerTypeEnum ledgerType) {
-        Optional<ChargeResponseBodyDto.ResponseData.ChargeImpactedLedger> impactedLedger = impactedLedgers.stream()
-                .filter(ledger ->
-                        ledger.getGl_class().equalsIgnoreCase(ledgerType.name()))
-                .findFirst();
-
-        if (impactedLedger.isEmpty()) {
-            throw new BadRequestException(ledgerType +" Ledger is missing " +
-                    " on list of impactedLedgers");
-        } else if (impactedLedger.get().getLedger_code() == null) {
-            throw new BadRequestException("Ledger code is missing");
+    public static ChargeResponseBodyDto.ResponseData.ChargeImpactedLedger findAccountLedgerByLedgerType(List<ChargeResponseBodyDto.ResponseData.ChargeImpactedLedger> impactedLedgers) {
+        if (impactedLedgers == null) {
+            log.error("CommonUtil| findAccountLedgerByLedgerType | No ledger are configured with this record");
+            return null;
         }
-        return impactedLedger.get();
+        return impactedLedgers.get(0);
     }
 
-    public static ImpactedLedgerDto extractAccountLedger(List<ImpactedLedgerDto> impactedLedgers, final LedgerTypeEnum ledgerType) {
-        Optional<ImpactedLedgerDto> impactedLedger = impactedLedgers.stream()
-                .filter(ledger -> ledger.getGlClass().equals(ledgerType)).findFirst();
-
-        if (impactedLedger.isEmpty()) {
-            throw new BadRequestException(ledgerType +" Ledger is missing " +
-                    " on list of impactedLedgers");
-        } else if (impactedLedger.get().getLedgerCode() == null) {
-            throw new BadRequestException("Ledger code is missing");
+    public static ImpactedLedgerDto extractAccountLedger(List<ImpactedLedgerDto> impactedLedgers) {
+         if (impactedLedgers == null) {
+            log.error("CommonUtil| extractAccountLedger | No ledger are configured with this record");
+            return null;
         }
-        return impactedLedger.get();
+        return  impactedLedgers.get(0);
     }
 
     public static double getNetPrincipleAfterEquityDeduction(LoanRequestModel loanRequest) {

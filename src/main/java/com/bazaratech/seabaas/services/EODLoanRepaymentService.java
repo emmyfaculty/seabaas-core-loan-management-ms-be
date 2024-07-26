@@ -881,11 +881,10 @@ public class EODLoanRepaymentService {
                                                                                         .add(totalPayableCharge));
 
                                                         // If charge is > 0 then create a journal for the charge
-                                                        String revenueLedger = findAccountLedgerByLedgerType(
-                                                                        chargeResponseBodyDto.getData()
-                                                                                        .getCharge_impacted_ledgers(),
-                                                                        LedgerTypeEnum.Revenue).getLedger_code();
-                                                        if (totalPayableCharge.compareTo(BigDecimal.ZERO) > 0) {
+                                                        ChargeResponseBodyDto.ResponseData.ChargeImpactedLedger revenueLedger = findAccountLedgerByLedgerType(
+                                                                        chargeResponseBodyDto.getData().getCharge_impacted_ledgers());
+                                                        if (revenueLedger != null && revenueLedger.getLedger_code() != null && totalPayableCharge.compareTo(BigDecimal.ZERO) > 0) {
+                                                                String revenueLedgerCode = revenueLedger.getLedger_code();
                                                                 String currency = chargeResponseBodyDto.getData()
                                                                                 .getCurrency();
                                                                 CustomerJournalDto.CreditEntries chargeCreditEntry = CustomerJournalDto.CreditEntries
@@ -896,7 +895,7 @@ public class EODLoanRepaymentService {
                                                                                                 + " | for loan repayment schedule ID ["
                                                                                                 + scheduleModel.getId()
                                                                                                 + "]")
-                                                                                .creditAccountNumber(revenueLedger)
+                                                                                .creditAccountNumber(revenueLedgerCode)
                                                                                 .build();
 
                                                                 // create debit entry - that will later be posted to the
