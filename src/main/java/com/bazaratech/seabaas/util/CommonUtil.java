@@ -658,10 +658,10 @@ public class CommonUtil {
         accountOpeningRequestDto.setBranchCodeOfApprover(loanModel.getReviewerBranch());
         accountOpeningRequestDto.setDateApproved(convertDateString(new Date().toString()));
         accountOpeningRequestDto.setMinBalance(BigDecimal.valueOf(Long.parseLong(propConfigs.getMinBalance())));
-        accountOpeningRequestDto.setMaxBalance(loanModel.getPrincipal());
-        accountOpeningRequestDto.setMaxDailyCredit(loanModel.getPrincipal());
-        accountOpeningRequestDto.setMaxOneTimeDebit(loanModel.getPrincipal());
-        accountOpeningRequestDto.setMaxDailyDebit(loanModel.getPrincipal());
+        accountOpeningRequestDto.setMaxBalance(BigDecimal.ZERO.subtract(BigDecimal.ONE)/*loanModel.getPrincipal()*/);
+        accountOpeningRequestDto.setMaxDailyCredit(BigDecimal.ZERO.subtract(BigDecimal.ONE)/*loanModel.getPrincipal()*/);
+        accountOpeningRequestDto.setMaxOneTimeDebit(BigDecimal.ZERO.subtract(BigDecimal.ONE)/*loanModel.getPrincipal()*/);
+        accountOpeningRequestDto.setMaxDailyDebit(BigDecimal.ZERO.subtract(BigDecimal.ONE)/*loanModel.getPrincipal()*/);
         //accountOpeningRequestDto.setMaxBalance(BigDecimal.valueOf(Long.parseLong(propConfigs.getMaxBalance())));
         //accountOpeningRequestDto.setMaxDailyCredit(BigDecimal.valueOf(Long.parseLong(propConfigs.getMaxDailyCredit())));
         //accountOpeningRequestDto.setMaxDailyDebit(BigDecimal.valueOf(Long.parseLong(propConfigs.getMaxDailyDebit())));
