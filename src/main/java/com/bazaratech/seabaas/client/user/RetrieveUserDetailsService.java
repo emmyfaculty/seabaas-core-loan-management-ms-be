@@ -22,7 +22,7 @@ public class RetrieveUserDetailsService {
     }
 
     public UserProfileDto decodeTokenToUserDetails(DecodeDto decodeDto, String token) {
-        //token = "Bearer " + token;
+        token = "Bearer " + token;
         log.info("access token: {}", token);
         ResponseEntity<UserProfileDto> response = tokenDecoderRetrieverClient.decodeLoginToken(decodeDto, token, Constants.MODULE_NAME);
 

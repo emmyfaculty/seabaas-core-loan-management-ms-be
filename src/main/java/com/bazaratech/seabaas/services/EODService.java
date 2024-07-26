@@ -216,7 +216,7 @@ public class EODService {
 
                                 BigDecimal penalty = BigDecimal.valueOf(productResponseDto.getResponseData()
                                                 .getChargeAndTaxResponse().getInterestRate()
-                                                / 100).multiply(schedule.getPrincipal().subtract(schedule.getPrincipalPaid())).multiply(dpd);
+                                                / 100).multiply(schedule.getPrincipal().add(schedule.getInterestAccrued()).subtract(schedule.getPrincipalPaid())).multiply(dpd);
                                 schedule.setPenalty(penalty);
                                 loanRepaymentScheduleRepository.save(schedule);
 
