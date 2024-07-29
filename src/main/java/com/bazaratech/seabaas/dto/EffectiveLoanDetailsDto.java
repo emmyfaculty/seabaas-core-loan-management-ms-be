@@ -9,5 +9,7 @@ import java.math.BigDecimal;
 @Setter
 public class EffectiveLoanDetailsDto {
     private int tenorInRepaymentPeriodTerms;
+    private BigDecimal periodRate;
     private BigDecimal dailyRate;
+    private int totalTenorInDays;
 }

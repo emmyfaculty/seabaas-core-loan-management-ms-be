@@ -330,9 +330,11 @@ public class LoanLiquidationService {
                 LoanModel loanCopy = new LoanModel();
                 modelMapper.map(loan,loanCopy);
 
+                int calculatedTenorValue = convertRepayemntFrequencyToLoanTenorPeriod(loan.getRepaymentFrequency(), loan.getTenorPeriod(), loanOutstandingBalanceDto.getRemainingTenorCount());
+
                 BigDecimal remainingOutstandingBal = loanOutstandingBalanceDto.getTotalOutstandingAmountOwed().subtract(loanLiquidationModel.getPrepaymentAmount());
                 loanCopy.setPrincipal(roundBigDecimalAmount(remainingOutstandingBal));
-                loanCopy.setTenorValue(loanOutstandingBalanceDto.getRemainingTenorCount());
+                loanCopy.setTenorValue(calculatedTenorValue);
                 loanCopy.setEquityContributionRequired(false);
                 loanCopy.setEquityContribution(null);
                 loanRepaymentScheduleService.generateLoanRepaymentSchedule(loanCopy, false, true);

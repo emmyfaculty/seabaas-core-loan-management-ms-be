@@ -188,12 +188,12 @@ public class EODInterestAccuralService {
 
                                 switch (loan.getRepaymentFrequency()) {
                                         case DAILY:
-                                                accrueInterest = effectiveLoanDetails.getDailyRate()
+                                                accrueInterest = effectiveLoanDetails.getPeriodRate()
                                                                 .multiply(loan.getPrincipal());
                                                 break;
                                         case WEEKLY:
                                                 if (isPastDue) {
-                                                        accrueInterest = (effectiveLoanDetails.getDailyRate()
+                                                        accrueInterest = (effectiveLoanDetails.getPeriodRate()
                                                                         .multiply(loan.getPrincipal()))
                                                                         .divide(BigDecimal.valueOf(
                                                                                         CommonUtil.DAYS_IN_WEEK), 6,
@@ -201,7 +201,7 @@ public class EODInterestAccuralService {
                                                                         .multiply(BigDecimal.valueOf(daysToDueDate
                                                                                         + CommonUtil.DAYS_IN_WEEK));
                                                 } else {
-                                                        accrueInterest = (effectiveLoanDetails.getDailyRate()
+                                                        accrueInterest = (effectiveLoanDetails.getPeriodRate()
                                                                         .multiply(loan.getPrincipal()))
                                                                         .divide(BigDecimal.valueOf(
                                                                                         CommonUtil.DAYS_IN_WEEK), 6,
@@ -212,7 +212,7 @@ public class EODInterestAccuralService {
                                                 break;
                                         case MONTHLY:
                                                 if (isPastDue) {
-                                                        accrueInterest = (effectiveLoanDetails.getDailyRate()
+                                                        accrueInterest = (effectiveLoanDetails.getPeriodRate()
                                                                         .multiply(loan.getPrincipal()))
                                                                         .divide(BigDecimal.valueOf(
                                                                                         CommonUtil.DAYS_IN_MONTH), 6,
@@ -220,7 +220,7 @@ public class EODInterestAccuralService {
                                                                         .multiply(BigDecimal.valueOf(daysToDueDate
                                                                                         + CommonUtil.DAYS_IN_MONTH));
                                                 } else {
-                                                        accrueInterest = (effectiveLoanDetails.getDailyRate()
+                                                        accrueInterest = (effectiveLoanDetails.getPeriodRate()
                                                                         .multiply(loan.getPrincipal()))
                                                                         .divide(BigDecimal.valueOf(
                                                                                         CommonUtil.DAYS_IN_MONTH), 6,
@@ -231,7 +231,7 @@ public class EODInterestAccuralService {
                                                 break;
                                         case QUARTERLY:
                                                 if (isPastDue) {
-                                                        accrueInterest = (effectiveLoanDetails.getDailyRate()
+                                                        accrueInterest = (effectiveLoanDetails.getPeriodRate()
                                                                         .multiply(loan.getPrincipal()))
                                                                         .divide(BigDecimal.valueOf(
                                                                                         CommonUtil.MONTHS_IN_QUARTER),
@@ -240,7 +240,7 @@ public class EODInterestAccuralService {
                                                                         .multiply(BigDecimal.valueOf(daysToDueDate
                                                                                         + CommonUtil.MONTHS_IN_QUARTER));
                                                 } else {
-                                                        accrueInterest = (effectiveLoanDetails.getDailyRate()
+                                                        accrueInterest = (effectiveLoanDetails.getPeriodRate()
                                                                         .multiply(loan.getPrincipal()))
                                                                         .divide(BigDecimal.valueOf(
                                                                                         CommonUtil.MONTHS_IN_QUARTER),
@@ -254,7 +254,7 @@ public class EODInterestAccuralService {
 
                                         case BI_ANNUALLY:
                                                 if (isPastDue) {
-                                                        accrueInterest = (effectiveLoanDetails.getDailyRate()
+                                                        accrueInterest = (effectiveLoanDetails.getPeriodRate()
                                                                         .multiply(loan.getPrincipal()))
                                                                         .divide(BigDecimal.valueOf(
                                                                                         CommonUtil.MONTHS_IN_HALF_YEAR),
@@ -263,7 +263,7 @@ public class EODInterestAccuralService {
                                                                         .multiply(BigDecimal.valueOf(daysToDueDate
                                                                                         + CommonUtil.MONTHS_IN_HALF_YEAR));
                                                 } else {
-                                                        accrueInterest = (effectiveLoanDetails.getDailyRate()
+                                                        accrueInterest = (effectiveLoanDetails.getPeriodRate()
                                                                         .multiply(loan.getPrincipal()))
                                                                         .divide(BigDecimal.valueOf(
                                                                                         CommonUtil.MONTHS_IN_HALF_YEAR),
@@ -276,7 +276,7 @@ public class EODInterestAccuralService {
                                                 break;
                                         case ANNUALLY:
                                                 if (isPastDue) {
-                                                        accrueInterest = (effectiveLoanDetails.getDailyRate()
+                                                        accrueInterest = (effectiveLoanDetails.getPeriodRate()
                                                                         .multiply(loan.getPrincipal()))
                                                                         .divide(BigDecimal.valueOf(
                                                                                         CommonUtil.MONTHS_IN_YEAR), 6,
@@ -284,7 +284,7 @@ public class EODInterestAccuralService {
                                                                         .multiply(BigDecimal.valueOf(daysToDueDate
                                                                                         + CommonUtil.MONTHS_IN_YEAR));
                                                 } else {
-                                                        accrueInterest = (effectiveLoanDetails.getDailyRate()
+                                                        accrueInterest = (effectiveLoanDetails.getPeriodRate()
                                                                         .multiply(loan.getPrincipal()))
                                                                         .divide(BigDecimal.valueOf(
                                                                                         CommonUtil.MONTHS_IN_YEAR), 6,
@@ -296,7 +296,7 @@ public class EODInterestAccuralService {
 
                                         case CUSTOM:
 
-                                                accrueInterest = (effectiveLoanDetails.getDailyRate()
+                                                accrueInterest = (effectiveLoanDetails.getPeriodRate()
                                                                 .multiply(loan.getPrincipal()))
                                                                 .divide(BigDecimal.valueOf(CommonUtil
                                                                                 .convertCustomTenorToDays(
