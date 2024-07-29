@@ -663,6 +663,7 @@ public class CommonUtil {
     public static AccountOpeningRequestDto formulateAccountOpeningRequest(LoanRequestModel loanModel, PropConfigs propConfigs){
         AccountOpeningRequestDto accountOpeningRequestDto =  new AccountOpeningRequestDto();
         accountOpeningRequestDto.setAccountNo(loanModel.getLoanAccount());
+        accountOpeningRequestDto.setCustomerId(loanModel.getCustomerId());
         accountOpeningRequestDto.setAccountName(String.format("%s - %s",loanModel.getCustomerName(),loanModel.getLoanAccount()));
         accountOpeningRequestDto.setAccountDescription("LOAN ACCOUNT");
         accountOpeningRequestDto.setAccountType(propConfigs.getAccountType());
