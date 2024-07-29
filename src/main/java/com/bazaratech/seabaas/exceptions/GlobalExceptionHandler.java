@@ -127,4 +127,12 @@ public class GlobalExceptionHandler {
         exception.printStackTrace(printWriter);
         return new ResponseEntity<>(new ErrorResponse(status,exception.getMessage()),status);
     }
+
+    @ExceptionHandler(CustomerKYCException.class)
+    public ResponseEntity<Object> handleCustomerKYCExceptions(CustomerKYCException exception) {
+        StringWriter stringWriter = new StringWriter();
+        PrintWriter printWriter = new PrintWriter(stringWriter);
+        exception.printStackTrace(printWriter);
+        return new ResponseEntity<>(new ErrorResponse(exception.getHttpStatus(),exception.getMessage()),exception.getHttpStatus());
+    }
 }
