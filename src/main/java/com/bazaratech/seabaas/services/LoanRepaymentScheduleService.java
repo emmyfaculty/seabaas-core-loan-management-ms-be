@@ -28,7 +28,6 @@ import java.util.ArrayList;
 
 import jakarta.servlet.http.HttpServletRequest;
 
-import org.checkerframework.checker.units.qual.t;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.BeanUtils;
@@ -240,7 +239,7 @@ public class LoanRepaymentScheduleService {
 
             if (startDate.isAfter(LocalDate.now())) {
                 additonalInterestOnFirstRepayment = loanPrincipal
-                        .multiply(effectiveInterestRatePerPeriod.getPeriodRate()
+                        .multiply(effectiveInterestRatePerPeriod.getDailyRate()
                                 .multiply(BigDecimal.valueOf(ChronoUnit.DAYS.between(LocalDate.now(), startDate))));
             }
 
@@ -318,7 +317,7 @@ public class LoanRepaymentScheduleService {
 
             if (startDate.isAfter(LocalDate.now())) {
                 additonalInterestOnFirstRepayment = loanPrincipal
-                        .multiply(effectiveInterestRatePerPeriod.getPeriodRate()
+                        .multiply(effectiveInterestRatePerPeriod.getDailyRate()
                                 .multiply(BigDecimal.valueOf(ChronoUnit.DAYS.between(LocalDate.now(), startDate))));
             }
 
@@ -411,7 +410,7 @@ public class LoanRepaymentScheduleService {
 
             if (startDate.isAfter(LocalDate.now())) {
                 additonalInterestOnFirstRepayment = loanPrincipal
-                        .multiply(effectiveInterestRatePerPeriod.getPeriodRate()
+                        .multiply(effectiveInterestRatePerPeriod.getDailyRate()
                                 .multiply(BigDecimal.valueOf(ChronoUnit.DAYS.between(LocalDate.now(), startDate))));
             }
 
@@ -929,8 +928,8 @@ public class LoanRepaymentScheduleService {
             totalPaidFees = loanRepaymentScheduleModel.getFeesPaid() != null
                     ? loanRepaymentScheduleModel.getFeesPaid().add(totalPaidFees)
                     : totalPaidFees;
-            totalAccuredPenalty = loanRepaymentScheduleModel.getPenaltyAccrued() != null
-                    ? loanRepaymentScheduleModel.getPenaltyAccrued().add(totalAccuredPenalty)
+            totalAccuredPenalty = loanRepaymentScheduleModel.getPenalty() != null
+                    ? loanRepaymentScheduleModel.getPenalty().add(totalAccuredPenalty)
                     : totalAccuredPenalty;
             totalLoanRepaymentAmount = loanRepaymentScheduleModel.getTotalAmount() != null
                     ? loanRepaymentScheduleModel.getTotalAmount().add(totalLoanRepaymentAmount)

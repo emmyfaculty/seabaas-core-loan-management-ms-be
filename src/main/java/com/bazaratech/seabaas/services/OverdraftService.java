@@ -659,7 +659,7 @@ public class OverdraftService {
 
         List<OverdraftContractModel> activeOverdraftContracts = overdraftContractRepository.findAllByStatus("ACTIVE");
         
-        // check for expired overdraft contracts and set to inactive
+        // check for expired overdraft contracts and set to expired
         for (OverdraftContractModel overdraftContract : activeOverdraftContracts) {
            if(overdraftContract.getExpiryDate() != null && overdraftContract.getExpiryDate().isBefore(LocalDateTime.now())){
                overdraftContract.setStatus(OverdraftContractStatus.EXPIRED);
