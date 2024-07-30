@@ -193,6 +193,19 @@ public class LoanController {
     }
 
 
+    @Operation(summary = "Retrieve performing loan to modify by loanId", description = "Retrieve performing loan to modify by loanId")
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "Successful operation", content = {
+                    @Content(mediaType = "application/json", schema = @Schema(implementation = ResponseBodyWrapperDto.class)) }),
+            @ApiResponse(responseCode = "401",description = "Unauthorized", content = { @Content(schema = @Schema()) })
+    })
+    @GetMapping(value = "/performing-loan/modify/{loanId}", produces = MediaType.APPLICATION_JSON_VALUE)
+    public ResponseBodyWrapperDto<LoanResponseBodyDto> getPerformingLoanForModificationByLoanId(@PathVariable("loanId") UUID loanId,
+                                                                                                @RequestParam(value = "loanType", required = false) LoanTypesEnum loanType) {
+
+        return loanService.retrievePerformingForModificationByLoanId(loanId);
+    }
+
 
 
     @Operation(summary = "Create a loan modification request for a performing loan.")
@@ -202,8 +215,8 @@ public class LoanController {
             @ApiResponse(responseCode = "401",description = "Unauthorized", content = { @Content(schema = @Schema()) })
     })
     @PutMapping(value = "/performing-loan/modify/{loanId}",consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
-    public ResponseEntity<ResponseBodyWrapperDto<LoanResponseBodyDto>> createLoanModificationRequest(@Valid @PathVariable UUID loanId,
-                                                                                                     @RequestBody LoanModificationRequest request, BindingResult result
+    public ResponseEntity<ResponseBodyWrapperDto<LoanResponseBodyDto>> createLoanModificationRequest( @PathVariable UUID loanId,
+                                                                                                      @Valid @RequestBody LoanModificationRequest request, BindingResult result
             , @RequestParam(value = "loanType", required = false) LoanTypesEnum loanType){
 
         if (result !=null && result.hasErrors()) {
@@ -355,20 +368,6 @@ public class LoanController {
     }
 
 
-
-
-    @Operation(summary = "Retrieve performing loan to modify by loanId", description = "Retrieve performing loan to modify by loanId")
-    @ApiResponses({
-            @ApiResponse(responseCode = "200", description = "Successful operation", content = {
-                    @Content(mediaType = "application/json", schema = @Schema(implementation = ResponseBodyWrapperDto.class)) }),
-            @ApiResponse(responseCode = "401",description = "Unauthorized", content = { @Content(schema = @Schema()) })
-    })
-    @GetMapping(value = "/performing-loan/modify/{loanId}", produces = MediaType.APPLICATION_JSON_VALUE)
-    public ResponseBodyWrapperDto<LoanResponseBodyDto> getPerformingLoanForModificationByLoanId(@PathVariable("loanId") UUID loanId,
-                                                                       @RequestParam(value = "loanType", required = false) LoanTypesEnum loanType) {
-
-        return loanService.retrievePerformingForModificationByLoanId(loanId);
-    }
 
 
     @Operation(summary = "Retrieve loan request by request ID", description = "Retrieve loan request details by request ID")

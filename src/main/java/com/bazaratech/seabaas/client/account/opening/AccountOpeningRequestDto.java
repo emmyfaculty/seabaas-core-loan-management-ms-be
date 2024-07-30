@@ -11,6 +11,10 @@ import java.math.BigDecimal;
 @Setter
 @JsonIgnoreProperties(ignoreUnknown = true)
 public class AccountOpeningRequestDto {
+
+    @JsonProperty("customerId")
+    private String customerId;
+
     @JsonProperty("accountName")
     private String accountName;
 

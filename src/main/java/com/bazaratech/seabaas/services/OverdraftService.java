@@ -659,7 +659,7 @@ public class OverdraftService {
 
         List<OverdraftContractModel> activeOverdraftContracts = overdraftContractRepository.findAllByStatus("ACTIVE");
         
-        // check for expired overdraft contracts and set to inactive
+        // check for expired overdraft contracts and set to expired
         for (OverdraftContractModel overdraftContract : activeOverdraftContracts) {
            if(overdraftContract.getExpiryDate() != null && overdraftContract.getExpiryDate().isBefore(LocalDateTime.now())){
                overdraftContract.setStatus(OverdraftContractStatus.EXPIRED);
@@ -704,16 +704,14 @@ public class OverdraftService {
                     log.error("Overdraft Session | Error calculating overdraft penal interest: ", e);
                 }
 
-                if(overdraftSession.getLastEodDate() != null){
-                    // get the number of days from the last EOD date
-                    BigDecimal dpd = BigDecimal.valueOf(ChronoUnit.DAYS.between(overdraftSession.getDueDate(), LocalDateTime.now()));
-                    
-                } else {
-                    
-                }
+                // if(overdraftSession.getLastEodDate() != null){
+                //     // get the number of days from the last EOD date
+                //     dpd = BigDecimal.valueOf(ChronoUnit.DAYS.between(overdraftSession.getDueDate(), LocalDateTime.now())); 
+                // } 
                 
 
                 try {
+  
                     BigDecimal interestPeriod  = BigDecimal.valueOf(ChronoUnit.DAYS.between(overdraftSession.getDateCreated().toLocalDateTime(), LocalDateTime.now()));
 
                     BigDecimal overDraftInterest = ((overdraftContract.getInterestRate()
@@ -721,11 +719,13 @@ public class OverdraftService {
                     .divide(BigDecimal.valueOf(365), DECIMAL_RESOLUTION, RoundingMode.HALF_UP))
                     .multiply(overdraftSession.getPrincipal()).multiply(interestPeriod);
 
-                    //BigDecimal interestDifference = Math.abs(overDraftInterest.subtract(overdraftSession.getAccruedInterest()));
-
                     overdraftSession.setAccruedInterest(overdraftSession.getAccruedInterest().add(overDraftInterest));
+                    overdraftSession.setDateUpdated(new Timestamp(System.currentTimeMillis()));
+                    overdraftSession.setLastEodDate(LocalDateTime.now());
+
 
                     if(overDraftInterest.compareTo(BigDecimal.ZERO) > 0){
+                        
                         postJournalInterestAccural(overdraftContract, overDraftInterest);
                     }                  
                 } catch (Exception e) {

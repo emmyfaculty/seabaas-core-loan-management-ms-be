@@ -205,7 +205,7 @@ public class EmailNotificationService {
         users.add(customer);
 
         LoanRepaymentScheduleDto[] loanRequestRepaymentScheduleDtos = repaymentScheduleService.generateLoanRepaymentSchedule(loanRequest.getRequestId(),
-                true, false);
+                true, false, false);
 
         BigDecimal totalRepaymentPrincipleAmount = Arrays.stream(loanRequestRepaymentScheduleDtos)
                 .map(LoanRepaymentScheduleDto::getPrincipal)

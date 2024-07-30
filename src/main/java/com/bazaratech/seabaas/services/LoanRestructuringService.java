@@ -367,6 +367,7 @@ public class LoanRestructuringService {
         RequestBodyWrapperDto requestWrapper = new RequestBodyWrapperDto();
 
         LoanDto loanDto = modelMapper.map(loanModel, LoanDto.class);
+        loanDto.setDisburseAmount(null);
         loanDto.setInterestRate(request.getInterestRate());
         loanDto.setTenorPeriod(request.getTenorPeriod());
         loanDto.setTenorValue(request.getTenorValue());

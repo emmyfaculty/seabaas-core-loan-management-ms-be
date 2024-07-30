@@ -332,10 +332,26 @@ public class LoanLiquidationService {
 
                 BigDecimal remainingOutstandingBal = loanOutstandingBalanceDto.getTotalOutstandingAmountOwed().subtract(loanLiquidationModel.getPrepaymentAmount());
                 loanCopy.setPrincipal(roundBigDecimalAmount(remainingOutstandingBal));
-                loanCopy.setTenorValue(loanOutstandingBalanceDto.getRemainingTenorCount());
+                //This is the number of repayments that are not yet due
+                loanCopy.setTenorValue(loanOutstandingBalanceDto.getRemainingRepaymentPeriods());
                 loanCopy.setEquityContributionRequired(false);
                 loanCopy.setEquityContribution(null);
-                loanRepaymentScheduleService.generateLoanRepaymentSchedule(loanCopy, false, true);
+                loanCopy.setRepaymentStartDate(loanOutstandingBalanceDto.getLastDueDate());
+
+                if (remainingOutstandingBal.compareTo(BigDecimal.ZERO) == 0) {
+                    log.info("Closing off loan because loan outstanding balance has been cleared");
+                    persistLoanRepaymentSchedule (loanOutstandingBalanceDto);
+                    loan.setStatus(LoanStatus.CLOSED_PAID_OFF);
+                    loan.setApplicationStage(LoanActivityState.CLOSED);
+                    loan.setLoanRequestType(LoanRequestType.PARTIAL_LIQUIDATION);
+                    loanRepository.save(loan);
+                }
+
+
+                if (loanCopy.getTenorValue() > 0) {
+                    log.info("LoanLiquidationService | ReviewPartialLoanLiquidation:  Generating repayment schedule ");
+                    loanRepaymentScheduleService.generateLoanRepaymentSchedule(loanCopy, false, false, true);
+                }
 
                 loanLiquidationModel.setStatus(LiquidationStatus.APPROVED);
                 loanLiquidationModel.setTotalPaidPrincipal(repaidAmountsDto.getRepaidPrincipal());
@@ -527,11 +543,11 @@ public class LoanLiquidationService {
             throw new LoanLiquidationException("Customer has insufficient balance to liquidate loan", HttpStatus.BAD_REQUEST);
         }
 
-        if (loanOutstandingBalanceDto.isAScheduledRepaymentDue()) {
-            throw new LoanLiquidationException("Customer still has some scheduled repayments that have not been made", HttpStatus.BAD_REQUEST);
-        } else if (loanOutstandingBalanceDto.isAScheduledRepaymentLate()) {
-            throw new LoanLiquidationException("Customer still has some pending payments associated with the loan", HttpStatus.BAD_REQUEST);
-        }
+//        if (loanOutstandingBalanceDto.isAScheduledRepaymentDue()) {
+//            throw new LoanLiquidationException("Customer still has some scheduled repayments that have not been made", HttpStatus.BAD_REQUEST);
+//        } else if (loanOutstandingBalanceDto.isAScheduledRepaymentLate()) {
+//            throw new LoanLiquidationException("Customer still has some pending payments associated with the loan", HttpStatus.BAD_REQUEST);
+//        }
     }
 
     private LoanLiquidationModel buildLoanLiquidationModel(LoanModel loanModel, LoanOutstandingBalanceDto loanOutstandingBalanceDto,
@@ -602,7 +618,14 @@ public class LoanLiquidationService {
             totalPrincipalOwed = remainingPrepaymentAmount.min(totalPrincipalOwed);
         }
 
-        ProductResponseDto productResponseDto = productDetails.retrieveProductDetails(loan.getProductId());
+        ProductResponseDto productResponseDto;
+        try {
+            productResponseDto = productDetails.retrieveProductDetails(loan.getProductId());
+
+        } catch (NotFoundException ex) {
+        log.error("Error while retrieving product details: {}", ex.getMessage());
+        throw new NotFoundException("Product with product id: " + loan.getProductId() + " not found");
+        }
 
         String debitAccountNumber = loan.getRepaymentAcct();
 

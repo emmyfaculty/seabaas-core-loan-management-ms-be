@@ -90,8 +90,18 @@ public class GlobalExceptionHandler {
         return new ResponseEntity<>(new ErrorResponse(exception.getHttpStatus(),exception.getLocalizedMessage()),exception.getHttpStatus());
     }
 
+
     @ExceptionHandler(value = LoanModificationException.class)
     public ResponseEntity<Object> handleLoanModificationException(LoanModificationException exception) {
+        // converting the stack trace to String
+        StringWriter stringWriter = new StringWriter();
+        PrintWriter printWriter = new PrintWriter(stringWriter);
+        exception.printStackTrace(printWriter);
+        return new ResponseEntity<>(new ErrorResponse(exception.getHttpStatus(),exception.getLocalizedMessage()),exception.getHttpStatus());
+    }
+
+    @ExceptionHandler(value = AccountOperationException.class)
+    public ResponseEntity<Object> handleAccountOperationException(LoanModificationException exception) {
         // converting the stack trace to String
         StringWriter stringWriter = new StringWriter();
         PrintWriter printWriter = new PrintWriter(stringWriter);
@@ -116,5 +126,13 @@ public class GlobalExceptionHandler {
         PrintWriter printWriter = new PrintWriter(stringWriter);
         exception.printStackTrace(printWriter);
         return new ResponseEntity<>(new ErrorResponse(status,exception.getMessage()),status);
+    }
+
+    @ExceptionHandler(CustomerKYCException.class)
+    public ResponseEntity<Object> handleCustomerKYCExceptions(CustomerKYCException exception) {
+        StringWriter stringWriter = new StringWriter();
+        PrintWriter printWriter = new PrintWriter(stringWriter);
+        exception.printStackTrace(printWriter);
+        return new ResponseEntity<>(new ErrorResponse(exception.getHttpStatus(),exception.getMessage()),exception.getHttpStatus());
     }
 }
