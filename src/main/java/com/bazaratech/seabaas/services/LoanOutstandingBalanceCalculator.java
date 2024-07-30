@@ -23,6 +23,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
 import java.math.BigDecimal;
+import java.time.LocalDateTime;
 import java.util.*;
 
 import static com.bazaratech.seabaas.util.CommonUtil.*;
@@ -46,9 +47,14 @@ public class LoanOutstandingBalanceCalculator {
     public LoanOutstandingBalanceDto calculate(LoanModel loan, String token) {
 
         List<LoanRepaymentScheduleModel> loanRepaymentSchedule = loanRepaymentScheduleRepository
-                .findByLoanId(loan.getLoanId());
+                .findByLoanIdOrderByDueDateAsc(loan.getLoanId());
 
         List<OutstandingBalPaidPerScheduleDto> balPaidPerScheduleList = new ArrayList<>();
+        LocalDateTime lastDueDateTime = null;
+
+        if (!loanRepaymentSchedule.isEmpty()) {
+            lastDueDateTime = loanRepaymentSchedule.get(0).getDueDate();
+        }
 
         HashMap<String, TaxResponseBodyDto> taxResponsesCacheMap = new HashMap<>();
         HashMap<String, ChargeResponseBodyDto> chargeResponseCacheMap = new HashMap<>();
@@ -59,7 +65,7 @@ public class LoanOutstandingBalanceCalculator {
         BigDecimal totalInterestOwed =  BigDecimal.ZERO;
         BigDecimal totalInterestAccrued =  BigDecimal.ZERO;
 //        BigDecimal totalPrincipalOwed =  BigDecimal.ZERO;
-        int remainingTenor = 0;
+        int remainingRepaymentPeriods = 0;
 
         BigDecimal totalPenalty =  BigDecimal.ZERO;
 
@@ -67,12 +73,17 @@ public class LoanOutstandingBalanceCalculator {
 
             if (!schedule.getPaymentStatus().equals(LoanRepaymentStatus.PAID)) {
 
-                if (schedule.getPaymentStatus().equals(LoanRepaymentStatus.DUE)) {
-                    loanOutstandingBalanceDto.setAScheduledRepaymentDue(true);
-                } else if (schedule.getPaymentStatus().equals(LoanRepaymentStatus.LATE)) {
-                    loanOutstandingBalanceDto.setAScheduledRepaymentLate(true);
-                } else if (schedule.getPaymentStatus().equals(LoanRepaymentStatus.NOT_DUE)) {
-                    remainingTenor++;
+                if (schedule.getPaymentStatus().equals(LoanRepaymentStatus.NOT_DUE)) {
+                    remainingRepaymentPeriods++;
+                } else {
+                    if (schedule.getDueDate() != null && lastDueDateTime != null && schedule.getDueDate().isAfter(lastDueDateTime)) {
+                        lastDueDateTime = schedule.getDueDate();
+                    }
+                    if (schedule.getPaymentStatus().equals(LoanRepaymentStatus.DUE)) {
+                        loanOutstandingBalanceDto.setAScheduledRepaymentDue(true);
+                    } else if (schedule.getPaymentStatus().equals(LoanRepaymentStatus.LATE)) {
+                        loanOutstandingBalanceDto.setAScheduledRepaymentLate(true);
+                    }
                 }
 
                 BigDecimal interestOwedPerSchedule = schedule.getInterest();
@@ -83,7 +94,7 @@ public class LoanOutstandingBalanceCalculator {
 
                 BigDecimal penaltyPerSchedule;
 
-                if (LoanRepaymentStatus.PARTIALLY_PAID == schedule.getPaymentStatus()) {
+                if (LoanRepaymentStatus.PARTIALLY_PAID.equals(schedule.getPaymentStatus())) {
                     interestOwedPerSchedule = schedule.getInterest().subtract(schedule.getInterestPaid() == null ? BigDecimal.ZERO : schedule.getInterestPaid());
                     principalOwedPerSchedule = schedule.getPrincipal().subtract(schedule.getPrincipalPaid() == null ? BigDecimal.ZERO : schedule.getPrincipalPaid());
                     BigDecimal interestAccrued = schedule.getInterestAccrued() == null ? BigDecimal.ZERO : schedule.getInterestAccrued();
@@ -93,7 +104,7 @@ public class LoanOutstandingBalanceCalculator {
 
                 totalInterestAccrued = totalInterestAccrued.add(interestAccruedPerSchedule);
 
-                if (schedule.getPaymentStatus() == LoanRepaymentStatus.LATE) {
+                if (LoanRepaymentStatus.LATE.equals(schedule.getPaymentStatus())) {
                     penaltyPerSchedule = (schedule.getPenalty() == null ? BigDecimal.ZERO : schedule.getPenalty())
                             .subtract(schedule.getPenaltyPaid() == null ? BigDecimal.ZERO : schedule.getPenaltyPaid());
                     totalPenalty = totalPenalty.add(penaltyPerSchedule);
@@ -112,6 +123,10 @@ public class LoanOutstandingBalanceCalculator {
                     balPaidPerScheduleList.add(balPaidPerScheduleDto);
 
 
+            } else {
+                if (schedule.getDueDate() != null && lastDueDateTime != null && schedule.getDueDate().isAfter(lastDueDateTime)) {
+                    lastDueDateTime = schedule.getDueDate();
+                }
             }
         }
 
@@ -132,7 +147,10 @@ public class LoanOutstandingBalanceCalculator {
         loanOutstandingBalanceDto.setLoanRepaymentSchedule(loanRepaymentSchedule);
         loanOutstandingBalanceDto.setTotalInterestOwed(roundBigDecimalAmount(totalInterestOwed));
         loanOutstandingBalanceDto.setBalPaidPerScheduleDtoList(balPaidPerScheduleList);
-        loanOutstandingBalanceDto.setRemainingTenorCount(remainingTenor);
+        loanOutstandingBalanceDto.setRemainingRepaymentPeriods(remainingRepaymentPeriods);
+        loanOutstandingBalanceDto.setRemainingTenorCountInDays(convertRemainingRepaymentFrequencyToTenorInDays(remainingRepaymentPeriods,
+                loan.getRepaymentFrequency(), loan.getCustomTenorDuration()));
+        loanOutstandingBalanceDto.setLastDueDate(lastDueDateTime == null ? null : lastDueDateTime.toLocalDate());
         return loanOutstandingBalanceDto;
     }
 

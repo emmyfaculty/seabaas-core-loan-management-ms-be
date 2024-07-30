@@ -73,7 +73,7 @@ public class LoanRepaymentScheduleService {
 
     public LoanRepaymentScheduleDto[] generateLoanRepaymentSchedule(UUID loanId,
             Boolean isLoanRequest,
-            Boolean isPartLiquidation) {
+            Boolean isLoanModification, Boolean isPartialLiquidation) {
 
         Optional<LoanModel> loanOptional = Optional.empty();
         Optional<LoanRequestModel> reqOptional = Optional.empty();
@@ -98,7 +98,7 @@ public class LoanRepaymentScheduleService {
             }
 
             return generateLoanRepaymentSchedule(loanDetails, isLoanRequest,
-                    isPartLiquidation);
+                    isLoanModification, isPartialLiquidation);
 
         } else if (!(reqOptional == null) && reqOptional.isPresent()) {
             LoanModel loanDetails = new LoanModel();
@@ -113,7 +113,7 @@ public class LoanRepaymentScheduleService {
             }
 
             return generateLoanRepaymentSchedule(loanDetails, isLoanRequest,
-                    isPartLiquidation);
+                    isLoanModification, isPartialLiquidation);
 
         } else {
             UserProfileDto userProfile = CommonUtil.getCurrentUserProfile();
@@ -130,7 +130,7 @@ public class LoanRepaymentScheduleService {
 
     public LoanRepaymentScheduleDto[] generateLoanRepaymentSchedule(RepaymentScheduleRequestDto request,
             Boolean isLoanRequest,
-            Boolean isPartLiquidation) {
+            Boolean isLoanModification, Boolean isPartialLiquidation) {
 
         // Create a LoanModel to generate repayment schedule on the fly
         // Copying all the other loan feilds from original loan
@@ -157,11 +157,11 @@ public class LoanRepaymentScheduleService {
         oldLoanRequest.setRepaymentStartDate(request.getRepaymentStartDate());
 
         return generateLoanRepaymentSchedule(oldLoanRequest, isLoanRequest,
-                isPartLiquidation);
+                isLoanModification, isPartialLiquidation);
     }
 
     public LoanRepaymentScheduleDto[] generateLoanRepaymentSchedule(LoanModel loanDetails,
-            Boolean isLoanRequest, Boolean isPartLiquidation) {
+            Boolean isLoanRequest, Boolean isLoanModification, Boolean isPartialLiquidation) {
 
         UserProfileDto userProfile = CommonUtil.getCurrentUserProfile();
         String token = CommonUtil.getCurrentUserToken();
@@ -186,9 +186,14 @@ public class LoanRepaymentScheduleService {
         BigDecimal periodicRepaymentAmount;
         BigDecimal loanPrincipal; // loan principal declared here
 
-        EffectiveLoanDetailsDto effectiveInterestRatePerPeriod = getEffectiveLoanDetails(loanDetails);
-        RepaymentDateDto repaymentDateDto = calculateFirstRepaymentDate(loanDetails,
-                effectiveInterestRatePerPeriod.getTenorInRepaymentPeriodTerms(), startDate);
+
+        EffectiveLoanDetailsDto effectiveInterestRatePerPeriod = getEffectiveLoanDetails(loanDetails, isPartialLiquidation);
+
+        RepaymentDateDto  repaymentDateDto = calculateFirstRepaymentDate(loanDetails,
+                effectiveInterestRatePerPeriod.getTenorInRepaymentPeriodTerms(), startDate, isPartialLiquidation);
+
+
+
         LoanRepaymentScheduleDto[] finalLoanSchedule = new LoanRepaymentScheduleDto[repaymentDateDto
                 .getRemainTenure()];
 
@@ -237,7 +242,7 @@ public class LoanRepaymentScheduleService {
 
             BigDecimal additonalInterestOnFirstRepayment = BigDecimal.ZERO;
 
-            if (startDate.isAfter(LocalDate.now())) {
+            if (startDate.isAfter(LocalDate.now()) && !(isPartialLiquidation || isLoanModification)) {
                 additonalInterestOnFirstRepayment = loanPrincipal
                         .multiply(effectiveInterestRatePerPeriod.getDailyRate()
                                 .multiply(BigDecimal.valueOf(ChronoUnit.DAYS.between(LocalDate.now(), startDate))));
@@ -531,7 +536,7 @@ public class LoanRepaymentScheduleService {
 
             if (!isLoanRequest) {
                 updateLoanRepaymentSchedule(loanDetails.getLoanId(), finalLoanSchedule, loanDetails,
-                        repaymentDateDto.getStartDate(), isPartLiquidation);
+                        repaymentDateDto.getStartDate(), isLoanModification);
             }
 
             return finalLoanSchedule;
@@ -544,7 +549,7 @@ public class LoanRepaymentScheduleService {
 
         if (!isLoanRequest) {
             updateLoanRepaymentSchedule(loanDetails.getLoanId(), finalLoanSchedule, loanDetails,
-                    repaymentDateDto.getStartDate(), isPartLiquidation);
+                    repaymentDateDto.getStartDate(), isLoanModification);
         }
 
         return finalLoanSchedule;
@@ -552,8 +557,18 @@ public class LoanRepaymentScheduleService {
     }
 
     private RepaymentDateDto calculateFirstRepaymentDate(LoanModel loanDetails, int effectiveTenor,
-            LocalDate startDate) {
+            LocalDate startDate, boolean isPartialLiquidation) {
         // LocalDate starDate = LocalDate.now();
+        RepaymentDateDto repaymentDateDto = new RepaymentDateDto();
+
+        if (isPartialLiquidation) {
+            repaymentDateDto.setRemainTenure(loanDetails.getTenorValue());
+            repaymentDateDto.setStartDate(loanDetails.getRepaymentStartDate());
+
+            log.info("partial liquidation remainTenure: {}", repaymentDateDto.getRemainTenure());
+            log.info("partial liquidation start date - last due date: {}", repaymentDateDto.getStartDate());
+            return repaymentDateDto;
+        }
 
         int remainTenure = effectiveTenor;
         int moratoriumTenor = loanDetails.getMoratoriumValue();
@@ -723,112 +738,153 @@ public class LoanRepaymentScheduleService {
         log.info("remainTenure: {}", remainTenure);
         log.info("final start date: {}", startDate);
 
-        RepaymentDateDto repaymentDateDto = new RepaymentDateDto();
+
         repaymentDateDto.setStartDate(startDate);
         repaymentDateDto.setRemainTenure(remainTenure);
         return repaymentDateDto;
 
     }
 
-    public static EffectiveLoanDetailsDto getEffectiveLoanDetails(LoanModel loanDetails) {
-        BigDecimal periodRate = BigDecimal.ZERO;
-        BigDecimal dailyRate = BigDecimal.ZERO;
-        int tenorInRepaymentFrequencyTerms = 0;
-        BigDecimal denominator = BigDecimal.ZERO;
-        int totalTenorInDays = 0;
+    /**
+     *
+     * This would be decommissioned for now
+     */
+//    public static EffectiveLoanDetailsDto getEffectiveLoanDetails(LoanModel loanDetails) {
+//        BigDecimal periodRate = BigDecimal.ZERO;
+//        BigDecimal dailyRate = BigDecimal.ZERO;
+//        int tenorInRepaymentFrequencyTerms = 0;
+//        BigDecimal denominator = BigDecimal.ZERO;
+//        int totalTenorInDays = 0;
+//
+//        switch (loanDetails.getRepaymentFrequency()) {
+//            case DAILY -> {
+//                tenorInRepaymentFrequencyTerms = convertLoanTenorToRepaymentFrequencyPeriod(
+//                        LoanRepaymentFrequency.DAILY,
+//                        loanDetails.getTenorPeriod(), loanDetails.getTenorValue(), loanDetails);
+//                denominator = BigDecimal.valueOf(100L * CommonUtil.DAYS_IN_YEAR);
+//                totalTenorInDays = loanDetails.getTenorValue();
+//            }
+//            case WEEKLY -> {
+//                tenorInRepaymentFrequencyTerms = convertLoanTenorToRepaymentFrequencyPeriod(
+//                        LoanRepaymentFrequency.WEEKLY,
+//                        loanDetails.getTenorPeriod(), loanDetails.getTenorValue(), loanDetails);
+//                denominator = BigDecimal.valueOf(100L * CommonUtil.WEEKS_IN_YEAR);
+//                totalTenorInDays = loanDetails.getTenorValue() * CommonUtil.DAYS_IN_WEEK;
+//            }
+//            case MONTHLY -> {
+//                tenorInRepaymentFrequencyTerms = convertLoanTenorToRepaymentFrequencyPeriod(
+//                        LoanRepaymentFrequency.MONTHLY,
+//                        loanDetails.getTenorPeriod(), loanDetails.getTenorValue(), loanDetails);
+//                denominator = BigDecimal.valueOf(100L * CommonUtil.MONTHS_IN_YEAR);
+//                totalTenorInDays = loanDetails.getTenorValue() * CommonUtil.DAYS_IN_MONTH;
+//            }
+//            case QUARTERLY -> {
+//                tenorInRepaymentFrequencyTerms = convertLoanTenorToRepaymentFrequencyPeriod(
+//                        LoanRepaymentFrequency.QUARTERLY,
+//                        loanDetails.getTenorPeriod(), loanDetails.getTenorValue(), loanDetails);
+//                denominator = BigDecimal.valueOf((100L * CommonUtil.MONTHS_IN_YEAR) / CommonUtil.MONTHS_IN_QUARTER);
+//                totalTenorInDays = loanDetails.getTenorValue() * CommonUtil.DAYS_IN_MONTH
+//                        * CommonUtil.MONTHS_IN_QUARTER;
+//            }
+//            case BI_ANNUALLY -> {
+//                tenorInRepaymentFrequencyTerms = convertLoanTenorToRepaymentFrequencyPeriod(
+//                        LoanRepaymentFrequency.BI_ANNUALLY,
+//                        loanDetails.getTenorPeriod(), loanDetails.getTenorValue(), loanDetails);
+//                denominator = BigDecimal.valueOf((100L * CommonUtil.MONTHS_IN_YEAR) / CommonUtil.MONTHS_IN_HALF_YEAR);
+//                totalTenorInDays = loanDetails.getTenorValue() * CommonUtil.DAYS_IN_MONTH
+//                        * CommonUtil.MONTHS_IN_HALF_YEAR;
+//            }
+//            case ANNUALLY -> {
+//                tenorInRepaymentFrequencyTerms = convertLoanTenorToRepaymentFrequencyPeriod(
+//                        LoanRepaymentFrequency.ANNUALLY,
+//                        loanDetails.getTenorPeriod(), loanDetails.getTenorValue(), loanDetails);
+//                denominator = BigDecimal.valueOf(100);
+//                totalTenorInDays = loanDetails.getTenorValue() * CommonUtil.DAYS_IN_YEAR;
+//            }
+//            case CUSTOM -> {
+//                switch (loanDetails.getCustomTenorDuration()) {
+//                    case WEEKS -> {
+//                        denominator = BigDecimal.valueOf(100L * CommonUtil.WEEKS_IN_YEAR);
+//                        totalTenorInDays = loanDetails.getTenorValue() * CommonUtil.DAYS_IN_WEEK;
+//                        tenorInRepaymentFrequencyTerms = convertLoanTenorToRepaymentFrequencyPeriod(
+//                                LoanRepaymentFrequency.WEEKLY,
+//                                loanDetails.getTenorPeriod(), loanDetails.getTenorValue(), loanDetails);
+//                    }
+//                    case MONTHS -> {
+//                        denominator = BigDecimal.valueOf(100L * CommonUtil.MONTHS_IN_YEAR);
+//                        totalTenorInDays = loanDetails.getTenorValue() * CommonUtil.DAYS_IN_MONTH;
+//                        tenorInRepaymentFrequencyTerms = convertLoanTenorToRepaymentFrequencyPeriod(
+//                                LoanRepaymentFrequency.MONTHLY,
+//                                loanDetails.getTenorPeriod(), loanDetails.getTenorValue(), loanDetails);
+//                    }
+//                    case QUARTERS -> {
+//                        denominator = BigDecimal
+//                                .valueOf((100 * CommonUtil.MONTHS_IN_YEAR) / CommonUtil.MONTHS_IN_QUARTER);
+//                        totalTenorInDays = loanDetails.getTenorValue() * CommonUtil.DAYS_IN_MONTH
+//                                * CommonUtil.MONTHS_IN_QUARTER;
+//                        tenorInRepaymentFrequencyTerms = convertLoanTenorToRepaymentFrequencyPeriod(
+//                                LoanRepaymentFrequency.QUARTERLY,
+//                                loanDetails.getTenorPeriod(), loanDetails.getTenorValue(), loanDetails);
+//                    }
+//                    case YEARS -> {
+//                        denominator = BigDecimal.valueOf(100);
+//                        totalTenorInDays = loanDetails.getTenorValue() * CommonUtil.DAYS_IN_YEAR;
+//                        tenorInRepaymentFrequencyTerms = convertLoanTenorToRepaymentFrequencyPeriod(
+//                                LoanRepaymentFrequency.ANNUALLY,
+//                                loanDetails.getTenorPeriod(), loanDetails.getTenorValue(), loanDetails);
+//                    }
+//                }
+//            }
+//        }
+//
+//        BigDecimal interestRate = loanDetails.getInterestRate();
+//
+//        log.info("interestRate: {}", interestRate);
+//        log.info("denominator: {}", denominator);
+//
+//        if (interestRate != null && interestRate.compareTo(BigDecimal.ZERO) != 0) {
+//            periodRate = interestRate.divide(denominator, 6, RoundingMode.HALF_UP);
+//            dailyRate = interestRate.divide(BigDecimal.valueOf(CommonUtil.DAYS_IN_YEAR), 6, RoundingMode.HALF_UP);
+//        }
+//
+//        log.info("daily rate: {}", periodRate);
+//
+//        EffectiveLoanDetailsDto effectiveLoanDetails = new EffectiveLoanDetailsDto();
+//        effectiveLoanDetails.setPeriodRate(periodRate);
+//        effectiveLoanDetails.setTenorInRepaymentPeriodTerms(tenorInRepaymentFrequencyTerms);
+//        effectiveLoanDetails.setDailyRate(dailyRate);
+//        effectiveLoanDetails.setTotalTenorInDays(totalTenorInDays);
+//
+//        return effectiveLoanDetails;
+//    }
 
-        switch (loanDetails.getRepaymentFrequency()) {
-            case DAILY -> {
-                tenorInRepaymentFrequencyTerms = convertLoanTenorToRepaymentFrequencyPeriod(
-                        LoanRepaymentFrequency.DAILY,
-                        loanDetails.getTenorPeriod(), loanDetails.getTenorValue(), loanDetails);
-                denominator = BigDecimal.valueOf(100L * CommonUtil.DAYS_IN_YEAR);
-                totalTenorInDays = loanDetails.getTenorValue();
-            }
-            case WEEKLY -> {
-                tenorInRepaymentFrequencyTerms = convertLoanTenorToRepaymentFrequencyPeriod(
-                        LoanRepaymentFrequency.WEEKLY,
-                        loanDetails.getTenorPeriod(), loanDetails.getTenorValue(), loanDetails);
-                denominator = BigDecimal.valueOf(100L * CommonUtil.WEEKS_IN_YEAR);
-                totalTenorInDays = loanDetails.getTenorValue() * CommonUtil.DAYS_IN_WEEK;
-            }
-            case MONTHLY -> {
-                tenorInRepaymentFrequencyTerms = convertLoanTenorToRepaymentFrequencyPeriod(
-                        LoanRepaymentFrequency.MONTHLY,
-                        loanDetails.getTenorPeriod(), loanDetails.getTenorValue(), loanDetails);
-                denominator = BigDecimal.valueOf(100L * CommonUtil.MONTHS_IN_YEAR);
-                totalTenorInDays = loanDetails.getTenorValue() * CommonUtil.DAYS_IN_MONTH;
-            }
-            case QUARTERLY -> {
-                tenorInRepaymentFrequencyTerms = convertLoanTenorToRepaymentFrequencyPeriod(
-                        LoanRepaymentFrequency.QUARTERLY,
-                        loanDetails.getTenorPeriod(), loanDetails.getTenorValue(), loanDetails);
-                denominator = BigDecimal.valueOf((100L * CommonUtil.MONTHS_IN_YEAR) / CommonUtil.MONTHS_IN_QUARTER);
-                totalTenorInDays = loanDetails.getTenorValue() * CommonUtil.DAYS_IN_MONTH
-                        * CommonUtil.MONTHS_IN_QUARTER;
-            }
-            case BI_ANNUALLY -> {
-                tenorInRepaymentFrequencyTerms = convertLoanTenorToRepaymentFrequencyPeriod(
-                        LoanRepaymentFrequency.BI_ANNUALLY,
-                        loanDetails.getTenorPeriod(), loanDetails.getTenorValue(), loanDetails);
-                denominator = BigDecimal.valueOf((100L * CommonUtil.MONTHS_IN_YEAR) / CommonUtil.MONTHS_IN_HALF_YEAR);
-                totalTenorInDays = loanDetails.getTenorValue() * CommonUtil.DAYS_IN_MONTH
-                        * CommonUtil.MONTHS_IN_HALF_YEAR;
-            }
-            case ANNUALLY -> {
-                tenorInRepaymentFrequencyTerms = convertLoanTenorToRepaymentFrequencyPeriod(
-                        LoanRepaymentFrequency.ANNUALLY,
-                        loanDetails.getTenorPeriod(), loanDetails.getTenorValue(), loanDetails);
-                denominator = BigDecimal.valueOf(100);
-                totalTenorInDays = loanDetails.getTenorValue() * CommonUtil.DAYS_IN_YEAR;
-            }
-            case CUSTOM -> {
-                switch (loanDetails.getCustomTenorDuration()) {
-                    case WEEKS -> {
-                        denominator = BigDecimal.valueOf(100L * CommonUtil.WEEKS_IN_YEAR);
-                        totalTenorInDays = loanDetails.getTenorValue() * CommonUtil.DAYS_IN_WEEK;
-                        tenorInRepaymentFrequencyTerms = convertLoanTenorToRepaymentFrequencyPeriod(
-                                LoanRepaymentFrequency.WEEKLY,
-                                loanDetails.getTenorPeriod(), loanDetails.getTenorValue(), loanDetails);
-                    }
-                    case MONTHS -> {
-                        denominator = BigDecimal.valueOf(100L * CommonUtil.MONTHS_IN_YEAR);
-                        totalTenorInDays = loanDetails.getTenorValue() * CommonUtil.DAYS_IN_MONTH;
-                        tenorInRepaymentFrequencyTerms = convertLoanTenorToRepaymentFrequencyPeriod(
-                                LoanRepaymentFrequency.MONTHLY,
-                                loanDetails.getTenorPeriod(), loanDetails.getTenorValue(), loanDetails);
-                    }
-                    case QUARTERS -> {
-                        denominator = BigDecimal
-                                .valueOf((100 * CommonUtil.MONTHS_IN_YEAR) / CommonUtil.MONTHS_IN_QUARTER);
-                        totalTenorInDays = loanDetails.getTenorValue() * CommonUtil.DAYS_IN_MONTH
-                                * CommonUtil.MONTHS_IN_QUARTER;
-                        tenorInRepaymentFrequencyTerms = convertLoanTenorToRepaymentFrequencyPeriod(
-                                LoanRepaymentFrequency.QUARTERLY,
-                                loanDetails.getTenorPeriod(), loanDetails.getTenorValue(), loanDetails);
-                    }
-                    case YEARS -> {
-                        denominator = BigDecimal.valueOf(100);
-                        totalTenorInDays = loanDetails.getTenorValue() * CommonUtil.DAYS_IN_YEAR;
-                        tenorInRepaymentFrequencyTerms = convertLoanTenorToRepaymentFrequencyPeriod(
-                                LoanRepaymentFrequency.ANNUALLY,
-                                loanDetails.getTenorPeriod(), loanDetails.getTenorValue(), loanDetails);
-                    }
-                }
-            }
+    /////////////////////////////////////////////////////////////
+
+    public static EffectiveLoanDetailsDto getEffectiveLoanDetails(LoanModel loanDetails, Boolean isPartialLiquidation) {
+        int tenorInRepaymentFrequencyTerms;
+
+        if (isPartialLiquidation) {
+            //TenorInRepaymentPeriodTerms set here is the remaining repayment frequency on the schedule
+            tenorInRepaymentFrequencyTerms = loanDetails.getTenorValue();
+
+        } else {
+            tenorInRepaymentFrequencyTerms = convertLoanTenorToRepaymentFrequencyPeriod(
+                    loanDetails.getRepaymentFrequency(),
+                    loanDetails.getTenorPeriod(),
+                    loanDetails.getTenorValue(),
+                    loanDetails
+            );
         }
 
-        BigDecimal interestRate = loanDetails.getInterestRate();
 
-        log.info("interestRate: {}", interestRate);
-        log.info("denominator: {}", denominator);
+        BigDecimal periodRate = calculateEffectiveRate(loanDetails.getInterestRate(), loanDetails.getRepaymentFrequency(), loanDetails.getCustomTenorDuration());
+        BigDecimal dailyRate = calculateEffectiveRate(loanDetails.getInterestRate(), LoanRepaymentFrequency.DAILY, loanDetails.getCustomTenorDuration());
 
-        if (interestRate != null && interestRate.compareTo(BigDecimal.ZERO) != 0) {
-            periodRate = interestRate.divide(denominator, 6, RoundingMode.HALF_UP);
-            dailyRate = interestRate.divide(BigDecimal.valueOf(CommonUtil.DAYS_IN_YEAR), 6, RoundingMode.HALF_UP);
-        }
+        int totalTenorInDays = calculateTotalTenorInDays(loanDetails);
 
-        log.info("daily rate: {}", periodRate);
+        log.info("interestRate: {}", loanDetails.getInterestRate());
+        log.info("period rate: {}", periodRate);
+        log.info("daily rate: {}", dailyRate);
 
         EffectiveLoanDetailsDto effectiveLoanDetails = new EffectiveLoanDetailsDto();
         effectiveLoanDetails.setPeriodRate(periodRate);
@@ -837,6 +893,47 @@ public class LoanRepaymentScheduleService {
         effectiveLoanDetails.setTotalTenorInDays(totalTenorInDays);
 
         return effectiveLoanDetails;
+    }
+
+    public static int calculateTotalTenorInDays(LoanModel loanDetails) {
+        return switch (loanDetails.getRepaymentFrequency()) {
+            case DAILY -> loanDetails.getTenorValue();
+            case WEEKLY -> loanDetails.getTenorValue() * CommonUtil.DAYS_IN_WEEK;
+            case MONTHLY -> loanDetails.getTenorValue() * CommonUtil.DAYS_IN_MONTH;
+            case QUARTERLY -> loanDetails.getTenorValue() * CommonUtil.DAYS_IN_MONTH * CommonUtil.MONTHS_IN_QUARTER;
+            case BI_ANNUALLY -> loanDetails.getTenorValue() * CommonUtil.DAYS_IN_MONTH * CommonUtil.MONTHS_IN_HALF_YEAR;
+            case ANNUALLY -> loanDetails.getTenorValue() * CommonUtil.DAYS_IN_YEAR;
+            case CUSTOM -> switch (loanDetails.getCustomTenorDuration()) {
+                case WEEKS -> loanDetails.getTenorValue() * CommonUtil.DAYS_IN_WEEK;
+                case MONTHS -> loanDetails.getTenorValue() * CommonUtil.DAYS_IN_MONTH;
+                case QUARTERS -> loanDetails.getTenorValue() * CommonUtil.DAYS_IN_MONTH * CommonUtil.MONTHS_IN_QUARTER;
+                case YEARS -> loanDetails.getTenorValue() * CommonUtil.DAYS_IN_YEAR;
+            };
+        };
+    }
+
+
+    public static BigDecimal calculateEffectiveRate(BigDecimal interestRate, LoanRepaymentFrequency repaymentFrequency, LoanCustomTenorPeriod customTenorDuration) {
+        BigDecimal denominator = switch (repaymentFrequency) {
+            case DAILY -> BigDecimal.valueOf(100L * CommonUtil.DAYS_IN_YEAR);
+            case WEEKLY -> BigDecimal.valueOf(100L * CommonUtil.WEEKS_IN_YEAR);
+            case MONTHLY -> BigDecimal.valueOf(100L * CommonUtil.MONTHS_IN_YEAR);
+            case QUARTERLY -> BigDecimal.valueOf((100L * CommonUtil.MONTHS_IN_YEAR) / CommonUtil.MONTHS_IN_QUARTER);
+            case BI_ANNUALLY -> BigDecimal.valueOf((100L * CommonUtil.MONTHS_IN_YEAR) / CommonUtil.MONTHS_IN_HALF_YEAR);
+            case ANNUALLY -> BigDecimal.valueOf(100);
+            case CUSTOM -> switch (customTenorDuration) {
+                case WEEKS -> BigDecimal.valueOf(100L * CommonUtil.WEEKS_IN_YEAR);
+                case MONTHS -> BigDecimal.valueOf(100L * CommonUtil.MONTHS_IN_YEAR);
+                case QUARTERS -> BigDecimal.valueOf((100 * CommonUtil.MONTHS_IN_YEAR) / CommonUtil.MONTHS_IN_QUARTER);
+                case YEARS -> BigDecimal.valueOf(100);
+            };
+        };
+
+        if (interestRate != null && interestRate.compareTo(BigDecimal.ZERO) != 0) {
+            return interestRate.divide(denominator, 6, RoundingMode.HALF_UP);
+        }
+
+        return BigDecimal.ZERO;
     }
 
     public static int getGracePeriodInDays(ProductResponseDto productResponseDto) {
@@ -1024,10 +1121,10 @@ public class LoanRepaymentScheduleService {
     }
 
     private void updateLoanRepaymentSchedule(UUID loanId, LoanRepaymentScheduleDto[] loanRepaymentSchedule,
-            LoanModel loanDetails, LocalDate startDate, boolean isPartLiquidation) {
+            LoanModel loanDetails, LocalDate startDate, boolean isLoanModification) {
 
         // get all accured interest
-        if (isPartLiquidation) {
+        if (isLoanModification) {
             BigDecimal totalInterestOnLoan = this.loanRepaymentScheduleRepository.getAccruedInterestSum(loanId);
             loanRepaymentSchedule[0].setAccuredInterest(totalInterestOnLoan);
         } else {

@@ -991,97 +991,6 @@ public class CommonUtil {
         return additionalFacilityUpdate.get();
     }
 
-    public static int convertRepayemntFrequencyToLoanTenorPeriod(LoanRepaymentFrequency loanRepaymentFrequency,
-            LoanTenorPeriod loanTenorPeriod, int outstandingRepayments) {
-        // Calculate effective interest rate
-        log.info("loanRepaymentFrequency: {}", loanRepaymentFrequency);
-        log.info("loanTenorPeriod: {}", loanTenorPeriod);
-        log.info("outstandingRepayments: {}", outstandingRepayments);
-
-        int tenorInLoanPeriod = 0;
-        switch (loanRepaymentFrequency) {
-            case DAILY:
-                switch (loanTenorPeriod) {
-                    case DAYS:
-                        tenorInLoanPeriod = outstandingRepayments;
-                        break;
-                    case WEEKS:
-                        tenorInLoanPeriod = outstandingRepayments * DAYS_IN_WEEK;
-                        break;
-                    case MONTHS:
-                        tenorInLoanPeriod = outstandingRepayments * DAYS_IN_MONTH;
-                        break;
-                    case YEARS:
-                        tenorInLoanPeriod = outstandingRepayments * (DAYS_IN_MONTH * MONTHS_IN_YEAR);
-                        break;
-                }
-            case WEEKLY:
-                switch (loanTenorPeriod) {
-                    case DAYS:
-                        tenorInLoanPeriod = outstandingRepayments / DAYS_IN_WEEK;
-                        break;
-                    case WEEKS:
-                        tenorInLoanPeriod = outstandingRepayments;
-                        break;
-                    case MONTHS:
-                        tenorInLoanPeriod = outstandingRepayments * WEEKS_IN_MONTH;
-                        break;
-                    case YEARS:
-                        tenorInLoanPeriod = outstandingRepayments * (WEEKS_IN_MONTH * MONTHS_IN_YEAR);
-                        break;
-                }
-            case MONTHLY:
-                switch (loanTenorPeriod) {
-                    case DAYS:
-                        tenorInLoanPeriod = outstandingRepayments / DAYS_IN_MONTH;
-                        break;
-                    case WEEKS:
-                        tenorInLoanPeriod = outstandingRepayments / WEEKS_IN_MONTH;
-                        break;
-                    case MONTHS:
-                        tenorInLoanPeriod = outstandingRepayments;
-                        break;
-                    case YEARS:
-                        tenorInLoanPeriod = outstandingRepayments * MONTHS_IN_YEAR;
-                        break;
-                }
-            case QUARTERLY:
-                switch (loanTenorPeriod) {
-                    case DAYS:
-                        tenorInLoanPeriod = outstandingRepayments / (DAYS_IN_MONTH * MONTHS_IN_QUARTER);
-                        break;
-                    case WEEKS:
-                        tenorInLoanPeriod = outstandingRepayments / (WEEKS_IN_MONTH * MONTHS_IN_QUARTER);
-                        break;
-                    case MONTHS:
-                        tenorInLoanPeriod = outstandingRepayments / MONTHS_IN_QUARTER;
-                        break;
-                    case YEARS:
-                        tenorInLoanPeriod = outstandingRepayments * QUARTERS_IN_YEAR;
-                        break;
-                }
-            case ANNUALLY:
-                switch (loanTenorPeriod) {
-                    case DAYS:
-                        tenorInLoanPeriod = outstandingRepayments / (DAYS_IN_MONTH * MONTHS_IN_YEAR);
-                        break;
-                    case WEEKS:
-                        tenorInLoanPeriod = outstandingRepayments / (WEEKS_IN_MONTH * MONTHS_IN_YEAR);
-                        break;
-                    case MONTHS:
-                        tenorInLoanPeriod = outstandingRepayments / MONTHS_IN_YEAR;
-                        break;
-                    case YEARS:
-                        tenorInLoanPeriod = outstandingRepayments;
-                        break;
-                }
-
-        }
-
-        log.info("final tenor value: {}", tenorInLoanPeriod);
-        return tenorInLoanPeriod;
-    }
-
     public static int convertLoanTenorToRepaymentFrequencyPeriod(LoanRepaymentFrequency loanRepaymentFrequency,
             LoanTenorPeriod loanTenorPeriod, int tenorValue, LoanModel loanDetails) {
         // Calculate effective interest rate
@@ -1176,4 +1085,26 @@ public class CommonUtil {
         return tenorInRepaymentFrequencyPeriod;
     }
 
+
+
+    public static int convertRemainingRepaymentFrequencyToTenorInDays(int remainingRepaymentPeriods, LoanRepaymentFrequency repaymentFrequency, LoanCustomTenorPeriod customTenorDuration) {
+        return switch (repaymentFrequency) {
+            case DAILY -> remainingRepaymentPeriods;
+            case WEEKLY -> remainingRepaymentPeriods * CommonUtil.DAYS_IN_WEEK;
+            case MONTHLY -> remainingRepaymentPeriods * CommonUtil.DAYS_IN_MONTH;
+            case QUARTERLY -> remainingRepaymentPeriods * CommonUtil.DAYS_IN_MONTH * CommonUtil.MONTHS_IN_QUARTER;
+            case BI_ANNUALLY -> remainingRepaymentPeriods * CommonUtil.DAYS_IN_MONTH * CommonUtil.MONTHS_IN_HALF_YEAR;
+            case ANNUALLY -> remainingRepaymentPeriods * CommonUtil.DAYS_IN_YEAR;
+            case CUSTOM -> remainingRepaymentPeriods * getCustomPeriodInDays(customTenorDuration);
+        };
+    }
+
+    private static int getCustomPeriodInDays(LoanCustomTenorPeriod customTenorDuration) {
+        return switch (customTenorDuration) {
+            case WEEKS -> CommonUtil.DAYS_IN_WEEK;
+            case MONTHS -> CommonUtil.DAYS_IN_MONTH;
+            case QUARTERS -> CommonUtil.DAYS_IN_MONTH * CommonUtil.MONTHS_IN_QUARTER;
+            case YEARS -> CommonUtil.DAYS_IN_YEAR;
+        };
+    }
 }

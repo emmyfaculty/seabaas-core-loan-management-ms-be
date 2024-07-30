@@ -1386,7 +1386,7 @@ public class CorporateLoanService {
 
     @Async
     protected void generateRepaymentSchedule(UUID loanId) {
-        loanRepaymentScheduleService.generateLoanRepaymentSchedule(loanId, false, false);
+        loanRepaymentScheduleService.generateLoanRepaymentSchedule(loanId, false, false, false);
     }
 
     private void lockInvestmentFunds(LoanAssetModel cashAsset, String accessToken) {

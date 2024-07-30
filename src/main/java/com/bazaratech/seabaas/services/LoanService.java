@@ -34,7 +34,6 @@ import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.SneakyThrows;
 import lombok.extern.slf4j.Slf4j;
-import org.apache.commons.lang.StringUtils;
 import org.modelmapper.ModelMapper;
 import org.springframework.beans.BeanUtils;
 import org.springframework.beans.BeanWrapper;
@@ -59,7 +58,6 @@ import java.util.*;
 import java.util.stream.Collectors;
 
 import static com.bazaratech.seabaas.util.CommonUtil.*;
-import static com.bazaratech.seabaas.util.DateTimeUtil.getCurrentTimestamp;
 
 @Service
 @Slf4j
@@ -397,7 +395,13 @@ public class LoanService {
         HttpServletRequest httpServletRequest = CommonUtil.getCurrentHttpServletRequest();
 
         try {
-            ProductResponseDto product = retrieveProductDetails.retrieveProductDetails(request.getLoan().getProductId());
+            ProductResponseDto product;
+            try {
+                product = retrieveProductDetails.retrieveProductDetails(request.getLoan().getProductId());
+            } catch (NotFoundException ex) {
+                log.error("Error while retrieving product details: {}", ex.getMessage());
+                throw new NotFoundException("Product with product id: " + request.getLoan().getProductId() + " not found");
+            }
 
             mapper.registerModule(new JavaTimeModule());
 
@@ -424,13 +428,18 @@ public class LoanService {
             BigDecimal principal;
             BigDecimal interestRate;
 
-            if (!request.getLoan().getTenorValue().equals(loanOutstandingBalanceDto.getRemainingTenorCount())
-                    || !request.getLoan().getTenorPeriod().equals(loan.getTenorPeriod())
-                    || request.getLoan().getPrincipal().compareTo(loanOutstandingBalanceDto.getTotalPrincipalOwed()) != 0
-                    || BigDecimal.valueOf(request.getLoan().getInterestRate()).compareTo(loan.getInterestRate()) != 0) {
+            // Checking if a loan term was modified
+            boolean isTenorValueChanged = !request.getLoan().getTenorValue().equals(loanOutstandingBalanceDto.getRemainingTenorCountInDays());
+            boolean isTenorPeriodChanged = !request.getLoan().getTenorPeriod().equals(LoanTenorPeriod.DAYS);
+            boolean isPrincipalChanged = request.getLoan().getPrincipal().compareTo(loanOutstandingBalanceDto.getTotalPrincipalOwed()) != 0;
+            boolean isInterestRateChanged = BigDecimal.valueOf(request.getLoan().getInterestRate()).compareTo(loan.getInterestRate()) != 0;
 
-                tenorValue = request.getLoan().getTenorValue();
-                tenorPeriod = request.getLoan().getTenorPeriod();
+
+            //Checking if a loan term ws modified
+            if (isTenorValueChanged || isTenorPeriodChanged || isPrincipalChanged || isInterestRateChanged) {
+
+                tenorValue = isTenorValueChanged ? request.getLoan().getTenorValue() : loan.getTenorValue();
+                tenorPeriod = isTenorPeriodChanged ? request.getLoan().getTenorPeriod() : loan.getTenorPeriod();
                 principal = request.getLoan().getPrincipal();
                 interestRate = BigDecimal.valueOf(request.getLoan().getInterestRate());
             } else {
@@ -657,6 +666,34 @@ public class LoanService {
         return new ResponseBodyWrapperDto<>(createResponseStatusDto(), loanResponseBodyDto);
     }
 
+    public ResponseBodyWrapperDto<LoanResponseBodyDto> retrievePerformingForModificationByLoanId(UUID loanId) {
+        mapper.registerModule(new JavaTimeModule());
+
+        UserProfileDto userProfile = CommonUtil.getCurrentUserProfile();
+        String token = CommonUtil.getCurrentUserToken();
+        HttpServletRequest httpServletRequest = CommonUtil.getCurrentHttpServletRequest();
+
+        LoanModel existingLoan = getDisbursedLoan(loanId);
+
+        LoanResponseBodyDto loanResponse = getLoanResponseBodyDto(existingLoan, loanRequestRepository, loanAssetRepository, collateralDocumentsClient, additionalFacilityDetailsRepo);
+        List<LoanRepaymentScheduleModel> repaymentSchedules = repaymentScheduleRepository.findByLoanId(existingLoan.getLoanId());
+        LoanRepaymentDto loanRepayment = formulateLoanRepaymentsDto(existingLoan, repaymentSchedules);
+
+        log.info("LoanService | retrievePerformingLoanForModificationByLoanId |  fetching principal balance and remaining tenor count");
+        LoanOutstandingBalanceDto loanOutstandingBalanceDto = loanOutstandingBalanceCalculator.calculate(existingLoan, token);
+        log.info("LoanService | retrievePerformingLoanForModificationByLoanId |  successfully fetched principal balance and remaining tenor count");
+        loanRepayment.setOutstandingPrincipal(loanOutstandingBalanceDto.getTotalPrincipalOwed());
+        loanRepayment.setOutstandingTenor(loanOutstandingBalanceDto.getRemainingTenorCountInDays());
+        loanResponse.getLoan().setTenorPeriod(LoanTenorPeriod.DAYS);
+        loanResponse.setLoanRepayments(loanRepayment);
+
+        systemsAuditUtil.populateSuccessCall(auditLogPublisherService, "", "", startTime, "View", loanMap.toString(),
+                "", "", loanId.toString(), existingLoan.getPrincipal().toString(), existingLoan.getProductId().toString(), existingLoan.getCustomerId(), existingLoan.getAcctNo(), httpServletRequest, token, userProfile);
+
+        return new ResponseBodyWrapperDto<>(createResponseStatusDto(), loanResponse);
+    }
+
+
     @SneakyThrows
     @Transactional
     public ResponseBodyWrapperDto<LoanResponseBodyDto> reviewLoanModificationRequest(RequestReviewDto requestReviewDto) {
@@ -753,8 +790,22 @@ public class LoanService {
                 //Get a copy of LoanModel for generating repayment schedule
                 LoanModel loanCopy = new LoanModel();
                 modelMapper.map(loanRequestModel, loanCopy);
-                //TODO:We need to rethink repayment schedule to accommodate interest that has accrued before modification occurred.
-                loanRepaymentScheduleService.generateLoanRepaymentSchedule(loanCopy, false, true);
+                loanCopy.setEquityContributionRequired(false);
+                loanCopy.setEquityContribution(null);
+
+                boolean tenorPeriodNotChanged = Objects.equals(loanRequestModel.getTenorPeriod(), loanRecordToBeModified.getTenorPeriod());
+                boolean tenorValueNotChanged = Objects.equals(loanRequestModel.getTenorValue(), loanRecordToBeModified.getTenorValue());
+                if (tenorPeriodNotChanged && tenorValueNotChanged) {
+                    LoanOutstandingBalanceDto loanOutstandingBalanceDto = loanOutstandingBalanceCalculator.calculate(loanRecordToBeModified, token);
+                    loanCopy.setTenorValue(loanOutstandingBalanceDto.getRemainingRepaymentPeriods());
+                    loanCopy.setRepaymentStartDate(loanRequestModel.getRepaymentStartDate() == null ?
+                            loanOutstandingBalanceDto.getLastDueDate() : loanRequestModel.getRepaymentStartDate());
+                    loanRepaymentScheduleService.generateLoanRepaymentSchedule(loanCopy, false, true, true);
+                } else {
+                    //TODO:We need to rethink repayment schedule to accommodate interest that has accrued before modification occurred.
+                    loanRepaymentScheduleService.generateLoanRepaymentSchedule(loanCopy, false, true, false);
+                }
+
             }
 
 
@@ -1148,7 +1199,7 @@ public class LoanService {
 
     @Async
     protected void generateRepaymentSchedule(UUID loanId) {
-        loanRepaymentScheduleService.generateLoanRepaymentSchedule(loanId, false, false);
+        loanRepaymentScheduleService.generateLoanRepaymentSchedule(loanId, false, false, false);
     }
 
     private LoanRequestModel changeLoanObjectStatusToApproved(LoanActivityState loanActivityState, String comment, LoanRequestModel existingLoanRequest) {
@@ -1266,31 +1317,7 @@ public class LoanService {
         return new ResponseBodyWrapperDto<>(createResponseStatusDto(), loanResponse);
     }
 
-    public ResponseBodyWrapperDto<LoanResponseBodyDto> retrievePerformingForModificationByLoanId(UUID loanId) {
-        mapper.registerModule(new JavaTimeModule());
 
-        UserProfileDto userProfile = CommonUtil.getCurrentUserProfile();
-        String token = CommonUtil.getCurrentUserToken();
-        HttpServletRequest httpServletRequest = CommonUtil.getCurrentHttpServletRequest();
-
-        LoanModel existingLoan = getDisbursedLoan(loanId);
-
-        LoanResponseBodyDto loanResponse = getLoanResponseBodyDto(existingLoan, loanRequestRepository, loanAssetRepository, collateralDocumentsClient, additionalFacilityDetailsRepo);
-        List<LoanRepaymentScheduleModel> repaymentSchedules = repaymentScheduleRepository.findByLoanId(existingLoan.getLoanId());
-        LoanRepaymentDto loanRepayment = formulateLoanRepaymentsDto(existingLoan, repaymentSchedules);
-
-        log.info("LoanService | retrievePerformingLoanForModificationByLoanId |  fetching principal balance and remaining tenor count");
-        LoanOutstandingBalanceDto loanOutstandingBalanceDto = loanOutstandingBalanceCalculator.calculate(existingLoan, token);
-        log.info("LoanService | retrievePerformingLoanForModificationByLoanId |  successfully fetched principal balance and remaining tenor count");
-        loanRepayment.setOutstandingPrincipal(loanOutstandingBalanceDto.getTotalPrincipalOwed());
-        loanRepayment.setOutstandingTenor(loanOutstandingBalanceDto.getRemainingTenorCount());
-        loanResponse.setLoanRepayments(loanRepayment);
-
-        systemsAuditUtil.populateSuccessCall(auditLogPublisherService, "", "", startTime, "View", loanMap.toString(),
-                "", "", loanId.toString(), existingLoan.getPrincipal().toString(), existingLoan.getProductId().toString(), existingLoan.getCustomerId(), existingLoan.getAcctNo(), httpServletRequest, token, userProfile);
-
-        return new ResponseBodyWrapperDto<>(createResponseStatusDto(), loanResponse);
-    }
 
     public ResponseBodyWrapperDto<LoanResponseBodyDto> retrieveLoanRequestByRequestId(UUID requestId) {
         mapper.registerModule(new JavaTimeModule());

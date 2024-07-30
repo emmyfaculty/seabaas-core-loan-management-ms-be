@@ -174,7 +174,7 @@ public class EODInterestAccuralService {
                                 }
 
                                 EffectiveLoanDetailsDto effectiveLoanDetails = LoanRepaymentScheduleService
-                                                .getEffectiveLoanDetails(loan);
+                                                .getEffectiveLoanDetails(loan, false);
 
                                 // get days left to due date
                                 Boolean isPastDue = false;
