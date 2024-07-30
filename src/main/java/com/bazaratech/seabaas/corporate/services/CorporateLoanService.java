@@ -4,6 +4,8 @@ import com.bazaratech.seabaas.client.account.opening.AccountOpeningClient;
 import com.bazaratech.seabaas.client.account.opening.AccountOpeningRequestDto;
 import com.bazaratech.seabaas.client.account.opening.AccountOpeningResponseDto;
 import com.bazaratech.seabaas.client.audit.AuditLogPublisherService;
+import com.bazaratech.seabaas.client.customer.management.CustomerProfileResponseDto;
+import com.bazaratech.seabaas.client.customer.management.CustomerProfileRetrieverService;
 import com.bazaratech.seabaas.client.dms.CollateralDocumentsClient;
 import com.bazaratech.seabaas.client.investment.InvestmentCashLockClient;
 import com.bazaratech.seabaas.client.investment.InvestmentLockResponseDto;
@@ -98,6 +100,7 @@ public class CorporateLoanService {
     private final InvestmentCashLockClient investmentCashLockClient;
     private final CollateralDocumentsClient collateralDocumentsClient;
     private final AdditionalFacilityDetailsRepo additionalFacilityDetailsRepo;
+    private final CustomerProfileRetrieverService customerProfileRetrieverService;
 
 
     @Autowired
@@ -105,6 +108,7 @@ public class CorporateLoanService {
                                 LoanActivityRepository loanActivityRepository,
                                 EmailNotificationService emailNotificationService,
                                 InAppNotificationService inAppNotificationService,
+                                CustomerProfileRetrieverService customerProfileRetrieverService,
                                 LoanRepaymentScheduleRepository repaymentScheduleRepository, OverdraftContractRepository overdraftContractRepository,
                                 ModelMapper modelMapper, CorporateDisbursementMethodService disbursementMethodService,
                                 RetrieveProductCreditFactoryDetails retrieveProductDetails, LoanDisbursementsRepository loanDisbursementsRepository, CustomerObligorLimitRepository customerObligorLimitRepository,
@@ -131,8 +135,8 @@ public class CorporateLoanService {
         this.investmentCashLockClient = investmentCashLockClient;
         this.collateralDocumentsClient = collateralDocumentsClient;
         this.additionalFacilityDetailsRepo = additionalFacilityDetailsRepo;
+        this.customerProfileRetrieverService = customerProfileRetrieverService;
     }
-
 
     @SneakyThrows
     public ResponseBodyWrapperDto<LoanResponseBodyDto> createLoanRequest(RequestBodyWrapperDto request) {
@@ -143,8 +147,10 @@ public class CorporateLoanService {
         UserProfileDto userProfile = CommonUtil.getCurrentUserProfile();
         String token = CommonUtil.getCurrentUserToken();
         HttpServletRequest httpServletRequest = CommonUtil.getCurrentHttpServletRequest();
-
         tokenMap.put("ACCESS_TOKEN", token);
+
+        CustomerProfileResponseDto.CustomerProfileDto customerProfileDto = customerProfileRetrieverService.retrieveCustomerProfile(request.getLoan().getCustomerId());
+        validateCustomerKYC(customerProfileDto);
         //retrieving the product to validate all the product related checks before creating the loan
         try {
             product = retrieveProductDetails.retrieveProductDetails(request.getLoan().getProductId());

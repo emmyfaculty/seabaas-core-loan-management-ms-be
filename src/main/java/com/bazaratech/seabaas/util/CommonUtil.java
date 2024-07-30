@@ -1,10 +1,13 @@
 package com.bazaratech.seabaas.util;
 
+import static com.bazaratech.seabaas.services.LoanService.ACTIVE;
+import static com.bazaratech.seabaas.services.LoanService.APPROVED;
 import static com.bazaratech.seabaas.util.DateTimeUtil.getCurrentTimestamp;
 
 import com.bazaratech.seabaas.client.account.opening.AccountOpeningRequestDto;
 import com.bazaratech.seabaas.client.account.retriever.AccountRetrieverClient;
 import com.bazaratech.seabaas.client.account.retriever.AccountRetrieverResponseDto;
+import com.bazaratech.seabaas.client.customer.management.CustomerProfileResponseDto;
 import com.bazaratech.seabaas.client.dms.CollateralDocumentsClient;
 import com.bazaratech.seabaas.client.dms.CollateralResponseWrapper;
 import com.bazaratech.seabaas.client.user.UserProfileDto;
@@ -120,8 +123,22 @@ public class CommonUtil {
         return accountingEntryDto;
     }
 
-    public static ChargeResponseBodyDto.ResponseData.ChargeImpactedLedger findAccountLedgerByLedgerType(
-            List<ChargeResponseBodyDto.ResponseData.ChargeImpactedLedger> impactedLedgers) {
+    public static void validateCustomerKYC(CustomerProfileResponseDto.CustomerProfileDto customerProfileDto) {
+        if (customerProfileDto != null) {
+            if (!customerProfileDto.getStatus().equalsIgnoreCase(ACTIVE) && !customerProfileDto.getApprovalStatus().equalsIgnoreCase(APPROVED)) {
+                log.info("LoanService | createLoan | Customer's KYC is Incomplete and Account Status is Inactive");
+                throw new CustomerKYCException("Customer's KYC is Incomplete and Account Status is Inactive", HttpStatus.BAD_REQUEST);
+            } else if (!customerProfileDto.getStatus().equalsIgnoreCase(ACTIVE)) {
+                log.info("LoanService | createLoan | Customer's Account Status is Inactive");
+                throw new CustomerKYCException("Customer's Account Status is Inactive", HttpStatus.BAD_REQUEST);
+            } else if (!customerProfileDto.getApprovalStatus().equalsIgnoreCase(APPROVED)) {
+                log.info("LoanService | createLoan | Customer's KYC is Incomplete");
+                throw new CustomerKYCException("Customer's KYC is Incomplete", HttpStatus.BAD_REQUEST);
+            }
+        }
+    }
+
+    public static ChargeResponseBodyDto.ResponseData.ChargeImpactedLedger findAccountLedgerByLedgerType(List<ChargeResponseBodyDto.ResponseData.ChargeImpactedLedger> impactedLedgers) {
         if (impactedLedgers == null) {
             log.error("CommonUtil| findAccountLedgerByLedgerType | No ledger are configured with this record");
             return null;

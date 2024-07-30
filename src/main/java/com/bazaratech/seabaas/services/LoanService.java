@@ -294,22 +294,6 @@ public class LoanService {
         }
     }
 
-    private void validateCustomerKYC(CustomerProfileResponseDto.CustomerProfileDto customerProfileDto) {
-        if (customerProfileDto != null) {
-            if (!customerProfileDto.getStatus().equalsIgnoreCase(ACTIVE) && !customerProfileDto.getApprovalStatus().equalsIgnoreCase(APPROVED)) {
-                log.info("LoanService | createLoan | Customer's KYC is Incomplete and Account Status is Inactive");
-                throw new CustomerKYCException("Customer's KYC is Incomplete and Account Status is Inactive", HttpStatus.BAD_REQUEST);
-            } else if (customerProfileDto.getStatus().equalsIgnoreCase(ACTIVE)) {
-                log.info("LoanService | createLoan | Customer's Account Status is Inactive");
-                throw new CustomerKYCException("Customer's Account Status is Inactive", HttpStatus.BAD_REQUEST);
-            } else if (customerProfileDto.getApprovalStatus().equalsIgnoreCase(APPROVED)) {
-                log.info("LoanService | createLoan | Customer's KYC is Incomplete");
-                throw new CustomerKYCException("Customer's KYC is Incomplete", HttpStatus.BAD_REQUEST);
-            }
-        }
-    }
-
-
     private void validateObligorLimit(LoanDto loanDto, String token) {
 
         BigDecimal obligorLimit;
