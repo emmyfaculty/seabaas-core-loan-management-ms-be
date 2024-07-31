@@ -975,8 +975,6 @@ public class LoanDisbursementService {
 
             BigDecimal equityAmount = BigDecimal.valueOf(loanRequest.getEquityContribution().doubleValue()).setScale(DECIMAL_RESOLUTION, RoundingMode.HALF_UP);//loanRequest.getPrincipal().multiply(new BigDecimal(loanRequest.getEquityContribution()).divide(new BigDecimal("100"), DECIMAL_RESOLUTION, RoundingMode.HALF_UP));
 
-            log.info("LoanDisbursementService | transferEquityContributionAmount | equityAmount: {}", equityAmount);
-
             if (accountdetails.getBody() == null || accountdetails.getBody().getValue() == null ||
                     accountdetails.getBody().getValue().getClearedBalance() == null) {
                 throw new UnProcessableEntityException("Exception occurred while processing the account balance. Account response is missing account balance attribute");
@@ -995,6 +993,21 @@ public class LoanDisbursementService {
     }
 
     //sb - equityContribution
+    /**
+     * validate the type of disbursement:
+     * 1. TO CUSTOMER PRIMARY ACCOUNT
+     * {
+     *  check if primary account is funded with equity contribution.
+     *  If Ok, disburse the full principle amount to the customer primary account
+     * }
+     *
+     * 2. OTHER CUSTOMER ACCOUNT
+     *  Validate customer pri. A/C for equity contribution
+     *  DR loanAccount with principle amount & CR customer pri. A/C
+     *
+     *  DR customer pri. A/C with principle + equity
+     *  CR Disbursement A/C with principle + equity
+     */
     private JournalResponseStatus transferEquityContributionAndPrincipalAmountToCustomerOtherAccount(LoanRequestModel loanRequest, List<CustomerJournalDto.CreditEntries> primaryCreditEntries, List<CustomerJournalDto.DebitEntries> primaryDebitEntries) {
         log.info("LoanDisbursementService | transferEquityContributionAmount |  initiating equity contribution deductions for loan request id [{}] ", loanRequest.getRequestId());
         JournalResponseStatus journalResponse = null;
@@ -1006,21 +1019,6 @@ public class LoanDisbursementService {
                 BigDecimal equityAmount = BigDecimal.valueOf(loanRequest.getEquityContribution().doubleValue());//loanRequest.getPrincipal().multiply(new BigDecimal(loanRequest.getEquityContribution()).divide(new BigDecimal("100"), DECIMAL_RESOLUTION, RoundingMode.HALF_UP));
                 log.info("LoanDisbursementService | transferEquityContributionAmount | equityAmount: {}", equityAmount);
 
-                /**
-                 * validate the type of disbursement:
-                 * 1. TO CUSTOMER PRIMARY ACCOUNT
-                 * {
-                 *  check if primary account is funded with equity contribution.
-                 *  If Ok, disburse the full principle amount to the customer primary account
-                 * }
-                 *
-                 * 2. OTHER CUSTOMER ACCOUNT
-                 *  Validate customer pri. A/C for equity contribution
-                 *  DR loanAccount with principle amount & CR customer pri. A/C
-                 *
-                 *  DR customer pri. A/C with principle + equity
-                 *  CR Disbursement A/C with principle + equity
-                 */
                 BigDecimal totalDisbursementAmount = equityAmount.add(loanRequest.getPrincipal());
                 CustomerJournalDto.CreditEntries creditEntry = CustomerJournalDto.CreditEntries.builder()
                         .creditAmount(roundBigDecimalAmount(totalDisbursementAmount))
@@ -1057,6 +1055,8 @@ public class LoanDisbursementService {
                         .creditEntries(primaryCreditEntries)
                         .debitEntries(primaryDebitEntries)
                         .build();
+
+                log.info("LoanDisbursementService | transferEquityContributionAmount | customerJournalDto: {}",objectMapper.writeValueAsString(customerJournalDto));
 
                 journalResponse = postJournalEntry(customerJournalDto);
                 // logs the transaction in equity_contribution table
