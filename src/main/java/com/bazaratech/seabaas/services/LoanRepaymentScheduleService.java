@@ -897,17 +897,18 @@ public class LoanRepaymentScheduleService {
 
     public static int calculateTotalTenorInDays(LoanModel loanDetails) {
         return switch (loanDetails.getRepaymentFrequency()) {
-            case DAILY -> loanDetails.getTenorValue();
+            case DAILY -> loanDetails.getTenorValue() * CommonUtil.DAY_VALUE;
             case WEEKLY -> loanDetails.getTenorValue() * CommonUtil.DAYS_IN_WEEK;
             case MONTHLY -> loanDetails.getTenorValue() * CommonUtil.DAYS_IN_MONTH;
             case QUARTERLY -> loanDetails.getTenorValue() * CommonUtil.DAYS_IN_MONTH * CommonUtil.MONTHS_IN_QUARTER;
             case BI_ANNUALLY -> loanDetails.getTenorValue() * CommonUtil.DAYS_IN_MONTH * CommonUtil.MONTHS_IN_HALF_YEAR;
             case ANNUALLY -> loanDetails.getTenorValue() * CommonUtil.DAYS_IN_YEAR;
             case CUSTOM -> switch (loanDetails.getCustomTenorDuration()) {
-                case WEEKS -> loanDetails.getTenorValue() * CommonUtil.DAYS_IN_WEEK;
-                case MONTHS -> loanDetails.getTenorValue() * CommonUtil.DAYS_IN_MONTH;
-                case QUARTERS -> loanDetails.getTenorValue() * CommonUtil.DAYS_IN_MONTH * CommonUtil.MONTHS_IN_QUARTER;
-                case YEARS -> loanDetails.getTenorValue() * CommonUtil.DAYS_IN_YEAR;
+                case DAYS -> loanDetails.getTenorValue() * DAY_VALUE;
+                case WEEKS -> loanDetails.getTenorValue() * DAYS_IN_WEEK;
+                case MONTHS -> loanDetails.getTenorValue() * DAYS_IN_MONTH;
+                case QUARTERS -> loanDetails.getTenorValue() * DAYS_IN_MONTH * MONTHS_IN_QUARTER;
+                case YEARS -> loanDetails.getTenorValue() * DAYS_IN_YEAR;
             };
         };
     }
@@ -922,9 +923,10 @@ public class LoanRepaymentScheduleService {
             case BI_ANNUALLY -> BigDecimal.valueOf((100L * CommonUtil.MONTHS_IN_YEAR) / CommonUtil.MONTHS_IN_HALF_YEAR);
             case ANNUALLY -> BigDecimal.valueOf(100);
             case CUSTOM -> switch (customTenorDuration) {
-                case WEEKS -> BigDecimal.valueOf(100L * CommonUtil.WEEKS_IN_YEAR);
-                case MONTHS -> BigDecimal.valueOf(100L * CommonUtil.MONTHS_IN_YEAR);
-                case QUARTERS -> BigDecimal.valueOf((100 * CommonUtil.MONTHS_IN_YEAR) / CommonUtil.MONTHS_IN_QUARTER);
+                case DAYS -> BigDecimal.valueOf(100L * DAY_VALUE);
+                case WEEKS -> BigDecimal.valueOf(100L * WEEKS_IN_YEAR);
+                case MONTHS -> BigDecimal.valueOf(100L * MONTHS_IN_YEAR);
+                case QUARTERS -> BigDecimal.valueOf((100 * MONTHS_IN_YEAR) / MONTHS_IN_QUARTER);
                 case YEARS -> BigDecimal.valueOf(100);
             };
         };

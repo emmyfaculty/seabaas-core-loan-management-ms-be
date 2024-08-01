@@ -76,6 +76,7 @@ public class CommonUtil {
     public static final int WEEKS_IN_YEAR = 52;
     public static final int HOURS_IN_DAY = 24;
     public static final int WEEKS_IN_MONTH = 4;
+    public static final int DAY_VALUE = 1;
 
     public static final int DECIMAL_RESOLUTION = 10;
     public static final int LARGE_DECIMAL_RESOLUTION = 6;
@@ -859,6 +860,7 @@ public class CommonUtil {
 
     public static Integer convertCustomTenorToDays(LoanCustomTenorPeriod customTenor) {
         return switch (customTenor) {
+            case DAYS -> DAY_VALUE;
             case WEEKS -> DAYS_IN_WEEK;
             case MONTHS -> DAYS_IN_MONTH;
             case QUARTERS -> MONTHS_IN_QUARTER * DAYS_IN_MONTH;
@@ -1085,7 +1087,7 @@ public class CommonUtil {
 
     public static int convertRemainingRepaymentFrequencyToTenorInDays(int remainingRepaymentPeriods, LoanRepaymentFrequency repaymentFrequency, LoanCustomTenorPeriod customTenorDuration) {
         return switch (repaymentFrequency) {
-            case DAILY -> remainingRepaymentPeriods;
+            case DAILY -> remainingRepaymentPeriods * CommonUtil.DAY_VALUE;
             case WEEKLY -> remainingRepaymentPeriods * CommonUtil.DAYS_IN_WEEK;
             case MONTHLY -> remainingRepaymentPeriods * CommonUtil.DAYS_IN_MONTH;
             case QUARTERLY -> remainingRepaymentPeriods * CommonUtil.DAYS_IN_MONTH * CommonUtil.MONTHS_IN_QUARTER;
@@ -1097,6 +1099,7 @@ public class CommonUtil {
 
     private static int getCustomPeriodInDays(LoanCustomTenorPeriod customTenorDuration) {
         return switch (customTenorDuration) {
+            case DAYS -> CommonUtil.DAY_VALUE;
             case WEEKS -> CommonUtil.DAYS_IN_WEEK;
             case MONTHS -> CommonUtil.DAYS_IN_MONTH;
             case QUARTERS -> CommonUtil.DAYS_IN_MONTH * CommonUtil.MONTHS_IN_QUARTER;
