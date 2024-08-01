@@ -552,8 +552,10 @@ public class EODInterestAccuralService {
 
                         eodActivityLoggingClient.logEODActivity(eodLogDto);
 
+                        log.info("logging EOC accural activity {}", eodLogDto.toString());
+
                 } catch (Exception ex) {
-                        log.info("Error logging EOC activity {}", ex.getMessage());
+                        log.info("Error logging EOC accural activity {}", ex.getMessage());
                 }
 
         }

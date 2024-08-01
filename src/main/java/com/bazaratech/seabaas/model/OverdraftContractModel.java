@@ -102,6 +102,10 @@ public class OverdraftContractModel {
     @Column(name = "lm_approved_by_name")
     private String approvedByName;
 
+    @Nullable
+    @Column(name = "lm_enable_auto_rollover")
+    private Boolean enableAutoRollover;
+
     @Column(name = "lm_date_created")
     @Temporal(TemporalType.TIMESTAMP)
     private Timestamp dateCreated;

@@ -16,7 +16,7 @@ public interface OverdraftTransactionRepository extends JpaRepository<OverdraftT
 
         List<OverdraftTransactionModel> findByOverdraftSessionId(UUID overdraftSessionId,  Pageable pageable);  
 
-        @Query("from OverdraftTransactionModel where overdraftContractId = ?1 order by transactionDate desc")
+        @Query("from OverdraftTransactionModel where overdraftContractId = ?1 order by dateCreated desc")
         List<OverdraftTransactionModel> findByOverdraftContractId(UUID overdraftSessionId,  Pageable pageable);  
 
 }
