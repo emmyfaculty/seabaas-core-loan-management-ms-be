@@ -159,6 +159,7 @@ public class OverdraftService {
             overdraftContractModel.setExpiryDate(overdraftContractDto.getExpiryDate());
             overdraftContractModel.setOverdraftRolloverSpecification(overdraftContractDto.getRolloverSpecification());
 
+
             log.info("Overdraft Product Response: {}", objectMapper.writeValueAsString(productResponseDto));
 
         } catch (Exception e) {
@@ -672,6 +673,7 @@ public class OverdraftService {
 
                 // implementing auto roll over 
                 if(overdraftContract.getOverdraftRolloverSpecification().equals(OverdraftRolloverSpecificationEnum.AUTOMATIC)){
+
                     log.info("Overdraft Session | Overdraft contract has auto roll over enabled");
 
                     OverdraftContractDto overdraftContractDto = new OverdraftContractDto();
@@ -689,6 +691,7 @@ public class OverdraftService {
                     overdraftContractDto.setTenor(daysBetween);
                     overdraftContractDto.setTenorPeriod(LoanTenorPeriod.DAYS);
                     overdraftContractDto.setRolloverSpecification(overdraftContract.getOverdraftRolloverSpecification());
+
                     overdraftContractDto.setInitiatedById(overdraftContract.getInitiatedById());
                     overdraftContractDto.setInitiatedByName(overdraftContract.getInitiatedByName());
                     overdraftContractDto.setApprovedById(overdraftContract.getApprovedById());

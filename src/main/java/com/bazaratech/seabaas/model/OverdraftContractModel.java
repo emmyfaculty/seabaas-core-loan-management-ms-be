@@ -113,6 +113,7 @@ public class OverdraftContractModel {
     @Column(name = "lm_last_rollover_reason")
     private String lastRolloverReason;
 
+
     @Column(name = "lm_date_created")
     @Temporal(TemporalType.TIMESTAMP)
     private Timestamp dateCreated;
