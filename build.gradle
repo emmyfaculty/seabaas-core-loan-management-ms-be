@@ -37,15 +37,15 @@ dependencies {
 	implementation 'org.springframework:spring-context'
 	implementation 'org.springframework.boot:spring-boot-starter'
 	implementation 'org.modelmapper:modelmapper:2.4.4'
-	implementation 'com.fasterxml.jackson.datatype:jackson-datatype-jsr310:2.12.4'
+	implementation 'com.fasterxml.jackson.datatype:jackson-datatype-jsr310:2.13.5'
 	implementation 'org.springdoc:springdoc-openapi-starter-webmvc-ui:2.3.0'
 	implementation 'org.springframework.boot:spring-boot-starter-validation'
 	implementation 'com.google.guava:guava:31.0.1-jre'
-	implementation 'com.fasterxml.jackson.datatype:jackson-datatype-jsr310:2.13.3'
+	implementation 'com.fasterxml.jackson.datatype:jackson-datatype-jsr310:2.13.5'
 	implementation 'commons-lang:commons-lang:2.6'
 	implementation 'org.apache.commons:commons-collections4:4.1'
 	implementation 'org.json:json:20231013'
-	implementation 'com.fasterxml.jackson.datatype:jackson-datatype-jsr310:2.13.0'
+	implementation 'com.fasterxml.jackson.datatype:jackson-datatype-jsr310:2.13.5'
 	implementation 'org.springframework.boot:spring-boot-starter-security'
 	implementation("io.minio:minio:8.5.11")
  
