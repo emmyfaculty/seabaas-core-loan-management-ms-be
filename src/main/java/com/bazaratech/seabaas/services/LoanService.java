@@ -58,7 +58,6 @@ import java.util.*;
 import java.util.stream.Collectors;
 
 import static com.bazaratech.seabaas.util.CommonUtil.*;
-import static com.bazaratech.seabaas.util.DateTimeUtil.getCurrentTimestamp;
 
 @Service
 @Slf4j
@@ -618,12 +617,12 @@ public class LoanService {
             LoanModel updatedLoan = loanRepository.save(loanModel);
 
             LoanResponseBodyDto loanResponseBodyDto = getLoanResponseBodyDto(updatedLoan, loanRequestRepository,
-                    loanAssetRepository,  collateralDocumentsClient, additionalFacilityDetailsRepo);
+                    loanAssetRepository, collateralDocumentsClient, additionalFacilityDetailsRepo);
 
             return new ResponseBodyWrapperDto<>(createResponseStatusDto(), loanResponseBodyDto);
         }
 
-        LoanRequestModel  loanRequestModel = modelMapper.map(loanModel, LoanRequestModel.class);
+        LoanRequestModel loanRequestModel = modelMapper.map(loanModel, LoanRequestModel.class);
         loanRequestModel.setLoanId(loanId);
         loanRequestModel.setStatus(LoanStatus.PENDING_APPROVAL);
         loanRequestModel.setApplicationStage(LoanActivityState.IN_REVIEW);
@@ -694,6 +693,10 @@ public class LoanService {
         return new ResponseBodyWrapperDto<>(createResponseStatusDto(), loanResponse);
     }
 
+<<<<<<< HEAD
+
+=======
+>>>>>>> 08f36bc488065d3640d1ae879c85ce7465cfd4fa
     @SneakyThrows
     @Transactional
     public ResponseBodyWrapperDto<LoanResponseBodyDto> reviewLoanModificationRequest(RequestReviewDto requestReviewDto) {

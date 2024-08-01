@@ -42,6 +42,9 @@ public class OverdraftContractDto {
     @NotNull(message = "Tenor period cannot be null")
     private LoanTenorPeriod tenorPeriod;
 
+    @NotNull(message = "Enable auto roll over cannot be null")
+    private Boolean enableAutoRollover;
+
     private UUID initiatedById;
     private String initiatedByName;
     private UUID approvedById;

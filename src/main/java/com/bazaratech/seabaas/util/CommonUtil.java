@@ -161,11 +161,6 @@ public class CommonUtil {
 
         } else {
             principleAmount = loanRequest.getPrincipal().doubleValue();
-            if (loanRequest.getEquityContribution() != null && loanRequest.getEquityContribution().intValue() > 0) {
-                principleAmount = loanRequest.getPrincipal().doubleValue()
-                        - ((loanRequest.getEquityContribution().doubleValue() / 100.00)
-                                * loanRequest.getPrincipal().doubleValue());
-            }
         }
 
         return principleAmount;
@@ -252,8 +247,9 @@ public class CommonUtil {
             if (loanRequest.getDisburseMethod().equals(DisbursementMethodEnum.SCHEDULED_DISBURSEMENT_DATE)) {
                 disbursement.setScheduledDisbursementDate(loanRequest.getDisburseDate().toLocalDateTime());
             }
+
             if (loanRequest.getEquityContribution() != null && loanRequest.getEquityContribution().intValue() > 0) {
-                percent = maxPercent - loanRequest.getEquityContribution().intValue();
+                percent = 0;
             }
             disbursement.setPercentage(percent);
             disbursement.setDisburseMethod(loanRequest.getDisburseMethod());

@@ -101,7 +101,7 @@ public class GlobalExceptionHandler {
     }
 
     @ExceptionHandler(value = AccountOperationException.class)
-    public ResponseEntity<Object> handleAccountOperationException(LoanModificationException exception) {
+    public ResponseEntity<Object> handleAccountOperationException(AccountOperationException exception) {
         // converting the stack trace to String
         StringWriter stringWriter = new StringWriter();
         PrintWriter printWriter = new PrintWriter(stringWriter);
