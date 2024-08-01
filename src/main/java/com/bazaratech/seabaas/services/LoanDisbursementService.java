@@ -145,9 +145,10 @@ public class LoanDisbursementService {
 
             //sb - equityContribution
             log.info("EquityContributionEnabled?: {}", loanRequest.isEquityContributionRequired());
-            if (loanRequest.getStatus() != null && loanRequest.getStatus().equals(LoanStatus.APPROVED) && loanRequest.isEquityContributionRequired()
+            if (loanRequest.getStatus() != null && loanRequest.getStatus().equals(LoanStatus.APPROVED) && productResponseDto != null && productResponseDto.getResponseData() != null && productResponseDto.getResponseData().getProductEligibilityCriteria() != null
+                    && productResponseDto.getResponseData().getProductEligibilityCriteria().isRequireEquityContrib()
             ) {
-
+                loanRequest.setEquityContributionRequired(true);
                 isEquityContributionSufficientlyFunded = isEquityContributionFunded(loanRequest);
 
             }
