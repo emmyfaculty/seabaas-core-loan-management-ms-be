@@ -333,7 +333,7 @@ public class CorporateLoanService {
             if (request.getLoan().getEquityContribution() != null) {
                 LoanDto.DisbursementTranche firstDisbursementTranche = request.getLoan().getDisbursementTranches().stream().min(Comparator.comparing(LoanDto.DisbursementTranche::getTranchId)).get();
                 double firstTranchDisbursementAmount = (firstDisbursementTranche.getPercentage() / 100.00) * request.getLoan().getPrincipal().doubleValue();
-                double equityContributionAmount = (request.getLoan().getEquityContribution().doubleValue() / 100.00) * request.getLoan().getPrincipal().doubleValue();
+                double equityContributionAmount = request.getLoan().getEquityContribution().doubleValue();
                 if (firstTranchDisbursementAmount < equityContributionAmount) {
                     log.error("CorporateLoanService | createLoanRequest | Equity contribution amount cannot be more than amount specified for the 1st Trench disbursement!");
                     throw new BadRequestException("Equity contribution amount cannot be more than amount specified for the 1st Trench disbursement!");

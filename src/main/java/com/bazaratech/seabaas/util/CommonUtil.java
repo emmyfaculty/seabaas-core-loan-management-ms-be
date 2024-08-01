@@ -155,18 +155,6 @@ public class CommonUtil {
         return impactedLedgers.get(0);
     }
 
-    public static double getNetPrincipleAfterEquityDeduction(LoanRequestModel loanRequest) {
-        double principleAmount;
-        if (loanRequest.getDisburseAmount() != null) {
-            principleAmount = loanRequest.getDisburseAmount().doubleValue();
-
-        } else {
-            principleAmount = loanRequest.getPrincipal().doubleValue();
-        }
-
-        return principleAmount;
-    }
-
     public static Pageable pageable(int page, int size) {
 
         Sort sort = Sort.by("dateCreated").descending(); // Sort by DateCreated in descending order
@@ -206,7 +194,6 @@ public class CommonUtil {
 
         UserProfileDto userProfile = CommonUtil.getCurrentUserProfile();
         int maxPercent = 100;
-        double disbursementAmount = CommonUtil.getNetPrincipleAfterEquityDeduction(loanRequest);
         Collection<LoanDisbursementModel> disbursementModels = new ArrayList<>();
         if (loanRequest.isTranchedDisbursementEnabled() && tranches != null) {
             disbursementModels = tranches.stream()
@@ -228,7 +215,7 @@ public class CommonUtil {
                                     disbursementEntry.getScheduledDisbursementDate().toLocalDateTime());
                         }
                         double amount = (disbursementEntry.getPercentage().doubleValue() / (double) maxPercent)
-                                * disbursementAmount;
+                                * loanRequest.getPrincipal().doubleValue();
                         disbursement.setDisburseMethod(loanRequest.getDisburseMethod());
                         disbursement.setPercentage(disbursementEntry.getPercentage());
                         disbursement.setTranchId(disbursementEntry.getTranchId());
@@ -248,13 +235,9 @@ public class CommonUtil {
             if (loanRequest.getDisburseMethod().equals(DisbursementMethodEnum.SCHEDULED_DISBURSEMENT_DATE)) {
                 disbursement.setScheduledDisbursementDate(loanRequest.getDisburseDate().toLocalDateTime());
             }
-
-            if (loanRequest.getEquityContribution() != null && loanRequest.getEquityContribution().intValue() > 0) {
-                percent = 0;
-            }
             disbursement.setPercentage(percent);
             disbursement.setDisburseMethod(loanRequest.getDisburseMethod());
-            disbursement.setAmount(BigDecimal.valueOf(disbursementAmount));
+            disbursement.setAmount(loanRequest.getPrincipal());
             disbursement.setTranchId(1); // default tranchId for normal corporate loan without tranches
             disbursement.setCreatedBy(userProfile.getUsername());
             disbursement.setCreatedById(userProfile.getId());
