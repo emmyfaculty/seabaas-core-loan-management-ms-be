@@ -6,6 +6,7 @@ import org.springframework.cglib.core.Local;
 import java.time.LocalDateTime;
 
 import com.bazaratech.seabaas.enums.LoanTenorPeriod;
+import com.bazaratech.seabaas.enums.OverdraftRolloverSpecificationEnum;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.annotation.JsonProperty;
 
@@ -42,8 +43,8 @@ public class OverdraftContractDto {
     @NotNull(message = "Tenor period cannot be null")
     private LoanTenorPeriod tenorPeriod;
 
-    @NotNull(message = "Enable auto roll over cannot be null")
-    private Boolean enableAutoRollover;
+    @NotNull(message = "Rollover specification cannot be null")
+    private OverdraftRolloverSpecificationEnum rolloverSpecification;
 
     private UUID initiatedById;
     private String initiatedByName;

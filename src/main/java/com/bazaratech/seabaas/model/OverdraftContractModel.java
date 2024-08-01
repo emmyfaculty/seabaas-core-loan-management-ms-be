@@ -2,6 +2,7 @@ package com.bazaratech.seabaas.model;
 
 import com.bazaratech.seabaas.enums.LoanTenorPeriod;
 import com.bazaratech.seabaas.enums.OverdraftContractStatus;
+import com.bazaratech.seabaas.enums.OverdraftRolloverSpecificationEnum;
 
 import io.micrometer.common.lang.Nullable;
 import jakarta.persistence.Column;
@@ -102,9 +103,15 @@ public class OverdraftContractModel {
     @Column(name = "lm_approved_by_name")
     private String approvedByName;
 
-    @Nullable
-    @Column(name = "lm_enable_auto_rollover")
-    private Boolean enableAutoRollover;
+    @Enumerated(EnumType.STRING)
+    @Column(name = "lm_overdraft_rollover_specification")
+    private OverdraftRolloverSpecificationEnum overdraftRolloverSpecification;
+
+    @Column(name = "lm_last_rollover_date")
+    private LocalDateTime lastRolloverDate;
+
+    @Column(name = "lm_last_rollover_reason")
+    private String lastRolloverReason;
 
     @Column(name = "lm_date_created")
     @Temporal(TemporalType.TIMESTAMP)

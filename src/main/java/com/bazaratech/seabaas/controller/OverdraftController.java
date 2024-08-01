@@ -88,6 +88,19 @@ public class OverdraftController {
         return ResponseEntity.ok("Success");
     }
 
+    @PutMapping(value = "/manual-reactivation/{overdraftId}", produces = MediaType.APPLICATION_JSON_VALUE)
+    public ResponseEntity<String> manualReactivation(@PathVariable UUID overdraftId, @RequestParam(name = "reactivationReason") String reactivationReason) {
+
+        try {
+            overdraftService.manualReactivation(overdraftId, reactivationReason);
+        } catch (Exception e) {
+            log.error("Error reactivating overdraft contract: ", e);
+            return ResponseEntity.badRequest().build();
+        }
+
+        return ResponseEntity.ok("Success");
+    }
+
     @PutMapping(value = "/update-contract/{overdraftId}", consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<String> updateOverdraftContract(
             @PathVariable UUID overdraftId,
