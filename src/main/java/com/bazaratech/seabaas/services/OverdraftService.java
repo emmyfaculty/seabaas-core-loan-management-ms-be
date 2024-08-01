@@ -344,8 +344,8 @@ public class OverdraftService {
     }
 
     
-    public Page<OverdraftTransactionModel> getOverdraftTransactionsByContract(Pageable pageable, UUID OverdraftContractId) {
-        return (Page<OverdraftTransactionModel>) overdraftTransactionRepository.findByOverdraftContractId(OverdraftContractId, pageable);
+    public List<OverdraftTransactionModel> getOverdraftTransactionsByContract(UUID OverdraftContractId) {
+        return overdraftTransactionRepository.findByOverdraftContractId(OverdraftContractId);
     }
 
     public List<OverdraftContractModel> getOverdraftContractsPerCustomer(UUID CustomerID, Pageable pageable) {
