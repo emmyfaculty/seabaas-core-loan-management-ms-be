@@ -19,6 +19,7 @@ public class EODRunTriggerDto {
     private String eocRunName;
     private String stageName;
     private String activityName;
+    private String activityId;
     private String branchCode;
     private String branchName;
     private Integer totalNumberOfStages;

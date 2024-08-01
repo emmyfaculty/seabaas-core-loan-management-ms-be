@@ -35,6 +35,7 @@ import com.bazaratech.seabaas.client.product.RetrieveProductCreditFactoryDetails
 import com.bazaratech.seabaas.client.account.management.AccountManagementClient;
 import com.bazaratech.seabaas.dto.AccountingEntryDto;
 import com.bazaratech.seabaas.dto.ProductResponseDto;
+import com.bazaratech.seabaas.dto.request.ChargeRequestDtoWrapper;
 import com.bazaratech.seabaas.dto.request.CustomerJournalDto;
 import com.bazaratech.seabaas.dto.request.CustomerJournalDto.CreditEntries;
 import com.bazaratech.seabaas.dto.request.CustomerJournalDto.DebitEntries;
@@ -54,6 +55,7 @@ import com.bazaratech.seabaas.util.CommonUtil;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotNull;
 
 @Service
 public class OverdraftService {
@@ -155,6 +157,7 @@ public class OverdraftService {
             overdraftContractModel.setApprovedById(overdraftContractDto.getApprovedById());
             overdraftContractModel.setApprovedByName(overdraftContractDto.getApprovedByName());
             overdraftContractModel.setExpiryDate(overdraftContractDto.getExpiryDate());
+            overdraftContractModel.setEnableAutoRollover(overdraftContractDto.getEnableAutoRollover());
 
             log.info("Overdraft Product Response: {}", objectMapper.writeValueAsString(productResponseDto));
 
@@ -223,7 +226,6 @@ public class OverdraftService {
         }
     }
 
-
     public void UpdateOverdraftContract(@Valid OverdraftContractDto overdraftContractDto, UUID overdraftId) {
 
         Optional<OverdraftContractModel> overdraftContractModel = overdraftContractRepository.findById(overdraftId);
@@ -239,6 +241,7 @@ public class OverdraftService {
             overdraftContract.setInitiatedByName(overdraftContractDto.getInitiatedByName());
             overdraftContract.setApprovedById(overdraftContractDto.getApprovedById());
             overdraftContract.setApprovedByName(overdraftContractDto.getApprovedByName());
+            overdraftContract.setEnableAutoRollover(overdraftContractDto.getEnableAutoRollover());
 
             overdraftContractRepository.save(overdraftContract);
         } else {
@@ -246,7 +249,6 @@ public class OverdraftService {
         }
 
     }
-
 
     public void cancelOverdraftContract(UUID AccountUUID) {
         OverdraftContractModel overdraftContractModel = overdraftContractRepository.findByAccountUUIDAndStatusIn(AccountUUID, List.of(OverdraftContractStatus.ACTIVE, OverdraftContractStatus.INACTIVE))
@@ -666,6 +668,38 @@ public class OverdraftService {
                overdraftContractRepository.save(overdraftContract);
 
                 log.info("Overdraft Session | Overdraft contract has expired");
+
+
+                // implementing auto roll over 
+                if(overdraftContract.getEnableAutoRollover()){
+                    log.info("Overdraft Session | Overdraft contract has auto roll over enabled");
+
+                    OverdraftContractDto overdraftContractDto = new OverdraftContractDto();
+    
+                    overdraftContractDto.setAccountNumber(overdraftContract.getAccountNumber());
+                    overdraftContractDto.setProductId(overdraftContract.getProductId());
+                    overdraftContractDto.setCustomerId(overdraftContract.getCustomerId());
+                    overdraftContractDto.setInterestRate(overdraftContract.getInterestRate());
+                    overdraftContractDto.setPenalRate(overdraftContract.getPenalRate());
+                    overdraftContractDto.setOverdraftLimit(overdraftContract.getMaxPrincipalLimit());
+
+                    // setting tenor in days to reduce complexity 
+                    int daysBetween = (int) ChronoUnit.DAYS.between(overdraftContract.getExpiryDate(), overdraftContract.getDateCreated().toLocalDateTime());
+
+                    overdraftContractDto.setTenor(daysBetween);
+                    overdraftContractDto.setTenorPeriod(LoanTenorPeriod.DAYS);
+                    overdraftContractDto.setEnableAutoRollover(overdraftContract.getEnableAutoRollover());
+                    overdraftContractDto.setInitiatedById(overdraftContract.getInitiatedById());
+                    overdraftContractDto.setInitiatedByName(overdraftContract.getInitiatedByName());
+                    overdraftContractDto.setApprovedById(overdraftContract.getApprovedById());
+                    overdraftContractDto.setApprovedByName(overdraftContract.getApprovedByName());
+                    overdraftContractDto.setExpiryDate(overdraftContract.getExpiryDate());
+
+                    //TODO: charges updated
+
+                    createOverdraftContract(overdraftContractDto);
+
+                }
            } 
         }
 
@@ -704,12 +738,6 @@ public class OverdraftService {
                     log.error("Overdraft Session | Error calculating overdraft penal interest: ", e);
                 }
 
-                // if(overdraftSession.getLastEodDate() != null){
-                //     // get the number of days from the last EOD date
-                //     dpd = BigDecimal.valueOf(ChronoUnit.DAYS.between(overdraftSession.getDueDate(), LocalDateTime.now())); 
-                // } 
-                
-
                 try {
   
                     BigDecimal interestPeriod  = BigDecimal.valueOf(ChronoUnit.DAYS.between(overdraftSession.getDateCreated().toLocalDateTime(), LocalDateTime.now()));
@@ -725,9 +753,10 @@ public class OverdraftService {
 
 
                     if(overDraftInterest.compareTo(BigDecimal.ZERO) > 0){
-                        
                         postJournalInterestAccural(overdraftContract, overDraftInterest);
-                    }                  
+                    }    
+                    
+                    
                 } catch (Exception e) {
                     log.error("Overdraft Session | Exception: ", e);
                     throw new InternalErrorException(
