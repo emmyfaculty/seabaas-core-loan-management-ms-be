@@ -277,8 +277,7 @@ public class EODService {
                                 if (ledger.getType().equalsIgnoreCase("DEBIT")) {
                                         DebitEntries debitEntry = DebitEntries.builder()
                                                         .debitAccountNumber(ledger.getAccountNumber())
-                                                        .debitNarration("Penalty Accrual | Loan ID [" + loan.getLoanId()
-                                                                        + "]")
+                                                        .debitNarration("Penalty Accrual - Loan "  + loan.getProductName() +" - Loan Ref " +loan.getLoanAccount())
                                                         .debitAmount(roundBigDecimalAmount(penalty))
                                                         .build();
 
@@ -286,8 +285,7 @@ public class EODService {
                                 } else {
                                         CreditEntries creditEntry = CreditEntries.builder()
                                                         .creditAccountNumber(ledger.getAccountNumber())
-                                                        .creditNarration("Penalty Accrual | Loan ID ["
-                                                                        + loan.getLoanId() + "]")
+                                                        .creditNarration("Penalty Accrual - Loan "  + loan.getProductName() +" - Loan Ref " +loan.getLoanAccount())
                                                         .creditAmount(roundBigDecimalAmount(penalty))
                                                         .build();
 
@@ -351,8 +349,7 @@ public class EODService {
                                         if (ledger.getType().equalsIgnoreCase("Debit")) {
                                                 DebitEntries debitEntry = DebitEntries.builder()
                                                                 .debitAccountNumber(ledger.getAccountNumber())
-                                                                .debitNarration("Interest Accrued | Loan ID ["
-                                                                                + loan.getLoanId() + "]")
+                                                                .debitNarration("Interest Accrual - Loan "  + loan.getProductName() +" - Loan Ref " +loan.getLoanAccount())
                                                                 .debitAmount(schedule.getInterestAccrued())
                                                                 .build();
 
@@ -360,8 +357,7 @@ public class EODService {
                                         } else {
                                                 CreditEntries creditEntry = CreditEntries.builder()
                                                                 .creditAccountNumber(ledger.getAccountNumber())
-                                                                .creditNarration("Interest Accrued | Loan ID ["
-                                                                                + loan.getLoanId() + "]")
+                                                                .creditNarration("Interest Accrual - Loan "  + loan.getProductName() +" - Loan Ref " +loan.getLoanAccount())
                                                                 .creditAmount(roundBigDecimalAmount(
                                                                                 schedule.getInterest()))
                                                                 .build();

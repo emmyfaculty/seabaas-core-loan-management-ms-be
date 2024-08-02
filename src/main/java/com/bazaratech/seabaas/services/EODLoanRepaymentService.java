@@ -661,8 +661,7 @@ public class EODLoanRepaymentService {
                                 if (ledger.getType().equalsIgnoreCase("Credit")) {
                                         CreditEntries creditEntry = CreditEntries.builder()
                                                         .creditAccountNumber(ledger.getAccountNumber())
-                                                        .creditNarration("Penalty Repayment | Loan ID ["
-                                                                        + loan.getLoanId() + "]")
+                                                        .creditNarration("Penalty Repayment - Loan "  + loan.getProductName() +" - Loan Ref " +loan.getLoanAccount())
                                                         .creditAmount(penalty)
                                                         .build();
 
@@ -672,7 +671,7 @@ public class EODLoanRepaymentService {
 
                         DebitEntries debitEntries = DebitEntries.builder()
                                         .debitAccountNumber(loan.getRepaymentAcct())
-                                        .debitNarration("Penalty Repayment | Loan ID [" + loan.getLoanId() + "]")
+                                        .debitNarration("Penalty Repayment - Loan "  + loan.getProductName() +" - Loan Ref " +loan.getLoanAccount())
                                         .debitAmount(penalty)
                                         .build();
 
@@ -731,8 +730,7 @@ public class EODLoanRepaymentService {
                                 if (ledger.getType().equalsIgnoreCase("Credit")) {
                                         CreditEntries creditEntry = CreditEntries.builder()
                                                         .creditAccountNumber(ledger.getAccountNumber())
-                                                        .creditNarration("Principal Payment | Loan ID ["
-                                                                        + loan.getLoanId() + "]")
+                                                        .creditNarration("Principal Payment - Loan "  + loan.getProductName() +" - Loan Ref " +loan.getLoanAccount())
                                                         .creditAmount(amountPaid)
                                                         .build();
 
@@ -743,7 +741,7 @@ public class EODLoanRepaymentService {
 
                         DebitEntries debitEntries = DebitEntries.builder()
                                         .debitAccountNumber(loan.getRepaymentAcct())
-                                        .debitNarration("Principal Payment | Loan ID [" + loan.getLoanId() + "]")
+                                        .debitNarration("Principal Payment - Loan "  + loan.getProductName() +" - Loan Ref " +loan.getLoanAccount())
                                         .debitAmount(amountPaid)
                                         .build();
 
@@ -797,8 +795,7 @@ public class EODLoanRepaymentService {
                                 if (ledger.getType().equalsIgnoreCase("Credit")) {
                                         CreditEntries creditEntry = CreditEntries.builder()
                                                         .creditAccountNumber(ledger.getAccountNumber())
-                                                        .creditNarration("Interest Payment | Loan ID ["
-                                                                        + loan.getLoanId() + "]")
+                                                        .creditNarration("Interest Payment - Loan "  + loan.getProductName() +" - Loan Ref " +loan.getLoanAccount())
                                                         .creditAmount(amountPaid)
                                                         .build();
 
@@ -809,7 +806,7 @@ public class EODLoanRepaymentService {
 
                         DebitEntries debitEntries = DebitEntries.builder()
                                         .debitAccountNumber(loan.getRepaymentAcct())
-                                        .debitNarration("Interest Payment | Loan ID [" + loan.getLoanId() + "]")
+                                        .debitNarration("Interest Payment - Loan "  + loan.getProductName() +" - Loan Ref " +loan.getLoanAccount())
                                         .debitAmount(amountPaid)
                                         .build();
 
@@ -889,14 +886,16 @@ public class EODLoanRepaymentService {
                                                                 String revenueLedgerCode = revenueLedger.getLedger_code();
                                                                 String currency = chargeResponseBodyDto.getData()
                                                                                 .getCurrency();
+                                                                String feeNarration = "- Management Fee - ";
+                                                                if (eventName.equals(AccountEventEnum.PenaltyRepayment.name()) ||
+                                                                        eventName.equals(AccountEventEnum.PenaltyAccrual.name())) {
+                                                                        feeNarration = "- Penalty Fee - ";
+                                                                }
+
                                                                 CustomerJournalDto.CreditEntries chargeCreditEntry = CustomerJournalDto.CreditEntries
                                                                                 .builder()
                                                                                 .creditAmount(totalPayableCharge)
-                                                                                .creditNarration(eventName + " | "
-                                                                                                + charge.getChargeName()
-                                                                                                + " | for loan repayment schedule ID ["
-                                                                                                + scheduleModel.getId()
-                                                                                                + "]")
+                                                                                .creditNarration(eventName +" - " + feeNarration + charge.getChargeName() + " - Loan Ref " + loan.getLoanAccount())
                                                                                 .creditAccountNumber(revenueLedgerCode)
                                                                                 .build();
 
@@ -905,9 +904,8 @@ public class EODLoanRepaymentService {
                                                                 CustomerJournalDto.DebitEntries chargeDebitEntry = CustomerJournalDto.DebitEntries
                                                                                 .builder()
                                                                                 .debitAmount(totalPayableCharge)
-                                                                                .debitNarration(eventName + " | "
-                                                                                                + charge.getChargeName())
-                                                                                .debitAccountNumber(
+                                                                                .debitNarration(eventName + feeNarration + charge.getChargeName() + " - Loan Ref " + loan.getLoanAccount())
+                                                                        .debitAccountNumber(
                                                                                                 loan.getDisburseAcct())
                                                                                 .build();
 
@@ -945,12 +943,7 @@ public class EODLoanRepaymentService {
                                                                                                 CustomerJournalDto.CreditEntries taxCreditEntry = CustomerJournalDto.CreditEntries
                                                                                                                 .builder()
                                                                                                                 .creditAmount(totalPayableTax)
-                                                                                                                .creditNarration(
-                                                                                                                                eventName + " | Tax charged on "
-                                                                                                                                                + charge.getChargeName()
-                                                                                                                                                + " | for loan repayment schedule ID ["
-                                                                                                                                                + scheduleModel.getId()
-                                                                                                                                                + "]")
+                                                                                                                .creditNarration(eventName +" - " +applicableTax.getTax_name() + " applicable to " + charge.getChargeName() + " - Loan Ref " + loan.getLoanAccount())
                                                                                                                 .creditAccountNumber(
                                                                                                                                 taxResponseBodyDto
                                                                                                                                                 .getData()
@@ -962,11 +955,8 @@ public class EODLoanRepaymentService {
                                                                                                 CustomerJournalDto.DebitEntries taxDebitEntry = CustomerJournalDto.DebitEntries
                                                                                                                 .builder()
                                                                                                                 .debitAmount(totalPayableTax)
-                                                                                                                .debitNarration(eventName
-                                                                                                                                + " | Tax charged on "
-                                                                                                                                + charge.getChargeName())
-                                                                                                                .debitAccountNumber(
-                                                                                                                        loan.getDisburseAcct())
+                                                                                                                .debitNarration(eventName +" - " +applicableTax.getTax_name() + " applicable to " + charge.getChargeName() + " - Loan Ref " + loan.getLoanAccount())
+                                                                                                                .debitAccountNumber(loan.getDisburseAcct())
                                                                                                                 .build();
 
                                                                                                 creditEntries.add(
@@ -1022,11 +1012,7 @@ public class EODLoanRepaymentService {
                                                                 CustomerJournalDto.CreditEntries taxCreditEntry = CustomerJournalDto.CreditEntries
                                                                                 .builder()
                                                                                 .creditAmount(taxAmt)
-                                                                                .creditNarration(eventName + " | "
-                                                                                                + tax.getChargeName()
-                                                                                                + " | for loan repayment schedule ID ["
-                                                                                                + scheduleModel.getId()
-                                                                                                + "]")
+                                                                                .creditNarration(eventName +" - " +tax.getChargeName() + " - Loan "+ loan.getProductName() +" - Loan Ref " + loan.getLoanAccount())
                                                                                 .creditAccountNumber(taxResponseBodyDto
                                                                                                 .getData()
                                                                                                 .getTax_impacted_ledgers()
@@ -1037,8 +1023,7 @@ public class EODLoanRepaymentService {
                                                                 CustomerJournalDto.DebitEntries taxDebitEntry = CustomerJournalDto.DebitEntries
                                                                                 .builder()
                                                                                 .debitAmount(taxAmt)
-                                                                                .debitNarration(eventName + " | "
-                                                                                                + tax.getChargeName())
+                                                                                .debitNarration(eventName +" - " +tax.getChargeName() + " - Loan " + loan.getProductName() + " - Loan Ref " + loan.getLoanAccount())
                                                                                 .debitAccountNumber(
                                                                                                 loan.getDisburseAcct())
                                                                                 .build();

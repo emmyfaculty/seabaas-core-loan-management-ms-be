@@ -693,7 +693,7 @@ public class LoanLiquidationService {
                 if (ledger.getType().equalsIgnoreCase("Credit")) {
                     CustomerJournalDto.CreditEntries creditEntry = CustomerJournalDto.CreditEntries.builder()
                             .creditAccountNumber(ledger.getAccountNumber())
-                            .creditNarration(String.format("%s | %s for Loan ID [%s]", AccountEventEnum.PenaltyRepayment, liquidationType,  loan.getLoanId()))
+                            .creditNarration(String.format("%s - %s - Loan: %s - Loan Ref: %s", AccountEventEnum.PenaltyRepayment, liquidationType, loan.getProductName(),  loan.getLoanAccount()))
                             .creditAmount(roundBigDecimalAmount(totalPenalty))
                             .build();
 
@@ -725,10 +725,9 @@ public class LoanLiquidationService {
                 if (ledger.getType().equalsIgnoreCase("Credit")) {
                     CustomerJournalDto.CreditEntries creditEntry = CustomerJournalDto.CreditEntries.builder()
                             .creditAccountNumber(ledger.getAccountNumber())
-                            .creditNarration(String.format("%s | %s for Loan ID [%s]", AccountEventEnum.InterestRepayment, liquidationType, loan.getLoanId()))
+                            .creditNarration(String.format("%s - %s -Loan: %s - Loan Ref: %s", AccountEventEnum.InterestRepayment, liquidationType, loan.getProductName(),  loan.getLoanAccount()))
                             .creditAmount(roundBigDecimalAmount(interestAccrued))
                             .build();
-
                     creditEntries.add(creditEntry);
                 }
             });
@@ -748,7 +747,7 @@ public class LoanLiquidationService {
 
             CustomerJournalDto.CreditEntries creditEntry = CustomerJournalDto.CreditEntries.builder()
                     .creditAccountNumber(loan.getLoanAccount())
-                    .creditNarration(String.format("%s | %s for Loan ID [%s]", AccountEventEnum.PrincipalRepayment, liquidationType, loan.getLoanId()))
+                    .creditNarration(String.format("%s - %s -Loan: %s - Loan Ref: %s", AccountEventEnum.PrincipalRepayment, liquidationType, loan.getProductName(),  loan.getLoanAccount()))
                     .creditAmount(roundBigDecimalAmount(principalOwed))
                     .build();
             creditEntries.add(creditEntry);
@@ -767,7 +766,7 @@ public class LoanLiquidationService {
 
         CustomerJournalDto.DebitEntries debitEntry = CustomerJournalDto.DebitEntries.builder()
                 .debitAccountNumber(debitAccountNumber)
-                .debitNarration(String.format("Outstanding loan balance repayment for %s | Loan ID [%s]", liquidationType, loan.getLoanId()))
+                .debitNarration(String.format("Full Loan Liquidation - %s - Loan: %s - Loan Ref: %s", liquidationType, loan.getProductName(), loan.getLoanAccount()))
                 .debitAmount(roundBigDecimalAmount(totalDebitAmount))
                 .build();
 

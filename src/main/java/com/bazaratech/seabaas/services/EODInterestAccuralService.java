@@ -587,7 +587,7 @@ public class EODInterestAccuralService {
                         if (ledger.getType().equalsIgnoreCase("Debit")) {
                                 DebitEntries debitEntry = DebitEntries.builder()
                                                 .debitAccountNumber(ledger.getAccountNumber())
-                                                .debitNarration("Interest Accrued | Loan ID [" + loan.getLoanId() + "]")
+                                                .debitNarration(String.format("Interest Accrual - Loan: %s - Loan Ref: %s", loan.getProductName(), loan.getLoanAccount()))
                                                 .debitAmount(interestAccrued)
                                                 .build();
 
@@ -595,8 +595,7 @@ public class EODInterestAccuralService {
                         } else {
                                 CreditEntries creditEntry = CreditEntries.builder()
                                                 .creditAccountNumber(ledger.getAccountNumber())
-                                                .creditNarration(
-                                                                "Interest Accrued | Loan ID [" + loan.getLoanId() + "]")
+                                                .creditNarration(String.format("Interest Accrual - Loan: %s - Loan Ref: %s", loan.getProductName(), loan.getLoanAccount()))
                                                 .creditAmount(interestAccrued)
                                                 .build();
 

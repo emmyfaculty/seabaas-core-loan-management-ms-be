@@ -575,7 +575,7 @@ public class LoanRestructuringService {
                 if (ledger.getType().equalsIgnoreCase("Credit")) {
                     CustomerJournalDto.CreditEntries creditEntry = CustomerJournalDto.CreditEntries.builder()
                             .creditAccountNumber(ledger.getAccountNumber())
-                            .creditNarration(String.format("%s | Loan ID [%s]", AccountEventEnum.PenaltyRepayment, oldLoan.getLoanId()))
+                            .creditNarration(String.format("%s - Loan: %s - Loan Ref: %s", AccountEventEnum.PenaltyRepayment, oldLoan.getProductName(), oldLoan.getLoanAccount()))
                             .creditAmount(roundBigDecimalAmount(totalPenalty))
                             .build();
 
@@ -608,7 +608,7 @@ public class LoanRestructuringService {
                 if (ledger.getType().equalsIgnoreCase("Credit")) {
                     CustomerJournalDto.CreditEntries creditEntry = CustomerJournalDto.CreditEntries.builder()
                             .creditAccountNumber(ledger.getAccountNumber())
-                            .creditNarration(String.format("%s | Loan ID [%s]", AccountEventEnum.InterestRepayment, oldLoan.getLoanId()))
+                            .creditNarration(String.format("%s - Loan: %s - Loan Ref: %s", AccountEventEnum.PenaltyRepayment, oldLoan.getProductName(), oldLoan.getLoanAccount()))
                             .creditAmount(roundBigDecimalAmount(interestAccrued))
                             .build();
 
@@ -632,7 +632,7 @@ public class LoanRestructuringService {
 
             CustomerJournalDto.CreditEntries creditEntry = CustomerJournalDto.CreditEntries.builder()
                     .creditAccountNumber(oldLoan.getLoanAccount())
-                    .creditNarration(String.format("%s | Loan ID [%s]", AccountEventEnum.PrincipalRepayment, oldLoan.getLoanId()))
+                    .creditNarration(String.format("%s - Loan: %s - Loan Ref: %s", AccountEventEnum.PrincipalRepayment, oldLoan.getProductName(), oldLoan.getLoanAccount()))
                     .creditAmount(roundBigDecimalAmount(principalOwed))
                     .build();
             creditEntries.add(creditEntry);
@@ -652,7 +652,7 @@ public class LoanRestructuringService {
 
         CustomerJournalDto.DebitEntries debitEntry = CustomerJournalDto.DebitEntries.builder()
                 .debitAccountNumber(newLoanAccountNumber)
-                .debitNarration(String.format("Loan Restructuring payout | Loan ID [%s]", oldLoan.getLoanId()))
+                .debitNarration(String.format("Loan Restructuring - Loan: %s - Loan Ref: %s", oldLoan.getProductName(), oldLoan.getLoanAccount()))
                 .debitAmount(roundBigDecimalAmount(totalDebitAmount))
                 .build();
 

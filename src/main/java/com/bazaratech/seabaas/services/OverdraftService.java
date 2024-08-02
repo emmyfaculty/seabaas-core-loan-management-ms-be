@@ -791,16 +791,14 @@ public class OverdraftService {
                 if (ledger.getType().equalsIgnoreCase("Debit")) {
                     DebitEntries debitEntry = DebitEntries.builder()
                             .debitAccountNumber(ledger.getAccountNumber())
-                            .debitNarration("Overdraft mapping | Account number [" + overdraft.getAccountNumber() + "]")
+                            .debitNarration(String.format("Overdraft Mapping - Loan: %s - Loan Ref: %s", overdraft.getProductName(), overdraft.getAccountNumber()))
                             .debitAmount(overdraft.getMaxPrincipalLimit())
                             .build();
-
                     debitEntries.add(debitEntry);
                 } else {
                     CreditEntries creditEntry = CreditEntries.builder()
                             .creditAccountNumber(ledger.getAccountNumber())
-                            .creditNarration(
-                                    "Overdraft mapping | Account number [" + overdraft.getAccountNumber() + "]")
+                            .creditNarration(String.format("Overdraft Mapping - Loan: %s - Loan Ref: %s", overdraft.getProductName(), overdraft.getAccountNumber()))
                             .creditAmount(roundBigDecimalAmount(overdraft.getMaxPrincipalLimit()))
                             .build();
 
@@ -855,8 +853,7 @@ public class OverdraftService {
                 if (ledger.getType().equalsIgnoreCase("Debit")) {
                     DebitEntries debitEntry = DebitEntries.builder()
                             .debitAccountNumber(ledger.getAccountNumber())
-                            .debitNarration(
-                                    "Overdraft withdrawal | Account number [" + overdraft.getAccountNumber() + "]")
+                            .debitNarration(String.format("Overdraft Withdrawal - Loan: %s - Loan Ref: %s", overdraft.getProductName(), overdraft.getAccountNumber()))
                             .debitAmount(roundBigDecimalAmount(amount))
                             .build();
 
@@ -864,8 +861,7 @@ public class OverdraftService {
                 } else {
                     CreditEntries creditEntry = CreditEntries.builder()
                             .creditAccountNumber(ledger.getAccountNumber())
-                            .creditNarration(
-                                    "Overdraft withdrawal | Account number [" + overdraft.getAccountNumber() + "]")
+                            .creditNarration(String.format("Overdraft Withdrawal - Loan: %s - Loan Ref: %s", overdraft.getProductName(), overdraft.getAccountNumber()))
                             .creditAmount(amount)
                             .build();
 
@@ -919,8 +915,7 @@ public class OverdraftService {
                 if (ledger.getType().equalsIgnoreCase("Debit")) {
                     DebitEntries debitEntry = DebitEntries.builder()
                             .debitAccountNumber(ledger.getAccountNumber())
-                            .debitNarration("Overdraft Principal Repayment | Account number ["
-                                    + overdraft.getAccountNumber() + "]")
+                            .debitNarration(String.format("Overdraft Principal Repayment - Loan: %s - Loan Ref: %s", overdraft.getProductName(), overdraft.getAccountNumber()))
                             .debitAmount(roundBigDecimalAmount(amount))
                             .build();
 
@@ -928,8 +923,7 @@ public class OverdraftService {
                 } else {
                     CreditEntries creditEntry = CreditEntries.builder()
                             .creditAccountNumber(ledger.getAccountNumber())
-                            .creditNarration("Overdraft Principal Repayment | Account number ["
-                                    + overdraft.getAccountNumber() + "]")
+                            .creditNarration(String.format("Overdraft Principal Repayment - Loan: %s - Loan Ref: %s", overdraft.getProductName(), overdraft.getAccountNumber()))
                             .creditAmount(roundBigDecimalAmount(amount))
                             .build();
 
@@ -983,8 +977,7 @@ public class OverdraftService {
                 if (ledger.getType().equalsIgnoreCase("Debit")) {
                     DebitEntries debitEntry = DebitEntries.builder()
                             .debitAccountNumber(ledger.getAccountNumber())
-                            .debitNarration("Overdraft Interest Repayment | Account number ["
-                                    + overdraft.getAccountNumber() + "]")
+                            .debitNarration(String.format("Overdraft Interest Repayment - Loan: %s - Loan Ref: %s", overdraft.getProductName(), overdraft.getAccountNumber()))
                             .debitAmount(roundBigDecimalAmount(amount))
                             .build();
 
@@ -992,8 +985,7 @@ public class OverdraftService {
                 } else {
                     CreditEntries creditEntry = CreditEntries.builder()
                             .creditAccountNumber(ledger.getAccountNumber())
-                            .creditNarration("Overdraft Interest Repayment | Account number ["
-                                    + overdraft.getAccountNumber() + "]")
+                            .creditNarration(String.format("Overdraft Interest Repayment - Loan: %s - Loan Ref: %s", overdraft.getProductName(), overdraft.getAccountNumber()))
                             .creditAmount(roundBigDecimalAmount(amount))
                             .build();
 
@@ -1047,8 +1039,7 @@ public class OverdraftService {
                 if (ledger.getType().equalsIgnoreCase("Debit")) {
                     DebitEntries debitEntry = DebitEntries.builder()
                             .debitAccountNumber(ledger.getAccountNumber())
-                            .debitNarration("Overdraft Penalty Repayment | Account number ["
-                                    + overdraft.getAccountNumber() + "]")
+                            .debitNarration(String.format("Overdraft Penalty Repayment - Loan: %s - Loan Ref: %s", overdraft.getProductName(), overdraft.getAccountNumber()))
                             .debitAmount(roundBigDecimalAmount(amount))
                             .build();
 
@@ -1057,8 +1048,7 @@ public class OverdraftService {
                 } else {
                     CreditEntries creditEntry = CreditEntries.builder()
                             .creditAccountNumber(ledger.getAccountNumber())
-                            .creditNarration("Overdraft Penalty Repayment | Account number ["
-                                    + overdraft.getAccountNumber() + "]")
+                            .creditNarration(String.format("Overdraft Penalty Repayment - Loan: %s - Loan Ref: %s", overdraft.getProductName(), overdraft.getAccountNumber()))
                             .creditAmount(roundBigDecimalAmount(amount))
                             .build();
 
@@ -1112,9 +1102,7 @@ public class OverdraftService {
                 if (ledger.getType().equalsIgnoreCase("Debit")) {
                     DebitEntries debitEntry = DebitEntries.builder()
                             .debitAccountNumber(ledger.getAccountNumber())
-                            .debitNarration(
-                                    "Overdraft Interest Accural | Account number [" + overdraft.getAccountNumber()
-                                            + "]")
+                            .debitNarration(String.format("Overdraft Interest Accrual - Loan: %s - Loan Ref: %s", overdraft.getProductName(), overdraft.getAccountNumber()))
                             .debitAmount(roundBigDecimalAmount(amount))
                             .build();
 
@@ -1122,9 +1110,7 @@ public class OverdraftService {
                 } else {
                     CreditEntries creditEntry = CreditEntries.builder()
                             .creditAccountNumber(ledger.getAccountNumber())
-                            .creditNarration(
-                                    "Overdraft Interest Accural | Account number [" + overdraft.getAccountNumber()
-                                            + "]")
+                            .creditNarration(String.format("Overdraft Interest Accrual - Loan: %s - Loan Ref: %s", overdraft.getProductName(), overdraft.getAccountNumber()))
                             .creditAmount(roundBigDecimalAmount(amount))
                             .build();
 

@@ -19,5 +19,7 @@ public class LoanDetailDto {
     private String initiatorBranch;
     private String loanContractAccount;
     private String disbursementAcct;
-
+    private boolean isTranchEnabled;
+    private String loanProductName;
+    private String loanAccount;
 }
