@@ -1107,4 +1107,13 @@ public class CommonUtil {
             case YEARS -> CommonUtil.DAYS_IN_YEAR;
         };
     }
+
+    public static BigDecimal computeLoanInterestRate(LoanDto loanDto){
+        try {
+            return loanDto.getBaseInterestRate().add(loanDto.getInterestRateSpread());
+        }catch (Exception e){
+            log.error("CommonUtil | computeLoanInterestRate | Error: {}", e.getLocalizedMessage());
+        }
+        return BigDecimal.ZERO;
+    }
 }

@@ -5,6 +5,7 @@ import com.bazaratech.seabaas.enums.BulletType;
 import com.bazaratech.seabaas.enums.DisbursementAccountSourceEnum;
 import com.bazaratech.seabaas.enums.DisbursementMethodEnum;
 import com.bazaratech.seabaas.enums.InterestAccrualOptionEnum;
+import com.bazaratech.seabaas.enums.InterestRateTypeEnum;
 import com.bazaratech.seabaas.enums.InterestValueEffectiveDateEnum;
 import com.bazaratech.seabaas.enums.LoanActivityState;
 import com.bazaratech.seabaas.enums.LoanCustomTenorPeriod;
@@ -409,6 +410,16 @@ public class LoanRequestModel implements LoanModelInterface, Serializable {
 
     @Column(name = "lm_relationship_officer_branch")
     private String relationshipOfficerBranch;
+
+    @Enumerated(value = EnumType.STRING)
+    @Column(name = "lm_interest_rate_type")
+    private InterestRateTypeEnum interestRateType;
+
+    @Column(name = "lm_base_interest_rate")
+    private BigDecimal baseInterestRate;
+
+    @Column(name = "lm_interest_rate_spread")
+    private BigDecimal interestRateSpread;
 
     @JsonManagedReference
     @OneToMany(fetch = FetchType.EAGER, cascade = CascadeType.ALL, mappedBy = "requestId")
