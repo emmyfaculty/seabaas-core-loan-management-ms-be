@@ -43,7 +43,6 @@ client:
         dms-fetch-collateral-uri: ${DMS_URI:/api/v1/docs}
         customer-management-endpoint: ${CUSTOMER_MANAGEMENT_API_URL:https://dev2-customer-management-api.sterling.ng}
         customer-management-account-profile-uri: ${CUSTOMER_MANAGEMENT_ACCOUNT_PROFILE_URI:/v1/customer/profile}
-        publish-swagger-api: ${PUBLISH_API_SWAGGER:true}
 feign:
     client:
         config:

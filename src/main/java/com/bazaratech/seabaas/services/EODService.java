@@ -10,7 +10,6 @@ import com.bazaratech.seabaas.client.account.retriever.AccountRetrieverResponseD
 import com.bazaratech.seabaas.client.audit.AuditLogPublisherService;
 import com.bazaratech.seabaas.client.eod.EODActivityLoggingClient;
 import com.bazaratech.seabaas.client.product.RetrieveProductCreditFactoryDetails;
-import com.bazaratech.seabaas.client.user.UserProfileDto;
 import com.bazaratech.seabaas.dto.AccountingEntryDto;
 import com.bazaratech.seabaas.dto.AuditMetaInfoDto;
 import com.bazaratech.seabaas.dto.ProductResponseDto;
@@ -32,6 +31,7 @@ import jakarta.servlet.http.HttpServletRequest;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.ResponseEntity;
+import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Service;
 
 import java.math.BigDecimal;
@@ -68,9 +68,6 @@ public class EODService {
         private JournalResponseStatus journalResponseStatus;
         Map<String, String> changedFields = new HashMap<>();
 
-        private ThreadPoolExecutor executor;
-        private ExecutorService executorService;
-
         public EODService(LoanRepository loanRepository,
                         LoanRepaymentScheduleRepository loanRepaymentScheduleRepository,
                         EODAccuralRecordRepository eodRecordRepository, LoanDisbursementService loanDisbursementService,
@@ -101,15 +98,11 @@ public class EODService {
                 this.loanDisbursementsRepository = loanDisbursementsRepository;
                 this.eodInterestAccuralService = eodInterestAccuralService;
                 this.eodLoanRepaymentService = eodLoanRepaymentService;
-
-                executor = (ThreadPoolExecutor) Executors.newFixedThreadPool(5);
-                executorService = MoreExecutors.getExitingExecutorService(executor, 10000, TimeUnit.MILLISECONDS);
-
         }
 
+        @Async("eodAsyncExecutor")
         public void runEODService(HttpServletRequest httpServletRequest,
                                   List<LoanModel> disbursedLoans,
-                                  String token, UserProfileDto userProfile,
                                   Map<String, String> loanMap) {
                 LocalDateTime startTime = LocalDateTime.now();
                 log.info("EodActivitiesService | STARTED");
@@ -130,7 +123,7 @@ public class EODService {
                                 auditMetaInfoDto.getCreditAccountLedgers(),
                                 auditMetaInfoDto.getLoanEntryInformation(),
                                 auditMetaInfoDto.getLoanAmount(), auditMetaInfoDto.getLoanProduct(), null,
-                                null, httpServletRequest, token, userProfile);
+                                null, httpServletRequest);
 
         }
 

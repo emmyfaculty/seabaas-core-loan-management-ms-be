@@ -95,7 +95,7 @@ public class DashboardFiltersCommonUtil {
         }
         recordDashboardSummaryDto.setAll(totalCount);
         systemsAuditUtil.populateSuccessCall(auditLogPublisherService, "", "",
-                startTime, "dashboard-filter-record-summary", "", null, "", "", httpServletRequest, token, userProfile);
+                startTime, "dashboard-filter-record-summary", "", null, "", "", httpServletRequest);
 
         return new ResponseBodyWrapperDto<>(createResponseStatusDto(), recordDashboardSummaryDto);
     }
@@ -276,7 +276,7 @@ public class DashboardFiltersCommonUtil {
         }
         requestDashboardSummaryDto.setAll(totalCount);
         systemsAuditUtil.populateSuccessCall(auditLogPublisherService, "", "",
-                startTime, "dashboard-filter-request-summary", "", null, "", "", httpServletRequest, token, userProfile);
+                startTime, "dashboard-filter-request-summary", "", null, "", "", httpServletRequest);
 
         return new ResponseBodyWrapperDto<>(createResponseStatusDto(), requestDashboardSummaryDto);
     }
@@ -311,7 +311,7 @@ public class DashboardFiltersCommonUtil {
             loanRepository.save(existingLoan);
             // log loan activities
             systemsAuditUtil.populateSuccessCall(auditLogPublisherService,
-                    "", "", startTime, "cancel-loan", "", CommonUtil.safeUUIDConverter(loanId), "", "", httpServletRequest, token, userProfile);
+                    "", "", startTime, "cancel-loan", "", CommonUtil.safeUUIDConverter(loanId), "", "", httpServletRequest);
             logLoanActivities(existingLoan.getLoanId(), "CANCELLED", "Individual loan booking cancelled by " +
                     String.format("%s %s", userProfile.getFirstname(), userProfile.getLastname()), userProfile, "", loanActivityRepository);
 

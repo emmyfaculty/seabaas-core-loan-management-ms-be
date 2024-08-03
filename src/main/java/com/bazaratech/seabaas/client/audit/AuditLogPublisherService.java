@@ -24,8 +24,10 @@ public class AuditLogPublisherService {
 
 
     @Async
-    public CompletableFuture<AuditResponseDto> publishAuditLogsAsync(AuditDto auditPayload, String token) {
+    public CompletableFuture<AuditResponseDto> publishAuditLogsAsync(AuditDto auditPayload) {
         try {
+
+            String token = CommonUtil.getCurrentUserToken();
 
             ResponseEntity<AuditResponseDto> response = auditLogPublisherClient.publishLogs(auditPayload, CommonUtil.prependBearerToAccessToken(token));
 

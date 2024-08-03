@@ -122,7 +122,7 @@ public class LoanRepaymentScheduleService {
 
             systemsAuditUtil.populateUnsuccessfulCall(auditLogPublisherService,
                     "", "", LocalDateTime.now(), "generate-repayment-schedule", changedFields.toString(), null, "", "",
-                    httpServletRequest, token, userProfile);
+                    httpServletRequest);
             throw new BadRequestException("Loan with loan ID " + loanId + " not found");
         }
 
@@ -531,8 +531,8 @@ public class LoanRepaymentScheduleService {
 
             systemsAuditUtil.populateUnsuccessfulCall(auditLogPublisherService, loanDetails.getLoanId().toString(), "",
                     LocalDateTime.now(), "generate-repayment-schedule", changedFields.toString(),
-                    CommonUtil.safeUUIDConverter(loanDetails.getLoanId()), "", "", httpServletRequest, token,
-                    userProfile);
+                    CommonUtil.safeUUIDConverter(loanDetails.getLoanId()), "", "", httpServletRequest
+            );
 
             if (!isLoanRequest) {
                 updateLoanRepaymentSchedule(loanDetails.getLoanId(), finalLoanSchedule, loanDetails,
@@ -545,7 +545,7 @@ public class LoanRepaymentScheduleService {
         systemsAuditUtil.populateSuccessCall(auditLogPublisherService, loanDetails.getLoanId().toString(), "",
                 LocalDateTime.now(), "generate-repayment-schedule", changedFields.toString(),
                 CommonUtil.safeUUIDConverter(loanDetails.getLoanId()), loanDetails.getCustomerId(),
-                loanDetails.getAcctNo(), httpServletRequest, token, userProfile);
+                loanDetails.getAcctNo(), httpServletRequest);
 
         if (!isLoanRequest) {
             updateLoanRepaymentSchedule(loanDetails.getLoanId(), finalLoanSchedule, loanDetails,
@@ -974,7 +974,7 @@ public class LoanRepaymentScheduleService {
         LoanRepaymentScheduleResponseDto loanRepaymentScheduleResponseDto = generateLoanRepaymentDetails(loan);
         systemsAuditUtil.populateSuccessCall(auditLogPublisherService, "", "", LocalDateTime.now(),
                 "retrieve-repayment-schedule", changedFields.toString(), CommonUtil.safeUUIDConverter(loanId), "", "",
-                httpServletRequest, token, userProfile);
+                httpServletRequest);
         // log.info("LoanRepaymentScheduleService | getLoanRepaymentScheduleList |
         // AuditLog Response: {}", new Gson().toJson(responseDto));
         return loanRepaymentScheduleResponseDto;

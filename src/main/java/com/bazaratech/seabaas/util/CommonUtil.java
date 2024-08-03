@@ -261,10 +261,12 @@ public class CommonUtil {
 
     public static HttpServletRequest getCurrentHttpServletRequest() {
         ServletRequestAttributes attributes = (ServletRequestAttributes) RequestContextHolder.getRequestAttributes();
+
         if (attributes != null) {
-            return attributes.getRequest();
+            return HttpRequestCloner.cloneRequest(attributes.getRequest());
         }
         return null;
+
     }
 
     public static String extractBranchCode(String jsonString) {

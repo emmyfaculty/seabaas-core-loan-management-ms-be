@@ -27,6 +27,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.BeanUtils;
 import org.springframework.http.ResponseEntity;
+import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Service;
 
 import java.math.BigDecimal;
@@ -77,8 +78,11 @@ public class EODInterestAccuralService {
                 this.eodActivityLoggingClient = eodActivityLoggingClient;
         }
 
+        @Async("eodAsyncExecutor")
         public void processInterestAccrualForDisbursedLoans(List<LoanModel> disbursedLoans,
-                                                            EODRunTriggerDto eodRunTriggerDto, String accessToken) {
+                                                            EODRunTriggerDto eodRunTriggerDto) {
+
+                String accessToken = CommonUtil.getCurrentUserToken();
 
                 EODLogDataDto eodLogDataDtoTemplate = initializeEODActivityLogging(eodRunTriggerDto,
                                 disbursedLoans.size(), EOD_CUSTOMER_LOAN_ACCURALS);

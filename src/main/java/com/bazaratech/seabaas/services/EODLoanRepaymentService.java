@@ -1,7 +1,6 @@
 package com.bazaratech.seabaas.services;
 
-import static com.bazaratech.seabaas.util.CommonUtil.findAccountLedgerByLedgerType;
-import static com.bazaratech.seabaas.util.CommonUtil.roundBigDecimalAmount;
+import static com.bazaratech.seabaas.util.CommonUtil.*;
 import static com.bazaratech.seabaas.util.Constants.*;
 import static com.bazaratech.seabaas.util.DateTimeUtil.getUTCDateTimeStamp;
 
@@ -18,6 +17,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.BeanUtils;
 import org.springframework.http.ResponseEntity;
+import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Service;
 
 import com.bazaratech.seabaas.client.account.management.AccountManagementClient;
@@ -42,7 +42,6 @@ import com.bazaratech.seabaas.dto.response.ProductChargeAndTaxResponseBodyDto;
 import com.bazaratech.seabaas.dto.response.TaxResponseBodyDto;
 import com.bazaratech.seabaas.enums.AccountEventEnum;
 import com.bazaratech.seabaas.enums.ChargeAndTaxApplicableType;
-import com.bazaratech.seabaas.enums.LedgerTypeEnum;
 import com.bazaratech.seabaas.enums.LoanRepaymentStatus;
 import com.bazaratech.seabaas.model.EODRepaymentRecordModel;
 import com.bazaratech.seabaas.model.LoanModel;
@@ -89,8 +88,11 @@ public class EODLoanRepaymentService {
                 this.chargeDetailsRetriever = chargeDetailsRetriever;
         }
 
+        @Async("eodAsyncExecutor")
         public void processEODForDueRepayments(List<LoanRepaymentScheduleModel> dueLoanRepayments,
-                                               EODRunTriggerDto eodRunTriggerDto, String token) {
+                                               EODRunTriggerDto eodRunTriggerDto) {
+
+                String token = getCurrentUserToken();
 
                 EODLogDataDto eodLogDataDtoTemplate = initializeEODActivityLogging(eodRunTriggerDto,
                                 dueLoanRepayments.size(), EOD_LOAN_REPAYMENTS);

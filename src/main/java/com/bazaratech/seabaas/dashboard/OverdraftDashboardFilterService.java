@@ -112,7 +112,7 @@ public class OverdraftDashboardFilterService {
                     return loanResponse;
                 });
         systemsAuditUtil.populateSuccessCall(auditLogPublisherService, "",""
-                ,startTime,"dashboard-filter", changedFields.toString(), null, "", "", httpServletRequest, token, userProfile);
+                ,startTime,"dashboard-filter", changedFields.toString(), null, "", "", httpServletRequest);
         return new ResponseBodyWrapperDto<>(createResponseStatusDto(), loans);
     }
 
@@ -156,7 +156,7 @@ public class OverdraftDashboardFilterService {
             return loanResponse;
         });
         systemsAuditUtil.populateSuccessCall(auditLogPublisherService,
-                "","",startTime,"dashboard-loan-record-filters", changedFields.toString(), null, "", "", httpServletRequest, token, userProfile);
+                "","",startTime,"dashboard-loan-record-filters", changedFields.toString(), null, "", "", httpServletRequest);
         return new ResponseBodyWrapperDto<>(createResponseStatusDto(), loanDtoPage);
     }
 
@@ -193,7 +193,7 @@ public class OverdraftDashboardFilterService {
             return loanResponse;
         });
         systemsAuditUtil.populateSuccessCall(auditLogPublisherService,
-                "","",startTime,"dashboard-loan-request-filter", changedFields.toString(), null, "", "", httpServletRequest, token, userProfile);
+                "","",startTime,"dashboard-loan-request-filter", changedFields.toString(), null, "", "", httpServletRequest);
         return new ResponseBodyWrapperDto<>(createResponseStatusDto(), loanDtoPage);
     }
 

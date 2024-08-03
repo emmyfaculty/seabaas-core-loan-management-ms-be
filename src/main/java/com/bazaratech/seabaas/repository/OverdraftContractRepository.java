@@ -37,7 +37,7 @@ public interface OverdraftContractRepository extends JpaRepository<OverdraftCont
 
         Page<OverdraftContractModel> findAll(Specification<OverdraftContractModel> spec, Pageable pageable);
 
-        List<OverdraftContractModel> findAllByStatus(String string);
+        List<OverdraftContractModel> findAllByStatus(OverdraftContractStatus overdraftContractStatus);
 
         List<OverdraftContractModel> findAllByInitiatedById(UUID id, Pageable pageable);
 

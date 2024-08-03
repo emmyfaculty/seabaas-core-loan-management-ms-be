@@ -98,8 +98,6 @@ public class CorporateDashboardFilterService {
     public ResponseBodyWrapperDto<Page<LoanResponseBodyDto>> getAllLoansByLastUpdatedOn(String startDate, String endDate, Pageable pageable) {
 
         startTime = LocalDateTime.now();
-        UserProfileDto userProfile = CommonUtil.getCurrentUserProfile();
-        String token = CommonUtil.getCurrentUserToken();
         HttpServletRequest httpServletRequest = CommonUtil.getCurrentHttpServletRequest();
 
         Timestamp fromDate = getFormattedDate(extractDatePartFromString(startDate).atStartOfDay(), START_OF_DAY_DATE_FORMAT);
@@ -112,7 +110,7 @@ public class CorporateDashboardFilterService {
                     return loanResponse;
                 });
         systemsAuditUtil.populateSuccessCall(auditLogPublisherService, "",""
-                ,startTime,"dashboard-filter", changedFields.toString(), null, "", "", httpServletRequest, token, userProfile);
+                ,startTime,"dashboard-filter", changedFields.toString(), null, "", "", httpServletRequest);
         return new ResponseBodyWrapperDto<>(createResponseStatusDto(), loans);
     }
 
@@ -155,7 +153,7 @@ public class CorporateDashboardFilterService {
             return loanResponse;
         });
         systemsAuditUtil.populateSuccessCall(auditLogPublisherService,
-                "","",startTime,"dashboard-loan-record-filters", changedFields.toString(), null, "", "", httpServletRequest, token, userProfile);
+                "","",startTime,"dashboard-loan-record-filters", changedFields.toString(), null, "", "", httpServletRequest);
         return new ResponseBodyWrapperDto<>(createResponseStatusDto(), loanDtoPage);
     }
 
@@ -194,7 +192,7 @@ public class CorporateDashboardFilterService {
             return loanResponse;
         });
         systemsAuditUtil.populateSuccessCall(auditLogPublisherService,
-                "","",startTime,"dashboard-loan-request-filter", changedFields.toString(), null, "", "", httpServletRequest, token, userProfile);
+                "","",startTime,"dashboard-loan-request-filter", changedFields.toString(), null, "", "", httpServletRequest);
         return new ResponseBodyWrapperDto<>(createResponseStatusDto(), loanDtoPage);
     }
 

@@ -115,7 +115,7 @@ public class LoanLiquidationService {
 
             systemsAuditUtil.populateSuccessCall(auditLogPublisherService, mapper.writeValueAsString(loanLiquidationRequestDto)
                     ,"",LocalDateTime.now(),"full loan liquidation", changedFields.toString(), "", "",  loan.getLoanId().toString(),
-                    loan.getPrincipal().toString(), loan.getProductId().toString(), loan.getCustomerId(), loan.getAcctNo(), httpServletRequest, token, userProfileDto);
+                    loan.getPrincipal().toString(), loan.getProductId().toString(), loan.getCustomerId(), loan.getAcctNo(), httpServletRequest);
 
             logLoanActivities(loan.getLoanId(), "FULL LOAN LIQUIDATION REQUEST", "Full loan liquidation request initiated by " + userProfileDto.getFirstname(), userProfileDto, "REVIEW", loanActivityRepository);
 
@@ -126,7 +126,7 @@ public class LoanLiquidationService {
                 systemsAuditUtil.populateUnsuccessfulCall(auditLogPublisherService,
                         mapper.writeValueAsString(loanLiquidationRequestDto),"",LocalDateTime.now(),
                         "full loan liquidation", changedFields.toString(), "", "",
-                        loanLiquidationRequestDto.getLoanId().toString(), "", "", "", "", httpServletRequest, token, userProfileDto);
+                        loanLiquidationRequestDto.getLoanId().toString(), "", "", "", "", httpServletRequest);
             } catch (Exception e) {
                 log.info("LoanLiquidationService | RequestFullLoanLiquidation : An exception occurred while posting unsuccessful audit log | error message : {}", e.getMessage(), e);
             }
@@ -175,7 +175,7 @@ public class LoanLiquidationService {
 
             systemsAuditUtil.populateSuccessCall(auditLogPublisherService, mapper.writeValueAsString(loanLiquidationRequestDto)
                     ,"",LocalDateTime.now(),"Partial loan liquidation", changedFields.toString(), "", "",  loan.getLoanId().toString(),
-                    loan.getPrincipal().toString(), loan.getProductId().toString(), loan.getCustomerId(), loan.getAcctNo(), httpServletRequest, token, userProfileDto);
+                    loan.getPrincipal().toString(), loan.getProductId().toString(), loan.getCustomerId(), loan.getAcctNo(), httpServletRequest);
 
             logLoanActivities(loan.getLoanId(), "PARTIAL LOAN LIQUIDATION REQUEST", "Partial loan liquidation request initiated by " + userProfileDto.getFirstname(), userProfileDto, "REVIEW", loanActivityRepository);
             return new ResponseBodyWrapperDto<>(createResponseStatusDto(), "Loan Liquidation request created Successfully");
@@ -184,7 +184,7 @@ public class LoanLiquidationService {
                 systemsAuditUtil.populateUnsuccessfulCall(auditLogPublisherService,
                         mapper.writeValueAsString(loanLiquidationRequestDto),"",LocalDateTime.now(),
                         "Partial loan liquidation", changedFields.toString(), "", "",
-                        loanLiquidationRequestDto.getLoanId().toString(), "", "", "", "", httpServletRequest, token, userProfileDto);
+                        loanLiquidationRequestDto.getLoanId().toString(), "", "", "", "", httpServletRequest);
             } catch (Exception e) {
                 log.info("LoanLiquidationService | RequestPartialLoanLiquidation : An exception occurred while posting unsuccessful audit log | error message : {}", e.getMessage(), e);
             }
@@ -263,7 +263,7 @@ public class LoanLiquidationService {
 
             systemsAuditUtil.populateSuccessCall(auditLogPublisherService, mapper.writeValueAsString(requestReviewDto)
                     ,mapper.writeValueAsString(loan), LocalDateTime.now(),"Review full loan liquidation", changedFields.toString(), auditMetaInfoDto.getDebitAccountLedgers(), auditMetaInfoDto.getCreditAccountLedgers(),  loan.getLoanId().toString(),
-                    loan.getPrincipal().toString(), loan.getProductId().toString(), loan.getCustomerId(), loan.getAcctNo(), httpServletRequest, token, userProfileDto);
+                    loan.getPrincipal().toString(), loan.getProductId().toString(), loan.getCustomerId(), loan.getAcctNo(), httpServletRequest);
 
             logLoanActivities(loan.getLoanId(), loanActivityState, loanActivityComment + userProfileDto.getFirstname(), userProfileDto, loanActivityNextAction, loanActivityRepository);
             return new ResponseBodyWrapperDto<>(createResponseStatusDto(), responseMessage);
@@ -273,7 +273,7 @@ public class LoanLiquidationService {
                 systemsAuditUtil.populateUnsuccessfulCall(auditLogPublisherService,
                         mapper.writeValueAsString(requestReviewDto), mapper.writeValueAsString(loan == null ? "" : loan), LocalDateTime.now(),
                         "Review full loan liquidation", changedFields.toString(), auditMetaInfoDto.getDebitAccountLedgers(), auditMetaInfoDto.getCreditAccountLedgers(),
-                        loan == null ? "" : loan.getLoanId().toString(), loan == null ? "" : loan.getPrincipal().toString(), loan == null ? "" : loan.getProductId().toString(), "", "", httpServletRequest, token, userProfileDto);
+                        loan == null ? "" : loan.getLoanId().toString(), loan == null ? "" : loan.getPrincipal().toString(), loan == null ? "" : loan.getProductId().toString(), "", "", httpServletRequest);
             } catch (Exception e) {
                 log.info("LoanLiquidationService | ReviewFullLoanLiquidation : An exception occurred while posting unsuccessful audit log | error message : {}", e.getMessage(), e);
             }
@@ -373,7 +373,7 @@ public class LoanLiquidationService {
 
             systemsAuditUtil.populateSuccessCall(auditLogPublisherService, mapper.writeValueAsString(requestReviewDto)
                     ,mapper.writeValueAsString(loan), LocalDateTime.now(),"Review partial loan liquidation", changedFields.toString(), auditMetaInfoDto.getDebitAccountLedgers(), auditMetaInfoDto.getCreditAccountLedgers(),  loan.getLoanId().toString(),
-                    loan.getPrincipal().toString(), loan.getProductId().toString(), loan.getCustomerId(), loan.getAcctNo(), httpServletRequest, token, userProfileDto);
+                    loan.getPrincipal().toString(), loan.getProductId().toString(), loan.getCustomerId(), loan.getAcctNo(), httpServletRequest);
 
             logLoanActivities(loan.getLoanId(), loanActivityState, loanActivityComment + userProfileDto.getFirstname(), userProfileDto, loanActivityNextAction, loanActivityRepository);
             return new ResponseBodyWrapperDto<>(createResponseStatusDto(), responseMessage);
@@ -383,7 +383,7 @@ public class LoanLiquidationService {
                 systemsAuditUtil.populateUnsuccessfulCall(auditLogPublisherService,
                         mapper.writeValueAsString(requestReviewDto), mapper.writeValueAsString(loan == null ? "" : loan), LocalDateTime.now(),
                         "Review full loan liquidation", changedFields.toString(), auditMetaInfoDto.getDebitAccountLedgers(), auditMetaInfoDto.getCreditAccountLedgers(),
-                        loan == null ? "" : loan.getLoanId().toString(), loan == null ? "" : loan.getPrincipal().toString(), loan == null ? "" : loan.getProductId().toString(), "", "", httpServletRequest, token, userProfileDto);
+                        loan == null ? "" : loan.getLoanId().toString(), loan == null ? "" : loan.getPrincipal().toString(), loan == null ? "" : loan.getProductId().toString(), "", "", httpServletRequest);
             } catch (Exception e) {
                 log.info("LoanLiquidationService | ReviewPartialLoanLiquidation : An exception occurred while posting unsuccessful audit log | error message : {}", e.getMessage(), e);
             }

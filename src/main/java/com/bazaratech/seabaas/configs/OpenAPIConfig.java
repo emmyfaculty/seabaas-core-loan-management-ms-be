@@ -15,7 +15,6 @@ import org.springframework.context.annotation.Profile;
 
 import java.util.List;
 
-@ConditionalOnProperty(name = "publish-swagger-api", havingValue = "true")
 @Configuration
 public class OpenAPIConfig{
     @Value("${lm.openapi.dev-url}")

@@ -660,7 +660,7 @@ public class OverdraftService {
 
     public void overDraftEODActivites() {
 
-        List<OverdraftContractModel> activeOverdraftContracts = overdraftContractRepository.findAllByStatus("ACTIVE");
+        List<OverdraftContractModel> activeOverdraftContracts = overdraftContractRepository.findAllByStatus(OverdraftContractStatus.ACTIVE);
         
         // check for expired overdraft contracts and set to expired
         for (OverdraftContractModel overdraftContract : activeOverdraftContracts) {
