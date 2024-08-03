@@ -84,6 +84,9 @@ public class LoanResponseDto {
     private String relationshipOfficerBranch;
     private LoanRequestType loanRequestType;
     private String crmsCode;
+    private InterestRateTypeEnum interestRateType;
+    private BigDecimal baseInterestRate;
+    private BigDecimal interestRateSpread;
     @Setter
     @Getter
     public static class DisbursementTranche {

@@ -4,6 +4,7 @@ import com.bazaratech.seabaas.enums.BulletType;
 import com.bazaratech.seabaas.enums.DisbursementAccountSourceEnum;
 import com.bazaratech.seabaas.enums.DisbursementMethodEnum;
 import com.bazaratech.seabaas.enums.InterestAccrualOptionEnum;
+import com.bazaratech.seabaas.enums.InterestRateTypeEnum;
 import com.bazaratech.seabaas.enums.InterestValueEffectiveDateEnum;
 import com.bazaratech.seabaas.enums.LoanCustomTenorPeriod;
 import com.bazaratech.seabaas.enums.LoanRepaymentFrequency;
@@ -96,6 +97,9 @@ public class LoanDraftDto {
     //private UUID cashInvestmentBookingId;
     private BulletType bulletType;
     private String relationshipOfficerBranch;
+    private InterestRateTypeEnum interestRateType;
+    private BigDecimal baseInterestRate;
+    private BigDecimal interestRateSpread;
 
     @Setter
     @Getter

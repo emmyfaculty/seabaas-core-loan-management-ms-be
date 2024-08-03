@@ -371,6 +371,16 @@ public class LoanModel implements LoanModelInterface, Serializable {
     @Column(name = "lm_relationship_officer_branch")
     private String relationshipOfficerBranch;
 
+    @Enumerated(value = EnumType.STRING)
+    @Column(name = "lm_interest_rate_type")
+    private InterestRateTypeEnum interestRateType;
+
+    @Column(name = "lm_base_interest_rate")
+    private BigDecimal baseInterestRate;
+
+    @Column(name = "lm_interest_rate_spread")
+    private BigDecimal interestRateSpread;
+
     @JsonManagedReference
     @OneToMany(fetch = FetchType.EAGER,cascade= CascadeType.ALL,mappedBy = "loanId")
     private Collection<LoanRepaymentScheduleModel> loanRepaymentScheduleCollection;

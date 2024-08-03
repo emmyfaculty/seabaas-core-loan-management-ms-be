@@ -2,6 +2,9 @@ package com.bazaratech.seabaas.dto;
 
 import com.bazaratech.seabaas.enums.*;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+import jakarta.persistence.Column;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
 import jakarta.validation.constraints.NotNull;
 import lombok.Getter;
 import lombok.Setter;
@@ -34,7 +37,7 @@ public class LoanDto {
     @NotNull(message = "principal cannot be null")
     private BigDecimal principal;
     @NotNull(message = "interest rate cannot be null")
-    private Integer interestRate;
+    private Integer interestRate; // interestRate = baseInterestRate + interestRateSpread
     @NotNull(message = "tenor value cannot be null")
     private Integer tenorValue;
     @NotNull(message = "tenor period cannot be null")
@@ -96,6 +99,9 @@ public class LoanDto {
     //private UUID cashInvestmentBookingId;
     private BulletType bulletType;
     private String relationshipOfficerBranch;
+    private InterestRateTypeEnum interestRateType;
+    private BigDecimal baseInterestRate;
+    private BigDecimal interestRateSpread;
 
     @Setter
     @Getter
