@@ -9,3 +9,4 @@ ALTER TABLE lm_overdraft_contract
 
 ALTER TABLE lm_overdraft_contract
     ADD COLUMN IF NOT EXISTS lm_last_rollover_reason VARCHAR(255) DEFAULT NULL;
+
