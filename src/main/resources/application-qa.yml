@@ -36,7 +36,7 @@ client:
         minio-collateral-bucket: ${MINIO_COLLATERAL_BUCKET_NAME:seabaas-bazara-dev1}
         investment-collateral-lock-endpoint: ${INVESTMENT_MGMT_API_URL:https://retailcore-investment-management-api.sterling.ng}
         investment-collateral-lock-uri: ${INVESTMENT_COLLATERAL_LOCK_URI:/v1/Investment/lock}
-        end-of-cycle-log-endpoint: ${ENDOFCYCLE_LOG_API_URL:https://eoc-activity-log.sterling.ng}
+        end-of-cycle-log-endpoint: ${EOC_ACTIVITY_LOG_URL:https://eoc-activity-log.sterling.ng}
         end-of-cycle-log-trigger-uri: ${ENDOFCYCLE_LOG_TRIGGER_URI:/api/v1/eoc-activity-log/publish}
         dms-fetch-collateral-endpoint: ${DOCUMENT_UPLOAD_API_URL:https://document-management.sterling.ng}
         dms-fetch-collateral-uri: ${DMS_URI:/api/v1/docs}
