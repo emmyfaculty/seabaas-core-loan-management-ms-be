@@ -159,7 +159,6 @@ public class OverdraftService {
             overdraftContractModel.setExpiryDate(overdraftContractDto.getExpiryDate());
             overdraftContractModel.setOverdraftRolloverSpecification(overdraftContractDto.getRolloverSpecification());
 
-
             log.info("Overdraft Product Response: {}", objectMapper.writeValueAsString(productResponseDto));
 
         } catch (Exception e) {
@@ -343,7 +342,6 @@ public class OverdraftService {
     public Page<OverdraftTransactionModel> getOverdraftTransactions(Pageable pageable, UUID OverdraftSessionId) {
         return (Page<OverdraftTransactionModel>) overdraftTransactionRepository.findByOverdraftSessionId(OverdraftSessionId, pageable);
     }
-
     
     public List<OverdraftTransactionModel> getOverdraftTransactionsByContract(UUID OverdraftContractId) {
         return overdraftTransactionRepository.findByOverdraftContractId(OverdraftContractId);
@@ -356,7 +354,6 @@ public class OverdraftService {
     public List<OverdraftSessionModel> getOverdraftSessionPreOverdraft(UUID OverdraftId) {
         return overdraftSessionRepository.findAllByOverdraftId(OverdraftId);
     }
-
 
     public RecordDashboardSummaryDto getOverdraftDashboard() {
         RecordDashboardSummaryDto recordDashboardSummaryDto = new RecordDashboardSummaryDto();
@@ -425,6 +422,7 @@ public class OverdraftService {
                         overdraftTransactionModel.setOverdraftContractId(overdraftContract.getId());
                         overdraftTransactionModel.setValue(newOverdraftTransaction.getAmount());
                         overdraftTransactionModel.setTransactionType(newOverdraftTransaction.getTransactionType());
+                        overdraftTransactionModel.setNarration(newOverdraftTransaction.getNarration());
                         overdraftTransactionModel.setTransactionId(newOverdraftTransaction.getTransactionId());
                         overdraftTransactionModel.setDateCreated(new Timestamp(System.currentTimeMillis()));
                         overdraftTransactionModel.setPrincipalBalance(overdraftContract.getTotalPrincipal().add(newOverdraftTransaction.getAmount()));
@@ -484,6 +482,7 @@ public class OverdraftService {
                         overdraftTransactionModel.setTransactionType(newOverdraftTransaction.getTransactionType());
                         overdraftTransactionModel.setTransactionId(newOverdraftTransaction.getTransactionId());
                         overdraftTransactionModel.setDateCreated(new Timestamp(System.currentTimeMillis()));
+                        overdraftTransactionModel.setNarration(newOverdraftTransaction.getNarration());
                         overdraftTransactionModel.setPrincipalBalance(newOverdraftTransaction.getAmount());
                         overdraftTransactionRepository.save(overdraftTransactionModel);
 
@@ -632,6 +631,7 @@ public class OverdraftService {
                     overdraftTransactionModel.setOverdraftSessionId(overdraftSession.getId());
                     overdraftTransactionModel.setTransactionType(newOverdraftTransaction.getTransactionType());
                     overdraftTransactionModel.setTransactionId(newOverdraftTransaction.getTransactionId());
+                    overdraftTransactionModel.setNarration(newOverdraftTransaction.getNarration());
                     
 
 
@@ -673,7 +673,6 @@ public class OverdraftService {
 
                 // implementing auto roll over 
                 if(overdraftContract.getOverdraftRolloverSpecification().equals(OverdraftRolloverSpecificationEnum.AUTOMATIC)){
-
                     log.info("Overdraft Session | Overdraft contract has auto roll over enabled");
 
                     OverdraftContractDto overdraftContractDto = new OverdraftContractDto();
@@ -691,7 +690,6 @@ public class OverdraftService {
                     overdraftContractDto.setTenor(daysBetween);
                     overdraftContractDto.setTenorPeriod(LoanTenorPeriod.DAYS);
                     overdraftContractDto.setRolloverSpecification(overdraftContract.getOverdraftRolloverSpecification());
-
                     overdraftContractDto.setInitiatedById(overdraftContract.getInitiatedById());
                     overdraftContractDto.setInitiatedByName(overdraftContract.getInitiatedByName());
                     overdraftContractDto.setApprovedById(overdraftContract.getApprovedById());

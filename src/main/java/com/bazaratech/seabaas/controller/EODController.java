@@ -107,11 +107,9 @@ public class EODController {
                 .findFirst();
 
 
-
         List<LoanModel> disbursedLoans = loanRepository.findAllByStatus(LoanStatus.DISBURSED);
         List<LoanRepaymentScheduleModel> loansDueForRepayment = loanRepaymentScheduleRepository
                                 .findAllUnpaidSchedules();
-
 
 
         eodService.runEODService(httpServletRequest, disbursedLoans, loanMap);
