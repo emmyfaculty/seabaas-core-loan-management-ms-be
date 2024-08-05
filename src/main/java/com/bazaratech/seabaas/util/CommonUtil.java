@@ -10,6 +10,8 @@ import com.bazaratech.seabaas.client.account.retriever.AccountRetrieverResponseD
 import com.bazaratech.seabaas.client.customer.management.CustomerProfileResponseDto;
 import com.bazaratech.seabaas.client.dms.CollateralDocumentsClient;
 import com.bazaratech.seabaas.client.dms.CollateralResponseWrapper;
+import com.bazaratech.seabaas.client.user.DecodeDto;
+import com.bazaratech.seabaas.client.user.RetrieveUserDetailsService;
 import com.bazaratech.seabaas.client.user.UserProfileDto;
 import com.bazaratech.seabaas.configs.PropConfigs;
 import com.bazaratech.seabaas.dto.AccountingEntryDto;
@@ -40,7 +42,10 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.web.authentication.WebAuthenticationDetailsSource;
 import org.springframework.web.client.HttpClientErrorException;
 import org.springframework.web.client.HttpServerErrorException;
 import org.springframework.web.client.ResourceAccessException;
@@ -252,6 +257,28 @@ public class CommonUtil {
     public static UserProfileDto getCurrentUserProfile() {
 
         return (UserProfileDto) SecurityContextHolder.getContext().getAuthentication().getPrincipal();
+    }
+
+    public static void setSecurityContextDetails(RetrieveUserDetailsService retrieveUserDetailsService, String token){
+
+        DecodeDto decode = new DecodeDto();
+        decode.setToken(token);
+
+        UserProfileDto userProfile = retrieveUserDetailsService.decodeTokenToUserDetails(decode, token);
+
+        UsernamePasswordAuthenticationToken authenticationToken = new UsernamePasswordAuthenticationToken(
+                userProfile,
+                token,
+                userProfile.getUser_permissions()
+                        .stream().map(SimpleGrantedAuthority::new).collect(Collectors.toList()));
+
+
+        authenticationToken.setDetails(
+                new WebAuthenticationDetailsSource().buildDetails(getCurrentHttpServletRequest())
+        );
+
+        SecurityContextHolder.getContext().setAuthentication(authenticationToken);
+
     }
 
     public static String getCurrentUserToken() {
@@ -502,6 +529,17 @@ public class CommonUtil {
     public static String getUsername(UserProfileDto userProfile) {
         return userProfile.getUsername() != null ? userProfile.getUsername()
                 : (userProfile.getFirstname() + userProfile.getLastname());
+    }
+
+    public static String retrieveToken(String authorizationHeader){
+        String token = "token";
+
+        String[] tokens = authorizationHeader.split(" ");
+        if (tokens.length > 1) {
+            token = tokens[1];
+        }
+
+        return token;
     }
 
     public static BigDecimal getPrincipalBalance(String loanAccount, String accessToken,

@@ -3,6 +3,7 @@ package com.bazaratech.seabaas.controller;
 import static com.bazaratech.seabaas.util.Constants.*;
 
 import com.bazaratech.seabaas.client.user.RetrieveUserDetailsService;
+import com.bazaratech.seabaas.client.user.UserProfileDto;
 import com.bazaratech.seabaas.dto.request.EODRunTriggerDto;
 import com.bazaratech.seabaas.dto.response.EODResponseDto;
 import com.bazaratech.seabaas.enums.LoanStatus;
@@ -21,6 +22,7 @@ import com.bazaratech.seabaas.services.EODLoanRepaymentService;
 import com.bazaratech.seabaas.services.EODService;
 import com.bazaratech.seabaas.util.CommonUtil;
 
+import com.google.common.util.concurrent.MoreExecutors;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
@@ -30,6 +32,9 @@ import org.slf4j.LoggerFactory;
 import org.springframework.beans.propertyeditors.UUIDEditor;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
+import org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor;
+import org.springframework.security.task.DelegatingSecurityContextAsyncTaskExecutor;
+import org.springframework.security.task.DelegatingSecurityContextTaskExecutor;
 import org.springframework.web.bind.WebDataBinder;
 import org.springframework.web.bind.annotation.CrossOrigin;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -47,6 +52,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.concurrent.*;
 
 @Tag(name = "EOD", description = "End of day services API")
 @CrossOrigin
@@ -63,9 +69,11 @@ public class EODController {
     private final EODInterestAccuralService eodInterestAccuralService;
     private final EODAccuralRecordRepository eodAccuralRecordRepository;
     private final EODRepaymentRecordRepository eodRepaymentRecordRepository;
+
     //private ThreadPoolExecutor executor;
+
+    //private ExecutorService executorService;
     
-        //private ExecutorService executorService;
 
     public EODController(EODService eodService, RetrieveUserDetailsService retrieveUserDetailsService, AccuralRecordService accuralRecordService, LoanRepository loanRepository, 
     LoanRepaymentScheduleRepository loanRepaymentScheduleRepository,
@@ -80,6 +88,7 @@ public class EODController {
         this.eodAccuralRecordRepository = eodAccuralRecordRepository;
         this.eodRepaymentRecordRepository = eodRepaymentRecordRepository;
 
+
         //executor = (ThreadPoolExecutor) Executors.newFixedThreadPool(5);
         //executorService = MoreExecutors.getExitingExecutorService(executor, 10000, TimeUnit.MILLISECONDS);
     }
@@ -90,9 +99,13 @@ public class EODController {
     }
 
     @PostMapping(value = "/run", consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
-    public ResponseEntity<EODResponseDto> runEodSerivce(@RequestBody @Valid List<EODRunTriggerDto> eodRequestDto) {
+    public ResponseEntity<EODResponseDto> runEodSerivce(@RequestHeader("Authorization") String authorizationHeader, @RequestBody @Valid List<EODRunTriggerDto> eodRequestDto) {
 
         HttpServletRequest httpServletRequest = CommonUtil.getCurrentHttpServletRequest();
+
+        String token = CommonUtil.retrieveToken(authorizationHeader);
+
+        CommonUtil.setSecurityContextDetails(retrieveUserDetailsService, token);
 
         Map<String, String> loanMap = new HashMap<>();
 
@@ -107,20 +120,22 @@ public class EODController {
                 .findFirst();
 
 
-
         List<LoanModel> disbursedLoans = loanRepository.findAllByStatus(LoanStatus.DISBURSED);
         List<LoanRepaymentScheduleModel> loansDueForRepayment = loanRepaymentScheduleRepository
                                 .findAllUnpaidSchedules();
 
-
+        //executorService.execute(() ->
 
         eodService.runEODService(httpServletRequest, disbursedLoans, loanMap);
 
-        eodLoanRepaymentService.processEODForDueRepayments(loansDueForRepayment,
-                eodRunTriggerLoanRepayment.get());
 
-        eodInterestAccuralService.processInterestAccrualForDisbursedLoans(disbursedLoans,
-                eodRunTriggerLoanAccural.get());
+        //executorService.execute(() ->
+
+        eodLoanRepaymentService.processEODForDueRepayments(loansDueForRepayment, eodRunTriggerLoanRepayment.get());
+
+
+       // executorService.execute(() ->
+        eodInterestAccuralService.processInterestAccrualForDisbursedLoans(disbursedLoans, eodRunTriggerLoanAccural.get());
 
 
 
