@@ -41,27 +41,32 @@ public class JwtTokenValidationFilter extends OncePerRequestFilter {
             return;
         }
 
-        // Get jwt token and validate
-        final String token = header.split(" ")[1].trim();
+        try {
+            // Get jwt token and validate
+            final String token = header.split("\\s")[1].trim();
 
-        DecodeDto decodeDto = new DecodeDto();
-        decodeDto.setToken(token);
+            DecodeDto decodeDto = new DecodeDto();
+            decodeDto.setToken(token);
 
-        UserProfileDto userProfile = retrieveUserDetailsService.decodeTokenToUserDetails(decodeDto, token);
+            UserProfileDto userProfile = retrieveUserDetailsService.decodeTokenToUserDetails(decodeDto, token);
 
-        UsernamePasswordAuthenticationToken authenticationToken =  new UsernamePasswordAuthenticationToken(
-                userProfile,
-                token,
-                userProfile.getUser_permissions()
-                        .stream().map(SimpleGrantedAuthority::new).collect(Collectors.toList()));
+            UsernamePasswordAuthenticationToken authenticationToken = new UsernamePasswordAuthenticationToken(
+                    userProfile,
+                    token,
+                    userProfile.getUser_permissions()
+                            .stream().map(SimpleGrantedAuthority::new).collect(Collectors.toList()));
 
 
+            authenticationToken.setDetails(
+                    new WebAuthenticationDetailsSource().buildDetails(request)
+            );
 
-        authenticationToken.setDetails(
-                new WebAuthenticationDetailsSource().buildDetails(request)
-        );
+            SecurityContextHolder.getContext().setAuthentication(authenticationToken);
+            filterChain.doFilter(request, response);
 
-        SecurityContextHolder.getContext().setAuthentication(authenticationToken);
-        filterChain.doFilter(request, response);
+        } catch(Exception ex) {
+            log.warn("JwtTokenValidationFilter | doFilterInternal | " + ex.getMessage());
+
+        }
     }
 }

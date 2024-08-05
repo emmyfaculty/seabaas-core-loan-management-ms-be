@@ -69,9 +69,9 @@ public class EODController {
     private final EODAccuralRecordRepository eodAccuralRecordRepository;
     private final EODRepaymentRecordRepository eodRepaymentRecordRepository;
 
-    private ThreadPoolExecutor executor;
+    //private ThreadPoolExecutor executor;
 
-    private ExecutorService executorService;
+    //private ExecutorService executorService;
     
 
     public EODController(EODService eodService, RetrieveUserDetailsService retrieveUserDetailsService, AccuralRecordService accuralRecordService, LoanRepository loanRepository, 
@@ -88,8 +88,8 @@ public class EODController {
         this.eodRepaymentRecordRepository = eodRepaymentRecordRepository;
 
 
-        executor = (ThreadPoolExecutor) Executors.newFixedThreadPool(5);
-        executorService = MoreExecutors.getExitingExecutorService(executor, 10000, TimeUnit.MILLISECONDS);
+        //executor = (ThreadPoolExecutor) Executors.newFixedThreadPool(5);
+        //executorService = MoreExecutors.getExitingExecutorService(executor, 10000, TimeUnit.MILLISECONDS);
     }
 
     @InitBinder

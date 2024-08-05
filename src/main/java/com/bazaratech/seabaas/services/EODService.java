@@ -101,7 +101,7 @@ public class EODService {
                 this.eodLoanRepaymentService = eodLoanRepaymentService;
         }
 
-        //@Async("eodAsyncExecutor")
+        @Async("eodAsyncExecutor")
         public void runEODService(HttpServletRequest httpServletRequest,
                                   List<LoanModel> disbursedLoans,
                                   Map<String, String> loanMap) {
