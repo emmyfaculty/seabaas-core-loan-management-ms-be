@@ -3,6 +3,7 @@ package com.bazaratech.seabaas.controller;
 import static com.bazaratech.seabaas.util.Constants.*;
 
 import com.bazaratech.seabaas.client.user.RetrieveUserDetailsService;
+import com.bazaratech.seabaas.client.user.UserProfileDto;
 import com.bazaratech.seabaas.dto.request.EODRunTriggerDto;
 import com.bazaratech.seabaas.dto.response.EODResponseDto;
 import com.bazaratech.seabaas.enums.LoanStatus;
@@ -98,9 +99,13 @@ public class EODController {
     }
 
     @PostMapping(value = "/run", consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
-    public ResponseEntity<EODResponseDto> runEodSerivce(@RequestBody @Valid List<EODRunTriggerDto> eodRequestDto) {
+    public ResponseEntity<EODResponseDto> runEodSerivce(@RequestHeader("Authorization") String authorizationHeader, @RequestBody @Valid List<EODRunTriggerDto> eodRequestDto) {
 
         HttpServletRequest httpServletRequest = CommonUtil.getCurrentHttpServletRequest();
+
+        String token = CommonUtil.retrieveToken(authorizationHeader);
+
+        CommonUtil.setSecurityContextDetails(retrieveUserDetailsService, token);
 
         Map<String, String> loanMap = new HashMap<>();
 
