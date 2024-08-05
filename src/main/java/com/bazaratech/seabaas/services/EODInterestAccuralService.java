@@ -78,7 +78,7 @@ public class EODInterestAccuralService {
                 this.eodActivityLoggingClient = eodActivityLoggingClient;
         }
 
-        @Async("eodAsyncExecutor")
+        //@Async("eodAsyncExecutor")
         public void processInterestAccrualForDisbursedLoans(List<LoanModel> disbursedLoans,
                                                             EODRunTriggerDto eodRunTriggerDto) {
 

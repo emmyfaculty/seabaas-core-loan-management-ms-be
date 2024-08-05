@@ -88,7 +88,7 @@ public class EODLoanRepaymentService {
                 this.chargeDetailsRetriever = chargeDetailsRetriever;
         }
 
-        @Async("eodAsyncExecutor")
+        //@Async("eodAsyncExecutor")
         public void processEODForDueRepayments(List<LoanRepaymentScheduleModel> dueLoanRepayments,
                                                EODRunTriggerDto eodRunTriggerDto) {
 
