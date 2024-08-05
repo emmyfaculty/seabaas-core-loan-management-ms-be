@@ -13,6 +13,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
+import org.springframework.security.core.context.SecurityContext;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.web.authentication.WebAuthenticationDetailsSource;
 import org.springframework.stereotype.Component;
@@ -50,6 +51,10 @@ public class JwtTokenValidationFilter extends OncePerRequestFilter {
 
             UserProfileDto userProfile = retrieveUserDetailsService.decodeTokenToUserDetails(decodeDto, token);
 
+            // Create or modify the SecurityContext here
+            SecurityContext context = SecurityContextHolder.createEmptyContext();
+
+
             UsernamePasswordAuthenticationToken authenticationToken = new UsernamePasswordAuthenticationToken(
                     userProfile,
                     token,
@@ -61,7 +66,9 @@ public class JwtTokenValidationFilter extends OncePerRequestFilter {
                     new WebAuthenticationDetailsSource().buildDetails(request)
             );
 
-            SecurityContextHolder.getContext().setAuthentication(authenticationToken);
+            context.setAuthentication(authenticationToken);
+            SecurityContextHolder.setContext(context);
+
             filterChain.doFilter(request, response);
 
         } catch(Exception ex) {

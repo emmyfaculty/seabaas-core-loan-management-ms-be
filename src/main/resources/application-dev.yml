@@ -67,7 +67,7 @@ logging:
         org:
             springframework:
                 web: DEBUG
-                security: DEBUG
+                security: TRACE
 
 params:
     account-opening:
