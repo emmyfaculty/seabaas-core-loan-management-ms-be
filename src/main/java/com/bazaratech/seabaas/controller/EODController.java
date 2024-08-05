@@ -101,11 +101,11 @@ public class EODController {
     @PostMapping(value = "/run", consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<EODResponseDto> runEodSerivce(@RequestHeader("Authorization") String authorizationHeader, @RequestBody @Valid List<EODRunTriggerDto> eodRequestDto) {
 
-        HttpServletRequest httpServletRequest = CommonUtil.getCurrentHttpServletRequest();
+       // HttpServletRequest httpServletRequest = CommonUtil.getCurrentHttpServletRequest();
 
-        String token = CommonUtil.retrieveToken(authorizationHeader);
+       // String token = CommonUtil.retrieveToken(authorizationHeader);
 
-        CommonUtil.setSecurityContextDetails(retrieveUserDetailsService, token);
+        //CommonUtil.setSecurityContextDetails(retrieveUserDetailsService, token);
 
         Map<String, String> loanMap = new HashMap<>();
 
