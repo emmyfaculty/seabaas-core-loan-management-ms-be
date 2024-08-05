@@ -107,6 +107,10 @@ public class EODController {
 
         //CommonUtil.setSecurityContextDetails(retrieveUserDetailsService, token);
 
+        String token = CommonUtil.retrieveToken(authorizationHeader);
+
+        CommonUtil.setSecurityContextDetails(retrieveUserDetailsService, token);
+
         Map<String, String> loanMap = new HashMap<>();
 
         Optional<EODRunTriggerDto> eodRunTriggerLoanRepayment = eodRequestDto.stream()
