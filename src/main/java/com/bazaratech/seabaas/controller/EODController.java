@@ -51,10 +51,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
-import java.util.concurrent.CompletableFuture;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
-import java.util.concurrent.TimeUnit;
+import java.util.concurrent.*;
 
 @Tag(name = "EOD", description = "End of day services API")
 @CrossOrigin
@@ -72,7 +69,9 @@ public class EODController {
     private final EODAccuralRecordRepository eodAccuralRecordRepository;
     private final EODRepaymentRecordRepository eodRepaymentRecordRepository;
 
-    private DelegatingSecurityContextAsyncTaskExecutor executor;
+    private ThreadPoolExecutor executor;
+
+    private ExecutorService executorService;
     
 
     public EODController(EODService eodService, RetrieveUserDetailsService retrieveUserDetailsService, AccuralRecordService accuralRecordService, LoanRepository loanRepository, 
@@ -88,12 +87,9 @@ public class EODController {
         this.eodAccuralRecordRepository = eodAccuralRecordRepository;
         this.eodRepaymentRecordRepository = eodRepaymentRecordRepository;
 
-        ThreadPoolTaskExecutor innerExecutor = new ThreadPoolTaskExecutor();
-        innerExecutor.setCorePoolSize(Runtime.getRuntime().availableProcessors());
-        innerExecutor.setMaxPoolSize(Runtime.getRuntime().availableProcessors());
-        innerExecutor.initialize();
 
-        executor =  new DelegatingSecurityContextAsyncTaskExecutor(innerExecutor);
+        executor = (ThreadPoolExecutor) Executors.newFixedThreadPool(5);
+        executorService = MoreExecutors.getExitingExecutorService(executor, 10000, TimeUnit.MILLISECONDS);
     }
 
     @InitBinder
@@ -123,15 +119,13 @@ public class EODController {
         List<LoanRepaymentScheduleModel> loansDueForRepayment = loanRepaymentScheduleRepository
                                 .findAllUnpaidSchedules();
 
-        CompletableFuture.runAsync(() -> eodService.runEODService(httpServletRequest, disbursedLoans, loanMap), executor);
+        executorService.execute(() -> eodService.runEODService(httpServletRequest, disbursedLoans, loanMap));
 
 
-        CompletableFuture.runAsync(() -> eodLoanRepaymentService.processEODForDueRepayments(loansDueForRepayment,
-                eodRunTriggerLoanRepayment.get()), executor);
+        executorService.execute(() -> eodLoanRepaymentService.processEODForDueRepayments(loansDueForRepayment, eodRunTriggerLoanRepayment.get()));
 
 
-        CompletableFuture.runAsync(() -> eodInterestAccuralService.processInterestAccrualForDisbursedLoans(disbursedLoans,
-                eodRunTriggerLoanAccural.get()), executor);
+        executorService.execute(() -> eodInterestAccuralService.processInterestAccrualForDisbursedLoans(disbursedLoans, eodRunTriggerLoanAccural.get()));
 
 
 
