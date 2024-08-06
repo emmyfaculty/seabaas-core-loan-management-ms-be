@@ -11,6 +11,7 @@ import lombok.Setter;
 
 import java.io.Serializable;
 import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.util.UUID;
 
 @Getter
@@ -35,5 +36,14 @@ public class LoanRestructureRequestDto implements Serializable {
     private LoanRepaymentFrequency repaymentFrequency;
     @NotNull(message = "repayment pattern cannot be null")
     private LoanRepaymentPattern repaymentPattern;
+    private LocalDate repaymentStartDate;
+
+
+    public Boolean isRepaymentStartDateValid() {
+        if (repaymentStartDate != null) {
+            return repaymentStartDate.isAfter(LocalDate.now());
+        }
+        return true;
+    }
 
 }
