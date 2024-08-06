@@ -155,14 +155,15 @@ public class CorporateLoanService {
         try {
             product = retrieveProductDetails.retrieveProductDetails(request.getLoan().getProductId());
 
-            boolean isValidationSuccess = validatePortfolioLimit(product,loanRequestRepository, repaymentScheduleRepository,request, loanRepository);
+            boolean isValidationSuccess = validatePortfolioLimit(product,loanRequestRepository, repaymentScheduleRepository,request.getLoan(), loanRepository);
 
             if (!isValidationSuccess){
                 throw new BadRequestException("The booked loans exceed the portfolio limit. Please try with smaller principal amounts.");
             }
             BigDecimal obligorLimit = retrieveProductDetails.retrieveGlobalObligorLimit(CUSTOMER_CATEGORY, "Bearer "+token);
 
-            customerWithinAllowedObligorLimit(loanRepository, overdraftContractRepository, customerObligorLimitRepository, request.getLoan(),obligorLimit);
+            customerWithinAllowedObligorLimit(loanRepository, overdraftContractRepository,
+                    customerObligorLimitRepository, request.getLoan(),obligorLimit, !request.getLoan().getLoanRequestType().equals(LoanRequestType.RESTRUCTURING));
 
         } catch (Exception e) {
             systemsAuditUtil.populateUnsuccessfulCall(auditLogPublisherService, mapper.writeValueAsString(request),"",startTime,"New Booking", loanMap.toString(),
@@ -422,7 +423,7 @@ public class CorporateLoanService {
         ProductResponseDto product = retrieveProductDetails.retrieveProductDetails(updatedLoan.getProductId());
         BigDecimal obligorLimit = retrieveProductDetails.retrieveGlobalObligorLimit(CUSTOMER_CATEGORY, "Bearer "+token);
 
-        customerWithinAllowedObligorLimit(loanRepository, overdraftContractRepository, customerObligorLimitRepository, request.getLoan(),obligorLimit);
+        customerWithinAllowedObligorLimit(loanRepository, overdraftContractRepository, customerObligorLimitRepository, request.getLoan(),obligorLimit, true);
 
         LoanResponseBodyDto loanResponse = new LoanResponseBodyDto();
         LoanDto originalLoanDto = new LoanDto();
@@ -852,7 +853,7 @@ public class CorporateLoanService {
                 RequestBodyWrapperDto requestDto = new RequestBodyWrapperDto();
                 BeanUtils.copyProperties(request, requestDto);
 
-                customerWithinAllowedObligorLimit(loanRepository, overdraftContractRepository, customerObligorLimitRepository, requestDto.getLoan(),obligorLimit);
+                customerWithinAllowedObligorLimit(loanRepository, overdraftContractRepository, customerObligorLimitRepository, requestDto.getLoan(),obligorLimit, true);
 
                 draftLoan.setProductName(product.getResponseData().getName());
             }
@@ -906,7 +907,7 @@ public class CorporateLoanService {
 
             RequestBodyWrapperDto requestDto = mapper.convertValue(request,RequestBodyWrapperDto.class);
 
-            customerWithinAllowedObligorLimit(loanRepository, overdraftContractRepository, customerObligorLimitRepository, requestDto.getLoan(),obligorLimit);
+            customerWithinAllowedObligorLimit(loanRepository, overdraftContractRepository, customerObligorLimitRepository, requestDto.getLoan(),obligorLimit, true);
 
             LoanDto updatedLoanDto = mapper.convertValue(requestDto.getLoan(),LoanDto.class);
 

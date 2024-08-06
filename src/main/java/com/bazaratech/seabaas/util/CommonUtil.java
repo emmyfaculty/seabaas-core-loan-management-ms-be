@@ -19,7 +19,6 @@ import com.bazaratech.seabaas.dto.LoanDto;
 import com.bazaratech.seabaas.dto.LoanRepaymentDto;
 import com.bazaratech.seabaas.dto.ProductResponseDto;
 import com.bazaratech.seabaas.dto.request.ImpactedLedgerDto;
-import com.bazaratech.seabaas.dto.request.RequestBodyWrapperDto;
 import com.bazaratech.seabaas.dto.response.ChargeResponseBodyDto;
 import com.bazaratech.seabaas.dto.response.LoanResponseBodyDto;
 import com.bazaratech.seabaas.dto.response.LoanResponseDto;
@@ -551,7 +550,7 @@ public class CommonUtil {
             return Optional.ofNullable(accountDetails.getBody())
                     .map(body -> {
                         if (body.getValue() == null || body.getValue().getClearedBalance() == null) {
-                            throw new AccountOperationException("Unable to fetch principal balance",
+                            throw new AccountOperationException(body.getErrorMessage(),
                                     HttpStatus.UNPROCESSABLE_ENTITY);
                         }
                         return body.getValue().getClearedBalance();
@@ -826,7 +825,7 @@ public class CommonUtil {
 
     public static void customerWithinAllowedObligorLimit(LoanRepository loanRepository,
             OverdraftContractRepository overdraftContractRepository,
-            CustomerObligorLimitRepository customerObligorLimitRepository, LoanDto loanDto, BigDecimal obligorLimit) {
+            CustomerObligorLimitRepository customerObligorLimitRepository, LoanDto loanDto, BigDecimal obligorLimit, boolean isALoanBookingRequest) {
         String customerId = "";
         if (loanDto != null && loanDto.getCustomerId() != null) {
             customerId = loanDto.getCustomerId();
@@ -834,7 +833,13 @@ public class CommonUtil {
             BigDecimal totalLoanObligation = calculateTotalCustomerLoanObligation(customerId, loanRepository,
                     overdraftContractRepository);
 
-            BigDecimal requestedPrincipal = loanDto.getPrincipal();
+            BigDecimal requestedPrincipal;
+            if (isALoanBookingRequest) {
+                requestedPrincipal = loanDto.getPrincipal();
+            } else {
+                requestedPrincipal = loanDto.getDisburseAmount() != null ? loanDto.getDisburseAmount() : BigDecimal.ZERO;
+            }
+
             BigDecimal totalAfterNewLoan = totalLoanObligation.add(requestedPrincipal);
 
             Optional<CustomerObligorLimitModel> customerObligorLimitModel = customerObligorLimitRepository
@@ -913,7 +918,7 @@ public class CommonUtil {
     public static boolean validatePortfolioLimit(ProductResponseDto product,
             LoanRequestRepository loanRequestRepository,
             LoanRepaymentScheduleRepository repaymentScheduleRepository,
-            RequestBodyWrapperDto request, LoanRepository loanRepository) {
+            LoanDto loan, LoanRepository loanRepository) {
         // Initialize the total disbursed amounts
         boolean isValidationSuccess = true;
         BigDecimal totalDisbursedAmounts;
@@ -957,7 +962,19 @@ public class CommonUtil {
                 BigDecimal totalPendingPrincipal = pendingReviews.stream().filter(loanRequestModel -> loanRequestModel.getProductId().equals(productId))
                         .map(LoanRequestModel::getPrincipal).reduce(BigDecimal.ZERO, BigDecimal::add);
 
-                totalDisbursedAmounts = totalDisbursedAmounts.add(totalPendingPrincipal).add(Optional.ofNullable(request.getLoan().getPrincipal()).orElse(BigDecimal.ZERO) );
+                //A list of special cases
+                Set<LoanRequestType> specialTypes = EnumSet.of(
+                        LoanRequestType.RESTRUCTURING,
+                        LoanRequestType.MODIFICATION,
+                        LoanRequestType.WAIVER_MODIFICATION
+                );
+
+
+                if (specialTypes.contains(loan.getLoanRequestType())) {
+                    totalDisbursedAmounts = totalDisbursedAmounts.add(totalPendingPrincipal).add(Optional.ofNullable(loan.getDisburseAmount()).orElse(BigDecimal.ZERO) );
+                } else {
+                    totalDisbursedAmounts = totalDisbursedAmounts.add(totalPendingPrincipal).add(Optional.ofNullable(loan.getPrincipal()).orElse(BigDecimal.ZERO) );
+                }
 
                 // Log final results
                 log.info("CommonUtil | validatePortfolioLimit | portfolioLimit: {} | totalDisbursedAmounts: {}",
