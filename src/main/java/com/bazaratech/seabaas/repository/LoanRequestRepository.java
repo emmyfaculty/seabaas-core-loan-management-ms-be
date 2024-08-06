@@ -2,6 +2,7 @@ package com.bazaratech.seabaas.repository;
 
 import com.bazaratech.seabaas.dto.response.LoanSuggestionDto;
 import com.bazaratech.seabaas.enums.*;
+import com.bazaratech.seabaas.model.LoanModel;
 import com.bazaratech.seabaas.model.LoanRequestModel;
 import jakarta.validation.constraints.NotNull;
 import org.springframework.data.domain.Page;
@@ -22,8 +23,7 @@ import java.util.UUID;
 public interface LoanRequestRepository extends JpaRepository<LoanRequestModel, UUID> {
     List<LoanRequestModel> findByProductIdOrLoanIdAndRequestStatusOrderByDateCreatedDesc(UUID product, UUID id, RequestStatusEnum requestStatus);
 
-    List<LoanRequestModel> findByProductIdAndRequestStatusOrderByDateCreatedDesc(UUID product,RequestStatusEnum requestStatus);
-
+    List<LoanRequestModel> findByProductIdAndRequestStatusAndStatusNotOrderByDateCreatedDesc(UUID product, RequestStatusEnum requestStatus, LoanStatus status);
     List<LoanRequestModel> findByCreatedByIdAndApplicationStageAndRequestStatusOrderByDateCreatedDesc(UUID userId, LoanActivityState loanActivityState, RequestStatusEnum requestStatus);
     Optional<LoanRequestModel> findByLoanIdAndStatus(UUID id, LoanStatus status);
 

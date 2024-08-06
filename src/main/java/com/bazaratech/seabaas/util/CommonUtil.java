@@ -916,7 +916,7 @@ public class CommonUtil {
             RequestBodyWrapperDto request, LoanRepository loanRepository) {
         // Initialize the total disbursed amounts
         boolean isValidationSuccess = true;
-        BigDecimal totalDisbursedAmounts = BigDecimal.ZERO;
+        BigDecimal totalDisbursedAmounts;
 
         try {
             // Get portfolio limit and product ID
@@ -935,8 +935,8 @@ public class CommonUtil {
 
             if (portfolioLimit.compareTo(BigDecimal.ZERO) > 0 && productId != null) {
                 // Process active loans to calculate total disbursed amounts
-                List<LoanRequestModel> activeLoans = loanRequestRepository
-                        .findByProductIdAndRequestStatusOrderByDateCreatedDesc(productId, RequestStatusEnum.ACTIVE);
+                List<LoanModel> activeLoans = loanRepository
+                        .findByProductIdAndRequestStatusAndStatusNotOrderByDateCreatedDesc(productId, RequestStatusEnum.ACTIVE, LoanStatus.CLOSED_REJECTED);
 
                 totalDisbursedAmounts = activeLoans.stream()
                         .flatMap(loanRequest -> repaymentScheduleRepository.findByLoanId(loanRequest.getLoanId())
@@ -952,14 +952,12 @@ public class CommonUtil {
                         })
                         .reduce(BigDecimal.ZERO, BigDecimal::add);
 
-                // Log intermediate results
-                log.info("CommonUtil | validatePortfolioLimit | totalDisbursedAmounts after repayment calculations: {}",
-                        totalDisbursedAmounts);
+                // Process pending review loans to calculate total principal amounts
+                List<LoanRequestModel> pendingReviews = loanRequestRepository.findByProductIdAndRequestStatusAndStatusNotOrderByDateCreatedDesc(productId, RequestStatusEnum.ACTIVE, LoanStatus.CLOSED_REJECTED);
+                BigDecimal totalPendingPrincipal = pendingReviews.stream().filter(loanRequestModel -> loanRequestModel.getProductId().equals(productId))
+                        .map(LoanRequestModel::getPrincipal).reduce(BigDecimal.ZERO, BigDecimal::add);
 
-                // Add principal amounts from loan requests
-                totalDisbursedAmounts = activeLoans.stream()
-                        .map(loanRequest -> loanRequest.getPrincipal().setScale(2, RoundingMode.CEILING))
-                        .reduce(totalDisbursedAmounts, BigDecimal::add);
+                totalDisbursedAmounts = totalDisbursedAmounts.add(totalPendingPrincipal).add(Optional.ofNullable(request.getLoan().getPrincipal()).orElse(BigDecimal.ZERO) );
 
                 // Log final results
                 log.info("CommonUtil | validatePortfolioLimit | portfolioLimit: {} | totalDisbursedAmounts: {}",
