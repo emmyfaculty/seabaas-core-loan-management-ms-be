@@ -47,6 +47,10 @@ public interface LoanRepository extends JpaRepository<LoanModel, UUID> {
 
     List<LoanModel> findAllByStatus(LoanStatus loanStatus);
 
+    @Query(value = "SELECT COUNT(loanId) FROM LoanModel where status = :loanStatus")
+    long countLoansByStatus(LoanStatus loanStatus);
+
+
     List<LoanModel> findAllByStatusAndLoanTypeName(LoanStatus loanStatus, String loanType);
 
     Page<LoanModel> findAllByApplicationStageAndRequestStatusAndIsLoanRequestOrderByDateCreated(LoanActivityState loanActivityState, RequestStatusEnum status,boolean isLoanRequest, Pageable pageable);
