@@ -155,9 +155,11 @@ public class LoanService {
         try {
 
             product = retrieveProductDetails.retrieveProductDetails(request.getLoan().getProductId());
-            validateObligorLimit(request.getLoan(), token);
 
-            boolean isValidationSuccess = validatePortfolioLimit(product, loanRequestRepository, repaymentScheduleRepository, request, loanRepository);
+            validateObligorLimit(request.getLoan(), token, !request.getLoan().getLoanRequestType().equals(LoanRequestType.RESTRUCTURING));
+
+
+            boolean isValidationSuccess = validatePortfolioLimit(product, loanRequestRepository, repaymentScheduleRepository, request.getLoan(), loanRepository);
 
             if (!isValidationSuccess) {
                 throw new BadRequestException("The booked loans exceed the portfolio limit. Please try with smaller principal amounts.");
@@ -176,6 +178,10 @@ public class LoanService {
         }
 
         validateDisbursementDate(request.getLoan());
+
+        if (!request.getLoan().isRepaymentStartDateValid()) {
+            throw new BadRequestException("Repayment start date cannot be before today");
+        }
 
         //check if the loan amount is within the product minimum and maximum loan principal
         if (isPrincipalAmountWithinProductMinAndMax(request.getLoan(), product.getResponseData())) {
@@ -297,14 +303,14 @@ public class LoanService {
         }
     }
 
-    private void validateObligorLimit(LoanDto loanDto, String token) {
+    private void validateObligorLimit(LoanDto loanDto, String token, boolean isALoanBookingRequest) {
 
         BigDecimal obligorLimit;
 
         obligorLimit = retrieveProductDetails.retrieveGlobalObligorLimit(CUSTOMER_CATEGORY, "Bearer " + token);
 
 
-        customerWithinAllowedObligorLimit(loanRepository, overdraftContractRepository, customerObligorLimitRepository, loanDto, obligorLimit);
+        customerWithinAllowedObligorLimit(loanRepository, overdraftContractRepository, customerObligorLimitRepository, loanDto, obligorLimit, isALoanBookingRequest);
     }
 
     private void validateDisbursementDate(LoanDto loanDto) {
@@ -454,7 +460,13 @@ public class LoanService {
                 interestRate = loan.getInterestRate();
             }
 
-            validateObligorLimit(request.getLoan(), token);
+            validateObligorLimit(request.getLoan(), token, false);
+
+            boolean isValidationSuccess = validatePortfolioLimit(product, loanRequestRepository, repaymentScheduleRepository, request.getLoan(), loanRepository);
+
+            if (!isValidationSuccess) {
+                throw new BadRequestException("The Principal top-up amount has exceeded the portfolio limit. Please try with smaller principal amounts.");
+            }
 
             if (loanRequestModel.getDisburseAmount() != null) {
                 validateDisbursementDate(request.getLoan());
@@ -896,7 +908,7 @@ public class LoanService {
         product = retrieveProductDetails.retrieveProductDetails(updatedLoan.getProductId());
         BigDecimal obligorLimit = retrieveProductDetails.retrieveGlobalObligorLimit(CUSTOMER_CATEGORY, "Bearer " + token);
 
-        customerWithinAllowedObligorLimit(loanRepository, overdraftContractRepository, customerObligorLimitRepository, request.getLoan(), obligorLimit);
+        customerWithinAllowedObligorLimit(loanRepository, overdraftContractRepository, customerObligorLimitRepository, request.getLoan(), obligorLimit, true);
 
         LoanResponseBodyDto loanResponse;
         LoanDto originalLoanDto;
@@ -1203,6 +1215,7 @@ public class LoanService {
         generateRepaymentSchedule(createdLoan.getLoanId());
 
         loanRequest.setLoanId(loanModel.getLoanId());
+        loanRequest.setRequestStatus(RequestStatusEnum.INACTIVE);
         loanRequest.setLoanMaturityDate(loanModel.getLoanMaturityDate());
     }
 
@@ -1393,7 +1406,7 @@ public class LoanService {
                 BeanUtils.copyProperties(request, requestDto);
 
 
-                customerWithinAllowedObligorLimit(loanRepository, overdraftContractRepository, customerObligorLimitRepository, requestDto.getLoan(), obligorLimit);
+                customerWithinAllowedObligorLimit(loanRepository, overdraftContractRepository, customerObligorLimitRepository, requestDto.getLoan(), obligorLimit, true);
 
                 draftLoan.setProductName(product.getResponseData().getName());
             }
@@ -1456,7 +1469,7 @@ public class LoanService {
 
             RequestBodyWrapperDto requestDto = mapper.convertValue(request, RequestBodyWrapperDto.class);
 
-            customerWithinAllowedObligorLimit(loanRepository, overdraftContractRepository, customerObligorLimitRepository, requestDto.getLoan(), obligorLimit);
+            customerWithinAllowedObligorLimit(loanRepository, overdraftContractRepository, customerObligorLimitRepository, requestDto.getLoan(), obligorLimit, true);
 
             LoanDto updatedLoanDto = mapper.convertValue(requestDto.getLoan(), LoanDto.class);
 

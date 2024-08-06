@@ -70,14 +70,14 @@ public class EODController {
     private final EODAccuralRecordRepository eodAccuralRecordRepository;
     private final EODRepaymentRecordRepository eodRepaymentRecordRepository;
 
-    //private ThreadPoolExecutor executor;
+    private final DelegatingSecurityContextAsyncTaskExecutor eodAsyncExecutor;
 
-    //private ExecutorService executorService;
     
 
     public EODController(EODService eodService, RetrieveUserDetailsService retrieveUserDetailsService, AccuralRecordService accuralRecordService, LoanRepository loanRepository, 
     LoanRepaymentScheduleRepository loanRepaymentScheduleRepository,
-    EODLoanRepaymentService eodLoanRepaymentService, EODInterestAccuralService eodInterestAccuralService, EODAccuralRecordRepository eodAccuralRecordRepository, EODRepaymentRecordRepository eodRepaymentRecordRepository) {
+    EODLoanRepaymentService eodLoanRepaymentService, EODInterestAccuralService eodInterestAccuralService, EODAccuralRecordRepository eodAccuralRecordRepository, EODRepaymentRecordRepository eodRepaymentRecordRepository,
+                         DelegatingSecurityContextAsyncTaskExecutor eodAsyncExecutor) {
         this.eodService = eodService;
         this.accuralRecordService = accuralRecordService;
         this.retrieveUserDetailsService = retrieveUserDetailsService;
@@ -87,10 +87,8 @@ public class EODController {
         this.eodInterestAccuralService = eodInterestAccuralService;
         this.eodAccuralRecordRepository = eodAccuralRecordRepository;
         this.eodRepaymentRecordRepository = eodRepaymentRecordRepository;
+        this.eodAsyncExecutor = eodAsyncExecutor;
 
-
-        //executor = (ThreadPoolExecutor) Executors.newFixedThreadPool(5);
-        //executorService = MoreExecutors.getExitingExecutorService(executor, 10000, TimeUnit.MILLISECONDS);
     }
 
     @InitBinder
@@ -103,9 +101,6 @@ public class EODController {
 
        HttpServletRequest httpServletRequest = CommonUtil.getCurrentHttpServletRequest();
 
-        String token = CommonUtil.retrieveToken(authorizationHeader);
-
-        CommonUtil.setSecurityContextDetails(retrieveUserDetailsService, token);
 
         Map<String, String> loanMap = new HashMap<>();
 
@@ -119,29 +114,29 @@ public class EODController {
                         eodTrigger.getActivityName().equalsIgnoreCase(EOD_CUSTOMER_LOAN_ACCURALS))
                 .findFirst();
 
-
-        List<LoanModel> disbursedLoans = loanRepository.findAllByStatus(LoanStatus.DISBURSED);
-        List<LoanRepaymentScheduleModel> loansDueForRepayment = loanRepaymentScheduleRepository
-                                .findAllUnpaidSchedules();
-
-        //executorService.execute(() ->
-
-        eodService.runEODService(httpServletRequest, disbursedLoans, loanMap);
+        long disbursedLoansCount = loanRepository.countLoansByStatus(LoanStatus.DISBURSED);
+        long loansDueForRepaymentCount = loanRepaymentScheduleRepository.countAllUnpaidSchedules();
 
 
-        //executorService.execute(() ->
-
-        eodLoanRepaymentService.processEODForDueRepayments(loansDueForRepayment, eodRunTriggerLoanRepayment.get());
-
-
-       // executorService.execute(() ->
-        eodInterestAccuralService.processInterestAccrualForDisbursedLoans(disbursedLoans, eodRunTriggerLoanAccural.get());
+        CompletableFuture.runAsync(() -> {
+            List<LoanModel> disbursedLoans = loanRepository.findAllByStatus(LoanStatus.DISBURSED);
+            List<LoanRepaymentScheduleModel> loansDueForRepayment = loanRepaymentScheduleRepository
+                    .findAllUnpaidSchedules();
 
 
+            eodService.runEODService(httpServletRequest, disbursedLoans, loanMap);
+
+            eodLoanRepaymentService.processEODForDueRepayments(loansDueForRepayment, eodRunTriggerLoanRepayment.get());
+
+
+            eodInterestAccuralService.processInterestAccrualForDisbursedLoans(disbursedLoans, eodRunTriggerLoanAccural.get());
+
+
+        }, eodAsyncExecutor);
 
         EODResponseDto eodResponseDto = new EODResponseDto();
-        eodResponseDto.setAccuralCount(disbursedLoans.size());
-        eodResponseDto.setRepaymentCount(loansDueForRepayment.size());
+        eodResponseDto.setAccuralCount(disbursedLoansCount);
+        eodResponseDto.setRepaymentCount(disbursedLoansCount);
         eodResponseDto.setMessage("EOD Started");
 
         return ResponseEntity.ok(eodResponseDto);

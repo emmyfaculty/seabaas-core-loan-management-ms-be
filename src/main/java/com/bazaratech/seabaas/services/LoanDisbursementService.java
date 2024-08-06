@@ -263,8 +263,8 @@ public class LoanDisbursementService {
     }
 
     @Transactional
-    private void persistLoanDisbursementUpdatesOnSuccessfulJournalPosting(LoanRequestModel loanRequest, Collection<LoanDisbursementModel> loanDisbursements, Map<String, String> loanMap, AuditMetaInfoDto auditMetaInfoDto,
-                                                                          UUID loanId, Collection<LoanDisbursementModel> updatedLoanDisbursementModels, JournalResponseStatus journalStatusResponse, String customerJournalRequestString) {
+    public void persistLoanDisbursementUpdatesOnSuccessfulJournalPosting(LoanRequestModel loanRequest, Collection<LoanDisbursementModel> loanDisbursements, Map<String, String> loanMap, AuditMetaInfoDto auditMetaInfoDto,
+                                                                         UUID loanId, Collection<LoanDisbursementModel> updatedLoanDisbursementModels, JournalResponseStatus journalStatusResponse, String customerJournalRequestString) {
         UserProfileDto userProfile = CommonUtil.getCurrentUserProfile();
 
         if (loanRequest.getLoanId() == null) {

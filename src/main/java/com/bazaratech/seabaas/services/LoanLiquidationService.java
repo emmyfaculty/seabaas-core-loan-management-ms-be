@@ -13,6 +13,7 @@ import com.bazaratech.seabaas.dto.request.LoanLiquidationRequestDto;
 import com.bazaratech.seabaas.dto.request.RequestReviewDto;
 import com.bazaratech.seabaas.dto.response.*;
 import com.bazaratech.seabaas.enums.*;
+import com.bazaratech.seabaas.exceptions.AccountOperationException;
 import com.bazaratech.seabaas.exceptions.LoanLiquidationException;
 import com.bazaratech.seabaas.exceptions.NotFoundException;
 import com.bazaratech.seabaas.model.LoanLiquidationModel;
@@ -526,8 +527,16 @@ public class LoanLiquidationService {
 
 
         BigDecimal clearedBalance = Optional.ofNullable(accountDetails.getBody())
-                .map(body -> body.getValue().getClearedBalance())
-                .orElseThrow(() -> new LoanLiquidationException("Invalid account balance", HttpStatus.BAD_REQUEST));
+                .map(body -> {
+                    if (body.getValue() == null || body.getValue().getClearedBalance() == null) {
+                        throw new AccountOperationException(body.getErrorMessage(),
+                                HttpStatus.UNPROCESSABLE_ENTITY);
+                    }
+                    return body.getValue().getClearedBalance();
+                })
+                .orElseThrow(() -> new AccountOperationException("Unable to fetch account balance",
+                        HttpStatus.UNPROCESSABLE_ENTITY));
+
 
         if (clearedBalance.compareTo(BigDecimal.ONE) < 0) {
             throw new LoanLiquidationException("Invalid account balance", HttpStatus.BAD_REQUEST);

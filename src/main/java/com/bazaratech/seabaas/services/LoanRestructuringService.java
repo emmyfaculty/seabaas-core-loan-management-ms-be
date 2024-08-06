@@ -13,6 +13,7 @@ import com.bazaratech.seabaas.dto.request.LoanRestructureRequestDto;
 import com.bazaratech.seabaas.dto.request.RequestBodyWrapperDto;
 import com.bazaratech.seabaas.dto.response.*;
 import com.bazaratech.seabaas.enums.*;
+import com.bazaratech.seabaas.exceptions.BadRequestException;
 import com.bazaratech.seabaas.exceptions.LoanLiquidationException;
 import com.bazaratech.seabaas.exceptions.LoanRestructuringException;
 import com.bazaratech.seabaas.exceptions.NotFoundException;
@@ -22,9 +23,11 @@ import com.bazaratech.seabaas.util.CommonUtil;
 import com.bazaratech.seabaas.util.SystemsAuditUtil;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
 import com.google.gson.Gson;
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.RequiredArgsConstructor;
+import lombok.SneakyThrows;
 import lombok.extern.slf4j.Slf4j;
 import org.modelmapper.ModelMapper;
 import org.springframework.http.HttpStatus;
@@ -60,7 +63,7 @@ public class LoanRestructuringService {
     private final RetrieveProductCreditFactoryDetails productDetails;
     private final LoanAssetRepository loanAssetRepository;
     private final PropConfigs propConfigs;
-    ObjectMapper mapper = new ObjectMapper();
+    ObjectMapper mapper = new ObjectMapper().registerModule(new JavaTimeModule());
     public static final String POSTED_TAX_AMOUNT = "tax";
     public static final String POSTED_CHARGE_AMOUNT = "charge";
     private JournalResponseStatus journalResponseStatus;
@@ -73,13 +76,18 @@ public class LoanRestructuringService {
     private final AdditionalFacilityDetailsRepo additionalFacilityDetailsRepo;
 
     @Transactional
-    public ResponseBodyWrapperDto<LoanResponseBodyDto>requestLoanRestructuring(LoanRestructureRequestDto request) {
+    @SneakyThrows
+    public ResponseBodyWrapperDto<LoanResponseBodyDto>requestLoanRestructuring(LoanRestructureRequestDto request)  {
 
         UserProfileDto userProfileDto = CommonUtil.getCurrentUserProfile();
         String token = CommonUtil.getCurrentUserToken();
         HttpServletRequest httpServletRequest = CommonUtil.getCurrentHttpServletRequest();
 
         validateThatUserHasTheRightAuthority(userProfileDto, true);
+
+        if (!request.isRepaymentStartDateValid()) {
+            throw new BadRequestException("Repayment start date cannot be before today");
+        }
 
         Optional<LoanRestructuring> LoanRestructureHistory = loanRestructuringRepository
                 .findByOldLoanIdAndStatus(request.getLoanId(), RestructuringStatus.PENDING);
@@ -94,15 +102,13 @@ public class LoanRestructuringService {
 
         LoanOutstandingBalanceDto loanOutstandingBalanceDto = loanOutstandingBalanceCalculator.calculate(oldLoan, token);
 
-        validateOutstandingBalance(request.getOutstandingBalance(),
-                loanOutstandingBalanceDto.getTotalOutstandingAmountOwed());
+        validateOutstandingBalance(request.getOutstandingBalance(), loanOutstandingBalanceDto.getTotalOutstandingAmountOwed());
 
         RequestBodyWrapperDto requestWrapper = buildLoanRequest(request, oldLoan);
 
         ResponseBodyWrapperDto<LoanResponseBodyDto> loanCreationResp;
         if (isACorporateLoan(oldLoan.getLoanTypeName())) {
-            loanCreationResp = corporateLoanService.createLoanRequest(requestWrapper
-            );
+            loanCreationResp = corporateLoanService.createLoanRequest(requestWrapper);
         } else {
             loanCreationResp = loanService.createLoan(requestWrapper);
         }
@@ -112,12 +118,14 @@ public class LoanRestructuringService {
                 loanOutstandingBalanceDto);
         loanRestructuringRepository.save(loanRestructuring);
 
-        systemsAuditUtil.populateSuccessCall(auditLogPublisherService,
-                new Gson().toJson(request), "", LocalDateTime.now(), "Request-loan-restructure",
-                changedFields.toString(), CommonUtil.safeUUIDConverter(oldLoan.getLoanId()), loanRestructuring.getCustomerId(), loanRestructuring.getAcctNo(), httpServletRequest);
-
+        try {
+            systemsAuditUtil.populateSuccessCall(auditLogPublisherService,
+                    mapper.writeValueAsString(request), "", LocalDateTime.now(), "Request-loan-restructure",
+                    changedFields.toString(), CommonUtil.safeUUIDConverter(oldLoan.getLoanId()), loanRestructuring.getCustomerId(), loanRestructuring.getAcctNo(), httpServletRequest);
+        } catch (JsonProcessingException e) {
+            log.error("Error while populating audit log: {}", e.getMessage());
+        }
         return loanCreationResp;
-
     }
 
     public ResponseBodyWrapperDto<List<LoanRestructureHistoryResponseDto>> fetchLoanRestructuringByLoanId(UUID loanId) {
@@ -374,6 +382,7 @@ public class LoanRestructuringService {
         loanDto.setPrincipal(request.getNewPrincipal());
         loanDto.setRepaymentPattern(request.getRepaymentPattern());
         loanDto.setRepaymentFrequency(request.getRepaymentFrequency());
+        loanDto.setRepaymentStartDate(request.getRepaymentStartDate());
         loanDto.setLoanRequestType(LoanRequestType.RESTRUCTURING);
 
         // Difference between total outstanding balance and the new principal value

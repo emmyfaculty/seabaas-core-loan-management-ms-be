@@ -104,7 +104,8 @@ public class LoanOutstandingBalanceCalculator {
 
                 totalInterestAccrued = totalInterestAccrued.add(interestAccruedPerSchedule);
 
-                if (LoanRepaymentStatus.LATE.equals(schedule.getPaymentStatus())) {
+                if (LoanRepaymentStatus.LATE.equals(schedule.getPaymentStatus()) ||
+                        LoanRepaymentStatus.DUE.equals(schedule.getPaymentStatus())) {
                     penaltyPerSchedule = (schedule.getPenalty() == null ? BigDecimal.ZERO : schedule.getPenalty())
                             .subtract(schedule.getPenaltyPaid() == null ? BigDecimal.ZERO : schedule.getPenaltyPaid());
                     totalPenalty = totalPenalty.add(penaltyPerSchedule);
