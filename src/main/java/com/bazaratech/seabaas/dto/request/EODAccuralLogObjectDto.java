@@ -14,16 +14,16 @@ import java.math.BigDecimal;
 @AllArgsConstructor
 @NoArgsConstructor
 @Builder
-public class EODLogObjectDto {
+public class EODAccuralLogObjectDto {
 
-    @JsonProperty("AccountNumber")
-    private String accountNumber;
+    @JsonProperty("LoanId")
+    private String loanId;
+    
+    @JsonProperty("LoanAccountNumber")
+    private String loanAccountNumber;
 
     @JsonProperty("CalculatedInterest")
     private BigDecimal calculatedInterest;
-
-    @JsonProperty("AvailableBalance")
-    private BigDecimal availableBalance;
 
     @JsonProperty("AmountToAccrue")
     private BigDecimal amountToAccrue;
@@ -34,12 +34,4 @@ public class EODLogObjectDto {
     @JsonProperty("ReasonForFailure")
     private String reasonForFailure;
 
-    @JsonProperty("InterestIncomeLedgerCode")
-    private String interestIncomeLedgerCode;
-
-    @JsonProperty("PrincipalRepaymentLedgerCode")
-    private String principalRepaymentLedgerCode;
-
-    @JsonProperty("RepaymentAmount")
-    private BigDecimal repaymentAmount;
 }

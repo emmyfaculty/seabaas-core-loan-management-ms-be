@@ -380,17 +380,12 @@ public class EODInterestAccuralService {
                                                         "EodActivitiesService | Loan paid %s",
                                                         loan.getLoanId()));
                                         eodLogDataDto.setTotalSuccessful(1);
-                                        EODLogObjectDto eodLogObjectDto = EODLogObjectDto.builder()
+                                        EODAccuralLogObjectDto eodLogObjectDto = EODAccuralLogObjectDto.builder()
                                                         .calculatedInterest(interestAccruedToBePosted)
-                                                        .accountNumber(loan.getLoanAccount())
+                                                        .loanAccountNumber(loan.getLoanAccount())
+                                                        .loanId(loan.getLoanId().toString())
+                                                        .amountToAccrue(accrueInterest)
                                                         .interestAccuralLedgerCode(accountingEntries != null
-                                                                        ? accountingEntries
-                                                                                        .getLeft().stream()
-                                                                                        .map(DebitEntries::getDebitAccountNumber)
-                                                                                        .collect(Collectors
-                                                                                                        .joining(", "))
-                                                                        : "")
-                                                        .interestIncomeLedgerCode(accountingEntries != null
                                                                         ? accountingEntries
                                                                                         .getRight().stream()
                                                                                         .map(CreditEntries::getCreditAccountNumber)
@@ -438,20 +433,23 @@ public class EODInterestAccuralService {
                                                 "EodActivitiesService | Loan paid %s",
                                                 loan.getLoanId()));
                                 eodLogDataDto.setTotalFailed(1);
-                                EODLogObjectDto eodLogObjectDto = EODLogObjectDto.builder()
-                                                .calculatedInterest(accrueInterest.subtract(currentInterestAccrued))
-                                                .accountNumber(loan.getLoanAccount())
-                                                .interestAccuralLedgerCode(accountingEntries != null ? accountingEntries
-                                                                .getLeft().stream()
-                                                                .map(DebitEntries::getDebitAccountNumber)
-                                                                .collect(Collectors.joining(", ")) : "")
-                                                .interestIncomeLedgerCode(accountingEntries != null ? accountingEntries
-                                                                .getRight().stream()
-                                                                .map(CreditEntries::getCreditAccountNumber)
-                                                                .collect(Collectors.joining(", ")) : "")
-                                                .reasonForFailure(e.getMessage())
-                                                .build();
 
+                                EODAccuralLogObjectDto eodLogObjectDto = EODAccuralLogObjectDto.builder()
+                                                .calculatedInterest(accrueInterest.subtract(currentInterestAccrued))
+                                                .loanAccountNumber(loan.getLoanAccount())
+                                                .loanId(loan.getLoanId().toString())
+                                                .amountToAccrue(accrueInterest)
+                                                .interestAccuralLedgerCode(accountingEntries != null
+                                                                ? accountingEntries
+                                                                                .getRight().stream()
+                                                                                .map(CreditEntries::getCreditAccountNumber)
+                                                                                .collect(Collectors
+                                                                                                .joining(", "))
+                                                                : "")
+                                                .reasonForFailure("Failed to accrue interest for loan ID [" + loan.getLoanId() + "]"
+                                                + e.getMessage())
+                                                .build();
+                                                
                                 eodLogDataDto.setLogObjects(List.of(eodLogObjectDto));
 
                                 eodLogDataDto.setHasActivityRunEnded(executorIsLast);
