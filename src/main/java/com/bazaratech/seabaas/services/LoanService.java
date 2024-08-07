@@ -149,13 +149,12 @@ public class LoanService {
         HttpServletRequest httpServletRequest = getCurrentHttpServletRequest();
         tokenMap.put("ACCESS_TOKEN", token);
 
-        //TODO Comment out for now to faciliate PP testing
         CustomerProfileResponseDto.CustomerProfileDto customerProfileDto = null;
 
+        //Don't fail if customer profile not found just skip validation for now
         try {
             customerProfileDto = customerProfileRetrieverService.retrieveCustomerProfile(request.getLoan().getCustomerId());
         } catch(Exception ex) {
-            //TODO: For now let's not allow this block loan booking
             log.warn("unable to retrieve customer details" + ex.getMessage());
         }
 
