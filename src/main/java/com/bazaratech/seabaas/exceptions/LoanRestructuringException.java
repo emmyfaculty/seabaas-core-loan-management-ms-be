@@ -11,4 +11,9 @@ public class LoanRestructuringException extends RuntimeException {
         super(message);
         this.httpStatus = status;
     }
+
+    public LoanRestructuringException(String message,  HttpStatus httpStatus, Throwable cause) {
+        super(message, cause);
+        this.httpStatus = httpStatus;
+    }
 }

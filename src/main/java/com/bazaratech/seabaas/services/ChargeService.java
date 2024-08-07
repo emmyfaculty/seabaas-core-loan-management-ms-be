@@ -57,7 +57,7 @@ public class ChargeService {
 
     @Transactional
     public List<ChargeResponseDto> createChargesInBulkByLoanId(List<ChargeRequestDto> chargeRequestList, UserProfileDto userProfileDto,
-                                                               UUID loanRequestId, Boolean isRequest) {
+                                                               UUID loanRequestId, Boolean isRequest, AccountEventEnum accountEventEnum) {
         List<ChargeResponseDto> chargeResponseDtoList = new ArrayList<>();
         List<ChargeModel> existingCharges = isRequest ? chargeModelRepository.findAllByLoanRequestId(loanRequestId) : chargeModelRepository.findAllByLoanId(loanRequestId);
         if (existingCharges != null && existingCharges.size() > 0) {
@@ -76,7 +76,7 @@ public class ChargeService {
                 UUID loanId = isRequest ? null : loanRequestId;
                 ChargeModel chargeModel = ChargeModel.builder()
                         .name(chargeRequestDto.getName())
-                        .accountingEvent(AccountEventEnum.Disbursement)
+                        .accountingEvent(accountEventEnum)
                         .currency(chargeRequestDto.getCurrency())
                         .currencyId(chargeRequestDto.getCurrencyId())
                         .description(chargeRequestDto.getDescription())
@@ -294,7 +294,7 @@ public class ChargeService {
 
     @Transactional
     public ResponseBodyWrapperDto updateChargeByChargeId(UUID chargeId, ChargeRequestDto chargeRequestDto,
-                                                         UserProfileDto userProfileDto) {
+                                                         UserProfileDto userProfileDto, AccountEventEnum accountEventEnum) {
 
         Optional<ChargeModel> chargeModelOptional = chargeModelRepository.findByChargeId(chargeId);
         if (chargeModelOptional.isPresent()) {
@@ -305,7 +305,7 @@ public class ChargeService {
 
                 existingChargeModel.setName(chargeRequestDto.getName());
                 existingChargeModel.setCurrency(chargeRequestDto.getCurrency());
-                existingChargeModel.setAccountingEvent(AccountEventEnum.Disbursement);
+                existingChargeModel.setAccountingEvent(accountEventEnum);
                 existingChargeModel.setCurrencyId(chargeRequestDto.getCurrencyId());
                 existingChargeModel.setDescription(chargeRequestDto.getDescription());
                 existingChargeModel.setLastModifiedBy(userProfileDto.getUsername());
@@ -354,7 +354,7 @@ public class ChargeService {
             }
         }
 
-        chargeResponseDtoList = createChargesInBulkByLoanId(chargeRequestList, userProfileDto, loanRequestId, isRequest);
+        chargeResponseDtoList = createChargesInBulkByLoanId(chargeRequestList, userProfileDto, loanRequestId, isRequest, AccountEventEnum.Disbursement);
         log.info("ChargeService | updateChargesInBulkByLoanId | charges update for {} Id {} executed successfully", recordType, loanRequestId);
         return chargeResponseDtoList;
     }
@@ -641,7 +641,7 @@ public class ChargeService {
                 .currency(chargeModel.getCurrency())
                 .currencyId(chargeModel.getCurrencyId())
                 .charge_value(chargeValuesDtos)
-                .accountingEventType(AccountEventEnum.Disbursement)
+                .accountingEventType(chargeModel.getAccountingEvent())
                 .impactedLedgers(impactedLedgerDtos)
                 .chargeApplicableTaxArray(chargeApplicableTaxDtos)
                 .build();

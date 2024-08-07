@@ -6,6 +6,7 @@ import com.bazaratech.seabaas.dto.request.ChargeRequestDto;
 import com.bazaratech.seabaas.dto.request.ChargeRequestDtoWrapper;
 import com.bazaratech.seabaas.dto.response.ChargeResponseDto;
 import com.bazaratech.seabaas.dto.response.ResponseBodyWrapperDto;
+import com.bazaratech.seabaas.enums.AccountEventEnum;
 import com.bazaratech.seabaas.services.ChargeService;
 import com.bazaratech.seabaas.util.CommonUtil;
 import io.swagger.v3.oas.annotations.Operation;
@@ -56,7 +57,8 @@ public class ChargeController {
                                                                  @RequestParam(value = "isRequest", required = true) Boolean isRequest,
                                                                  @RequestBody ChargeRequestDtoWrapper chargeRequestDtoWrapper) {
         userProfile = CommonUtil.getCurrentUserProfile();
-        return ResponseEntity.ok(chargeService.createChargesInBulkByLoanId(chargeRequestDtoWrapper.getCharges(), userProfile, loanId, isRequest));
+        return ResponseEntity.ok(chargeService.createChargesInBulkByLoanId(chargeRequestDtoWrapper.getCharges(),
+                userProfile, loanId, isRequest, AccountEventEnum.Disbursement));
     }
 
     @Operation(summary = "Get Charge by chargeId")
@@ -100,7 +102,7 @@ public class ChargeController {
                                                                                   @RequestBody @Valid ChargeRequestDto chargeRequestDto) {
 
         userProfile = CommonUtil.getCurrentUserProfile();
-        return ResponseEntity.ok(chargeService.updateChargeByChargeId(chargeId, chargeRequestDto, userProfile));
+        return ResponseEntity.ok(chargeService.updateChargeByChargeId(chargeId, chargeRequestDto, userProfile, AccountEventEnum.Disbursement));
     }
 
     @Operation(summary = "Update charges in bulk by loanId")

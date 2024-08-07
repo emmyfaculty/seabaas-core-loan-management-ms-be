@@ -116,7 +116,13 @@ public class LoanDisbursementService {
                                        AuditMetaInfoDto auditMetaInfoDto) {
 
         UserProfileDto userProfile = CommonUtil.getCurrentUserProfile();
-        AccountEventEnum eventName = AccountEventEnum.Disbursement;
+        AccountEventEnum eventName;
+        if (loanRequest.getLoanRequestType().equals(LoanRequestType.RESTRUCTURING)) {
+             eventName = AccountEventEnum.Restructuring;
+        } else {
+             eventName = AccountEventEnum.Disbursement;
+        }
+
         UUID loanId = loanRequest.getLoanId();
         Collection<LoanDisbursementModel> updatedLoanDisbursementModels = new HashSet<>();
         creditEntries = new ArrayList<>();

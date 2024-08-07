@@ -11,5 +11,6 @@ public enum AccountEventEnum {
     PenaltyRepayment,
     OverdraftUsage,
     OverdraftMapping,
+    Restructuring,
     All
 }

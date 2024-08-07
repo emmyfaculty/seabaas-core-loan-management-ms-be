@@ -62,6 +62,7 @@ public class LoanRestructuringService {
     private final LoanActivityRepository loanActivityRepository;
     private final RetrieveProductCreditFactoryDetails productDetails;
     private final LoanAssetRepository loanAssetRepository;
+    private final ChargeService chargeService;
     private final PropConfigs propConfigs;
     ObjectMapper mapper = new ObjectMapper().registerModule(new JavaTimeModule());
     public static final String POSTED_TAX_AMOUNT = "tax";
@@ -76,56 +77,70 @@ public class LoanRestructuringService {
     private final AdditionalFacilityDetailsRepo additionalFacilityDetailsRepo;
 
     @Transactional
-    @SneakyThrows
     public ResponseBodyWrapperDto<LoanResponseBodyDto>requestLoanRestructuring(LoanRestructureRequestDto request)  {
 
-        UserProfileDto userProfileDto = CommonUtil.getCurrentUserProfile();
-        String token = CommonUtil.getCurrentUserToken();
-        HttpServletRequest httpServletRequest = CommonUtil.getCurrentHttpServletRequest();
-
-        validateThatUserHasTheRightAuthority(userProfileDto, true);
-
-        if (!request.isRepaymentStartDateValid()) {
-            throw new BadRequestException("Repayment start date cannot be before today");
-        }
-
-        Optional<LoanRestructuring> LoanRestructureHistory = loanRestructuringRepository
-                .findByOldLoanIdAndStatus(request.getLoanId(), RestructuringStatus.PENDING);
-        if (LoanRestructureHistory.isPresent()) {
-            throw new LoanRestructuringException("There is a pending restructure request on this loan",
-                    HttpStatus.BAD_REQUEST);
-        }
-
-        LoanModel oldLoan = loanRepository.findByLoanIdAndStatus(request.getLoanId(), LoanStatus.DISBURSED)
-                .orElseThrow(() -> new LoanRestructuringException("Loan has not been disbursed yet",
-                        HttpStatus.BAD_REQUEST));
-
-        LoanOutstandingBalanceDto loanOutstandingBalanceDto = loanOutstandingBalanceCalculator.calculate(oldLoan, token);
-
-        validateOutstandingBalance(request.getOutstandingBalance(), loanOutstandingBalanceDto.getTotalOutstandingAmountOwed());
-
-        RequestBodyWrapperDto requestWrapper = buildLoanRequest(request, oldLoan);
-
-        ResponseBodyWrapperDto<LoanResponseBodyDto> loanCreationResp;
-        if (isACorporateLoan(oldLoan.getLoanTypeName())) {
-            loanCreationResp = corporateLoanService.createLoanRequest(requestWrapper);
-        } else {
-            loanCreationResp = loanService.createLoan(requestWrapper);
-        }
-
-        LoanRestructuring loanRestructuring = buildLoanRestructuringModel(request,
-                loanCreationResp.getData().getRequestId(), request.getLoanId(), userProfileDto,
-                loanOutstandingBalanceDto);
-        loanRestructuringRepository.save(loanRestructuring);
-
         try {
-            systemsAuditUtil.populateSuccessCall(auditLogPublisherService,
-                    mapper.writeValueAsString(request), "", LocalDateTime.now(), "Request-loan-restructure",
-                    changedFields.toString(), CommonUtil.safeUUIDConverter(oldLoan.getLoanId()), loanRestructuring.getCustomerId(), loanRestructuring.getAcctNo(), httpServletRequest);
-        } catch (JsonProcessingException e) {
-            log.error("Error while populating audit log: {}", e.getMessage());
+            UserProfileDto userProfileDto = CommonUtil.getCurrentUserProfile();
+            String token = CommonUtil.getCurrentUserToken();
+            HttpServletRequest httpServletRequest = CommonUtil.getCurrentHttpServletRequest();
+
+            validateThatUserHasTheRightAuthority(userProfileDto, true);
+
+            if (!request.isRepaymentStartDateValid()) {
+                throw new BadRequestException("Repayment start date cannot be before today");
+            }
+
+            Optional<LoanRestructuring> LoanRestructureHistory = loanRestructuringRepository
+                    .findByOldLoanIdAndStatus(request.getLoanId(), RestructuringStatus.PENDING);
+            if (LoanRestructureHistory.isPresent()) {
+                throw new LoanRestructuringException("There is a pending restructure request on this loan",
+                        HttpStatus.BAD_REQUEST);
+            }
+
+            LoanModel oldLoan = loanRepository.findByLoanIdAndStatus(request.getLoanId(), LoanStatus.DISBURSED)
+                    .orElseThrow(() -> new LoanRestructuringException("Loan has not been disbursed yet",
+                            HttpStatus.BAD_REQUEST));
+
+            LoanOutstandingBalanceDto loanOutstandingBalanceDto = loanOutstandingBalanceCalculator.calculate(oldLoan, token);
+
+            validateOutstandingBalance(request.getOutstandingBalance(), loanOutstandingBalanceDto.getTotalOutstandingAmountOwed());
+
+            RequestBodyWrapperDto requestWrapper = buildLoanRequest(request, oldLoan);
+
+            ResponseBodyWrapperDto<LoanResponseBodyDto> loanCreationResp;
+            if (isACorporateLoan(oldLoan.getLoanTypeName())) {
+                loanCreationResp = corporateLoanService.createLoanRequest(requestWrapper);
+            } else {
+                loanCreationResp = loanService.createLoan(requestWrapper);
+            }
+
+            //Create restructuring fee
+            if (request.getCharges() != null && !request.getCharges().isEmpty()) {
+                chargeService.createChargesInBulkByLoanId(request.getCharges(), userProfileDto,
+                        loanCreationResp.getData().getRequestId(), true, AccountEventEnum.Restructuring);
+            }
+
+
+            LoanRestructuring loanRestructuring = buildLoanRestructuringModel(request,
+                    loanCreationResp.getData().getRequestId(), request.getLoanId(), userProfileDto,
+                    loanOutstandingBalanceDto);
+            loanRestructuringRepository.save(loanRestructuring);
+
+            try {
+                systemsAuditUtil.populateSuccessCall(auditLogPublisherService,
+                        mapper.writeValueAsString(request), "", LocalDateTime.now(), "Request-loan-restructure",
+                        changedFields.toString(), CommonUtil.safeUUIDConverter(oldLoan.getLoanId()), loanRestructuring.getCustomerId(), loanRestructuring.getAcctNo(), httpServletRequest);
+            } catch (JsonProcessingException e) {
+                log.error("Error while populating audit log: {}", e.getMessage());
+            }
+            return loanCreationResp;
+        } catch (BadRequestException | LoanRestructuringException e) {
+            log.error("An error occurred while requesting loan restructuring: {}", e.getMessage(), e);
+            throw e; // Re-throw to ensure transaction rollback
+        } catch (Exception e) {
+            log.error("An unexpected error occurred while requesting loan restructuring: {}", e.getMessage(), e);
+            throw new LoanRestructuringException("An unexpected error occurred while processing the loan restructuring request", HttpStatus.INTERNAL_SERVER_ERROR, e);
         }
-        return loanCreationResp;
     }
 
     public ResponseBodyWrapperDto<List<LoanRestructureHistoryResponseDto>> fetchLoanRestructuringByLoanId(UUID loanId) {
@@ -173,93 +188,102 @@ public class LoanRestructuringService {
     public ResponseBodyWrapperDto<LoanResponseBodyDto> reviewLoanRestructuring(LoanCheckerRequestDto request,
                                                                                boolean byASuperUser) {
 
-        UserProfileDto userProfileDto = CommonUtil.getCurrentUserProfile();
-        String token = CommonUtil.getCurrentUserToken();
-        HttpServletRequest httpServletRequest = CommonUtil.getCurrentHttpServletRequest();
-
-        validateThatUserHasTheRightAuthority(userProfileDto, false);
-        LoanRestructuring loanRestructuring = null;
-        if (byASuperUser) {
-            loanRestructuring = loanRestructuringRepository
-                    .findByLoanRequestIdAndStatus(request.getRequestId(), RestructuringStatus.INITIATED)
-                    .orElseThrow(() -> new NotFoundException(String.format(
-                            "There is no Pending restructure request for  request id: %s.", request.getRequestId())));
-        } else {
-            loanRestructuring = loanRestructuringRepository
-                    .findByLoanRequestIdAndStatus(request.getRequestId(), RestructuringStatus.PENDING)
-                    .orElseThrow(() -> new NotFoundException(String.format(
-                            "There is no Pending restructure request for  request id: %s.", request.getRequestId())));
-        }
-
-        LoanRequestModel loanRequestModel = loanRequestRepository
-                .findByRequestIdAndStatus(request.getRequestId(), LoanStatus.PENDING_APPROVAL)
-                .stream().findFirst()
-                .orElseThrow(
-                        () -> new LoanRestructuringException("Loan cannot be restructured", HttpStatus.BAD_REQUEST));
-
-        LoanModel oldLoan = loanRepository.findByLoanIdAndStatus(loanRestructuring.getOldLoanId(), LoanStatus.DISBURSED)
-                .orElseThrow(() -> new LoanRestructuringException(
-                        "Loan cannot be restructured. Kindly check loan status.", HttpStatus.BAD_REQUEST));
-
-        LoanOutstandingBalanceDto loanOutstandingBalanceDto = loanOutstandingBalanceCalculator.calculate(oldLoan, token);
-
-        if (loanOutstandingBalanceDto.getLoanRepaymentSchedule().isEmpty()) {
-            throw new LoanRestructuringException("Loan has no repayment schedule", HttpStatus.NOT_ACCEPTABLE);
-        }
-        AuditMetaInfoDto auditMetaInfoDto = new AuditMetaInfoDto();
-
-        LoanResponseBodyDto loanResponse = setupRequestAndReviewRequest(loanRequestModel, request,
-                auditMetaInfoDto);
-
-        if (loanResponse.getRequestId() == null) {
-            throw new LoanRestructuringException("Loan cannot be restructured at this time.",
-                    HttpStatus.INTERNAL_SERVER_ERROR);
-        }
-
-        loanRestructuring
-                .setReviewedBy(String.format("%s %s", userProfileDto.getFirstname(), userProfileDto.getLastname()));
-        loanRestructuring.setReviewedById(userProfileDto.getId());
-        loanRestructuring.setLastModifiedById(userProfileDto.getId());
-        loanRestructuring.setLastModifiedBy(loanRestructuring.getReviewedBy());
-        loanRestructuring.setLastModifiedDate(getCurrentTimestamp());
-        loanRestructuring.setStatus(RestructuringStatus.REJECTED);
-        String loanActivityState = "REJETED LOAN RESTRUCTURING";
-        String loanActivityComment = "Rejected loan restructuring by ";
-        String loanActivityNextAction = "PERFORMING";
-
-        if (request.getApprovalStatus().equals(LoanActivityState.APPROVED)) {
-
-            processPayment(loanRestructuring, oldLoan, loanRequestModel, loanResponse.getLoanAccount(),
-                    request, auditMetaInfoDto);
-
-            // close old newLoan
-            oldLoan.setStatus(LoanStatus.CLOSED_RESCHEDULED);
-            oldLoan.setApplicationStage(LoanActivityState.CLOSED);
-            loanRepository.save(oldLoan);
-
-            loanRestructuring.setStatus(RestructuringStatus.APPROVED);
-            loanRestructuring.setLoanId(loanResponse.getLoanId());
-
-            persistLoanRepaymentSchedule(loanOutstandingBalanceDto);
-
-            loanActivityState = "APPROVED LOAN RESTRUCTURING";
-            loanActivityComment = "Approved loan restructuring by ";
-            loanActivityNextAction = "CLOSED_PAID_OFF";
-        }
-
-        loanRestructuringRepository.save(loanRestructuring);
-
         try {
-            systemsAuditUtil.populateSuccessCall(auditLogPublisherService,
-                    mapper.writeValueAsString(loanResponse.getLoan()),mapper.writeValueAsString(loanRequestModel),
-                    LocalDateTime.now(),"Loan restructuring review",changedFields.toString(), auditMetaInfoDto.getDebitAccountLedgers(),
-                    auditMetaInfoDto.getCreditAccountLedgers(), auditMetaInfoDto.getLoanEntryInformation(), auditMetaInfoDto.getLoanAmount(), auditMetaInfoDto.getLoanProduct(), loanRestructuring.getCustomerId(), loanRestructuring.getAcctNo(), httpServletRequest);
-        } catch (JsonProcessingException e) {
-            log.info("LoanRestructuringService | reviewLoanRestructuring | Exception: {}", e.getLocalizedMessage());
-        }
+            UserProfileDto userProfileDto = CommonUtil.getCurrentUserProfile();
+            String token = CommonUtil.getCurrentUserToken();
+            HttpServletRequest httpServletRequest = CommonUtil.getCurrentHttpServletRequest();
 
-        logLoanActivities(loanResponse.getLoanId(), loanActivityState, loanActivityComment + userProfileDto.getFirstname(), userProfileDto, loanActivityNextAction, loanActivityRepository);
-        return new ResponseBodyWrapperDto<>(createResponseStatusDto(), loanResponse);
+            validateThatUserHasTheRightAuthority(userProfileDto, false);
+            LoanRestructuring loanRestructuring = null;
+            if (byASuperUser) {
+                loanRestructuring = loanRestructuringRepository
+                        .findByLoanRequestIdAndStatus(request.getRequestId(), RestructuringStatus.INITIATED)
+                        .orElseThrow(() -> new NotFoundException(String.format(
+                                "There is no Pending restructure request for  request id: %s.", request.getRequestId())));
+            } else {
+                loanRestructuring = loanRestructuringRepository
+                        .findByLoanRequestIdAndStatus(request.getRequestId(), RestructuringStatus.PENDING)
+                        .orElseThrow(() -> new NotFoundException(String.format(
+                                "There is no Pending restructure request for  request id: %s.", request.getRequestId())));
+            }
+
+            LoanRequestModel loanRequestModel = loanRequestRepository
+                    .findByRequestIdAndStatus(request.getRequestId(), LoanStatus.PENDING_APPROVAL)
+                    .stream().findFirst()
+                    .orElseThrow(
+                            () -> new LoanRestructuringException("Loan cannot be restructured", HttpStatus.BAD_REQUEST));
+
+            LoanModel oldLoan = loanRepository.findByLoanIdAndStatus(loanRestructuring.getOldLoanId(), LoanStatus.DISBURSED)
+                    .orElseThrow(() -> new LoanRestructuringException(
+                            "Loan cannot be restructured. Kindly check loan status.", HttpStatus.BAD_REQUEST));
+
+            LoanOutstandingBalanceDto loanOutstandingBalanceDto = loanOutstandingBalanceCalculator.calculate(oldLoan, token);
+
+            if (loanOutstandingBalanceDto.getLoanRepaymentSchedule().isEmpty()) {
+                throw new LoanRestructuringException("Loan has no repayment schedule", HttpStatus.NOT_ACCEPTABLE);
+            }
+            AuditMetaInfoDto auditMetaInfoDto = new AuditMetaInfoDto();
+
+            LoanResponseBodyDto loanResponse = setupRequestAndReviewRequest(loanRequestModel, request,
+                    auditMetaInfoDto);
+
+            if (loanResponse.getRequestId() == null) {
+                throw new LoanRestructuringException("Loan cannot be restructured at this time.",
+                        HttpStatus.INTERNAL_SERVER_ERROR);
+            }
+
+            loanRestructuring
+                    .setReviewedBy(String.format("%s %s", userProfileDto.getFirstname(), userProfileDto.getLastname()));
+            loanRestructuring.setReviewedById(userProfileDto.getId());
+            loanRestructuring.setLastModifiedById(userProfileDto.getId());
+            loanRestructuring.setLastModifiedBy(loanRestructuring.getReviewedBy());
+            loanRestructuring.setLastModifiedDate(getCurrentTimestamp());
+            loanRestructuring.setStatus(RestructuringStatus.REJECTED);
+            String loanActivityState = "REJETED LOAN RESTRUCTURING";
+            String loanActivityComment = "Rejected loan restructuring by ";
+            String loanActivityNextAction = "PERFORMING";
+
+            if (request.getApprovalStatus().equals(LoanActivityState.APPROVED)) {
+
+                processPayment(loanRestructuring, oldLoan, loanRequestModel, loanResponse.getLoanAccount(),
+                        request, auditMetaInfoDto);
+
+                // close old newLoan
+                oldLoan.setStatus(LoanStatus.CLOSED_RESCHEDULED);
+                oldLoan.setApplicationStage(LoanActivityState.CLOSED);
+                loanRepository.save(oldLoan);
+
+                loanRestructuring.setStatus(RestructuringStatus.APPROVED);
+                loanRestructuring.setLoanId(loanResponse.getLoanId());
+
+                persistLoanRepaymentSchedule(loanOutstandingBalanceDto);
+
+                loanActivityState = "APPROVED LOAN RESTRUCTURING";
+                loanActivityComment = "Approved loan restructuring by ";
+                loanActivityNextAction = "CLOSED_PAID_OFF";
+            }
+
+            loanRestructuringRepository.save(loanRestructuring);
+
+            try {
+                systemsAuditUtil.populateSuccessCall(auditLogPublisherService,
+                        mapper.writeValueAsString(loanResponse.getLoan()),mapper.writeValueAsString(loanRequestModel),
+                        LocalDateTime.now(),"Loan restructuring review",changedFields.toString(), auditMetaInfoDto.getDebitAccountLedgers(),
+                        auditMetaInfoDto.getCreditAccountLedgers(), auditMetaInfoDto.getLoanEntryInformation(), auditMetaInfoDto.getLoanAmount(), auditMetaInfoDto.getLoanProduct(), loanRestructuring.getCustomerId(), loanRestructuring.getAcctNo(), httpServletRequest);
+            } catch (JsonProcessingException e) {
+                log.info("LoanRestructuringService | reviewLoanRestructuring | Exception: {}", e.getLocalizedMessage());
+            }
+
+            logLoanActivities(loanResponse.getLoanId(), loanActivityState, loanActivityComment + userProfileDto.getFirstname(), userProfileDto, loanActivityNextAction, loanActivityRepository);
+            return new ResponseBodyWrapperDto<>(createResponseStatusDto(), loanResponse);
+
+        }catch (NotFoundException | LoanRestructuringException e) {
+            log.error("An error occurred while reviewing loan restructuring: {}", e.getMessage(), e);
+            throw e; // Re-throw to ensure transaction rollback
+        } catch (Exception e) {
+            log.error("An unexpected error occurred while reviewing loan restructuring: {}", e.getMessage(), e);
+            throw new LoanRestructuringException("An unexpected error occurred while reviewing the loan restructuring request", HttpStatus.INTERNAL_SERVER_ERROR, e);
+        }
     }
 
     @Transactional
