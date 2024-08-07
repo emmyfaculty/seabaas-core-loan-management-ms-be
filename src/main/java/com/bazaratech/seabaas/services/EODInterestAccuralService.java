@@ -35,6 +35,7 @@ import java.math.RoundingMode;
 import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
 import java.util.*;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.stream.Collectors;
 
 import static com.bazaratech.seabaas.util.Constants.*;
@@ -88,10 +89,10 @@ public class EODInterestAccuralService {
 
                 log.info("EodActivitiesService | LOANS DUE FOR ACCURAL | COUNT [{}]", disbursedLoans.size());
 
-                int count = 0;
-                Boolean executorIsLast = false;
+                final int[] count = {0};
+                final Boolean[] executorIsLast = {false};
 
-                for (LoanModel loan : disbursedLoans) {
+                disbursedLoans.parallelStream().forEach(loan ->  {
 
                         EODLogDataDto eodLogDataDto = new EODLogDataDto();
 
@@ -99,8 +100,8 @@ public class EODInterestAccuralService {
 
                         try{
 
-                                if (count == disbursedLoans.size() - 1) {
-                                        executorIsLast = true;
+                                if (count[0] == disbursedLoans.size() - 1) {
+                                        executorIsLast[0] = true;
                                 }
 
                                 // check if loan is paid off
@@ -115,10 +116,10 @@ public class EODInterestAccuralService {
                                                         loan.getLoanId());
                                 }
 
-                                calculateInterestAccrued(loan, accessToken, executorIsLast, eodLogDataDto);
+                                calculateInterestAccrued(loan, accessToken, executorIsLast[0], eodLogDataDto);
 
 
-                                eodLogDataDto.setHasActivityRunEnded(executorIsLast);
+                                eodLogDataDto.setHasActivityRunEnded(executorIsLast[0]);
                                 eodLogDataDto.setTimeStamp(LocalDateTime.now());
                                 logEODActivity(eodLogDataDto);
 
@@ -126,15 +127,15 @@ public class EODInterestAccuralService {
               
                                 BeanUtils.copyProperties(eodLogDataDtoTemplate, eodLogDataDto);
 
-                                eodLogDataDto.setHasActivityRunEnded(executorIsLast);
+                                eodLogDataDto.setHasActivityRunEnded(executorIsLast[0]);
                                 eodLogDataDto.setTimeStamp(LocalDateTime.now());
                                 logEODActivity(eodLogDataDto);
 
                         }
 
-                        count += 1;
+                        count[0] += 1;
 
-                }
+                });
 
         }
 

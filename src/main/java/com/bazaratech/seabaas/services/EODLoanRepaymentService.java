@@ -104,7 +104,7 @@ public class EODLoanRepaymentService {
                 final int[] count = { 0 };
 
 
-                dueLoanRepayments.forEach(dueLoanRepayment -> {
+                dueLoanRepayments.parallelStream().forEach(dueLoanRepayment -> {
 
                         boolean executorIsLast = dueLoanRepayments.size() - (count[0] + 1) == 0;
 
