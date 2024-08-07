@@ -28,7 +28,7 @@ public class EODLogDataDto implements Serializable {
     private List<String> impactedDatabaseTables;
     private String logLevel;
     private String logMessage;
-    private List<EODLogObjectDto> logObjects;
+    private List<Object> logObjects;
     private String activityStatus;
     private LocalDateTime timeStamp;
     private boolean hasActivityRunEnded;
