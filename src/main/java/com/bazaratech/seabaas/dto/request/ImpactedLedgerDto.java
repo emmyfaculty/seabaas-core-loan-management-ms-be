@@ -14,7 +14,7 @@ import java.util.UUID;
 @Builder
 public class ImpactedLedgerDto {
 
-    @NotNull(message = "Tax Id cannot be null")
+    @NotNull(message = "GL class cannot be null")
     @JsonProperty("gl_class")
     private LedgerTypeEnum glClass;
 

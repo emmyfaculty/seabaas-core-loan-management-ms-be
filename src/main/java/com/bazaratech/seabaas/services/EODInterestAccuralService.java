@@ -56,7 +56,6 @@ public class EODInterestAccuralService {
         private final AccountRetrieverClient accountRetrieverClient;
         private final AccountManagementClient accountManagementClient;
         private final EODActivityLoggingClient eodActivityLoggingClient;
-        EODLogDataDto eodLogDataDto = new EODLogDataDto();
 
         public EODInterestAccuralService(EODAccuralRecordRepository eodAccuralRecordRepository,
                         LoanRepository loanRepository, LoanRepaymentScheduleRepository loanRepaymentScheduleRepository,
@@ -94,26 +93,30 @@ public class EODInterestAccuralService {
 
                 for (LoanModel loan : disbursedLoans) {
 
-                        if (count == disbursedLoans.size() - 1) {
-                                executorIsLast = true;
-                        }
+                        EODLogDataDto eodLogDataDto = new EODLogDataDto();
 
-                        // check if loan is paid off
-                        LoanRepaymentScheduleModel lastSchedule = loanRepaymentScheduleRepository
-                                        .findLastRepaymentSchedule(loan.getLoanId());
-
-                        if (lastSchedule.getPaymentStatus() == LoanRepaymentStatus.PAID && lastSchedule != null) {
-
-                                closePaidOffLoans(loan.getLoanId(), accessToken, loan.getLoanAccount());
-
-                                log.info("EodActivitiesService | skipped : {} | Loan fully paid off",
-                                                loan.getLoanId());
-                        }
+                        BeanUtils.copyProperties(eodLogDataDtoTemplate, eodLogDataDto);
 
                         try{
-                                calculateInterestAccrued(loan, accessToken, executorIsLast, eodLogDataDtoTemplate);
 
-                                BeanUtils.copyProperties(eodLogDataDtoTemplate, eodLogDataDto);
+                                if (count == disbursedLoans.size() - 1) {
+                                        executorIsLast = true;
+                                }
+
+                                // check if loan is paid off
+                                LoanRepaymentScheduleModel lastSchedule = loanRepaymentScheduleRepository
+                                                .findLastRepaymentSchedule(loan.getLoanId());
+
+                                if (lastSchedule.getPaymentStatus() == LoanRepaymentStatus.PAID && lastSchedule != null) {
+
+                                        closePaidOffLoans(loan.getLoanId(), accessToken, loan.getLoanAccount());
+
+                                        log.info("EodActivitiesService | skipped : {} | Loan fully paid off",
+                                                        loan.getLoanId());
+                                }
+
+                                calculateInterestAccrued(loan, accessToken, executorIsLast, eodLogDataDto);
+
 
                                 eodLogDataDto.setHasActivityRunEnded(executorIsLast);
                                 eodLogDataDto.setTimeStamp(LocalDateTime.now());
@@ -128,8 +131,6 @@ public class EODInterestAccuralService {
                                 logEODActivity(eodLogDataDto);
 
                         }
-                        
-
 
                         count += 1;
 
@@ -137,7 +138,7 @@ public class EODInterestAccuralService {
 
         }
 
-        public EODLogDataDto calculateInterestAccrued(LoanModel loan, String accessToken, Boolean executorIsLast, EODLogDataDto eodLogDataDtoTemplate) {
+        public EODLogDataDto calculateInterestAccrued(LoanModel loan, String accessToken, Boolean executorIsLast, EODLogDataDto eodLogDataDto) {
                 // calculate interest accured for the day
 
                 log.info("EodActivitiesService | calculating Interest accured for loan | Loan ID: {}",
@@ -452,13 +453,10 @@ public class EODInterestAccuralService {
                                                 .build();
 
                                 eodLogDataDto.setLogObjects(List.of(eodLogObjectDto));
-                                
-                                BeanUtils.copyProperties(eodLogDataDtoTemplate, eodLogDataDto);
 
                                 eodLogDataDto.setHasActivityRunEnded(executorIsLast);
                                 eodLogDataDto.setTimeStamp(LocalDateTime.now());
-                                //logEODActivity(eodLogDataDto);
-                                
+
 
                                 loan.setLastEodDate(LocalDateTime.now());
                                 loanRepository.save(loan);

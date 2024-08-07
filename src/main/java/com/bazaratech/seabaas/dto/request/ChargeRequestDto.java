@@ -4,6 +4,7 @@ import com.bazaratech.seabaas.dto.ChargeValue;
 import com.bazaratech.seabaas.enums.AccountEventEnum;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.annotation.JsonProperty;
+import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotNull;
 import lombok.Getter;
 import lombok.Setter;
@@ -29,12 +30,12 @@ public class ChargeRequestDto {
     @JsonProperty("currency_id")
     private UUID currencyId;
 
-    @NotNull(message = "Accounting Event type cannot be null")
     @JsonProperty("accounting_event")
     private AccountEventEnum accountingEventType;
 
     @NotNull(message = "Charge value cannot be null")
     @JsonProperty("charge_value")
+    @Valid
     private List<ChargeValue> chargeValue;
 
     @JsonProperty("charge_applicable_tax")
@@ -42,5 +43,6 @@ public class ChargeRequestDto {
 
     @NotNull(message = "Impacted Ledgers cannot be null")
     @JsonProperty("charge_impacted_ledgers")
+    @Valid
     private List<ImpactedLedgerDto> impactedLedgers;
 }
