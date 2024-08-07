@@ -25,7 +25,7 @@ public class EODLogDataDto implements Serializable {
     private String module;
     private String branchCode;
     private String branchName;
-    private String impactedDatabaseTables;
+    private List<String> impactedDatabaseTables;
     private String logLevel;
     private String logMessage;
     private List<EODLogObjectDto> logObjects;
