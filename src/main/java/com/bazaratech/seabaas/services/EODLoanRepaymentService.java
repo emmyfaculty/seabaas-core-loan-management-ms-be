@@ -106,6 +106,8 @@ public class EODLoanRepaymentService {
 
                         boolean executorIsLast = dueLoanRepayments.size() - (count[0] + 1) == 0;
 
+                        LoanModel loan = null;
+
                         try {
                                 processRepayment(dueLoanRepayment, token);
 
@@ -119,7 +121,6 @@ public class EODLoanRepaymentService {
                                 eodRecordRepository.save(eodRepaymentRecord);
 
                                 Optional<LoanModel> loanModel = loanRepository.findByLoanId(dueLoanRepayment.getId());
-                                LoanModel loan;
                                 EODLogObjectDto eodLogObjectDto = new EODLogObjectDto();
 
                                 if (loanModel.isPresent()) {
@@ -144,7 +145,7 @@ public class EODLoanRepaymentService {
                                 eodLogDataDto.setActivityStatus("Successful");
                                 eodLogDataDto.setTotalSuccessful(1);
                                 eodLogDataDto.setLogMessage(String.format("Loan Repayment for %s: %s",
-                                                dueLoanRepayment.getLoanId(), EodStatus));
+                                                loan != null ? loan.getLoanAccount() : dueLoanRepayment.getLoanId(), EodMessage));
                                 eodLogDataDto.setHasActivityRunEnded(executorIsLast);
                                 eodLogDataDto.setActivityName(EOD_LOAN_REPAYMENTS);
                                 eodLogDataDto.setTimeStamp(LocalDateTime.now());
@@ -169,7 +170,6 @@ public class EODLoanRepaymentService {
                                 eodRecordRepository.save(eodRepaymentRecord);
 
                                 Optional<LoanModel> loanModel = loanRepository.findByLoanId(dueLoanRepayment.getId());
-                                LoanModel loan;
                                 EODLogObjectDto eodLogObjectDto = new EODLogObjectDto();
 
                                 if (loanModel.isPresent()) {
@@ -195,7 +195,7 @@ public class EODLoanRepaymentService {
                                 eodLogDataDto.setActivityStatus("Failed");
                                 eodLogDataDto.setTotalFailed(1);
                                 eodLogDataDto.setLogMessage(String.format("Loan Repayment for %s: %s",
-                                                dueLoanRepayment.getLoanId(), e.getMessage()));
+                                        loan != null ? loan.getLoanAccount() : dueLoanRepayment.getLoanId(), EodMessage));
                                 eodLogDataDto.setHasActivityRunEnded(executorIsLast);
 
                                 eodLogDataDto.setActivityName(EOD_LOAN_REPAYMENTS);
