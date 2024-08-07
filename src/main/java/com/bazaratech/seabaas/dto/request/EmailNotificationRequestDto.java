@@ -25,16 +25,7 @@ public class EmailNotificationRequestDto {
     @JsonIgnoreProperties(ignoreUnknown = true)
     public static class Meta {
 
-        private List<String> recipients;
-        private Sender sender;
-
-        @Builder
-        @Data
-        @JsonIgnoreProperties(ignoreUnknown = true)
-        public static class Sender {
-            private String email;
-            private String name;
-        }
+        private List<Personalization> personalizations;
     }
 
     @Override

@@ -23,6 +23,7 @@ import java.math.BigDecimal;
 import java.math.BigInteger;
 import java.sql.Timestamp;
 import java.util.Collection;
+import java.util.List;
 import java.util.UUID;
 
 @Getter
@@ -72,7 +73,7 @@ public class LoanDraftDto {
     private String supportingDocument;
     private String currency;
     private String channel;
-    private String email;
+    private List<String> emails;
     private DisbursementAccountSourceEnum disbursementAccountSource;
     private InterestAccrualOptionEnum interestAccrualOption;
     private UUID productId;

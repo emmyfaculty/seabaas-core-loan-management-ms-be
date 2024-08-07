@@ -135,7 +135,6 @@ public class EODController {
         eodResponseDto.setAccuralCount(disbursedLoansCount);
         eodResponseDto.setRepaymentCount(loansDueForRepaymentCount);
 
-
         eodResponseDto.setMessage("EOD Started");
 
         return ResponseEntity.ok(eodResponseDto);

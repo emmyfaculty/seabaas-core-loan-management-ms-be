@@ -213,6 +213,7 @@ public class LoanService {
                 loanRequestModel.setTranchedDisbursementEnabled(false);
                 loanRequestModel.setTranches(null);
                 loanRequestModel.setLoanId(null);
+                loanRequestModel.setEmails(request.getLoan().getEmails());
                 loanRequestModel.setBaseInterestRate(request.getLoan().getBaseInterestRate() == null ? BigDecimal.ZERO : request.getLoan().getBaseInterestRate());
                 loanRequestModel.setInterestRateSpread(request.getLoan().getInterestRateSpread() == null ? BigDecimal.ZERO : request.getLoan().getInterestRateSpread());
                 loanRequestModel.setInterestRateType(request.getLoan().getInterestRateType() == null ? InterestRateTypeEnum.FIXED : request.getLoan().getInterestRateType());
@@ -515,6 +516,7 @@ public class LoanService {
             loanRequestModel.setLoanTypeName(product.getResponseData().getProductTypeName().toUpperCase());
             loanRequestModel.setTranches(null);
             loanRequestModel.setLoanId(loanId);
+            loanRequestModel.setEmails(request.getLoan().getEmails());
             loanRequestModel.setTenorPeriod(tenorPeriod);
             loanRequestModel.setTenorValue(tenorValue);
             loanRequestModel.setPrincipal(principal);
@@ -980,6 +982,7 @@ public class LoanService {
                         existingLoanRequest.setLastModifiedDate(getCurrentTimestamp());
                         existingLoanRequest.setLoanAccount(null);
                         existingLoanRequest.setIsLoanDraft(false);
+                        existingLoanRequest.setEmails(request.getLoan().getEmails());
                         existingLoanRequest.setProductName(product.getResponseData().getName());
                         existingLoanRequest.setLoanTypeId(product.getResponseData().getProductTypeId());
                         existingLoanRequest.setLoanTypeName(product.getResponseData().getProductTypeName().toUpperCase());
@@ -1031,7 +1034,9 @@ public class LoanService {
                         existingLoan.setChangedColumns(loanMap.toString());
                         log.info("LoanService | updateLoan | Changed fields: {}", loanMap);
                     }
-                    loanResponse = getLoanResponseBodyDto(loanRepository.save(existingLoan), loanRequestRepository, loanAssetRepository, collateralDocumentsClient, additionalFacilityDetailsRepo);
+                    LoanModel savedUpdatedLoan = loanRepository.save(existingLoan);
+                    loanResponse = getLoanResponseBodyDto(savedUpdatedLoan, loanRequestRepository, loanAssetRepository, collateralDocumentsClient, additionalFacilityDetailsRepo);
+                    emailNotificationService.sendEmailNotificationUponLoanModification(savedUpdatedLoan);
                     systemsAuditUtil.populateSuccessCall(auditLogPublisherService, mapper.writeValueAsString(request), mapper.writeValueAsString(existingLoanOptional.isPresent() ? existingLoan : existingLoanRequest), startTime, "update-loan", loanMap.toString(),
                             "", "", loanId.toString(), request.getLoan().getPrincipal().toString(), request.getLoan().getProductId().toString(), request.getLoan().getCustomerId(), request.getLoan().getAcctNo(), httpServletRequest);
                     logLoanActivities(loanId, "MODIFIED", "Individual Loan updated by " + userProfile.getFirstname(), userProfile, "REVIEW", loanActivityRepository);

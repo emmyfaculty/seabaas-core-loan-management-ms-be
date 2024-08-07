@@ -47,6 +47,7 @@ import java.math.BigInteger;
 import java.sql.Timestamp;
 import java.time.LocalDate;
 import java.util.Collection;
+import java.util.List;
 import java.util.UUID;
 
 /**
@@ -166,7 +167,7 @@ public class LoanRequestModel implements LoanModelInterface, Serializable {
     private String notificationChannel;
 
     @Column(name = "lm_email")
-    private String email;
+    private List<String> emails;
 
     @Column(name = "lm_repayment_channel")
     private String repaymentChannel;
