@@ -193,6 +193,7 @@ public class CorporateLoanService {
                 loanRequestModel.setSuperUser(userProfile.getIs_superuser());
                 loanRequestModel.setLoanAccount(null);
                 loanRequestModel.setIsLoanDraft(false);
+                loanRequestModel.setEmails(request.getLoan().getEmails());
                 loanRequestModel.setStatus(LoanStatus.PENDING_APPROVAL);
                 loanRequestModel.setIsLoanRequest(false);
                 loanRequestModel.setIsLoanRecord(false);
@@ -485,6 +486,7 @@ public class CorporateLoanService {
                         existingLoanRequest.setLastModifiedDate(getCurrentTimestamp());
                         existingLoanRequest.setLoanAccount(null);
                         existingLoanRequest.setIsLoanDraft(false);
+                        existingLoan.setEmails(request.getLoan().getEmails());
                         existingLoanRequest.setProductName(product.getResponseData().getName());
                         existingLoanRequest.setLoanTypeId(product.getResponseData().getProductTypeId());
                         existingLoanRequest.setLoanTypeName(product.getResponseData().getProductTypeName().toUpperCase());
@@ -931,6 +933,7 @@ public class CorporateLoanService {
             existingLoan.setLastModifiedBy(String.format("%s %s",userProfile.getFirstname(), userProfile.getLastname()));
             existingLoan.setLastModifiedById(userProfile.getId());
             existingLoan.setStaff(userProfile.getIs_staff());
+            existingLoan.setEmails(request.getLoan().getEmails());
             existingLoan.setSuperUser(userProfile.getIs_superuser());
 
             existingLoan.setRequestStatus(RequestStatusEnum.ACTIVE);

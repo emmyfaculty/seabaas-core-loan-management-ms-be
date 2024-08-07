@@ -10,6 +10,7 @@ import java.math.BigInteger;
 import java.sql.Timestamp;
 import java.time.LocalDateTime;
 import java.util.Collection;
+import java.util.List;
 import java.util.UUID;
 
 @Getter
@@ -58,6 +59,7 @@ public class LoanResponseDto {
     private String supportingDocument;
     private String currency;
     private String channel;
+    private List<String> emails;
     private DisbursementAccountSourceEnum disbursementAccountSource;
     private InterestAccrualOptionEnum interestAccrualOption;
     private UUID productId;
