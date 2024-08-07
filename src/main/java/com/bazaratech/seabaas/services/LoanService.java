@@ -149,8 +149,20 @@ public class LoanService {
         HttpServletRequest httpServletRequest = getCurrentHttpServletRequest();
         tokenMap.put("ACCESS_TOKEN", token);
 
-        CustomerProfileResponseDto.CustomerProfileDto customerProfileDto = customerProfileRetrieverService.retrieveCustomerProfile(request.getLoan().getCustomerId());
-        validateCustomerKYC(customerProfileDto);
+        CustomerProfileResponseDto.CustomerProfileDto customerProfileDto = null;
+
+        try {
+            customerProfileDto = customerProfileRetrieverService.retrieveCustomerProfile(request.getLoan().getCustomerId());
+        } catch(Exception ex) {
+            //TODO: For now let's not allow this block loan booking
+            log.warn("unable to retrieve customer details" + ex.getMessage());
+        }
+
+        if(customerProfileDto != null) {
+            validateCustomerKYC(customerProfileDto);
+        }
+
+
         //retrieving the product to validate all the product related checks before creating the loan request
         try {
 
