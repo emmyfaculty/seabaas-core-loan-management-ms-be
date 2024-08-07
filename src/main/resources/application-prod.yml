@@ -107,8 +107,8 @@ spring:
                         readTimeout: 120000
                         logger-level: FULL
                     customer-management:
-                        connectTimeout: 15000
-                        readTimeout: 15000
+                        connectTimeout: 5000
+                        readTimeout: 5000
                         logger-level: FULL
     datasource:
         driver-class-name: org.postgresql.Driver
