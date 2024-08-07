@@ -12,3 +12,4 @@ ARG PROFILE=${BUILDTIME_ARGS}
 COPY --from=build ${JAR_FILE} app.jar
 EXPOSE 80
 ENTRYPOINT ["java", "-XX:+UnlockExperimentalVMOptions", "-Dserver.port=80",  "-jar","/app.jar"]
+
