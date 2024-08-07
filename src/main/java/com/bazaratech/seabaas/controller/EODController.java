@@ -101,7 +101,6 @@ public class EODController {
 
        HttpServletRequest httpServletRequest = CommonUtil.getCurrentHttpServletRequest();
 
-
         Map<String, String> loanMap = new HashMap<>();
 
         Optional<EODRunTriggerDto> eodRunTriggerLoanRepayment = eodRequestDto.stream()
@@ -136,7 +135,7 @@ public class EODController {
 
         EODResponseDto eodResponseDto = new EODResponseDto();
         eodResponseDto.setAccuralCount(disbursedLoansCount);
-        eodResponseDto.setRepaymentCount(disbursedLoansCount);
+        eodResponseDto.setRepaymentCount(loansDueForRepaymentCount);
         eodResponseDto.setMessage("EOD Started");
 
         return ResponseEntity.ok(eodResponseDto);
