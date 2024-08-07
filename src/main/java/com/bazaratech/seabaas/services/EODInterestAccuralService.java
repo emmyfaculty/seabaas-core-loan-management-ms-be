@@ -97,23 +97,24 @@ public class EODInterestAccuralService {
 
                         BeanUtils.copyProperties(eodLogDataDtoTemplate, eodLogDataDto);
 
-                        if (count == disbursedLoans.size() - 1) {
-                                executorIsLast = true;
-                        }
-
-                        // check if loan is paid off
-                        LoanRepaymentScheduleModel lastSchedule = loanRepaymentScheduleRepository
-                                        .findLastRepaymentSchedule(loan.getLoanId());
-
-                        if (lastSchedule.getPaymentStatus() == LoanRepaymentStatus.PAID && lastSchedule != null) {
-
-                                closePaidOffLoans(loan.getLoanId(), accessToken, loan.getLoanAccount());
-
-                                log.info("EodActivitiesService | skipped : {} | Loan fully paid off",
-                                                loan.getLoanId());
-                        }
-
                         try{
+
+                                if (count == disbursedLoans.size() - 1) {
+                                        executorIsLast = true;
+                                }
+
+                                // check if loan is paid off
+                                LoanRepaymentScheduleModel lastSchedule = loanRepaymentScheduleRepository
+                                                .findLastRepaymentSchedule(loan.getLoanId());
+
+                                if (lastSchedule.getPaymentStatus() == LoanRepaymentStatus.PAID && lastSchedule != null) {
+
+                                        closePaidOffLoans(loan.getLoanId(), accessToken, loan.getLoanAccount());
+
+                                        log.info("EodActivitiesService | skipped : {} | Loan fully paid off",
+                                                        loan.getLoanId());
+                                }
+
                                 calculateInterestAccrued(loan, accessToken, executorIsLast, eodLogDataDto);
 
 
@@ -130,8 +131,6 @@ public class EODInterestAccuralService {
                                 logEODActivity(eodLogDataDto);
 
                         }
-                        
-
 
                         count += 1;
 
