@@ -13,6 +13,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 
+import com.bazaratech.seabaas.exceptions.InternalErrorException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.BeanUtils;
@@ -222,13 +223,17 @@ public class EODLoanRepaymentService {
 
                 if (schedule.getPaymentStatus() != LoanRepaymentStatus.PAID) {
 
-                        ResponseEntity<AccountRetrieverResponseDto> accountdetails = accountRetrieverClient
+                        ResponseEntity<AccountRetrieverResponseDto> accountDetails = accountRetrieverClient
                                         .fetchAccountDetails(loan.getRepaymentAcct(),
                                                         CommonUtil.prependBearerToAccessToken(
                                                                         accessToken));
 
-                        amountPayable = accountdetails.getBody().getValue().getClearedBalance()
-                                        .subtract(accountdetails.getBody().getValue().getMinBalance());
+                        if(accountDetails.getBody().getValue() == null ) {
+                                throw new InternalErrorException(String.format("Repayment Account %s for Loan Account: %s not found", loan.getRepaymentAcct(), loan.getLoanAccount()));
+                        }
+
+                        amountPayable = accountDetails.getBody().getValue().getClearedBalance()
+                                        .subtract(accountDetails.getBody().getValue().getMinBalance());
 
                         if (amountPayable == null || amountPayable.compareTo(BigDecimal.ZERO) <= 0.0) {
 
@@ -238,13 +243,13 @@ public class EODLoanRepaymentService {
                                 EodStatus = "FAILED";
                                 EodMessage = "Insufficient balance in customer account "
                                                 + loan.getRepaymentAcct() + " | balance "
-                                                + accountdetails.getBody().getValue()
+                                                + accountDetails.getBody().getValue()
                                                                 .getClearedBalance();
 
                         } else {
 
-                                amountPayable = accountdetails.getBody().getValue().getClearedBalance()
-                                                .subtract(accountdetails.getBody().getValue().getMinBalance());
+                                amountPayable = accountDetails.getBody().getValue().getClearedBalance()
+                                                .subtract(accountDetails.getBody().getValue().getMinBalance());
 
                                 BigDecimal totalOwed = schedule.getTotalAmount();
                                 BigDecimal totalInterestOwed = schedule.getInterest();
@@ -603,7 +608,7 @@ public class EODLoanRepaymentService {
                 eodLogDataDtoTemplate.setStageId(eodRunTriggerDto.getStageId());
                 eodLogDataDtoTemplate.setStageName(eodRunTriggerDto.getStageName());
                 eodLogDataDtoTemplate.setModule(eodRunTriggerDto.getModule());
-                eodLogDataDtoTemplate.setImpactedDatabaseTables("lm_loan_repayment_schedule");
+                eodLogDataDtoTemplate.setImpactedDatabaseTables(List.of("lm_loan_repayment_schedule"));
                 eodLogDataDtoTemplate.setBranchCode(eodRunTriggerDto.getBranchCode());
                 eodLogDataDtoTemplate.setBranchName(eodRunTriggerDto.getBranchName());
                 eodLogDataDtoTemplate.setTotalNumberOfStages(eodRunTriggerDto.getTotalNumberOfStages());
