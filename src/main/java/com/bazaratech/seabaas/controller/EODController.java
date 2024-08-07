@@ -117,17 +117,14 @@ public class EODController {
         long disbursedLoansCount = loanRepository.countLoansByStatus(LoanStatus.DISBURSED);
         long loansDueForRepaymentCount = loanRepaymentScheduleRepository.countAllUnpaidSchedules();
 
-
         CompletableFuture.runAsync(() -> {
             List<LoanModel> disbursedLoans = loanRepository.findAllByStatus(LoanStatus.DISBURSED);
             List<LoanRepaymentScheduleModel> loansDueForRepayment = loanRepaymentScheduleRepository
                     .findAllUnpaidSchedules();
 
-
             eodService.runEODService(httpServletRequest, disbursedLoans, loanMap);
 
             eodLoanRepaymentService.processEODForDueRepayments(loansDueForRepayment, eodRunTriggerLoanRepayment.get());
-
 
             eodInterestAccuralService.processInterestAccrualForDisbursedLoans(disbursedLoans, eodRunTriggerLoanAccural.get());
 
@@ -137,6 +134,7 @@ public class EODController {
         EODResponseDto eodResponseDto = new EODResponseDto();
         eodResponseDto.setAccuralCount(disbursedLoansCount);
         eodResponseDto.setRepaymentCount(loansDueForRepaymentCount);
+
 
         eodResponseDto.setMessage("EOD Started");
 

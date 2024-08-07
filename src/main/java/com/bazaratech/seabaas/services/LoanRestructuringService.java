@@ -90,6 +90,7 @@ public class LoanRestructuringService {
                 throw new BadRequestException("Repayment start date cannot be before today");
             }
 
+
             Optional<LoanRestructuring> LoanRestructureHistory = loanRestructuringRepository
                     .findByOldLoanIdAndStatus(request.getLoanId(), RestructuringStatus.PENDING);
             if (LoanRestructureHistory.isPresent()) {

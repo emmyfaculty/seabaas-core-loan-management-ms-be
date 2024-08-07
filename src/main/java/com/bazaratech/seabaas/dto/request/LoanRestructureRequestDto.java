@@ -44,6 +44,7 @@ public class LoanRestructureRequestDto implements Serializable {
     private List<ChargeRequestDto> charges;
 
 
+
     public Boolean isRepaymentStartDateValid() {
         if (repaymentStartDate != null) {
             return repaymentStartDate.isAfter(LocalDate.now());
