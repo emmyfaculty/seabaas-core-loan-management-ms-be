@@ -601,7 +601,8 @@ public class EODLoanRepaymentService {
                 eodLogDataDtoTemplate.setEocRunName(eodRunTriggerDto.getEocRunName());
                 eodLogDataDtoTemplate.setStageId(eodRunTriggerDto.getStageId());
                 eodLogDataDtoTemplate.setStageName(eodRunTriggerDto.getStageName());
-                //eodLogDataDtoTemplate.setModule(eodRunTriggerDto.getModule());
+                eodLogDataDtoTemplate.setModule(eodRunTriggerDto.getModule());
+                eodLogDataDtoTemplate.setImpactedDatabaseTables("lm_loan_repayment_schedule");
                 eodLogDataDtoTemplate.setBranchCode(eodRunTriggerDto.getBranchCode());
                 eodLogDataDtoTemplate.setBranchName(eodRunTriggerDto.getBranchName());
                 eodLogDataDtoTemplate.setTotalNumberOfStages(eodRunTriggerDto.getTotalNumberOfStages());
