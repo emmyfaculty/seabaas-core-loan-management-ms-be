@@ -122,11 +122,9 @@ public class EODController {
             List<LoanRepaymentScheduleModel> loansDueForRepayment = loanRepaymentScheduleRepository
                     .findAllUnpaidSchedules();
 
-
             eodService.runEODService(httpServletRequest, disbursedLoans, loanMap);
 
             eodLoanRepaymentService.processEODForDueRepayments(loansDueForRepayment, eodRunTriggerLoanRepayment.get());
-
 
             eodInterestAccuralService.processInterestAccrualForDisbursedLoans(disbursedLoans, eodRunTriggerLoanAccural.get());
 
