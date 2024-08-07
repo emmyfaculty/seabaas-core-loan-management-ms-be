@@ -103,9 +103,11 @@ public class LoanRestructuringService {
 
             LoanOutstandingBalanceDto loanOutstandingBalanceDto = loanOutstandingBalanceCalculator.calculate(oldLoan, token);
 
+
             validateOutstandingBalance(request.getOutstandingBalance(), loanOutstandingBalanceDto.getTotalOutstandingAmountOwed());
 
             RequestBodyWrapperDto requestWrapper = buildLoanRequest(request, oldLoan);
+
 
             ResponseBodyWrapperDto<LoanResponseBodyDto> loanCreationResp;
             if (isACorporateLoan(oldLoan.getLoanTypeName())) {
@@ -119,7 +121,6 @@ public class LoanRestructuringService {
                 chargeService.createChargesInBulkByLoanId(request.getCharges(), userProfileDto,
                         loanCreationResp.getData().getRequestId(), true, AccountEventEnum.Restructuring);
             }
-
 
             LoanRestructuring loanRestructuring = buildLoanRestructuringModel(request,
                     loanCreationResp.getData().getRequestId(), request.getLoanId(), userProfileDto,
