@@ -3,6 +3,7 @@ package com.bazaratech.seabaas.services;
 import com.bazaratech.seabaas.client.account.opening.AccountOpeningClient;
 import com.bazaratech.seabaas.client.account.opening.AccountOpeningRequestDto;
 import com.bazaratech.seabaas.client.account.opening.AccountOpeningResponseDto;
+import com.bazaratech.seabaas.client.account.retriever.AccountRetrieverClient;
 import com.bazaratech.seabaas.client.audit.AuditLogPublisherService;
 import com.bazaratech.seabaas.client.customer.management.CustomerProfileResponseDto;
 import com.bazaratech.seabaas.client.customer.management.CustomerProfileRetrieverService;
@@ -95,6 +96,7 @@ public class LoanService {
     private final AdditionalFacilityDetailsRepo additionalFacilityDetailsRepo;
     private final CustomerProfileRetrieverService customerProfileRetrieverService;
     private final PropConfigs propConfigs;
+    private final AccountRetrieverClient accountRetrieverClient;
     LocalDateTime startTime = LocalDateTime.now();
     LoanActivityModel loanActivityModel = new LoanActivityModel();
     ObjectMapper mapper = new ObjectMapper().registerModule(new JavaTimeModule());
@@ -111,7 +113,7 @@ public class LoanService {
                        SystemsAuditUtil systemsAuditUtil, AccountOpeningClient accountOpeningClient,
                        LoanRepaymentScheduleService loanRepaymentScheduleService, PropConfigs propConfigs, CustomerProfileRetrieverService customerProfileRetrieverService,
                        LoanOutstandingBalanceCalculator loanOutstandingBalanceCalculator, WaiverRequestRepository waiverRequestRepository, InvestmentCashLockClient investmentCashLockClient,
-                       CustomerObligorLimitRepository customerObligorLimitRepository, CustomerGroupObligorLimitRepository customerGroupObligorLimitRepository, CollateralDocumentsClient collateralDocumentsClient, AdditionalFacilityDetailsRepo additionalFacilityDetailsRepo) {
+                       CustomerObligorLimitRepository customerObligorLimitRepository, CustomerGroupObligorLimitRepository customerGroupObligorLimitRepository, CollateralDocumentsClient collateralDocumentsClient, AdditionalFacilityDetailsRepo additionalFacilityDetailsRepo, AccountRetrieverClient accountRetrieverClient) {
         this.loanRepository = loanRepository;
         this.overdraftContractRepository = overdraftContractRepository;
         this.loanActivityRepository = loanActivityRepository;
@@ -137,6 +139,7 @@ public class LoanService {
         this.collateralDocumentsClient = collateralDocumentsClient;
         this.additionalFacilityDetailsRepo = additionalFacilityDetailsRepo;
         this.customerProfileRetrieverService = customerProfileRetrieverService;
+        this.accountRetrieverClient = accountRetrieverClient;
     }
 
     @SneakyThrows
@@ -708,7 +711,7 @@ public class LoanService {
 
         LoanResponseBodyDto loanResponse = getLoanResponseBodyDto(existingLoan, loanRequestRepository, loanAssetRepository, collateralDocumentsClient, additionalFacilityDetailsRepo);
         List<LoanRepaymentScheduleModel> repaymentSchedules = repaymentScheduleRepository.findByLoanId(existingLoan.getLoanId());
-        LoanRepaymentDto loanRepayment = formulateLoanRepaymentsDto(existingLoan, repaymentSchedules);
+        LoanRepaymentDto loanRepayment = formulateLoanRepaymentsDto(existingLoan, repaymentSchedules, accountRetrieverClient);
 
         log.info("LoanService | retrievePerformingLoanForModificationByLoanId |  fetching principal balance and remaining tenor count");
         LoanOutstandingBalanceDto loanOutstandingBalanceDto = loanOutstandingBalanceCalculator.calculate(existingLoan, token);
@@ -1347,7 +1350,7 @@ public class LoanService {
 
         LoanResponseBodyDto loanResponse = getLoanResponseBodyDto(existingLoan, loanRequestRepository, loanAssetRepository, collateralDocumentsClient, additionalFacilityDetailsRepo);
         List<LoanRepaymentScheduleModel> repaymentSchedules = repaymentScheduleRepository.findByLoanId(existingLoan.getLoanId());
-        LoanRepaymentDto loanRepayment = formulateLoanRepaymentsDto(existingLoan, repaymentSchedules);
+        LoanRepaymentDto loanRepayment = formulateLoanRepaymentsDto(existingLoan, repaymentSchedules, accountRetrieverClient);
         loanResponse.setLoanRepayments(loanRepayment);
 
         systemsAuditUtil.populateSuccessCall(auditLogPublisherService, "", "", startTime, "View", loanMap.toString(),
@@ -1772,7 +1775,7 @@ public class LoanService {
         Page<LoanResponseBodyDto> loanDtoPage = loanModels.map(model -> {
 
             List<LoanRepaymentScheduleModel> repaymentSchedules = repaymentScheduleRepository.findByLoanId(model.getLoanId());
-            LoanRepaymentDto loanRepayment = formulateLoanRepaymentsDto(model, repaymentSchedules);
+            LoanRepaymentDto loanRepayment = formulateLoanRepaymentsDto(model, repaymentSchedules, accountRetrieverClient);
 
             LoanResponseBodyDto loanResponse = new LoanResponseBodyDto();
             loanResponse.setLoan(CommonUtil.convertModelToDto(model));

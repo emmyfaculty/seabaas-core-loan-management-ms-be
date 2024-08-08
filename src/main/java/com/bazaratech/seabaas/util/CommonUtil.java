@@ -573,7 +573,7 @@ public class CommonUtil {
     }
 
     public static LoanRepaymentDto formulateLoanRepaymentsDto(LoanModel model,
-            List<LoanRepaymentScheduleModel> repaymentSchedules) {
+            List<LoanRepaymentScheduleModel> repaymentSchedules, AccountRetrieverClient accountRetrieverClient) {
 
         BigDecimal totalPrinciple;
         BigDecimal pastDueObligation;
@@ -612,9 +612,9 @@ public class CommonUtil {
                             .subtract(Optional.ofNullable(schedule.getPenaltyPaid()).orElse(BigDecimal.ZERO)))
                     .reduce(BigDecimal.ZERO, BigDecimal::add);
 
-            totalPrinciple = repaymentSchedules.stream()
-                    .map(LoanRepaymentScheduleModel::getPrincipal)
-                    .reduce(BigDecimal.ZERO, BigDecimal::add);
+//            totalPrinciple = repaymentSchedules.stream()
+//                    .map(LoanRepaymentScheduleModel::getPrincipal)
+//                    .reduce(BigDecimal.ZERO, BigDecimal::add);
 
             totalPrinciplePaid = repaymentSchedules.stream()
                     .map(schedule -> Optional.ofNullable(schedule.getPrincipalPaid()).orElse(BigDecimal.ZERO))
@@ -649,13 +649,13 @@ public class CommonUtil {
             }
 
             pastDueObligation = totalPastDuePrincipal.add(totalPastDueInterest).add(totalPastDuePenalty);
-            totalOutstandingAmt = (totalPrinciple.subtract(totalPrinciplePaid))
+            totalOutstandingAmt = (model.getPrincipal().subtract(totalPrinciplePaid))
                     .add(totalInterest.subtract(totalInterestPaid)).add(totalPenalty.subtract(totalPenaltyPaid));
 
             loanRepaymentDto = LoanRepaymentDto.builder()
-                    .totalPrinciple(totalPrinciple)
+                    .totalPrinciple(model.getPrincipal())
                     .loanAccount(model.getLoanAccount())
-                    .totalPrincipleBalance(totalPrinciple.add(totalPrinciplePaid))
+                    .totalPrincipleBalance(getPrincipalBalance(model.getLoanAccount(), getCurrentUserToken(), accountRetrieverClient))
                     .totalPrinciplePaid(totalPrinciplePaid)
                     .totalInterest(totalInterest)
                     .totalInterestPaid(totalInterestPaid)
