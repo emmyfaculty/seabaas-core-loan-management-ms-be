@@ -53,6 +53,7 @@ import com.bazaratech.seabaas.repository.EODRepaymentRecordRepository;
 import com.bazaratech.seabaas.repository.LoanRepaymentScheduleRepository;
 import com.bazaratech.seabaas.repository.LoanRepository;
 import com.bazaratech.seabaas.util.CommonUtil;
+import com.fasterxml.jackson.annotation.JsonProperty;
 
 @Service
 public class EODLoanRepaymentService {
@@ -250,7 +251,6 @@ public class EODLoanRepaymentService {
                                                         eodLogDataDto.setLogObjects(List.of(eodLogObjectDto));
                                         }
 
-
                                         eodLogDataDto.setActivityStatus("Failed");
                                         eodLogDataDto.setTotalFailed(1);
                                         eodLogDataDto.setLogMessage(String.format("Loan Repayment for %s: %s",
@@ -275,7 +275,7 @@ public class EODLoanRepaymentService {
 
                 String eodStatus;
                 String eodMessage;
-
+          
                 log.info("EodActivitiesService | Processing repayment for loan ID [{}]", schedule.getLoanId());
 
                 LoanModel loan = loanRepository.findByLoanId(schedule.getLoanId()).get();

@@ -419,19 +419,23 @@ public class LoanRepaymentScheduleService {
             totalInterestOnLoan = loanPrincipal.multiply(effectiveInterestRatePerPeriod.getPeriodRate()
                     .multiply(BigDecimal.valueOf(effectiveInterestRatePerPeriod.getTenorInRepaymentPeriodTerms())));
 
-            BigDecimal additonalInterestOnFirstRepayment = BigDecimal.ZERO;
+            BigDecimal firstLoanRepaymentInterest = BigDecimal.ZERO;
 
-            if (startDate.isAfter(LocalDate.now())) {
-                additonalInterestOnFirstRepayment = loanPrincipal
-                        .multiply(effectiveInterestRatePerPeriod.getDailyRate()
-                                .multiply(BigDecimal.valueOf(ChronoUnit.DAYS.between(LocalDate.now(), startDate))));
+            if(startDate != LocalDate.now()) {
+        
+                int daysDiff =  (int) Math.abs(ChronoUnit.DAYS.between(LocalDate.now(), startDate));
+        
+                firstLoanRepaymentInterest = loanPrincipal
+                                .multiply(effectiveInterestRatePerPeriod.getDailyRate()
+                                        .multiply(BigDecimal.valueOf(daysDiff)));
+        
             }
-
-            if (BigDecimal.ZERO.equals(effectiveInterestRatePerPeriod.getPeriodRate())) {
+        
+            if (BigDecimal.ZERO.equals(effectiveInterestRatePerPeriod.getDailyRate())) {
                 totalInterestOnLoan = BigDecimal.ZERO;
             } else {
-                totalInterestOnLoan = loanPrincipal.multiply(effectiveInterestRatePerPeriod.getPeriodRate()
-                        .multiply(BigDecimal.valueOf(effectiveInterestRatePerPeriod.getTenorInRepaymentPeriodTerms())));
+                totalInterestOnLoan = loanPrincipal.multiply(effectiveInterestRatePerPeriod.getDailyRate()
+                        .multiply(BigDecimal.valueOf(effectiveInterestRatePerPeriod.getTotalTenorInDays())));
             }
 
             log.info("outstandingPrincipal: {}", loanPrincipal);
@@ -495,7 +499,7 @@ public class LoanRepaymentScheduleService {
                     princpalPerSchedule = BigDecimal.ZERO;
 
                     if (i == 0) {
-                        interestPerSchedule = periodicRepaymentAmount.add(additonalInterestOnFirstRepayment);
+                        interestPerSchedule = periodicRepaymentAmount.add(firstLoanRepaymentInterest);
                     } else {
                         interestPerSchedule = periodicRepaymentAmount;
                     }
