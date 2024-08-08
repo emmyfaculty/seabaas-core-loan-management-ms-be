@@ -118,6 +118,7 @@ public class EODController {
         long loansDueForRepaymentCount = loanRepaymentScheduleRepository.countAllUnpaidSchedules();
 
         CompletableFuture.runAsync(() -> {
+            //Return disbursed loans
             List<LoanModel> disbursedLoans = loanRepository.findAllByStatus(LoanStatus.DISBURSED);
             List<LoanRepaymentScheduleModel> loansDueForRepayment = loanRepaymentScheduleRepository
                     .findAllUnpaidSchedules();

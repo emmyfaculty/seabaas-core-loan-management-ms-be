@@ -760,14 +760,15 @@ public class OverdraftService {
                     
                 } catch (Exception e) {
                     log.error("Overdraft Session | Exception: ", e);
-                    throw new InternalErrorException(
-                            " Error posting journal for overdraft contract : " + e.getLocalizedMessage());
+                    //throw new InternalErrorException(
+                    //        " Error posting journal for overdraft contract : " + e.getLocalizedMessage());
                 }
 
                 overdraftSessionRepository.save(overdraftSession);
 
             } else {
-                throw new InternalErrorException("Overdraft contract not found");
+                //throw new InternalErrorException("Overdraft contract not found");
+                log.error("Overdraft contract not found: ", overdraftSession.getOverdraftId());
             }
         }
 
