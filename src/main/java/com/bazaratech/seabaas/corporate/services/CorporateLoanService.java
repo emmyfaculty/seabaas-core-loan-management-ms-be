@@ -3,6 +3,7 @@ package com.bazaratech.seabaas.corporate.services;
 import com.bazaratech.seabaas.client.account.opening.AccountOpeningClient;
 import com.bazaratech.seabaas.client.account.opening.AccountOpeningRequestDto;
 import com.bazaratech.seabaas.client.account.opening.AccountOpeningResponseDto;
+import com.bazaratech.seabaas.client.account.retriever.AccountRetrieverClient;
 import com.bazaratech.seabaas.client.audit.AuditLogPublisherService;
 import com.bazaratech.seabaas.client.customer.management.CustomerProfileResponseDto;
 import com.bazaratech.seabaas.client.customer.management.CustomerProfileRetrieverService;
@@ -101,6 +102,7 @@ public class CorporateLoanService {
     private final CollateralDocumentsClient collateralDocumentsClient;
     private final AdditionalFacilityDetailsRepo additionalFacilityDetailsRepo;
     private final CustomerProfileRetrieverService customerProfileRetrieverService;
+    private final AccountRetrieverClient accountRetrieverClient;
 
 
     @Autowired
@@ -112,7 +114,11 @@ public class CorporateLoanService {
                                 LoanRepaymentScheduleRepository repaymentScheduleRepository, OverdraftContractRepository overdraftContractRepository,
                                 ModelMapper modelMapper, CorporateDisbursementMethodService disbursementMethodService,
                                 RetrieveProductCreditFactoryDetails retrieveProductDetails, LoanDisbursementsRepository loanDisbursementsRepository, CustomerObligorLimitRepository customerObligorLimitRepository,
-                                LoanDisbursementService loanDisbursementService, LoanAssetRepository loanAssetRepository, AuditLogPublisherService auditLogPublisherService, SystemsAuditUtil systemsAuditUtil, AccountOpeningClient accountOpeningClient, PropConfigs propConfigs, LoanRepaymentScheduleService loanRepaymentScheduleService, InvestmentCashLockClient investmentCashLockClient, CollateralDocumentsClient collateralDocumentsClient, AdditionalFacilityDetailsRepo additionalFacilityDetailsRepo) {
+                                LoanDisbursementService loanDisbursementService, LoanAssetRepository loanAssetRepository,
+                                AuditLogPublisherService auditLogPublisherService, SystemsAuditUtil systemsAuditUtil, AccountOpeningClient accountOpeningClient,
+                                PropConfigs propConfigs, LoanRepaymentScheduleService loanRepaymentScheduleService,
+                                InvestmentCashLockClient investmentCashLockClient, CollateralDocumentsClient collateralDocumentsClient,
+                                AdditionalFacilityDetailsRepo additionalFacilityDetailsRepo, AccountRetrieverClient accountRetrieverClient) {
         this.loanRepository = loanRepository;
         this.loanActivityRepository = loanActivityRepository;
         this.overdraftContractRepository = overdraftContractRepository;
@@ -136,6 +142,7 @@ public class CorporateLoanService {
         this.collateralDocumentsClient = collateralDocumentsClient;
         this.additionalFacilityDetailsRepo = additionalFacilityDetailsRepo;
         this.customerProfileRetrieverService = customerProfileRetrieverService;
+        this.accountRetrieverClient =  accountRetrieverClient;
     }
 
     @SneakyThrows
@@ -805,7 +812,7 @@ public class CorporateLoanService {
             LoanModel loan = loanRepository.findByLoanId(loanId).get();
             loanResponse = getLoanResponseBodyDto(loan,loanRequestRepository, loanAssetRepository, collateralDocumentsClient,additionalFacilityDetailsRepo);
             List<LoanRepaymentScheduleModel> repaymentSchedules = repaymentScheduleRepository.findByLoanId(loan.getLoanId());
-            LoanRepaymentDto loanRepayment = formulateLoanRepaymentsDto(loan, repaymentSchedules);
+            LoanRepaymentDto loanRepayment = formulateLoanRepaymentsDto(loan, repaymentSchedules,accountRetrieverClient);
             loanResponse.setLoanRepayments(loanRepayment);
         }
 
@@ -1161,7 +1168,7 @@ public class CorporateLoanService {
 
             List<LoanRepaymentScheduleModel> repaymentSchedules = repaymentScheduleRepository.findByLoanId(model.getLoanId());
 
-            LoanRepaymentDto loanRepaymentDto = formulateLoanRepaymentsDto(model, repaymentSchedules);
+            LoanRepaymentDto loanRepaymentDto = formulateLoanRepaymentsDto(model, repaymentSchedules, accountRetrieverClient);
 
             LoanResponseBodyDto loanResponse = new LoanResponseBodyDto();
             loanResponse.setLoan(CommonUtil.convertModelToDto(model));
