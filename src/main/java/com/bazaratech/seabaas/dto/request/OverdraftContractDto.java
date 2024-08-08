@@ -40,9 +40,16 @@ public class OverdraftContractDto {
 
     private OverdraftRolloverSpecificationEnum rolloverSpecification;
 
+    @NotNull(message = "Initated By Id cannot be null")
     private UUID initiatedById;
+
+    @NotNull(message = "Initated By Name cannot be null")
     private String initiatedByName;
+
+    @NotNull(message = "Approved By Id cannot be null")
     private UUID approvedById;
+    
+    @NotNull(message = "Approved By Name cannot be null")
     private String approvedByName;
 
     private LocalDateTime expiryDate;

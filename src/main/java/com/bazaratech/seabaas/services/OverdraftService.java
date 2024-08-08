@@ -20,6 +20,7 @@ import org.apache.commons.lang.StringUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.cglib.core.Local;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.domain.Specification;
@@ -97,32 +98,11 @@ public class OverdraftService {
         UserProfileDto userProfileDto = CommonUtil.getCurrentUserProfile();
 
         try {
+
+
             productResponseDto = productDetails.retrieveProductDetails(overdraftContractDto.getProductId());
-
-
-            if (overdraftContractDto.getOverdraftLimit() == null || BigDecimal.ZERO.equals(overdraftContractDto.getOverdraftLimit())) {
-                overdraftLimit = productResponseDto.getResponseData().getMaxLoanPrincipal();
-            }
-
-            if (overdraftContractDto.getInterestRate() == null || BigDecimal.ZERO.equals(overdraftContractDto.getInterestRate())) {
-                overdraftContractDto.setInterestRate(productResponseDto.getResponseData().getMaxInterestRate());
-            }
-
-            if (overdraftContractDto.getTenor() == null || overdraftContractDto.getTenor() == 0) {
-                overdraftContractDto.setTenor(365);
-            }
-
-            if (overdraftContractDto.getTenorPeriod() == null) {
-                overdraftContractDto.setTenorPeriod(LoanTenorPeriod.DAYS);
-            }
-
             log.info("Overdraft Product Response: {}", objectMapper.writeValueAsString(productResponseDto));
-        } catch (Exception e) {
-            log.info("Overdraft Create | Exception: ", e);
-            throw new NotFoundException(" Error retreving loan product : " + e.getLocalizedMessage());
-        }
 
-        try {
             String token = CommonUtil.getCurrentUserToken();
             // get account details
             ResponseEntity<AccountRetrieverResponseDto> accountdetails = accountRetrieverClient
@@ -143,6 +123,31 @@ public class OverdraftService {
                 throw new InternalErrorException("Overdraft contract already exists for account");
             }
 
+
+            if (overdraftContractDto.getOverdraftLimit() == null || BigDecimal.ZERO.equals(overdraftContractDto.getOverdraftLimit())) {
+               overdraftContractModel.setMaxPrincipalLimit(productResponseDto.getResponseData().getMaxLoanPrincipal());
+            } else {
+                overdraftContractModel.setMaxPrincipalLimit(overdraftContractDto.getOverdraftLimit());
+            }
+
+            if (overdraftContractDto.getInterestRate() == null || BigDecimal.ZERO.equals(overdraftContractDto.getInterestRate())) {
+                overdraftContractDto.setInterestRate(productResponseDto.getResponseData().getMaxInterestRate());
+            } else {
+                overdraftContractModel.setInterestRate(overdraftContractDto.getInterestRate());
+            }
+
+            if (overdraftContractDto.getTenor() == null || overdraftContractDto.getTenor() == 0) {
+                overdraftContractDto.setTenor(365);
+            } else {
+                overdraftContractModel.setDueDateDurationValue(overdraftContractDto.getTenor());
+            }
+
+            if (overdraftContractDto.getTenorPeriod() == null) {
+                overdraftContractDto.setTenorPeriod(LoanTenorPeriod.DAYS);
+            } else {
+                overdraftContractModel.setDueDateDuration(overdraftContractDto.getTenorPeriod());
+            }
+
             overdraftContractModel.setAccountNumber(overdraftContractDto.getAccountNumber());
             overdraftContractModel.setPenalRate(overdraftContractDto.getPenalRate());
             overdraftContractModel.setAccountName(accountdetails.getBody().getValue().getAccountName());
@@ -150,22 +155,18 @@ public class OverdraftService {
             overdraftContractModel.setCustomerId(overdraftContractDto.getCustomerId());
             overdraftContractModel.setProductId(overdraftContractDto.getProductId());
             overdraftContractModel.setProductName(productResponseDto.getResponseData().getName());
-            overdraftContractModel.setMaxPrincipalLimit(overdraftLimit);
             overdraftContractModel.setMinPrincipalLimit(productResponseDto.getResponseData().getMinLoanPrincipal());
             overdraftContractModel.setTotalPrincipal(BigDecimal.ZERO);
-            overdraftContractModel.setInterestRate(overdraftContractDto.getInterestRate());
             overdraftContractModel.setStatus(OverdraftContractStatus.INACTIVE);
             overdraftContractModel.setCurrency(productResponseDto.getResponseData().getCurrency());
-            overdraftContractModel.setDueDateDuration(overdraftContractDto.getTenorPeriod());
-            overdraftContractModel.setDueDateDurationValue(overdraftContractDto.getTenor());
             overdraftContractModel.setDateCreated(new Timestamp(System.currentTimeMillis()));
             overdraftContractModel.setDateUpdated(new Timestamp(System.currentTimeMillis()));
             overdraftContractModel.setInitiatedById(overdraftContractDto.getInitiatedById());
             overdraftContractModel.setInitiatedByName(overdraftContractDto.getInitiatedByName());
             overdraftContractModel.setApprovedById(overdraftContractDto.getApprovedById());
             overdraftContractModel.setApprovedByName(overdraftContractDto.getApprovedByName());
-            overdraftContractModel.setExpiryDate(overdraftContractDto.getExpiryDate());
-            overdraftContractModel.setOverdraftRolloverSpecification(overdraftContractDto.getRolloverSpecification());
+            overdraftContractModel.setExpiryDate(LocalDateTime.now().plusDays(overdraftContractDto.getTenor()));
+            overdraftContractModel.setOverdraftRolloverSpecification(OverdraftRolloverSpecificationEnum.AUTOMATIC);
 
             log.info("Overdraft Product Response: {}", objectMapper.writeValueAsString(productResponseDto));
 
@@ -345,7 +346,6 @@ public class OverdraftService {
 
         return !results.isEmpty() ? results.get(0) : null;
     }
-
 
     public Page<OverdraftTransactionModel> getOverdraftTransactions(Pageable pageable, UUID OverdraftSessionId) {
         return (Page<OverdraftTransactionModel>) overdraftTransactionRepository.findByOverdraftSessionId(OverdraftSessionId, pageable);
