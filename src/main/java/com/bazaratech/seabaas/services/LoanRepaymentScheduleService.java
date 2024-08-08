@@ -271,7 +271,7 @@ public class LoanRepaymentScheduleService {
                 LocalDateTime dueDate = repaymentDate.atStartOfDay();
                 
                 if(i != 0){
-                    dueDate = getRepayemntDueDate(loanDetails, i + 1, repaymentDate);
+                    dueDate = getRepayemntDueDate(loanDetails, i + 1, dueDate.toLocalDate());
                 }
 
                 // set opening principal balance before repayment.
@@ -381,7 +381,7 @@ public class LoanRepaymentScheduleService {
                 LocalDateTime dueDate = repaymentDate.atStartOfDay();
                 
                 if(i != 0){
-                    dueDate = getRepayemntDueDate(loanDetails, i + 1, repaymentDate);
+                    dueDate = getRepayemntDueDate(loanDetails, i + 1, dueDate.toLocalDate());
                 }
                 
 
@@ -471,7 +471,7 @@ public class LoanRepaymentScheduleService {
                 LocalDateTime dueDate = repaymentDate.atStartOfDay();
                 
                 if(i != 0){
-                    dueDate = getRepayemntDueDate(loanDetails, i + 1, repaymentDate);
+                    dueDate = getRepayemntDueDate(loanDetails, i + 1, dueDate.toLocalDate());
                 }
 
 

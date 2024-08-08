@@ -7,6 +7,7 @@ import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.Id;
 import jakarta.persistence.Lob;
 import jakarta.persistence.Table;
+import jdk.jfr.BooleanFlag;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
@@ -40,7 +41,8 @@ public class FloatingInterestDetailsModel {
 
     @Column(name = "lm_offset_rate")
     private BigDecimal offsetRate;
+
     @Column(name = "lm_record_status")
-    private boolean isRecordProcessed;
+    private Boolean isRecordProcessed;
     
 }
