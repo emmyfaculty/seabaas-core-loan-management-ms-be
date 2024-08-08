@@ -28,22 +28,16 @@ public class OverdraftContractDto {
     @NotNull(message = "Account Number cannot be null")
     private String accountNumber;
 
-    @NotNull(message = "Interest Rate cannot be null")
     private BigDecimal interestRate;
 
-    @NotNull(message = "Penal Rate cannot be null")
     private BigDecimal penalRate;
 
-    @NotNull(message = "Overdraft limit cannot be null")
     private BigDecimal overdraftLimit;
 
-    @NotNull(message = "Tenor cannot be null")
     private Integer tenor; 
 
-    @NotNull(message = "Tenor period cannot be null")
     private LoanTenorPeriod tenorPeriod;
 
-    @NotNull(message = "Rollover specification cannot be null")
     private OverdraftRolloverSpecificationEnum rolloverSpecification;
 
     private UUID initiatedById;
@@ -51,9 +45,7 @@ public class OverdraftContractDto {
     private UUID approvedById;
     private String approvedByName;
 
-    @NotNull(message = "Expiry date cannot be null")
     private LocalDateTime expiryDate;
 
-    @NotNull(message = "Charges cannot be null")
     private ChargeRequestDtoWrapper charges;
 }

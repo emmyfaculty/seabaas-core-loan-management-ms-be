@@ -108,6 +108,14 @@ public class OverdraftService {
                 overdraftContractDto.setInterestRate(productResponseDto.getResponseData().getMaxInterestRate());
             }
 
+            if (overdraftContractDto.getTenor() == null || overdraftContractDto.getTenor() == 0) {
+                overdraftContractDto.setTenor(365);
+            }
+
+            if (overdraftContractDto.getTenorPeriod() == null) {
+                overdraftContractDto.setTenorPeriod(LoanTenorPeriod.DAYS);
+            }
+
             log.info("Overdraft Product Response: {}", objectMapper.writeValueAsString(productResponseDto));
         } catch (Exception e) {
             log.info("Overdraft Create | Exception: ", e);
