@@ -1,7 +1,5 @@
 package com.bazaratech.seabaas.services;
 
-import static com.bazaratech.seabaas.util.DateTimeUtil.getUTCDateTimeStamp;
-
 import com.bazaratech.seabaas.client.account.management.AccountManagementClient;
 import com.bazaratech.seabaas.client.account.management.AccountUpdateRequestDto;
 import com.bazaratech.seabaas.client.account.management.AccountUpdateResponseDto;
@@ -13,39 +11,37 @@ import com.bazaratech.seabaas.client.product.RetrieveProductCreditFactoryDetails
 import com.bazaratech.seabaas.dto.AccountingEntryDto;
 import com.bazaratech.seabaas.dto.AuditMetaInfoDto;
 import com.bazaratech.seabaas.dto.ProductResponseDto;
-import com.bazaratech.seabaas.dto.request.*;
+import com.bazaratech.seabaas.dto.request.CustomerJournalDto;
 import com.bazaratech.seabaas.dto.request.CustomerJournalDto.CreditEntries;
 import com.bazaratech.seabaas.dto.request.CustomerJournalDto.DebitEntries;
 import com.bazaratech.seabaas.dto.response.JournalResponseStatus;
-import com.bazaratech.seabaas.enums.*;
+import com.bazaratech.seabaas.enums.AccountEventEnum;
+import com.bazaratech.seabaas.enums.LoanRepaymentStatus;
+import com.bazaratech.seabaas.enums.LoanStatus;
+import com.bazaratech.seabaas.enums.LoanTypesEnum;
 import com.bazaratech.seabaas.exceptions.NotFoundException;
-import com.bazaratech.seabaas.model.*;
+import com.bazaratech.seabaas.model.LoanDisbursementModel;
+import com.bazaratech.seabaas.model.LoanModel;
+import com.bazaratech.seabaas.model.LoanRepaymentScheduleModel;
+import com.bazaratech.seabaas.model.PerformanceConfigurationModel;
 import com.bazaratech.seabaas.repository.*;
 import com.bazaratech.seabaas.util.CommonUtil;
 import com.bazaratech.seabaas.util.SystemsAuditUtil;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.google.common.util.concurrent.MoreExecutors;
-
 import jakarta.servlet.http.HttpServletRequest;
-
-import lombok.extern.slf4j.Slf4j;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.ResponseEntity;
-import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Service;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
 import java.util.*;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
-import java.util.concurrent.ThreadPoolExecutor;
-import java.util.concurrent.TimeUnit;
 
-import static com.bazaratech.seabaas.util.CommonUtil.*;
+import static com.bazaratech.seabaas.util.CommonUtil.roundBigDecimalAmount;
 import static com.bazaratech.seabaas.util.Constants.*;
+import static com.bazaratech.seabaas.util.DateTimeUtil.getUTCDateTimeStamp;
 
 @Service
 public class EODService {
@@ -101,7 +97,6 @@ public class EODService {
                 this.eodLoanRepaymentService = eodLoanRepaymentService;
         }
 
-        @Async("eodAsyncExecutor")
         public void runEODService(HttpServletRequest httpServletRequest,
                                   List<LoanModel> disbursedLoans,
                                   Map<String, String> loanMap) {
