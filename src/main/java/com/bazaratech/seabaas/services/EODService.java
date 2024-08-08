@@ -103,23 +103,29 @@ public class EODService {
                 LocalDateTime startTime = LocalDateTime.now();
                 log.info("EodActivitiesService | STARTED");
 
-                AuditMetaInfoDto auditMetaInfoDto = new AuditMetaInfoDto();
+                try {
 
-                disbursedLoans.forEach(this::loanPerformance);
+                        AuditMetaInfoDto auditMetaInfoDto = new AuditMetaInfoDto();
 
-                updateLoanRepaymentStatus();
-                processScheduledDisbursement(loanMap, httpServletRequest, auditMetaInfoDto);
-                
-                overdraftService.overDraftEODActivites();
+                        disbursedLoans.forEach(this::loanPerformance);
 
-                systemsAuditUtil.populateSuccessCall(auditLogPublisherService,
-                        "",
+                        updateLoanRepaymentStatus();
+                        processScheduledDisbursement(loanMap, httpServletRequest, auditMetaInfoDto);
+
+                        overdraftService.overDraftEODActivites();
+
+                        systemsAuditUtil.populateSuccessCall(auditLogPublisherService,
+                                "",
                                 "", startTime, "run-eod-service", changedFields.toString(),
                                 auditMetaInfoDto.getDebitAccountLedgers(),
                                 auditMetaInfoDto.getCreditAccountLedgers(),
                                 auditMetaInfoDto.getLoanEntryInformation(),
                                 auditMetaInfoDto.getLoanAmount(), auditMetaInfoDto.getLoanProduct(), null,
                                 null, httpServletRequest);
+
+                } catch (Exception ex) {
+                        log.error("Error executing EodService | runEODService |", ex.getMessage());
+                }
 
         }
 

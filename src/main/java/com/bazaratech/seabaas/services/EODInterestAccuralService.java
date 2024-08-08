@@ -81,60 +81,65 @@ public class EODInterestAccuralService {
         public void processInterestAccrualForDisbursedLoans(List<LoanModel> disbursedLoans,
                                                             EODRunTriggerDto eodRunTriggerDto) {
 
-                String accessToken = CommonUtil.getCurrentUserToken();
+                try {
 
-                EODLogDataDto eodLogDataDtoTemplate = initializeEODActivityLogging(eodRunTriggerDto,
+                        String accessToken = CommonUtil.getCurrentUserToken();
+
+                        EODLogDataDto eodLogDataDtoTemplate = initializeEODActivityLogging(eodRunTriggerDto,
                                 disbursedLoans.size(), EOD_CUSTOMER_LOAN_ACCURALS);
 
-                log.info("EodActivitiesService | LOANS DUE FOR ACCURAL | COUNT [{}]", disbursedLoans.size());
+                        log.info("EodActivitiesService | LOANS DUE FOR ACCURAL | COUNT [{}]", disbursedLoans.size());
 
-                final int[] count = {0};
-                final Boolean[] executorIsLast = {false};
+                        final int[] count = {0};
+                        final Boolean[] executorIsLast = {false};
 
-                disbursedLoans.parallelStream().forEach(loan ->  {
+                        disbursedLoans.parallelStream().forEach(loan -> {
 
-                        EODLogDataDto eodLogDataDto = new EODLogDataDto();
+                                EODLogDataDto eodLogDataDto = new EODLogDataDto();
 
-                        BeanUtils.copyProperties(eodLogDataDtoTemplate, eodLogDataDto);
-
-                        try{
-
-                                if (count[0] == disbursedLoans.size() - 1) {
-                                        executorIsLast[0] = true;
-                                }
-
-                                // check if loan is paid off
-                                LoanRepaymentScheduleModel lastSchedule = loanRepaymentScheduleRepository
-                                                .findLastRepaymentSchedule(loan.getLoanId());
-
-                                if (lastSchedule.getPaymentStatus() == LoanRepaymentStatus.PAID && lastSchedule != null) {
-
-                                        closePaidOffLoans(loan.getLoanId(), accessToken, loan.getLoanAccount());
-
-                                        log.info("EodActivitiesService | skipped : {} | Loan fully paid off",
-                                                        loan.getLoanId());
-                                }
-
-                                calculateInterestAccrued(loan, accessToken, executorIsLast[0], eodLogDataDto);
-
-
-                                eodLogDataDto.setHasActivityRunEnded(executorIsLast[0]);
-                                eodLogDataDto.setTimeStamp(LocalDateTime.now());
-                                logEODActivity(eodLogDataDto);
-
-                        } catch (Exception e) {
-              
                                 BeanUtils.copyProperties(eodLogDataDtoTemplate, eodLogDataDto);
 
-                                eodLogDataDto.setHasActivityRunEnded(executorIsLast[0]);
-                                eodLogDataDto.setTimeStamp(LocalDateTime.now());
-                                logEODActivity(eodLogDataDto);
+                                try {
 
-                        }
+                                        if (count[0] == disbursedLoans.size() - 1) {
+                                                executorIsLast[0] = true;
+                                        }
 
-                        count[0] += 1;
+                                        // check if loan is paid off
+                                        LoanRepaymentScheduleModel lastSchedule = loanRepaymentScheduleRepository
+                                                .findLastRepaymentSchedule(loan.getLoanId());
 
-                });
+                                        if (lastSchedule.getPaymentStatus() == LoanRepaymentStatus.PAID && lastSchedule != null) {
+
+                                                closePaidOffLoans(loan.getLoanId(), accessToken, loan.getLoanAccount());
+
+                                                log.info("EodActivitiesService | skipped : {} | Loan fully paid off",
+                                                        loan.getLoanId());
+                                        }
+
+                                        calculateInterestAccrued(loan, accessToken, executorIsLast[0], eodLogDataDto);
+
+
+                                        eodLogDataDto.setHasActivityRunEnded(executorIsLast[0]);
+                                        eodLogDataDto.setTimeStamp(LocalDateTime.now());
+                                        logEODActivity(eodLogDataDto);
+
+                                } catch (Exception e) {
+
+                                        BeanUtils.copyProperties(eodLogDataDtoTemplate, eodLogDataDto);
+
+                                        eodLogDataDto.setHasActivityRunEnded(executorIsLast[0]);
+                                        eodLogDataDto.setTimeStamp(LocalDateTime.now());
+                                        logEODActivity(eodLogDataDto);
+
+                                }
+
+                                count[0] += 1;
+
+                        });
+                } catch(Exception ex) {
+                        log.error("Error executing EODInterestAccrualService | processInterestAccrualForDisbursedLoans |", ex.getMessage());
+                }
 
         }
 
