@@ -63,7 +63,7 @@ public class InAppNotificationService {
                 if (!inAppNotificationRepository.findByNotificationEventType(notificationEventType).isPresent()) {
                     switch (notificationEventType) {
                         case NEW_LOAN_REQUEST_EVENT -> {
-                            List<UserProfileDto> users = retrieveAllUsersByPermissionService.
+                            UserProfileDto[] users = retrieveAllUsersByPermissionService.
                                     fetchAllUsersByPermission(LOAN_APPROVE_REJECT_PERMISSION, accessToken);
                             if (users != null) {
                                 for (UserProfileDto user : users) {
@@ -85,7 +85,7 @@ public class InAppNotificationService {
                                     }
                                 }
                                 if (userIds != null) {
-                                    List<UserProfileDto> users = retrieveAllUsersByUserIdsService.fetchAllUsersByUsersIds(userIds.toString(), accessToken);
+                                    UserProfileDto[] users = retrieveAllUsersByUserIdsService.fetchAllUsersByUsersIds(userIds.toString(), accessToken);
                                     for (UserProfileDto user : users) {
                                         recipientEmails.add(user.getEmail());
                                         recipientRoles.addAll(user.getRoles());

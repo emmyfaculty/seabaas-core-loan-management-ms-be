@@ -110,7 +110,7 @@ public class EmailNotificationService {
 
         String accessToken = CommonUtil.getCurrentUserToken();
         StringBuilder userIds = new StringBuilder().append(loan.getCreatedById()).append(",").append(loan.getReviewedById());
-        List<UserProfileDto> users = retrieveAllUsersByUserIdsService.fetchAllUsersByUsersIds(userIds.toString(), accessToken);
+        UserProfileDto[] users = retrieveAllUsersByUserIdsService.fetchAllUsersByUsersIds(userIds.toString(), accessToken);
 
         List<LoanRepaymentScheduleModel> repaymentSchedules = loanRepaymentScheduleRepository.findByLoanId(loan.getLoanId());
         BigDecimal totalRepaymentAmount = calculateTotalLoanRepaymentAmount(repaymentSchedules);
@@ -120,7 +120,7 @@ public class EmailNotificationService {
             customer.setFirstname(loan.getCustomerName());
             customer.setIs_staff(false);
             customer.setEmail(email);
-            users.add(customer);
+            users[users.length] = customer;
         }
 
         if (totalRepaymentAmount.compareTo(BigDecimal.ZERO) > 0) {
@@ -159,20 +159,22 @@ public class EmailNotificationService {
                             errors = response.getBody().get(MESSAGE).asText();
                     }
 
-                    EmailNotification emailNotification = EmailNotification.builder()
-                            .recipientEmail(emailNotificationRequestDto.getRecipient())
-                            .data(requestData.toString())
-                            .errors(errors)
-                            .status(response.getStatusCode().is2xxSuccessful() ? EmailNotificationStatus.SENT : EmailNotificationStatus.RETRY)
-                            .notificationEventType(NotificationEventType.LOAN_APPROVAL_EVENT)
-                            .loanStatus(loan.getStatus())
-                            .loanId(loan)
-                            .retryCount(0)
-                            .lastSentDate(LocalDateTime.now())
-                            .createdBy(Constants.SYSTEM_NAME)
-                            .dateCreated(LocalDateTime.now())
-                            .build();
-                    emailNotificationsRepository.save(emailNotification);
+                    for (UserProfileDto userProfileDto : users) {
+                        EmailNotification emailNotification = EmailNotification.builder()
+                                .recipientEmail(userProfileDto.getEmail())
+                                .data(requestData.toString())
+                                .errors(errors)
+                                .status(response.getStatusCode().is2xxSuccessful() ? EmailNotificationStatus.SENT : EmailNotificationStatus.RETRY)
+                                .notificationEventType(NotificationEventType.LOAN_APPROVAL_EVENT)
+                                .loanStatus(loan.getStatus())
+                                .loanId(loan)
+                                .retryCount(0)
+                                .lastSentDate(LocalDateTime.now())
+                                .createdBy(Constants.SYSTEM_NAME)
+                                .dateCreated(LocalDateTime.now())
+                                .build();
+                        emailNotificationsRepository.save(emailNotification);
+                    }
                 }
             }
         }
@@ -257,14 +259,14 @@ public class EmailNotificationService {
         log.info("EmailNotificationService | sendEmailNotificationOnLoanRejectionAction |  sending rejection notification emails for loanRequest ID [{}]", loanRequest.getLoanId());
         inAppNotificationService.reduceNotificationEventCount(NotificationEventType.LOAN_APPROVAL_REJECTION_EVENT, userProfile);
         StringBuilder userIds = new StringBuilder().append(loanRequest.getCreatedById()).append(",").append(loanRequest.getReviewedById());
-        List<UserProfileDto> users = retrieveAllUsersByUserIdsService.fetchAllUsersByUsersIds(userIds.toString(), accessToken);
+        UserProfileDto[] users = retrieveAllUsersByUserIdsService.fetchAllUsersByUsersIds(userIds.toString(), accessToken);
 
         for (String email : loanRequest.getEmails()) {
             UserProfileDto customer = new UserProfileDto();
             customer.setFirstname(loanRequest.getCustomerName());
             customer.setIs_staff(false);
             customer.setEmail(email);
-            users.add(customer);
+            users[users.length] = customer;
         }
 
         LoanRepaymentScheduleDto[] loanRequestRepaymentScheduleDtos = repaymentScheduleService.generateLoanRepaymentSchedule(loanRequest.getRequestId(),
@@ -396,20 +398,22 @@ public class EmailNotificationService {
                         errors = response.getBody().get(MESSAGE).asText();
                 }
 
-                EmailNotification emailNotification = EmailNotification.builder()
-                        .recipientEmail(emailNotificationRequestDto.getRecipient())
-                        .data(requestData.toString())
-                        .errors(errors)
-                        .status(response.getStatusCode().is2xxSuccessful() ? EmailNotificationStatus.SENT : EmailNotificationStatus.RETRY)
-                        .notificationEventType(NotificationEventType.LOAN_DISBURSEMENT_EVENT)
-                        .loanStatus(loan.getStatus())
-                        .loanId(loan)
-                        .retryCount(0)
-                        .lastSentDate(LocalDateTime.now())
-                        .createdBy(Constants.SYSTEM_NAME)
-                        .dateCreated(LocalDateTime.now())
-                        .build();
-                emailNotificationsRepository.save(emailNotification);
+                for (Personalization person: recipientEmails) {
+                    EmailNotification emailNotification = EmailNotification.builder()
+                            .recipientEmail(person.getAddress())
+                            .data(requestData.toString())
+                            .errors(errors)
+                            .status(response.getStatusCode().is2xxSuccessful() ? EmailNotificationStatus.SENT : EmailNotificationStatus.RETRY)
+                            .notificationEventType(NotificationEventType.LOAN_DISBURSEMENT_EVENT)
+                            .loanStatus(loan.getStatus())
+                            .loanId(loan)
+                            .retryCount(0)
+                            .lastSentDate(LocalDateTime.now())
+                            .createdBy(Constants.SYSTEM_NAME)
+                            .dateCreated(LocalDateTime.now())
+                            .build();
+                    emailNotificationsRepository.save(emailNotification);
+                }
             }
         }
     }
@@ -418,8 +422,9 @@ public class EmailNotificationService {
     @Async
     public void sendNewLoanRequestsEmailNotification(LoanRequestModel loanRequest) {
         log.info("EmailNotificationService | sendNewLoanRequestsEmailNotification |  sending notifications for new loan requests...");
-        List<UserProfileDto> users = fetchAllUsersByPermission(LOAN_APPROVE_REJECT_PERMISSION);
+        UserProfileDto[] users = fetchAllUsersByPermission(LOAN_APPROVE_REJECT_PERMISSION);
 
+        UserProfileDto userProfileDto = CommonUtil.getCurrentUserProfile();
         List<Personalization> recipientEmails = new LinkedList<>();
         for (UserProfileDto user : users) {
             Personalization personalization = Personalization.builder()
@@ -455,20 +460,23 @@ public class EmailNotificationService {
                     errors = response.getBody().get(MESSAGE).asText();
             }
 
-            EmailNotification emailNotification = EmailNotification.builder()
-                    .recipientEmail(emailNotificationRequestDto.getRecipient())
-                    .data(requestData.toString())
-                    .errors(errors)
-                    .status(response.getStatusCode().is2xxSuccessful() ? EmailNotificationStatus.SENT : EmailNotificationStatus.RETRY)
-                    .notificationEventType(NotificationEventType.NEW_LOAN_REQUEST_EVENT)
-                    .loanStatus(loanRequest.getStatus())
-                    .requestId(loanRequest)
-                    .retryCount(0)
-                    .lastSentDate(LocalDateTime.now())
-                    .createdBy(Constants.SYSTEM_NAME)
-                    .dateCreated(LocalDateTime.now())
-                    .build();
-            emailNotificationsRepository.save(emailNotification);
+            for (Personalization person: recipientEmails) {
+                EmailNotification emailNotification = EmailNotification.builder()
+                        .recipientEmail(person.getAddress())
+                        .data(requestData.toString())
+                        .errors(errors)
+                        .status(response.getStatusCode().is2xxSuccessful() ? EmailNotificationStatus.SENT : EmailNotificationStatus.RETRY)
+                        .notificationEventType(NotificationEventType.NEW_LOAN_REQUEST_EVENT)
+                        .loanStatus(loanRequest.getStatus())
+                        .requestId(loanRequest)
+                        .retryCount(0)
+                        .lastSentDate(LocalDateTime.now())
+                        .createdById(userProfileDto.getId())
+                        .createdBy(userProfileDto.getUsername())
+                        .dateCreated(LocalDateTime.now())
+                        .build();
+                emailNotificationsRepository.save(emailNotification);
+            }
         }
     }
 
@@ -495,9 +503,9 @@ public class EmailNotificationService {
         return user.getFirstname();
     }
 
-    public List<UserProfileDto> fetchAllUsersByPermission(final String userPermission) {
+    public UserProfileDto[] fetchAllUsersByPermission(final String userPermission) {
 
-        List<UserProfileDto> users = retrieveAllUsersByPermissionService.fetchAllUsersByPermission(userPermission, CommonUtil.getCurrentUserToken());
+        UserProfileDto[] users = retrieveAllUsersByPermissionService.fetchAllUsersByPermission(userPermission, CommonUtil.getCurrentUserToken());
         return users;
     }
 

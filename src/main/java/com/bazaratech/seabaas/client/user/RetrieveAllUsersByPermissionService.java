@@ -1,9 +1,10 @@
 package com.bazaratech.seabaas.client.user;
 
-import com.bazaratech.seabaas.dto.response.UsersResponseDto;
 import com.bazaratech.seabaas.exceptions.UnAuthorizedAccess;
 import com.bazaratech.seabaas.util.Constants;
 
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.ResponseEntity;
@@ -18,22 +19,28 @@ import static com.bazaratech.seabaas.util.CommonUtil.prependBearerToAccessToken;
 public class RetrieveAllUsersByPermissionService {
 
     private final FetchAllUsersByPermissionClient fetchAllUsersByPermissionClient;
+    private ObjectMapper objectMapper;
 
     @Autowired
-    public RetrieveAllUsersByPermissionService(FetchAllUsersByPermissionClient fetchAllUsersByPermissionClient) {
+    public RetrieveAllUsersByPermissionService(FetchAllUsersByPermissionClient fetchAllUsersByPermissionClient,
+                                               final ObjectMapper objectMapper) {
         this.fetchAllUsersByPermissionClient = fetchAllUsersByPermissionClient;
+        this.objectMapper = objectMapper;
     }
 
-    public List<UserProfileDto> fetchAllUsersByPermission(String permissions, String token) {
+    public UserProfileDto[] fetchAllUsersByPermission(String permissions, String token) {
         log.info("RetrieveAllUsersByPermissionService | fetchAllUsersByPermission | fetch all user with permission(s): {}", permissions);
         token = prependBearerToAccessToken(token);
         log.info("access token: {}", token);
         try {
-            ResponseEntity<UsersResponseDto> response = fetchAllUsersByPermissionClient.fetchAllUsersByPermission(permissions, token, Constants.MODULE_NAME);
+            int page_size = 100;
+            ResponseEntity<JsonNode> response = fetchAllUsersByPermissionClient.fetchAllUsersByPermission(page_size, permissions, token, Constants.MODULE_NAME);
 
             if (response.getStatusCode().is2xxSuccessful()) {
                 if (response.getBody() != null) {
-                    return response.getBody().getUsers();
+                    String result = response.getBody().get("data").get("results").toString();
+                    UserProfileDto[] users = objectMapper.readValue(result, UserProfileDto[].class);
+                    return users;
                 }
             } else if (response.getStatusCode().is4xxClientError()) {
                 throw new UnAuthorizedAccess("Invalid or expired token");
