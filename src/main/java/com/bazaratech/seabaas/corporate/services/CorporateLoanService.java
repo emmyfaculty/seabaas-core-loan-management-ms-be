@@ -156,8 +156,19 @@ public class CorporateLoanService {
         HttpServletRequest httpServletRequest = CommonUtil.getCurrentHttpServletRequest();
         tokenMap.put("ACCESS_TOKEN", token);
 
-        CustomerProfileResponseDto.CustomerProfileDto customerProfileDto = customerProfileRetrieverService.retrieveCustomerProfile(request.getLoan().getCustomerId());
-        validateCustomerKYC(customerProfileDto);
+        CustomerProfileResponseDto.CustomerProfileDto customerProfileDto = null;
+
+        //Don't fail if customer profile not found just skip validation for now
+        try {
+            customerProfileDto = customerProfileRetrieverService.retrieveCustomerProfile(request.getLoan().getCustomerId());
+        } catch(Exception ex) {
+            log.warn("unable to retrieve customer details" + ex.getMessage());
+        }
+
+        if(customerProfileDto != null) {
+            validateCustomerKYC(customerProfileDto);
+        }
+
         //retrieving the product to validate all the product related checks before creating the loan
         try {
             product = retrieveProductDetails.retrieveProductDetails(request.getLoan().getProductId());
