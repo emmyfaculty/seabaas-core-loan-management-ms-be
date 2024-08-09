@@ -35,9 +35,7 @@ import com.google.gson.JsonObject;
 import com.google.gson.JsonPrimitive;
 import com.google.gson.JsonSyntaxException;
 import jakarta.servlet.http.HttpServletRequest;
-import lombok.SneakyThrows;
 import lombok.extern.slf4j.Slf4j;
-import org.apache.commons.lang3.ObjectUtils;
 import org.modelmapper.ModelMapper;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
@@ -287,8 +285,7 @@ public class CommonUtil {
     }
 
     public static String getCurrentUserToken() {
-
-        return (String) SecurityContextHolder.getContext().getAuthentication().getCredentials();
+        return SecurityContextHolder.getContext().getAuthentication().getCredentials().toString();
     }
 
     public static HttpServletRequest getCurrentHttpServletRequest() {
@@ -805,11 +802,10 @@ public class CommonUtil {
     }
 
     @Async("asyncTaskExecutor")
-    public CompletableFuture<Void> logLoanActivities(UUID loanId, String state, String comment, UserProfileDto user,
-                                                     String nextAction, LoanActivityRepository loanActivityRepository) {
+    public void logLoanActivities(UUID loanId, String state, String comment, UserProfileDto user,
+                                  String nextAction, LoanActivityRepository loanActivityRepository) {
         try {
-            CompletableFuture.delayedExecutor(1, TimeUnit.SECONDS)
-                    .execute(() -> {
+            CompletableFuture.runAsync(() -> {
                         LoanActivityModel loanActivityModel = new LoanActivityModel();
                         loanActivityModel.setCreatedBy(user.getFirstname() + " " + user.getLastname());
                         loanActivityModel.setLoanId(loanId);
@@ -831,11 +827,10 @@ public class CommonUtil {
                             log.error("CommonUtil | logLoanActivities | Exception: {}",e.getLocalizedMessage());
                         }
                     });
-            return CompletableFuture.completedFuture(null);
+            CompletableFuture.completedFuture(null);
         } catch (Exception e) {
             log.error("CommonUtil | logLoanActivities | Exception: {}", e.getLocalizedMessage());
 
-            return null;
         }
 
     }

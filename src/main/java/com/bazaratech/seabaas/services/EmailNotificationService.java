@@ -26,6 +26,9 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.ResponseEntity;
 import org.springframework.scheduling.annotation.Async;
+import org.springframework.security.concurrent.DelegatingSecurityContextExecutorService;
+import org.springframework.security.core.context.SecurityContext;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 
 import java.time.LocalDateTime;
@@ -35,6 +38,8 @@ import java.util.LinkedList;
 import java.util.List;
 import java.math.BigDecimal;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 
 @Service
@@ -64,6 +69,7 @@ public class EmailNotificationService {
     private String responseDeadline;
     @Value("${notifications.email.templateCodes.loan-modified-template}")
     private String loanModifiedTemplate;
+    private final ExecutorService executorService = new DelegatingSecurityContextExecutorService(Executors.newCachedThreadPool());
 
     @Autowired
     public EmailNotificationService(final ObjectMapper objectMapper, final LoanRepaymentScheduleRepository loanRepaymentScheduleRepository,
@@ -113,8 +119,10 @@ public class EmailNotificationService {
 
         log.info("EmailNotificationService | sendEmailNotificationOnSuccessfulLoanApprovalAction |  sending loan approval notification emails for loan ID [{}]", loan.getLoanId());
         try {
-            CompletableFuture.delayedExecutor(1, TimeUnit.SECONDS)
-                    .execute(() -> {
+            CompletableFuture.runAsync(() -> {
+                        SecurityContext context = SecurityContextHolder.getContext();
+                        SecurityContextHolder.setContext(context);
+
                         String accessToken = CommonUtil.getCurrentUserToken();
                         StringBuilder userIds = new StringBuilder().append(loan.getCreatedById()).append(",").append(loan.getReviewedById());
                         UserProfileDto[] users = retrieveAllUsersByUserIdsService.fetchAllUsersByUsersIds(userIds.toString(), accessToken);
@@ -193,7 +201,7 @@ public class EmailNotificationService {
                                 }
                             }
                         }
-                    });
+                    },executorService);
         }catch (Exception e){
             log.error("An error occured: {}", e.getLocalizedMessage());
         }
@@ -204,9 +212,10 @@ public class EmailNotificationService {
     public void sendEmailNotificationUponLoanModification(LoanModel loan) {
         log.info("EmailNotificationService | sendEmailNotificationUponLoanModification |  sending email notification on loan ID [{}]", loan.getLoanId());
         try {
-            CompletableFuture.delayedExecutor(1, TimeUnit.SECONDS)
-                    .execute(() -> {
-                        String accessToken = CommonUtil.getCurrentUserToken();
+            CompletableFuture.runAsync(() -> {
+                        SecurityContext context = SecurityContextHolder.getContext();
+                        SecurityContextHolder.setContext(context);
+                        String accessToken = context.getAuthentication().getCredentials().toString();
                         List<UserProfileDto> users = new LinkedList<>();
                         List<String> emails = new ArrayList<>();
                         try {
@@ -272,7 +281,7 @@ public class EmailNotificationService {
                                 emailNotificationsRepository.save(emailNotification);
                             }
                         }
-                    });
+                    },executorService);
         }catch (Exception e){
             log.error("An error occurred: {}", e.getLocalizedMessage());
         }
@@ -282,8 +291,9 @@ public class EmailNotificationService {
     @Async("asyncTaskExecutor")
     public void sendEmailNotificationOnLoanRejectionAction(LoanRequestModel loanRequest) {
         try {
-            CompletableFuture.delayedExecutor(1, TimeUnit.SECONDS)
-                    .execute(() -> {
+            CompletableFuture.runAsync(() -> {
+                        SecurityContext context = SecurityContextHolder.getContext();
+                        SecurityContextHolder.setContext(context);
                         UserProfileDto userProfile = CommonUtil.getCurrentUserProfile();
 
                         String accessToken = CommonUtil.getCurrentUserToken();
@@ -379,7 +389,7 @@ public class EmailNotificationService {
                                 emailNotificationsRepository.save(emailNotification);
                             }
                         }
-                    });
+                    },executorService);
         }catch (Exception e){
             log.error("An error occurred: {}", e.getLocalizedMessage());
         }
@@ -391,8 +401,9 @@ public class EmailNotificationService {
 
         log.info("EmailNotificationService | sendLoanDisbursementEmailNotification |  sending loan disbursement notification ....");
         try {
-            CompletableFuture.delayedExecutor(1, TimeUnit.SECONDS)
-                    .execute(() -> {
+            CompletableFuture.runAsync(() -> {
+                        SecurityContext context = SecurityContextHolder.getContext();
+                        SecurityContextHolder.setContext(context);
                         if (loan.getEmail() == null) {
                             log.info("EmailNotificationService | sendLoanDisbursementEmailNotification | customer does not have an email address assigned...");
                         } else {
@@ -479,7 +490,7 @@ public class EmailNotificationService {
                                 }
                             }
                         }
-                    });
+                    },executorService);
         }catch (Exception e){
             log.error("An error occurred: {}", e.getLocalizedMessage());
         }
@@ -490,8 +501,9 @@ public class EmailNotificationService {
     public void sendNewLoanRequestsEmailNotification(LoanRequestModel loanRequest) {
         log.info("EmailNotificationService | sendNewLoanRequestsEmailNotification |  sending notifications for new loan requests...");
         try {
-            CompletableFuture.delayedExecutor(1, TimeUnit.SECONDS)
-                    .execute(() -> {
+            CompletableFuture.runAsync(() -> {
+                        SecurityContext context = SecurityContextHolder.getContext();
+                        SecurityContextHolder.setContext(context);
                         UserProfileDto[] users = fetchAllUsersByPermission(LOAN_APPROVE_REJECT_PERMISSION);
 
                         UserProfileDto userProfileDto = CommonUtil.getCurrentUserProfile();
@@ -548,7 +560,7 @@ public class EmailNotificationService {
                                 emailNotificationsRepository.save(emailNotification);
                             }
                         }
-                    });
+                    },executorService);
         }catch (Exception e){
             log.error("An error occurred: {}", e.getLocalizedMessage());
         }
@@ -578,8 +590,9 @@ public class EmailNotificationService {
     }
 
     public UserProfileDto[] fetchAllUsersByPermission(final String userPermission) {
-
-        UserProfileDto[] users = retrieveAllUsersByPermissionService.fetchAllUsersByPermission(userPermission, CommonUtil.getCurrentUserToken());
+        String token = CommonUtil.getCurrentUserToken();
+        log.info("fetchAllUsersByPermission | token: {}", token);
+        UserProfileDto[] users = retrieveAllUsersByPermissionService.fetchAllUsersByPermission(userPermission, token);
         return users;
     }
 

@@ -16,11 +16,16 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.scheduling.annotation.Async;
+import org.springframework.security.concurrent.DelegatingSecurityContextExecutorService;
+import org.springframework.security.core.context.SecurityContext;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 
 import java.time.LocalDateTime;
 import java.util.*;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 import java.util.stream.Collectors;
 
@@ -38,6 +43,7 @@ public class InAppNotificationService {
     private String newLoansReqNotificationMsgTemplate;
     @Value("${notifications.in-app.loans-pending-approval-msg-template}")
     private String loansPendingApprovalMsgTemplate;
+    private final ExecutorService executorService = new DelegatingSecurityContextExecutorService(Executors.newCachedThreadPool());
 
     @Autowired
     public InAppNotificationService(final InAppNotificationRepository inAppNotificationRepository,
@@ -52,11 +58,14 @@ public class InAppNotificationService {
     @Async("asyncTaskExecutor")
     public void generateInAppNotificationEvent(NotificationEventType notificationEventType, Boolean isLoan, UUID loanId) {
         try {
-            CompletableFuture.delayedExecutor(1, TimeUnit.SECONDS)
-                    .execute(() -> {
-                        String accessToken = CommonUtil.getCurrentUserToken();
+            CompletableFuture.runAsync(() -> {
+                        SecurityContext context = SecurityContextHolder.getContext();
+                        SecurityContextHolder.setContext(context);
+                        String accessToken = context.getAuthentication().getCredentials().toString();
 
-                        UserProfileDto userProfileDto = CommonUtil.getCurrentUserProfile();
+                        UserProfileDto userProfileDto = (UserProfileDto) context.getAuthentication().getPrincipal();
+
+                        log.info("generateInAppNotificationEvent | Token: {}",accessToken);
 
                         InAppNotification notification = null;
                         List<String> recipientEmails = new ArrayList<>();
@@ -135,7 +144,7 @@ public class InAppNotificationService {
                                 inAppNotificationRepository.save(notification);
                             }
                         }
-                    });
+                    },executorService);
         } catch (Exception ex) {
             log.warn("Error posting in-app notification: {}", ex.getMessage());
         }
