@@ -156,6 +156,8 @@ public class CorporateLoanService {
         HttpServletRequest httpServletRequest = CommonUtil.getCurrentHttpServletRequest();
         tokenMap.put("ACCESS_TOKEN", token);
 
+        CustomerProfileResponseDto.CustomerProfileDto customerProfileDto = null;
+
         //Don't fail if customer profile not found just skip validation for now
         try {
             customerProfileDto = customerProfileRetrieverService.retrieveCustomerProfile(request.getLoan().getCustomerId());
