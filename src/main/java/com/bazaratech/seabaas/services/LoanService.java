@@ -713,14 +713,9 @@ public class LoanService {
         LoanModel existingLoan = getDisbursedLoan(loanId);
 
         LoanResponseBodyDto loanResponse = getLoanResponseBodyDto(existingLoan, loanRequestRepository, loanAssetRepository, collateralDocumentsClient, additionalFacilityDetailsRepo);
-        List<LoanRepaymentScheduleModel> repaymentSchedules = repaymentScheduleRepository.findByLoanId(existingLoan.getLoanId());
-        LoanRepaymentDto loanRepayment = formulateLoanRepaymentsDto(existingLoan, repaymentSchedules, accountRetrieverClient);
+        LoanRepaymentDto loanRepayment = loanOutstandingBalanceCalculator.formulateLoanRepaymentsDto(existingLoan);
 
-        log.info("LoanService | retrievePerformingLoanForModificationByLoanId |  fetching principal balance and remaining tenor count");
-        LoanOutstandingBalanceDto loanOutstandingBalanceDto = loanOutstandingBalanceCalculator.calculate(existingLoan, token);
         log.info("LoanService | retrievePerformingLoanForModificationByLoanId |  successfully fetched principal balance and remaining tenor count");
-        loanRepayment.setOutstandingPrincipal(loanOutstandingBalanceDto.getTotalPrincipalOwed());
-        loanRepayment.setOutstandingTenor(loanOutstandingBalanceDto.getRemainingTenorCountInDays());
         loanResponse.getLoan().setTenorPeriod(LoanTenorPeriod.DAYS);
         loanResponse.setLoanRepayments(loanRepayment);
 
@@ -1352,8 +1347,7 @@ public class LoanService {
                 () -> new NotFoundException("Loan with loan id: " + loanId + " not found"));
 
         LoanResponseBodyDto loanResponse = getLoanResponseBodyDto(existingLoan, loanRequestRepository, loanAssetRepository, collateralDocumentsClient, additionalFacilityDetailsRepo);
-        List<LoanRepaymentScheduleModel> repaymentSchedules = repaymentScheduleRepository.findByLoanId(existingLoan.getLoanId());
-        LoanRepaymentDto loanRepayment = formulateLoanRepaymentsDto(existingLoan, repaymentSchedules, accountRetrieverClient);
+        LoanRepaymentDto loanRepayment = loanOutstandingBalanceCalculator.formulateLoanRepaymentsDto(existingLoan);
         loanResponse.setLoanRepayments(loanRepayment);
 
         systemsAuditUtil.populateSuccessCall(auditLogPublisherService, "", "", startTime, "View", loanMap.toString(),
@@ -1777,8 +1771,7 @@ public class LoanService {
 
         Page<LoanResponseBodyDto> loanDtoPage = loanModels.map(model -> {
 
-            List<LoanRepaymentScheduleModel> repaymentSchedules = repaymentScheduleRepository.findByLoanId(model.getLoanId());
-            LoanRepaymentDto loanRepayment = formulateLoanRepaymentsDto(model, repaymentSchedules, accountRetrieverClient);
+            LoanRepaymentDto loanRepayment = loanOutstandingBalanceCalculator.formulateLoanRepaymentsDto(model);
 
             LoanResponseBodyDto loanResponse = new LoanResponseBodyDto();
             loanResponse.setLoan(CommonUtil.convertModelToDto(model));

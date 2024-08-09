@@ -18,7 +18,7 @@ import com.bazaratech.seabaas.dto.*;
 import com.bazaratech.seabaas.dto.response.*;
 import com.bazaratech.seabaas.enums.*;
 import com.bazaratech.seabaas.dto.request.LoanCheckerRequestDto;
-import com.bazaratech.seabaas.services.LoanDisbursementService;
+import com.bazaratech.seabaas.services.*;
 import com.bazaratech.seabaas.dto.request.RequestBodyWrapperDraftDto;
 import com.bazaratech.seabaas.dto.request.RequestBodyWrapperDto;
 import com.bazaratech.seabaas.dto.request.RequestBodyWrapperLoanRoutingDto;
@@ -28,9 +28,6 @@ import com.bazaratech.seabaas.exceptions.InternalErrorException;
 import com.bazaratech.seabaas.exceptions.NotFoundException;
 import com.bazaratech.seabaas.model.*;
 import com.bazaratech.seabaas.repository.*;
-import com.bazaratech.seabaas.services.EmailNotificationService;
-import com.bazaratech.seabaas.services.InAppNotificationService;
-import com.bazaratech.seabaas.services.LoanRepaymentScheduleService;
 import com.bazaratech.seabaas.util.CommonUtil;
 import com.bazaratech.seabaas.util.ModelMapperUtil;
 import com.bazaratech.seabaas.util.SystemsAuditUtil;
@@ -87,6 +84,7 @@ public class CorporateLoanService {
     private final AccountOpeningClient accountOpeningClient;
     private final InAppNotificationService inAppNotificationService;
     private final EmailNotificationService emailNotificationService;
+    private final LoanOutstandingBalanceCalculator loanOutstandingBalanceCalculator;
     LocalDateTime startTime = LocalDateTime.now();
     ObjectMapper mapper = new ObjectMapper();
     private final PropConfigs propConfigs;
@@ -119,7 +117,7 @@ public class CorporateLoanService {
                                 AuditLogPublisherService auditLogPublisherService, SystemsAuditUtil systemsAuditUtil, AccountOpeningClient accountOpeningClient,
                                 PropConfigs propConfigs, LoanRepaymentScheduleService loanRepaymentScheduleService,
                                 InvestmentCashLockClient investmentCashLockClient, CollateralDocumentsClient collateralDocumentsClient,
-                                AdditionalFacilityDetailsRepo additionalFacilityDetailsRepo, AccountRetrieverClient accountRetrieverClient) {
+                                AdditionalFacilityDetailsRepo additionalFacilityDetailsRepo, AccountRetrieverClient accountRetrieverClient, LoanOutstandingBalanceCalculator loanOutstandingBalanceCalculator) {
         this.loanRepository = loanRepository;
         this.loanActivityRepository = loanActivityRepository;
         this.overdraftContractRepository = overdraftContractRepository;
@@ -144,6 +142,7 @@ public class CorporateLoanService {
         this.additionalFacilityDetailsRepo = additionalFacilityDetailsRepo;
         this.customerProfileRetrieverService = customerProfileRetrieverService;
         this.accountRetrieverClient =  accountRetrieverClient;
+        this.loanOutstandingBalanceCalculator = loanOutstandingBalanceCalculator;
     }
 
     @SneakyThrows
@@ -824,8 +823,7 @@ public class CorporateLoanService {
         } else {
             LoanModel loan = loanRepository.findByLoanId(loanId).get();
             loanResponse = getLoanResponseBodyDto(loan,loanRequestRepository, loanAssetRepository, collateralDocumentsClient,additionalFacilityDetailsRepo);
-            List<LoanRepaymentScheduleModel> repaymentSchedules = repaymentScheduleRepository.findByLoanId(loan.getLoanId());
-            LoanRepaymentDto loanRepayment = formulateLoanRepaymentsDto(loan, repaymentSchedules,accountRetrieverClient);
+            LoanRepaymentDto loanRepayment = loanOutstandingBalanceCalculator.formulateLoanRepaymentsDto(loan);
             loanResponse.setLoanRepayments(loanRepayment);
         }
 
@@ -1180,9 +1178,7 @@ public class CorporateLoanService {
 
         Page<LoanResponseBodyDto> loanDtoPage = loanModels.map(model -> {
 
-            List<LoanRepaymentScheduleModel> repaymentSchedules = repaymentScheduleRepository.findByLoanId(model.getLoanId());
-
-            LoanRepaymentDto loanRepaymentDto = formulateLoanRepaymentsDto(model, repaymentSchedules, accountRetrieverClient);
+            LoanRepaymentDto loanRepaymentDto = loanOutstandingBalanceCalculator.formulateLoanRepaymentsDto(model);
 
             LoanResponseBodyDto loanResponse = new LoanResponseBodyDto();
             loanResponse.setLoan(CommonUtil.convertModelToDto(model));

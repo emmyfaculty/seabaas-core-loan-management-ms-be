@@ -27,7 +27,6 @@ import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
 import com.google.gson.Gson;
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.RequiredArgsConstructor;
-import lombok.SneakyThrows;
 import lombok.extern.slf4j.Slf4j;
 import org.modelmapper.ModelMapper;
 import org.springframework.http.HttpStatus;
@@ -146,12 +145,13 @@ public class LoanRestructuringService {
     }
 
     public ResponseBodyWrapperDto<List<LoanRestructureHistoryResponseDto>> fetchLoanRestructuringByLoanId(UUID loanId) {
-        Optional<LoanRestructuring> loanRestructuring = loanRestructuringRepository.findByLoanId(loanId);
+        List<LoanRestructuring> loanRestructuringList = loanRestructuringRepository.findByLoanIdOrOldLoanId(loanId);
         List<LoanRestructureHistoryResponseDto> response = new ArrayList<>();
-        if (loanRestructuring.isPresent()) {
-            response = Collections
-                    .singletonList(modelMapper.map(loanRestructuring, LoanRestructureHistoryResponseDto.class));
-        }
+
+        loanRestructuringList.forEach(loanRestructuring -> {
+            LoanRestructureHistoryResponseDto dto = modelMapper.map(loanRestructuring, LoanRestructureHistoryResponseDto.class);
+            response.add(dto);
+        });
 
         return new ResponseBodyWrapperDto<>(createResponseStatusDto(), response);
 
@@ -162,7 +162,7 @@ public class LoanRestructuringService {
         List<LoanRestructureHistoryResponseDto> response = new ArrayList<>();
         if (loanRestructuring.isPresent()) {
             response = Collections
-                    .singletonList(modelMapper.map(loanRestructuring, LoanRestructureHistoryResponseDto.class));
+                    .singletonList(modelMapper.map(loanRestructuring.get(), LoanRestructureHistoryResponseDto.class));
         }
 
         return new ResponseBodyWrapperDto<>(createResponseStatusDto(), response);
@@ -366,6 +366,7 @@ public class LoanRestructuringService {
                     model.setInterestPaid(obpps.getInterestPaid());
                     model.setPrincipalPaid(obpps.getPrincipalPaid());
                     model.setPaymentStatus(obpps.getPaymentStatus());
+                    model.setDateFullyPaid(LocalDateTime.now());
                     break;
                 }
             }
@@ -511,7 +512,7 @@ public class LoanRestructuringService {
                 .setCreatedBy(String.format("%s %s", userProfileDto.getFirstname(), userProfileDto.getLastname()));
         loanRestructuring.setCreatedById(userProfileDto.getId());
         loanRestructuring.setTotalInterestAccrued(loanOutstandingBalanceDto.getTotalInterestAccrued());
-        loanRestructuring.setTotalPenaltyAccrued(loanOutstandingBalanceDto.getTotalPenalty());
+        loanRestructuring.setTotalPenaltyAccrued(loanOutstandingBalanceDto.getTotalOutstandingPenalty());
         loanRestructuring.setTotalPrincipalOwed(loanOutstandingBalanceDto.getTotalPrincipalOwed());
 
         return loanRestructuring;

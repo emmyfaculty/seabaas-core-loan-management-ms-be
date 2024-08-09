@@ -574,7 +574,7 @@ public class LoanLiquidationService {
         loanLiquidationModel.setDateCreated(LocalDateTime.now());
         loanLiquidationModel.setPrincipal(loanModel.getPrincipal());
         loanLiquidationModel.setPrepaymentAmount(loanLiquidationRequestDto.getPrepaymentAmount());
-        loanLiquidationModel.setAccruedPenalty(loanOutstandingBalanceDto.getTotalPenalty());
+        loanLiquidationModel.setAccruedPenalty(loanOutstandingBalanceDto.getTotalOutstandingPenalty());
         loanLiquidationModel.setAccruedInterest(loanOutstandingBalanceDto.getTotalInterestAccrued());
         loanLiquidationModel.setOutstandingPrincipal(loanOutstandingBalanceDto.getTotalPrincipalOwed());
         loanLiquidationModel.setReason(loanLiquidationRequestDto.getReason());
@@ -612,7 +612,7 @@ public class LoanLiquidationService {
                                             boolean isPartialLoan, BigDecimal prepaymentAmount, AuditMetaInfoDto auditMetaInfoDto, String liquidationType) {
 
 
-        BigDecimal totalPenalty = loanOutstandingBalanceDto.getTotalPenalty();
+        BigDecimal totalPenalty = loanOutstandingBalanceDto.getTotalOutstandingPenalty();
         BigDecimal totalInterestAccrued = loanOutstandingBalanceDto.getTotalInterestAccrued();
         BigDecimal totalPrincipalOwed = loanOutstandingBalanceDto.getTotalPrincipalOwed();
 
@@ -817,6 +817,7 @@ public class LoanLiquidationService {
                     model.setInterestPaid(obpps.getInterestPaid());
                     model.setPrincipalPaid(obpps.getPrincipalPaid());
                     model.setPaymentStatus(obpps.getPaymentStatus());
+                    model.setDateFullyPaid(LocalDateTime.now());
                     break;
                 }
             }

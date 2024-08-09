@@ -16,7 +16,6 @@ import com.bazaratech.seabaas.client.user.UserProfileDto;
 import com.bazaratech.seabaas.configs.PropConfigs;
 import com.bazaratech.seabaas.dto.AccountingEntryDto;
 import com.bazaratech.seabaas.dto.LoanDto;
-import com.bazaratech.seabaas.dto.LoanRepaymentDto;
 import com.bazaratech.seabaas.dto.ProductResponseDto;
 import com.bazaratech.seabaas.dto.request.ImpactedLedgerDto;
 import com.bazaratech.seabaas.dto.response.ChargeResponseBodyDto;
@@ -62,7 +61,6 @@ import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.*;
 import java.util.concurrent.CompletableFuture;
-import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.stream.Collectors;
 
@@ -575,106 +573,6 @@ public class CommonUtil {
         }
     }
 
-    public static LoanRepaymentDto formulateLoanRepaymentsDto(LoanModel model,
-                                                              List<LoanRepaymentScheduleModel> repaymentSchedules, AccountRetrieverClient accountRetrieverClient) {
-
-        BigDecimal totalPrinciple;
-        BigDecimal pastDueObligation;
-        BigDecimal totalPastDuePrincipal;
-        BigDecimal totalPastDueInterest;
-        BigDecimal totalPastDuePenalty;
-        BigDecimal totalPrinciplePaid;
-        BigDecimal totalInterest;
-        BigDecimal totalInterestPaid;
-        BigDecimal totalPenalty;
-        BigDecimal totalPenaltyPaid;
-        Boolean isMoratoriumActive = Boolean.FALSE;
-        LoanRepaymentDto loanRepaymentDto = null;
-        BigDecimal totalOutstandingAmt;
-
-        if (repaymentSchedules != null) {
-
-            List<LoanRepaymentStatus> pastDueLoanStatuses = Arrays.asList(LoanRepaymentStatus.LATE,
-                    LoanRepaymentStatus.PARTIALLY_PAID);
-
-            totalPastDuePrincipal = repaymentSchedules.stream()
-                    .filter(schedule -> pastDueLoanStatuses.contains(schedule.getPaymentStatus()))
-                    .map(schedule -> schedule.getPrincipal()
-                            .subtract(Optional.ofNullable(schedule.getPrincipalPaid()).orElse(BigDecimal.ZERO)))
-                    .reduce(BigDecimal.ZERO, BigDecimal::add);
-
-            totalPastDueInterest = repaymentSchedules.stream()
-                    .filter(schedule -> pastDueLoanStatuses.contains(schedule.getPaymentStatus()))
-                    .map(schedule -> schedule.getInterest()
-                            .subtract(Optional.ofNullable(schedule.getInterestPaid()).orElse(BigDecimal.ZERO)))
-                    .reduce(BigDecimal.ZERO, BigDecimal::add);
-
-            totalPastDuePenalty = repaymentSchedules.stream()
-                    .filter(schedule -> pastDueLoanStatuses.contains(schedule.getPaymentStatus()))
-                    .map(schedule -> schedule.getPenalty()
-                            .subtract(Optional.ofNullable(schedule.getPenaltyPaid()).orElse(BigDecimal.ZERO)))
-                    .reduce(BigDecimal.ZERO, BigDecimal::add);
-
-//            totalPrinciple = repaymentSchedules.stream()
-//                    .map(LoanRepaymentScheduleModel::getPrincipal)
-//                    .reduce(BigDecimal.ZERO, BigDecimal::add);
-
-            totalPrinciplePaid = repaymentSchedules.stream()
-                    .map(schedule -> Optional.ofNullable(schedule.getPrincipalPaid()).orElse(BigDecimal.ZERO))
-                    .reduce(BigDecimal.ZERO, BigDecimal::add);
-
-            totalInterest = repaymentSchedules.stream()
-                    .map(LoanRepaymentScheduleModel::getInterest)
-                    .reduce(BigDecimal.ZERO, BigDecimal::add);
-
-            totalInterestPaid = repaymentSchedules.stream()
-                    .map(schedule -> Optional.ofNullable(schedule.getInterestPaid()).orElse(BigDecimal.ZERO))
-                    .reduce(BigDecimal.ZERO, BigDecimal::add);
-
-            totalPenalty = repaymentSchedules.stream()
-                    .map(schedule -> Optional.ofNullable(schedule.getPenalty()).orElse(BigDecimal.ZERO))
-                    .reduce(BigDecimal.ZERO, BigDecimal::add);
-
-            totalPenaltyPaid = repaymentSchedules.stream()
-                    .map(schedule -> Optional.ofNullable(schedule.getPenaltyPaid()).orElse(BigDecimal.ZERO))
-                    .reduce(BigDecimal.ZERO, BigDecimal::add);
-
-            Optional<LoanRepaymentScheduleModel> nextScheduledRepayment = repaymentSchedules.stream()
-                    .filter(repaymentSchedule -> repaymentSchedule.getDueDate().toLocalDate().isAfter(LocalDate.now()))
-                    .findFirst();
-
-            if (model.getIsMoratoriumReq()) {
-                if (model.getMoratoriumExpiryDate() != null) {
-                    if (model.getMoratoriumExpiryDate().isAfter(LocalDate.now())) {
-                        isMoratoriumActive = Boolean.TRUE;
-                    }
-                }
-            }
-
-            pastDueObligation = totalPastDuePrincipal.add(totalPastDueInterest).add(totalPastDuePenalty);
-            totalOutstandingAmt = (model.getPrincipal().subtract(totalPrinciplePaid))
-                    .add(totalInterest.subtract(totalInterestPaid)).add(totalPenalty.subtract(totalPenaltyPaid));
-
-            loanRepaymentDto = LoanRepaymentDto.builder()
-                    .totalPrinciple(model.getPrincipal())
-                    .loanAccount(model.getLoanAccount())
-                    .totalPrincipleBalance(getPrincipalBalance(model.getLoanAccount(), getCurrentUserToken(), accountRetrieverClient))
-                    .totalPrinciplePaid(totalPrinciplePaid)
-                    .totalInterest(totalInterest)
-                    .totalInterestPaid(totalInterestPaid)
-                    .totalInterestBalance(totalInterest.add(totalInterestPaid))
-                    .totalPenalty(totalPenalty)
-                    .totalPenaltyPaid(totalPenaltyPaid)
-                    .totalPenaltyBalance(totalPenalty.subtract(totalPenaltyPaid))
-                    .moratoriumExpiryDate(model.getMoratoriumExpiryDate())
-                    .isMoratoriumPeriodActive(isMoratoriumActive)
-                    .nextRepaymentDate(nextScheduledRepayment.map(LoanRepaymentScheduleModel::getDueDate).orElse(null))
-                    .pastDueObligationAmt(pastDueObligation)
-                    .totalOutstandingAmt(totalOutstandingAmt)
-                    .build();
-        }
-        return loanRepaymentDto;
-    }
 
     public static LoanResponseDto fromEntity(LoanRequestModel loanRequestModel) {
         ModelMapper modelMapper = ModelMapperUtil.getModelMapper();

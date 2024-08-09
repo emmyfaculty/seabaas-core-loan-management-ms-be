@@ -71,6 +71,5 @@ public class LoanRestructureHistoryResponseDto {
 
     private String reviewerBranch;
 
-    private String reviewer;
     private String reviewerComment;
 }
