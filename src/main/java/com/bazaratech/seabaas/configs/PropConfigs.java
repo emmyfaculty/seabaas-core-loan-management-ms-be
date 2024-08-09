@@ -46,5 +46,10 @@ public class PropConfigs {
     Boolean isMinioEndpointSecure;
     @Value("${client.integrations.minio-collateral-bucket}")
     String collateralBucketName;
+    @Value("${proc.queue-size}")
+    String configuredQueueSize;
+
+    @Value("${proc.threads}")
+    String numberOfThreads;
 
 }

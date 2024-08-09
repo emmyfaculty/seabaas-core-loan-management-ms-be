@@ -75,6 +75,7 @@ public class LoanLiquidationService {
     private final ModelMapper modelMapper;
     private JournalResponseStatus journalResponseStatus;
     Map<String, String> changedFields = new HashMap<>();
+    CommonUtil commonUtil = new CommonUtil();
 
     @Transactional
     @SneakyThrows
@@ -118,7 +119,7 @@ public class LoanLiquidationService {
                     ,"",LocalDateTime.now(),"full loan liquidation", changedFields.toString(), "", "",  loan.getLoanId().toString(),
                     loan.getPrincipal().toString(), loan.getProductId().toString(), loan.getCustomerId(), loan.getAcctNo(), httpServletRequest);
 
-            logLoanActivities(loan.getLoanId(), "FULL LOAN LIQUIDATION REQUEST", "Full loan liquidation request initiated by " + userProfileDto.getFirstname(), userProfileDto, "REVIEW", loanActivityRepository);
+            commonUtil.logLoanActivities(loan.getLoanId(), "FULL LOAN LIQUIDATION REQUEST", "Full loan liquidation request initiated by " + userProfileDto.getFirstname(), userProfileDto, "REVIEW", loanActivityRepository);
 
             return new ResponseBodyWrapperDto<>(createResponseStatusDto(), "Loan Liquidation request created Successfully");
         } catch (Exception ex) {
@@ -178,7 +179,7 @@ public class LoanLiquidationService {
                     ,"",LocalDateTime.now(),"Partial loan liquidation", changedFields.toString(), "", "",  loan.getLoanId().toString(),
                     loan.getPrincipal().toString(), loan.getProductId().toString(), loan.getCustomerId(), loan.getAcctNo(), httpServletRequest);
 
-            logLoanActivities(loan.getLoanId(), "PARTIAL LOAN LIQUIDATION REQUEST", "Partial loan liquidation request initiated by " + userProfileDto.getFirstname(), userProfileDto, "REVIEW", loanActivityRepository);
+            commonUtil.logLoanActivities(loan.getLoanId(), "PARTIAL LOAN LIQUIDATION REQUEST", "Partial loan liquidation request initiated by " + userProfileDto.getFirstname(), userProfileDto, "REVIEW", loanActivityRepository);
             return new ResponseBodyWrapperDto<>(createResponseStatusDto(), "Loan Liquidation request created Successfully");
         } catch (Exception ex) {
             try {
@@ -266,7 +267,7 @@ public class LoanLiquidationService {
                     ,mapper.writeValueAsString(loan), LocalDateTime.now(),"Review full loan liquidation", changedFields.toString(), auditMetaInfoDto.getDebitAccountLedgers(), auditMetaInfoDto.getCreditAccountLedgers(),  loan.getLoanId().toString(),
                     loan.getPrincipal().toString(), loan.getProductId().toString(), loan.getCustomerId(), loan.getAcctNo(), httpServletRequest);
 
-            logLoanActivities(loan.getLoanId(), loanActivityState, loanActivityComment + userProfileDto.getFirstname(), userProfileDto, loanActivityNextAction, loanActivityRepository);
+            commonUtil.logLoanActivities(loan.getLoanId(), loanActivityState, loanActivityComment + userProfileDto.getFirstname(), userProfileDto, loanActivityNextAction, loanActivityRepository);
             return new ResponseBodyWrapperDto<>(createResponseStatusDto(), responseMessage);
         } catch (Exception ex) {
             log.info("LoanLiquidationService | ReviewFullLoanLiquidation : Loan liquidation review failed | error message : {}", ex.getMessage(), ex);
@@ -376,7 +377,7 @@ public class LoanLiquidationService {
                     ,mapper.writeValueAsString(loan), LocalDateTime.now(),"Review partial loan liquidation", changedFields.toString(), auditMetaInfoDto.getDebitAccountLedgers(), auditMetaInfoDto.getCreditAccountLedgers(),  loan.getLoanId().toString(),
                     loan.getPrincipal().toString(), loan.getProductId().toString(), loan.getCustomerId(), loan.getAcctNo(), httpServletRequest);
 
-            logLoanActivities(loan.getLoanId(), loanActivityState, loanActivityComment + userProfileDto.getFirstname(), userProfileDto, loanActivityNextAction, loanActivityRepository);
+            commonUtil.logLoanActivities(loan.getLoanId(), loanActivityState, loanActivityComment + userProfileDto.getFirstname(), userProfileDto, loanActivityNextAction, loanActivityRepository);
             return new ResponseBodyWrapperDto<>(createResponseStatusDto(), responseMessage);
         } catch (Exception ex) {
             log.info("LoanLiquidationService | ReviewPartialLoanLiquidation : Partial Loan liquidation review failed");

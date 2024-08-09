@@ -75,6 +75,7 @@ public class LoanRestructuringService {
     Map<String, String> changedFields = new HashMap<>();
     private final CollateralDocumentsClient collateralDocumentsClient;
     private final AdditionalFacilityDetailsRepo additionalFacilityDetailsRepo;
+    CommonUtil commonUtil = new CommonUtil();
 
     @Transactional
     public ResponseBodyWrapperDto<LoanResponseBodyDto>requestLoanRestructuring(LoanRestructureRequestDto request)  {
@@ -275,7 +276,7 @@ public class LoanRestructuringService {
                 log.info("LoanRestructuringService | reviewLoanRestructuring | Exception: {}", e.getLocalizedMessage());
             }
 
-            logLoanActivities(loanResponse.getLoanId(), loanActivityState, loanActivityComment + userProfileDto.getFirstname(), userProfileDto, loanActivityNextAction, loanActivityRepository);
+            commonUtil.logLoanActivities(loanResponse.getLoanId(), loanActivityState, loanActivityComment + userProfileDto.getFirstname(), userProfileDto, loanActivityNextAction, loanActivityRepository);
             return new ResponseBodyWrapperDto<>(createResponseStatusDto(), loanResponse);
 
         }catch (NotFoundException | LoanRestructuringException e) {
@@ -298,7 +299,7 @@ public class LoanRestructuringService {
             checkerRequestDto.setRequestId(loanRequestId);
             checkerRequestDto.setApproverComment("Superuser approval");
 
-            logLoanActivities(loanRequestId, "INITIATED",
+            commonUtil.logLoanActivities(loanRequestId, "INITIATED",
                     "Loan restructuring initiated by " + userProfile.getFirstname(), userProfile, "REVIEW",
                     loanActivityRepository);
 

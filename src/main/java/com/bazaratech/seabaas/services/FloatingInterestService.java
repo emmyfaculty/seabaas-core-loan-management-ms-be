@@ -59,10 +59,10 @@ public class FloatingInterestService {
                 }
             });
 
+            request.forEach(interestRecord -> updateInterestRates(interestRecord, token));
+
             floatingInterestDetailsRepository.saveAll(request);
             log.info("Saved {} interest records.", request.size());
-
-            request.forEach(interestRecord -> updateInterestRates(interestRecord, token));
 
             ResponseStatusDto statusDto = new ResponseStatusDto();
             statusDto.setStatusDesc("0");
@@ -82,8 +82,8 @@ public class FloatingInterestService {
         loanRequestRepository.findByProductIdAndRequestStatusAndStatusNotOrderByDateCreatedDesc(record.getProductId(), RequestStatusEnum.ACTIVE, LoanStatus.CLOSED_REJECTED)
                 .forEach(request -> {
                     log.debug("Updating interest rate for loan request ID: {}", request.getRequestId());
-                    request.setInterestRate(record.getBaseInterestRate().add(Optional.ofNullable(request.getInterestRateSpread()).orElse(BigDecimal.ZERO)));
-                    request.setBaseInterestRate(record.getBaseInterestRate());
+                    request.setInterestRate(Optional.ofNullable(record.getBaseInterestRate()).orElse(BigDecimal.ZERO).add(Optional.ofNullable(request.getInterestRateSpread()).orElse(BigDecimal.ZERO)));
+                    request.setBaseInterestRate(Optional.ofNullable(record.getBaseInterestRate()).orElse(BigDecimal.ZERO));
                     loanRequestRepository.save(request);
                 });
 
@@ -93,9 +93,9 @@ public class FloatingInterestService {
 
                     LoanOutstandingBalanceDto loanOutstandingBalanceDto = loanOutstandingBalanceCalculator.calculate(loanRecord, token);
 
-                    loanRecord.setInterestRate(record.getBaseInterestRate().add(Optional.ofNullable(loanRecord.getInterestRateSpread()).orElse(BigDecimal.ZERO)));
+                    loanRecord.setInterestRate(Optional.ofNullable(record.getBaseInterestRate()).orElse(BigDecimal.ZERO) .add(Optional.ofNullable(loanRecord.getInterestRateSpread()).orElse(BigDecimal.ZERO)));
                     loanRecord.setPrincipal(loanOutstandingBalanceDto.getTotalOutstandingAmountOwed());
-                    loanRecord.setBaseInterestRate(record.getBaseInterestRate());
+                    loanRecord.setBaseInterestRate(Optional.ofNullable(record.getBaseInterestRate()).orElse(BigDecimal.ZERO));
                     loanRepository.save(loanRecord);
                     log.debug("Generating repayment schedule for loan ID: {}", loanRecord.getLoanId());
                     loanRepaymentScheduleService.generateLoanRepaymentSchedule(loanRecord.getLoanId(), false, false, false);

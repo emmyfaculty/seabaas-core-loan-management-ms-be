@@ -135,7 +135,7 @@ public class LoanModel implements LoanModelInterface, Serializable {
     private String notificationChannel;
 
     @Column(name = "lm_email")
-    private List<String> emails;
+    private String email;
 
     @Column(name = "lm_repayment_channel")
     private String repaymentChannel;
@@ -414,17 +414,5 @@ public class LoanModel implements LoanModelInterface, Serializable {
     @Override
     public void setRepaymentFrequencyValue(String repaymentFrequencyValue) {
 
-    }
-
-    @Override
-    public Timestamp getCustomStartDate() {
-        // TODO Auto-generated method stub
-        throw new UnsupportedOperationException("Unimplemented method 'getCustomStartDate'");
-    }
-
-    @Override
-    public void setCustomStartDate(Timestamp customStartDate) {
-        // TODO Auto-generated method stub
-        throw new UnsupportedOperationException("Unimplemented method 'setCustomStartDate'");
     }
 }

@@ -45,7 +45,6 @@ import java.util.UUID;
 import java.util.stream.Collectors;
 
 import static com.bazaratech.seabaas.util.CommonUtil.extractBranchCode;
-import static com.bazaratech.seabaas.util.CommonUtil.logLoanActivities;
 
 @Slf4j
 public class DashboardFiltersCommonUtil {
@@ -312,7 +311,7 @@ public class DashboardFiltersCommonUtil {
             // log loan activities
             systemsAuditUtil.populateSuccessCall(auditLogPublisherService,
                     "", "", startTime, "cancel-loan", "", CommonUtil.safeUUIDConverter(loanId), "", "", httpServletRequest);
-            logLoanActivities(existingLoan.getLoanId(), "CANCELLED", "Individual loan booking cancelled by " +
+            new CommonUtil().logLoanActivities(existingLoan.getLoanId(), "CANCELLED", "Individual loan booking cancelled by " +
                     String.format("%s %s", userProfile.getFirstname(), userProfile.getLastname()), userProfile, "", loanActivityRepository);
 
             return new ResponseBodyWrapperDto<>(createResponseStatusDto(), loanResponse);

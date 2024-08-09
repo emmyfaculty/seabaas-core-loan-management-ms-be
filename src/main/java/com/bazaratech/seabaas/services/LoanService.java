@@ -102,6 +102,7 @@ public class LoanService {
     ObjectMapper mapper = new ObjectMapper().registerModule(new JavaTimeModule());
     Map<String, String> loanMap = new HashMap<>();
     ObligorLimitResponseDto obligorLimitResponseDto = new ObligorLimitResponseDto();
+    CommonUtil commonUtil = new CommonUtil();
 
     @Autowired
     public LoanService(LoanRepository loanRepository, LoanRequestRepository loanRequestRepository, OverdraftContractRepository overdraftContractRepository,
@@ -216,7 +217,8 @@ public class LoanService {
                 loanRequestModel.setTranchedDisbursementEnabled(false);
                 loanRequestModel.setTranches(null);
                 loanRequestModel.setLoanId(null);
-                loanRequestModel.setEmails(request.getLoan().getEmails());
+                //loanRequestModel.setEmail(request.getLoan().getEmail());
+                loanRequestModel.setEmail(mapper.writeValueAsString(request.getLoan().getEmail()));
                 loanRequestModel.setBaseInterestRate(request.getLoan().getBaseInterestRate() == null ? BigDecimal.ZERO : request.getLoan().getBaseInterestRate());
                 loanRequestModel.setInterestRateSpread(request.getLoan().getInterestRateSpread() == null ? BigDecimal.ZERO : request.getLoan().getInterestRateSpread());
                 loanRequestModel.setInterestRateType(request.getLoan().getInterestRateType() == null ? InterestRateTypeEnum.FIXED : request.getLoan().getInterestRateType());
@@ -385,7 +387,7 @@ public class LoanService {
         if (loanRequestModel.getSuperUser() != null && loanRequestModel.getSuperUser()) {
             LoanCheckerRequestDto checkerRequestDto = createCheckerRequestDto();
 
-            logLoanActivities(loanId, "INITIATED", "Individual loan request booking initiated by " + userProfile.getFirstname(), userProfile, "REVIEW", loanActivityRepository);
+            commonUtil.logLoanActivities(loanId, "INITIATED", "Individual loan request booking initiated by " + userProfile.getFirstname(), userProfile, "REVIEW", loanActivityRepository);
 
             AuditMetaInfoDto auditMetaInfoDto = new AuditMetaInfoDto();
             loanResponse = initiateDisbursementAndApproval(loanRequestModel, checkerRequestDto, auditMetaInfoDto);
@@ -408,7 +410,7 @@ public class LoanService {
         } catch (JsonProcessingException e) {
             log.error("Error while populating audit log: {}", e.getMessage());
         }
-        logLoanActivities(loanId, "INITIATED", "Individual loan booking initiated by " + userProfile.getFirstname(), userProfile, "REVIEW", loanActivityRepository);
+        commonUtil.logLoanActivities(loanId, "INITIATED", "Individual loan booking initiated by " + userProfile.getFirstname(), userProfile, "REVIEW", loanActivityRepository);
 
         return new ResponseBodyWrapperDto<>(createResponseStatusDto(), loanResponse);
     }
@@ -519,7 +521,8 @@ public class LoanService {
             loanRequestModel.setLoanTypeName(product.getResponseData().getProductTypeName().toUpperCase());
             loanRequestModel.setTranches(null);
             loanRequestModel.setLoanId(loanId);
-            loanRequestModel.setEmails(request.getLoan().getEmails());
+            loanRequestModel.setEmail(mapper.writeValueAsString(request.getLoan().getEmail()));
+            //loanRequestModel.setEmail(request.getLoan().getEmail());
             loanRequestModel.setTenorPeriod(tenorPeriod);
             loanRequestModel.setTenorValue(tenorValue);
             loanRequestModel.setPrincipal(principal);
@@ -602,7 +605,7 @@ public class LoanService {
             systemsAuditUtil.populateSuccessCall(auditLogPublisherService, mapper.writeValueAsString(request), "", startTime, "Loan Modification Request", loanMap.toString(),
                     "", "", createdLoanRequest.getRequestId().toString(), request.getLoan().getPrincipal().toString(), request.getLoan().getProductId().toString(), request.getLoan().getCustomerId(), request.getLoan().getAcctNo(), httpServletRequest);
 
-            logLoanActivities(loanId, "MODIFICATION-REQUEST", "Individual loan modification request initiated by " + userProfile.getFirstname(), userProfile, "REVIEW", loanActivityRepository);
+            commonUtil.logLoanActivities(loanId, "MODIFICATION-REQUEST", "Individual loan modification request initiated by " + userProfile.getFirstname(), userProfile, "REVIEW", loanActivityRepository);
             // Generate & persist in-app notification event and send email notifications to reviewers/approvers
             inAppNotificationService.generateInAppNotificationEvent(NotificationEventType.NEW_LOAN_REQUEST_EVENT,
                     false, createdLoanRequest.getRequestId());
@@ -885,7 +888,7 @@ public class LoanService {
             inAppNotificationService.generateInAppNotificationEvent(NotificationEventType.LOAN_MODIFICATION_EVENT,
                     true, updatedLoanModel.getLoanId());
             emailNotificationService.sendEmailNotificationOnSuccessfulLoanApprovalAction(updatedLoanModel);
-            logLoanActivities(updatedLoanModel.getLoanId(), "APPROVED", "Individual loan modification reviewed by " + userProfile.getFirstname(), userProfile, "MODIFICATION", loanActivityRepository);
+            commonUtil.logLoanActivities(updatedLoanModel.getLoanId(), "APPROVED", "Individual loan modification reviewed by " + userProfile.getFirstname(), userProfile, "MODIFICATION", loanActivityRepository);
 
 
             systemsAuditUtil.populateSuccessCall(auditLogPublisherService, mapper.writeValueAsString(loanResponse.getLoan()), mapper.writeValueAsString(loanRequestModel), startTime, "Approval of a request", loanMap.toString(),
@@ -985,7 +988,7 @@ public class LoanService {
                         existingLoanRequest.setLastModifiedDate(getCurrentTimestamp());
                         existingLoanRequest.setLoanAccount(null);
                         existingLoanRequest.setIsLoanDraft(false);
-                        existingLoanRequest.setEmails(request.getLoan().getEmails());
+                        existingLoanRequest.setEmail(mapper.writeValueAsString(request.getLoan().getEmail()));
                         existingLoanRequest.setProductName(product.getResponseData().getName());
                         existingLoanRequest.setLoanTypeId(product.getResponseData().getProductTypeId());
                         existingLoanRequest.setLoanTypeName(product.getResponseData().getProductTypeName().toUpperCase());
@@ -1018,7 +1021,7 @@ public class LoanService {
                     systemsAuditUtil.populateSuccessCall(auditLogPublisherService, mapper.writeValueAsString(request), mapper.writeValueAsString(existingLoanOptional.isPresent() ? existingLoan : existingLoanRequest), startTime, "update-loan-request", loanMap.toString(),
                             "", "", loanId.toString(), request.getLoan().getPrincipal().toString(), request.getLoan().getProductId().toString(), request.getLoan().getCustomerId(), request.getLoan().getAcctNo(), httpServletRequest);
 
-                    logLoanActivities(loanId, "MODIFIED", "Individual Loan Request booking updated by " + userProfile.getFirstname(), userProfile, "REVIEW", loanActivityRepository);
+                    commonUtil.logLoanActivities(loanId, "MODIFIED", "Individual Loan Request booking updated by " + userProfile.getFirstname(), userProfile, "REVIEW", loanActivityRepository);
                 } else {
                     if (!existingLoan.getApplicationStage().equals(LoanActivityState.APPROVED)) {
                         existingLoan.setLastModifiedBy(String.format("%s %s", userProfile.getFirstname(), userProfile.getLastname()));
@@ -1042,7 +1045,7 @@ public class LoanService {
                     emailNotificationService.sendEmailNotificationUponLoanModification(savedUpdatedLoan);
                     systemsAuditUtil.populateSuccessCall(auditLogPublisherService, mapper.writeValueAsString(request), mapper.writeValueAsString(existingLoanOptional.isPresent() ? existingLoan : existingLoanRequest), startTime, "update-loan", loanMap.toString(),
                             "", "", loanId.toString(), request.getLoan().getPrincipal().toString(), request.getLoan().getProductId().toString(), request.getLoan().getCustomerId(), request.getLoan().getAcctNo(), httpServletRequest);
-                    logLoanActivities(loanId, "MODIFIED", "Individual Loan updated by " + userProfile.getFirstname(), userProfile, "REVIEW", loanActivityRepository);
+                    commonUtil.logLoanActivities(loanId, "MODIFIED", "Individual Loan updated by " + userProfile.getFirstname(), userProfile, "REVIEW", loanActivityRepository);
                 }
                 return new ResponseBodyWrapperDto<>(createResponseStatusDto(), loanResponse);
 
@@ -1132,7 +1135,7 @@ public class LoanService {
                 loanRequestRepository.save(updatedLoanRequest);
                 loanResponse = getLoanResponseBodyDto(updatedLoanRequest, loanAssetRepository, collateralDocumentsClient, additionalFacilityDetailsRepo);
 
-                logLoanActivities(requestId, "APPROVED",
+                commonUtil.logLoanActivities(requestId, "APPROVED",
                         "Individual loan " + updatedLoanRequest.getLoanRequestType().toString() + " reviewed by " + userProfile.getFirstname(),
                         userProfile, "PERFORMING", loanActivityRepository);
 
@@ -1153,7 +1156,7 @@ public class LoanService {
                 inAppNotificationService.generateInAppNotificationEvent(NotificationEventType.LOAN_APPROVAL_EVENT,
                         true, loan.getLoanId());
                 emailNotificationService.sendEmailNotificationOnSuccessfulLoanApprovalAction(loan);
-                logLoanActivities(requestId, "APPROVED", "Individual loan booking reviewed by " + userProfile.getFirstname(), userProfile, "DISBURSEMENT", loanActivityRepository);
+                commonUtil.logLoanActivities(requestId, "APPROVED", "Individual loan booking reviewed by " + userProfile.getFirstname(), userProfile, "DISBURSEMENT", loanActivityRepository);
 
             } else {
                 updatedLoanRequest = changeLoanObjectStatusToApproved(request.getApprovalStatus(), request.getApproverComment(), existingLoanRequest);
@@ -1179,7 +1182,7 @@ public class LoanService {
                 loanResponse = getLoanResponseBodyDto(updatedLoanRequest, loanAssetRepository, collateralDocumentsClient, additionalFacilityDetailsRepo);
 
                 loanResponse.setLoanMaturityDate(Timestamp.valueOf(loanMap.get("MaturityDate")));
-                logLoanActivities(requestId, "DISBURSED", "Individual loan approved and disbursed by " + userProfile.getFirstname(), userProfile, "PERFORMING", loanActivityRepository);
+                commonUtil.logLoanActivities(requestId, "DISBURSED", "Individual loan approved and disbursed by " + userProfile.getFirstname(), userProfile, "PERFORMING", loanActivityRepository);
             }
 
             return loanResponse;
@@ -1327,7 +1330,7 @@ public class LoanService {
 
             systemsAuditUtil.populateSuccessCall(auditLogPublisherService, "", mapper.writeValueAsString(originalLoan), startTime, "delete-loan", loanMap.toString(),
                     "", "", loanId.toString(), existingLoan.getPrincipal().toString(), existingLoan.getProductId().toString(), existingLoan.getCustomerId(), existingLoan.getAcctNo(), httpServletRequest);
-            logLoanActivities(loanId, "DELETED", "Individual loan booking deleted by " + userProfile.getFirstname(), userProfile, "", loanActivityRepository);
+            commonUtil.logLoanActivities(loanId, "DELETED", "Individual loan booking deleted by " + userProfile.getFirstname(), userProfile, "", loanActivityRepository);
 
             return new ResponseBodyWrapperDto<>(createResponseStatusDto(), null);
         } else {
@@ -1453,7 +1456,7 @@ public class LoanService {
                 loanRequestResponse.setCollaterals(collaterals);
             }
 
-            logLoanActivities(draft.getRequestId(), "INITIATED", "Individual loan draft initiated  by " + userProfile.getFirstname(), userProfile, "UPDATE", loanActivityRepository);
+            commonUtil.logLoanActivities(draft.getRequestId(), "INITIATED", "Individual loan draft initiated  by " + userProfile.getFirstname(), userProfile, "UPDATE", loanActivityRepository);
             systemsAuditUtil.populateSuccessCall(auditLogPublisherService, mapper.writeValueAsString(request), "", startTime, "New Booking-draft", loanMap.toString(),
                     "", "", draft.getRequestId().toString(), request.getLoan().getPrincipal().toString(), request.getLoan().getProductId().toString(), request.getLoan().getCustomerId(), request.getLoan().getAcctNo(), httpServletRequest);
             return new ResponseBodyWrapperDto<>(createResponseStatusDto(), loanRequestResponse);
@@ -1542,7 +1545,7 @@ public class LoanService {
                 loanResponse.setCollaterals(collaterals);
             }
 
-            logLoanActivities(draft.getRequestId(), "MODIFIED", "Individual loan draft updated by " + userProfile.getFirstname(), userProfile, "REVIEW", loanActivityRepository);
+            commonUtil.logLoanActivities(draft.getRequestId(), "MODIFIED", "Individual loan draft updated by " + userProfile.getFirstname(), userProfile, "REVIEW", loanActivityRepository);
 
             systemsAuditUtil.populateSuccessCall(auditLogPublisherService, mapper.writeValueAsString(request), mapper.writeValueAsString(originalRecord), startTime, "update-loan-draft", loanMap.toString(),
                     "", "", loanId.toString(), request.getLoan().getPrincipal().toString(), request.getLoan().getProductId().toString(), request.getLoan().getCustomerId(), request.getLoan().getAcctNo(), httpServletRequest);
