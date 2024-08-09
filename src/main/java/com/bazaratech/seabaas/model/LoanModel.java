@@ -306,10 +306,6 @@ public class LoanModel implements LoanModelInterface, Serializable {
     @Column(name = "lm_disbursed")
     private String disbursed;
 
-    @Column(name = "lm_custom_start_date")
-    @Temporal(TemporalType.TIMESTAMP)
-    private Timestamp customStartDate;
-
     @Column(name = "lm_custom_tenor")
     private Integer customTenor;
 
@@ -418,5 +414,17 @@ public class LoanModel implements LoanModelInterface, Serializable {
     @Override
     public void setRepaymentFrequencyValue(String repaymentFrequencyValue) {
 
+    }
+
+    @Override
+    public Timestamp getCustomStartDate() {
+        // TODO Auto-generated method stub
+        throw new UnsupportedOperationException("Unimplemented method 'getCustomStartDate'");
+    }
+
+    @Override
+    public void setCustomStartDate(Timestamp customStartDate) {
+        // TODO Auto-generated method stub
+        throw new UnsupportedOperationException("Unimplemented method 'setCustomStartDate'");
     }
 }

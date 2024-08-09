@@ -171,14 +171,6 @@ public class LoanRepaymentScheduleService {
 
         LocalDate startDate = LocalDate.now();
 
-        // if (loanDetails.getRepaymentStartDate() != null) {
-        //     startDate = loanDetails.getRepaymentStartDate();
-        // }
-
-        // if (loanDetails.getRepaymentFrequency().equals("CUSTOM")) {
-        //     startDate = loanDetails.getCustomStartDate().toLocalDateTime().toLocalDate();
-        // }
-
         if (loanDetails.getRepaymentPattern() == null || loanDetails.getRepaymentFrequency() == null
                 || loanDetails.getTenorValue() == 0 || loanDetails.getTenorPeriod() == null) {
             throw new BadRequestException("Invalid loan repayment pattern, frequency, tenor or tenor value");
@@ -790,12 +782,7 @@ public class LoanRepaymentScheduleService {
             tenorInRepaymentFrequencyTerms = loanDetails.getTenorValue();
 
         } else {
-            tenorInRepaymentFrequencyTerms = convertLoanTenorToRepaymentFrequencyPeriod(
-                    loanDetails.getRepaymentFrequency(),
-                    loanDetails.getTenorPeriod(),
-                    loanDetails.getTenorValue(),
-                    loanDetails
-            );
+            tenorInRepaymentFrequencyTerms = convertLoanTenorToRepaymentFrequencyPeriod(loanDetails);
         }
 
 
