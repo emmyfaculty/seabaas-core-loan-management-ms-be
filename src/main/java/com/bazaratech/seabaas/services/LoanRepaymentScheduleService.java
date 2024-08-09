@@ -27,6 +27,7 @@ import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 
 import jakarta.servlet.http.HttpServletRequest;
+import lombok.extern.java.Log;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -243,11 +244,12 @@ public class LoanRepaymentScheduleService {
             }
 
             BigDecimal additonalInterestOnFirstRepayment = BigDecimal.ZERO;
+            LocalDate repaymentDate = repaymentDateDto.getStartDate();
 
-            if (startDate.isAfter(LocalDate.now()) && !(isPartialLiquidation || isLoanModification)) {
+            if (repaymentDate.isAfter(LocalDate.now()) && !(isPartialLiquidation || isLoanModification)) {
                 additonalInterestOnFirstRepayment = loanPrincipal
                         .multiply(effectiveInterestRatePerPeriod.getDailyRate()
-                                .multiply(BigDecimal.valueOf(ChronoUnit.DAYS.between(LocalDate.now(), startDate))));
+                                .multiply(BigDecimal.valueOf(ChronoUnit.DAYS.between(LocalDate.now(), repaymentDate))));
             }
 
             int graceperiodAddition = 0;
@@ -260,7 +262,6 @@ public class LoanRepaymentScheduleService {
                 throw new BadRequestException("Error retrieving product details");
             }
 
-            LocalDate repaymentDate = repaymentDateDto.getStartDate();
 
             for (int i = 0; i < repaymentDateDto.getRemainTenure(); i++) {
 
@@ -270,8 +271,10 @@ public class LoanRepaymentScheduleService {
                 LoanRepaymentScheduleDto nextLoanSchedule = new LoanRepaymentScheduleDto();
                 LocalDateTime dueDate = repaymentDate.atStartOfDay();
                 
-                if(i != 0){
+                if(i != 0 && repaymentDate.equals(LocalDate.now())){
                     dueDate = getRepayemntDueDate(loanDetails, i + 1, dueDate.toLocalDate());
+                } else {
+                    dueDate = getRepayemntDueDate(loanDetails, i, dueDate.toLocalDate());
                 }
 
                 // set opening principal balance before repayment.
@@ -302,8 +305,10 @@ public class LoanRepaymentScheduleService {
                 if (i == 0) {
                     nextLoanSchedule.setInterest(
                             roundBigDecimalAmount(installmentInterest.add(additonalInterestOnFirstRepayment)));
+                            nextLoanSchedule.setTotalAmount(roundBigDecimalAmount(periodicRepaymentAmount.add(additonalInterestOnFirstRepayment)));
                 } else {
                     nextLoanSchedule.setInterest(roundBigDecimalAmount(installmentInterest));
+                    nextLoanSchedule.setTotalAmount(roundBigDecimalAmount(periodicRepaymentAmount));
                 }
 
                 nextLoanSchedule.setPaymentStatus(LoanRepaymentStatus.NOT_DUE);
@@ -326,9 +331,9 @@ public class LoanRepaymentScheduleService {
 
             BigDecimal firstLoanRepaymentInterest = BigDecimal.ZERO;
 
-            if(startDate != LocalDate.now() && !(isPartialLiquidation || isLoanModification)) {
+            if(repaymentDateDto.getStartDate() != LocalDate.now() && !(isPartialLiquidation || isLoanModification)) {
 
-                int daysDiff =  (int) Math.abs(ChronoUnit.DAYS.between(LocalDate.now(), startDate));
+                int daysDiff =  (int) Math.abs(ChronoUnit.DAYS.between(LocalDate.now(), repaymentDateDto.getStartDate()));
 
                 firstLoanRepaymentInterest = loanPrincipal
                         .multiply(effectiveInterestRatePerPeriod.getDailyRate()
@@ -379,24 +384,25 @@ public class LoanRepaymentScheduleService {
                 LoanRepaymentScheduleDto nextLoanSchedule = new LoanRepaymentScheduleDto();
                 LocalDate repaymentDate = repaymentDateDto.getStartDate();
                 LocalDateTime dueDate = repaymentDate.atStartOfDay();
-                
-                if(i != 0){
+
+                if(i != 0 && repaymentDate.equals(LocalDate.now())){
                     dueDate = getRepayemntDueDate(loanDetails, i + 1, dueDate.toLocalDate());
+                } else {
+                    dueDate = getRepayemntDueDate(loanDetails, i, dueDate.toLocalDate());
                 }
-                
 
                 nextLoanSchedule.setDueDate(dueDate);
                 nextLoanSchedule.setGracePeriod(dueDate.plusDays(graceperiodAddition));
-
-                nextLoanSchedule.setTotalAmount(roundBigDecimalAmount(periodicRepaymentAmount));
                 nextLoanSchedule.setPrincipal(roundBigDecimalAmount(installmentPrincipal));
+
                 if (i == 0) {
                     nextLoanSchedule.setInterest(
                             roundBigDecimalAmount(firstLoanRepaymentInterest));
+                    nextLoanSchedule.setTotalAmount(roundBigDecimalAmount(installmentPrincipal.add(firstLoanRepaymentInterest)));
                 } else {
                     nextLoanSchedule.setInterest(roundBigDecimalAmount(installmentInterest));
+                    nextLoanSchedule.setTotalAmount(roundBigDecimalAmount(periodicRepaymentAmount));
                 }
-                nextLoanSchedule.setInterest(roundBigDecimalAmount(installmentInterest));
                 nextLoanSchedule.setPaymentStatus(LoanRepaymentStatus.NOT_DUE);
                 nextLoanSchedule
                         .setCreatedBy(String.format("%s %s", userProfile.getFirstname(), userProfile.getLastname()));
@@ -428,16 +434,13 @@ public class LoanRepaymentScheduleService {
             totalInterestOnLoan = loanPrincipal.multiply(effectiveInterestRatePerPeriod.getPeriodRate()
                     .multiply(BigDecimal.valueOf(effectiveInterestRatePerPeriod.getTenorInRepaymentPeriodTerms())));
 
-            BigDecimal firstLoanRepaymentInterest = BigDecimal.ZERO;
+            LocalDate repaymentDate = repaymentDateDto.getStartDate();
+            BigDecimal additonalInterestOnFirstRepayment = BigDecimal.ZERO;
 
-            if(startDate != LocalDate.now() && !(isPartialLiquidation || isLoanModification)) {
-        
-                int daysDiff =  (int) Math.abs(ChronoUnit.DAYS.between(LocalDate.now(), startDate));
-        
-                firstLoanRepaymentInterest = loanPrincipal
-                                .multiply(effectiveInterestRatePerPeriod.getDailyRate()
-                                        .multiply(BigDecimal.valueOf(daysDiff)));
-        
+            if (repaymentDate.isAfter(LocalDate.now()) && !(isPartialLiquidation || isLoanModification)) {
+                additonalInterestOnFirstRepayment = loanPrincipal
+                        .multiply(effectiveInterestRatePerPeriod.getDailyRate()
+                                .multiply(BigDecimal.valueOf(ChronoUnit.DAYS.between(LocalDate.now(), repaymentDate))));
             }
         
             if (BigDecimal.ZERO.equals(effectiveInterestRatePerPeriod.getDailyRate())) {
@@ -466,14 +469,13 @@ public class LoanRepaymentScheduleService {
 
             for (int i = 0; i < repaymentDateDto.getRemainTenure(); i++) {
                 LoanRepaymentScheduleDto nextLoanSchedule = new LoanRepaymentScheduleDto();
-
-                LocalDate repaymentDate = repaymentDateDto.getStartDate();
                 LocalDateTime dueDate = repaymentDate.atStartOfDay();
                 
-                if(i != 0){
+                if(i != 0 && repaymentDate.equals(LocalDate.now())){
                     dueDate = getRepayemntDueDate(loanDetails, i + 1, dueDate.toLocalDate());
+                } else {
+                    dueDate = getRepayemntDueDate(loanDetails, i, dueDate.toLocalDate());
                 }
-
 
                 BigDecimal princpalPerSchedule = BigDecimal.ZERO;
                 BigDecimal interestPerSchedule = BigDecimal.ZERO;
@@ -489,8 +491,8 @@ public class LoanRepaymentScheduleService {
 
                     if (i == repaymentDateDto.getRemainTenure() - 1) {
                         princpalPerSchedule = periodicRepaymentAmount;
-                        periodicRepaymentAmount = periodicRepaymentAmount.add(totalInterestOnLoan);
-                        interestPerSchedule = totalInterestOnLoan;
+                        periodicRepaymentAmount = periodicRepaymentAmount.add(totalInterestOnLoan.add(additonalInterestOnFirstRepayment));
+                        interestPerSchedule = totalInterestOnLoan.add(additonalInterestOnFirstRepayment);
                         outstandingPrincipal = BigDecimal.ZERO;
                     }
 
@@ -503,7 +505,7 @@ public class LoanRepaymentScheduleService {
                         princpalPerSchedule = outstandingPrincipal;
                         periodicRepaymentAmount = periodicRepaymentAmount.add(outstandingPrincipal)
                                 .add(totalInterestOnLoan);
-                        interestPerSchedule = totalInterestOnLoan;
+                        interestPerSchedule = totalInterestOnLoan.add(additonalInterestOnFirstRepayment);
                         outstandingPrincipal = BigDecimal.ZERO;
                     }
 
@@ -515,7 +517,7 @@ public class LoanRepaymentScheduleService {
                     princpalPerSchedule = BigDecimal.ZERO;
 
                     if (i == 0) {
-                        interestPerSchedule = periodicRepaymentAmount.add(firstLoanRepaymentInterest);
+                        interestPerSchedule = periodicRepaymentAmount.add(additonalInterestOnFirstRepayment);
                     } else {
                         interestPerSchedule = periodicRepaymentAmount;
                     }
