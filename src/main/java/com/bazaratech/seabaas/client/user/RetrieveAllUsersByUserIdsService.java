@@ -40,7 +40,7 @@ public class RetrieveAllUsersByUserIdsService {
                     return users;
                 }
             } else if (response.getStatusCode().is4xxClientError()) {
-                throw new UnAuthorizedAccess("Invalid or expired token");
+                log.error("FetchAllUsersByUserIdsClient | fetchAllUsersByUsersIds | Invalid or expired token");
             }
         } catch (Exception exception) {
             log.error("Oops! An error occurred while processing your request for fetching users: Exception detail: {}" , exception.getLocalizedMessage());

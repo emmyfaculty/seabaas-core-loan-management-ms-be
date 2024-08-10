@@ -113,7 +113,6 @@ public class EmailNotificationService {
         return nextDate;
     }
 
-    @SneakyThrows
     @Async("asyncTaskExecutor")
     public void sendEmailNotificationOnSuccessfulLoanApprovalAction(LoanModel loan) {
 
@@ -127,6 +126,7 @@ public class EmailNotificationService {
                         StringBuilder userIds = new StringBuilder().append(loan.getCreatedById()).append(",").append(loan.getReviewedById());
                         UserProfileDto[] users = retrieveAllUsersByUserIdsService.fetchAllUsersByUsersIds(userIds.toString(), accessToken);
 
+                        if (users != null) {
                         List<LoanRepaymentScheduleModel> repaymentSchedules = loanRepaymentScheduleRepository.findByLoanId(loan.getLoanId());
                         BigDecimal totalRepaymentAmount = calculateTotalLoanRepaymentAmount(repaymentSchedules);
 
@@ -201,13 +201,13 @@ public class EmailNotificationService {
                                 }
                             }
                         }
+                        }
                     },executorService);
         }catch (Exception e){
             log.error("An error occured: {}", e.getLocalizedMessage());
         }
     }
 
-    @SneakyThrows
     @Async("asyncTaskExecutor")
     public void sendEmailNotificationUponLoanModification(LoanModel loan) {
         log.info("EmailNotificationService | sendEmailNotificationUponLoanModification |  sending email notification on loan ID [{}]", loan.getLoanId());
@@ -216,6 +216,7 @@ public class EmailNotificationService {
                         SecurityContext context = SecurityContextHolder.getContext();
                         SecurityContextHolder.setContext(context);
                         String accessToken = context.getAuthentication().getCredentials().toString();
+                        if (loan.getEmail() != null) {
                         List<UserProfileDto> users = new LinkedList<>();
                         List<String> emails = new ArrayList<>();
                         try {
@@ -281,13 +282,13 @@ public class EmailNotificationService {
                                 emailNotificationsRepository.save(emailNotification);
                             }
                         }
+                        }
                     },executorService);
         }catch (Exception e){
             log.error("An error occurred: {}", e.getLocalizedMessage());
         }
     }
 
-    @SneakyThrows
     @Async("asyncTaskExecutor")
     public void sendEmailNotificationOnLoanRejectionAction(LoanRequestModel loanRequest) {
         try {
@@ -303,6 +304,7 @@ public class EmailNotificationService {
                         StringBuilder userIds = new StringBuilder().append(loanRequest.getCreatedById()).append(",").append(loanRequest.getReviewedById());
                         UserProfileDto[] users = retrieveAllUsersByUserIdsService.fetchAllUsersByUsersIds(userIds.toString(), accessToken);
 
+                        if (loanRequest.getEmail() != null) {
                         List<String> emails = new ArrayList<>();
                         try {
                             emails = objectMapper.readValue(loanRequest.getEmail(), new TypeReference<List<String>>() {});
@@ -389,13 +391,13 @@ public class EmailNotificationService {
                                 emailNotificationsRepository.save(emailNotification);
                             }
                         }
+                        }
                     },executorService);
         }catch (Exception e){
             log.error("An error occurred: {}", e.getLocalizedMessage());
         }
     }
 
-    @SneakyThrows
     @Async("asyncTaskExecutor")
     public void sendLoanDisbursementEmailNotification(LoanModel loan, Double disbursedAmount) {
 
@@ -410,7 +412,7 @@ public class EmailNotificationService {
                             List<LoanRepaymentScheduleModel> repaymentSchedules = loanRepaymentScheduleRepository.findByLoanId(loan.getLoanId());
                             BigDecimal totalRepaymentAmount = calculateTotalLoanRepaymentAmount(repaymentSchedules);
 
-                            if (totalRepaymentAmount.compareTo(BigDecimal.ZERO) > 0) {
+                            if (totalRepaymentAmount.compareTo(BigDecimal.ZERO) > 0 && loan.getEmail() != null) {
 
                                 JSONArray repaymentScheduleArray = new JSONArray();
                                 repaymentSchedules.stream()
@@ -496,7 +498,6 @@ public class EmailNotificationService {
         }
     }
 
-    @SneakyThrows
     @Async("asyncTaskExecutor")
     public void sendNewLoanRequestsEmailNotification(LoanRequestModel loanRequest) {
         log.info("EmailNotificationService | sendNewLoanRequestsEmailNotification |  sending notifications for new loan requests...");
@@ -506,6 +507,7 @@ public class EmailNotificationService {
                         SecurityContextHolder.setContext(context);
                         UserProfileDto[] users = fetchAllUsersByPermission(LOAN_APPROVE_REJECT_PERMISSION);
 
+                        if (users != null) {
                         UserProfileDto userProfileDto = CommonUtil.getCurrentUserProfile();
                         List<Personalization> recipientEmails = new LinkedList<>();
                         for (UserProfileDto user : users) {
@@ -559,6 +561,7 @@ public class EmailNotificationService {
                                         .build();
                                 emailNotificationsRepository.save(emailNotification);
                             }
+                        }
                         }
                     },executorService);
         }catch (Exception e){
