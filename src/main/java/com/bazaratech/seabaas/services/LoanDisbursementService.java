@@ -72,12 +72,7 @@ public class LoanDisbursementService {
     private final EmailNotificationService emailNotificationService;
     private final InAppNotificationService inAppNotificationService;
     private final ChargeService chargeService;
-    private List<CustomerJournalDto.CreditEntries> principleDisbursementCreditEntries;
-    private List<CustomerJournalDto.DebitEntries> principleDisbursementDebitEntries;
-    private List<CustomerJournalDto.CreditEntries> chargeAndTaxCreditEntries;
-    private List<CustomerJournalDto.DebitEntries> chargeAndTaxDebitEntries;
-    private Collection<ChargeAndTaxModel> chargeAndTaxModels;
-    private Collection<EquityContributionModel> equityContributionModels;
+
     private AccountRetrieverClient accountRetrieverClient;
     private final LoanAssetRepository loanAssetRepository;
     private final AdditionalFacilityDetailsRepo additionalFacilityDetailsRepo;
@@ -127,12 +122,14 @@ public class LoanDisbursementService {
 
         UUID loanId = loanRequest.getLoanId();
         Collection<LoanDisbursementModel> updatedLoanDisbursementModels = new HashSet<>();
-        chargeAndTaxCreditEntries = new ArrayList<>();
-        chargeAndTaxDebitEntries = new ArrayList<>();
-        principleDisbursementCreditEntries = new ArrayList<>();
-        principleDisbursementDebitEntries = new ArrayList<>();
-        chargeAndTaxModels = new HashSet<>();
-        equityContributionModels = new HashSet<>();
+
+        List<CustomerJournalDto.CreditEntries> principleDisbursementCreditEntries = new ArrayList<>();
+        List<CustomerJournalDto.DebitEntries> principleDisbursementDebitEntries =  new ArrayList<>();;
+        List<CustomerJournalDto.CreditEntries> chargeAndTaxCreditEntries =  new ArrayList<>();
+        List<CustomerJournalDto.DebitEntries> chargeAndTaxDebitEntries = new ArrayList<>();
+        Collection<ChargeAndTaxModel> chargeAndTaxModels = new HashSet<>();
+        Collection<EquityContributionModel> equityContributionModels = new HashSet<>();;
+
         List<String> successfulJournalTransactionIds = new LinkedList<>();
         boolean isEquityContributionSufficientlyFunded = false;
         String disbursementType = (loanRequest.isTranchedDisbursementEnabled() ? "Tranch Disbursement" : "Principal Disbursement");
@@ -202,9 +199,9 @@ public class LoanDisbursementService {
                         updatedLoanDisbursementModels.add(disbursement);
 
                         // calculate and apply upfront charge deductions on loanRequest
-                        applyUpfrontChargeDeductionsOnLoanDisbursed(loanDetailDto, disbursement, productResponseDto, eventName);
+                        applyUpfrontChargeDeductionsOnLoanDisbursed(loanDetailDto, disbursement, productResponseDto, eventName, chargeAndTaxCreditEntries, chargeAndTaxDebitEntries, chargeAndTaxModels);
                         // calculate and apply upfront tax deductions on loanRequest
-                        applyUpfrontTaxDeductionsOnLoanDisbursed(loanDetailDto, disbursement, productResponseDto, eventName);
+                        applyUpfrontTaxDeductionsOnLoanDisbursed(loanDetailDto, disbursement, productResponseDto, eventName, chargeAndTaxCreditEntries, chargeAndTaxDebitEntries, chargeAndTaxModels);
                     });
 
             if (!updatedLoanDisbursementModels.isEmpty()) {
@@ -257,7 +254,7 @@ public class LoanDisbursementService {
                             && loanRequest.isEquityContributionRequired() && (loanRequest.getDisbursementAccountSource().equals(DisbursementAccountSourceEnum.ACCOUNT_INFORMATION_OF_ANY_OTHER_CUSTOMER) ||
                             loanRequest.getDisbursementAccountSource().equals(DisbursementAccountSourceEnum.SUSPENSE_ACCOUNT))) {
                         log.info("LoanDisbursementService | disburseLoanInTranchesToCustomer | TRANSFER THE PRINCIPAL LOAN AMOUNT TO CUSTOMER'S OTHER ACCOUNT");
-                        journalStatusResponse = transferEquityContributionAndPrincipalAmountToCustomerOtherAccount(loanRequest, chargeAndTaxCreditEntries, chargeAndTaxDebitEntries);
+                        journalStatusResponse = transferEquityContributionAndPrincipalAmountToCustomerOtherAccount(loanRequest, chargeAndTaxCreditEntries, chargeAndTaxDebitEntries, equityContributionModels);
                         successfulJournalTransactionIds.add(journalStatusResponse.getTransactionId());
                     } else {
                         journalStatusResponse = postJournalEntry(customerJournalDto);
@@ -267,7 +264,7 @@ public class LoanDisbursementService {
                     if (journalStatusResponse != null && journalStatusResponse.is_posting_success()) {
                         try {
                             persistLoanDisbursementUpdatesOnSuccessfulJournalPosting(loanRequest, loanDisbursements, loanMap, auditMetaInfoDto,
-                                    loanId, updatedLoanDisbursementModels, journalStatusResponse, customerJournalRequestString);
+                                    loanId, updatedLoanDisbursementModels, journalStatusResponse, customerJournalRequestString, equityContributionModels, chargeAndTaxModels);
                         } catch (Exception exception) {
                             log.error("LoanDisbursementService | disburseLoanInTranchesToCustomer | Exception occurred while persisting loan disbursements update into the database | Exception details: {}",
                                     exception.getLocalizedMessage());
@@ -298,7 +295,8 @@ public class LoanDisbursementService {
 
     @Transactional
     public void persistLoanDisbursementUpdatesOnSuccessfulJournalPosting(LoanRequestModel loanRequest, Collection<LoanDisbursementModel> loanDisbursements, Map<String, String> loanMap, AuditMetaInfoDto auditMetaInfoDto,
-                                                                         UUID loanId, Collection<LoanDisbursementModel> updatedLoanDisbursementModels, JournalResponseStatus journalStatusResponse, String customerJournalRequestString) {
+                                                                         UUID loanId, Collection<LoanDisbursementModel> updatedLoanDisbursementModels, JournalResponseStatus journalStatusResponse, String customerJournalRequestString,
+                                                                         Collection<EquityContributionModel> equityContributionModels, Collection<ChargeAndTaxModel> chargeAndTaxModels) {
         UserProfileDto userProfile = CommonUtil.getCurrentUserProfile();
 
         if (loanRequest.getLoanId() == null) {
@@ -341,7 +339,7 @@ public class LoanDisbursementService {
         if (loanId != null) {
             // log transaction requests payloads and responses into the respective disbursements records & chargesAndTax records
             updateAndSaveDisbursements(loanRequest, updatedLoanDisbursementModels, customerJournalRequestString, journalStatusResponse);
-            updateAndSaveChargesAndTaxes(loanRequest, customerJournalRequestString, journalStatusResponse);
+            updateAndSaveChargesAndTaxes(loanRequest, customerJournalRequestString, journalStatusResponse, chargeAndTaxModels);
             if (equityContributionModels != null && equityContributionModels.size() > 0) {
                 equityContributionModels.forEach(equityContributionRepository::save);
             }
@@ -395,7 +393,7 @@ public class LoanDisbursementService {
     }
 
     private void updateAndSaveChargesAndTaxes(LoanRequestModel loanRequest, String customerJournalRequestString,
-                                              JournalResponseStatus journalStatusResponse) {
+                                              JournalResponseStatus journalStatusResponse, Collection<ChargeAndTaxModel> chargeAndTaxModels) {
         chargeAndTaxModels
                 .forEach(chargeAndTaxModel -> {
                     chargeAndTaxModel.setJournalPosted(journalStatusResponse.is_posting_success());
@@ -460,7 +458,8 @@ public class LoanDisbursementService {
 
     public void applyUpfrontChargeDeductionsOnLoanDisbursed(final LoanDetailDto loanDetailDto, final LoanDisbursementModel loanDisbursement,
                                                             final ProductResponseDto productResponseDtos,
-                                                            AccountEventEnum eventName) {
+                                                            AccountEventEnum eventName, List<CustomerJournalDto.CreditEntries> chargeAndTaxCreditEntries,
+                                                            List<CustomerJournalDto.DebitEntries> chargeAndTaxDebitEntries, Collection<ChargeAndTaxModel> chargeAndTaxModels) {
 
         ResponseBodyWrapperDto<List<ChargeResponseDto>> chargesResponseWrapperDto = chargeService.getAllChargesByLoanIdOrRequestId(loanDetailDto.getId(), loanDetailDto.isRequest());
 
@@ -484,13 +483,13 @@ public class LoanDisbursementService {
                                         String revenueLedger = ledger.getLedgerCode();
                                         CustomerJournalDto.CreditEntries chargeCreditEntry = CustomerJournalDto.CreditEntries.builder()
                                                 .creditAmount(roundBigDecimalAmount(totalPayableCharge))
-                                                .creditNarration(String.format("%s - Management Fee - %s - Loan Ref: %s ", disbursementType, charge.getName(), loanDetailDto.getLoanAccount()))                                              .creditAccountNumber(revenueLedger)
+                                                .creditNarration(String.format("%s - %s - Loan Ref: %s ", disbursementType, charge.getName(), loanDetailDto.getLoanAccount()))                                              .creditAccountNumber(revenueLedger)
                                                 .build();
 
                                         // create debit entry - that will later be posted to the journal
                                         CustomerJournalDto.DebitEntries chargeDebitEntry = CustomerJournalDto.DebitEntries.builder()
                                                 .debitAmount(roundBigDecimalAmount(totalPayableCharge))
-                                                .debitNarration(String.format("%s - Management Fee - %s deduction for Loan Ref: %s ", disbursementType, charge.getName(), loanDetailDto.getLoanAccount()))
+                                                .debitNarration(String.format("%s - %s deduction for Loan Ref: %s ", disbursementType, charge.getName(), loanDetailDto.getLoanAccount()))
                                                 .debitAccountNumber(loanDetailDto.getDisbursementAcct())
                                                 .build();
 
@@ -514,13 +513,13 @@ public class LoanDisbursementService {
                                                             if (totalPayableTax.compareTo(BigDecimal.ZERO) > 0) {
                                                                 CustomerJournalDto.CreditEntries taxCreditEntry = CustomerJournalDto.CreditEntries.builder()
                                                                         .creditAmount(roundBigDecimalAmount(totalPayableTax))
-                                                                        .creditNarration(String.format("%s - %s applicable to %s  Management Fee - Loan Ref: %s ", disbursementType, applicableTax.getTaxName(), charge.getName(), loanDetailDto.getLoanAccount()))
+                                                                        .creditNarration(String.format("%s - %s applicable to - Loan Ref: %s ", disbursementType, applicableTax.getTaxName(), loanDetailDto.getLoanAccount()))
                                                                         .creditAccountNumber(taxResponseBodyDto.getData().getTax_impacted_ledgers().get(0).getLedger_code())
                                                                         .build();
 
                                                                 CustomerJournalDto.DebitEntries taxDebitEntry = CustomerJournalDto.DebitEntries.builder()
                                                                         .debitAmount(roundBigDecimalAmount(totalPayableTax))
-                                                                        .debitNarration(String.format("%s - %s applicable to %s  Management Fee - Loan Ref: %s ", disbursementType, applicableTax.getTaxName(), charge.getName(), loanDetailDto.getLoanAccount()))
+                                                                        .debitNarration(String.format("%s - %s applicable to  - Loan Ref: %s ", disbursementType, applicableTax.getTaxName(), loanDetailDto.getLoanAccount()))
                                                                         .debitAccountNumber(loanDetailDto.getDisbursementAcct())
                                                                         .build();
 
@@ -546,7 +545,8 @@ public class LoanDisbursementService {
 
     @Transactional
     public void applyUpfrontTaxDeductionsOnLoanDisbursed(final LoanDetailDto loanDetailDto, final LoanDisbursementModel disbursementModel, final ProductResponseDto productResponseDto,
-                                                         AccountEventEnum eventName) {
+                                                         AccountEventEnum eventName,  List<CustomerJournalDto.CreditEntries> chargeAndTaxCreditEntries,
+                                                         List<CustomerJournalDto.DebitEntries> chargeAndTaxDebitEntries, Collection<ChargeAndTaxModel> chargeAndTaxModels) {
 
         String accessToken = CommonUtil.getCurrentUserToken();
         String disbursementType = (loanDetailDto.isTranchEnabled() ? "Tranch Disbursement" : "Principal Disbursement");
@@ -1024,7 +1024,7 @@ public class LoanDisbursementService {
      *  DR customer pri. A/C with principle + equity
      *  CR Disbursement A/C with principle + equity
      */
-    private JournalResponseStatus transferEquityContributionAndPrincipalAmountToCustomerOtherAccount(LoanRequestModel loanRequest, List<CustomerJournalDto.CreditEntries> primaryCreditEntries, List<CustomerJournalDto.DebitEntries> primaryDebitEntries) {
+    private JournalResponseStatus transferEquityContributionAndPrincipalAmountToCustomerOtherAccount(LoanRequestModel loanRequest, List<CustomerJournalDto.CreditEntries> primaryCreditEntries, List<CustomerJournalDto.DebitEntries> primaryDebitEntries, Collection<EquityContributionModel> equityContributionModels) {
         log.info("LoanDisbursementService | transferEquityContributionAmount |  initiating equity contribution deductions for loan request id [{}] ", loanRequest.getRequestId());
         JournalResponseStatus journalResponse = null;
         Optional<EquityContributionModel> equity = equityContributionRepository.findEquityByRequestId(loanRequest.getRequestId());
