@@ -445,12 +445,20 @@ public class LoanService {
 
             LoanModel loan = getDisbursedLoan(loanId);
 
-            validateCustomerAndProductDetails(request.getLoan(), loan);
+//            validateCustomerAndProductDetails(request.getLoan(), loan);
 
             LoanOutstandingBalanceDto loanOutstandingBalanceDto = loanOutstandingBalanceCalculator.calculate(loan, token);
 
             LoanRequestModel loanRequestModel = modelMapper.map(request.getLoan(), LoanRequestModel.class);
             loanRequestModel.setIsDisburseNotReq(false);
+            //This check is to ensure that customer details and product details can't be changed
+            loanRequestModel.setCustomerId(loan.getCustomerId());
+            loanRequestModel.setAcctNo(loan.getAcctNo());
+            loanRequestModel.setCustomerName(loan.getCustomerName());
+            loanRequestModel.setProductId(loan.getProductId());
+            loanRequestModel.setProductName(loan.getProductName());
+            loanRequestModel.setBvn(loan.getBvn());
+
             validateNewPrincipalAndUpdateLoanRequest(request.getLoan().getPrincipal(), loanOutstandingBalanceDto.getTotalPrincipalOwed(), loanRequestModel);
 
             Integer tenorValue;
