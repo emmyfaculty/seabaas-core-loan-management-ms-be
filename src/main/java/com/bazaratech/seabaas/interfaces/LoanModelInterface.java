@@ -258,9 +258,6 @@ public interface LoanModelInterface {
         String getDisbursed();
         void setDisbursed(String disbursed);
 
-        Timestamp getCustomStartDate();
-        void setCustomStartDate(Timestamp customStartDate);
-
         Integer getCustomTenor();
         void setCustomTenor(Integer customTenor);
 

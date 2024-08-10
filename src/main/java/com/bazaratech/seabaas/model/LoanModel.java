@@ -135,7 +135,7 @@ public class LoanModel implements LoanModelInterface, Serializable {
     private String notificationChannel;
 
     @Column(name = "lm_email")
-    private List<String> emails;
+    private String email;
 
     @Column(name = "lm_repayment_channel")
     private String repaymentChannel;
@@ -305,10 +305,6 @@ public class LoanModel implements LoanModelInterface, Serializable {
 
     @Column(name = "lm_disbursed")
     private String disbursed;
-
-    @Column(name = "lm_custom_start_date")
-    @Temporal(TemporalType.TIMESTAMP)
-    private Timestamp customStartDate;
 
     @Column(name = "lm_custom_tenor")
     private Integer customTenor;

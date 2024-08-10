@@ -25,6 +25,7 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.domain.Specification;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.annotation.Secured;
 import org.springframework.stereotype.Service;
 
 
@@ -670,7 +671,7 @@ public class OverdraftService {
         List<OverdraftContractModel> activeOverdraftContracts = overdraftContractRepository.findAllByStatus(OverdraftContractStatus.ACTIVE);
         
         // check for expired overdraft contracts and set to expired
-        for (OverdraftContractModel overdraftContract : activeOverdraftContracts) {
+        for (OverdraftContractModel overdraftContract : activeOverdraftContracts) { // change to tenor 
            if(overdraftContract.getExpiryDate() != null && overdraftContract.getExpiryDate().isBefore(LocalDateTime.now())){
                overdraftContract.setStatus(OverdraftContractStatus.EXPIRED);
                overdraftContractRepository.save(overdraftContract);

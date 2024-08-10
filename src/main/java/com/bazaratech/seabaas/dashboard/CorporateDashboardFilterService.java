@@ -110,7 +110,7 @@ public class CorporateDashboardFilterService {
                     return loanResponse;
                 });
         systemsAuditUtil.populateSuccessCall(auditLogPublisherService, "",""
-                ,startTime,"dashboard-filter", changedFields.toString(), null, "", "", httpServletRequest);
+                ,startTime,"dashboard-filter", changedFields.toString(), null, "", "","","","","", httpServletRequest);
         return new ResponseBodyWrapperDto<>(createResponseStatusDto(), loans);
     }
 
@@ -153,7 +153,7 @@ public class CorporateDashboardFilterService {
             return loanResponse;
         });
         systemsAuditUtil.populateSuccessCall(auditLogPublisherService,
-                "","",startTime,"dashboard-loan-record-filters", changedFields.toString(), null, "", "", httpServletRequest);
+                "","",startTime,"dashboard-loan-record-filters", changedFields.toString(), null, "", "","","","","", httpServletRequest);
         return new ResponseBodyWrapperDto<>(createResponseStatusDto(), loanDtoPage);
     }
 
@@ -165,7 +165,7 @@ public class CorporateDashboardFilterService {
 
         return applyLoanRecordFilters(loanStatuses,
                 productIds, branch, approvedBy, createdBy,
-                 startDate, endDate,
+                startDate, endDate,
                 PRODUCT_TYPE_NAME, acctOrLoanAcctNo, pageable, loanRepository);
     }
 
@@ -192,7 +192,7 @@ public class CorporateDashboardFilterService {
             return loanResponse;
         });
         systemsAuditUtil.populateSuccessCall(auditLogPublisherService,
-                "","",startTime,"dashboard-loan-request-filter", changedFields.toString(), null, "", "", httpServletRequest);
+                "","",startTime,"dashboard-loan-request-filter", changedFields.toString(), null, "", "","","","","", httpServletRequest);
         return new ResponseBodyWrapperDto<>(createResponseStatusDto(), loanDtoPage);
     }
 

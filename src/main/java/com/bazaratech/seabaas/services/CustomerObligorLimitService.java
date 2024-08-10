@@ -6,6 +6,7 @@ import com.bazaratech.seabaas.repository.CustomerObligorLimitRepository;
 import com.bazaratech.seabaas.repository.LoanRepository;
 import com.bazaratech.seabaas.repository.OverdraftContractRepository;
 import com.bazaratech.seabaas.util.CommonUtil;
+import org.springframework.security.access.annotation.Secured;
 import org.springframework.stereotype.Service;
 
 import java.math.BigDecimal;
@@ -25,6 +26,7 @@ public class CustomerObligorLimitService {
         this.loanRepository = loanRepository;
         this.overdraftContractRepository = overdraftContractRepository;
     }
+
 
     public CustomerObligorLimitDto updateCustomerObligorLimit(CustomerObligorLimitDto customerObligorLimitDto) {
 
