@@ -47,7 +47,6 @@ public class PerformanceConfigurationService {
         this.performanceConfigurationRepository = performanceConfigurationRepository;
     }
 
-    @Secured("SUPER_ADMIN") //Only a super admin should be able to update or create performance criteria
     public PerformanceConfigurationModel createPerfomanceConfiguration(
             PerfomanceConfigurationDto perfomanceConfigurationDto) {
 

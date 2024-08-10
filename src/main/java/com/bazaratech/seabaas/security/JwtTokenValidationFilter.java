@@ -68,7 +68,6 @@ public class JwtTokenValidationFilter extends OncePerRequestFilter {
                     token,
                     permissions);
 
-
             authenticationToken.setDetails(
                     new WebAuthenticationDetailsSource().buildDetails(request)
             );

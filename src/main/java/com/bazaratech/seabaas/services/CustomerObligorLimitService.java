@@ -27,8 +27,7 @@ public class CustomerObligorLimitService {
         this.overdraftContractRepository = overdraftContractRepository;
     }
 
-    @Secured({"SUPER_ADMIN", "AUTHORIZE_BOOKING_OR_RESTRUCTURING_REQUEST_OR_LIQUIDATION_OR_WRITE_OFF_REQUESTS",
-            "AUTORIZE_BOOKING_OR_RESTRUCTURING_REQUEST_OR_LIQUIDATION_OR_WRITE_OFF_REQUESTS"})
+
     public CustomerObligorLimitDto updateCustomerObligorLimit(CustomerObligorLimitDto customerObligorLimitDto) {
 
         Optional<CustomerObligorLimitModel> customerObligorLimitModelOptional  = customerObligorLimitRepository.findByCustomerId(customerObligorLimitDto.getCustomerId());

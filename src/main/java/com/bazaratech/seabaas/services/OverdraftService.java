@@ -89,8 +89,6 @@ public class OverdraftService {
         this.loanDisbursementService = loanDisbursementService;
     }
 
-    @Secured({"SUPER_ADMIN", "AUTHORIZE_BOOKING_OR_RESTRUCTURING_REQUEST_OR_LIQUIDATION_OR_WRITE_OFF_REQUESTS",
-        "AUTORIZE_BOOKING_OR_RESTRUCTURING_REQUEST_OR_LIQUIDATION_OR_WRITE_OFF_REQUESTS"})
     public OverdraftContractModel createOverdraftContract(OverdraftContractDto overdraftContractDto) {
 
         ProductResponseDto productResponseDto;

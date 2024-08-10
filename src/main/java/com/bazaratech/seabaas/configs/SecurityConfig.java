@@ -22,7 +22,7 @@ import org.springframework.security.web.authentication.UsernamePasswordAuthentic
 
 @Configuration
 @EnableWebSecurity
-@EnableMethodSecurity(prePostEnabled = true, securedEnabled = true, jsr250Enabled = true)
+//@EnableMethodSecurity(prePostEnabled = true, securedEnabled = true, jsr250Enabled = true)
 public class SecurityConfig {
 
 
@@ -42,7 +42,6 @@ public class SecurityConfig {
                     auth.requestMatchers("/api/v1/overdraft/overdraft-transaction-notification").permitAll();
                     auth.requestMatchers("/swagger-ui/**").permitAll();
                     auth.requestMatchers("/loan-management-api-docs/**").permitAll();
-                    //auth.requestMatchers("/api/v1/EOD/run").permitAll();
                     auth.anyRequest().authenticated();
                 });
 
@@ -53,7 +52,7 @@ public class SecurityConfig {
     @Bean
     public AuthenticationManager noopAuthenticationManager() {
         return authentication -> {
-            throw new AuthenticationServiceException("Authentication is disabled");
+            throw new AuthenticationServiceException("Authentication is from external service");
         };
     }
 

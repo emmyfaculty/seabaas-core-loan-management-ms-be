@@ -33,6 +33,7 @@ import org.springframework.beans.propertyeditors.UUIDEditor;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor;
+import org.springframework.security.access.annotation.Secured;
 import org.springframework.security.task.DelegatingSecurityContextAsyncTaskExecutor;
 import org.springframework.security.task.DelegatingSecurityContextTaskExecutor;
 import org.springframework.web.bind.WebDataBinder;
@@ -96,6 +97,7 @@ public class EODController {
         binder.registerCustomEditor(UUID.class, new UUIDEditor());
     }
 
+    //@Secured({"SUPER_ADMIN"})
     @PostMapping(value = "/run", consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<EODResponseDto> runEodSerivce(@RequestHeader("Authorization") String authorizationHeader, @RequestBody @Valid List<EODRunTriggerDto> eodRequestDto) {
 

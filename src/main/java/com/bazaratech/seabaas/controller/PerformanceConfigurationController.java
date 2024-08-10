@@ -16,6 +16,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.beans.propertyeditors.UUIDEditor;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.annotation.Secured;
 import org.springframework.web.bind.WebDataBinder;
 import org.springframework.web.bind.annotation.CrossOrigin;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -53,6 +54,7 @@ public class PerformanceConfigurationController {
         binder.registerCustomEditor(UUID.class, new UUIDEditor());
     }
 
+   // @Secured("SUPER_ADMIN") //Only a super admin should be able to update or create performance criteria
     @PostMapping(value = "/create-perfomance-configuration", consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<PerformanceConfigurationModel> createPerfomanceConfiguration(
             @RequestBody @Valid PerfomanceConfigurationDto perfomanceConfigurationDto,
