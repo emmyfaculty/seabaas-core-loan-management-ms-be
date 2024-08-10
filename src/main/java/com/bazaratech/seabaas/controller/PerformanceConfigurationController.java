@@ -58,7 +58,9 @@ public class PerformanceConfigurationController {
     @PostMapping(value = "/create-perfomance-configuration", consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<PerformanceConfigurationModel> createPerfomanceConfiguration(
             @RequestBody @Valid PerfomanceConfigurationDto perfomanceConfigurationDto,
-            HttpServletRequest httpServletRequest) {   
+            HttpServletRequest httpServletRequest) {
+
+        CommonUtil.validateThatUserIsSuperAdmin();
 
         UserProfileDto userProfile = CommonUtil.getCurrentUserProfile();
         

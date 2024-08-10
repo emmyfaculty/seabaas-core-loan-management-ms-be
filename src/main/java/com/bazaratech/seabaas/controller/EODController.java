@@ -103,6 +103,8 @@ public class EODController {
 
        HttpServletRequest httpServletRequest = CommonUtil.getCurrentHttpServletRequest();
 
+       CommonUtil.validateThatUserIsSuperAdmin();
+
 
         Map<String, String> loanMap = new HashMap<>();
 

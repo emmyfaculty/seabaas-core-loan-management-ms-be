@@ -42,6 +42,7 @@ public class CustomerObligorLimitController {
             @RequestBody @Valid CustomerObligorLimitDto customerObligorLimitDto,
             HttpServletRequest httpServletRequest) {
 
+        CommonUtil.validateThatUserHasTheLoanAuthorizerAuthority();
 
         ResponseStatusDto statusDto = new ResponseStatusDto();
 

@@ -805,6 +805,39 @@ public class CommonUtil {
         };
     }
 
+    public static void validateThatUserIsSuperAdmin() {
+
+        UserProfileDto userProfileDto = getCurrentUserProfile();
+
+        String errorMessage = "";
+        if (userProfileDto.getIs_superuser()) {
+            return;
+        } else {
+            errorMessage = "User lacks the right permission to authorize transaction";
+        }
+
+        throw new LoanModificationException("Access denied: " + errorMessage,
+                HttpStatus.FORBIDDEN);
+    }
+
+    public static void validateThatUserHasTheLoanAuthorizerAuthority() {
+
+        UserProfileDto userProfileDto = getCurrentUserProfile();
+
+        String errorMessage = "";
+        if (userProfileDto.getIs_superuser()) {
+            return;
+        }
+
+        if (userProfileDto.getPermissions().contains(REVIEW_LOAN_MODIFICATION_REQUEST_AUTHORITY)) {
+            return;
+        } else {
+            errorMessage = "User lacks the right permission to authorize transaction";
+        }
+
+        throw new LoanModificationException("Access denied: " + errorMessage,
+                HttpStatus.FORBIDDEN);
+    }
 
     public static boolean validatePortfolioLimit(ProductResponseDto product,
                                                  LoanRequestRepository loanRequestRepository,
