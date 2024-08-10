@@ -8,10 +8,12 @@ import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
+import com.bazaratech.seabaas.util.CommonUtil;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.annotation.Secured;
 import org.springframework.stereotype.Service;
 
 import com.bazaratech.seabaas.client.user.UserProfileDto;
@@ -45,6 +47,7 @@ public class PerformanceConfigurationService {
         this.performanceConfigurationRepository = performanceConfigurationRepository;
     }
 
+    @Secured("SUPER_ADMIN") //Only a super admin should be able to update or create performance criteria
     public PerformanceConfigurationModel createPerfomanceConfiguration(
             PerfomanceConfigurationDto perfomanceConfigurationDto) {
 

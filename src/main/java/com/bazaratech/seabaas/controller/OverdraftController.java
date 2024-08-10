@@ -68,8 +68,6 @@ public class OverdraftController {
     public ResponseEntity<OverdraftContractModel> createOverdraftContract(
             @RequestBody @Valid OverdraftContractDto overdraftContractDto) {
 
-        CommonUtil.validateThatUserHasTheLoanAuthorizerAuthority();
-
         return ResponseEntity.ok(overdraftService.createOverdraftContract(overdraftContractDto));
                    
     }

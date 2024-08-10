@@ -579,8 +579,6 @@ public class LoanController {
     public ResponseEntity<ResponseStatusDto> updateRelationshipOfficer(@PathVariable("loanId") UUID loanId,
                                                                               @RequestBody UpdateLoanRelationshipOfficerRequestDto request) {
 
-        CommonUtil.validateThatUserHasTheLoanAuthorizerAuthority();
-
         ResponseStatusDto statusDto = new ResponseStatusDto();
 
         Boolean result = loanService.updateLoanRelationshipOfficer(request, loanId);
