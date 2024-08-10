@@ -229,35 +229,38 @@ public class LoanDisbursementService {
                 journalStatusResponse = postJournalEntry(customerJournalDto);
                 successfulJournalTransactionIds.add(journalStatusResponse.getTransactionId());
                 if (journalStatusResponse != null && journalStatusResponse.is_posting_success()) {
-                    customerJournalDto = CustomerJournalDto.builder()
-                            .requestId(UUID.randomUUID().toString())
-                            .initiatedBy(loanRequest.getCreatedBy())
-                            .approvedBy(loanRequest.getReviewedBy())
-                            .transactionCategory(TRANSACTION_CATEGORY)
-                            .transactionSource(TRANSACTION_SOURCE)
-                            .transactionSubSource(TRANSACTION_SUBSOURCE)
-                            .initiatedByBranchCode(loanRequest.getInitiatorBranch())
-                            .approvedByBranchCode(loanRequest.getReviewerBranch())
-                            .thirdPartySource(SYSTEM_NAME)
-                            .initiatedDate(getUTCDateTimeStamp())
-                            .currencyCode(loanRequest.getCurrency())
-                            .approvedDate(getUTCDateTimeStamp())
-                            .valueDate(getUTCDateTimeStamp())
-                            .loanContractId(loanRequest.getLoanAccount())
-                            .isFuture(false)
-                            .isCrossCurrency(true)
-                            .creditEntries(chargeAndTaxCreditEntries)
-                            .debitEntries(chargeAndTaxDebitEntries)
-                            .build();
+                    if(!chargeAndTaxCreditEntries.isEmpty() && !chargeAndTaxDebitEntries.isEmpty()) {
+                        customerJournalDto = CustomerJournalDto.builder()
+                                .requestId(UUID.randomUUID().toString())
+                                .initiatedBy(loanRequest.getCreatedBy())
+                                .approvedBy(loanRequest.getReviewedBy())
+                                .transactionCategory(TRANSACTION_CATEGORY)
+                                .transactionSource(TRANSACTION_SOURCE)
+                                .transactionSubSource(TRANSACTION_SUBSOURCE)
+                                .initiatedByBranchCode(loanRequest.getInitiatorBranch())
+                                .approvedByBranchCode(loanRequest.getReviewerBranch())
+                                .thirdPartySource(SYSTEM_NAME)
+                                .initiatedDate(getUTCDateTimeStamp())
+                                .currencyCode(loanRequest.getCurrency())
+                                .approvedDate(getUTCDateTimeStamp())
+                                .valueDate(getUTCDateTimeStamp())
+                                .loanContractId(loanRequest.getLoanAccount())
+                                .isFuture(false)
+                                .isCrossCurrency(true)
+                                .creditEntries(chargeAndTaxCreditEntries)
+                                .debitEntries(chargeAndTaxDebitEntries)
+                                .build();
+
+                        journalStatusResponse = postJournalEntry(customerJournalDto);
+                        successfulJournalTransactionIds.add(journalStatusResponse.getTransactionId());
+                    }
+
                     //sb: logic to disburse loan that has equity contribution.
                     if (isEquityContributionSufficientlyFunded
                             && loanRequest.isEquityContributionRequired() && (loanRequest.getDisbursementAccountSource().equals(DisbursementAccountSourceEnum.ACCOUNT_INFORMATION_OF_ANY_OTHER_CUSTOMER) ||
                             loanRequest.getDisbursementAccountSource().equals(DisbursementAccountSourceEnum.SUSPENSE_ACCOUNT))) {
                         log.info("LoanDisbursementService | disburseLoanInTranchesToCustomer | TRANSFER THE PRINCIPAL LOAN AMOUNT TO CUSTOMER'S OTHER ACCOUNT");
                         journalStatusResponse = transferEquityContributionAndPrincipalAmountToCustomerOtherAccount(loanRequest, chargeAndTaxCreditEntries, chargeAndTaxDebitEntries, equityContributionModels);
-                        successfulJournalTransactionIds.add(journalStatusResponse.getTransactionId());
-                    } else {
-                        journalStatusResponse = postJournalEntry(customerJournalDto);
                         successfulJournalTransactionIds.add(journalStatusResponse.getTransactionId());
                     }
 
@@ -286,6 +289,13 @@ public class LoanDisbursementService {
                 }
             }
         } catch (Exception exception) {
+            int index = 0;
+            if (successfulJournalTransactionIds != null && successfulJournalTransactionIds.size() > 0) {
+                while (index < successfulJournalTransactionIds.size()) {
+                    journalReversal(successfulJournalTransactionIds.get(index));
+                    index++;
+                }
+            }
             loanRequest.setLoanAccount(null);
             loanRequestRepository.save(loanRequest);
             log.error("LoanDisbursementService | disburseLoanInTranchesToCustomer | loanRequest disbursement error: ", exception);
