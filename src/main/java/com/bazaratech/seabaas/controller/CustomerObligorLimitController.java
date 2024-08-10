@@ -15,6 +15,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.annotation.Secured;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
 
@@ -34,12 +35,12 @@ public class CustomerObligorLimitController {
         this.retrieveUserDetailsService = retrieveUserDetailsService;
     }
 
+    //@Secured({"SUPER_ADMIN", "AUTHORIZE_BOOKING_OR_RESTRUCTURING_REQUEST_OR_LIQUIDATION_OR_WRITE_OFF_REQUESTS",
+    //        "AUTORIZE_BOOKING_OR_RESTRUCTURING_REQUEST_OR_LIQUIDATION_OR_WRITE_OFF_REQUESTS"})
     @PostMapping(consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<ResponseBodyWrapperDto<CustomerObligorLimitDto>> setCustomerObligorLimit(
             @RequestBody @Valid CustomerObligorLimitDto customerObligorLimitDto,
             HttpServletRequest httpServletRequest) {
-
-        UserProfileDto userProfile = CommonUtil.getCurrentUserProfile();
 
         CommonUtil.validateThatUserHasTheLoanAuthorizerAuthority();
 

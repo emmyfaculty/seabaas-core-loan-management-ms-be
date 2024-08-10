@@ -89,8 +89,7 @@ public class CommonUtil {
     public static final String CUSTOMER_CATEGORY = "Individual";
     public static final String WAIVER_REQUEST_AUTHORITY = "INITIATE_LOAN_WAIVER_REQUESTS";
     public static final String AUTHORIZE_WAIVER_REQUEST_AUTHORITY = "AUTHORIZE_LOAN_WAIVER_REQUESTS";
-    public static final String LOAN_MODIFICATION_REQUEST_AUTHORITY = "CREATE_OR_MODIFICATION_OR_RE_AND_DE_ACTIVATION_CREDIT_PRODUCT";
-    public static final String REVIEW_LOAN_MODIFICATION_REQUEST_AUTHORITY = "AUTHORIZE_CREDIT_PRODUCT_CREATION_OR_MODIFICATION_OR_RE_AND_DE_ACTIVATION_REQUESTS";
+     public static final String REVIEW_LOAN_MODIFICATION_REQUEST_AUTHORITY = "AUTHORIZE_CREDIT_PRODUCT_CREATION_OR_MODIFICATION_OR_RE_AND_DE_ACTIVATION_REQUESTS";
 
     static LoanResponseBodyDto loanResponse = new LoanResponseBodyDto();
     private static final ObjectMapper mapper = new ObjectMapper().registerModule(new JavaTimeModule());
@@ -806,6 +805,21 @@ public class CommonUtil {
         };
     }
 
+    public static void validateThatUserIsSuperAdmin() {
+
+        UserProfileDto userProfileDto = getCurrentUserProfile();
+
+        String errorMessage = "";
+        if (userProfileDto.getIs_superuser()) {
+            return;
+        } else {
+            errorMessage = "User lacks the right permission to authorize transaction";
+        }
+
+        throw new LoanModificationException("Access denied: " + errorMessage,
+                HttpStatus.FORBIDDEN);
+    }
+
     public static void validateThatUserHasTheLoanAuthorizerAuthority() {
 
         UserProfileDto userProfileDto = getCurrentUserProfile();
@@ -818,7 +832,7 @@ public class CommonUtil {
         if (userProfileDto.getPermissions().contains(REVIEW_LOAN_MODIFICATION_REQUEST_AUTHORITY)) {
             return;
         } else {
-            errorMessage = "User lacks the right permission to authorize modification";
+            errorMessage = "User lacks the right permission to authorize transaction";
         }
 
         throw new LoanModificationException("Access denied: " + errorMessage,
