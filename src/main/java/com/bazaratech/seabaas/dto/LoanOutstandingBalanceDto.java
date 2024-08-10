@@ -10,6 +10,7 @@ import lombok.Setter;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.HashMap;
 import java.util.List;
 
@@ -21,7 +22,16 @@ public class LoanOutstandingBalanceDto {
     private BigDecimal totalPrincipalOwed;
     private BigDecimal totalFeesAndTaxesOwed;
     private BigDecimal totalInterestOwed;
-    private BigDecimal totalPenalty;
+    private BigDecimal totalFullTermInterest;
+    private BigDecimal totalOutstandingPenalty;
+    private BigDecimal totalPrincipalPaid;
+    private BigDecimal totalInterestPaid;
+    private BigDecimal totalPenaltyCharged;
+    private BigDecimal totalPenaltyPaid;
+    private LocalDate moratoriumExpiryDate;
+    private boolean isMoratoriumPeriodActive;
+    private LocalDateTime nextRepaymentDate;
+    private BigDecimal pastDueObligationAmount;
     private int remainingRepaymentPeriods;
     private int remainingTenorCountInDays;
     @JsonProperty(access = JsonProperty.Access.WRITE_ONLY)

@@ -118,6 +118,7 @@ public class OverdraftService {
             accountUUID = accountdetails.getBody().getValue().getAccountUUID();
 
             // check if overdraft contract already exists
+
            if(!overdraftContractRepository.findByAccountUUIDAndStatusIn(accountUUID, List.of(OverdraftContractStatus.ACTIVE, OverdraftContractStatus.INACTIVE)).isEmpty()) {
                 throw new InternalErrorException("Overdraft contract already exists for account");
             }
@@ -670,7 +671,7 @@ public class OverdraftService {
         List<OverdraftContractModel> activeOverdraftContracts = overdraftContractRepository.findAllByStatus(OverdraftContractStatus.ACTIVE);
         
         // check for expired overdraft contracts and set to expired
-        for (OverdraftContractModel overdraftContract : activeOverdraftContracts) {
+        for (OverdraftContractModel overdraftContract : activeOverdraftContracts) { // change to tenor 
            if(overdraftContract.getExpiryDate() != null && overdraftContract.getExpiryDate().isBefore(LocalDateTime.now())){
                overdraftContract.setStatus(OverdraftContractStatus.EXPIRED);
                overdraftContractRepository.save(overdraftContract);

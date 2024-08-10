@@ -14,6 +14,8 @@ import com.bazaratech.seabaas.repository.EmailNotificationsRepository;
 import com.bazaratech.seabaas.repository.LoanRepaymentScheduleRepository;
 import com.bazaratech.seabaas.util.CommonUtil;
 import com.bazaratech.seabaas.util.Constants;
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.SneakyThrows;
@@ -24,13 +26,21 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.ResponseEntity;
 import org.springframework.scheduling.annotation.Async;
+import org.springframework.security.concurrent.DelegatingSecurityContextExecutorService;
+import org.springframework.security.core.context.SecurityContext;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 
 import java.time.LocalDateTime;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.LinkedList;
 import java.util.List;
 import java.math.BigDecimal;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
 
 @Service
 @Slf4j
@@ -59,6 +69,7 @@ public class EmailNotificationService {
     private String responseDeadline;
     @Value("${notifications.email.templateCodes.loan-modified-template}")
     private String loanModifiedTemplate;
+    private final ExecutorService executorService = new DelegatingSecurityContextExecutorService(Executors.newCachedThreadPool());
 
     @Autowired
     public EmailNotificationService(final ObjectMapper objectMapper, final LoanRepaymentScheduleRepository loanRepaymentScheduleRepository,
@@ -103,372 +114,455 @@ public class EmailNotificationService {
     }
 
     @SneakyThrows
-    @Async
+    @Async("asyncTaskExecutor")
     public void sendEmailNotificationOnSuccessfulLoanApprovalAction(LoanModel loan) {
 
         log.info("EmailNotificationService | sendEmailNotificationOnSuccessfulLoanApprovalAction |  sending loan approval notification emails for loan ID [{}]", loan.getLoanId());
+        try {
+            CompletableFuture.runAsync(() -> {
+                        SecurityContext context = SecurityContextHolder.getContext();
+                        SecurityContextHolder.setContext(context);
 
-        String accessToken = CommonUtil.getCurrentUserToken();
-        StringBuilder userIds = new StringBuilder().append(loan.getCreatedById()).append(",").append(loan.getReviewedById());
-        List<UserProfileDto> users = retrieveAllUsersByUserIdsService.fetchAllUsersByUsersIds(userIds.toString(), accessToken);
+                        String accessToken = CommonUtil.getCurrentUserToken();
+                        StringBuilder userIds = new StringBuilder().append(loan.getCreatedById()).append(",").append(loan.getReviewedById());
+                        UserProfileDto[] users = retrieveAllUsersByUserIdsService.fetchAllUsersByUsersIds(userIds.toString(), accessToken);
 
-        List<LoanRepaymentScheduleModel> repaymentSchedules = loanRepaymentScheduleRepository.findByLoanId(loan.getLoanId());
-        BigDecimal totalRepaymentAmount = calculateTotalLoanRepaymentAmount(repaymentSchedules);
+                        List<LoanRepaymentScheduleModel> repaymentSchedules = loanRepaymentScheduleRepository.findByLoanId(loan.getLoanId());
+                        BigDecimal totalRepaymentAmount = calculateTotalLoanRepaymentAmount(repaymentSchedules);
 
-        for (String email : loan.getEmails()) {
-            UserProfileDto customer = new UserProfileDto();
-            customer.setFirstname(loan.getCustomerName());
-            customer.setIs_staff(false);
-            customer.setEmail(email);
-            users.add(customer);
-        }
+                        List<String> emails = new ArrayList<>();
+                        try {
+                            emails = objectMapper.readValue(loan.getEmail(), new TypeReference<List<String>>() {});
+                        } catch (JsonProcessingException e) {
+                            log.error("An error occurred: {}", e.getLocalizedMessage());
+                        }
 
-        if (totalRepaymentAmount.compareTo(BigDecimal.ZERO) > 0) {
-            for (UserProfileDto user : users) {
-                if (user.getEmail() != null) {
-                    JSONObject requestData = new JSONObject();
-                    requestData.put("bankStaffName", "");
-                    if (user.getIs_staff()) {
-                        requestData.put("bankStaffName", user.getFirstname() + " " + user.getLastname());
-                    }
-                    requestData.put("customerAccountNumber", loan.getDisburseAcct());
-                    requestData.put("customerAccountName", loan.getCustomerName());
-                    requestData.put("productName", loan.getProductName());
-                    requestData.put("loanAmount", String.valueOf(loan.getPrincipal()));
-                    requestData.put("totalAmount", totalRepaymentAmount);
-                    requestData.put("currencyCode", loan.getCurrency());
-                    requestData.put("transactionAmount", "");
-                    requestData.put("loanPeriod", loan.getTenorValue() + " " + loan.getTenorPeriod());
-                    requestData.put("rateByPercentage", String.valueOf(loan.getInterestRate()));
-                    requestData.put("status", loan.getStatus());
-                    requestData.put("initiatorName", loan.getCreatedBy());
 
-                    EmailNotificationRequestDto emailNotificationRequestDto = new EmailNotificationRequestDto();
-                    emailNotificationRequestDto.setMedium(EMAIL_MEDIUM);
-                    emailNotificationRequestDto.setService(Constants.SYSTEM_NAME);
-                    emailNotificationRequestDto.setSubject("Loan Notification Notification");
-                    emailNotificationRequestDto.setRecipient(user.getEmail());
-                    emailNotificationRequestDto.setData(requestData.toMap());
-                    emailNotificationRequestDto.setTemplateCode(loanRequestApprovedTemplate);
+                        for (String email : emails) {
+                            UserProfileDto customer = new UserProfileDto();
+                            customer.setFirstname(loan.getCustomerName());
+                            customer.setIs_staff(false);
+                            customer.setEmail(email);
+                            users[users.length] = customer;
+                        }
 
-                    // send email notification
-                    ResponseEntity<JsonNode> response = emailNotificationSender.sendEmailNotification(emailNotificationRequestDto);
-                    String errors = null;
-                    if (!response.getStatusCode().is2xxSuccessful()) {
-                        if (response.getBody().has(MESSAGE))
-                            errors = response.getBody().get(MESSAGE).asText();
-                    }
+                        if (totalRepaymentAmount.compareTo(BigDecimal.ZERO) > 0) {
+                            for (UserProfileDto user : users) {
+                                if (user.getEmail() != null) {
+                                    JSONObject requestData = new JSONObject();
+                                    requestData.put("bankStaffName", "");
+                                    if (user.getIs_staff()) {
+                                        requestData.put("bankStaffName", user.getFirstname() + " " + user.getLastname());
+                                    }
+                                    requestData.put("customerAccountNumber", loan.getDisburseAcct());
+                                    requestData.put("customerAccountName", loan.getCustomerName());
+                                    requestData.put("productName", loan.getProductName());
+                                    requestData.put("loanAmount", String.valueOf(loan.getPrincipal()));
+                                    requestData.put("totalAmount", totalRepaymentAmount);
+                                    requestData.put("currencyCode", loan.getCurrency());
+                                    requestData.put("transactionAmount", "");
+                                    requestData.put("loanPeriod", loan.getTenorValue() + " " + loan.getTenorPeriod());
+                                    requestData.put("rateByPercentage", String.valueOf(loan.getInterestRate()));
+                                    requestData.put("status", loan.getStatus());
+                                    requestData.put("initiatorName", loan.getCreatedBy());
 
-                    EmailNotification emailNotification = EmailNotification.builder()
-                            .recipientEmail(emailNotificationRequestDto.getRecipient())
-                            .data(requestData.toString())
-                            .errors(errors)
-                            .status(response.getStatusCode().is2xxSuccessful() ? EmailNotificationStatus.SENT : EmailNotificationStatus.RETRY)
-                            .notificationEventType(NotificationEventType.LOAN_APPROVAL_EVENT)
-                            .loanStatus(loan.getStatus())
-                            .loanId(loan)
-                            .retryCount(0)
-                            .lastSentDate(LocalDateTime.now())
-                            .createdBy(Constants.SYSTEM_NAME)
-                            .dateCreated(LocalDateTime.now())
-                            .build();
-                    emailNotificationsRepository.save(emailNotification);
-                }
-            }
+                                    EmailNotificationRequestDto emailNotificationRequestDto = new EmailNotificationRequestDto();
+                                    emailNotificationRequestDto.setMedium(EMAIL_MEDIUM);
+                                    emailNotificationRequestDto.setService(Constants.SYSTEM_NAME);
+                                    emailNotificationRequestDto.setSubject("Loan Notification Notification");
+                                    emailNotificationRequestDto.setRecipient(user.getEmail());
+                                    emailNotificationRequestDto.setData(requestData.toMap());
+                                    emailNotificationRequestDto.setTemplateCode(loanRequestApprovedTemplate);
+
+                                    // send email notification
+                                    ResponseEntity<JsonNode> response = emailNotificationSender.sendEmailNotification(emailNotificationRequestDto);
+                                    String errors = null;
+                                    if (!response.getStatusCode().is2xxSuccessful()) {
+                                        if (response.getBody().has(MESSAGE))
+                                            errors = response.getBody().get(MESSAGE).asText();
+                                    }
+
+                                    for (UserProfileDto userProfileDto : users) {
+                                        EmailNotification emailNotification = EmailNotification.builder()
+                                                .recipientEmail(userProfileDto.getEmail())
+                                                .data(requestData.toString())
+                                                .errors(errors)
+                                                .status(response.getStatusCode().is2xxSuccessful() ? EmailNotificationStatus.SENT : EmailNotificationStatus.RETRY)
+                                                .notificationEventType(NotificationEventType.LOAN_APPROVAL_EVENT)
+                                                .loanStatus(loan.getStatus())
+                                                .loanId(loan)
+                                                .retryCount(0)
+                                                .lastSentDate(LocalDateTime.now())
+                                                .createdBy(Constants.SYSTEM_NAME)
+                                                .dateCreated(LocalDateTime.now())
+                                                .build();
+                                        emailNotificationsRepository.save(emailNotification);
+                                    }
+                                }
+                            }
+                        }
+                    },executorService);
+        }catch (Exception e){
+            log.error("An error occured: {}", e.getLocalizedMessage());
         }
     }
 
     @SneakyThrows
-    @Async
+    @Async("asyncTaskExecutor")
     public void sendEmailNotificationUponLoanModification(LoanModel loan) {
         log.info("EmailNotificationService | sendEmailNotificationUponLoanModification |  sending email notification on loan ID [{}]", loan.getLoanId());
+        try {
+            CompletableFuture.runAsync(() -> {
+                        SecurityContext context = SecurityContextHolder.getContext();
+                        SecurityContextHolder.setContext(context);
+                        String accessToken = context.getAuthentication().getCredentials().toString();
+                        List<UserProfileDto> users = new LinkedList<>();
+                        List<String> emails = new ArrayList<>();
+                        try {
+                            emails = objectMapper.readValue(loan.getEmail(), new TypeReference<List<String>>() {});
+                        } catch (JsonProcessingException e) {
+                            log.error("An error occurred: {}", e.getLocalizedMessage());
+                        }
+                        for (String email : emails) {
+                            UserProfileDto customer = new UserProfileDto();
+                            customer.setFirstname(loan.getCustomerName());
+                            customer.setIs_staff(false);
+                            customer.setEmail(email);
+                            users.add(customer);
+                        }
 
-        String accessToken = CommonUtil.getCurrentUserToken();
-        List<UserProfileDto> users = new LinkedList<>();
+                        for (UserProfileDto user : users) {
+                            if (user.getEmail() != null) {
+                                JSONObject requestData = new JSONObject();
+                                requestData.put("bankStaffName", "");
+                                if (user.getIs_staff()) {
+                                    requestData.put("bankStaffName", user.getFirstname() + " " + user.getLastname());
+                                }
+                                requestData.put("customerAccountNumber", loan.getDisburseAcct());
+                                requestData.put("customerAccountName", loan.getCustomerName());
+                                requestData.put("productName", loan.getProductName());
+                                requestData.put("loanAmount", String.valueOf(loan.getPrincipal()));
+                                requestData.put("currencyCode", loan.getCurrency());
+                                requestData.put("transactionAmount", "");
+                                requestData.put("loanPeriod", loan.getTenorValue() + " " + loan.getTenorPeriod());
+                                requestData.put("rateByPercentage", String.valueOf(loan.getInterestRate()));
+                                requestData.put("status", loan.getStatus());
+                                requestData.put("initiatorName", loan.getCreatedBy());
 
-        for (String email : loan.getEmails()) {
-            UserProfileDto customer = new UserProfileDto();
-            customer.setFirstname(loan.getCustomerName());
-            customer.setIs_staff(false);
-            customer.setEmail(email);
-            users.add(customer);
-        }
+                                EmailNotificationRequestDto emailNotificationRequestDto = new EmailNotificationRequestDto();
+                                emailNotificationRequestDto.setMedium(EMAIL_MEDIUM);
+                                emailNotificationRequestDto.setService(Constants.SYSTEM_NAME);
+                                emailNotificationRequestDto.setSubject("Loan Approval Notification -- No Action Required");
+                                emailNotificationRequestDto.setRecipient(user.getEmail());
+                                emailNotificationRequestDto.setData(requestData.toMap());
+                                emailNotificationRequestDto.setTemplateCode(loanModifiedTemplate);
 
-        for (UserProfileDto user : users) {
-            if (user.getEmail() != null) {
-                JSONObject requestData = new JSONObject();
-                requestData.put("bankStaffName", "");
-                if (user.getIs_staff()) {
-                    requestData.put("bankStaffName", user.getFirstname() + " " + user.getLastname());
-                }
-                requestData.put("customerAccountNumber", loan.getDisburseAcct());
-                requestData.put("customerAccountName", loan.getCustomerName());
-                requestData.put("productName", loan.getProductName());
-                requestData.put("loanAmount", String.valueOf(loan.getPrincipal()));
-                requestData.put("currencyCode", loan.getCurrency());
-                requestData.put("transactionAmount", "");
-                requestData.put("loanPeriod", loan.getTenorValue() + " " + loan.getTenorPeriod());
-                requestData.put("rateByPercentage", String.valueOf(loan.getInterestRate()));
-                requestData.put("status", loan.getStatus());
-                requestData.put("initiatorName", loan.getCreatedBy());
+                                // send email notification
+                                ResponseEntity<JsonNode> response = emailNotificationSender.sendEmailNotification(emailNotificationRequestDto);
+                                String errors = null;
+                                if (!response.getStatusCode().is2xxSuccessful()) {
+                                    if (response.getBody().has(MESSAGE))
+                                        errors = response.getBody().get(MESSAGE).asText();
+                                }
 
-                EmailNotificationRequestDto emailNotificationRequestDto = new EmailNotificationRequestDto();
-                emailNotificationRequestDto.setMedium(EMAIL_MEDIUM);
-                emailNotificationRequestDto.setService(Constants.SYSTEM_NAME);
-                emailNotificationRequestDto.setSubject("Loan Approval Notification -- No Action Required");
-                emailNotificationRequestDto.setRecipient(user.getEmail());
-                emailNotificationRequestDto.setData(requestData.toMap());
-                emailNotificationRequestDto.setTemplateCode(loanModifiedTemplate);
-
-                // send email notification
-                ResponseEntity<JsonNode> response = emailNotificationSender.sendEmailNotification(emailNotificationRequestDto);
-                String errors = null;
-                if (!response.getStatusCode().is2xxSuccessful()) {
-                    if (response.getBody().has(MESSAGE))
-                        errors = response.getBody().get(MESSAGE).asText();
-                }
-
-                EmailNotification emailNotification = EmailNotification.builder()
-                        .recipientEmail(emailNotificationRequestDto.getRecipient())
-                        .data(requestData.toString())
-                        .errors(errors)
-                        .status(response.getStatusCode().is2xxSuccessful() ? EmailNotificationStatus.SENT : EmailNotificationStatus.RETRY)
-                        .notificationEventType(NotificationEventType.LOAN_APPROVAL_EVENT)
-                        .loanStatus(loan.getStatus())
-                        .loanId(loan)
-                        .retryCount(0)
-                        .lastSentDate(LocalDateTime.now())
-                        .createdBy(Constants.SYSTEM_NAME)
-                        .dateCreated(LocalDateTime.now())
-                        .build();
-                emailNotificationsRepository.save(emailNotification);
-            }
+                                EmailNotification emailNotification = EmailNotification.builder()
+                                        .recipientEmail(emailNotificationRequestDto.getRecipient())
+                                        .data(requestData.toString())
+                                        .errors(errors)
+                                        .status(response.getStatusCode().is2xxSuccessful() ? EmailNotificationStatus.SENT : EmailNotificationStatus.RETRY)
+                                        .notificationEventType(NotificationEventType.LOAN_APPROVAL_EVENT)
+                                        .loanStatus(loan.getStatus())
+                                        .loanId(loan)
+                                        .retryCount(0)
+                                        .lastSentDate(LocalDateTime.now())
+                                        .createdBy(Constants.SYSTEM_NAME)
+                                        .dateCreated(LocalDateTime.now())
+                                        .build();
+                                emailNotificationsRepository.save(emailNotification);
+                            }
+                        }
+                    },executorService);
+        }catch (Exception e){
+            log.error("An error occurred: {}", e.getLocalizedMessage());
         }
     }
 
     @SneakyThrows
-    @Async
+    @Async("asyncTaskExecutor")
     public void sendEmailNotificationOnLoanRejectionAction(LoanRequestModel loanRequest) {
+        try {
+            CompletableFuture.runAsync(() -> {
+                        SecurityContext context = SecurityContextHolder.getContext();
+                        SecurityContextHolder.setContext(context);
+                        UserProfileDto userProfile = CommonUtil.getCurrentUserProfile();
 
-        UserProfileDto userProfile = CommonUtil.getCurrentUserProfile();
+                        String accessToken = CommonUtil.getCurrentUserToken();
 
-        String accessToken = CommonUtil.getCurrentUserToken();
+                        log.info("EmailNotificationService | sendEmailNotificationOnLoanRejectionAction |  sending rejection notification emails for loanRequest ID [{}]", loanRequest.getLoanId());
+                        inAppNotificationService.reduceNotificationEventCount(NotificationEventType.LOAN_APPROVAL_REJECTION_EVENT, userProfile);
+                        StringBuilder userIds = new StringBuilder().append(loanRequest.getCreatedById()).append(",").append(loanRequest.getReviewedById());
+                        UserProfileDto[] users = retrieveAllUsersByUserIdsService.fetchAllUsersByUsersIds(userIds.toString(), accessToken);
 
-        log.info("EmailNotificationService | sendEmailNotificationOnLoanRejectionAction |  sending rejection notification emails for loanRequest ID [{}]", loanRequest.getLoanId());
-        inAppNotificationService.reduceNotificationEventCount(NotificationEventType.LOAN_APPROVAL_REJECTION_EVENT, userProfile);
-        StringBuilder userIds = new StringBuilder().append(loanRequest.getCreatedById()).append(",").append(loanRequest.getReviewedById());
-        List<UserProfileDto> users = retrieveAllUsersByUserIdsService.fetchAllUsersByUsersIds(userIds.toString(), accessToken);
+                        List<String> emails = new ArrayList<>();
+                        try {
+                            emails = objectMapper.readValue(loanRequest.getEmail(), new TypeReference<List<String>>() {});
+                        } catch (JsonProcessingException e) {
+                            log.error("An error occurred: {}", e.getLocalizedMessage());
+                        }
+                        /*
+                        try {
+                            emails = objectMapper.readValue(loanRequest.getEmails(), new TypeReference<>() {});
+                        } catch (JsonProcessingException e) {
+                            log.error("An error occurred: {}", e.getLocalizedMessage());
+                        }
 
-        for (String email : loanRequest.getEmails()) {
-            UserProfileDto customer = new UserProfileDto();
-            customer.setFirstname(loanRequest.getCustomerName());
-            customer.setIs_staff(false);
-            customer.setEmail(email);
-            users.add(customer);
-        }
+                         */
 
-        LoanRepaymentScheduleDto[] loanRequestRepaymentScheduleDtos = repaymentScheduleService.generateLoanRepaymentSchedule(loanRequest.getRequestId(),
-                true, false, false);
 
-        BigDecimal totalRepaymentPrincipleAmount = Arrays.stream(loanRequestRepaymentScheduleDtos)
-                .map(LoanRepaymentScheduleDto::getPrincipal)
-                .reduce(BigDecimal.ZERO, BigDecimal::add);
-        BigDecimal totalRepaymentInterestAmount = Arrays.stream(loanRequestRepaymentScheduleDtos)
-                .map(LoanRepaymentScheduleDto::getInterest)
-                .reduce(BigDecimal.ZERO, BigDecimal::add);
-        BigDecimal totalRepaymentAmount = totalRepaymentPrincipleAmount.add(totalRepaymentInterestAmount);
+                        for (String email : emails) {
+                            UserProfileDto customer = new UserProfileDto();
+                            customer.setFirstname(loanRequest.getCustomerName());
+                            customer.setIs_staff(false);
+                            customer.setEmail(email);
+                            users[users.length] = customer;
+                        }
 
-        for (UserProfileDto user : users) {
-            if (user.getEmail() != null) {
-                JSONObject requestData = new JSONObject();
-                requestData.put("bankStaffName", "");
-                if (user.getIs_staff()) {
-                    requestData.put("bankStaffName", user.getFirstname() + " " + user.getLastname());
-                }
-                requestData.put("customerAccountNumber", loanRequest.getDisburseAcct());
-                requestData.put("customerAccountName", loanRequest.getCustomerName());
-                requestData.put("productName", loanRequest.getProductName());
-                requestData.put("loanAmount", String.valueOf(loanRequest.getPrincipal()));
-                requestData.put("totalAmount", totalRepaymentAmount);
-                requestData.put("currencyCode", loanRequest.getCurrency());
-                requestData.put("transactionAmount", "");
-                requestData.put("loanPeriod", loanRequest.getTenorValue() + " " + loanRequest.getTenorPeriod());
-                requestData.put("rateByPercentage", String.valueOf(loanRequest.getInterestRate()));
-                requestData.put("status", loanRequest.getStatus());
-                requestData.put("initiatorName", loanRequest.getCreatedBy());
+                        LoanRepaymentScheduleDto[] loanRequestRepaymentScheduleDtos = repaymentScheduleService.generateLoanRepaymentSchedule(loanRequest.getRequestId(),
+                                true, false, false);
 
-                EmailNotificationRequestDto emailNotificationRequestDto = new EmailNotificationRequestDto();
-                emailNotificationRequestDto.setMedium(EMAIL_MEDIUM);
-                emailNotificationRequestDto.setService(Constants.SYSTEM_NAME);
-                emailNotificationRequestDto.setSubject("Loan Application Rejected -- No Action Required");
-                emailNotificationRequestDto.setRecipient(user.getEmail());
-                emailNotificationRequestDto.setData(requestData.toMap());
-                emailNotificationRequestDto.setTemplateCode(loanRequestRejectedTemplate);
+                        BigDecimal totalRepaymentPrincipleAmount = Arrays.stream(loanRequestRepaymentScheduleDtos)
+                                .map(LoanRepaymentScheduleDto::getPrincipal)
+                                .reduce(BigDecimal.ZERO, BigDecimal::add);
+                        BigDecimal totalRepaymentInterestAmount = Arrays.stream(loanRequestRepaymentScheduleDtos)
+                                .map(LoanRepaymentScheduleDto::getInterest)
+                                .reduce(BigDecimal.ZERO, BigDecimal::add);
+                        BigDecimal totalRepaymentAmount = totalRepaymentPrincipleAmount.add(totalRepaymentInterestAmount);
 
-                // send email notification
-                ResponseEntity<JsonNode> response = emailNotificationSender.sendEmailNotification(emailNotificationRequestDto);
-                String errors = null;
-                if (!response.getStatusCode().is2xxSuccessful()) {
-                    if (response.getBody().has(MESSAGE))
-                        errors = response.getBody().get(MESSAGE).asText();
-                }
+                        for (UserProfileDto user : users) {
+                            if (user.getEmail() != null) {
+                                JSONObject requestData = new JSONObject();
+                                requestData.put("bankStaffName", "");
+                                if (user.getIs_staff()) {
+                                    requestData.put("bankStaffName", user.getFirstname() + " " + user.getLastname());
+                                }
+                                requestData.put("customerAccountNumber", loanRequest.getDisburseAcct());
+                                requestData.put("customerAccountName", loanRequest.getCustomerName());
+                                requestData.put("productName", loanRequest.getProductName());
+                                requestData.put("loanAmount", String.valueOf(loanRequest.getPrincipal()));
+                                requestData.put("totalAmount", totalRepaymentAmount);
+                                requestData.put("currencyCode", loanRequest.getCurrency());
+                                requestData.put("transactionAmount", "");
+                                requestData.put("loanPeriod", loanRequest.getTenorValue() + " " + loanRequest.getTenorPeriod());
+                                requestData.put("rateByPercentage", String.valueOf(loanRequest.getInterestRate()));
+                                requestData.put("status", loanRequest.getStatus());
+                                requestData.put("initiatorName", loanRequest.getCreatedBy());
 
-                EmailNotification emailNotification = EmailNotification.builder()
-                        .recipientEmail(emailNotificationRequestDto.getRecipient())
-                        .data(requestData.toString())
-                        .errors(errors)
-                        .status(response.getStatusCode().is2xxSuccessful() ? EmailNotificationStatus.SENT : EmailNotificationStatus.RETRY)
-                        .notificationEventType(NotificationEventType.LOAN_APPROVAL_REJECTION_EVENT)
-                        .loanStatus(loanRequest.getStatus())
-                        .requestId(loanRequest)
-                        .retryCount(0)
-                        .lastSentDate(LocalDateTime.now())
-                        .createdBy(Constants.SYSTEM_NAME)
-                        .dateCreated(LocalDateTime.now())
-                        .build();
-                emailNotificationsRepository.save(emailNotification);
-            }
+                                EmailNotificationRequestDto emailNotificationRequestDto = new EmailNotificationRequestDto();
+                                emailNotificationRequestDto.setMedium(EMAIL_MEDIUM);
+                                emailNotificationRequestDto.setService(Constants.SYSTEM_NAME);
+                                emailNotificationRequestDto.setSubject("Loan Application Rejected -- No Action Required");
+                                emailNotificationRequestDto.setRecipient(user.getEmail());
+                                emailNotificationRequestDto.setData(requestData.toMap());
+                                emailNotificationRequestDto.setTemplateCode(loanRequestRejectedTemplate);
+
+                                // send email notification
+                                ResponseEntity<JsonNode> response = emailNotificationSender.sendEmailNotification(emailNotificationRequestDto);
+                                String errors = null;
+                                if (!response.getStatusCode().is2xxSuccessful()) {
+                                    if (response.getBody().has(MESSAGE))
+                                        errors = response.getBody().get(MESSAGE).asText();
+                                }
+
+                                EmailNotification emailNotification = EmailNotification.builder()
+                                        .recipientEmail(emailNotificationRequestDto.getRecipient())
+                                        .data(requestData.toString())
+                                        .errors(errors)
+                                        .status(response.getStatusCode().is2xxSuccessful() ? EmailNotificationStatus.SENT : EmailNotificationStatus.RETRY)
+                                        .notificationEventType(NotificationEventType.LOAN_APPROVAL_REJECTION_EVENT)
+                                        .loanStatus(loanRequest.getStatus())
+                                        .requestId(loanRequest)
+                                        .retryCount(0)
+                                        .lastSentDate(LocalDateTime.now())
+                                        .createdBy(Constants.SYSTEM_NAME)
+                                        .dateCreated(LocalDateTime.now())
+                                        .build();
+                                emailNotificationsRepository.save(emailNotification);
+                            }
+                        }
+                    },executorService);
+        }catch (Exception e){
+            log.error("An error occurred: {}", e.getLocalizedMessage());
         }
     }
 
     @SneakyThrows
-    @Async
+    @Async("asyncTaskExecutor")
     public void sendLoanDisbursementEmailNotification(LoanModel loan, Double disbursedAmount) {
 
         log.info("EmailNotificationService | sendLoanDisbursementEmailNotification |  sending loan disbursement notification ....");
-        if (loan.getEmails() == null) {
-            log.info("EmailNotificationService | sendLoanDisbursementEmailNotification | customer does not have an email address assigned...");
-        } else {
-            List<LoanRepaymentScheduleModel> repaymentSchedules = loanRepaymentScheduleRepository.findByLoanId(loan.getLoanId());
-            BigDecimal totalRepaymentAmount = calculateTotalLoanRepaymentAmount(repaymentSchedules);
+        try {
+            CompletableFuture.runAsync(() -> {
+                        SecurityContext context = SecurityContextHolder.getContext();
+                        SecurityContextHolder.setContext(context);
+                        if (loan.getEmail() == null) {
+                            log.info("EmailNotificationService | sendLoanDisbursementEmailNotification | customer does not have an email address assigned...");
+                        } else {
+                            List<LoanRepaymentScheduleModel> repaymentSchedules = loanRepaymentScheduleRepository.findByLoanId(loan.getLoanId());
+                            BigDecimal totalRepaymentAmount = calculateTotalLoanRepaymentAmount(repaymentSchedules);
 
-            if (totalRepaymentAmount.compareTo(BigDecimal.ZERO) > 0) {
+                            if (totalRepaymentAmount.compareTo(BigDecimal.ZERO) > 0) {
 
-                JSONArray repaymentScheduleArray = new JSONArray();
-                repaymentSchedules.stream()
-                        .forEach(schedule -> {
-                            JSONObject repaymentSchedule = new JSONObject();
-                            repaymentSchedule.put("repaymentId", schedule.getId());
-                            repaymentSchedule.put("principleAmount", schedule.getPrincipal());
-                            repaymentSchedule.put("interestAmount", schedule.getInterest());
-                            repaymentScheduleArray.put(repaymentSchedule);
-                        });
+                                JSONArray repaymentScheduleArray = new JSONArray();
+                                repaymentSchedules.stream()
+                                        .forEach(schedule -> {
+                                            JSONObject repaymentSchedule = new JSONObject();
+                                            repaymentSchedule.put("repaymentId", schedule.getId());
+                                            repaymentSchedule.put("principleAmount", schedule.getPrincipal());
+                                            repaymentSchedule.put("interestAmount", schedule.getInterest());
+                                            repaymentScheduleArray.put(repaymentSchedule);
+                                        });
 
-                List<Personalization> recipientEmails = new LinkedList<>();
-                for (String email : loan.getEmails()) {
-                    Personalization personalization = Personalization.builder()
-                            .name(loan.getCustomerName())
-                            .address(email)
-                            .build();
-                    recipientEmails.add(personalization);
-                }
+                                List<Personalization> recipientEmails = new LinkedList<>();
 
-                JSONObject requestData = new JSONObject();
-                requestData.put("bankStaffName", loan.getReviewedBy());
-                requestData.put("customerAccountNumber", loan.getDisburseAcct());
-                requestData.put("customerAccountName", loan.getCustomerName());
-                requestData.put("productName", loan.getProductName());
-                requestData.put("currencyCode", loan.getCurrency());
-                requestData.put("loanAmount", disbursedAmount);
-                requestData.put("loanPeriod", loan.getTenorValue() + " " + loan.getTenorPeriod());
-                requestData.put("rateByPercentage", String.valueOf(loan.getInterestRate()));
-                requestData.put("totalAmount", totalRepaymentAmount);
-                requestData.put("status", loan.getStatus().name());
-                requestData.put("initiatorName", loan.getCreatedBy());
-                requestData.put("repaymentDates", repaymentScheduleArray);
+                                List<String> emails = new ArrayList<>();
+                                try {
+                                    emails = objectMapper.readValue(loan.getEmail(), new TypeReference<List<String>>() {});
+                                } catch (JsonProcessingException e) {
+                                    log.error("An error occurred: {}", e.getLocalizedMessage());
+                                }
 
-                EmailNotificationRequestDto emailNotificationRequestDto = new EmailNotificationRequestDto();
-                emailNotificationRequestDto.setMedium(EMAIL_MEDIUM);
-                emailNotificationRequestDto.setService(Constants.SYSTEM_NAME);
-                emailNotificationRequestDto.setSubject("Loan Disbursement Notification -- No Action Required");
-                emailNotificationRequestDto.setData(requestData.toMap());
-                emailNotificationRequestDto.setTemplateCode(loanDisbursementCustomerTemplate);
+                                for (String email : emails) {
+                                    Personalization personalization = Personalization.builder()
+                                            .name(loan.getCustomerName())
+                                            .address(email)
+                                            .build();
+                                    recipientEmails.add(personalization);
+                                }
 
-                EmailNotificationRequestDto.Meta meta = new EmailNotificationRequestDto.Meta();
-                meta.setPersonalizations(recipientEmails);
-                emailNotificationRequestDto.setMeta(meta);
+                                JSONObject requestData = new JSONObject();
+                                requestData.put("bankStaffName", loan.getReviewedBy());
+                                requestData.put("customerAccountNumber", loan.getDisburseAcct());
+                                requestData.put("customerAccountName", loan.getCustomerName());
+                                requestData.put("productName", loan.getProductName());
+                                requestData.put("currencyCode", loan.getCurrency());
+                                requestData.put("loanAmount", disbursedAmount);
+                                requestData.put("loanPeriod", loan.getTenorValue() + " " + loan.getTenorPeriod());
+                                requestData.put("rateByPercentage", String.valueOf(loan.getInterestRate()));
+                                requestData.put("totalAmount", totalRepaymentAmount);
+                                requestData.put("status", loan.getStatus().name());
+                                requestData.put("initiatorName", loan.getCreatedBy());
+                                requestData.put("repaymentDates", repaymentScheduleArray);
 
-                // send email notification
-                ResponseEntity<JsonNode> response = emailNotificationSender.sendEmailNotification(emailNotificationRequestDto);
-                String errors = null;
-                if (!response.getStatusCode().is2xxSuccessful()) {
-                    if (response.getBody().has(MESSAGE))
-                        errors = response.getBody().get(MESSAGE).asText();
-                }
+                                EmailNotificationRequestDto emailNotificationRequestDto = new EmailNotificationRequestDto();
+                                emailNotificationRequestDto.setMedium(EMAIL_MEDIUM);
+                                emailNotificationRequestDto.setService(Constants.SYSTEM_NAME);
+                                emailNotificationRequestDto.setSubject("Loan Disbursement Notification -- No Action Required");
+                                emailNotificationRequestDto.setData(requestData.toMap());
+                                emailNotificationRequestDto.setTemplateCode(loanDisbursementCustomerTemplate);
 
-                EmailNotification emailNotification = EmailNotification.builder()
-                        .recipientEmail(emailNotificationRequestDto.getRecipient())
-                        .data(requestData.toString())
-                        .errors(errors)
-                        .status(response.getStatusCode().is2xxSuccessful() ? EmailNotificationStatus.SENT : EmailNotificationStatus.RETRY)
-                        .notificationEventType(NotificationEventType.LOAN_DISBURSEMENT_EVENT)
-                        .loanStatus(loan.getStatus())
-                        .loanId(loan)
-                        .retryCount(0)
-                        .lastSentDate(LocalDateTime.now())
-                        .createdBy(Constants.SYSTEM_NAME)
-                        .dateCreated(LocalDateTime.now())
-                        .build();
-                emailNotificationsRepository.save(emailNotification);
-            }
+                                EmailNotificationRequestDto.Meta meta = new EmailNotificationRequestDto.Meta();
+                                meta.setPersonalizations(recipientEmails);
+                                emailNotificationRequestDto.setMeta(meta);
+
+                                // send email notification
+                                ResponseEntity<JsonNode> response = emailNotificationSender.sendEmailNotification(emailNotificationRequestDto);
+                                String errors = null;
+                                if (!response.getStatusCode().is2xxSuccessful()) {
+                                    if (response.getBody().has(MESSAGE))
+                                        errors = response.getBody().get(MESSAGE).asText();
+                                }
+
+                                for (Personalization person : recipientEmails) {
+                                    EmailNotification emailNotification = EmailNotification.builder()
+                                            .recipientEmail(person.getAddress())
+                                            .data(requestData.toString())
+                                            .errors(errors)
+                                            .status(response.getStatusCode().is2xxSuccessful() ? EmailNotificationStatus.SENT : EmailNotificationStatus.RETRY)
+                                            .notificationEventType(NotificationEventType.LOAN_DISBURSEMENT_EVENT)
+                                            .loanStatus(loan.getStatus())
+                                            .loanId(loan)
+                                            .retryCount(0)
+                                            .lastSentDate(LocalDateTime.now())
+                                            .createdBy(Constants.SYSTEM_NAME)
+                                            .dateCreated(LocalDateTime.now())
+                                            .build();
+                                    emailNotificationsRepository.save(emailNotification);
+                                }
+                            }
+                        }
+                    },executorService);
+        }catch (Exception e){
+            log.error("An error occurred: {}", e.getLocalizedMessage());
         }
     }
 
     @SneakyThrows
-    @Async
+    @Async("asyncTaskExecutor")
     public void sendNewLoanRequestsEmailNotification(LoanRequestModel loanRequest) {
         log.info("EmailNotificationService | sendNewLoanRequestsEmailNotification |  sending notifications for new loan requests...");
-        List<UserProfileDto> users = fetchAllUsersByPermission(LOAN_APPROVE_REJECT_PERMISSION);
+        try {
+            CompletableFuture.runAsync(() -> {
+                        SecurityContext context = SecurityContextHolder.getContext();
+                        SecurityContextHolder.setContext(context);
+                        UserProfileDto[] users = fetchAllUsersByPermission(LOAN_APPROVE_REJECT_PERMISSION);
 
-        List<Personalization> recipientEmails = new LinkedList<>();
-        for (UserProfileDto user : users) {
-            Personalization personalization = Personalization.builder()
-                    .name(getUserFullName(user))
-                    .address(user.getEmail())
-                    .build();
-            recipientEmails.add(personalization);
-        }
+                        UserProfileDto userProfileDto = CommonUtil.getCurrentUserProfile();
+                        List<Personalization> recipientEmails = new LinkedList<>();
+                        for (UserProfileDto user : users) {
+                            Personalization personalization = Personalization.builder()
+                                    .name(getUserFullName(user))
+                                    .address(user.getEmail())
+                                    .build();
+                            recipientEmails.add(personalization);
+                        }
 
-        if (recipientEmails != null) {
-            JSONObject requestData = new JSONObject();
-            requestData.put("nameOfUser", "");
-            requestData.put("deadlineResponse", responseDeadline);
-            requestData.put("initiatorName", loanRequest.getCreatedBy());
+                        if (recipientEmails != null) {
+                            JSONObject requestData = new JSONObject();
+                            requestData.put("nameOfUser", "");
+                            requestData.put("deadlineResponse", responseDeadline);
+                            requestData.put("initiatorName", loanRequest.getCreatedBy());
 
-            EmailNotificationRequestDto emailNotificationRequestDto = new EmailNotificationRequestDto();
-            emailNotificationRequestDto.setTemplateCode(newLoanRequestTemplate);
+                            EmailNotificationRequestDto emailNotificationRequestDto = new EmailNotificationRequestDto();
+                            emailNotificationRequestDto.setTemplateCode(newLoanRequestTemplate);
 
-            emailNotificationRequestDto.setMedium(EMAIL_MEDIUM);
-            emailNotificationRequestDto.setService(Constants.SYSTEM_NAME);
-            emailNotificationRequestDto.setSubject("New Request Initiated -- Action Required");
-            emailNotificationRequestDto.setData(requestData.toMap());
+                            emailNotificationRequestDto.setMedium(EMAIL_MEDIUM);
+                            emailNotificationRequestDto.setService(Constants.SYSTEM_NAME);
+                            emailNotificationRequestDto.setSubject("New Request Initiated -- Action Required");
+                            emailNotificationRequestDto.setData(requestData.toMap());
 
-            EmailNotificationRequestDto.Meta meta = new EmailNotificationRequestDto.Meta();
-            meta.setPersonalizations(recipientEmails);
-            emailNotificationRequestDto.setMeta(meta);
+                            EmailNotificationRequestDto.Meta meta = new EmailNotificationRequestDto.Meta();
+                            meta.setPersonalizations(recipientEmails);
+                            emailNotificationRequestDto.setMeta(meta);
 
-            // send email notification
-            ResponseEntity<JsonNode> response = emailNotificationSender.sendEmailNotification(emailNotificationRequestDto);
-            String errors = null;
-            if (!response.getStatusCode().is2xxSuccessful()) {
-                if (response.getBody().has(MESSAGE))
-                    errors = response.getBody().get(MESSAGE).asText();
-            }
+                            // send email notification
+                            ResponseEntity<JsonNode> response = emailNotificationSender.sendEmailNotification(emailNotificationRequestDto);
+                            String errors = null;
+                            if (!response.getStatusCode().is2xxSuccessful()) {
+                                if (response.getBody().has(MESSAGE))
+                                    errors = response.getBody().get(MESSAGE).asText();
+                            }
 
-            EmailNotification emailNotification = EmailNotification.builder()
-                    .recipientEmail(emailNotificationRequestDto.getRecipient())
-                    .data(requestData.toString())
-                    .errors(errors)
-                    .status(response.getStatusCode().is2xxSuccessful() ? EmailNotificationStatus.SENT : EmailNotificationStatus.RETRY)
-                    .notificationEventType(NotificationEventType.NEW_LOAN_REQUEST_EVENT)
-                    .loanStatus(loanRequest.getStatus())
-                    .requestId(loanRequest)
-                    .retryCount(0)
-                    .lastSentDate(LocalDateTime.now())
-                    .createdBy(Constants.SYSTEM_NAME)
-                    .dateCreated(LocalDateTime.now())
-                    .build();
-            emailNotificationsRepository.save(emailNotification);
+                            for (Personalization person : recipientEmails) {
+                                EmailNotification emailNotification = EmailNotification.builder()
+                                        .recipientEmail(person.getAddress())
+                                        .data(requestData.toString())
+                                        .errors(errors)
+                                        .status(response.getStatusCode().is2xxSuccessful() ? EmailNotificationStatus.SENT : EmailNotificationStatus.RETRY)
+                                        .notificationEventType(NotificationEventType.NEW_LOAN_REQUEST_EVENT)
+                                        .loanStatus(loanRequest.getStatus())
+                                        .requestId(loanRequest)
+                                        .retryCount(0)
+                                        .lastSentDate(LocalDateTime.now())
+                                        .createdById(userProfileDto.getId())
+                                        .createdBy(userProfileDto.getUsername())
+                                        .dateCreated(LocalDateTime.now())
+                                        .build();
+                                emailNotificationsRepository.save(emailNotification);
+                            }
+                        }
+                    },executorService);
+        }catch (Exception e){
+            log.error("An error occurred: {}", e.getLocalizedMessage());
         }
     }
 
@@ -495,9 +589,10 @@ public class EmailNotificationService {
         return user.getFirstname();
     }
 
-    public List<UserProfileDto> fetchAllUsersByPermission(final String userPermission) {
-
-        List<UserProfileDto> users = retrieveAllUsersByPermissionService.fetchAllUsersByPermission(userPermission, CommonUtil.getCurrentUserToken());
+    public UserProfileDto[] fetchAllUsersByPermission(final String userPermission) {
+        String token = CommonUtil.getCurrentUserToken();
+        log.info("fetchAllUsersByPermission | token: {}", token);
+        UserProfileDto[] users = retrieveAllUsersByPermissionService.fetchAllUsersByPermission(userPermission, token);
         return users;
     }
 

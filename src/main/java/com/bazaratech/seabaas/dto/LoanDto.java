@@ -1,10 +1,24 @@
 package com.bazaratech.seabaas.dto;
 
-import com.bazaratech.seabaas.enums.*;
+import com.bazaratech.seabaas.enums.BulletType;
+import com.bazaratech.seabaas.enums.DisbursementAccountSourceEnum;
+import com.bazaratech.seabaas.enums.DisbursementMethodEnum;
+import com.bazaratech.seabaas.enums.InterestAccrualOptionEnum;
+import com.bazaratech.seabaas.enums.InterestRateTypeEnum;
+import com.bazaratech.seabaas.enums.InterestValueEffectiveDateEnum;
+import com.bazaratech.seabaas.enums.LoanCustomTenorPeriod;
+import com.bazaratech.seabaas.enums.LoanRepaymentFrequency;
+import com.bazaratech.seabaas.enums.LoanRepaymentPattern;
+import com.bazaratech.seabaas.enums.LoanRequestType;
+import com.bazaratech.seabaas.enums.LoanStatus;
+import com.bazaratech.seabaas.enums.LoanTenorPeriod;
+import com.bazaratech.seabaas.enums.MoratoriumDuration;
+import com.bazaratech.seabaas.enums.RepaymentAccountSourceEnum;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import jakarta.validation.constraints.NotNull;
 import lombok.Getter;
 import lombok.Setter;
+
 import java.math.BigDecimal;
 import java.math.BigInteger;
 import java.sql.Timestamp;
@@ -69,7 +83,7 @@ public class LoanDto {
     private String supportingDocument;
     private String currency;
     private String channel;
-    private List<String> emails;
+    private List<String> email;
     private DisbursementAccountSourceEnum disbursementAccountSource;
     private InterestAccrualOptionEnum interestAccrualOption;
     @NotNull(message = "productId cannot be null")

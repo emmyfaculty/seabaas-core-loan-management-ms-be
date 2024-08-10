@@ -1,14 +1,28 @@
 package com.bazaratech.seabaas.configs;
 
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Primary;
+import org.springframework.core.task.TaskExecutor;
+import org.springframework.scheduling.annotation.EnableAsync;
 import org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor;
+import org.springframework.security.concurrent.DelegatingSecurityContextExecutor;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.task.DelegatingSecurityContextAsyncTaskExecutor;
 
+import java.util.concurrent.Executor;
+import java.util.concurrent.Executors;
+
 @Configuration
+@Slf4j
+@EnableAsync
 public class AsyncExecutorConfiguration {
+    private final PropConfigs propConfigs;
+
+    public AsyncExecutorConfiguration(PropConfigs propConfigs) {
+        this.propConfigs = propConfigs;
+    }
 
     /**
      * This allows safe propagation of the spring security context
@@ -41,5 +55,26 @@ public class AsyncExecutorConfiguration {
         executor.setThreadNamePrefix("EOD-Thread-Executor-");
         executor.initialize();
         return new DelegatingSecurityContextAsyncTaskExecutor(executor);
+    }
+
+    @Bean(name = "asyncTaskExecutor")
+    public DelegatingSecurityContextAsyncTaskExecutor asyncTaskExecutor() {
+        SecurityContextHolder.setStrategyName(SecurityContextHolder.MODE_INHERITABLETHREADLOCAL);
+        log.debug("Creating Async Task Executor with security context propagation");
+
+        ThreadPoolTaskExecutor executor = new ThreadPoolTaskExecutor();
+        int poolSize = Runtime.getRuntime().availableProcessors();
+        executor.setCorePoolSize(poolSize);
+        executor.setMaxPoolSize(poolSize);
+        executor.setQueueCapacity(poolSize);
+        executor.setThreadNamePrefix("LoanManagementAsyncTask-");
+        executor.initialize();
+
+        return new DelegatingSecurityContextAsyncTaskExecutor(executor);
+    }
+
+    @Bean(name = "delegatingSecurityContextExecutor")
+    public Executor delegatingSecurityContextExecutor() {
+        return new DelegatingSecurityContextExecutor(Executors.newCachedThreadPool());
     }
 }
