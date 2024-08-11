@@ -29,4 +29,6 @@ public class Constants {
     public static final String POSTED_CHARGE_AMOUNT = "charge";
     public static final String INTEREST_REPAYMENT = "Interest Repayment";
     public static final String PRINCIPAL_REPAYMENT = "Principal Repayment";
+
+    public static final int[] CURRENT_ACCOUNT_CATEGORIES = {2, 3, 7, 8, 10, 12, 17, 19, 20, 27, 29, 30, 33};
 }

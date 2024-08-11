@@ -348,13 +348,6 @@ public class LoanRequestModel implements LoanModelInterface, Serializable {
     @Column(name = "lm_disbursed")
     private String disbursed;
 
-    /*
-    @Column(name = "lm_custom_start_date")
-    @Temporal(TemporalType.TIMESTAMP)
-    private Timestamp customStartDate;
-
-     */
-
     @Column(name = "lm_custom_tenor")
     private Integer customTenor;
 
@@ -427,5 +420,6 @@ public class LoanRequestModel implements LoanModelInterface, Serializable {
     @JsonManagedReference
     @OneToMany(fetch = FetchType.EAGER, cascade = CascadeType.ALL, mappedBy = "requestId")
     private Collection<LoanDisbursementModel> disbursements;
+
 }
 

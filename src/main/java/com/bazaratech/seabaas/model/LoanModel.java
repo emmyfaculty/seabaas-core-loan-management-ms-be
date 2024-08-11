@@ -415,4 +415,5 @@ public class LoanModel implements LoanModelInterface, Serializable {
     public void setRepaymentFrequencyValue(String repaymentFrequencyValue) {
 
     }
+
 }

@@ -263,11 +263,9 @@ public class LoanRepaymentScheduleService {
                 LoanRepaymentScheduleDto nextLoanSchedule = new LoanRepaymentScheduleDto();
                 LocalDateTime dueDate = repaymentDate.atStartOfDay();
                 
-                if(i != 0 && repaymentDate.equals(LocalDate.now())){
-                    dueDate = getRepayemntDueDate(loanDetails, i + 1, dueDate.toLocalDate());
-                } else {
-                    dueDate = getRepayemntDueDate(loanDetails, i, dueDate.toLocalDate());
-                }
+              
+                dueDate = getRepayemntDueDate(loanDetails, i, dueDate.toLocalDate());
+
 
                 // set opening principal balance before repayment.
                 nextLoanSchedule
@@ -377,11 +375,7 @@ public class LoanRepaymentScheduleService {
                 LocalDate repaymentDate = repaymentDateDto.getStartDate();
                 LocalDateTime dueDate = repaymentDate.atStartOfDay();
 
-                if(i != 0 && repaymentDate.equals(LocalDate.now())){
-                    dueDate = getRepayemntDueDate(loanDetails, i + 1, dueDate.toLocalDate());
-                } else {
-                    dueDate = getRepayemntDueDate(loanDetails, i, dueDate.toLocalDate());
-                }
+                dueDate = getRepayemntDueDate(loanDetails, i, dueDate.toLocalDate());
 
                 nextLoanSchedule.setDueDate(dueDate);
                 nextLoanSchedule.setGracePeriod(dueDate.plusDays(graceperiodAddition));
@@ -463,11 +457,7 @@ public class LoanRepaymentScheduleService {
                 LoanRepaymentScheduleDto nextLoanSchedule = new LoanRepaymentScheduleDto();
                 LocalDateTime dueDate = repaymentDate.atStartOfDay();
                 
-                if(i != 0 && repaymentDate.equals(LocalDate.now())){
-                    dueDate = getRepayemntDueDate(loanDetails, i + 1, dueDate.toLocalDate());
-                } else {
-                    dueDate = getRepayemntDueDate(loanDetails, i, dueDate.toLocalDate());
-                }
+                dueDate = getRepayemntDueDate(loanDetails, i, dueDate.toLocalDate());
 
                 BigDecimal princpalPerSchedule = BigDecimal.ZERO;
                 BigDecimal interestPerSchedule = BigDecimal.ZERO;
