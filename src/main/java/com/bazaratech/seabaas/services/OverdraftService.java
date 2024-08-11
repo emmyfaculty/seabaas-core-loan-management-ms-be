@@ -46,6 +46,7 @@ import com.bazaratech.seabaas.dto.request.CustomerJournalDto.DebitEntries;
 import com.bazaratech.seabaas.dto.request.OverdraftContractDto;
 import com.bazaratech.seabaas.dto.request.OverdraftTransactionDto;
 import com.bazaratech.seabaas.dto.response.JournalResponseStatus;
+import com.bazaratech.seabaas.dto.response.OverDraftTransactionResponseDto;
 import com.bazaratech.seabaas.dto.response.RecordDashboardSummaryDto;
 import com.bazaratech.seabaas.exceptions.InternalErrorException;
 import com.bazaratech.seabaas.exceptions.NotFoundException;
@@ -357,8 +358,28 @@ public class OverdraftService {
         return (Page<OverdraftTransactionModel>) overdraftTransactionRepository.findByOverdraftSessionId(OverdraftSessionId, pageable);
     }
     
-    public List<OverdraftTransactionModel> getOverdraftTransactionsByContract(UUID OverdraftContractId) {
-        return overdraftTransactionRepository.findByOverdraftContractId(OverdraftContractId);
+    public OverDraftTransactionResponseDto getOverdraftTransactionsByContract(UUID OverdraftContractId) {
+
+        List<OverdraftTransactionModel> overdraftTransactions = overdraftTransactionRepository.findByOverdraftContractId(OverdraftContractId);
+
+        OverDraftTransactionResponseDto overDraftTransactionResponseDto = new OverDraftTransactionResponseDto();
+        overDraftTransactionResponseDto.setTotalTransactionCount(overdraftTransactions.size());
+        overDraftTransactionResponseDto.setTotalTransactionVolume(BigDecimal.ZERO);
+        overDraftTransactionResponseDto.setTotalWithdrawals(BigDecimal.ZERO);
+        overDraftTransactionResponseDto.setTotalDeposits(BigDecimal.ZERO);
+
+        overdraftTransactions.forEach(overdraftTransactionModel -> {
+            overDraftTransactionResponseDto.setTotalTransactionVolume(overDraftTransactionResponseDto.getTotalTransactionVolume().add(overdraftTransactionModel.getValue()));
+            if(overdraftTransactionModel.getTransactionType().equals(OverdraftTransactionTypeEnum.Withdrawal)){
+                overDraftTransactionResponseDto.setTotalWithdrawals(overDraftTransactionResponseDto.getTotalWithdrawals().add(overdraftTransactionModel.getValue()));
+            } else {
+                overDraftTransactionResponseDto.setTotalDeposits(overDraftTransactionResponseDto.getTotalDeposits().add(overdraftTransactionModel.getValue()));
+            }
+        });
+
+        overDraftTransactionResponseDto.setTransactions(overdraftTransactions);
+
+        return overDraftTransactionResponseDto;
     }
 
     public List<OverdraftContractModel> getOverdraftContractsPerCustomer(UUID CustomerID, Pageable pageable) {
