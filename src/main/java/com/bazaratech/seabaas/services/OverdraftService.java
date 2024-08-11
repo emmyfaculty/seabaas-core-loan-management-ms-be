@@ -124,7 +124,6 @@ public class OverdraftService {
             accountUUID = accountdetails.getBody().getValue().getAccountUUID();
 
             // check if overdraft contract already exists
-
            if(!overdraftContractRepository.findByAccountUUIDAndStatusIn(accountUUID, List.of(OverdraftContractStatus.ACTIVE, OverdraftContractStatus.INACTIVE)).isEmpty()) {
                 throw new InternalErrorException("Overdraft contract already exists for account");
             }

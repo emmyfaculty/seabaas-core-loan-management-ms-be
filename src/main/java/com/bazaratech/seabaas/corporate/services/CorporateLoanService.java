@@ -118,6 +118,7 @@ public class CorporateLoanService {
                                 PropConfigs propConfigs, LoanRepaymentScheduleService loanRepaymentScheduleService,
                                 InvestmentCashLockClient investmentCashLockClient, CollateralDocumentsClient collateralDocumentsClient,
                                 AdditionalFacilityDetailsRepo additionalFacilityDetailsRepo, AccountRetrieverClient accountRetrieverClient, LoanOutstandingBalanceCalculator loanOutstandingBalanceCalculator) {
+
         this.loanRepository = loanRepository;
         this.loanActivityRepository = loanActivityRepository;
         this.overdraftContractRepository = overdraftContractRepository;
@@ -143,6 +144,7 @@ public class CorporateLoanService {
         this.customerProfileRetrieverService = customerProfileRetrieverService;
         this.accountRetrieverClient =  accountRetrieverClient;
         this.loanOutstandingBalanceCalculator = loanOutstandingBalanceCalculator;
+
     }
 
     @SneakyThrows
@@ -825,6 +827,7 @@ public class CorporateLoanService {
             LoanModel loan = loanRepository.findByLoanId(loanId).get();
             loanResponse = getLoanResponseBodyDto(loan,loanRequestRepository, loanAssetRepository, collateralDocumentsClient,additionalFacilityDetailsRepo);
             LoanRepaymentDto loanRepayment = loanOutstandingBalanceCalculator.formulateLoanRepaymentsDto(loan);
+
             loanResponse.setLoanRepayments(loanRepayment);
         }
 
