@@ -697,8 +697,9 @@ public class CorporateLoanService {
                         true, loan.getLoanId());
                 emailNotificationService.sendEmailNotificationOnSuccessfulLoanApprovalAction(loan);
 
-                if (request.getApprovalStatus().equals(LoanActivityState.APPROVED))
+                if (request.getApprovalStatus().equals(LoanActivityState.APPROVED)) {
                     loanDisbursementService.disburseLoanToCustomer(updatedLoanRequest, disbursements, loanMap, auditMetaInfoDto);
+                }
 
                 loanResponse = getLoanResponseBodyDto(updatedLoanRequest, loanAssetRepository, collateralDocumentsClient,additionalFacilityDetailsRepo);
 

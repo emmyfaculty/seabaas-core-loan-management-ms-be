@@ -3,7 +3,6 @@ package com.bazaratech.seabaas.controller;
 import static com.bazaratech.seabaas.util.Constants.*;
 
 import com.bazaratech.seabaas.client.user.RetrieveUserDetailsService;
-import com.bazaratech.seabaas.client.user.UserProfileDto;
 import com.bazaratech.seabaas.dto.request.EODRunTriggerDto;
 import com.bazaratech.seabaas.dto.response.EODResponseDto;
 import com.bazaratech.seabaas.enums.LoanStatus;
@@ -22,7 +21,6 @@ import com.bazaratech.seabaas.services.EODLoanRepaymentService;
 import com.bazaratech.seabaas.services.EODService;
 import com.bazaratech.seabaas.util.CommonUtil;
 
-import com.google.common.util.concurrent.MoreExecutors;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
@@ -32,10 +30,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.beans.propertyeditors.UUIDEditor;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
-import org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor;
-import org.springframework.security.access.annotation.Secured;
 import org.springframework.security.task.DelegatingSecurityContextAsyncTaskExecutor;
-import org.springframework.security.task.DelegatingSecurityContextTaskExecutor;
 import org.springframework.web.bind.WebDataBinder;
 import org.springframework.web.bind.annotation.CrossOrigin;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -108,15 +103,15 @@ public class EODController {
 
         Map<String, String> loanMap = new HashMap<>();
 
-        Optional<EODRunTriggerDto> eodRunTriggerLoanRepayment = eodRequestDto.stream()
+        EODRunTriggerDto eodRunTriggerLoanRepayment = eodRequestDto.stream()
                 .filter(eodTrigger ->
                         eodTrigger.getActivityName().equalsIgnoreCase(EOD_LOAN_REPAYMENTS))
-                .findFirst();
+                .findFirst().orElse(null);
 
-        Optional<EODRunTriggerDto> eodRunTriggerLoanAccural = eodRequestDto.stream()
+        EODRunTriggerDto eodRunTriggerLoanAccural = eodRequestDto.stream()
                 .filter(eodTrigger ->
                         eodTrigger.getActivityName().equalsIgnoreCase(EOD_CUSTOMER_LOAN_ACCURALS))
-                .findFirst();
+                .findFirst().orElse(null);
 
         long disbursedLoansCount = loanRepository.countLoansByStatus(LoanStatus.DISBURSED);
         long loansDueForRepaymentCount = loanRepaymentScheduleRepository.countAllUnpaidSchedules();
@@ -127,11 +122,11 @@ public class EODController {
             List<LoanRepaymentScheduleModel> loansDueForRepayment = loanRepaymentScheduleRepository
                     .findAllUnpaidSchedules();
 
-            eodService.runEODService(httpServletRequest, disbursedLoans, loanMap);
+            eodService.runEODService(httpServletRequest, disbursedLoans, loansDueForRepayment, loanMap);
 
-            eodLoanRepaymentService.processEODForDueRepayments(loansDueForRepayment, eodRunTriggerLoanRepayment.get());
+            eodInterestAccuralService.processInterestAccrualForDisbursedLoans(disbursedLoans, eodRunTriggerLoanAccural);
 
-            eodInterestAccuralService.processInterestAccrualForDisbursedLoans(disbursedLoans, eodRunTriggerLoanAccural.get());
+            eodLoanRepaymentService.processEODForDueRepayments(loansDueForRepayment, eodRunTriggerLoanRepayment);
 
 
         }, eodAsyncExecutor);

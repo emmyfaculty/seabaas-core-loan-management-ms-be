@@ -15,7 +15,6 @@ import com.bazaratech.seabaas.dto.request.CustomerJournalDto.CreditEntries;
 import com.bazaratech.seabaas.dto.request.CustomerJournalDto.DebitEntries;
 import com.bazaratech.seabaas.dto.response.JournalResponseStatus;
 import com.bazaratech.seabaas.enums.*;
-import com.bazaratech.seabaas.exceptions.NotFoundException;
 import com.bazaratech.seabaas.model.*;
 import com.bazaratech.seabaas.repository.*;
 import com.bazaratech.seabaas.util.CommonUtil;
@@ -27,7 +26,6 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.BeanUtils;
 import org.springframework.http.ResponseEntity;
-import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Service;
 
 import java.math.BigDecimal;
@@ -35,7 +33,6 @@ import java.math.RoundingMode;
 import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
 import java.util.*;
-import java.util.concurrent.atomic.AtomicInteger;
 import java.util.stream.Collectors;
 
 import static com.bazaratech.seabaas.util.Constants.*;
@@ -83,8 +80,6 @@ public class EODInterestAccuralService {
 
                 try {
 
-                        String accessToken = CommonUtil.getCurrentUserToken();
-
                         EODLogDataDto eodLogDataDtoTemplate = initializeEODActivityLogging(eodRunTriggerDto,
                                 disbursedLoans.size(), EOD_CUSTOMER_LOAN_ACCURALS);
 
@@ -111,13 +106,25 @@ public class EODInterestAccuralService {
 
                                         if (lastSchedule.getPaymentStatus() == LoanRepaymentStatus.PAID && lastSchedule != null) {
 
-                                                closePaidOffLoans(loan.getLoanId(), accessToken, loan.getLoanAccount());
+                                                closePaidOffLoans(loan.getLoanId(), loan.getLoanAccount());
+
+                                                EODAccuralLogObjectDto eodLogObjectDto = EODAccuralLogObjectDto.builder()
+                                                        .loanAccountNumber(loan.getLoanAccount())
+                                                        .loanId(loan.getLoanId().toString())
+                                                        .repaymentScheduleId(lastSchedule.getId().toString())
+                                                        .build();
+                                                eodLogDataDto.setLogObjects(List.of(eodLogObjectDto));
+                                                eodLogDataDto.setTotalSuccessful(1);
+
 
                                                 log.info("EodActivitiesService | skipped : {} | Loan fully paid off",
                                                         loan.getLoanId());
+                                        } else {
+
+                                                calculateInterestAccrued(loan, executorIsLast[0], eodLogDataDto);
+
                                         }
 
-                                        calculateInterestAccrued(loan, accessToken, executorIsLast[0], eodLogDataDto);
 
 
                                         eodLogDataDto.setHasActivityRunEnded(executorIsLast[0]);
@@ -128,6 +135,15 @@ public class EODInterestAccuralService {
 
                                         BeanUtils.copyProperties(eodLogDataDtoTemplate, eodLogDataDto);
 
+                                        EODAccuralLogObjectDto eodLogObjectDto = EODAccuralLogObjectDto.builder()
+                                                .loanAccountNumber(loan.getLoanAccount())
+                                                .loanId(loan.getLoanId().toString())
+                                                .reasonForFailure(String.format("error processing accrual for loan %s | %s", loan.getLoanId(),
+                                                        CommonUtil.getStackTraceAsString(e, 4)))
+                                                .build();
+                                        eodLogDataDto.setLogObjects(List.of(eodLogObjectDto));
+
+                                        eodLogDataDto.setTotalFailed(1);
                                         eodLogDataDto.setHasActivityRunEnded(executorIsLast[0]);
                                         eodLogDataDto.setTimeStamp(LocalDateTime.now());
                                         logEODActivity(eodLogDataDto);
@@ -143,9 +159,11 @@ public class EODInterestAccuralService {
 
         }
 
-        public EODLogDataDto calculateInterestAccrued(LoanModel loan, String accessToken, Boolean executorIsLast, EODLogDataDto eodLogDataDto) {
-                // calculate interest accured for the day
+        public EODLogDataDto calculateInterestAccrued(LoanModel loan, Boolean executorIsLast, EODLogDataDto eodLogDataDto) {
 
+                String accessToken = CommonUtil.getCurrentUserToken();
+
+                // calculate interest accured for the day
                 log.info("EodActivitiesService | calculating Interest accured for loan | Loan ID: {}",
                                 loan.getLoanId());
                 List<LoanRepaymentScheduleModel> loanRepaymentSchedule = loanRepaymentScheduleRepository
@@ -158,6 +176,9 @@ public class EODInterestAccuralService {
                 int j = 0;
                 while (j < loanRepaymentSchedule.size()) {
 
+                        LoanRepaymentScheduleModel duePayment = null;
+
+
                         try {
 
                                 int i = j++; // increment j after assigning to i for use in the loop
@@ -166,39 +187,70 @@ public class EODInterestAccuralService {
                                                 ? BigDecimal.ZERO
                                                 : loanRepaymentSchedule.get(i).getInterestAccrued();
 
-                                if (loanRepaymentSchedule.get(i).getPaymentStatus() == LoanRepaymentStatus.PAID) {
+                                duePayment = loanRepaymentSchedule.get(i);
+
+                                if (duePayment.getPaymentStatus() == LoanRepaymentStatus.PAID) {
 
                                         eodLogDataDto.setActivityStatus("Successful");
                                         eodLogDataDto.setLogMessage(String.format(
-                                                        "EodActivitiesService | Skipped | Loan paid %s",
-                                                        loan.getLoanId()));
+                                                        "EodActivitiesService | Skipping | Interest on due repayment %s on loan already paid %s",
+                                                        duePayment.getId(), loan.getLoanAccount()));
+
+                                        EODAccuralLogObjectDto eodLogObjectDto = EODAccuralLogObjectDto.builder()
+                                                .loanAccountNumber(loan.getLoanAccount())
+                                                .loanId(loan.getLoanId().toString())
+                                                .repaymentScheduleId(duePayment.getId().toString())
+                                                .build();
+                                        eodLogDataDto.setLogObjects(List.of(eodLogObjectDto));
+
+
                                         eodLogDataDto.setTotalSuccessful(1);
 
                                         break;
                                 }
 
                                 // check if loan need interest accural
-                                if (loanRepaymentSchedule.get(i).getInterest() == null
-                                                || loanRepaymentSchedule.get(i).getInterest()
+                                if (duePayment.getInterest() == null
+                                                || duePayment.getInterest()
                                                                 .compareTo(BigDecimal.ZERO) == 0.0) {
 
                                         eodLogDataDto.setActivityStatus("Successful");
                                         eodLogDataDto.setLogMessage(String.format(
-                                                        "EodActivitiesService | Skipped | No interest %s",
-                                                        loan.getLoanId()));
+                                                        "EodActivitiesService | Skipping | No interest on due repayment :%s on loan :%s",
+                                                        duePayment.getId(), loan.getLoanAccount()));
+
+                                        EODAccuralLogObjectDto eodLogObjectDto = EODAccuralLogObjectDto.builder()
+                                                .loanAccountNumber(loan.getLoanAccount())
+                                                .loanId(loan.getLoanId().toString())
+                                                .repaymentScheduleId(duePayment.getId().toString())
+                                                .build();
+                                        eodLogDataDto.setLogObjects(List.of(eodLogObjectDto));
+
                                         eodLogDataDto.setTotalSuccessful(1);
                                         break;
                                 }
 
-                                // check if interest has been fully accured for the schedule except the last
-                                if ((currentInterestAccrued.compareTo(loanRepaymentSchedule.get(i)
+
+                                //TODO: Seek clarification on why we are skipping this....
+                                // check if interest has been fully accrued for the schedule except the last
+                                if ((currentInterestAccrued.compareTo(duePayment
+                                                                        //TODO: Also need to understand this final condition
                                                 .getInterest()) >= 0) && ((i + 1) != loanRepaymentSchedule.size())) {
+                                        //I don't think this condition is completely impossible
 
                                         eodLogDataDto.setActivityStatus("Successful");
                                         eodLogDataDto.setLogMessage(String.format(
-                                                        "EodActivitiesService | Skipped | Interest accured %s",
-                                                        loan.getLoanId()));
-                                        eodLogDataDto.setTotalSuccessful(1);
+                                                        "EodActivitiesService | Skipping | Incomplete interest accrued on due repayment :%s on loan :%s",
+                                                        duePayment.getId(), loan.getLoanAccount()));
+
+                                        EODAccuralLogObjectDto eodLogObjectDto = EODAccuralLogObjectDto.builder()
+                                                .loanAccountNumber(loan.getLoanAccount())
+                                                .loanId(loan.getLoanId().toString())
+                                                .repaymentScheduleId(duePayment.getId().toString())
+                                                .build();
+                                        eodLogDataDto.setLogObjects(List.of(eodLogObjectDto));
+
+                                        eodLogDataDto.setTotalFailed(1);
                                         break;
                                 }
 
@@ -327,9 +379,9 @@ public class EODInterestAccuralService {
 
                                                 accrueInterest = (effectiveLoanDetails.getPeriodRate()
                                                                 .multiply(loan.getPrincipal()))
-                                                                .divide(BigDecimal.valueOf(CommonUtil
+                                                                .divide(BigDecimal.valueOf((long) CommonUtil
                                                                                 .convertCustomTenorToDays(
-                                                                                                loan.getCustomTenorDuration())
+                                                                                        loan.getCustomTenorDuration())
                                                                                 * loan.getCustomTenor()), 6,
                                                                                 RoundingMode.HALF_EVEN)
                                                                 .multiply(BigDecimal.valueOf(daysToDueDate));
@@ -340,13 +392,21 @@ public class EODInterestAccuralService {
                                 if (accrueInterest.compareTo(BigDecimal.ZERO) == 0) {
                                         log.info(
                                                         "EodActivitiesService | Zero interested calculated for loan, journal skipping | Loan ID: {} | Interest [{}]",
-                                                        loan.getLoanId(), accrueInterest);
+                                                        loan.getLoanAccount(), accrueInterest);
 
                                         eodLogDataDto.setActivityStatus("Successful");
                                         eodLogDataDto.setLogMessage(String.format(
-                                                        "EodActivitiesService | Skipped | Zero interest %s",
-                                                        loan.getLoanId()));
+                                                "EodActivitiesService | Skipping | Zero interest on due repayment :%s on loan :%s",
+                                                duePayment.getId(), loan.getLoanAccount()));
                                         eodLogDataDto.setTotalSuccessful(1);
+
+                                        EODAccuralLogObjectDto eodLogObjectDto = EODAccuralLogObjectDto.builder()
+                                                .loanAccountNumber(loan.getLoanAccount())
+                                                .loanId(loan.getLoanId().toString())
+                                                .repaymentScheduleId(duePayment.getId().toString())
+                                                .build();
+                                        eodLogDataDto.setLogObjects(List.of(eodLogObjectDto));
+
                                         break;
                                 }
 
@@ -382,22 +442,22 @@ public class EODInterestAccuralService {
 
                                         eodLogDataDto.setActivityStatus("Successful");
                                         eodLogDataDto.setLogMessage(String.format(
-                                                        "EodActivitiesService | Loan paid %s",
-                                                        loan.getLoanId()));
+                                                        "EodActivitiesService | accrual processed | interest %.2f, on due repayment :%s on loan :%s",
+                                                        interestAccruedToBePosted, duePayment.getId(), loan.getLoanAccount()));
                                         eodLogDataDto.setTotalSuccessful(1);
                                         EODAccuralLogObjectDto eodLogObjectDto = EODAccuralLogObjectDto.builder()
                                                         .calculatedInterest(interestAccruedToBePosted)
                                                         .loanAccountNumber(loan.getLoanAccount())
                                                         .loanId(loan.getLoanId().toString())
                                                         .amountToAccrue(accrueInterest)
-                                                        .interestAccuralLedgerCode(accountingEntries != null
+                                                        .interestAccrualLedgerCode(accountingEntries != null
                                                                         ? accountingEntries
                                                                                         .getRight().stream()
                                                                                         .map(CreditEntries::getCreditAccountNumber)
                                                                                         .collect(Collectors
                                                                                                         .joining(", "))
                                                                         : "")
-                                                        .reasonForFailure(null)
+                                                        .repaymentScheduleId(duePayment.getId().toString())
                                                         .build();
                                         eodLogDataDto.setLogObjects(List.of(eodLogObjectDto));
 
@@ -435,8 +495,8 @@ public class EODInterestAccuralService {
 
                                 eodLogDataDto.setActivityStatus("Failed");
                                 eodLogDataDto.setLogMessage(String.format(
-                                                "EodActivitiesService | Loan paid %s",
-                                                loan.getLoanId()));
+                                        "EodActivitiesService | accrual processing failed | interest %.2f, on due repayment :%s on loan :%s",
+                                        accrueInterest.subtract(currentInterestAccrued), duePayment != null ? duePayment.getId() : "", loan.getLoanId()));
                                 eodLogDataDto.setTotalFailed(1);
 
                                 EODAccuralLogObjectDto eodLogObjectDto = EODAccuralLogObjectDto.builder()
@@ -444,7 +504,7 @@ public class EODInterestAccuralService {
                                                 .loanAccountNumber(loan.getLoanAccount())
                                                 .loanId(loan.getLoanId().toString())
                                                 .amountToAccrue(accrueInterest)
-                                                .interestAccuralLedgerCode(accountingEntries != null
+                                                .interestAccrualLedgerCode(accountingEntries != null
                                                                 ? accountingEntries
                                                                                 .getRight().stream()
                                                                                 .map(CreditEntries::getCreditAccountNumber)
@@ -605,38 +665,47 @@ public class EODInterestAccuralService {
 
         }
 
-        private void closePaidOffLoans(UUID loanId, String accessToken, String loanAccount) {
+        private void closePaidOffLoans(UUID loanId, String loanAccount) {
 
                 try {
+                        String accessToken = CommonUtil.getCurrentUserToken();
 
                         LoanModel loan = loanRepository.findById(loanId).get();
                         loan.setStatus(LoanStatus.CLOSED_PAID_OFF);
                         loanRepository.save(loan);
 
                         // get loan accountUUID from loan account number
-                        ResponseEntity<AccountRetrieverResponseDto> accountdetails = accountRetrieverClient
+                        ResponseEntity<AccountRetrieverResponseDto> accountDetails = accountRetrieverClient
                                         .fetchAccountDetails(loanAccount,
                                                         CommonUtil.prependBearerToAccessToken(accessToken));
 
                         log.info("Close paid off loan | Account Details: {}",
-                                        objectMapper.writeValueAsString(accountdetails));
+                                        objectMapper.writeValueAsString(accountDetails));
 
-                        if (accountdetails.getBody().getValue() == null) {
-                                throw new NotFoundException("Account not found");
+                        AccountRetrieverResponseDto.AccountValue account = accountDetails.getBody().getValue();
+
+                        if (account == null) {
+                               // throw new NotFoundException("Account not found");
+
+                                log.warn("Close paid off loan | error | loan account {} not found for closure", loanAccount);
                         }
 
-                        UUID accountUUID = accountdetails.getBody().getValue().getAccountUUID();
+                        if("000".equals(account.getFreezeCode())) {
 
-                        // set account to post no debit
-                        AccountUpdateRequestDto accountUpdateRequestDto = new AccountUpdateRequestDto();
-                        accountUpdateRequestDto.setAccountUuid(accountUUID.toString());
-                        accountUpdateRequestDto.setPnd(true);
-                        accountUpdateRequestDto.setPnc(true);
-                        accountUpdateRequestDto.setAccountStatus("CLOSED");
-                        log.info("EodActivitiesService | Set account to close paid off loan account: {}",
+                                UUID accountUUID = accountDetails.getBody().getValue().getAccountUUID();
+
+                                // set account to post no debit
+                                AccountUpdateRequestDto accountUpdateRequestDto = new AccountUpdateRequestDto();
+                                accountUpdateRequestDto.setAccountUuid(accountUUID.toString());
+                                accountUpdateRequestDto.setPnd(true);
+                                accountUpdateRequestDto.setPnc(true);
+                                accountUpdateRequestDto.setAccountStatus("CLOSED");
+                                log.info("EodActivitiesService | Set account to close paid off loan account: {}",
                                         objectMapper.writeValueAsString(accountUpdateRequestDto));
-                        ResponseEntity<AccountUpdateResponseDto> response = accountManagementClient
+                                ResponseEntity<AccountUpdateResponseDto> response = accountManagementClient
                                         .updateAccount(accountUpdateRequestDto, accessToken);
+                        }
+
 
                 } catch (Exception e) {
                         log.error("EodActivitiesService | close paid off loan | Error setting account status to close : {}",

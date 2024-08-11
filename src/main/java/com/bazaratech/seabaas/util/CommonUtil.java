@@ -52,6 +52,8 @@ import org.springframework.web.client.ResourceAccessException;
 import org.springframework.web.context.request.RequestContextHolder;
 import org.springframework.web.context.request.ServletRequestAttributes;
 
+import java.io.PrintWriter;
+import java.io.StringWriter;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.text.DecimalFormat;
@@ -829,7 +831,8 @@ public class CommonUtil {
             return;
         }
 
-        if (userProfileDto.getPermissions().contains(REVIEW_LOAN_MODIFICATION_REQUEST_AUTHORITY)) {
+        if (userProfileDto.getPermissions().contains(LoanManagementPermissionsEnum.AUTHORIZE_BOOKING_OR_RESTRUCTURING_REQUEST_OR_LIQUIDATION_OR_WRITE_OFF_REQUESTS.name())
+                || userProfileDto.getPermissions().contains(LoanManagementPermissionsEnum.AUTORIZE_BOOKING_OR_RESTRUCTURING_REQUEST_OR_LIQUIDATION_OR_WRITE_OFF_REQUESTS.name())) {
             return;
         } else {
             errorMessage = "User lacks the right permission to authorize transaction";
@@ -1075,5 +1078,28 @@ public class CommonUtil {
             log.error("CommonUtil | computeLoanInterestRate | Error: {}", e.getLocalizedMessage());
         }
         return BigDecimal.ZERO;
+    }
+
+
+    public static String getStackTraceAsString(Throwable throwable, int maxDepth) {
+        // Create a StringWriter to capture the stack trace
+        StringWriter sw = new StringWriter();
+        // Wrap it with a PrintWriter
+        PrintWriter pw = new PrintWriter(sw);
+
+        // Print the stack trace into the PrintWriter
+        StackTraceElement[] stackTrace = throwable.getStackTrace();
+        int depth = Math.min(stackTrace.length, maxDepth);
+
+        pw.println(throwable.toString()); // Print the exception message
+        for (int i = 0; i < depth; i++) {
+            pw.println("\tat " + stackTrace[i]);
+        }
+        if (stackTrace.length > maxDepth) {
+            pw.println("\t... " + (stackTrace.length - maxDepth) + " more");
+        }
+
+        // Return the stack trace as a string
+        return sw.toString();
     }
 }
