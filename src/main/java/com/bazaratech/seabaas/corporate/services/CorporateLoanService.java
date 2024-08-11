@@ -101,7 +101,6 @@ public class CorporateLoanService {
     private final AdditionalFacilityDetailsRepo additionalFacilityDetailsRepo;
     private final CustomerProfileRetrieverService customerProfileRetrieverService;
     CommonUtil commonUtil = new CommonUtil();
-
     private final AccountRetrieverClient accountRetrieverClient;
 
 
@@ -700,8 +699,9 @@ public class CorporateLoanService {
                         true, loan.getLoanId());
                 emailNotificationService.sendEmailNotificationOnSuccessfulLoanApprovalAction(loan);
 
-                if (request.getApprovalStatus().equals(LoanActivityState.APPROVED))
+                if (request.getApprovalStatus().equals(LoanActivityState.APPROVED)) {
                     loanDisbursementService.disburseLoanToCustomer(updatedLoanRequest, disbursements, loanMap, auditMetaInfoDto);
+                }
 
                 loanResponse = getLoanResponseBodyDto(updatedLoanRequest, loanAssetRepository, collateralDocumentsClient,additionalFacilityDetailsRepo);
 

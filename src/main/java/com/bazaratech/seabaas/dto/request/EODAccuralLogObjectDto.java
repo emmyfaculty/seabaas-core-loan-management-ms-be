@@ -22,14 +22,17 @@ public class EODAccuralLogObjectDto {
     @JsonProperty("LoanAccountNumber")
     private String loanAccountNumber;
 
+    @JsonProperty("RepaymentScheduleId")
+    private String repaymentScheduleId;
+
     @JsonProperty("CalculatedInterest")
     private BigDecimal calculatedInterest;
 
     @JsonProperty("AmountToAccrue")
     private BigDecimal amountToAccrue;
 
-    @JsonProperty("InterestAccuralLedgerCode")
-    private String interestAccuralLedgerCode;
+    @JsonProperty("InterestAccrualLedgerCode")
+    private String interestAccrualLedgerCode;
 
     @JsonProperty("ReasonForFailure")
     private String reasonForFailure;

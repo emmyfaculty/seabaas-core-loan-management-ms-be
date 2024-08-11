@@ -25,6 +25,7 @@ public class AccountRetrieverResponseDto {
         private int accountId;
         private UUID accountUUID;
         private String accountName;
+        private int accountCategory;
         private BigDecimal unClearedBalance;
         private BigDecimal clearedBalance;
         private BigDecimal lienAmount;
@@ -33,6 +34,7 @@ public class AccountRetrieverResponseDto {
         private BigDecimal maxDailyCredit;
         private BigDecimal maxDailyDebit;
         private BigDecimal maxOneTimeDebit;
+        private String freezeCode;
     }
 }
 

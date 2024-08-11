@@ -16,6 +16,8 @@ import com.bazaratech.seabaas.client.user.UserProfileDto;
 import com.bazaratech.seabaas.enums.*;
 import com.bazaratech.seabaas.model.LoanModel;
 import jakarta.persistence.criteria.Predicate;
+
+import org.apache.commons.lang.ArrayUtils;
 import org.apache.commons.lang.StringUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -110,10 +112,13 @@ public class OverdraftService {
                     .fetchAccountDetails(overdraftContractDto.getAccountNumber(),
                             CommonUtil.prependBearerToAccessToken(token));
 
+
             log.info("Overdraft Create | Account Details: {}", objectMapper.writeValueAsString(accountdetails));
 
             if (accountdetails.getBody().getValue() == null) {
                 throw new NotFoundException("Account not found");
+            } else if (!ArrayUtils.contains(CURRENT_ACCOUNT_CATEGORIES, accountdetails.getBody().getValue().getAccountCategory())) {
+                throw new NotFoundException("Account is not a current account");
             }
 
             accountUUID = accountdetails.getBody().getValue().getAccountUUID();
@@ -388,7 +393,6 @@ public class OverdraftService {
                 overdraftContract.setStatus(OverdraftContractStatus.ACTIVE);
                 overdraftContractRepository.save(overdraftContract);
             }
-
 
 
             log.info("Overdraft Session: {}", newOverdraftTransaction);

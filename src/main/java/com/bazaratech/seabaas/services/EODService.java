@@ -100,7 +100,7 @@ public class EODService {
 
         public void runEODService(HttpServletRequest httpServletRequest,
                                   List<LoanModel> disbursedLoans,
-                                  Map<String, String> loanMap) {
+                                  List<LoanRepaymentScheduleModel> loansDueForRepayment, Map<String, String> loanMap) {
                 LocalDateTime startTime = LocalDateTime.now();
                 log.info("EodActivitiesService | STARTED");
 
@@ -110,7 +110,7 @@ public class EODService {
 
                         disbursedLoans.forEach(this::loanPerformance);
 
-                        updateLoanRepaymentStatus();
+                        updateLoanRepaymentStatus(loansDueForRepayment);
                         processScheduledDisbursement(loanMap, httpServletRequest, auditMetaInfoDto);
 
                         overdraftService.overDraftEODActivites();
@@ -130,9 +130,8 @@ public class EODService {
 
         }
 
-        private void updateLoanRepaymentStatus() {
-                loanRepaymentScheduleRepository
-                                .findAllUnpaidSchedules()
+        private void updateLoanRepaymentStatus(List<LoanRepaymentScheduleModel> loansDueForRepayment) {
+                loansDueForRepayment
                                 .forEach(schedule -> {
                                         if (schedule.getGracePeriod() != null) {
 

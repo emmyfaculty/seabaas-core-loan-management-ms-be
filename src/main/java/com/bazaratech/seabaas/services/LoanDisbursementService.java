@@ -278,6 +278,7 @@ public class LoanDisbursementService {
                                     index++;
                                 }
                             }
+                            throw new InternalErrorException(exception.getMessage());
                         }
                     } else {
                         loanRequest.setLoanAccount(null);
