@@ -5,6 +5,7 @@ import com.bazaratech.seabaas.dto.request.OverdraftContractDto;
 import com.bazaratech.seabaas.dto.request.OverdraftTransactionDto;
 import com.bazaratech.seabaas.dto.response.InnerOverDraftResponseDto;
 import com.bazaratech.seabaas.dto.response.OverDraftResponseDto;
+import com.bazaratech.seabaas.dto.response.OverDraftTransactionResponseDto;
 import com.bazaratech.seabaas.dto.response.RecordDashboardSummaryDto;
 import com.bazaratech.seabaas.model.OverdraftContractModel;
 import com.bazaratech.seabaas.model.OverdraftSessionModel;
@@ -230,9 +231,11 @@ public class OverdraftController {
     }
 
     @GetMapping(value = "/get-transaction-history-by-contract-id", produces = MediaType.APPLICATION_JSON_VALUE) 
-    public ResponseEntity<List<OverdraftTransactionModel>> getTransactionsByContract(@RequestParam UUID overdraftContractId,
+    public ResponseEntity<OverDraftTransactionResponseDto> getTransactionsByContract(@RequestParam UUID overdraftContractId,
             @RequestParam(name = "page", defaultValue = "0") int page,
             @RequestParam(name = "size", defaultValue = "50") int size) {
+
+
 
         return ResponseEntity.ok(overdraftService.getOverdraftTransactionsByContract(overdraftContractId));
     }
