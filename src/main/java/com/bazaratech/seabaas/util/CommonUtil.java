@@ -221,8 +221,13 @@ public class CommonUtil {
                             disbursement.setScheduledDisbursementDate(
                                     disbursementEntry.getScheduledDisbursementDate().toLocalDateTime());
                         }
-                        double amount = (disbursementEntry.getPercentage().doubleValue() / (double) maxPercent)
+
+                        //Please this is done specifically for restructuring and modification.
+                       double amount = loanRequest.getDisburseAmount() != null
+                                ? loanRequest.getDisburseAmount().doubleValue()
+                                : (disbursementEntry.getPercentage().doubleValue() / (double) maxPercent)
                                 * loanRequest.getPrincipal().doubleValue();
+
                         disbursement.setDisburseMethod(loanRequest.getDisburseMethod());
                         disbursement.setPercentage(disbursementEntry.getPercentage());
                         disbursement.setTranchId(disbursementEntry.getTranchId());
@@ -242,9 +247,14 @@ public class CommonUtil {
             if (loanRequest.getDisburseMethod().equals(DisbursementMethodEnum.SCHEDULED_DISBURSEMENT_DATE)) {
                 disbursement.setScheduledDisbursementDate(loanRequest.getDisburseDate().toLocalDateTime());
             }
+            //Please this is done specifically for restructuring and modification.
+            BigDecimal amount = loanRequest.getDisburseAmount() != null
+                    ? loanRequest.getDisburseAmount()
+                    : loanRequest.getPrincipal();
+
             disbursement.setPercentage(percent);
             disbursement.setDisburseMethod(loanRequest.getDisburseMethod());
-            disbursement.setAmount(loanRequest.getPrincipal());
+            disbursement.setAmount(amount);
             disbursement.setTranchId(1); // default tranchId for normal corporate loan without tranches
             disbursement.setCreatedBy(userProfile.getUsername());
             disbursement.setCreatedById(userProfile.getId());
