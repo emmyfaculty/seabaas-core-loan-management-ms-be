@@ -357,10 +357,10 @@ public class OverdraftService {
     public Page<OverdraftTransactionModel> getOverdraftTransactions(Pageable pageable, UUID OverdraftSessionId) {
         return (Page<OverdraftTransactionModel>) overdraftTransactionRepository.findByOverdraftSessionId(OverdraftSessionId, pageable);
     }
-    
-    public OverDraftTransactionResponseDto getOverdraftTransactionsByContract(UUID OverdraftContractId) {
 
-        List<OverdraftTransactionModel> overdraftTransactions = overdraftTransactionRepository.findByOverdraftContractId(OverdraftContractId);
+    public OverDraftTransactionResponseDto getOverdraftTransactionsByContract(UUID OverdraftContractId, LocalDateTime startDate, LocalDateTime endDate) {
+
+        List<OverdraftTransactionModel> overdraftTransactions = overdraftTransactionRepository.findByOverdraftContractId(OverdraftContractId, startDate, endDate);
 
         OverDraftTransactionResponseDto overDraftTransactionResponseDto = new OverDraftTransactionResponseDto();
         overDraftTransactionResponseDto.setTotalTransactionCount(overdraftTransactions.size());

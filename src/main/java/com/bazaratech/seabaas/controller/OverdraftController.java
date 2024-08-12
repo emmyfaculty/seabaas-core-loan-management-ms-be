@@ -232,12 +232,12 @@ public class OverdraftController {
 
     @GetMapping(value = "/get-transaction-history-by-contract-id", produces = MediaType.APPLICATION_JSON_VALUE) 
     public ResponseEntity<OverDraftTransactionResponseDto> getTransactionsByContract(@RequestParam UUID overdraftContractId,
-            @RequestParam(name = "page", defaultValue = "0") int page,
-            @RequestParam(name = "size", defaultValue = "50") int size) {
 
+            @RequestParam(value = "startDate", required = false) LocalDateTime startDate,
+            @RequestParam(value = "endDate", required = false) LocalDateTime endDate) {
 
+        return ResponseEntity.ok(overdraftService.getOverdraftTransactionsByContract(overdraftContractId, startDate, endDate));
 
-        return ResponseEntity.ok(overdraftService.getOverdraftTransactionsByContract(overdraftContractId));
     }
 
     
