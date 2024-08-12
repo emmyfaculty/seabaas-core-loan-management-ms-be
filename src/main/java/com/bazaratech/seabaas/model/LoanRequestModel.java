@@ -268,6 +268,9 @@ public class LoanRequestModel implements LoanModelInterface, Serializable {
     @Column(name = "lm_disbursement_account_ledger_id")
     private String disbursementAccountLedgerId;
 
+    @Column(name = "lm_initiate_disbursement")
+    private Boolean initiateDisbursement;
+
     @Basic(optional = false)
     @Column(name = "lm_customer_category")
     private String customerCategory;
