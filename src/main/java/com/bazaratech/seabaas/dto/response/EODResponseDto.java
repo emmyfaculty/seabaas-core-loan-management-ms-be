@@ -9,5 +9,6 @@ import lombok.Setter;
 public class EODResponseDto {
     private long accuralCount;
     private long repaymentCount;
+    private long overdraftCount;
     private String message;    
 }

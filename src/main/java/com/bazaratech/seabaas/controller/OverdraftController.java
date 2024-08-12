@@ -42,6 +42,7 @@ import java.util.UUID;
 
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 
@@ -80,7 +81,7 @@ public class OverdraftController {
 
 
     @DeleteMapping(value = "/cancel-contract/{accountUUID}", produces = MediaType.APPLICATION_JSON_VALUE)
-    public ResponseEntity<String> putMethodName(@PathVariable UUID accountUUID) {
+    public ResponseEntity<String> createContract(@PathVariable UUID accountUUID) {
 
         try {
            overdraftService.cancelOverdraftContract(accountUUID);
@@ -218,8 +219,8 @@ public class OverdraftController {
     }
 
     @PostMapping(value = "/overdraft-transaction-notification",consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
-    public ResponseEntity<OverdraftSessionModel> postOverdraftWithdrawal(@RequestBody OverdraftTransactionDto overdraftSession) {
-        return  ResponseEntity.ok(overdraftService.registerOverdraftTransaction(overdraftSession));
+    public ResponseEntity<OverdraftSessionModel> postOverdraftWithdrawal(@RequestBody OverdraftTransactionDto overdraftSession, @RequestHeader("Authorization") String authorizationHeader) {
+        return  ResponseEntity.ok(overdraftService.registerOverdraftTransaction(overdraftSession, authorizationHeader));
     }
 
     @GetMapping(value = "/get-transaction-history-by-session-id", produces = MediaType.APPLICATION_JSON_VALUE) 
@@ -237,7 +238,6 @@ public class OverdraftController {
             @RequestParam(value = "endDate", required = false) LocalDateTime endDate) {
 
         return ResponseEntity.ok(overdraftService.getOverdraftTransactionsByContract(overdraftContractId, startDate, endDate));
-
     }
 
     

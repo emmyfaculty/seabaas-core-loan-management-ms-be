@@ -6,18 +6,22 @@ import com.bazaratech.seabaas.client.user.RetrieveUserDetailsService;
 import com.bazaratech.seabaas.dto.request.EODRunTriggerDto;
 import com.bazaratech.seabaas.dto.response.EODResponseDto;
 import com.bazaratech.seabaas.enums.LoanStatus;
+import com.bazaratech.seabaas.enums.OverdraftContractStatus;
 import com.bazaratech.seabaas.model.AccuralRecordModel;
 import com.bazaratech.seabaas.model.EODAccuralRecordModel;
 import com.bazaratech.seabaas.model.EODRepaymentRecordModel;
 import com.bazaratech.seabaas.model.LoanModel;
 import com.bazaratech.seabaas.model.LoanRepaymentScheduleModel;
+import com.bazaratech.seabaas.model.OverdraftContractModel;
 import com.bazaratech.seabaas.repository.EODAccuralRecordRepository;
 import com.bazaratech.seabaas.repository.EODRepaymentRecordRepository;
 import com.bazaratech.seabaas.repository.LoanRepaymentScheduleRepository;
 import com.bazaratech.seabaas.repository.LoanRepository;
+import com.bazaratech.seabaas.repository.OverdraftContractRepository;
 import com.bazaratech.seabaas.services.AccuralRecordService;
 import com.bazaratech.seabaas.services.EODInterestAccuralService;
 import com.bazaratech.seabaas.services.EODLoanRepaymentService;
+import com.bazaratech.seabaas.services.EODOverdraftService;
 import com.bazaratech.seabaas.services.EODService;
 import com.bazaratech.seabaas.util.CommonUtil;
 
@@ -65,6 +69,8 @@ public class EODController {
     private final EODInterestAccuralService eodInterestAccuralService;
     private final EODAccuralRecordRepository eodAccuralRecordRepository;
     private final EODRepaymentRecordRepository eodRepaymentRecordRepository;
+    private final OverdraftContractRepository overdraftContractRepository;
+    private final EODOverdraftService eodOverdraftService;
 
     private final DelegatingSecurityContextAsyncTaskExecutor eodAsyncExecutor;
 
@@ -73,7 +79,7 @@ public class EODController {
     public EODController(EODService eodService, RetrieveUserDetailsService retrieveUserDetailsService, AccuralRecordService accuralRecordService, LoanRepository loanRepository, 
     LoanRepaymentScheduleRepository loanRepaymentScheduleRepository,
     EODLoanRepaymentService eodLoanRepaymentService, EODInterestAccuralService eodInterestAccuralService, EODAccuralRecordRepository eodAccuralRecordRepository, EODRepaymentRecordRepository eodRepaymentRecordRepository,
-                         DelegatingSecurityContextAsyncTaskExecutor eodAsyncExecutor) {
+                         DelegatingSecurityContextAsyncTaskExecutor eodAsyncExecutor, OverdraftContractRepository overdraftContractRepository) {
         this.eodService = eodService;
         this.accuralRecordService = accuralRecordService;
         this.retrieveUserDetailsService = retrieveUserDetailsService;
@@ -83,8 +89,9 @@ public class EODController {
         this.eodInterestAccuralService = eodInterestAccuralService;
         this.eodAccuralRecordRepository = eodAccuralRecordRepository;
         this.eodRepaymentRecordRepository = eodRepaymentRecordRepository;
+        this.eodOverdraftService = null;
         this.eodAsyncExecutor = eodAsyncExecutor;
-
+        this.overdraftContractRepository = overdraftContractRepository;
     }
 
     @InitBinder
@@ -113,28 +120,34 @@ public class EODController {
                         eodTrigger.getActivityName().equalsIgnoreCase(EOD_CUSTOMER_LOAN_ACCURALS))
                 .findFirst().orElse(null);
 
+        EODRunTriggerDto eodRunTriggerOverdraftAccural = eodRequestDto.stream()
+                .filter(eodTrigger ->
+                        eodTrigger.getActivityName().equalsIgnoreCase(EOD_OVERDRAFT_ACCURALS))
+                .findFirst().orElse(null);
+
         long disbursedLoansCount = loanRepository.countLoansByStatus(LoanStatus.DISBURSED);
         long loansDueForRepaymentCount = loanRepaymentScheduleRepository.countAllUnpaidSchedules();
+        long activeOverdraftContractsCount = overdraftContractRepository.countAllByStatus(OverdraftContractStatus.ACTIVE);
 
         CompletableFuture.runAsync(() -> {
             //Return disbursed loans
             List<LoanModel> disbursedLoans = loanRepository.findAllByStatus(LoanStatus.DISBURSED);
             List<LoanRepaymentScheduleModel> loansDueForRepayment = loanRepaymentScheduleRepository
                     .findAllUnpaidSchedules();
+            List<OverdraftContractModel> activeOverdraftContracts = overdraftContractRepository
+                                .findAllByStatus(OverdraftContractStatus.ACTIVE);
 
             eodService.runEODService(httpServletRequest, disbursedLoans, loansDueForRepayment, loanMap);
-
             eodInterestAccuralService.processInterestAccrualForDisbursedLoans(disbursedLoans, eodRunTriggerLoanAccural);
-
             eodLoanRepaymentService.processEODForDueRepayments(loansDueForRepayment, eodRunTriggerLoanRepayment);
-
+            eodOverdraftService.overDraftEODActivites(activeOverdraftContracts, eodRunTriggerOverdraftAccural);
 
         }, eodAsyncExecutor);
 
         EODResponseDto eodResponseDto = new EODResponseDto();
         eodResponseDto.setAccuralCount(disbursedLoansCount);
         eodResponseDto.setRepaymentCount(loansDueForRepaymentCount);
-
+        eodResponseDto.setOverdraftCount(activeOverdraftContractsCount);
         eodResponseDto.setMessage("EOD Started");
 
         return ResponseEntity.ok(eodResponseDto);
