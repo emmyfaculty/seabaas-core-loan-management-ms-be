@@ -44,7 +44,6 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.http.HttpStatus;
 import org.springframework.scheduling.annotation.Async;
-import org.springframework.security.access.annotation.Secured;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -450,7 +449,7 @@ public class LoanService {
             LoanOutstandingBalanceDto loanOutstandingBalanceDto = loanOutstandingBalanceCalculator.calculate(loan, token);
 
             LoanRequestModel loanRequestModel = modelMapper.map(request.getLoan(), LoanRequestModel.class);
-            loanRequestModel.setIsDisburseNotReq(false);
+            loanRequestModel.setIsDisburseNotificationReq(false);
             //This check is to ensure that customer details and product details can't be changed
             loanRequestModel.setCustomerId(loan.getCustomerId());
             loanRequestModel.setAcctNo(loan.getAcctNo());
@@ -1132,7 +1131,7 @@ public class LoanService {
         UserProfileDto userProfile = CommonUtil.getCurrentUserProfile();
         // check if loan disbursement is set to disbursed on SCHEDULED_DISBURSEMENT_DATE or upon approval
         try {
-            if (existingLoanRequest.getIsDisburseNotReq() != null && existingLoanRequest.getIsDisburseNotReq()) {
+            if (existingLoanRequest.getIsDisburseNotificationReq() != null && existingLoanRequest.getIsDisburseNotificationReq()) {
 
                 updatedLoanRequest = changeLoanObjectStatusToApproved(request.getApprovalStatus(), request.getApproverComment(), existingLoanRequest);
                 createLoanRecordWithoutDisbursement(updatedLoanRequest);
@@ -2110,7 +2109,7 @@ public class LoanService {
             throw new LoanModificationException("new principal cannot be less than total outstanding principal",
                     HttpStatus.BAD_REQUEST);
         } else if (difference.compareTo(BigDecimal.ZERO) == 0) {
-            loanRequestModel.setIsDisburseNotReq(true);
+            loanRequestModel.setIsDisburseNotificationReq(true);
         } else if (difference.compareTo(BigDecimal.ZERO) > 0) {
             loanRequestModel.setDisburseAmount(roundBigDecimalAmount(difference));
         }

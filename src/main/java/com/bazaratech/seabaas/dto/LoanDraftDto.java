@@ -15,7 +15,6 @@ import com.bazaratech.seabaas.enums.LoanTenorPeriod;
 import com.bazaratech.seabaas.enums.MoratoriumDuration;
 import com.bazaratech.seabaas.enums.RepaymentAccountSourceEnum;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
-import jakarta.validation.constraints.NotNull;
 import lombok.Getter;
 import lombok.Setter;
 
@@ -56,7 +55,7 @@ public class LoanDraftDto {
     private String disburseAcct;
     private Timestamp disburseDate;
     private String otherAcctNo;
-    private Boolean isDisburseNotReq;
+    private Boolean isDisburseNotificationReq;
     private String notificationChannel;
     private String repaymentChannel;
     private RepaymentAccountSourceEnum repaymentSource;

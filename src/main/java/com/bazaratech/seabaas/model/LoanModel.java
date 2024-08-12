@@ -7,7 +7,6 @@ import java.sql.Timestamp;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.Collection;
-import java.util.List;
 import java.util.UUID;
 import com.bazaratech.seabaas.enums.*;
 import com.bazaratech.seabaas.interfaces.LoanModelInterface;
@@ -129,7 +128,7 @@ public class LoanModel implements LoanModelInterface, Serializable {
     private String otherAcctNo;
 
     @Column(name = "lm_is_disburse_not_req")
-    private Boolean isDisburseNotReq;
+    private Boolean isDisburseNotificationReq;
 
     @Column(name = "lm_notification_channel")
     private String notificationChannel;

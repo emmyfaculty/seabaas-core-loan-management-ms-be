@@ -65,7 +65,8 @@ public class LoanDto {
     private String disburseAcct;
     private Timestamp disburseDate;
     private String otherAcctNo;
-    private Boolean isDisburseNotReq;
+    //is disbursement not required - determines whether or not to send notifications
+    private Boolean isDisburseNotificationReq;
     private String notificationChannel;
     private String repaymentChannel;
     private LocalDate repaymentStartDate;
