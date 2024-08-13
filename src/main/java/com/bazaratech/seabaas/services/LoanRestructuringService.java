@@ -29,6 +29,7 @@ import jakarta.servlet.http.HttpServletRequest;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.modelmapper.ModelMapper;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -74,7 +75,7 @@ public class LoanRestructuringService {
     Map<String, String> changedFields = new HashMap<>();
     private final CollateralDocumentsClient collateralDocumentsClient;
     private final AdditionalFacilityDetailsRepo additionalFacilityDetailsRepo;
-    CommonUtil commonUtil = new CommonUtil();
+    private final CommonUtil commonUtil;
 
     @Transactional
     public ResponseBodyWrapperDto<LoanResponseBodyDto>requestLoanRestructuring(LoanRestructureRequestDto request)  {
@@ -346,7 +347,7 @@ public class LoanRestructuringService {
             loanRequestModel.setLastModifiedById(userProfile.getId());
             loanRequestModel.setLastModifiedDate(getCurrentTimestamp());
             LoanRequestModel updatedLoanRequest = loanRequestRepository.save(loanRequestModel);
-            return getLoanResponseBodyDto(updatedLoanRequest, loanAssetRepository, collateralDocumentsClient,additionalFacilityDetailsRepo);
+            return  commonUtil.getLoanResponseBodyDto(updatedLoanRequest);
         }
 
         if (isACorporateLoan(loanRequestModel.getLoanTypeName())) {

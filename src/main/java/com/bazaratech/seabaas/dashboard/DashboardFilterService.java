@@ -1,7 +1,6 @@
 package com.bazaratech.seabaas.dashboard;
 
 import com.bazaratech.seabaas.client.audit.AuditLogPublisherService;
-import com.bazaratech.seabaas.client.dms.CollateralDocumentsClient;
 import com.bazaratech.seabaas.client.user.UserProfileDto;
 import com.bazaratech.seabaas.dto.response.LoanResponseBodyDto;
 import com.bazaratech.seabaas.dto.response.RecordDashboardSummaryDto;
@@ -20,15 +19,14 @@ import com.bazaratech.seabaas.enums.RecordsBranchEnum;
 import com.bazaratech.seabaas.model.LoanModel;
 import com.bazaratech.seabaas.model.LoanRequestModel;
 import com.bazaratech.seabaas.model.criteriaquery.ApplicationStageCountCriteria;
-import com.bazaratech.seabaas.repository.AdditionalFacilityDetailsRepo;
 import com.bazaratech.seabaas.repository.LoanActivityRepository;
-import com.bazaratech.seabaas.repository.LoanAssetRepository;
 import com.bazaratech.seabaas.repository.LoanRepository;
 import com.bazaratech.seabaas.repository.LoanRequestRepository;
 import com.bazaratech.seabaas.util.CommonUtil;
 import com.bazaratech.seabaas.util.DashboardFiltersCommonUtil;
 import com.bazaratech.seabaas.util.SystemsAuditUtil;
 import jakarta.servlet.http.HttpServletRequest;
+import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -44,7 +42,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
-import static com.bazaratech.seabaas.util.CommonUtil.getLoanResponseBodyDto;
 import static com.bazaratech.seabaas.util.DashboardFiltersCommonUtil.END_OF_DAY_DATE_FORMAT;
 import static com.bazaratech.seabaas.util.DashboardFiltersCommonUtil.START_OF_DAY_DATE_FORMAT;
 import static com.bazaratech.seabaas.util.DashboardFiltersCommonUtil.applyFilters;
@@ -54,11 +51,11 @@ import static com.bazaratech.seabaas.util.DashboardFiltersCommonUtil.getFormatte
 
 @Service
 @Slf4j
+@RequiredArgsConstructor
 public class DashboardFilterService {
     private final LoanRepository loanRepository;
     private final LoanRequestRepository loanRequestRepository;
     private final LoanActivityRepository loanActivityRepository;
-
     LoanResponseBodyDto loanResponse = new LoanResponseBodyDto();
     private final SystemsAuditUtil systemsAuditUtil;
     private final AuditLogPublisherService auditLogPublisherService;
@@ -67,24 +64,8 @@ public class DashboardFilterService {
     private final String PRODUCT_TYPE_NAME = LoanTypesEnum.INDIVIDUAL.name();
     List<String> LOAN_TYPES = Arrays.asList(LoanTypesEnum.INDIVIDUAL.name(),null);
     Map<String, String> changedFields = new HashMap<>();
-    private final LoanAssetRepository loanAssetRepository;
-    private final CollateralDocumentsClient collateralDocumentsClient;
-    private final AdditionalFacilityDetailsRepo additionalFacilityDetailsRepo;
-
-    public DashboardFilterService(LoanRepository loanRepository,
-                                  LoanRequestRepository loanRequestRepository, LoanActivityRepository loanActivityRepository, SystemsAuditUtil systemsAuditUtil,
-                                  AuditLogPublisherService auditLogPublisherService, ApplicationStageCountCriteria applicationStageCountCriteria, LoanAssetRepository loanAssetRepository, CollateralDocumentsClient collateralDocumentsClient, AdditionalFacilityDetailsRepo additionalFacilityDetailsRepo) {
-        this.loanRepository = loanRepository;
-        this.loanRequestRepository = loanRequestRepository;
-        this.loanActivityRepository = loanActivityRepository;
-        this.systemsAuditUtil = systemsAuditUtil;
-        this.auditLogPublisherService = auditLogPublisherService;
-        this.applicationStageCountCriteria = applicationStageCountCriteria;
-        this.loanAssetRepository = loanAssetRepository;
-        this.collateralDocumentsClient = collateralDocumentsClient;
-        this.additionalFacilityDetailsRepo = additionalFacilityDetailsRepo;
-    }
-
+    private final CommonUtil commonUtil;
+    private final DashboardFiltersCommonUtil dashboardFiltersCommonUtil;
 
     //Todo: To confirm and ascertain the type of request this is meant for
     public ResponseBodyWrapperDto<Page<LoanResponseBodyDto>> getAllLoansByLastUpdatedOn(String startDate, String endDate, Pageable pageable) {
@@ -100,8 +81,7 @@ public class DashboardFilterService {
 
         Page<LoanResponseBodyDto> loans = loanRepository.findAllByLastModifiedDateBetweenAndRequestStatusAndLoanTypeNameInOrderByDateCreatedDesc(fromDate, toDate, RequestStatusEnum.ACTIVE, pageable, LOAN_TYPES)
                 .map(model -> {
-                    loanResponse = getLoanResponseBodyDto(model, loanRequestRepository, loanAssetRepository, collateralDocumentsClient,additionalFacilityDetailsRepo );
-
+                    loanResponse = commonUtil.getLoanResponseBodyDto(model);
                     return loanResponse;
                 });
         systemsAuditUtil.populateSuccessCall(auditLogPublisherService, "",""
@@ -123,7 +103,7 @@ public class DashboardFilterService {
 
     public ResponseBodyWrapperDto<LoanResponseBodyDto> cancelLoan(UUID loanId) {
 
-        return DashboardFiltersCommonUtil.cancelLoan(loanId,
+        return dashboardFiltersCommonUtil.cancelLoan(loanId,
                 loanRequestRepository,
                 systemsAuditUtil,
                 auditLogPublisherService, loanActivityRepository);
@@ -147,8 +127,7 @@ public class DashboardFilterService {
 
         // Convert entities to DTOs
         Page<LoanResponseBodyDto> loanDtoPage = loansPage.map(model -> {
-            loanResponse = getLoanResponseBodyDto(model, loanRequestRepository, loanAssetRepository, collateralDocumentsClient, additionalFacilityDetailsRepo);
-
+            loanResponse = commonUtil.getLoanResponseBodyDto(model);
             return loanResponse;
         });
         systemsAuditUtil.populateSuccessCall(auditLogPublisherService,
@@ -183,7 +162,7 @@ public class DashboardFilterService {
 
         // Convert entities to DTOs
         Page<LoanResponseBodyDto> loanDtoPage = loansPage.map(loanRequest -> {
-            loanResponse = getLoanResponseBodyDto(loanRequest, loanAssetRepository, collateralDocumentsClient,additionalFacilityDetailsRepo);
+            loanResponse = commonUtil.getLoanResponseBodyDto(loanRequest);
             return loanResponse;
         });
         systemsAuditUtil.populateSuccessCall(auditLogPublisherService,

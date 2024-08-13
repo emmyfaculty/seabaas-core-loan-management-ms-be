@@ -20,7 +20,7 @@ import com.bazaratech.seabaas.enums.LoanRepaymentStatus;
 import com.bazaratech.seabaas.enums.LoanStatus;
 import com.bazaratech.seabaas.enums.LoanTypesEnum;
 import com.bazaratech.seabaas.exceptions.NotFoundException;
-import com.bazaratech.seabaas.model.LoanDisbursementModel;
+import com.bazaratech.seabaas.model.LoanTranchModel;
 import com.bazaratech.seabaas.model.LoanModel;
 import com.bazaratech.seabaas.model.LoanRepaymentScheduleModel;
 import com.bazaratech.seabaas.model.PerformanceConfigurationModel;
@@ -243,7 +243,7 @@ public class EODService {
                                         log.info("Processing Loan disbursement for Loan Request ID ["
                                                         + loanRequest.getRequestId() + "]");
                                         try {
-                                                Collection<LoanDisbursementModel> loanDisbursements = loanDisbursementsRepository
+                                                Collection<LoanTranchModel> loanDisbursements = loanDisbursementsRepository
                                                                 .findAllByRequestId(loanRequest.getRequestId());
                                                 loanDisbursementService.disburseLoanToCustomer(loanRequest,
                                                                 loanDisbursements, loanMap,

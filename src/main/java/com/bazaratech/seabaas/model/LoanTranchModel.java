@@ -1,8 +1,6 @@
 package com.bazaratech.seabaas.model;
 
-import com.bazaratech.seabaas.enums.DisbursementMethodEnum;
-import com.bazaratech.seabaas.enums.DisbursementStatusEnum;
-import com.fasterxml.jackson.annotation.JsonBackReference;
+import com.bazaratech.seabaas.enums.*;
 import jakarta.persistence.*;
 import jakarta.validation.constraints.NotNull;
 import lombok.Data;
@@ -13,6 +11,7 @@ import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.type.SqlTypes;
 import java.io.Serializable;
 import java.math.BigDecimal;
+import java.sql.Timestamp;
 import java.time.LocalDateTime;
 import java.util.UUID;
 
@@ -21,7 +20,7 @@ import java.util.UUID;
 @Table(name = "lm_loan_disbursements")
 @Setter
 @Getter
-public class LoanDisbursementModel implements Serializable {
+public class LoanTranchModel implements Serializable {
     private static final long serialVersionUID = 1L;
 
     @Id
@@ -30,7 +29,7 @@ public class LoanDisbursementModel implements Serializable {
     @GeneratedValue(generator = "uuid2")
     @GenericGenerator(name = "uuid2", strategy = "uuid2")
     @Column(name = "lm_id", columnDefinition = "BINARY(16)")
-    private UUID disbursementId;
+    private UUID id;
 
     @NotNull
     @Column(name = "lm_percentage")
@@ -40,6 +39,28 @@ public class LoanDisbursementModel implements Serializable {
     @Basic(optional = false)
     @Column(name = "lm_disburse_method")
     private DisbursementMethodEnum disburseMethod;
+
+    @Column(name = "lm_applicable_tranch_method")
+    @Enumerated(EnumType.STRING)
+    private TranchMethodEnum applicableTranchMethod;
+
+    @Column(name = "lm_tranch_frequency")
+    @Enumerated(EnumType.STRING)
+    private LoanRepaymentFrequency tranchFrequency;
+
+    @Column(name = "lm_tranch_tenor_value")
+    private Integer tranchTenorValue;
+
+    @Column(name = "lm_tranch_tenor_period")
+    @Enumerated(EnumType.STRING)
+    private LoanTenorPeriod tranchTenorPeriod;
+
+    @Column(name = "lm_custom_tranch_interval_value")
+    private Integer customTranchIntervalValue;
+
+    @Column(name = "lm_custom_tranch_interval_period")
+    @Enumerated(EnumType.STRING)
+    private LoanCustomTenorPeriod customTranchIntervalPeriod;
 
     @NotNull
     @Column(name = "lm_amount")
@@ -60,21 +81,47 @@ public class LoanDisbursementModel implements Serializable {
     @Enumerated(EnumType.STRING)
     @Basic(optional = false)
     @Column(name = "lm_status")
+    @NotNull
     private DisbursementStatusEnum disbursementStatus;
+
+    @Enumerated(EnumType.STRING)
+    @Basic(optional = false)
+    @Column(name = "lm_tranch_status")
+    @NotNull
+    private TranchStatus tranchStatus;
 
     @Basic(optional = false)
     @Lob
     @Column(name = "lm_created_by_id")
+    @NotNull
     private UUID createdById;
 
     @Basic(optional = false)
     @Column(name = "lm_created_by")
+    @NotNull
     private String createdBy;
 
     @Basic(optional = false)
     @Column(name = "lm_date_created")
+    @NotNull
     @Temporal(TemporalType.TIMESTAMP)
     private LocalDateTime dateCreated;
+
+    @Column(name = "lm_reviewed_by")
+    private String reviewedBy;
+
+    @Column(name = "lm_reviewer_comment")
+    private String reviewerComment;
+
+    @Column(name = "lm_reviewer_branch")
+    private String reviewedBranch;
+
+    @Lob
+    @Column(name = "lm_reviewed_by_id")
+    private UUID reviewedById;
+
+    @Column(name = "lm_reviewed_date")
+    private Timestamp reviewedDate;
 
     @Lob
     @Column(name = "lm_last_modified_by_id")
@@ -120,6 +167,7 @@ public class LoanDisbursementModel implements Serializable {
     private boolean isDisbursed = false;
 
     @Column(name = "lm_request_id")
+    @NotNull
     private UUID requestId;
 
     @Column(name = "lm_loan_id")

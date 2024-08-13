@@ -151,7 +151,7 @@ public class ChargeAndTaxModel implements Serializable {
     @JsonBackReference
     @JoinColumn(name = "disbursement_id", referencedColumnName = "lm_id")
     @ManyToOne
-    private LoanDisbursementModel disbursementId;
+    private LoanTranchModel disbursementId;
 
     @Column(name = "lm_loan_id")
     private UUID loanId;

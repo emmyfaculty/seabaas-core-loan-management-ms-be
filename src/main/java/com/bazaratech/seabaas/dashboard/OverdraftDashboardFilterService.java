@@ -20,6 +20,7 @@ import com.bazaratech.seabaas.enums.RequestStatusEnum;
 import com.bazaratech.seabaas.model.LoanModel;
 import com.bazaratech.seabaas.model.LoanRequestModel;
 import com.bazaratech.seabaas.model.criteriaquery.ApplicationStageCountCriteria;
+import com.bazaratech.seabaas.repository.*;
 import com.bazaratech.seabaas.repository.AdditionalFacilityDetailsRepo;
 import com.bazaratech.seabaas.repository.LoanActivityRepository;
 import com.bazaratech.seabaas.repository.LoanAssetRepository;
@@ -29,11 +30,11 @@ import com.bazaratech.seabaas.util.CommonUtil;
 import com.bazaratech.seabaas.util.DashboardFiltersCommonUtil;
 import com.bazaratech.seabaas.util.SystemsAuditUtil;
 import jakarta.servlet.http.HttpServletRequest;
+import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
-
 import java.sql.Timestamp;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -46,12 +47,12 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
-import static com.bazaratech.seabaas.util.CommonUtil.getLoanResponseBodyDto;
 import static com.bazaratech.seabaas.util.DashboardFiltersCommonUtil.applyFilters;
 import static com.bazaratech.seabaas.util.DashboardFiltersCommonUtil.applyLoanRecordFilters;
 
 @Service
 @Slf4j
+@RequiredArgsConstructor
 public class OverdraftDashboardFilterService {
     private final LoanRepository loanRepository;
     private final LoanRequestRepository loanRequestRepository;
@@ -66,23 +67,8 @@ public class OverdraftDashboardFilterService {
     private final String PRODUCT_TYPE_NAME = LoanTypesEnum.OVERDRAFT.name();
     List<String> LOAN_TYPES = List.of(LoanTypesEnum.OVERDRAFT.name());
     Map<String, String> changedFields = new HashMap<>();
-    private final LoanAssetRepository loanAssetRepository;
-    private final CollateralDocumentsClient collateralDocumentsClient;
-    private final AdditionalFacilityDetailsRepo additionalFacilityDetailsRepo;
-
-    public OverdraftDashboardFilterService(LoanRepository loanRepository,
-                                           LoanRequestRepository loanRequestRepository, LoanActivityRepository loanActivityRepository, SystemsAuditUtil systemsAuditUtil,
-                                           AuditLogPublisherService auditLogPublisherService, ApplicationStageCountCriteria applicationStageCountCriteria, LoanAssetRepository loanAssetRepository, CollateralDocumentsClient collateralDocumentsClient, AdditionalFacilityDetailsRepo additionalFacilityDetailsRepo) {
-        this.loanRepository = loanRepository;
-        this.loanRequestRepository = loanRequestRepository;
-        this.loanActivityRepository = loanActivityRepository;
-        this.systemsAuditUtil = systemsAuditUtil;
-        this.auditLogPublisherService = auditLogPublisherService;
-        this.applicationStageCountCriteria = applicationStageCountCriteria;
-        this.loanAssetRepository = loanAssetRepository;
-        this.collateralDocumentsClient = collateralDocumentsClient;
-        this.additionalFacilityDetailsRepo = additionalFacilityDetailsRepo;
-    }
+    private final CommonUtil commonUtil;
+    private final DashboardFiltersCommonUtil dashboardFiltersCommonUtil;
 
     /**
      * Extracts the date part from the date String input provided
@@ -108,7 +94,7 @@ public class OverdraftDashboardFilterService {
 
         Page<LoanResponseBodyDto> loans = loanRepository.findAllByLastModifiedDateBetweenAndRequestStatusAndLoanTypeNameInOrderByDateCreatedDesc(fromDate, toDate, RequestStatusEnum.ACTIVE, pageable,LOAN_TYPES)
                 .map(model -> {
-                    loanResponse = getLoanResponseBodyDto(model, loanRequestRepository, loanAssetRepository, collateralDocumentsClient,additionalFacilityDetailsRepo);
+                    loanResponse = commonUtil.getLoanResponseBodyDto(model);
                     return loanResponse;
                 });
         systemsAuditUtil.populateSuccessCall(auditLogPublisherService, "",""
@@ -129,7 +115,7 @@ public class OverdraftDashboardFilterService {
     }
 
     public ResponseBodyWrapperDto<LoanResponseBodyDto> cancelLoan(UUID loanId) {
-        return DashboardFiltersCommonUtil.cancelLoan(loanId,
+        return dashboardFiltersCommonUtil.cancelLoan(loanId,
                 loanRequestRepository,
                 systemsAuditUtil,
                 auditLogPublisherService, loanActivityRepository);
@@ -152,7 +138,7 @@ public class OverdraftDashboardFilterService {
 
         // Convert entities to DTOs
         Page<LoanResponseBodyDto> loanDtoPage = loansPage.map(model -> {
-            loanResponse = getLoanResponseBodyDto(model, loanRequestRepository, loanAssetRepository, collateralDocumentsClient,additionalFacilityDetailsRepo);
+            loanResponse = commonUtil.getLoanResponseBodyDto(model);
             return loanResponse;
         });
         systemsAuditUtil.populateSuccessCall(auditLogPublisherService,
@@ -188,8 +174,7 @@ public class OverdraftDashboardFilterService {
 
         // Convert entities to DTOs
         Page<LoanResponseBodyDto> loanDtoPage = loansPage.map(loanRequest -> {
-            loanResponse = getLoanResponseBodyDto(loanRequest, loanAssetRepository, collateralDocumentsClient,additionalFacilityDetailsRepo);
-
+            loanResponse = commonUtil.getLoanResponseBodyDto(loanRequest);
             return loanResponse;
         });
         systemsAuditUtil.populateSuccessCall(auditLogPublisherService,
