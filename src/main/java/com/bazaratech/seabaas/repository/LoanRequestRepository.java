@@ -2,7 +2,6 @@ package com.bazaratech.seabaas.repository;
 
 import com.bazaratech.seabaas.dto.response.LoanSuggestionDto;
 import com.bazaratech.seabaas.enums.*;
-import com.bazaratech.seabaas.model.LoanModel;
 import com.bazaratech.seabaas.model.LoanRequestModel;
 import jakarta.validation.constraints.NotNull;
 import org.springframework.data.domain.Page;
@@ -72,5 +71,7 @@ public interface LoanRequestRepository extends JpaRepository<LoanRequestModel, U
     Optional<LoanRequestModel> findById(UUID requestId);
 
     List<LoanRequestModel> findByCustomerIdAndRequestStatusAndIsLoanRequest(@NotNull String customerId, RequestStatusEnum requestStatus, boolean isLoanRequest);
+
+    List<LoanRequestModel> findByInterestRateTypeAndRequestStatusAndStatusNotOrderByInterestRateTypeDesc(InterestRateTypeEnum interestRateType, RequestStatusEnum requestStatus, LoanStatus status);
 }
 

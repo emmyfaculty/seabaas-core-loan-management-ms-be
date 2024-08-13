@@ -80,4 +80,6 @@ public interface LoanRepository extends JpaRepository<LoanModel, UUID> {
 
     List<LoanModel> findByCustomerIdAndRequestStatusAndIsLoanRecord(@NotNull String customerId, RequestStatusEnum requestStatus, Boolean isLoanRecord);
 
+    List<LoanModel> findByInterestRateTypeAndRequestStatusOrderByInterestRateTypeDesc(InterestRateTypeEnum interestRateType, RequestStatusEnum requestStatus);
+
 }

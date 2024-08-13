@@ -3,6 +3,7 @@ package com.bazaratech.seabaas.services;
 import com.bazaratech.seabaas.dto.LoanOutstandingBalanceDto;
 import com.bazaratech.seabaas.dto.response.ResponseBodyWrapperDto;
 import com.bazaratech.seabaas.dto.response.ResponseStatusDto;
+import com.bazaratech.seabaas.enums.InterestRateTypeEnum;
 import com.bazaratech.seabaas.enums.LoanStatus;
 import com.bazaratech.seabaas.enums.RequestStatusEnum;
 import com.bazaratech.seabaas.exceptions.BadRequestException;
@@ -45,24 +46,26 @@ public class FloatingInterestService {
             String token = getCurrentUserToken();
 
             request.forEach(floating -> {
-                log.debug("Processing product ID: {}", floating.getProductId());
+                log.debug("Processing interest loans for interest type: {}", floating.getInterestType());
 
-                Collection<FloatingInterestDetailsModel> existingRecords = floatingInterestDetailsRepository.findByProductId(floating.getProductId());
+                Collection<FloatingInterestDetailsModel> existingRecords = floatingInterestDetailsRepository.findByInterestType(floating.getInterestType());
                 if (!existingRecords.isEmpty()) {
-                    log.info("Found {} existing records for product ID: {}. Deleting them.", existingRecords.size(), floating.getProductId());
+                    log.info("Found {} existing records for interest type: {}. Deleting them.", existingRecords.size(), floating.getInterestType());
                     existingRecords.forEach(record -> {
-                        floatingInterestDetailsRepository.deleteById(record.getId());
-                        log.debug("Deleted record with ID: {}", record.getId());
+                        if(record.getInterestType().equals(InterestRateTypeEnum.FLOATING)) {
+                            floatingInterestDetailsRepository.deleteById(record.getId());
+                            log.debug("Deleted record with ID: {}", record.getId());
+                        }
                     });
                 } else {
-                    log.debug("No existing records found for product ID: {}", floating.getProductId());
+                    log.debug("No existing records found for interest type : {}", floating.getInterestType());
                 }
+
+                request.forEach(interestRecord -> updateInterestRates(interestRecord, token));
+
+                floatingInterestDetailsRepository.saveAll(request);
+                log.info("Saved {} interest records.", request.size());
             });
-
-            request.forEach(interestRecord -> updateInterestRates(interestRecord, token));
-
-            floatingInterestDetailsRepository.saveAll(request);
-            log.info("Saved {} interest records.", request.size());
 
             ResponseStatusDto statusDto = new ResponseStatusDto();
             statusDto.setStatusDesc("0");
@@ -77,9 +80,9 @@ public class FloatingInterestService {
     }
 
     private void updateInterestRates(FloatingInterestDetailsModel record, String token) {
-        log.info("Updating interest rates for product ID: {}", record.getProductId());
+        log.info("Updating interest rates for interest type: {}", record.getInterestType());
 
-        loanRequestRepository.findByProductIdAndRequestStatusAndStatusNotOrderByDateCreatedDesc(record.getProductId(), RequestStatusEnum.ACTIVE, LoanStatus.CLOSED_REJECTED)
+        loanRequestRepository.findByInterestRateTypeAndRequestStatusAndStatusNotOrderByInterestRateTypeDesc(record.getInterestType(), RequestStatusEnum.ACTIVE, LoanStatus.CLOSED_REJECTED)
                 .forEach(request -> {
                     log.debug("Updating interest rate for loan request ID: {}", request.getRequestId());
                     request.setInterestRate(Optional.ofNullable(record.getBaseInterestRate()).orElse(BigDecimal.ZERO).add(Optional.ofNullable(request.getInterestRateSpread()).orElse(BigDecimal.ZERO)));
@@ -88,7 +91,7 @@ public class FloatingInterestService {
                     loanRequestRepository.save(request);
                 });
 
-        loanRepository.findByProductIdAndRequestStatusOrderByDateCreatedDesc(record.getProductId(), RequestStatusEnum.ACTIVE)
+        loanRepository.findByInterestRateTypeAndRequestStatusOrderByInterestRateTypeDesc(record.getInterestType(), RequestStatusEnum.ACTIVE)
                 .forEach(loanRecord -> {
                     log.debug("Updating loan record ID: {}", loanRecord.getLoanId());
 
@@ -102,8 +105,7 @@ public class FloatingInterestService {
                     loanRepaymentScheduleService.generateLoanRepaymentSchedule(loanRecord.getLoanId(), false, false, false);
                 });
 
-        record.setIsRecordProcessed(true);
         floatingInterestDetailsRepository.save(record);
-        log.info("Interest rates updated and record marked as processed for product ID: {}", record.getProductId());
+        log.info("Interest rates updated and record marked as processed for interest type: {}", record.getInterestType());
     }
 }
