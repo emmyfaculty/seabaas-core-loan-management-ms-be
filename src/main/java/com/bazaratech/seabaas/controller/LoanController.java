@@ -482,7 +482,7 @@ public class LoanController {
     })
     @GetMapping(value = "/fetch/{accountNumber}", produces = MediaType.APPLICATION_JSON_VALUE)
     public ResponseBodyWrapperDto<Page<LoanResponseBodyDto>> fetchApprovedLoansByAccountNumber(@RequestParam(value = "loanType", required = false) LoanTypesEnum loanType,
-                                                                                               @PathVariable(value = "accountNumber") @Pattern(regexp = "\\b\\d{10,}\\b", message = "NUBAN account number must be 10 digits") String accountNumber,
+                                                                                               @PathVariable(value = "accountNumber") @Pattern(regexp = "\\b\\d{10,}\\b", message = "Account number must be at least 10 digits") String accountNumber,
                                                                                        @RequestParam(name = "page", defaultValue = "0") int page,
                                                                                        @RequestParam(name = "size", defaultValue = "50") int size) {
 
