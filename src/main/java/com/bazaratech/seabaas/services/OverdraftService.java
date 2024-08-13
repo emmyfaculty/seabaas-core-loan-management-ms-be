@@ -129,6 +129,7 @@ public class OverdraftService {
                     .fetchAccountDetails(overdraftContractDto.getAccountNumber(),
                             CommonUtil.prependBearerToAccessToken(token));
 
+
             log.info("Overdraft Create | Account Details: {}", objectMapper.writeValueAsString(accountdetails));
 
             if (accountdetails.getBody().getValue() == null) {
@@ -474,7 +475,6 @@ public class OverdraftService {
 
             Collection<ChargesTaxesPenaltyDto> chargesTaxesPenaltyDto = productResponseDto.getResponseData()
                     .getChargeAndTaxResponse().getChargesTaxesPenalties();
-
             log.info("Overdraft Session: {}", newOverdraftTransaction);
 
             if (newOverdraftTransaction.getTransactionType().toString().equals("Withdrawal")) {
