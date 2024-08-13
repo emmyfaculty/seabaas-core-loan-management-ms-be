@@ -208,6 +208,10 @@ public class LoanModel implements LoanModelInterface, Serializable {
     @Column(name = "lm_loan_request_type")
     private LoanRequestType loanRequestType;
 
+    @Column(name = "lm_applicable_tranch_method")
+    @Enumerated(EnumType.STRING)
+    private TranchMethodEnum applicableTranchMethod;
+
     @Column(name = "lm_equity_contribution")
     private BigInteger equityContribution;
 

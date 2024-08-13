@@ -8,13 +8,17 @@ import com.bazaratech.seabaas.enums.LoanFetchType;
 import com.bazaratech.seabaas.enums.LoanTypesEnum;
 import com.bazaratech.seabaas.services.LoanService;
 import com.bazaratech.seabaas.util.CommonUtil;
+import com.fasterxml.jackson.core.JsonProcessingException;
+import feign.Response;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.propertyeditors.UUIDEditor;
@@ -22,21 +26,11 @@ import org.springframework.data.domain.Page;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.annotation.Secured;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.validation.BindingResult;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.WebDataBinder;
-import org.springframework.web.bind.annotation.CrossOrigin;
-import org.springframework.web.bind.annotation.DeleteMapping;
-import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.InitBinder;
-import org.springframework.web.bind.annotation.PathVariable;
-import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.PutMapping;
-import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RequestParam;
-import org.springframework.web.bind.annotation.ResponseBody;
-import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.bind.annotation.*;
 
 import java.util.HashMap;
 import java.util.List;
@@ -193,6 +187,25 @@ public class LoanController {
         return ResponseEntity.ok(loanService.updateLoan(loanId, request));
     }
 
+    @Operation(summary = "Add a Disbursement Tranche to a Loan or Loan Request")
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "Successful operation", content = {
+                    @Content(mediaType = "application/json", schema = @Schema(implementation = ResponseBodyWrapperDto.class)) }),
+            @ApiResponse(responseCode = "401",description = "Unauthorized", content = { @Content(schema = @Schema()) })
+    })
+    @PostMapping(value = "/tranche-addition/{loanId}",consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
+    public ResponseEntity<ResponseBodyWrapperDto<LoanResponseBodyDto>> addTrancheToLoan(@Valid @PathVariable UUID loanId, @RequestHeader("Authorization") String authorizationHeader,
+                                                                              @RequestBody TrancheRequest trancheRequest, BindingResult result,
+                                                                                        HttpServletRequest httpServletRequest) throws JsonProcessingException {
+        if (result !=null && result.hasErrors()) {
+            // Handle validation errors
+            ResponseStatusDto statusDto = new ResponseStatusDto();
+            statusDto.setStatusDesc(String.valueOf(result.getAllErrors().get(0).getDefaultMessage()));
+            statusDto.setStatusCode("1");
+            return ResponseEntity.badRequest().body(new ResponseBodyWrapperDto<>(statusDto,null));
+        }
+        return ResponseEntity.ok(corporateLoanService.adHocTrancheAdditionToLoan(loanId, trancheRequest));
+    }
 
     @Operation(summary = "Retrieve performing loan to modify by loanId", description = "Retrieve performing loan to modify by loanId")
     @ApiResponses({
@@ -207,7 +220,29 @@ public class LoanController {
         return loanService.retrievePerformingForModificationByLoanId(loanId);
     }
 
+    @Operation(summary = "Request for adhoc tranch approval")
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", content = {
+                    @Content(schema = @Schema(implementation = RequestBodyWrapperDto.class), mediaType = "application/json") }),
+            @ApiResponse(responseCode = "401",description = "Unauthorized", content = { @Content(schema = @Schema()) }),
+            @ApiResponse(responseCode = "500", content = { @Content(schema = @Schema()) }) })
+    @PostMapping(value = "/tranch-approval-action", produces = MediaType.APPLICATION_JSON_VALUE)
+    public ResponseEntity<ResponseBodyWrapperDto<LoanResponseBodyDto>> adhocTranchApprovalAction(@RequestHeader("Authorization") String authorizationHeader,
+                                                                                                 HttpServletRequest httpServletRequest,
+                                                                                                 @RequestBody TranchCheckerRequestDto request) {
+        return ResponseEntity.ok(corporateLoanService.confirmTranchAdditionApprovalAction(request));
+    }
 
+    @Operation(summary = "Fetch all tranches by loanId")
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", content = { @Content(schema = @Schema(implementation = ResponseBodyWrapperDto.class), mediaType = MediaType.APPLICATION_JSON_VALUE)}),
+            @ApiResponse(responseCode = "401", description = "Unauthorized", content = { @Content(schema = @Schema())}),
+            @ApiResponse(responseCode = "500", content = { @Content(schema = @Schema())})})
+    @GetMapping(value = "/{loanId}/tranches", produces = MediaType.APPLICATION_JSON_VALUE)
+    public ResponseEntity<ResponseBodyWrapperDto<List<DisbursementTrancheResponseDto>>> getAllTranchesByLoanId(@NotNull @PathVariable("loanId") UUID loanId,
+                                                                            @RequestParam(value = "isRequest") Boolean isRequest) {
+        return ResponseEntity.ok(corporateLoanService.getAllTranchesByLoanId(loanId, isRequest));
+    }
 
     @Operation(summary = "Create a loan modification request for a performing loan.")
     @ApiResponses({
@@ -229,7 +264,6 @@ public class LoanController {
         }
         return ResponseEntity.ok(loanService.requestPerformingLoanModification(loanId, request));
     }
-
 
     @Operation(summary = "Review loan modification request")
     @ApiResponses({
@@ -253,9 +287,10 @@ public class LoanController {
             @ApiResponse(responseCode = "401",description = "Unauthorized", content = { @Content(schema = @Schema()) })
     })
     @PutMapping(value = "/request/write-off/{loanId}",produces = MediaType.APPLICATION_JSON_VALUE)
-    public ResponseEntity<ResponseBodyWrapperDto<LoanResponseBodyDto>> createLoanWriteOffRequest(@PathVariable UUID loanId){
+    public ResponseEntity<ResponseBodyWrapperDto<LoanResponseBodyDto>> createLoanWriteOffRequest(@PathVariable UUID loanId,
+                                                                                                 @RequestBody @Valid WriteOffLoanRequestDto request){
 
-        return ResponseEntity.ok(loanService.requestLoanWriteOff(loanId));
+        return ResponseEntity.ok(loanService.requestLoanWriteOff(loanId, request));
     }
 
 
@@ -447,7 +482,7 @@ public class LoanController {
     })
     @GetMapping(value = "/fetch/{accountNumber}", produces = MediaType.APPLICATION_JSON_VALUE)
     public ResponseBodyWrapperDto<Page<LoanResponseBodyDto>> fetchApprovedLoansByAccountNumber(@RequestParam(value = "loanType", required = false) LoanTypesEnum loanType,
-                                                                                               @PathVariable(value = "accountNumber") @Pattern(regexp = "\\b\\d{10,}\\b", message = "NUBAN account number must be 10 digits") String accountNumber,
+                                                                                               @PathVariable(value = "accountNumber") @Pattern(regexp = "\\b\\d{10,}\\b", message = "Account number must be at least 10 digits") String accountNumber,
                                                                                        @RequestParam(name = "page", defaultValue = "0") int page,
                                                                                        @RequestParam(name = "size", defaultValue = "50") int size) {
 
@@ -576,13 +611,14 @@ public class LoanController {
                     @Content(mediaType = "application/json", schema = @Schema(implementation = ResponseBodyWrapperDto.class)) }),
             @ApiResponse(responseCode = "401",description = "Unauthorized", content = { @Content(schema = @Schema()) })
     })
-   // @Secured({"SUPER_ADMIN", "AUTHORIZE_BOOKING_OR_RESTRUCTURING_REQUEST_OR_LIQUIDATION_OR_WRITE_OFF_REQUESTS",
-   //         "AUTORIZE_BOOKING_OR_RESTRUCTURING_REQUEST_OR_LIQUIDATION_OR_WRITE_OFF_REQUESTS"})
+
+
+    @PreAuthorize("hasAuthority('SUPER_ADMIN') or hasAuthority('AUTHORIZE_BOOKING_OR_RESTRUCTURING_REQUEST_OR_LIQUIDATION_OR_WRITE_OFF_REQUESTS') or " +
+            "hasAuthority('AUTORIZE_BOOKING_OR_RESTRUCTURING_REQUEST_OR_LIQUIDATION_OR_WRITE_OFF_REQUESTS')")
     @PutMapping(value = "modify-relationship-officer/{loanId}",consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<ResponseStatusDto> updateRelationshipOfficer(@PathVariable("loanId") UUID loanId,
                                                                               @RequestBody UpdateLoanRelationshipOfficerRequestDto request) {
 
-        CommonUtil.validateThatUserHasTheLoanAuthorizerAuthority();
 
         ResponseStatusDto statusDto = new ResponseStatusDto();
 

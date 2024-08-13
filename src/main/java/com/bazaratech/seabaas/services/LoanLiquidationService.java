@@ -75,7 +75,7 @@ public class LoanLiquidationService {
     private final ModelMapper modelMapper;
     private JournalResponseStatus journalResponseStatus;
     Map<String, String> changedFields = new HashMap<>();
-    CommonUtil commonUtil = new CommonUtil();
+    private final CommonUtil commonUtil;
 
     @Transactional
     @SneakyThrows

@@ -146,48 +146,34 @@ public class EODLoanRepaymentService {
                                                 eodRepaymentRecord.setDescription(eodMessage);
                                                 eodRecordRepository.save(eodRepaymentRecord);
 
-                                                Optional<LoanModel> loanModel = loanRepository.findByLoanId(dueLoanRepayment.getId());
+                                                //Optional<LoanModel> loanModel = loanRepository.findByLoanId(dueLoanRepayment.getId());
                                                 EODRepaymentLogObjectDto eodLogObjectDto;
 
                                                 EODLogDataDto eodLogDataDto = new EODLogDataDto();
                                                 BeanUtils.copyProperties(eodLogDataDtoTemplate, eodLogDataDto);
 
-                                                if (loanModel.isPresent()) {
-                                                        loan = loanModel.get();
+                                                eodLogObjectDto = EODRepaymentLogObjectDto.builder()
+                                                        .loanId(loan.getLoanId() != null
+                                                                ? loan.getLoanId().toString()
+                                                                : "")
+                                                        .loanAccountNumber(loan.getLoanAccount() != null
+                                                                ? loan.getLoanAccount()
+                                                                : "")
+                                                        .repaymentAccountNumber(loan.getRepaymentAcct() != null
+                                                                ? loan.getRepaymentAcct().toString()
+                                                                : "")
+                                                        .totalRepaymentAmount(dueLoanRepayment.getTotalAmount())
+                                                        .principalRepaymentAmount(dueLoanRepayment.getPrincipal())
+                                                        .interestRepaymentAmount(dueLoanRepayment.getInterest())
+                                                        .penaltyRepaymentAmount(dueLoanRepayment.getPenalty())
+                                                        .repaymentAccountBalance(accountDetails.getBody().getValue().getClearedBalance().toString())
+                                                        .reasonForFailure(eodMessage)
+                                                        .build();
 
-                                                        eodLogObjectDto = EODRepaymentLogObjectDto.builder()
-                                                                .loanId(loan.getLoanId() != null
-                                                                        ? loan.getLoanId().toString()
-                                                                        : "")
-                                                                .loanAccountNumber(loan.getLoanAccount() != null
-                                                                        ? loan.getLoanAccount()
-                                                                        : "")
-                                                                .repaymentAccountNumber(loan.getRepaymentAcct() != null
-                                                                        ? loan.getRepaymentAcct().toString()
-                                                                        : "")
-                                                                .totalRepaymentAmount(dueLoanRepayment.getTotalAmount())
-                                                                .principalRepaymentAmount(dueLoanRepayment.getPrincipal())
-                                                                .interestRepaymentAmount(dueLoanRepayment.getInterest())
-                                                                .penaltyRepaymentAmount(dueLoanRepayment.getPenalty())
-                                                                .repaymentAccountBalance(accountDetails.getBody().getValue().getClearedBalance().toString())
-                                                                .reasonForFailure(eodMessage)
-                                                                .build();
+                                                eodLogDataDto.setLogObjects(List.of(eodLogObjectDto));
+                                                loan.setLastEodDate(LocalDateTime.now());
+                                                loanRepository.save(loan);
 
-                                                        eodLogDataDto.setLogObjects(List.of(eodLogObjectDto));
-                                                        loan.setLastEodDate(LocalDateTime.now());
-                                                        loanRepository.save(loan);
-                                                } else {
-
-                                                        eodLogObjectDto = EODRepaymentLogObjectDto.builder()
-                                                                .loanId(null)
-                                                                .totalRepaymentAmount(dueLoanRepayment.getTotalAmount())
-                                                                .principalRepaymentAmount(dueLoanRepayment.getPrincipal())
-                                                                .interestRepaymentAmount(dueLoanRepayment.getInterest())
-                                                                .penaltyRepaymentAmount(dueLoanRepayment.getPenalty())
-                                                                .reasonForFailure("Loan not found")
-                                                                .build();
-                                                        eodLogDataDto.setLogObjects(List.of(eodLogObjectDto));
-                                                }
 
                                                 eodLogDataDto.setActivityStatus("Successful");
                                                 eodLogDataDto.setTotalSuccessful(1);
@@ -291,7 +277,7 @@ public class EODLoanRepaymentService {
                 if (schedule.getPaymentStatus() != LoanRepaymentStatus.PAID) {
 
 
-                        if(accountDetails.getBody().getValue() == null ) {
+                        if(accountDetails == null || accountDetails.getBody() == null || accountDetails.getBody().getValue() == null ) {
                                 throw new InternalErrorException(String.format("Repayment Account %s for Loan Account: %s not found", loan.getRepaymentAcct(), loan.getLoanAccount()));
                         }
 
@@ -406,7 +392,9 @@ public class EODLoanRepaymentService {
                                 }
 
                                 if (schedule.getPaymentStatus() == LoanRepaymentStatus.LATE) {
-                                        totalPenalty = schedule.getPenalty().subtract(schedule.getPenaltyPaid());
+                                        if(schedule.getPenaltyPaid() != null) {
+                                                totalPenalty = schedule.getPenalty().subtract(schedule.getPenaltyPaid());
+                                        }
                                 }
 
                                 log.info("EodActivitiesService | Loan ID [{}] | Interest [{}] | Principal [{}]",

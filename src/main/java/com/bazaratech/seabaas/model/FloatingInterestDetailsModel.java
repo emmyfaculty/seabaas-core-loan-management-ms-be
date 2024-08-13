@@ -1,8 +1,11 @@
 package com.bazaratech.seabaas.model;
 
+import com.bazaratech.seabaas.enums.InterestRateTypeEnum;
 import jakarta.persistence.Basic;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.Id;
 import jakarta.persistence.Lob;
@@ -29,20 +32,25 @@ public class FloatingInterestDetailsModel {
     @GenericGenerator(name = "uuid2", strategy = "uuid2")
     @Column(name = "lm_id", columnDefinition = "BINARY(16)")
     private UUID id;
-
+/*
     @Column(name = "lm_product_id")
     private UUID productId;
 
     @Column(name = "lm_product_name")
     private String productName;
 
+ */
+
     @Column(name = "lm_base_interest_rate")
     private BigDecimal baseInterestRate;
-
+/*
     @Column(name = "lm_offset_rate")
     private BigDecimal offsetRate;
 
-    @Column(name = "lm_record_status")
-    private Boolean isRecordProcessed;
+ */
+
+    @Column(name = "lm_interest_type")
+    @Enumerated(value = EnumType.STRING)
+    private InterestRateTypeEnum interestType;
     
 }

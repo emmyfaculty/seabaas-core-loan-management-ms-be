@@ -59,16 +59,6 @@ public class ChargeService {
     public List<ChargeResponseDto> createChargesInBulkByLoanId(List<ChargeRequestDto> chargeRequestList, UserProfileDto userProfileDto,
                                                                UUID loanRequestId, Boolean isRequest, AccountEventEnum accountEventEnum) {
         List<ChargeResponseDto> chargeResponseDtoList = new ArrayList<>();
-        List<ChargeModel> existingCharges = isRequest ? chargeModelRepository.findAllByLoanRequestId(loanRequestId) : chargeModelRepository.findAllByLoanId(loanRequestId);
-        if (existingCharges != null && existingCharges.size() > 0) {
-            for (ChargeModel existingChargeModel : existingCharges) {
-                chargeApplicableTaxRepository.deleteAllByChargeId(existingChargeModel.getChargeId());
-                chargeImpactedLedgerRepository.deleteAllByChargeId(existingChargeModel.getChargeId());
-                chargeValueRepository.deleteAllByChargeId(existingChargeModel.getChargeId());
-                chargeModelRepository.deleteById(existingChargeModel.getChargeId());
-            }
-        }
-
         for (ChargeRequestDto chargeRequestDto : chargeRequestList) {
             try {
                 log.info("ChargeService | createCharge  | request to create a charge | payload {}", objectMapper.writeValueAsString(chargeRequestDto));

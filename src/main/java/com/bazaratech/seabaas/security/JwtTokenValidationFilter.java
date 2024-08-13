@@ -11,7 +11,9 @@ import org.apache.commons.lang.StringUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.AuthenticationException;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.context.SecurityContext;
 import org.springframework.security.core.context.SecurityContextHolder;
@@ -80,6 +82,15 @@ public class JwtTokenValidationFilter extends OncePerRequestFilter {
         } catch(Exception ex) {
             log.warn("JwtTokenValidationFilter | doFilterInternal | " + ex.getMessage());
 
+            // Set custom error message
+            response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
+            response.setContentType("application/json");
+
+            String errorMessage = "Authentication failed: " + ex.getMessage();
+            response.getWriter().write("{\"error\": \"" + errorMessage + "\"}");
+
+
         }
     }
+
 }

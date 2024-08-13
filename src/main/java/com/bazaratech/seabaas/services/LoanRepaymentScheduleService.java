@@ -62,9 +62,9 @@ public class LoanRepaymentScheduleService {
 
     @Autowired
     public LoanRepaymentScheduleService(LoanRepository loanRepository,
-            RetrieveProductCreditFactoryDetails productDetails,
-            LoanRepaymentScheduleRepository loanRepaymentScheduleRepository, SystemsAuditUtil systemsAuditUtil,
-            AuditLogPublisherService auditLogPublisherService, LoanRequestRepository loanRequestRepository) {
+                                        RetrieveProductCreditFactoryDetails productDetails,
+                                        LoanRepaymentScheduleRepository loanRepaymentScheduleRepository, SystemsAuditUtil systemsAuditUtil,
+                                        AuditLogPublisherService auditLogPublisherService, LoanRequestRepository loanRequestRepository) {
         this.loanRepository = loanRepository;
         this.loanRepaymentScheduleRepository = loanRepaymentScheduleRepository;
         this.systemsAuditUtil = systemsAuditUtil;
@@ -74,8 +74,8 @@ public class LoanRepaymentScheduleService {
     }
 
     public LoanRepaymentScheduleDto[] generateLoanRepaymentSchedule(UUID loanId,
-            Boolean isLoanRequest,
-            Boolean isLoanModification, Boolean isPartialLiquidation) {
+                                                                    Boolean isLoanRequest,
+                                                                    Boolean isLoanModification, Boolean isPartialLiquidation) {
 
         Optional<LoanModel> loanOptional = Optional.empty();
         Optional<LoanRequestModel> reqOptional = Optional.empty();
@@ -131,8 +131,8 @@ public class LoanRepaymentScheduleService {
     }
 
     public LoanRepaymentScheduleDto[] generateLoanRepaymentSchedule(RepaymentScheduleRequestDto request,
-            Boolean isLoanRequest,
-            Boolean isLoanModification, Boolean isPartialLiquidation) {
+                                                                    Boolean isLoanRequest,
+                                                                    Boolean isLoanModification, Boolean isPartialLiquidation) {
 
         // Create a LoanModel to generate repayment schedule on the fly
         // Copying all the other loan feilds from original loan
@@ -163,7 +163,7 @@ public class LoanRepaymentScheduleService {
     }
 
     public LoanRepaymentScheduleDto[] generateLoanRepaymentSchedule(LoanModel loanDetails,
-            Boolean isLoanRequest, Boolean isLoanModification, Boolean isPartialLiquidation) {
+                                                                    Boolean isLoanRequest, Boolean isLoanModification, Boolean isPartialLiquidation) {
 
         UserProfileDto userProfile = CommonUtil.getCurrentUserProfile();
         String token = CommonUtil.getCurrentUserToken();
@@ -228,10 +228,10 @@ public class LoanRepaymentScheduleService {
                 periodicRepaymentAmount = outstandingPrincipal
                         .multiply(BigDecimal.valueOf(effectiveInterestRatePerPeriod.getPeriodRate().doubleValue()
                                 * Math.pow((1 + effectiveInterestRatePerPeriod.getPeriodRate().doubleValue()),
-                                        repaymentDateDto.getRemainTenure())))
+                                repaymentDateDto.getRemainTenure())))
                         .divide(BigDecimal
-                                .valueOf(Math.pow((1 + effectiveInterestRatePerPeriod.getPeriodRate().doubleValue()),
-                                        repaymentDateDto.getRemainTenure()) - 1),
+                                        .valueOf(Math.pow((1 + effectiveInterestRatePerPeriod.getPeriodRate().doubleValue()),
+                                                repaymentDateDto.getRemainTenure()) - 1),
                                 CommonUtil.DECIMAL_RESOLUTION, RoundingMode.HALF_EVEN);
             }
 
@@ -331,7 +331,7 @@ public class LoanRepaymentScheduleService {
 
             }
 
-            
+
 
             if (BigDecimal.ZERO.equals(effectiveInterestRatePerPeriod.getDailyRate())) {
                 totalInterestOnLoan = BigDecimal.ZERO;
@@ -429,7 +429,7 @@ public class LoanRepaymentScheduleService {
                         .multiply(effectiveInterestRatePerPeriod.getDailyRate()
                                 .multiply(BigDecimal.valueOf(ChronoUnit.DAYS.between(LocalDate.now(), repaymentDate))));
             }
-        
+
             if (BigDecimal.ZERO.equals(effectiveInterestRatePerPeriod.getDailyRate())) {
                 totalInterestOnLoan = BigDecimal.ZERO;
             } else {
@@ -570,7 +570,7 @@ public class LoanRepaymentScheduleService {
     }
 
     private RepaymentDateDto calculateFirstRepaymentDate(LoanModel loanDetails, int effectiveTenor,
-            LocalDate startDate, boolean isPartialLiquidation) {
+                                                         LocalDate startDate, boolean isPartialLiquidation) {
         // LocalDate starDate = LocalDate.now();
         RepaymentDateDto repaymentDateDto = new RepaymentDateDto();
 
@@ -1022,7 +1022,7 @@ public class LoanRepaymentScheduleService {
     }
 
     private void updateLoanRepaymentSchedule(UUID loanId, LoanRepaymentScheduleDto[] loanRepaymentSchedule,
-            LoanModel loanDetails, LocalDate startDate, boolean isLoanModification) {
+                                             LoanModel loanDetails, LocalDate startDate, boolean isLoanModification) {
 
         // get all accured interest
         if (isLoanModification) {
@@ -1077,8 +1077,8 @@ public class LoanRepaymentScheduleService {
             case BI_ANNUALLY -> Date.valueOf(repaymentDate.plusMonths(i * 6L)).toLocalDate().atStartOfDay();
             case ANNUALLY -> Date.valueOf(repaymentDate.plusYears(i)).toLocalDate().atStartOfDay();
             case CUSTOM -> Date.valueOf(repaymentDate
-                    .plusDays((long) i * CommonUtil.convertCustomTenorToDays(loanDetails.getCustomTenorDuration())
-                            * loanDetails.getCustomTenor()))
+                            .plusDays((long) i * CommonUtil.convertCustomTenorToDays(loanDetails.getCustomTenorDuration())
+                                    * loanDetails.getCustomTenor()))
                     .toLocalDate().atStartOfDay();
         };
     }

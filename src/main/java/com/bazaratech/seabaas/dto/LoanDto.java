@@ -1,19 +1,6 @@
 package com.bazaratech.seabaas.dto;
 
-import com.bazaratech.seabaas.enums.BulletType;
-import com.bazaratech.seabaas.enums.DisbursementAccountSourceEnum;
-import com.bazaratech.seabaas.enums.DisbursementMethodEnum;
-import com.bazaratech.seabaas.enums.InterestAccrualOptionEnum;
-import com.bazaratech.seabaas.enums.InterestRateTypeEnum;
-import com.bazaratech.seabaas.enums.InterestValueEffectiveDateEnum;
-import com.bazaratech.seabaas.enums.LoanCustomTenorPeriod;
-import com.bazaratech.seabaas.enums.LoanRepaymentFrequency;
-import com.bazaratech.seabaas.enums.LoanRepaymentPattern;
-import com.bazaratech.seabaas.enums.LoanRequestType;
-import com.bazaratech.seabaas.enums.LoanStatus;
-import com.bazaratech.seabaas.enums.LoanTenorPeriod;
-import com.bazaratech.seabaas.enums.MoratoriumDuration;
-import com.bazaratech.seabaas.enums.RepaymentAccountSourceEnum;
+import com.bazaratech.seabaas.enums.*;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.NotNull;
@@ -85,7 +72,7 @@ public class LoanDto {
     private String supportingDocument;
     private String currency;
     private String channel;
-    private List<String> email;
+    private List<String> emails;
     private DisbursementAccountSourceEnum disbursementAccountSource;
     private InterestAccrualOptionEnum interestAccrualOption;
     @NotNull(message = "productId cannot be null")
@@ -102,6 +89,7 @@ public class LoanDto {
     private String customTenor;
     private LoanCustomTenorPeriod customTenorDuration;
     private boolean tranchedDisbursementEnabled;
+    private TranchMethodEnum applicableTranchMethod;
     private Collection<DisbursementTranche> disbursementTranches;
     private InterestValueEffectiveDateEnum interestValueEffectiveDate;
     private Timestamp interestValueScheduledDate;
@@ -127,6 +115,11 @@ public class LoanDto {
         private Integer tranchId;
         private Integer percentage;
         private Timestamp scheduledDisbursementDate;
+        private LoanRepaymentFrequency trancheFrequency;
+        private Integer trancheTenorValue;
+        private LoanTenorPeriod trancheTenorPeriod;
+        private Integer customTrancheIntervalValue;
+        private LoanCustomTenorPeriod customTrancheIntervalPeriod;
     }
 
     public Boolean isRepaymentStartDateValid() {

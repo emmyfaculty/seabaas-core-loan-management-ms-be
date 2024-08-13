@@ -80,6 +80,8 @@ public class EODInterestAccuralService {
 
                 try {
 
+                        String token = CommonUtil.getCurrentUserToken();
+
                         EODLogDataDto eodLogDataDtoTemplate = initializeEODActivityLogging(eodRunTriggerDto,
                                 disbursedLoans.size(), EOD_CUSTOMER_LOAN_ACCURALS);
 
@@ -104,7 +106,7 @@ public class EODInterestAccuralService {
                                         LoanRepaymentScheduleModel lastSchedule = loanRepaymentScheduleRepository
                                                 .findLastRepaymentSchedule(loan.getLoanId());
 
-                                        if (lastSchedule.getPaymentStatus() == LoanRepaymentStatus.PAID && lastSchedule != null) {
+                                        if (lastSchedule != null && lastSchedule.getPaymentStatus() == LoanRepaymentStatus.PAID) {
 
                                                 closePaidOffLoans(loan.getLoanId(), loan.getLoanAccount());
 
@@ -114,14 +116,33 @@ public class EODInterestAccuralService {
                                                         .repaymentScheduleId(lastSchedule.getId().toString())
                                                         .build();
                                                 eodLogDataDto.setLogObjects(List.of(eodLogObjectDto));
+                                                eodLogDataDto.setLogMessage(String.format(
+                                                        "EodActivitiesService | Skipping | Loan fully paid off schedule id:%s, Loan id %s",
+                                                        lastSchedule.getId(), loan.getLoanAccount()));
                                                 eodLogDataDto.setTotalSuccessful(1);
 
 
                                                 log.info("EodActivitiesService | skipped : {} | Loan fully paid off",
                                                         loan.getLoanId());
-                                        } else {
 
-                                                calculateInterestAccrued(loan, executorIsLast[0], eodLogDataDto);
+                                        } else if (lastSchedule == null) {
+
+                                                EODAccuralLogObjectDto eodLogObjectDto = EODAccuralLogObjectDto.builder()
+                                                        .loanAccountNumber(loan.getLoanAccount())
+                                                        .loanId(loan.getLoanId().toString())
+                                                        .build();
+                                                eodLogDataDto.setLogObjects(List.of(eodLogObjectDto));
+                                                eodLogDataDto.setLogMessage(String.format(
+                                                        "EodActivitiesService | Unable to process interest accrual | No repayment schedule found Loan id %s",
+                                                        loan.getLoanAccount()));
+                                                eodLogDataDto.setTotalFailed(1);
+
+
+                                                log.info("EodActivitiesService | failed : {} | Loan repayment schedule not found",
+                                                        loan.getLoanAccount());
+                                        } else{
+
+                                                calculateInterestAccrued(loan, executorIsLast[0], eodLogDataDto, token);
 
                                         }
 
@@ -138,7 +159,7 @@ public class EODInterestAccuralService {
                                         EODAccuralLogObjectDto eodLogObjectDto = EODAccuralLogObjectDto.builder()
                                                 .loanAccountNumber(loan.getLoanAccount())
                                                 .loanId(loan.getLoanId().toString())
-                                                .reasonForFailure(String.format("error processing accrual for loan %s | %s", loan.getLoanId(),
+                                                .reasonForFailure(String.format("Error processing accrual for loan %s | %s", loan.getLoanId(),
                                                         CommonUtil.getStackTraceAsString(e, 4)))
                                                 .build();
                                         eodLogDataDto.setLogObjects(List.of(eodLogObjectDto));
@@ -159,9 +180,7 @@ public class EODInterestAccuralService {
 
         }
 
-        public EODLogDataDto calculateInterestAccrued(LoanModel loan, Boolean executorIsLast, EODLogDataDto eodLogDataDto) {
-
-                String accessToken = CommonUtil.getCurrentUserToken();
+        public EODLogDataDto calculateInterestAccrued(LoanModel loan, Boolean executorIsLast, EODLogDataDto eodLogDataDto, String accessToken) {
 
                 // calculate interest accured for the day
                 log.info("EodActivitiesService | calculating Interest accured for loan | Loan ID: {}",

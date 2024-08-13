@@ -78,7 +78,7 @@ public class LoanResponseDto {
     private String accountUUID;
     private String customerBranch;
     private boolean tranchedDisbursementEnabled;
-    private Collection<DisbursementTranche> disbursementTranches;
+    private Collection<DisbursementTrancheResponseDto> disbursementTranches;
     private Timestamp valueDate;
     private Boolean isInsiderLoan;
     private UUID cashInvestmentBookingId;
@@ -89,17 +89,4 @@ public class LoanResponseDto {
     private InterestRateTypeEnum interestRateType;
     private BigDecimal baseInterestRate;
     private BigDecimal interestRateSpread;
-    @Setter
-    @Getter
-    public static class DisbursementTranche {
-        private UUID tranchId;
-        private Integer percentage;
-        private BigDecimal amount;
-        private String scheduledDisbursementDate;
-        private String createdBy;
-        private UUID createdById;
-        private LocalDateTime dateCreated;
-        private LocalDateTime disbursedDate;
-        private DisbursementStatusEnum disbursementStatus;
-    }
 }

@@ -1,22 +1,6 @@
 package com.bazaratech.seabaas.model;
 
-import com.bazaratech.seabaas.dto.LoanDto;
-import com.bazaratech.seabaas.enums.BulletType;
-import com.bazaratech.seabaas.enums.DisbursementAccountSourceEnum;
-import com.bazaratech.seabaas.enums.DisbursementMethodEnum;
-import com.bazaratech.seabaas.enums.InterestAccrualOptionEnum;
-import com.bazaratech.seabaas.enums.InterestRateTypeEnum;
-import com.bazaratech.seabaas.enums.InterestValueEffectiveDateEnum;
-import com.bazaratech.seabaas.enums.LoanActivityState;
-import com.bazaratech.seabaas.enums.LoanCustomTenorPeriod;
-import com.bazaratech.seabaas.enums.LoanRepaymentFrequency;
-import com.bazaratech.seabaas.enums.LoanRepaymentPattern;
-import com.bazaratech.seabaas.enums.LoanRequestType;
-import com.bazaratech.seabaas.enums.LoanStatus;
-import com.bazaratech.seabaas.enums.LoanTenorPeriod;
-import com.bazaratech.seabaas.enums.MoratoriumDuration;
-import com.bazaratech.seabaas.enums.RepaymentAccountSourceEnum;
-import com.bazaratech.seabaas.enums.RequestStatusEnum;
+import com.bazaratech.seabaas.enums.*;
 import com.bazaratech.seabaas.interfaces.LoanModelInterface;
 import com.fasterxml.jackson.annotation.JsonManagedReference;
 import jakarta.persistence.Basic;
@@ -38,9 +22,6 @@ import lombok.Data;
 import lombok.Getter;
 import lombok.Setter;
 import org.hibernate.annotations.GenericGenerator;
-import org.hibernate.annotations.JdbcTypeCode;
-import org.hibernate.type.SqlTypes;
-
 import java.io.Serializable;
 import java.math.BigDecimal;
 import java.math.BigInteger;
@@ -166,7 +147,7 @@ public class LoanRequestModel implements LoanModelInterface, Serializable {
     private String notificationChannel;
 
     @Column(name = "lm_email")
-    private String email;
+    private String emails;
 
     @Column(name = "lm_repayment_channel")
     private String repaymentChannel;
@@ -367,6 +348,10 @@ public class LoanRequestModel implements LoanModelInterface, Serializable {
     @Column(name = "lm_is_tranches_enabled")
     private boolean isTranchedDisbursementEnabled;
 
+    @Column(name = "lm_applicable_tranch_method")
+    @Enumerated(EnumType.STRING)
+    private TranchMethodEnum applicableTranchMethod;
+
     @Column(name = "lm_interest_value_effective_date")
     @Enumerated(value = EnumType.STRING)
     private InterestValueEffectiveDateEnum interestValueEffectiveDate;
@@ -379,10 +364,7 @@ public class LoanRequestModel implements LoanModelInterface, Serializable {
 
     @Column(name = "lm_account_id")
     private String accountId;
-    @Lob
-    @Column(name = "lm_tranches", columnDefinition = "jsonb")
-    @JdbcTypeCode(SqlTypes.JSON)
-    private Collection<LoanDto.DisbursementTranche> tranches;
+
     @Column(name = "lm_loan_id")
     private UUID loanId;
     @Column(name = "lm_maturity_date")
@@ -425,7 +407,6 @@ public class LoanRequestModel implements LoanModelInterface, Serializable {
 
     @JsonManagedReference
     @OneToMany(fetch = FetchType.EAGER, cascade = CascadeType.ALL, mappedBy = "requestId")
-    private Collection<LoanDisbursementModel> disbursements;
-
+    private Collection<LoanTranchModel> tranches;
 }
 

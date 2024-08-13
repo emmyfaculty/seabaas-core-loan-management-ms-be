@@ -10,6 +10,7 @@ import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import lombok.Getter;
 import lombok.Setter;
 import java.sql.Timestamp;
+import java.util.Collection;
 import java.util.List;
 import java.util.UUID;
 
@@ -41,7 +42,6 @@ public class LoanResponseBodyDto {
     private Timestamp bookedDate;
     private Timestamp disbursedDate;
     private List<LoanAssetModel> collaterals;
+    private Collection<DisbursementTrancheResponseDto> disbursementTranches;
     private AdditionalFacilityDetailsModel additionalFacilityDetails;
-
-
 }

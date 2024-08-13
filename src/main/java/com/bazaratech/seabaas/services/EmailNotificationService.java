@@ -18,7 +18,6 @@ import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import lombok.SneakyThrows;
 import lombok.extern.slf4j.Slf4j;
 import org.json.JSONArray;
 import org.json.JSONObject;
@@ -40,7 +39,6 @@ import java.math.BigDecimal;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
-import java.util.concurrent.TimeUnit;
 
 @Service
 @Slf4j
@@ -304,10 +302,10 @@ public class EmailNotificationService {
                         StringBuilder userIds = new StringBuilder().append(loanRequest.getCreatedById()).append(",").append(loanRequest.getReviewedById());
                         UserProfileDto[] users = retrieveAllUsersByUserIdsService.fetchAllUsersByUsersIds(userIds.toString(), accessToken);
 
-                        if (loanRequest.getEmail() != null) {
+                        if (loanRequest.getEmails() != null) {
                         List<String> emails = new ArrayList<>();
                         try {
-                            emails = objectMapper.readValue(loanRequest.getEmail(), new TypeReference<List<String>>() {});
+                            emails = objectMapper.readValue(loanRequest.getEmails(), new TypeReference<List<String>>() {});
                         } catch (JsonProcessingException e) {
                             log.error("An error occurred: {}", e.getLocalizedMessage());
                         }

@@ -26,14 +26,21 @@ public class RetrieveUserDetailsService {
         log.info("access token: {}", token);
         ResponseEntity<UserProfileDto> response = tokenDecoderRetrieverClient.decodeLoginToken(decodeDto, token, Constants.MODULE_NAME);
 
-         if (response.getStatusCode().is2xxSuccessful()) {
+        UserProfileDto userProfile;
+        if (response.getStatusCode().is2xxSuccessful()) {
             if (response.getBody() != null) {
-                return response.getBody();
+                userProfile = response.getBody();
+                if (userProfile.getUsername() == null || userProfile.getUsername().isEmpty()) {
+                    userProfile.setUsername(
+                            userProfile.getEmail() != null ?
+                                    userProfile.getEmail() :
+                                    String.format("%s %s", userProfile.getFirstname(), userProfile.getLastname()));
+                }
+                return userProfile;
             } else {
                 throw new UnProcessableEntityException("Unable to decode the provided token");
             }
-        }
-        else if (response.getStatusCode().is4xxClientError()) {
+        } else if (response.getStatusCode().is4xxClientError()) {
             throw new UnAuthorizedAccess("Invalid or expired token");
         } else {
             throw new InternalErrorException("Oops! An error occurred while processing your request. Kindly contact systems administrator");
