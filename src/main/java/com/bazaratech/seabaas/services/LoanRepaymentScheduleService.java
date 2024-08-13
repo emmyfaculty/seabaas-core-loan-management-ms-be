@@ -377,6 +377,7 @@ public class LoanRepaymentScheduleService {
 
                 dueDate = getRepayemntDueDate(loanDetails, i, dueDate.toLocalDate());
 
+
                 nextLoanSchedule.setDueDate(dueDate);
                 nextLoanSchedule.setGracePeriod(dueDate.plusDays(graceperiodAddition));
                 nextLoanSchedule.setPrincipal(roundBigDecimalAmount(installmentPrincipal));

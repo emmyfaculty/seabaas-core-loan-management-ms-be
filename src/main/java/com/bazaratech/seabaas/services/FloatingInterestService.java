@@ -84,6 +84,7 @@ public class FloatingInterestService {
                     log.debug("Updating interest rate for loan request ID: {}", request.getRequestId());
                     request.setInterestRate(Optional.ofNullable(record.getBaseInterestRate()).orElse(BigDecimal.ZERO).add(Optional.ofNullable(request.getInterestRateSpread()).orElse(BigDecimal.ZERO)));
                     request.setBaseInterestRate(Optional.ofNullable(record.getBaseInterestRate()).orElse(BigDecimal.ZERO));
+
                     loanRequestRepository.save(request);
                 });
 

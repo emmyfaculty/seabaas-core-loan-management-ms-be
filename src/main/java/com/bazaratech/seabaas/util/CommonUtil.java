@@ -586,7 +586,6 @@ public class CommonUtil {
         }
     }
 
-
     public static LoanResponseDto fromEntity(LoanRequestModel loanRequestModel) {
         ModelMapper modelMapper = ModelMapperUtil.getModelMapper();
         return modelMapper.map(loanRequestModel, LoanResponseDto.class);
