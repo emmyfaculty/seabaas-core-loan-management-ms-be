@@ -118,6 +118,7 @@ public class LoanDto {
     private BigDecimal interestRateSpread;
     @Schema(hidden = true)
     private Boolean initiateDisbursement = true;
+    private boolean isPlacement;
 
     @Setter
     @Getter

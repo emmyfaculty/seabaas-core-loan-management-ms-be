@@ -100,6 +100,7 @@ public class LoanDraftDto {
     private InterestRateTypeEnum interestRateType;
     private BigDecimal baseInterestRate;
     private BigDecimal interestRateSpread;
+    private boolean isPlacement;
 
     @Setter
     @Getter

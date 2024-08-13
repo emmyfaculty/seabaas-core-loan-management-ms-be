@@ -8,6 +8,7 @@ import com.bazaratech.seabaas.client.account.opening.AccountOpeningRequestDto;
 import com.bazaratech.seabaas.client.account.retriever.AccountRetrieverClient;
 import com.bazaratech.seabaas.client.account.retriever.AccountRetrieverResponseDto;
 import com.bazaratech.seabaas.client.customer.management.CustomerProfileResponseDto;
+import com.bazaratech.seabaas.client.customer.management.CustomerProfileRetrieverService;
 import com.bazaratech.seabaas.client.dms.CollateralDocumentsClient;
 import com.bazaratech.seabaas.client.dms.CollateralResponseWrapper;
 import com.bazaratech.seabaas.client.user.DecodeDto;
@@ -18,6 +19,7 @@ import com.bazaratech.seabaas.dto.AccountingEntryDto;
 import com.bazaratech.seabaas.dto.LoanDto;
 import com.bazaratech.seabaas.dto.ProductResponseDto;
 import com.bazaratech.seabaas.dto.request.ImpactedLedgerDto;
+import com.bazaratech.seabaas.dto.request.RequestBodyWrapperDto;
 import com.bazaratech.seabaas.dto.response.ChargeResponseBodyDto;
 import com.bazaratech.seabaas.dto.response.LoanResponseBodyDto;
 import com.bazaratech.seabaas.dto.response.LoanResponseDto;
@@ -1088,6 +1090,24 @@ public class CommonUtil {
             log.error("CommonUtil | computeLoanInterestRate | Error: {}", e.getLocalizedMessage());
         }
         return BigDecimal.ZERO;
+    }
+
+    public static void validateCustomerKYCProfile(RequestBodyWrapperDto request, CustomerProfileRetrieverService customerProfileRetrieverService) {
+
+        if(!request.getLoan().isPlacement()) {
+            CustomerProfileResponseDto.CustomerProfileDto customerProfileDto = null;
+
+            //Don't fail if customer profile not found just skip validation for now
+            try {
+                customerProfileDto = customerProfileRetrieverService.retrieveCustomerProfile(request.getLoan().getCustomerId());
+            } catch (Exception ex) {
+                log.warn("unable to retrieve customer details" + ex.getMessage());
+            }
+
+            if (customerProfileDto != null) {
+                validateCustomerKYC(customerProfileDto);
+            }
+        }
     }
 
 
