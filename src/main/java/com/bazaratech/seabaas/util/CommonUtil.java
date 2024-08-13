@@ -929,40 +929,7 @@ public class CommonUtil {
         };
     }
 
-    public static void validateThatUserIsSuperAdmin() {
 
-        UserProfileDto userProfileDto = getCurrentUserProfile();
-
-        String errorMessage = "";
-        if (userProfileDto.getIs_superuser()) {
-            return;
-        } else {
-            errorMessage = "User lacks the right permission to authorize transaction";
-        }
-
-        throw new LoanModificationException("Access denied: " + errorMessage,
-                HttpStatus.FORBIDDEN);
-    }
-
-    public static void validateThatUserHasTheLoanAuthorizerAuthority() {
-
-        UserProfileDto userProfileDto = getCurrentUserProfile();
-
-        String errorMessage = "";
-        if (userProfileDto.getIs_superuser()) {
-            return;
-        }
-
-        if (userProfileDto.getPermissions().contains(LoanManagementPermissionsEnum.AUTHORIZE_BOOKING_OR_RESTRUCTURING_REQUEST_OR_LIQUIDATION_OR_WRITE_OFF_REQUESTS.name())
-                || userProfileDto.getPermissions().contains(LoanManagementPermissionsEnum.AUTORIZE_BOOKING_OR_RESTRUCTURING_REQUEST_OR_LIQUIDATION_OR_WRITE_OFF_REQUESTS.name())) {
-            return;
-        } else {
-            errorMessage = "User lacks the right permission to authorize transaction";
-        }
-
-        throw new LoanModificationException("Access denied: " + errorMessage,
-                HttpStatus.FORBIDDEN);
-    }
 
     public static boolean validatePortfolioLimit(ProductResponseDto product,
                                                  LoanRequestRepository loanRequestRepository,
