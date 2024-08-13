@@ -82,8 +82,15 @@ public class JwtTokenValidationFilter extends OncePerRequestFilter {
         } catch(Exception ex) {
             log.warn("JwtTokenValidationFilter | doFilterInternal | " + ex.getMessage());
 
-            throw new BadCredentialsException("Authentication failed: ", ex);
+            // Set custom error message
+            response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
+            response.setContentType("application/json");
+
+            String errorMessage = "Authentication failed: " + ex.getMessage();
+            response.getWriter().write("{\"error\": \"" + errorMessage + "\"}");
+
 
         }
     }
+
 }
