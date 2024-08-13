@@ -250,7 +250,7 @@ public class CommonUtil {
         List<LoanTranchModel> tranchModels =  loanTranchRepository.findAllByRequestId(loanRequest.getRequestId());
 
         if (loanRequest.isTranchedDisbursementEnabled()) {
-            if (tranchModels == null) {
+            if (tranchModels == null || tranchModels.isEmpty()) {
                 return null;
             }
 
@@ -499,7 +499,7 @@ public class CommonUtil {
         loanResponse.setCreatedOn(existingLoan.getDateCreated());
         loanResponse.setDisbursedDate(existingLoan.getDisburseDate());
         loanResponse.setLoanRequestType(existingLoan.getLoanRequestType());
-        loanResponse.setDisbursementTranches(formulateDisbursementTrancheResponse(existingLoan));
+        loanResponse.setDisbursementTranches(formulateDisbursementTrancheResponse(existingLoan.getLoanId(), Boolean.FALSE));
 
         try {
 
@@ -555,7 +555,7 @@ public class CommonUtil {
         loanResponse.setIsDraft(existingLoanRequest.getIsLoanDraft());
         loanResponse.setIsRecord(existingLoanRequest.getIsLoanRecord());
         loanResponse.setIsRequest(existingLoanRequest.getIsLoanRequest());
-        loanResponse.setDisbursementTranches(formulateDisbursementTrancheResponse(existingLoanRequest));
+        loanResponse.setDisbursementTranches(formulateDisbursementTrancheResponse(existingLoanRequest.getRequestId(), Boolean.TRUE));
         loanResponse.setRecordStatus(existingLoanRequest.getRequestStatus());
         loanResponse.setUpdatedColumns(existingLoanRequest.getChangedColumns());
         loanResponse.setLoanRequestType(existingLoanRequest.getLoanRequestType());
@@ -628,38 +628,27 @@ public class CommonUtil {
         }
     }
 
-        public Collection<DisbursementTrancheResponseDto> formulateDisbursementTrancheResponse(LoanRequestModel loanRequest) {
+        public List<DisbursementTrancheResponseDto> formulateDisbursementTrancheResponse(UUID loanId, Boolean isRequest) {
             List<DisbursementTrancheResponseDto> tranches = new ArrayList<>();
 
-            if (loanRequest != null) {
-                List<LoanTranchModel> loanTranchRequestModelList = loanTranchRepository.findAllByRequestId(loanRequest.getRequestId());
-                for (LoanTranchModel loanTranchRequestModel : loanTranchRequestModelList) {
-                    DisbursementTrancheResponseDto trancheResponseDto = new DisbursementTrancheResponseDto();
-                    BeanUtils.copyProperties(loanTranchRequestModel, trancheResponseDto);
-                    trancheResponseDto.setScheduledDisbursementDate(String.valueOf(loanTranchRequestModel.getScheduledDisbursementDate()));
-                    tranches.add(trancheResponseDto);
+            if (loanId != null) {
+                List<LoanTranchModel> loanTranchRequestModelList = null;
+                if (isRequest) {
+                    loanTranchRequestModelList = loanTranchRepository.findAllByRequestId(loanId);
+                } else {
+                    loanTranchRequestModelList = loanTranchRepository.findAllByLoanId(loanId);
+                }
+                if (loanTranchRequestModelList != null) {
+                    for (LoanTranchModel loanTranchRequestModel : loanTranchRequestModelList) {
+                        DisbursementTrancheResponseDto trancheResponseDto = new DisbursementTrancheResponseDto();
+                        BeanUtils.copyProperties(loanTranchRequestModel, trancheResponseDto);
+                        trancheResponseDto.setScheduledDisbursementDate(String.valueOf(loanTranchRequestModel.getScheduledDisbursementDate()));
+                        tranches.add(trancheResponseDto);
+                    }
                 }
             }
             return tranches;
         }
-
-    public Collection<DisbursementTrancheResponseDto> formulateDisbursementTrancheResponse(LoanModel loanModel) {
-        List<DisbursementTrancheResponseDto> tranches = new ArrayList<>();
-        if (loanModel != null) {
-            List<LoanTranchModel> loanTranchModelList = loanTranchRepository.findAllByLoanId(loanModel.getLoanId());
-            if (loanTranchModelList != null) {
-                for (LoanTranchModel loanTranchModel : loanTranchModelList) {
-                    DisbursementTrancheResponseDto trancheResponseDto = new DisbursementTrancheResponseDto();
-                    BeanUtils.copyProperties(loanTranchModel, trancheResponseDto);
-                    trancheResponseDto.setDisbursementStatus(loanTranchModel.getDisbursementStatus());
-                    trancheResponseDto.setScheduledDisbursementDate(String.valueOf(loanTranchModel.getScheduledDisbursementDate()));
-                    tranches.add(trancheResponseDto);
-                }
-            }
-        }
-        return tranches;
-    }
-
 
         public static String getUsername(UserProfileDto userProfile) {
         return userProfile.getUsername() != null ? userProfile.getUsername()

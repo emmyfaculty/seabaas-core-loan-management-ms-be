@@ -233,13 +233,7 @@ public class CorporateLoanService {
 
                         loanRequest = loanRequestRepository.save(loanRequestModel);
 
-                        if (request.getLoan().isTranchedDisbursementEnabled() && request.getLoan().getDisbursementTranches() != null) {
-                            Collection<LoanTranchModel> loanTranchModels = formulateLoanTranchModels(request, loanRequest);
-                            if (loanTranchModels != null) {
-                                loanTranchRepository.saveAll(loanTranchModels);
-                            }
-                        }
-
+                        formulateAndPersistTranches(request, loanRequest);
                         loanResponse = commonUtil.getLoanResponseBodyDto(loanRequest);
                         if (request.getCollaterals() != null && !request.getCollaterals().isEmpty()) {
                             List<LoanAssetModel> collaterals = associateCollateralsWithLoan(request.getCollaterals(), loanRequest.getRequestId());
@@ -278,6 +272,16 @@ public class CorporateLoanService {
         } catch (Exception exception) {
             log.error("CorporateLoanService | createLoanRequest | error ", exception.getLocalizedMessage());
             throw new InternalErrorException("error: " + exception.getLocalizedMessage());
+        }
+    }
+
+    private void formulateAndPersistTranches(RequestBodyWrapperDto request, LoanRequestModel loanRequest) {
+        if (request.getLoan().isTranchedDisbursementEnabled() && (request.getLoan().getDisbursementTranches() != null
+                || !request.getLoan().getDisbursementTranches().isEmpty())) {
+            Collection<LoanTranchModel> loanTranchModels = formulateLoanTranchModels(request, loanRequest);
+            if (loanTranchModels != null) {
+                loanTranchRepository.saveAll(loanTranchModels);
+            }
         }
     }
 
@@ -389,6 +393,14 @@ public class CorporateLoanService {
         }
     }
 
+    public ResponseBodyWrapperDto<List<DisbursementTrancheResponseDto>> getAllTranchesByLoanId(UUID loanId, Boolean isRequest) {
+        List<DisbursementTrancheResponseDto> trancheResponse = new ArrayList<>();
+        if (loanId != null && isRequest != null) {
+            trancheResponse = commonUtil.formulateDisbursementTrancheResponse(loanId, isRequest);
+        }
+        return new ResponseBodyWrapperDto<>(createResponseStatusDto(), trancheResponse);
+    }
+
     @SneakyThrows
     public ResponseBodyWrapperDto<LoanResponseBodyDto> confirmTranchAdditionApprovalAction(TranchCheckerRequestDto request) {
         mapper.registerModule(new JavaTimeModule());
@@ -440,7 +452,7 @@ public class CorporateLoanService {
 
         if (request.getLoan().getApplicableTranchMethod().equals(TranchMethodEnum.AdhocTranche)
                 && request.getLoan().isTranchedDisbursementEnabled()
-                && request.getLoan().getDisbursementTranches() == null) {
+                && (request.getLoan().getDisbursementTranches() == null || request.getLoan().getDisbursementTranches().isEmpty())) {
             return;
         }
 
@@ -692,12 +704,7 @@ public class CorporateLoanService {
                         existingLoanTranches.forEach(tranch -> loanTranchRepository.deleteById(tranch.getId()));
                     }
 
-                    if (request.getLoan().isTranchedDisbursementEnabled() && request.getLoan().getDisbursementTranches() != null) {
-                        Collection<LoanTranchModel> loanTranchModels = formulateLoanTranchModels(request, existingLoanRequest);
-                        if (loanTranchModels != null) {
-                            loanTranchRepository.saveAll(loanTranchModels);
-                        }
-                    }
+                    formulateAndPersistTranches(request, existingLoanRequest);
                     systemsAuditUtil.populateSuccessCall(auditLogPublisherService, mapper.writeValueAsString(request), mapper.writeValueAsString(existingLoanOptional.isPresent() ? existingLoan : existingLoanRequest), startTime, "update-loan-request", loanMap.toString(),
                             "", "", loanId.toString(), request.getLoan().getPrincipal().toString(), request.getLoan().getProductId().toString(), request.getLoan().getCustomerId(), request.getLoan().getAcctNo(), httpServletRequest);
                     commonUtil.logLoanActivities(loanId, "MODIFIED", "Corporate loan request booking updated by " + userProfile.getFirstname(), userProfile, "REVIEW", loanActivityRepository);

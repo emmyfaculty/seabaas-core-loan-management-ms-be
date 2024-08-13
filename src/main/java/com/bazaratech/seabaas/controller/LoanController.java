@@ -9,6 +9,7 @@ import com.bazaratech.seabaas.enums.LoanTypesEnum;
 import com.bazaratech.seabaas.services.LoanService;
 import com.bazaratech.seabaas.util.CommonUtil;
 import com.fasterxml.jackson.core.JsonProcessingException;
+import feign.Response;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.Schema;
@@ -17,6 +18,7 @@ import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.propertyeditors.UUIDEditor;
@@ -230,7 +232,16 @@ public class LoanController {
         return ResponseEntity.ok(corporateLoanService.confirmTranchAdditionApprovalAction(request));
     }
 
-
+    @Operation(summary = "Fetch all tranches by loanId")
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", content = { @Content(schema = @Schema(implementation = ResponseBodyWrapperDto.class), mediaType = MediaType.APPLICATION_JSON_VALUE)}),
+            @ApiResponse(responseCode = "401", description = "Unauthorized", content = { @Content(schema = @Schema())}),
+            @ApiResponse(responseCode = "500", content = { @Content(schema = @Schema())})})
+    @GetMapping(value = "/{loanId}/tranches", produces = MediaType.APPLICATION_JSON_VALUE)
+    public ResponseEntity<ResponseBodyWrapperDto<List<DisbursementTrancheResponseDto>>> getAllTranchesByLoanId(@NotNull @PathVariable("loanId") UUID loanId,
+                                                                            @RequestParam(value = "isRequest") Boolean isRequest) {
+        return ResponseEntity.ok(corporateLoanService.getAllTranchesByLoanId(loanId, isRequest));
+    }
 
     @Operation(summary = "Create a loan modification request for a performing loan.")
     @ApiResponses({
