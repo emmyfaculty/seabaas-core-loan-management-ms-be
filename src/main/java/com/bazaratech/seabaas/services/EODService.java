@@ -62,7 +62,7 @@ public class EODService {
         private final PerfomanceConfigurationRepository performanceConfigurationRepository;
         private final EODInterestAccuralService eodInterestAccuralService;
         private final EODLoanRepaymentService eodLoanRepaymentService;
-
+        
         private JournalResponseStatus journalResponseStatus;
         Map<String, String> changedFields = new HashMap<>();
 
