@@ -275,9 +275,10 @@ public class LoanController {
             @ApiResponse(responseCode = "401",description = "Unauthorized", content = { @Content(schema = @Schema()) })
     })
     @PutMapping(value = "/request/write-off/{loanId}",produces = MediaType.APPLICATION_JSON_VALUE)
-    public ResponseEntity<ResponseBodyWrapperDto<LoanResponseBodyDto>> createLoanWriteOffRequest(@PathVariable UUID loanId){
+    public ResponseEntity<ResponseBodyWrapperDto<LoanResponseBodyDto>> createLoanWriteOffRequest(@PathVariable UUID loanId,
+                                                                                                 @RequestBody @Valid WriteOffLoanRequestDto request){
 
-        return ResponseEntity.ok(loanService.requestLoanWriteOff(loanId));
+        return ResponseEntity.ok(loanService.requestLoanWriteOff(loanId, request));
     }
 
 

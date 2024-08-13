@@ -434,7 +434,7 @@ public class LoanService {
 
             validateThatNoModificationRequestExists(loanId);
 
-            LoanModel loan = getDisbursedLoan(loanId);
+            LoanModel loan = getDisbursedLoan(loanId, "modified");
 
 //            validateCustomerAndProductDetails(request.getLoan(), loan);
 
@@ -624,24 +624,98 @@ public class LoanService {
 
     }
 
-    public ResponseBodyWrapperDto<LoanResponseBodyDto> requestLoanWriteOff(UUID loanId) {
+    @Transactional
+    public ResponseBodyWrapperDto<LoanResponseBodyDto> requestLoanWriteOff(UUID loanId, WriteOffLoanRequestDto request) {
 
-        UserProfileDto userProfile = CommonUtil.getCurrentUserProfile();
-        validateThatUserHasLoanModificationCreationWriteOffAuthority(userProfile, true, true);
+        LoanModel loanModel = null;
+        HttpServletRequest httpServletRequest = CommonUtil.getCurrentHttpServletRequest();
+        try {
+            UserProfileDto userProfile = CommonUtil.getCurrentUserProfile();
+            validateThatUserHasLoanModificationCreationWriteOffAuthority(userProfile, true, true);
 
-        Optional<LoanRequestModel> loanRequestModelOptional = loanRequestRepository
-                .findByLoanIdAndLoanRequestTypeAndApplicationStage(loanId, LoanRequestType.WRITE_OFF, LoanActivityState.IN_REVIEW);
+            Optional<LoanRequestModel> loanRequestModelOptional = loanRequestRepository
+                    .findByLoanIdAndLoanRequestTypeAndApplicationStage(loanId, LoanRequestType.WRITE_OFF, LoanActivityState.IN_REVIEW);
 
-        if (loanRequestModelOptional.isPresent()) {
-            throw new BadRequestException("There is a pending write off request on this loan");
+            if (loanRequestModelOptional.isPresent()) {
+                throw new BadRequestException("There is a pending write off request on this loan");
+            }
+
+            loanModel = getDisbursedLoan(loanId, "written off");
+            String creatorFullName = String.format("%s %s", userProfile.getFirstname(), userProfile.getLastname());
+
+            if (userProfile.getIs_superuser()) {
+
+                loanModel.setLastModifiedBy(creatorFullName);
+                loanModel.setLastModifiedById(userProfile.getId());
+                loanModel.setLastModifiedDate(getCurrentTimestamp());
+
+                loanModel.setLoanRequestType(LoanRequestType.WRITE_OFF);
+                loanModel.setApplicationStage(LoanActivityState.CLOSED);
+                loanModel.setStatus(LoanStatus.CLOSED_WRITTEN_OFF);
+                LoanModel updatedLoan = loanRepository.save(loanModel);
+
+                LoanResponseBodyDto loanResponseBodyDto = commonUtil.getLoanResponseBodyDto(updatedLoan);
+
+                return new ResponseBodyWrapperDto<>(createResponseStatusDto(), loanResponseBodyDto);
+            }
+
+            LoanRequestModel loanRequestModel = modelMapper.map(loanModel, LoanRequestModel.class);
+            loanRequestModel.setLoanId(loanId);
+            loanRequestModel.setStatus(LoanStatus.PENDING_APPROVAL);
+            loanRequestModel.setApplicationStage(LoanActivityState.IN_REVIEW);
+            loanRequestModel.setLoanRequestType(LoanRequestType.WRITE_OFF);
+
+            updateGateKeeperFields(userProfile, loanRequestModel);
+            LoanRequestModel updatedLoanRequest = loanRequestRepository.save(loanRequestModel);
+            LoanResponseBodyDto loanResponseBodyDto = commonUtil.getLoanResponseBodyDto(updatedLoanRequest);
+
+            commonUtil.logLoanActivities(loanId, "WRITE-OFF-REQUEST", "Loan write off request initiated by " + userProfile.getFirstname(), userProfile, "REVIEW", loanActivityRepository);
+
+            try {
+                systemsAuditUtil.populateSuccessCall(auditLogPublisherService, mapper.writeValueAsString(request), mapper.writeValueAsString(loanModel == null? "" : loanModel), startTime, "Loan Write Off Request", loanMap.toString(),
+                        "", "", loanId.toString(), loanModel == null ? "" : loanModel.getPrincipal().toString(),
+                        loanModel == null ? "" : loanModel.getProductId().toString(), loanModel == null ? "" : loanModel.getCustomerId(), loanModel == null ? "" : loanModel.getAcctNo(), httpServletRequest);
+            } catch (JsonProcessingException e) {
+                throw new LoanWriteOffException("An error occurred while populating audit record -- error message: " + e.getMessage(), HttpStatus.INTERNAL_SERVER_ERROR);
+            }
+
+            return new ResponseBodyWrapperDto<>(createResponseStatusDto(), loanResponseBodyDto);
+
+        } catch (Exception e) {
+            try {
+                startTime = LocalDateTime.now();
+                systemsAuditUtil.populateUnsuccessfulCall(auditLogPublisherService, mapper.writeValueAsString(request), "", startTime, "Loan Modification Request", loanMap.toString(),
+                        "", "", "", loanModel == null ? "" : loanModel.getPrincipal().toString(),
+                        loanModel == null ? "" : loanModel.getProductId().toString(), loanModel == null ? "" : loanModel.getCustomerId(),
+                        loanModel == null ? "" : loanModel.getAcctNo(), httpServletRequest);
+            } catch (Exception ex) {
+                log.info("LoanService | writeOffLoan | Exception: {}", ex.getLocalizedMessage());
+            }
+            log.info("LoanService | writeOffLoan | Exception: {}", e.getMessage(), e);
+            throw e;
         }
+    }
 
-        LoanModel loanModel = getDisbursedLoan(loanId);
-        String creatorFullName = String.format("%s %s", userProfile.getFirstname(), userProfile.getLastname());
 
-        if (userProfile.getIs_superuser()) {
+    @Transactional
+    public ResponseBodyWrapperDto<LoanResponseBodyDto> reviewLoanWriteOffRequest(RequestReviewDto requestReviewDto) {
 
-            loanModel.setLastModifiedBy(creatorFullName);
+        LoanModel loanModel = null;
+        HttpServletRequest httpServletRequest = CommonUtil.getCurrentHttpServletRequest();
+        try {
+            UserProfileDto userProfile = CommonUtil.getCurrentUserProfile();
+            validateThatUserHasLoanModificationCreationWriteOffAuthority(userProfile, false, true);
+
+            LoanRequestModel loanRequestModel = loanRequestRepository
+                    .findByRequestIdAndLoanRequestTypeAndApplicationStage(requestReviewDto.getRequestId(),
+                            LoanRequestType.WRITE_OFF, LoanActivityState.IN_REVIEW)
+                    .orElseThrow(() -> new BadRequestException("There is no pending write off request on this loan"));
+
+            String reviewerFullName = String.format("%s %s", userProfile.getFirstname(), userProfile.getLastname());
+
+            loanModel = getDisbursedLoan(loanRequestModel.getLoanId(), "written off");
+
+            loanModel.setLastModifiedBy(reviewerFullName);
             loanModel.setLastModifiedById(userProfile.getId());
             loanModel.setLastModifiedDate(getCurrentTimestamp());
 
@@ -652,49 +726,32 @@ public class LoanService {
 
             LoanResponseBodyDto loanResponseBodyDto = commonUtil.getLoanResponseBodyDto(updatedLoan);
 
+
+            commonUtil.logLoanActivities(loanModel.getLoanId(), "REVIEW-WRITE-OFF-REQUEST", "Loan write off request reviewed by " + userProfile.getFirstname(), userProfile, "REVIEW", loanActivityRepository);
+
+            try {
+                systemsAuditUtil.populateSuccessCall(auditLogPublisherService, mapper.writeValueAsString(requestReviewDto), mapper.writeValueAsString(loanModel), startTime, "Loan Write Off Review", loanMap.toString(),
+                        "", "", loanModel.getLoanId().toString(), loanModel.getPrincipal().toString(),
+                        loanModel.getProductId().toString(), loanModel.getCustomerId(), loanModel.getAcctNo(), httpServletRequest);
+            } catch (JsonProcessingException e) {
+                throw new LoanWriteOffException("An error occurred while populating audit record -- error message: " + e.getMessage(), HttpStatus.INTERNAL_SERVER_ERROR);
+            }
+
             return new ResponseBodyWrapperDto<>(createResponseStatusDto(), loanResponseBodyDto);
+
+        } catch (Exception e) {
+            try {
+                startTime = LocalDateTime.now();
+                systemsAuditUtil.populateUnsuccessfulCall(auditLogPublisherService, mapper.writeValueAsString(requestReviewDto), "", startTime, "Loan Modification Request", loanMap.toString(),
+                        "", "", "", loanModel == null ? "" : loanModel.getPrincipal().toString(),
+                        loanModel == null ? "" : loanModel.getProductId().toString(), loanModel == null ? "" : loanModel.getCustomerId(),
+                        loanModel == null ? "" : loanModel.getAcctNo(), httpServletRequest);
+            } catch (Exception ex) {
+                log.info("LoanService | ReviewWriteOffLoan | Exception: {}", ex.getLocalizedMessage());
+            }
+            log.info("LoanService | ReviewWriteOffLoan | Exception: {}", e.getMessage(), e);
+            throw e;
         }
-
-        LoanRequestModel loanRequestModel = modelMapper.map(loanModel, LoanRequestModel.class);
-        loanRequestModel.setLoanId(loanId);
-        loanRequestModel.setStatus(LoanStatus.PENDING_APPROVAL);
-        loanRequestModel.setApplicationStage(LoanActivityState.IN_REVIEW);
-        loanRequestModel.setLoanRequestType(LoanRequestType.WRITE_OFF);
-
-        updateGateKeeperFields(userProfile, loanRequestModel);
-        LoanRequestModel updatedLoanRequest = loanRequestRepository.save(loanRequestModel);
-        LoanResponseBodyDto loanResponseBodyDto = commonUtil.getLoanResponseBodyDto(updatedLoanRequest);
-
-        return new ResponseBodyWrapperDto<>(createResponseStatusDto(), loanResponseBodyDto);
-    }
-
-
-    public ResponseBodyWrapperDto<LoanResponseBodyDto> reviewLoanWriteOffRequest(RequestReviewDto requestReviewDto) {
-
-        UserProfileDto userProfile = CommonUtil.getCurrentUserProfile();
-        validateThatUserHasLoanModificationCreationWriteOffAuthority(userProfile, false, true);
-
-        LoanRequestModel loanRequestModel = loanRequestRepository
-                .findByRequestIdAndLoanRequestTypeAndApplicationStage(requestReviewDto.getRequestId(),
-                        LoanRequestType.WRITE_OFF, LoanActivityState.IN_REVIEW)
-                .orElseThrow(() -> new BadRequestException("There is no pending write off request on this loan"));
-
-        String reviewerFullName = String.format("%s %s", userProfile.getFirstname(), userProfile.getLastname());
-
-        LoanModel loanModel = getDisbursedLoan(loanRequestModel.getLoanId());
-
-        loanModel.setLastModifiedBy(reviewerFullName);
-        loanModel.setLastModifiedById(userProfile.getId());
-        loanModel.setLastModifiedDate(getCurrentTimestamp());
-
-        loanModel.setLoanRequestType(LoanRequestType.WRITE_OFF);
-        loanModel.setApplicationStage(LoanActivityState.CLOSED);
-        loanModel.setStatus(LoanStatus.CLOSED_WRITTEN_OFF);
-        LoanModel updatedLoan = loanRepository.save(loanModel);
-
-        LoanResponseBodyDto loanResponseBodyDto = commonUtil.getLoanResponseBodyDto(updatedLoan);
-
-        return new ResponseBodyWrapperDto<>(createResponseStatusDto(), loanResponseBodyDto);
     }
 
     public ResponseBodyWrapperDto<LoanResponseBodyDto> retrievePerformingForModificationByLoanId(UUID loanId) {
@@ -704,7 +761,7 @@ public class LoanService {
         String token = CommonUtil.getCurrentUserToken();
         HttpServletRequest httpServletRequest = CommonUtil.getCurrentHttpServletRequest();
 
-        LoanModel existingLoan = getDisbursedLoan(loanId);
+        LoanModel existingLoan = getDisbursedLoan(loanId, "modified");
 
         LoanResponseBodyDto loanResponse = commonUtil.getLoanResponseBodyDto(existingLoan);
         LoanRepaymentDto loanRepayment = loanOutstandingBalanceCalculator.formulateLoanRepaymentsDto(existingLoan);
@@ -2071,10 +2128,10 @@ public class LoanService {
         }
     }
 
-    private LoanModel getDisbursedLoan(UUID loanId) {
+    private LoanModel getDisbursedLoan(UUID loanId, String activity) {
         return loanRepository.findByLoanIdAndStatus(loanId, LoanStatus.DISBURSED)
                 .orElseThrow(() -> new BadRequestException(
-                        "Loan has not been disbursed and as such cannot be Modified using this means"));
+                        "Loan has not been disbursed and as such cannot be " + activity + " using this means"));
     }
 
     private void validateNewPrincipalAndUpdateLoanRequest(BigDecimal newPrincipal, BigDecimal systemCalcOutstandingPrincipal, LoanRequestModel loanRequestModel) {
