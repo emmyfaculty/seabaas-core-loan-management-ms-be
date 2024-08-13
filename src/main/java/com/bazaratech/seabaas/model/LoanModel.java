@@ -377,6 +377,9 @@ public class LoanModel implements LoanModelInterface, Serializable {
     @Column(name = "lm_interest_rate_spread")
     private BigDecimal interestRateSpread;
 
+    @Column(name = "lm_is_placement")
+    private boolean isPlacement;
+
     @JsonManagedReference
     @OneToMany(fetch = FetchType.EAGER,cascade= CascadeType.ALL,mappedBy = "loanId")
     private Collection<LoanRepaymentScheduleModel> loanRepaymentScheduleCollection;
