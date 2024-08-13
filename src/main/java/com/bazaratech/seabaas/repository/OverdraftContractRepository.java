@@ -45,4 +45,6 @@ public interface OverdraftContractRepository extends JpaRepository<OverdraftCont
 
         long countByStatus(OverdraftContractStatus overdraftContractStatus);
 
+        long countAllByStatus(OverdraftContractStatus active);
+
 }

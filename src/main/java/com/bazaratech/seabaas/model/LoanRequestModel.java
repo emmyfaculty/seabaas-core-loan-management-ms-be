@@ -160,7 +160,7 @@ public class LoanRequestModel implements LoanModelInterface, Serializable {
     private String otherAcctNo;
 
     @Column(name = "lm_is_disburse_not_req")
-    private Boolean isDisburseNotReq;
+    private Boolean isDisburseNotificationReq;
 
     @Column(name = "lm_notification_channel")
     private String notificationChannel;
@@ -267,6 +267,9 @@ public class LoanRequestModel implements LoanModelInterface, Serializable {
     //@NotNull
     @Column(name = "lm_disbursement_account_ledger_id")
     private String disbursementAccountLedgerId;
+
+    @Column(name = "lm_initiate_disbursement")
+    private Boolean initiateDisbursement;
 
     @Basic(optional = false)
     @Column(name = "lm_customer_category")
@@ -416,6 +419,9 @@ public class LoanRequestModel implements LoanModelInterface, Serializable {
 
     @Column(name = "lm_interest_rate_spread")
     private BigDecimal interestRateSpread;
+
+    @Column(name = "lm_is_placement")
+    private boolean isPlacement;
 
     @JsonManagedReference
     @OneToMany(fetch = FetchType.EAGER, cascade = CascadeType.ALL, mappedBy = "requestId")

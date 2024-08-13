@@ -99,8 +99,8 @@ public interface LoanModelInterface {
         String getOtherAcctNo();
         void setOtherAcctNo(String otherAcctNo);
 
-        Boolean getIsDisburseNotReq();
-        void setIsDisburseNotReq(Boolean isDisburseNotReq);
+        Boolean getIsDisburseNotificationReq();
+        void setIsDisburseNotificationReq(Boolean isDisburseNotificationReq);
 
         String getNotificationChannel();
         void setNotificationChannel(String notificationChannel);

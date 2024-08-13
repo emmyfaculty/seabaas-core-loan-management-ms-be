@@ -61,8 +61,8 @@ logging:
     level:
         com:
             bazaratech:
-                seabaas:
-                    client: DEBUG
+                seabaas: DEBUG
+                client: DEBUG
         org:
             springframework:
                 web: DEBUG

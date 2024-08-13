@@ -140,7 +140,7 @@ public class LoanRestructuringService {
             throw e; // Re-throw to ensure transaction rollback
         } catch (Exception e) {
             log.error("An unexpected error occurred while requesting loan restructuring: {}", e.getMessage(), e);
-            throw new LoanRestructuringException("An unexpected error occurred while processing the loan restructuring request", HttpStatus.INTERNAL_SERVER_ERROR, e);
+            throw new LoanRestructuringException("An unexpected error occurred while processing the loan restructuring request - " + e.getMessage(), HttpStatus.INTERNAL_SERVER_ERROR, e);
         }
     }
 
@@ -284,7 +284,7 @@ public class LoanRestructuringService {
             throw e; // Re-throw to ensure transaction rollback
         } catch (Exception e) {
             log.error("An unexpected error occurred while reviewing loan restructuring: {}", e.getMessage(), e);
-            throw new LoanRestructuringException("An unexpected error occurred while reviewing the loan restructuring request", HttpStatus.INTERNAL_SERVER_ERROR, e);
+            throw new LoanRestructuringException("An unexpected error occurred while reviewing the loan restructuring request - " + e.getMessage(), HttpStatus.INTERNAL_SERVER_ERROR, e);
         }
     }
 
@@ -418,7 +418,7 @@ public class LoanRestructuringService {
             throw new LoanRestructuringException("new principal cannot be less than total outstanding balance",
                     HttpStatus.BAD_REQUEST);
         } else if (difference.compareTo(BigDecimal.ZERO) == 0) {
-            loanDto.setIsDisburseNotReq(true);
+            loanDto.setInitiateDisbursement(false);
         } else if (difference.compareTo(BigDecimal.ZERO) > 0) {
             loanDto.setDisburseAmount(roundBigDecimalAmount(difference));
         }

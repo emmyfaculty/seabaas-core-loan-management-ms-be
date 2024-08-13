@@ -15,6 +15,7 @@ import com.bazaratech.seabaas.enums.LoanTenorPeriod;
 import com.bazaratech.seabaas.enums.MoratoriumDuration;
 import com.bazaratech.seabaas.enums.RepaymentAccountSourceEnum;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.NotNull;
 import lombok.Getter;
 import lombok.Setter;
@@ -65,7 +66,8 @@ public class LoanDto {
     private String disburseAcct;
     private Timestamp disburseDate;
     private String otherAcctNo;
-    private Boolean isDisburseNotReq;
+    //is disbursement notification required - determines whether or not to send notifications
+    private Boolean isDisburseNotificationReq;
     private String notificationChannel;
     private String repaymentChannel;
     private LocalDate repaymentStartDate;
@@ -114,6 +116,9 @@ public class LoanDto {
     private InterestRateTypeEnum interestRateType;
     private BigDecimal baseInterestRate;
     private BigDecimal interestRateSpread;
+    @Schema(hidden = true)
+    private Boolean initiateDisbursement = true;
+    private boolean isPlacement;
 
     @Setter
     @Getter
