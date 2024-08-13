@@ -64,13 +64,6 @@ public class JwtTokenValidationFilter extends OncePerRequestFilter {
             if(userProfile.getIs_superuser()) {
                 permissions.add(new SimpleGrantedAuthority("SUPER_ADMIN"));
             }
-            if (userProfile.getUsername() == null || userProfile.getUsername() == "") {
-                if (userProfile.getEmail() != null) {
-                    userProfile.setUsername(userProfile.getUsername());
-                } else {
-                    userProfile.setUsername(String.format("%s %s", userProfile.getFirstname(), userProfile.getLastname()));
-                }
-            }
 
             UsernamePasswordAuthenticationToken authenticationToken = new UsernamePasswordAuthenticationToken(
                     userProfile,
