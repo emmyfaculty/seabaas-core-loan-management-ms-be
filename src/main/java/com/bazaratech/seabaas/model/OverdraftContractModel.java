@@ -88,6 +88,10 @@ public class OverdraftContractModel {
     private LocalDateTime expiryDate;
 
     @Nullable
+    @Column(name = "lm_tenor_date", nullable = true)
+    private LocalDateTime tenorDate;
+
+    @Nullable
     @Column(name = "lm_initiated_by_id")
     private UUID initiatedById;
 
@@ -112,6 +116,9 @@ public class OverdraftContractModel {
 
     @Column(name = "lm_last_rollover_reason")
     private String lastRolloverReason;
+
+    @Column(name = "lm_last_capitalization_date")
+    private LocalDateTime lastCapitalizationDate;
 
     @Column(name = "lm_date_created")
     @Temporal(TemporalType.TIMESTAMP)

@@ -35,11 +35,13 @@ import com.bazaratech.seabaas.dto.ProductResponseDto;
 import com.bazaratech.seabaas.dto.request.CustomerJournalDto;
 import com.bazaratech.seabaas.dto.request.CustomerJournalDto.CreditEntries;
 import com.bazaratech.seabaas.dto.request.CustomerJournalDto.DebitEntries;
+import com.bazaratech.seabaas.dto.request.ImpactedLedgerDto;
 import com.bazaratech.seabaas.dto.request.OverdraftContractDto;
 import com.bazaratech.seabaas.dto.request.OverdraftTransactionDto;
 import com.bazaratech.seabaas.dto.response.ChargeResponseBodyDto;
 import com.bazaratech.seabaas.dto.response.JournalResponseStatus;
 import com.bazaratech.seabaas.dto.response.OverDraftTransactionResponseDto;
+import com.bazaratech.seabaas.dto.response.ProductChargeAndTaxResponseBodyDto;
 import com.bazaratech.seabaas.dto.response.RecordDashboardSummaryDto;
 import com.bazaratech.seabaas.dto.response.TaxResponseBodyDto;
 import com.bazaratech.seabaas.exceptions.InternalErrorException;
@@ -106,6 +108,7 @@ public class OverdraftService {
             log.info("Overdraft Product Response: {}", objectMapper.writeValueAsString(productResponseDto));
 
             String token = CommonUtil.getCurrentUserToken();
+
             // get account details
             ResponseEntity<AccountRetrieverResponseDto> accountdetails = accountRetrieverClient
                     .fetchAccountDetails(overdraftContractDto.getAccountNumber(),
@@ -115,8 +118,7 @@ public class OverdraftService {
 
             if (accountdetails.getBody().getValue() == null) {
                 throw new NotFoundException("Account not found");
-            } else if (!ArrayUtils.contains(CURRENT_ACCOUNT_CATEGORIES,
-                    accountdetails.getBody().getValue().getAccountCategory())) {
+            } else if (!Arrays.asList(CURRENT_ACCOUNT_CATEGORIES).contains(accountdetails.getBody().getValue().getAccountCategory())) {
                 throw new NotFoundException("Account is not a current account");
             }
 
@@ -167,6 +169,9 @@ public class OverdraftService {
             } else {
                 overdraftContractModel.setExpiryDate(overdraftContractDto.getExpiryDate());
             }
+
+            int tenorDateOffset = getLoanTenorInDays(overdraftContractDto.getTenorPeriod());
+            overdraftContractModel.setTenorDate(LocalDateTime.now().plusDays(tenorDateOffset));
 
             overdraftContractModel.setAccountNumber(overdraftContractDto.getAccountNumber());
             overdraftContractModel.setPenalRate(overdraftContractDto.getPenalRate());
@@ -503,7 +508,7 @@ public class OverdraftService {
                     overdraftTransactionModel.setTransactionId(newOverdraftTransaction.getTransactionId());
                     overdraftTransactionModel.setDateCreated(new Timestamp(System.currentTimeMillis()));
                     overdraftTransactionModel.setPrincipalBalance(
-                            overdraftContract.getTotalPrincipal().add(newOverdraftTransaction.getAmount()));
+                    overdraftContract.getTotalPrincipal().add(newOverdraftTransaction.getAmount()));
 
                     try {
                         // post journal entry for overdraft mapping

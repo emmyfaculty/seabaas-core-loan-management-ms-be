@@ -125,6 +125,11 @@ public class EODController {
                         eodTrigger.getActivityName().equalsIgnoreCase(EOD_OVERDRAFT_ACCURALS))
                 .findFirst().orElse(null);
 
+        EODRunTriggerDto eodRunTriggerOverdraftCapitalization = eodRequestDto.stream()
+                .filter(eodTrigger ->
+                        eodTrigger.getActivityName().equalsIgnoreCase(EOD_OVERDRAFT_CAPITALIZATION))
+                .findFirst().orElse(null);
+
         long disbursedLoansCount = loanRepository.countLoansByStatus(LoanStatus.DISBURSED);
         long loansDueForRepaymentCount = loanRepaymentScheduleRepository.countAllUnpaidSchedules();
         long activeOverdraftContractsCount = overdraftContractRepository.countAllByStatus(OverdraftContractStatus.ACTIVE);
@@ -140,7 +145,7 @@ public class EODController {
             eodService.runEODService(httpServletRequest, disbursedLoans, loansDueForRepayment, loanMap);
             eodInterestAccuralService.processInterestAccrualForDisbursedLoans(disbursedLoans, eodRunTriggerLoanAccural);
             eodLoanRepaymentService.processEODForDueRepayments(loansDueForRepayment, eodRunTriggerLoanRepayment);
-            eodOverdraftService.overDraftEODActivites(activeOverdraftContracts, eodRunTriggerOverdraftAccural);
+            eodOverdraftService.overDraftEODActivites(activeOverdraftContracts, eodRunTriggerOverdraftAccural, eodRunTriggerOverdraftCapitalization);
 
         }, eodAsyncExecutor);
 
