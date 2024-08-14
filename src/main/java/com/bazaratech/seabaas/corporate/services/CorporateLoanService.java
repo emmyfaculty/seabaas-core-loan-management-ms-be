@@ -868,12 +868,15 @@ public class CorporateLoanService {
                 //update the loan object and send the update loan object to "disbursementToCustomer" method. At this stage, we should persist the changes to DB until loan is fully disbursed
                 updatedLoanRequest = changeLoanObjectStatusToApproved(request.getApprovalStatus(), request.getApproverComment(), userProfile, existingLoanRequest, token, propConfigs);
                 tranches = commonUtil.approveAndUpdateTranches(updatedLoanRequest);
-                tranches.stream().filter(tranch -> tranch.getTranchId() == 1)
-                        .forEach((disbursement) -> disbursement.setScheduledDisbursementDate(LocalDateTime.now())); // update disbursement date to now()
-                updatedLoanRequest.setTranches(tranches);
+                if (tranches != null && !tranches.isEmpty()) {
+                    tranches.stream().filter(tranch -> tranch.getTranchId() == 1)
+                            .forEach((disbursement) -> disbursement.setScheduledDisbursementDate(LocalDateTime.now())); // update disbursement date to now()
+                    updatedLoanRequest.setTranches(tranches);
+                }
 
                 if (request.getApprovalStatus().equals(LoanActivityState.APPROVED))
                     loanDisbursementService.disburseLoanToCustomer(updatedLoanRequest, tranches, loanMap, auditMetaInfoDto);
+
 
                 // Generate & persist in-app notification event and send email notifications to loan iniatiator, and other approvers
                 LoanModel loan = new LoanModel();
