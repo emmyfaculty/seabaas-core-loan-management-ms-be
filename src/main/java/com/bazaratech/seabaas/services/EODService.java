@@ -79,8 +79,7 @@ public class EODService {
                         OverdraftService overdraftService, LoanDisbursementsRepository loanDisbursementsRepository,
                         PerfomanceConfigurationRepository performanceConfigurationRepository,
                         EODInterestAccuralService eodInterestAccuralService,
-                        EODLoanRepaymentService eodLoanRepaymentService,
-                        AccuralRecordRepository accuralRecordRepository) {
+                        EODLoanRepaymentService eodLoanRepaymentService) {
                 this.loanRepository = loanRepository;
                 this.loanRepaymentScheduleRepository = loanRepaymentScheduleRepository;
                 this.loanDisbursementService = loanDisbursementService;

@@ -46,7 +46,6 @@ public class EODInterestAccuralService {
         private final EODAccuralRecordRepository eodAccuralRecordRepository;
         private final LoanRepository loanRepository;
         private final LoanRepaymentScheduleRepository loanRepaymentScheduleRepository;
-        private final AccuralRecordRepository accuralRecordRepository;
         private final RetrieveProductCreditFactoryDetails productDetails;
         private final ObjectMapper objectMapper;
         private JournalResponseStatus journalResponseStatus;
@@ -57,7 +56,6 @@ public class EODInterestAccuralService {
 
         public EODInterestAccuralService(EODAccuralRecordRepository eodAccuralRecordRepository,
                         LoanRepository loanRepository, LoanRepaymentScheduleRepository loanRepaymentScheduleRepository,
-                        AccuralRecordRepository accuralRecordRepository,
                         RetrieveProductCreditFactoryDetails productDetails,
                         ObjectMapper objectMapper, LoanDisbursementService loanDisbursementService,
                         AccountRetrieverClient accountRetrieverClient,
@@ -66,7 +64,6 @@ public class EODInterestAccuralService {
                 this.eodAccuralRecordRepository = eodAccuralRecordRepository;
                 this.loanRepository = loanRepository;
                 this.loanRepaymentScheduleRepository = loanRepaymentScheduleRepository;
-                this.accuralRecordRepository = accuralRecordRepository;
                 this.productDetails = productDetails;
                 this.objectMapper = objectMapper;
                 this.loanDisbursementService = loanDisbursementService;
@@ -438,16 +435,6 @@ public class EODInterestAccuralService {
                                 
                                         accountingEntries = postInterestAccural(loan, accessToken,
                                                         interestAccruedToBePosted);
-
-                                        AccuralRecordModel accuralRecord = new AccuralRecordModel();
-                                        accuralRecord.setLoanId(loan.getLoanId());
-                                        accuralRecord.setAmount(interestAccruedToBePosted);
-                                        accuralRecord.setAccuralDate(LocalDateTime.now());
-                                        accuralRecord.setType("INTEREST ACCRUAL");
-                                        accuralRecord.setDescription(
-                                                        "Interest Accrual for loan ID [" + loan.getLoanId() + "]");
-
-                                        accuralRecordRepository.save(accuralRecord);
 
                                         EODAccuralRecordModel eodAccuralRecord = new EODAccuralRecordModel();
                                         eodAccuralRecord.setLoanId(loan.getLoanId());
