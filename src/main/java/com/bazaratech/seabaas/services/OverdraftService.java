@@ -35,13 +35,11 @@ import com.bazaratech.seabaas.dto.ProductResponseDto;
 import com.bazaratech.seabaas.dto.request.CustomerJournalDto;
 import com.bazaratech.seabaas.dto.request.CustomerJournalDto.CreditEntries;
 import com.bazaratech.seabaas.dto.request.CustomerJournalDto.DebitEntries;
-import com.bazaratech.seabaas.dto.request.ImpactedLedgerDto;
 import com.bazaratech.seabaas.dto.request.OverdraftContractDto;
 import com.bazaratech.seabaas.dto.request.OverdraftTransactionDto;
 import com.bazaratech.seabaas.dto.response.ChargeResponseBodyDto;
 import com.bazaratech.seabaas.dto.response.JournalResponseStatus;
 import com.bazaratech.seabaas.dto.response.OverDraftTransactionResponseDto;
-import com.bazaratech.seabaas.dto.response.ProductChargeAndTaxResponseBodyDto;
 import com.bazaratech.seabaas.dto.response.RecordDashboardSummaryDto;
 import com.bazaratech.seabaas.dto.response.TaxResponseBodyDto;
 import com.bazaratech.seabaas.exceptions.InternalErrorException;
@@ -113,6 +111,7 @@ public class OverdraftService {
             ResponseEntity<AccountRetrieverResponseDto> accountdetails = accountRetrieverClient
                     .fetchAccountDetails(overdraftContractDto.getAccountNumber(),
                             CommonUtil.prependBearerToAccessToken(token));
+
 
             log.info("Overdraft Create | Account Details: {}", objectMapper.writeValueAsString(accountdetails));
 
@@ -461,7 +460,6 @@ public class OverdraftService {
 
             Collection<ChargesTaxesPenaltyDto> chargesTaxesPenaltyDto = productResponseDto.getResponseData()
                     .getChargeAndTaxResponse().getChargesTaxesPenalties();
-
             log.info("Overdraft Session: {}", newOverdraftTransaction);
 
             if (newOverdraftTransaction.getTransactionType().toString().equals("Withdrawal")) {

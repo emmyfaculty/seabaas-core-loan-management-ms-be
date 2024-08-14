@@ -1,54 +1,45 @@
 package com.bazaratech.seabaas.services;
 
-import static com.bazaratech.seabaas.util.CommonUtil.*;
-import static com.bazaratech.seabaas.util.Constants.*;
-import static com.bazaratech.seabaas.util.DateTimeUtil.getUTCDateTimeStamp;
-
-import java.math.BigDecimal;
-import java.math.RoundingMode;
-import java.sql.Timestamp;
-import java.time.LocalDateTime;
-import java.time.LocalTime;
-import java.time.temporal.ChronoUnit;
-import java.util.*;
-
+import com.bazaratech.seabaas.client.account.retriever.AccountRetrieverClient;
+import com.bazaratech.seabaas.client.account.retriever.AccountRetrieverResponseDto;
+import com.bazaratech.seabaas.client.eod.EODActivityLoggingClient;
+import com.bazaratech.seabaas.client.product.RetrieveProductCreditFactoryDetails;
+import com.bazaratech.seabaas.dto.AccountingEntryDto;
+import com.bazaratech.seabaas.dto.ProductResponseDto;
+import com.bazaratech.seabaas.dto.request.*;
+import com.bazaratech.seabaas.dto.request.CustomerJournalDto.CreditEntries;
+import com.bazaratech.seabaas.dto.request.CustomerJournalDto.DebitEntries;
+import com.bazaratech.seabaas.dto.response.JournalResponseStatus;
 import com.bazaratech.seabaas.enums.*;
 import com.bazaratech.seabaas.exceptions.InternalErrorException;
 import com.bazaratech.seabaas.exceptions.NotFoundException;
-
+import com.bazaratech.seabaas.model.OverdraftContractModel;
+import com.bazaratech.seabaas.model.OverdraftSessionModel;
+import com.bazaratech.seabaas.repository.OverdraftContractRepository;
+import com.bazaratech.seabaas.repository.OverdraftSessionRepository;
+import com.bazaratech.seabaas.util.CommonUtil;
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.BeanUtils;
 import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Service;
-import com.bazaratech.seabaas.client.account.retriever.AccountRetrieverClient;
-import com.bazaratech.seabaas.client.account.retriever.AccountRetrieverResponseDto;
-import com.bazaratech.seabaas.client.product.RetrieveProductCreditFactoryDetails;
-import com.bazaratech.seabaas.client.tax.TaxDetailRetriever;
-import com.bazaratech.seabaas.client.account.management.AccountManagementClient;
-import com.bazaratech.seabaas.dto.AccountingEntryDto;
-import com.bazaratech.seabaas.dto.ProductResponseDto;
-import com.bazaratech.seabaas.dto.request.CustomerJournalDto;
-import com.bazaratech.seabaas.dto.request.CustomerJournalDto.CreditEntries;
-import com.bazaratech.seabaas.dto.request.CustomerJournalDto.DebitEntries;
-import com.bazaratech.seabaas.dto.request.EODAccuralLogObjectDto;
-import com.bazaratech.seabaas.dto.request.EODLogDataDto;
-import com.bazaratech.seabaas.dto.request.EODLogDto;
-import com.bazaratech.seabaas.dto.request.EODOverdraftLogObjectDto;
-import com.bazaratech.seabaas.dto.request.EODRunTriggerDto;
-import com.bazaratech.seabaas.dto.request.OverdraftContractDto;
-import com.bazaratech.seabaas.dto.request.OverdraftTransactionDto;
-import com.bazaratech.seabaas.dto.response.JournalResponseStatus;
-import com.bazaratech.seabaas.model.OverdraftContractModel;
-import com.bazaratech.seabaas.model.OverdraftSessionModel;
-import com.bazaratech.seabaas.repository.OverdraftContractRepository;
-import com.bazaratech.seabaas.repository.OverdraftSessionRepository;
-import com.bazaratech.seabaas.repository.OverdraftTransactionRepository;
-import com.bazaratech.seabaas.util.CommonUtil;
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.bazaratech.seabaas.client.charge.ChargeDetailRetriever;
-import com.bazaratech.seabaas.client.eod.EODActivityLoggingClient;
+
+import java.math.BigDecimal;
+import java.math.RoundingMode;
+import java.sql.Timestamp;
+import java.time.LocalDateTime;
+import java.time.temporal.ChronoUnit;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Optional;
+import java.util.UUID;
+
+import static com.bazaratech.seabaas.util.CommonUtil.DECIMAL_RESOLUTION;
+import static com.bazaratech.seabaas.util.CommonUtil.roundBigDecimalAmount;
+import static com.bazaratech.seabaas.util.Constants.*;
+import static com.bazaratech.seabaas.util.DateTimeUtil.getUTCDateTimeStamp;
 
 @Service
 public class EODOverdraftService {
@@ -148,7 +139,7 @@ public class EODOverdraftService {
 
                         try {
                                 if(overdraftContract.getLastCapitalizationDate() != null && LocalDateTime.now().getMonth() == overdraftContract.getLastCapitalizationDate().getMonth()){
-                                 //skpping 
+                                 //skpping
                                  eodLogDataDtoCapitalization.setLogMessage(String.format(
                                         "EodActivitiesService | Overdraft Capitalization | Skipping for id:%s",
                                         overdraftContract.getId()));
@@ -158,8 +149,8 @@ public class EODOverdraftService {
                                                 "EodActivitiesService | Overdraft Capitalization | Successful Contract id:%s",
                                                 overdraftContract.getId()));
                                 }
-                   
-                   
+
+
                                 eodLogObjectDtoCap = EODOverdraftLogObjectDto.builder()
                                                 .accountNumber(overdraftContract.getAccountNumber())
                                                 .contractId(overdraftContract.getId())
