@@ -124,17 +124,17 @@ public class EmailNotificationService {
                         StringBuilder userIds = new StringBuilder().append(loan.getCreatedById()).append(",").append(loan.getReviewedById());
                         UserProfileDto[] users = retrieveAllUsersByUserIdsService.fetchAllUsersByUsersIds(userIds.toString(), accessToken);
 
-                        if (users != null) {
+                        if (users != null && loan.getEmails() != null) {
                         List<LoanRepaymentScheduleModel> repaymentSchedules = loanRepaymentScheduleRepository.findByLoanId(loan.getLoanId());
                         BigDecimal totalRepaymentAmount = calculateTotalLoanRepaymentAmount(repaymentSchedules);
 
                         List<String> emails = new ArrayList<>();
                         try {
-                            emails = objectMapper.readValue(loan.getEmail(), new TypeReference<List<String>>() {});
+                            emails = objectMapper.readValue(loan.getEmails(), new TypeReference<List<String>>() {
+                            });
                         } catch (JsonProcessingException e) {
                             log.error("An error occurred: {}", e.getLocalizedMessage());
                         }
-
 
                         for (String email : emails) {
                             UserProfileDto customer = new UserProfileDto();
@@ -214,11 +214,11 @@ public class EmailNotificationService {
                         SecurityContext context = SecurityContextHolder.getContext();
                         SecurityContextHolder.setContext(context);
                         String accessToken = context.getAuthentication().getCredentials().toString();
-                        if (loan.getEmail() != null) {
+                        if (loan.getEmails() != null) {
                         List<UserProfileDto> users = new LinkedList<>();
                         List<String> emails = new ArrayList<>();
                         try {
-                            emails = objectMapper.readValue(loan.getEmail(), new TypeReference<List<String>>() {});
+                            emails = objectMapper.readValue(loan.getEmails(), new TypeReference<List<String>>() {});
                         } catch (JsonProcessingException e) {
                             log.error("An error occurred: {}", e.getLocalizedMessage());
                         }
@@ -302,7 +302,7 @@ public class EmailNotificationService {
                         StringBuilder userIds = new StringBuilder().append(loanRequest.getCreatedById()).append(",").append(loanRequest.getReviewedById());
                         UserProfileDto[] users = retrieveAllUsersByUserIdsService.fetchAllUsersByUsersIds(userIds.toString(), accessToken);
 
-                        if (loanRequest.getEmails() != null) {
+                        if (users != null && loanRequest.getEmails() != null) {
                         List<String> emails = new ArrayList<>();
                         try {
                             emails = objectMapper.readValue(loanRequest.getEmails(), new TypeReference<List<String>>() {});
@@ -404,13 +404,13 @@ public class EmailNotificationService {
             CompletableFuture.runAsync(() -> {
                         SecurityContext context = SecurityContextHolder.getContext();
                         SecurityContextHolder.setContext(context);
-                        if (loan.getEmail() == null) {
+                        if (loan.getEmails() == null) {
                             log.info("EmailNotificationService | sendLoanDisbursementEmailNotification | customer does not have an email address assigned...");
                         } else {
                             List<LoanRepaymentScheduleModel> repaymentSchedules = loanRepaymentScheduleRepository.findByLoanId(loan.getLoanId());
                             BigDecimal totalRepaymentAmount = calculateTotalLoanRepaymentAmount(repaymentSchedules);
 
-                            if (totalRepaymentAmount.compareTo(BigDecimal.ZERO) > 0 && loan.getEmail() != null) {
+                            if (totalRepaymentAmount.compareTo(BigDecimal.ZERO) > 0 && loan.getEmails() != null) {
 
                                 JSONArray repaymentScheduleArray = new JSONArray();
                                 repaymentSchedules.stream()
@@ -426,7 +426,7 @@ public class EmailNotificationService {
 
                                 List<String> emails = new ArrayList<>();
                                 try {
-                                    emails = objectMapper.readValue(loan.getEmail(), new TypeReference<List<String>>() {});
+                                    emails = objectMapper.readValue(loan.getEmails(), new TypeReference<List<String>>() {});
                                 } catch (JsonProcessingException e) {
                                     log.error("An error occurred: {}", e.getLocalizedMessage());
                                 }

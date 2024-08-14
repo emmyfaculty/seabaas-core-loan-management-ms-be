@@ -105,11 +105,13 @@ public class LoanDisbursementService {
         String disbursementType = (loanRequest.isTranchedDisbursementEnabled() ? "Tranch Disbursement" : "Principal Disbursement");
         try {
 
-            if (loanRequest.getApplicableTranchMethod().equals(TranchMethodEnum.AdhocTranche) && tranches.isEmpty()) {
-                log.info("LoanDisbursementService | disburseLoanInTranchesToCustomer |  No tranches to disburse found on this tranched loan [{}]. " +
-                        "Updating the loan's Status & ApplicationStage to 'APPROVED'");
+            // For loan request with tranchMethod set to 'Adhoc Tranche' but without tranches configured
+            if (loanRequest.getApplicableTranchMethod().equals(TranchMethodEnum.AdhocTranche) &&
+                    (tranches == null || tranches.isEmpty())) {
+                log.info("LoanDisbursementService | disburseLoanInTranchesToCustomer |  No tranches to disburse found on this tranched loan request [{}]. " +
+                        "Updating the loan's Status & ApplicationStage to 'APPROVED'", loanRequest.getRequestId());
                 updateLoanRequestAndCreateLoanRecord(loanRequest, tranches, auditMetaInfoDto, loanMap);
-
+                return;
             } else {
                 log.info("LoanDisbursementService | disburseLoanInTranchesToCustomer |  initiating tranches loanRequest disbursement for loanRequest id [{}] ", loanRequest.getLoanId());
 
@@ -129,7 +131,7 @@ public class LoanDisbursementService {
                         .reviewerBranch(loanRequest.getReviewerBranch())
                         .id(loanRequest.getRequestId())
                         .build();
-              
+
                 //sb - equityContribution
                 log.info("EquityContributionEnabled?: {}", loanRequest.isEquityContributionRequired());
                 if (loanRequest.getStatus() != null && loanRequest.getStatus().equals(LoanStatus.APPROVED) && productResponseDto != null && productResponseDto.getResponseData() != null && productResponseDto.getResponseData().getProductEligibilityCriteria() != null
@@ -151,7 +153,6 @@ public class LoanDisbursementService {
                             if (loanRequest.isEquityContributionRequired()) {
                                 recipientAccountNumber = loanRequest.getDisburseAcct();
                             }
-
 
                             CustomerJournalDto.CreditEntries creditEntry = CustomerJournalDto.CreditEntries.builder()
                                     .creditAmount(roundBigDecimalAmount(tranchRequest.getAmount()))
@@ -291,51 +292,101 @@ public class LoanDisbursementService {
                                                                          Collection<LoanTranchModel> updatedLoanDisbursementModels, JournalResponseStatus journalStatusResponse, String customerJournalRequestString,
                                                                          Collection<EquityContributionModel> equityContributionModels, Collection<ChargeAndTaxModel> chargeAndTaxModels) {
         UserProfileDto userProfile = CommonUtil.getCurrentUserProfile();
-        UUID loanId = updateLoanRequestAndCreateLoanRecord(loanRequest, loanDisbursements, auditMetaInfoDto, loanMap);
+        UUID loanId = null;
+        try {
+            if (loanRequest.getLoanId() == null) {
+                LoanModel loanModel = new LoanModel();
+                BeanUtils.copyProperties(loanRequest, loanModel);
+                if (loanRequest.getApplicableTranchMethod().equals(TranchMethodEnum.AdhocTranche) &&
+                        (updatedLoanDisbursementModels == null || updatedLoanDisbursementModels.isEmpty())) {
+                    loanModel.setStatus(LoanStatus.APPROVED);
+                    loanModel.setApplicationStage(LoanActivityState.APPROVED);
+                } else {
+                    loanModel.setStatus(LoanStatus.DISBURSED);
+                    loanModel.setApplicationStage(LoanActivityState.PERFORMING);
+                    loanModel.setDisburseDate(Timestamp.valueOf(LocalDateTime.now()));
+                }
+                loanModel.setDateCreated(Timestamp.valueOf(LocalDateTime.now()));
+                loanModel.setIsLoanRecord(true);
+                loanModel.setIsLoanRequest(false);
+                LoanModel updatedLoanModel = loanRepository.save(loanModel);
+                loanId = updatedLoanModel.getLoanId();
 
-        if (loanDisbursements != null && !loanDisbursements.isEmpty()) {
-            loanDisbursements
-                    .forEach(tranchModel -> {
-                        tranchModel.setLoanId(loanId);
-                        loanTranchRepository.save(tranchModel);
-                    });
-        }
+                updateLoanRestructureWithLoanId(loanRequest, updatedLoanModel, userProfile);
+                loanRequest.setLoanId(updatedLoanModel.getLoanId());
+                loanRequest.setIsLoanRequest(false);
+                loanRequest.setIsLoanRecord(false);
+                loanRequest.setIsLoanDraft(false);
+                loanRequest.setRequestStatus(RequestStatusEnum.INACTIVE);
+                loanRequestRepository.save(loanRequest);
+                updateLoanCollateralWithLoanId(loanRequest.getRequestId(), updatedLoanModel.getLoanId());
+                updateAdditionalFacilityDetailsWithLoanId(loanRequest.getRequestId(), updatedLoanModel.getLoanId());
 
-        Double totalDisbursedAmount;
-        if (loanId != null) {
-            // log transaction requests payloads and responses into the respective disbursements records & chargesAndTax records
-            updateAndSaveDisbursements(loanRequest, updatedLoanDisbursementModels, customerJournalRequestString, journalStatusResponse);
-            updateAndSaveChargesAndTaxes(loanRequest, customerJournalRequestString, journalStatusResponse, chargeAndTaxModels);
-            if (equityContributionModels != null && equityContributionModels.size() > 0) {
-                equityContributionModels.forEach(equityContributionRepository::save);
+                auditMetaInfoDto.setLoanAmount(loanModel.getPrincipal().toString());
+                auditMetaInfoDto.setLoanProduct(loanModel.getPrincipal().toString());
+                auditMetaInfoDto.setLoanEntryInformation(loanModel.getLoanId().toString());
             }
-                        totalDisbursedAmount = loanTranchRepository.findAllByLoanId(loanId).stream()
-                                .filter(disbursement -> disbursement.getDisbursementStatus().equals(DisbursementStatusEnum.DISBURSED))
-                                .mapToDouble(disbursement -> disbursement.getAmount().doubleValue())
-                                .sum();
 
-            if (totalDisbursedAmount > 0.00) {
-                LoanModel loan = loanRepository.findByLoanId(loanId).get();
-                loan.setDisburseAmount(BigDecimal.valueOf(totalDisbursedAmount));
-                loan.setLastModifiedBy(userProfile.getUsername());
-                loan.setLastModifiedById(userProfile.getId());
-                loan.setLastModifiedDate(Timestamp.valueOf(LocalDateTime.now()));
-                loan.setDisburseDate(Timestamp.valueOf(LocalDateTime.now()));
-                loanRepository.save(loan);
-
-                // Generate & persist in-app notification event and send email notifications to loan iniatiator, and other approvers
-                inAppNotificationService.generateInAppNotificationEvent(NotificationEventType.LOAN_DISBURSEMENT_EVENT,
-                        true, loan.getLoanId());
-                emailNotificationService.sendLoanDisbursementEmailNotification(loan, totalDisbursedAmount);
+            if (loanDisbursements != null && !loanDisbursements.isEmpty()) {
+                UUID finalLoanId = loanId;
+                loanDisbursements
+                        .forEach(tranchModel -> {
+                            tranchModel.setLoanId(finalLoanId);
+                            loanTranchRepository.save(tranchModel);
+                        });
             }
+
+            Double totalDisbursedAmount;
+            if (loanId != null) {
+                // log transaction requests payloads and responses into the respective disbursements records & chargesAndTax records
+                updateAndSaveDisbursements(loanRequest, updatedLoanDisbursementModels, customerJournalRequestString, journalStatusResponse);
+                updateAndSaveChargesAndTaxes(loanRequest, customerJournalRequestString, journalStatusResponse, chargeAndTaxModels);
+                if (equityContributionModels != null && equityContributionModels.size() > 0) {
+                    equityContributionModels.forEach(equityContributionRepository::save);
+                }
+
+                totalDisbursedAmount = loanTranchRepository.findAllByLoanId(loanId).stream()
+                        .filter(disbursement -> disbursement.getDisbursementStatus().equals(DisbursementStatusEnum.DISBURSED))
+                        .mapToDouble(disbursement -> disbursement.getAmount().doubleValue())
+                        .sum();
+
+                if (totalDisbursedAmount > 0.00) {
+                    LoanModel loan = loanRepository.findByLoanId(loanId).get();
+                    loan.setDisburseAmount(BigDecimal.valueOf(totalDisbursedAmount));
+                    loan.setLastModifiedBy(userProfile.getUsername());
+                    loan.setLastModifiedById(userProfile.getId());
+                    loan.setLastModifiedDate(Timestamp.valueOf(LocalDateTime.now()));
+                    loan.setDisburseDate(Timestamp.valueOf(LocalDateTime.now()));
+                    loanRepository.save(loan);
+
+                    // Generate & persist in-app notification event and send email notifications to loan iniatiator, and other approvers
+                    inAppNotificationService.generateInAppNotificationEvent(NotificationEventType.LOAN_DISBURSEMENT_EVENT,
+                            true, loan.getLoanId());
+                    emailNotificationService.sendLoanDisbursementEmailNotification(loan, totalDisbursedAmount);
+                }
+            }
+
+            //upon successful disbursement generate repayment schedule
+            if (updatedLoanDisbursementModels != null && !updatedLoanDisbursementModels.isEmpty()) {
+                generateRepaymentSchedule(loanId, loanMap);
+            }
+        } catch (Exception exception) {
+            log.error("LoanDisbursementService | persistLoanDisbursementUpdatesOnSuccessfulJournalPosting | Exception occurred while updating loan request [requestId={}] | Exception {}", loanRequest.getRequestId(),
+                    exception.getLocalizedMessage());
+            throw exception;
         }
     }
 
+    @Transactional
     private UUID updateLoanRequestAndCreateLoanRecord(LoanRequestModel loanRequest, Collection<LoanTranchModel> loanDisbursementTranches, AuditMetaInfoDto auditMetaInfoDto,
                                                       Map<String, String> loanMap) {
         UserProfileDto userProfile = CommonUtil.getCurrentUserProfile();
         UUID loanId = loanRequest.getLoanId();
-        if (loanId == null) {
+
+        if (loanRequest.getLoanId() == null && (loanDisbursementTranches == null ||
+                loanDisbursementTranches.isEmpty()) &&
+                loanRequest.getApplicableTranchMethod().equals(TranchMethodEnum.AdhocTranche)) {
+
             LoanModel loanModel = new LoanModel();
             BeanUtils.copyProperties(loanRequest, loanModel);
             if (loanRequest.getApplicableTranchMethod().equals(TranchMethodEnum.AdhocTranche) &&
@@ -352,7 +403,6 @@ public class LoanDisbursementService {
             loanModel.setIsLoanRequest(false);
             LoanModel updatedLoanModel = loanRepository.save(loanModel);
             loanId = updatedLoanModel.getLoanId();
-            UUID finalLoanId = loanId;
 
             updateLoanRestructureWithLoanId(loanRequest, updatedLoanModel, userProfile);
             loanRequest.setLoanId(updatedLoanModel.getLoanId());
@@ -367,11 +417,6 @@ public class LoanDisbursementService {
             auditMetaInfoDto.setLoanAmount(loanModel.getPrincipal().toString());
             auditMetaInfoDto.setLoanProduct(loanModel.getPrincipal().toString());
             auditMetaInfoDto.setLoanEntryInformation(loanModel.getLoanId().toString());
-
-            //upon successful disbursement generate repayment schedule
-            if (loanDisbursementTranches != null && !loanDisbursementTranches.isEmpty()) {
-                generateRepaymentSchedule(updatedLoanModel.getLoanId(), loanMap);
-            }
         }
         return loanId;
     }

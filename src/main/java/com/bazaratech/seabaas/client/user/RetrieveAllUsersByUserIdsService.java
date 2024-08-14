@@ -34,9 +34,9 @@ public class RetrieveAllUsersByUserIdsService {
         ResponseEntity<JsonNode> response = fetchAllUsersByUserIdsClient.fetchAllUsersByUserIDs(userIds, token, Constants.MODULE_NAME);
         try {
             if (response.getStatusCode().is2xxSuccessful()) {
-                if (response.getBody() != null) {
-                    String result = response.getBody().get("data").get("results").toString();
-                    UserProfileDto[] users = objectMapper.readValue(result, UserProfileDto[].class);
+                if (response.getBody() != null && response.getBody().has("data")) {
+                    String data = response.getBody().get("data").toString();
+                    UserProfileDto[] users = objectMapper.readValue(data, UserProfileDto[].class);
                     return users;
                 }
             } else if (response.getStatusCode().is4xxClientError()) {

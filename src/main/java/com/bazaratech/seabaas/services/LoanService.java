@@ -84,7 +84,6 @@ public class LoanService {
     private final AccountOpeningClient accountOpeningClient;
     private final LoanRepaymentScheduleService loanRepaymentScheduleService;
     private final LoanRepaymentScheduleRepository repaymentScheduleRepository;
-    private final LoanDisbursementsRepository loanDisbursementsRepository;
     private final InAppNotificationService inAppNotificationService;
     private final EmailNotificationService emailNotificationService;
     private final LoanOutstandingBalanceCalculator loanOutstandingBalanceCalculator;
@@ -111,13 +110,12 @@ public class LoanService {
                        InAppNotificationService inAppNotificationService, EmailNotificationService emailNotificationService,
                        RetrieveProductCreditFactoryDetails retrieveProductDetails, LoanDisbursementService loanDisbursementProcessor,
                        LoanAssetRepository loanAssetRepository, AuditLogPublisherService auditLogPublisherService,
-                       SystemsAuditUtil systemsAuditUtil, AccountOpeningClient accountOpeningClient, LoanDisbursementsRepository loanDisbursementsRepository,
+                       SystemsAuditUtil systemsAuditUtil, AccountOpeningClient accountOpeningClient,
                        LoanRepaymentScheduleService loanRepaymentScheduleService, PropConfigs propConfigs, CustomerProfileRetrieverService customerProfileRetrieverService,
                        LoanOutstandingBalanceCalculator loanOutstandingBalanceCalculator, WaiverRequestRepository waiverRequestRepository, InvestmentCashLockClient investmentCashLockClient,
                        CustomerObligorLimitRepository customerObligorLimitRepository, CustomerGroupObligorLimitRepository customerGroupObligorLimitRepository, CollateralDocumentsClient collateralDocumentsClient, AdditionalFacilityDetailsRepo additionalFacilityDetailsRepo, AccountRetrieverClient accountRetrieverClient,
                        final CommonUtil commonUtil) {
         this.loanRepository = loanRepository;
-        this.loanDisbursementsRepository = loanDisbursementsRepository;
         this.overdraftContractRepository = overdraftContractRepository;
         this.loanActivityRepository = loanActivityRepository;
         this.modelMapper = modelMapper;

@@ -75,7 +75,6 @@ public class CorporateLoanService {
     private final CorporateDisbursementMethodService disbursementMethodService;
     private final RetrieveProductCreditFactoryDetails retrieveProductDetails;
     private final LoanDisbursementService loanDisbursementService;
-    private final LoanDisbursementsRepository loanDisbursementsRepository;
     private final LoanAssetRepository loanAssetRepository;
     private final AuditLogPublisherService auditLogPublisherService;
     private final SystemsAuditUtil systemsAuditUtil;
@@ -665,7 +664,7 @@ public class CorporateLoanService {
                         existingLoanRequest.setLastModifiedDate(getCurrentTimestamp());
                         existingLoanRequest.setLoanAccount(null);
                         existingLoanRequest.setIsLoanDraft(false);
-                        existingLoan.setEmail(mapper.writeValueAsString(request.getLoan().getEmails()));
+                        existingLoan.setEmails(mapper.writeValueAsString(request.getLoan().getEmails()));
                         existingLoanRequest.setProductName(product.getResponseData().getName());
                         existingLoanRequest.setLoanTypeId(product.getResponseData().getProductTypeId());
                         existingLoanRequest.setLoanTypeName(product.getResponseData().getProductTypeName().toUpperCase());
@@ -725,7 +724,7 @@ public class CorporateLoanService {
                             && existingLoan.getDisburseMethod().equals(DisbursementMethodEnum.SCHEDULED_DISBURSEMENT_DATE)) {
                         Collection<LoanTranchModel> tranches =
                                 commonUtil.approveAndUpdateTranches(existingLoanRequest);
-                        loanDisbursementsRepository.deleteAllByLoanId(existingLoan.getLoanId());
+                        loanTranchRepository.deleteAllByLoanId(existingLoan.getLoanId());
 
                         // TODO: delete & regenerate loan repayment schedules
                         if (tranches != null) {
@@ -876,6 +875,7 @@ public class CorporateLoanService {
 
                 if (request.getApprovalStatus().equals(LoanActivityState.APPROVED))
                     loanDisbursementService.disburseLoanToCustomer(updatedLoanRequest, tranches, loanMap, auditMetaInfoDto);
+
 
                 // Generate & persist in-app notification event and send email notifications to loan iniatiator, and other approvers
                 LoanModel loan = new LoanModel();

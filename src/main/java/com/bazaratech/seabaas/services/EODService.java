@@ -29,6 +29,7 @@ import com.bazaratech.seabaas.util.CommonUtil;
 import com.bazaratech.seabaas.util.SystemsAuditUtil;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import jakarta.servlet.http.HttpServletRequest;
+import lombok.RequiredArgsConstructor;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.ResponseEntity;
@@ -45,6 +46,7 @@ import static com.bazaratech.seabaas.util.Constants.*;
 import static com.bazaratech.seabaas.util.DateTimeUtil.getUTCDateTimeStamp;
 
 @Service
+@RequiredArgsConstructor
 public class EODService {
         private final LoanRepository loanRepository;
         private final Logger log = LoggerFactory.getLogger(this.getClass());
@@ -58,44 +60,13 @@ public class EODService {
         private final ObjectMapper objectMapper;
         private final LoanRequestRepository loanRequestRepository;
         private final OverdraftService overdraftService;
-        private final LoanDisbursementsRepository loanDisbursementsRepository;
         private final PerfomanceConfigurationRepository performanceConfigurationRepository;
         private final EODInterestAccuralService eodInterestAccuralService;
         private final EODLoanRepaymentService eodLoanRepaymentService;
+        private final LoanTranchRepository loanTranchRepository;
         
         private JournalResponseStatus journalResponseStatus;
         Map<String, String> changedFields = new HashMap<>();
-
-        public EODService(LoanRepository loanRepository,
-                        LoanRepaymentScheduleRepository loanRepaymentScheduleRepository,
-                        EODAccuralRecordRepository eodRecordRepository, LoanDisbursementService loanDisbursementService,
-                        final LoanRequestRepository loanRequestRepository,
-                        AccountRetrieverClient accountRetrieverClient,
-                        RetrieveProductCreditFactoryDetails productDetails,
-                        SystemsAuditUtil systemsAuditUtil, AuditLogPublisherService auditLogPublisherService,
-                        ObjectMapper objectMapper, AccountManagementClient accountManagementClient,
-                        EODActivityLoggingClient eodActivityLoggingClient,
-                        LoanRepaymentScheduleService loanRepaymentScheduleService,
-                        OverdraftService overdraftService, LoanDisbursementsRepository loanDisbursementsRepository,
-                        PerfomanceConfigurationRepository performanceConfigurationRepository,
-                        EODInterestAccuralService eodInterestAccuralService,
-                        EODLoanRepaymentService eodLoanRepaymentService) {
-                this.loanRepository = loanRepository;
-                this.loanRepaymentScheduleRepository = loanRepaymentScheduleRepository;
-                this.loanDisbursementService = loanDisbursementService;
-                this.productDetails = productDetails;
-                this.accountRetrieverClient = accountRetrieverClient;
-                this.systemsAuditUtil = systemsAuditUtil;
-                this.auditLogPublisherService = auditLogPublisherService;
-                this.accountManagementClient = accountManagementClient;
-                this.objectMapper = objectMapper;
-                this.loanRequestRepository = loanRequestRepository;
-                this.overdraftService = overdraftService;
-                this.performanceConfigurationRepository = performanceConfigurationRepository;
-                this.loanDisbursementsRepository = loanDisbursementsRepository;
-                this.eodInterestAccuralService = eodInterestAccuralService;
-                this.eodLoanRepaymentService = eodLoanRepaymentService;
-        }
 
         public void runEODService(HttpServletRequest httpServletRequest,
                                   List<LoanModel> disbursedLoans,
@@ -242,7 +213,7 @@ public class EODService {
                                         log.info("Processing Loan disbursement for Loan Request ID ["
                                                         + loanRequest.getRequestId() + "]");
                                         try {
-                                                Collection<LoanTranchModel> loanDisbursements = loanDisbursementsRepository
+                                                Collection<LoanTranchModel> loanDisbursements = loanTranchRepository
                                                                 .findAllByRequestId(loanRequest.getRequestId());
                                                 loanDisbursementService.disburseLoanToCustomer(loanRequest,
                                                                 loanDisbursements, loanMap,

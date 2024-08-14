@@ -111,7 +111,6 @@ public class CommonUtil {
     private final AccountRetrieverClient accountRetrieverClient;
     private final LoanAssetRepository loanAssetRepository;
     private final CollateralDocumentsClient collateralDocumentClient;
-    private final LoanDisbursementsRepository loanDisbursementsRepository;
     private final LoanRequestRepository loanRequestRepository;
 
     public static Double formatValueToDecimalPrecision(BigDecimal value, String decimalPattern) {

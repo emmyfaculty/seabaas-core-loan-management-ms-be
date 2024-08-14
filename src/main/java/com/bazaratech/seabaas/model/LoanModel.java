@@ -134,7 +134,7 @@ public class LoanModel implements LoanModelInterface, Serializable {
     private String notificationChannel;
 
     @Column(name = "lm_email")
-    private String email;
+    private String emails;
 
     @Column(name = "lm_repayment_channel")
     private String repaymentChannel;
