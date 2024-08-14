@@ -877,7 +877,6 @@ public class CorporateLoanService {
                 if (request.getApprovalStatus().equals(LoanActivityState.APPROVED))
                     loanDisbursementService.disburseLoanToCustomer(updatedLoanRequest, tranches, loanMap, auditMetaInfoDto);
 
-
                 // Generate & persist in-app notification event and send email notifications to loan iniatiator, and other approvers
                 LoanModel loan = new LoanModel();
                 BeanUtils.copyProperties(updatedLoanRequest, loan);

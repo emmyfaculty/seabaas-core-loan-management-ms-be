@@ -129,7 +129,7 @@ public class LoanDisbursementService {
                         .reviewerBranch(loanRequest.getReviewerBranch())
                         .id(loanRequest.getRequestId())
                         .build();
-
+              
                 //sb - equityContribution
                 log.info("EquityContributionEnabled?: {}", loanRequest.isEquityContributionRequired());
                 if (loanRequest.getStatus() != null && loanRequest.getStatus().equals(LoanStatus.APPROVED) && productResponseDto != null && productResponseDto.getResponseData() != null && productResponseDto.getResponseData().getProductEligibilityCriteria() != null
@@ -151,6 +151,7 @@ public class LoanDisbursementService {
                             if (loanRequest.isEquityContributionRequired()) {
                                 recipientAccountNumber = loanRequest.getDisburseAcct();
                             }
+
 
                             CustomerJournalDto.CreditEntries creditEntry = CustomerJournalDto.CreditEntries.builder()
                                     .creditAmount(roundBigDecimalAmount(tranchRequest.getAmount()))
@@ -308,7 +309,6 @@ public class LoanDisbursementService {
             if (equityContributionModels != null && equityContributionModels.size() > 0) {
                 equityContributionModels.forEach(equityContributionRepository::save);
             }
-
                         totalDisbursedAmount = loanTranchRepository.findAllByLoanId(loanId).stream()
                                 .filter(disbursement -> disbursement.getDisbursementStatus().equals(DisbursementStatusEnum.DISBURSED))
                                 .mapToDouble(disbursement -> disbursement.getAmount().doubleValue())
