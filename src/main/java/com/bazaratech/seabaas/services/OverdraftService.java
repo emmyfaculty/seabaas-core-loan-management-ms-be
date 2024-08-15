@@ -120,19 +120,19 @@ public class OverdraftService {
 
             log.info("Overdraft Create | Account Details: {}", objectMapper.writeValueAsString(accountdetails));
 
-//            if (accountdetails.getBody().getValue() != null) {
-//                ResponseEntity<CasaProductResponseDto> casaProduct = casaProductRetrieverClient.fetchCasaProductDetails(accountdetails.getBody().getValue().getProductId(),
-//                CommonUtil.prependBearerToAccessToken(token));
-//
-//                if(casaProduct.getBody() != null && !casaProduct.getBody().getData().getProduct_type_name().equals("Current")){
-//
-//                    //throw new InternalErrorException("Account is a not a current account");
-//                    log.error("Overdraft Create | Exception: Account is a not a current account");
-//                }
-//
-//            } else  {
-//                throw new NotFoundException("Account not found");
-//            }
+            if (accountdetails.getBody().getValue() != null) {
+                ResponseEntity<CasaProductResponseDto> casaProduct = casaProductRetrieverClient.fetchCasaProductDetails(accountdetails.getBody().getValue().getProductId(),
+                CommonUtil.prependBearerToAccessToken(token));
+
+                if(casaProduct.getBody() != null && !casaProduct.getBody().getData().getProduct_type_name().equals("Current")){
+
+                    //throw new InternalErrorException("Account is a not a current account");
+                    log.error("Overdraft Create | Exception: Account is a not a current account");
+                }
+
+            } else  {
+                throw new NotFoundException("Account not found");
+            }
 
             accountUUID = accountdetails.getBody().getValue().getAccountUUID();
 
