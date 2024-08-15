@@ -1283,7 +1283,7 @@ public class LoanService {
 
     @Async
     protected void generateRepaymentSchedule(UUID loanId) {
-        loanRepaymentScheduleService.generateLoanRepaymentSchedule(loanId, false, false, false, false);
+        loanRepaymentScheduleService.generateLoanRepaymentSchedule(loanId, false, false, false);
     }
 
     private LoanRequestModel changeLoanObjectStatusToApproved(LoanActivityState loanActivityState, String comment, LoanRequestModel existingLoanRequest) {

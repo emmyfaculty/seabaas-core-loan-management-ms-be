@@ -133,7 +133,7 @@ public class EmailNotificationService {
                             emails = objectMapper.readValue(loan.getEmails(), new TypeReference<List<String>>() {
                             });
                         } catch (JsonProcessingException e) {
-                            log.error("An error occurred: {}", e.getLocalizedMessage());
+                            log.error("EmailNotificationService | sendEmailNotificationOnSuccessfulLoanApprovalAction | An error occurred: {}", e.getLocalizedMessage());
                         }
 
                         for (String email : emails) {
@@ -202,7 +202,7 @@ public class EmailNotificationService {
                         }
                     },executorService);
         }catch (Exception e){
-            log.error("An error occured: {}", e.getLocalizedMessage());
+            log.error("EmailNotificationService | sendEmailNotificationOnSuccessfulLoanApprovalAction | An error occured: {}", e.getLocalizedMessage());
         }
     }
 
@@ -220,7 +220,7 @@ public class EmailNotificationService {
                         try {
                             emails = objectMapper.readValue(loan.getEmails(), new TypeReference<List<String>>() {});
                         } catch (JsonProcessingException e) {
-                            log.error("An error occurred: {}", e.getLocalizedMessage());
+                            log.error("EmailNotificationService | sendEmailNotificationUponLoanModification |  An error occurred: {}", e.getLocalizedMessage());
                         }
                         for (String email : emails) {
                             UserProfileDto customer = new UserProfileDto();
@@ -283,7 +283,7 @@ public class EmailNotificationService {
                         }
                     },executorService);
         }catch (Exception e){
-            log.error("An error occurred: {}", e.getLocalizedMessage());
+            log.error("EmailNotificationService | sendEmailNotificationUponLoanModification | An error occurred: {}", e.getLocalizedMessage());
         }
     }
 
@@ -307,7 +307,7 @@ public class EmailNotificationService {
                         try {
                             emails = objectMapper.readValue(loanRequest.getEmails(), new TypeReference<List<String>>() {});
                         } catch (JsonProcessingException e) {
-                            log.error("An error occurred: {}", e.getLocalizedMessage());
+                            log.error("EmailNotificationService | sendEmailNotificationOnLoanRejectionAction |  An error occurred: {}", e.getLocalizedMessage());
                         }
                         /*
                         try {
@@ -328,7 +328,7 @@ public class EmailNotificationService {
                         }
 
                         LoanRepaymentScheduleDto[] loanRequestRepaymentScheduleDtos = repaymentScheduleService.generateLoanRepaymentSchedule(loanRequest.getRequestId(),
-                                true, false, false, false);
+                                true, false, false);
 
                         BigDecimal totalRepaymentPrincipleAmount = Arrays.stream(loanRequestRepaymentScheduleDtos)
                                 .map(LoanRepaymentScheduleDto::getPrincipal)
@@ -392,7 +392,7 @@ public class EmailNotificationService {
                         }
                     },executorService);
         }catch (Exception e){
-            log.error("An error occurred: {}", e.getLocalizedMessage());
+            log.error("EmailNotificationService | sendEmailNotificationOnLoanRejectionAction | An error occurred: {}", e.getLocalizedMessage());
         }
     }
 
@@ -428,7 +428,7 @@ public class EmailNotificationService {
                                 try {
                                     emails = objectMapper.readValue(loan.getEmails(), new TypeReference<List<String>>() {});
                                 } catch (JsonProcessingException e) {
-                                    log.error("An error occurred: {}", e.getLocalizedMessage());
+                                    log.error("EmailNotificationService | sendLoanDisbursementEmailNotification | An error occurred: {}", e.getLocalizedMessage());
                                 }
 
                                 for (String email : emails) {
@@ -492,7 +492,7 @@ public class EmailNotificationService {
                         }
                     },executorService);
         }catch (Exception e){
-            log.error("An error occurred: {}", e.getLocalizedMessage());
+            log.error("EmailNotificationService | sendLoanDisbursementEmailNotification | An error occurred: {}", e.getLocalizedMessage());
         }
     }
 
@@ -563,7 +563,7 @@ public class EmailNotificationService {
                         }
                     },executorService);
         }catch (Exception e){
-            log.error("An error occurred: {}", e.getLocalizedMessage());
+            log.error("EmailNotificationService | sendNewLoanRequestsEmailNotification | An error occurred: {}", e.getLocalizedMessage());
         }
     }
 
