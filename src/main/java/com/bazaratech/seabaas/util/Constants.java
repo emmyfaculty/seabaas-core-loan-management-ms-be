@@ -25,7 +25,7 @@ public class Constants {
     public static final String EOD_CUSTOMER_LOAN_ACCURALS = "Customer Loan Accruals";
     public static final String EOD_LOAN_REPAYMENTS = "Loan repayments";
     public static final String EOD_OVERDRAFT_ACCURALS = "Overdraft Interest Accruals Processing";
-    public static final String EOD_OVERDRAFT_CAPITALIZATION = "Overdraft Capitalization Processing";
+    public static final String EOD_OVERDRAFT_CAPITALIZATION = "Overdraft Capitalization Processing";
 
     public static final String POSTED_TAX_AMOUNT = "tax";
     public static final String POSTED_CHARGE_AMOUNT = "charge";

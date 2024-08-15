@@ -137,9 +137,9 @@ public class EODController {
                                 .findAllByStatus(OverdraftContractStatus.ACTIVE);
 
             eodService.runEODService(httpServletRequest, disbursedLoans, loansDueForRepayment, loanMap);
+            eodOverdraftService.overDraftEODActivites(activeOverdraftContracts, eodRunTriggerOverdraftAccural, eodRunTriggerOverdraftCapitalization);
             eodInterestAccuralService.processInterestAccrualForDisbursedLoans(disbursedLoans, eodRunTriggerLoanAccural);
             eodLoanRepaymentService.processEODForDueRepayments(loansDueForRepayment, eodRunTriggerLoanRepayment);
-            eodOverdraftService.overDraftEODActivites(activeOverdraftContracts, eodRunTriggerOverdraftAccural, eodRunTriggerOverdraftCapitalization);
 
         }, eodAsyncExecutor);
 
