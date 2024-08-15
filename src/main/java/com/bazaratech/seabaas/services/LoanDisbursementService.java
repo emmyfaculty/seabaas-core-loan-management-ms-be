@@ -106,7 +106,7 @@ public class LoanDisbursementService {
         try {
 
             // For loan request with tranchMethod set to 'Adhoc Tranche' but without tranches configured
-            if (loanRequest.getApplicableTranchMethod().equals(TranchMethodEnum.AdhocTranche) &&
+            if (TranchMethodEnum.AdhocTranche.equals(loanRequest.getApplicableTranchMethod()) &&
                     (tranches == null || tranches.isEmpty())) {
                 log.info("LoanDisbursementService | disburseLoanInTranchesToCustomer |  No tranches to disburse found on this tranched loan request [{}]. " +
                         "Updating the loan's Status & ApplicationStage to 'APPROVED'", loanRequest.getRequestId());
@@ -292,12 +292,12 @@ public class LoanDisbursementService {
                                                                          Collection<LoanTranchModel> updatedLoanDisbursementModels, JournalResponseStatus journalStatusResponse, String customerJournalRequestString,
                                                                          Collection<EquityContributionModel> equityContributionModels, Collection<ChargeAndTaxModel> chargeAndTaxModels) {
         UserProfileDto userProfile = CommonUtil.getCurrentUserProfile();
-        UUID loanId = null;
+        UUID loanId = loanRequest.getLoanId();
         try {
             if (loanRequest.getLoanId() == null) {
                 LoanModel loanModel = new LoanModel();
                 BeanUtils.copyProperties(loanRequest, loanModel);
-                if (loanRequest.getApplicableTranchMethod().equals(TranchMethodEnum.AdhocTranche) &&
+                if (TranchMethodEnum.AdhocTranche.equals(loanRequest.getApplicableTranchMethod()) &&
                         (updatedLoanDisbursementModels == null || updatedLoanDisbursementModels.isEmpty())) {
                     loanModel.setStatus(LoanStatus.APPROVED);
                     loanModel.setApplicationStage(LoanActivityState.APPROVED);
@@ -361,7 +361,7 @@ public class LoanDisbursementService {
 
                     // Generate & persist in-app notification event and send email notifications to loan iniatiator, and other approvers
                     inAppNotificationService.generateInAppNotificationEvent(NotificationEventType.LOAN_DISBURSEMENT_EVENT,
-                            true, loan.getLoanId());
+                           true, loan.getLoanId());
                     emailNotificationService.sendLoanDisbursementEmailNotification(loan, totalDisbursedAmount);
                 }
             }
@@ -385,11 +385,11 @@ public class LoanDisbursementService {
 
         if (loanRequest.getLoanId() == null && (loanDisbursementTranches == null ||
                 loanDisbursementTranches.isEmpty()) &&
-                loanRequest.getApplicableTranchMethod().equals(TranchMethodEnum.AdhocTranche)) {
+                TranchMethodEnum.AdhocTranche.equals(loanRequest.getApplicableTranchMethod())) {
 
             LoanModel loanModel = new LoanModel();
             BeanUtils.copyProperties(loanRequest, loanModel);
-            if (loanRequest.getApplicableTranchMethod().equals(TranchMethodEnum.AdhocTranche) &&
+            if (TranchMethodEnum.AdhocTranche.equals(loanRequest.getApplicableTranchMethod()) &&
                     (loanDisbursementTranches == null || loanDisbursementTranches.isEmpty())) {
                 loanModel.setStatus(LoanStatus.APPROVED);
                 loanModel.setApplicationStage(LoanActivityState.APPROVED);
