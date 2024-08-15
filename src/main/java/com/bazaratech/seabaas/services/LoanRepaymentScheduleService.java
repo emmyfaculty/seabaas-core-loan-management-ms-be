@@ -16,7 +16,7 @@ import com.bazaratech.seabaas.model.LoanModel;
 import com.bazaratech.seabaas.model.LoanRepaymentScheduleModel;
 import com.bazaratech.seabaas.model.LoanRequestModel;
 import com.bazaratech.seabaas.model.LoanTranchModel;
-import com.bazaratech.seabaas.repository.LoanDisbursementsRepository;
+import com.bazaratech.seabaas.repository.LoanTranchRepository;
 import com.bazaratech.seabaas.repository.LoanRepaymentScheduleRepository;
 import com.bazaratech.seabaas.repository.LoanRepository;
 import com.bazaratech.seabaas.repository.LoanRequestRepository;
@@ -59,7 +59,7 @@ public class LoanRepaymentScheduleService {
     private final SystemsAuditUtil systemsAuditUtil;
     private final AuditLogPublisherService auditLogPublisherService;
     private final RetrieveProductCreditFactoryDetails productDetails;
-    private final LoanDisbursementsRepository loanDisbursementsRepository;
+    private final LoanTranchRepository loanTranchRepository;
     DecimalFormat decimalFormat = new DecimalFormat("##.00");
     Map<String, String> changedFields = new HashMap<>();
 
@@ -67,14 +67,14 @@ public class LoanRepaymentScheduleService {
     public LoanRepaymentScheduleService(LoanRepository loanRepository,
                                         RetrieveProductCreditFactoryDetails productDetails,
                                         LoanRepaymentScheduleRepository loanRepaymentScheduleRepository, SystemsAuditUtil systemsAuditUtil,
-                                        AuditLogPublisherService auditLogPublisherService, LoanRequestRepository loanRequestRepository, LoanDisbursementsRepository loanDisbursementsRepository) {
+                                        AuditLogPublisherService auditLogPublisherService, LoanRequestRepository loanRequestRepository, LoanTranchRepository loanTranchRepository) {
         this.loanRepository = loanRepository;
         this.loanRepaymentScheduleRepository = loanRepaymentScheduleRepository;
         this.systemsAuditUtil = systemsAuditUtil;
         this.auditLogPublisherService = auditLogPublisherService;
         this.loanRequestRepository = loanRequestRepository;
         this.productDetails = productDetails;
-        this.loanDisbursementsRepository = loanDisbursementsRepository;
+        this.loanTranchRepository = loanTranchRepository;
     }
 
     public LoanRepaymentScheduleDto[] generateLoanRepaymentSchedule(UUID loanId,
@@ -106,7 +106,7 @@ public class LoanRepaymentScheduleService {
 
             if(isTranche) {
 
-                List<LoanTranchModel> tranches =  loanDisbursementsRepository.findAllByLoanId(loanId);
+                List<LoanTranchModel> tranches =  loanTranchRepository.findAllByLoanId(loanId);
                 
                 if(tranches == null || tranches.isEmpty()) {
                     log.info("No tranches found for loan with loan ID {}", loanId);
