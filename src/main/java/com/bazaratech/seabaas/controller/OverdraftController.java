@@ -35,6 +35,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.math.BigDecimal;
+import java.sql.Timestamp;
 import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
@@ -170,7 +171,7 @@ public class OverdraftController {
         innerResponse.setApprovedByName(overdraftContract.getApprovedByName());
         innerResponse.setDateCreated(overdraftContract.getDateCreated());
         innerResponse.setDateUpdated(overdraftContract.getDateUpdated());
-
+        innerResponse.setProductId(overdraftContract.getProductId());
 
         if (activeOverdraft.isPresent()) {
             OverdraftSessionModel session = activeOverdraft.get();
