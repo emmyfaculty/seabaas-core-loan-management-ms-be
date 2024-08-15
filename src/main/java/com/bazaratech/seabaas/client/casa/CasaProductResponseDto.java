@@ -2,6 +2,7 @@ package com.bazaratech.seabaas.client.casa;
 import java.math.BigDecimal;
 import java.util.UUID;
 
+import com.fasterxml.jackson.annotation.JsonProperty;
 import lombok.Getter;
 import lombok.Setter;
 
@@ -21,6 +22,7 @@ public class CasaProductResponseDto {
         private String name;
         private String code;
         private String product_category;
+        @JsonProperty("product_type_name")
         private String product_type_name;
     }
 }
