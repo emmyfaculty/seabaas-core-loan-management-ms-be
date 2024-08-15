@@ -125,7 +125,8 @@ public class OverdraftService {
                 CommonUtil.prependBearerToAccessToken(token));  
                
                 if(!casaProduct.getBody().getData().getProduct_type_name().equals("Current")){
-                    throw new InternalErrorException("Account is a not a current account");
+                    //throw new InternalErrorException("Account is a not a current account");
+                    log.error("Overdraft Create | Exception: Account is a not a current account");
                 }
    
             } else  {

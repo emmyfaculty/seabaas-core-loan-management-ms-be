@@ -1,6 +1,5 @@
 package com.bazaratech.seabaas.services;
 
-
 import com.bazaratech.seabaas.client.account.retriever.AccountRetrieverClient;
 import com.bazaratech.seabaas.client.account.retriever.AccountRetrieverResponseDto;
 import com.bazaratech.seabaas.client.eod.EODActivityLoggingClient;
@@ -88,103 +87,40 @@ public class EODOverdraftService {
 
                                 log.info("Overdraft Session | Overdraft contract has expired");
                         } else if (overdraftContract.getTenorDate() != null
-                                        && overdraftContract.getTenorDate().isBefore(LocalDateTime.now())) {
+                                        && overdraftContract.getTenorDate().isBefore(LocalDateTime.now())
+                                        && overdraftContract.getOverdraftRolloverSpecification()
+                                                        .equals(OverdraftRolloverSpecificationEnum.AUTOMATIC)) {
+                                log.info("Overdraft Session | Overdraft contract has auto roll over enabled");
 
-                                if (overdraftContract.getOverdraftRolloverSpecification()
-                                                .equals(OverdraftRolloverSpecificationEnum.AUTOMATIC)) {
-                                        log.info("Overdraft Session | Overdraft contract has auto roll over enabled");
+                                OverdraftContractDto overdraftContractDto = new OverdraftContractDto();
 
-                                        OverdraftContractDto overdraftContractDto = new OverdraftContractDto();
+                                overdraftContractDto.setAccountNumber(overdraftContract.getAccountNumber());
+                                overdraftContractDto.setProductId(overdraftContract.getProductId());
+                                overdraftContractDto.setCustomerId(overdraftContract.getCustomerId());
+                                overdraftContractDto.setInterestRate(overdraftContract.getInterestRate());
+                                overdraftContractDto.setPenalRate(overdraftContract.getPenalRate());
+                                overdraftContractDto
+                                                .setOverdraftLimit(overdraftContract.getMaxPrincipalLimit());
 
-                                        overdraftContractDto.setAccountNumber(overdraftContract.getAccountNumber());
-                                        overdraftContractDto.setProductId(overdraftContract.getProductId());
-                                        overdraftContractDto.setCustomerId(overdraftContract.getCustomerId());
-                                        overdraftContractDto.setInterestRate(overdraftContract.getInterestRate());
-                                        overdraftContractDto.setPenalRate(overdraftContract.getPenalRate());
-                                        overdraftContractDto
-                                                        .setOverdraftLimit(overdraftContract.getMaxPrincipalLimit());
+                                // setting tenor in days to reduce complexity
+                                int daysBetween = (int) ChronoUnit.DAYS.between(
+                                                overdraftContract.getExpiryDate(),
+                                                overdraftContract.getDateCreated().toLocalDateTime());
 
-                                        // setting tenor in days to reduce complexity
-                                        int daysBetween = (int) ChronoUnit.DAYS.between(
-                                                        overdraftContract.getExpiryDate(),
-                                                        overdraftContract.getDateCreated().toLocalDateTime());
+                                overdraftContractDto.setTenor(daysBetween);
+                                overdraftContractDto.setTenorPeriod(LoanTenorPeriod.DAYS);
+                                overdraftContractDto
+                                                .setRolloverSpecification(overdraftContract
+                                                                .getOverdraftRolloverSpecification());
+                                overdraftContractDto.setInitiatedById(overdraftContract.getInitiatedById());
+                                overdraftContractDto.setInitiatedByName(overdraftContract.getInitiatedByName());
+                                overdraftContractDto.setApprovedById(overdraftContract.getApprovedById());
+                                overdraftContractDto.setApprovedByName(overdraftContract.getApprovedByName());
+                                overdraftContractDto.setExpiryDate(overdraftContract.getExpiryDate());
 
-                                        overdraftContractDto.setTenor(daysBetween);
-                                        overdraftContractDto.setTenorPeriod(LoanTenorPeriod.DAYS);
-                                        overdraftContractDto
-                                                        .setRolloverSpecification(overdraftContract
-                                                                        .getOverdraftRolloverSpecification());
-                                        overdraftContractDto.setInitiatedById(overdraftContract.getInitiatedById());
-                                        overdraftContractDto.setInitiatedByName(overdraftContract.getInitiatedByName());
-                                        overdraftContractDto.setApprovedById(overdraftContract.getApprovedById());
-                                        overdraftContractDto.setApprovedByName(overdraftContract.getApprovedByName());
-                                        overdraftContractDto.setExpiryDate(overdraftContract.getExpiryDate());
+                                overdraftService.createOverdraftContract(overdraftContractDto);
 
-                                        overdraftService.createOverdraftContract(overdraftContractDto);
-
-                                }
                         }
-
-                }
-
-                EODLogDataDto eodLogDataDtoTemplateCap = initializeEODActivityLogging(eodRunTriggerDtoCap,
-                                activeOverdraftContracts.size(), EOD_OVERDRAFT_CAPITALIZATION);
-
-                EODLogDataDto eodLogDataDtoCapitalization = new EODLogDataDto();
-                BeanUtils.copyProperties(eodLogDataDtoTemplateCap, eodLogDataDtoCapitalization);
-                final int[] countCap = { 0 };
-
-                for (OverdraftContractModel overdraftContract : activeOverdraftContracts) {
-                        boolean executorIsLast = activeOverdraftContracts.size() == countCap[0];
-
-                        EODOverdraftLogObjectDto eodLogObjectDtoCap = new EODOverdraftLogObjectDto();
-
-                        try {
-                                if(overdraftContract.getLastCapitalizationDate() != null && LocalDateTime.now().getMonth() == overdraftContract.getLastCapitalizationDate().getMonth()){
-                                 //skpping
-                                 eodLogDataDtoCapitalization.setLogMessage(String.format(
-                                        "EodActivitiesService | Overdraft Capitalization | Skipping for id:%s",
-                                        overdraftContract.getId()));
-                                } else {
-                                        overdraftCapitalisation(overdraftContract);
-                                        eodLogDataDtoCapitalization.setLogMessage(String.format(
-                                                "EodActivitiesService | Overdraft Capitalization | Successful Contract id:%s",
-                                                overdraftContract.getId()));
-                                }
-
-
-                                eodLogObjectDtoCap = EODOverdraftLogObjectDto.builder()
-                                                .accountNumber(overdraftContract.getAccountNumber())
-                                                .contractId(overdraftContract.getId())
-                                                .reasonForFailure(null)
-                                                .build();
-                                eodLogDataDtoCapitalization.setLogObjects(List.of(eodLogObjectDtoCap));
-                                eodLogDataDtoCapitalization.setTotalSuccessful(1);
-                                eodLogDataDtoCapitalization.setActivityStatus(EODStatusEnum.Successful.name());
-                        } catch (Exception e) {
-
-                                eodLogObjectDtoCap = EODOverdraftLogObjectDto.builder()
-                                                .accountNumber(overdraftContract.getAccountNumber())
-                                                .contractId(overdraftContract.getId())
-                                                .reasonForFailure(e.getMessage())
-                                                .build();
-                                eodLogDataDtoCapitalization.setLogObjects(List.of(eodLogObjectDtoCap));
-                                eodLogDataDtoCapitalization.setLogMessage(String.format(
-                                                "EodActivitiesService | Overdraft Capitalization | Failed Contract id:%s",
-                                                e.getLocalizedMessage()));
-                                eodLogDataDtoCapitalization.setTotalFailed(1);
-                                eodLogDataDtoCapitalization.setActivityStatus(EODStatusEnum.Failed.name());
-
-                        } finally {
-                                countCap[0] += 1;
-                        }
-
-                        eodLogDataDtoCapitalization.setHasActivityRunEnded(executorIsLast);
-                        eodLogDataDtoCapitalization.setActivityName(EOD_OVERDRAFT_ACCURALS);
-                        eodLogDataDtoCapitalization.setTimeStamp(LocalDateTime.now());
-                        eodLogDataDtoCapitalization.setLogObjects(List.of(eodLogObjectDtoCap));
-
-                        logEODActivity(eodLogDataDtoCapitalization);
 
                 }
 
@@ -241,6 +177,68 @@ public class EODOverdraftService {
                         eodLogDataDtoAccural.setLogObjects(List.of(eodLogObjectDto));
 
                         logEODActivity(eodLogDataDtoAccural);
+
+                }
+
+                EODLogDataDto eodLogDataDtoTemplateCap = initializeEODActivityLogging(eodRunTriggerDtoCap,
+                                activeOverdraftContracts.size(), EOD_OVERDRAFT_CAPITALIZATION);
+
+                EODLogDataDto eodLogDataDtoCapitalization = new EODLogDataDto();
+                BeanUtils.copyProperties(eodLogDataDtoTemplateCap, eodLogDataDtoCapitalization);
+                final int[] countCap = { 0 };
+
+                for (OverdraftContractModel overdraftContract : activeOverdraftContracts) {
+                        boolean executorIsLast = activeOverdraftContracts.size() == countCap[0];
+
+                        EODOverdraftLogObjectDto eodLogObjectDtoCap = new EODOverdraftLogObjectDto();
+
+                        try {
+                                if (overdraftContract.getLastCapitalizationDate() != null
+                                                && LocalDateTime.now().getMonth() == overdraftContract
+                                                                .getLastCapitalizationDate().getMonth()) {
+                                        // skpping
+                                        eodLogDataDtoCapitalization.setLogMessage(String.format(
+                                                        "EodActivitiesService | Overdraft Capitalization | Skipping for id:%s",
+                                                        overdraftContract.getId()));
+                                } else {
+                                        overdraftCapitalisation(overdraftContract);
+                                        eodLogDataDtoCapitalization.setLogMessage(String.format(
+                                                        "EodActivitiesService | Overdraft Capitalization | Successful Contract id:%s",
+                                                        overdraftContract.getId()));
+                                }
+
+                                eodLogObjectDtoCap = EODOverdraftLogObjectDto.builder()
+                                                .accountNumber(overdraftContract.getAccountNumber())
+                                                .contractId(overdraftContract.getId())
+                                                .reasonForFailure(null)
+                                                .build();
+                                eodLogDataDtoCapitalization.setLogObjects(List.of(eodLogObjectDtoCap));
+                                eodLogDataDtoCapitalization.setTotalSuccessful(1);
+                                eodLogDataDtoCapitalization.setActivityStatus(EODStatusEnum.Successful.name());
+                        } catch (Exception e) {
+
+                                eodLogObjectDtoCap = EODOverdraftLogObjectDto.builder()
+                                                .accountNumber(overdraftContract.getAccountNumber())
+                                                .contractId(overdraftContract.getId())
+                                                .reasonForFailure(e.getMessage())
+                                                .build();
+                                eodLogDataDtoCapitalization.setLogObjects(List.of(eodLogObjectDtoCap));
+                                eodLogDataDtoCapitalization.setLogMessage(String.format(
+                                                "EodActivitiesService | Overdraft Capitalization | Failed Contract id:%s",
+                                                e.getLocalizedMessage()));
+                                eodLogDataDtoCapitalization.setTotalFailed(1);
+                                eodLogDataDtoCapitalization.setActivityStatus(EODStatusEnum.Failed.name());
+
+                        } finally {
+                                countCap[0] += 1;
+                        }
+
+                        eodLogDataDtoCapitalization.setHasActivityRunEnded(executorIsLast);
+                        eodLogDataDtoCapitalization.setActivityName(EOD_OVERDRAFT_ACCURALS);
+                        eodLogDataDtoCapitalization.setTimeStamp(LocalDateTime.now());
+                        eodLogDataDtoCapitalization.setLogObjects(List.of(eodLogObjectDtoCap));
+
+                        logEODActivity(eodLogDataDtoCapitalization);
 
                 }
 
@@ -314,16 +312,16 @@ public class EODOverdraftService {
                         }
 
                         LocalDateTime countStartDate = overdraftSession.getDateCreated().toLocalDateTime();
-                        if(overdraftSession.getLastEodDate() != null){
+                        if (overdraftSession.getLastEodDate() != null) {
                                 countStartDate = overdraftSession.getLastEodDate();
                         }
-                        
+
                         try {
                                 // Calculate penal interest if loan is overdue
                                 if (overdraftSession.getDueDate().isBefore(LocalDateTime.now())) {
                                         BigDecimal dpd = BigDecimal
                                                         .valueOf(ChronoUnit.DAYS.between(
-                                                                countStartDate, LocalDateTime.now()));
+                                                                        countStartDate, LocalDateTime.now()));
 
                                         BigDecimal penalInterest = ((overdraftContract.getPenalRate()
                                                         .divide(BigDecimal.valueOf(100), DECIMAL_RESOLUTION,
@@ -496,7 +494,8 @@ public class EODOverdraftService {
                                         .debitEntries(debitEntries)
                                         .build();
 
-                        JournalResponseStatus response = loanDisbursementService.postJournalEntry(transactionJournalDto);
+                        JournalResponseStatus response = loanDisbursementService
+                                        .postJournalEntry(transactionJournalDto);
                         log.info("Overdraft Creation | Overdraft mapping journal posted | ", response);
 
                 } catch (Exception e) {
@@ -567,7 +566,8 @@ public class EODOverdraftService {
                                         .debitEntries(debitEntries)
                                         .build();
 
-                        JournalResponseStatus response = loanDisbursementService.postJournalEntry(transactionJournalDto);
+                        JournalResponseStatus response = loanDisbursementService
+                                        .postJournalEntry(transactionJournalDto);
                         log.info("Overdraft Creation | Overdraft withdrawal journal posted | ", response);
                 } catch (Exception e) {
                         log.error("Overdraft Creation | Overdraft withdrawal journal  | " + amount + " ", e);
@@ -637,7 +637,8 @@ public class EODOverdraftService {
                                         .debitEntries(debitEntries)
                                         .build();
 
-                        JournalResponseStatus response = loanDisbursementService.postJournalEntry(transactionJournalDto);
+                        JournalResponseStatus response = loanDisbursementService
+                                        .postJournalEntry(transactionJournalDto);
                         log.info("Overdraft Principal Repayment | Overdraft withdrawal journal posted | ", response);
 
                 } catch (Exception e) {
@@ -707,7 +708,8 @@ public class EODOverdraftService {
                                         .debitEntries(debitEntries)
                                         .build();
 
-                        JournalResponseStatus response = loanDisbursementService.postJournalEntry(transactionJournalDto);
+                        JournalResponseStatus response = loanDisbursementService
+                                        .postJournalEntry(transactionJournalDto);
                         log.info("Overdraft Creation | Overdraft Interest Repayment journal posted | ", response);
 
                 } catch (Exception e) {
@@ -777,7 +779,8 @@ public class EODOverdraftService {
                                         .debitEntries(debitEntries)
                                         .build();
 
-                        JournalResponseStatus response = loanDisbursementService.postJournalEntry(transactionJournalDto);
+                        JournalResponseStatus response = loanDisbursementService
+                                        .postJournalEntry(transactionJournalDto);
                         log.info("Overdraft Creation | Overdraft Penalty Repayment journal posted | ", response);
 
                 } catch (Exception e) {
@@ -847,7 +850,8 @@ public class EODOverdraftService {
                                         .debitEntries(debitEntries)
                                         .build();
 
-                        JournalResponseStatus response = loanDisbursementService.postJournalEntry(transactionJournalDto);
+                        JournalResponseStatus response = loanDisbursementService
+                                        .postJournalEntry(transactionJournalDto);
                         log.info("Overdraft Interest Accural | Overdraft Interest journal posted | ", response);
 
                 } catch (Exception e) {
