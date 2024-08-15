@@ -787,7 +787,7 @@ public class LoanRepaymentScheduleService {
         log.info("remainTenure: {}", remainTenure);
         log.info("final start date: {}", startDate);
 
-        if (loanDetails.getCustomTenor() != null) {
+        if (loanDetails.getCustomTenor() != null && loanDetails.getCustomTenor() > 0) {
             remainTenure = remainTenure / loanDetails.getCustomTenor();
         }
 
