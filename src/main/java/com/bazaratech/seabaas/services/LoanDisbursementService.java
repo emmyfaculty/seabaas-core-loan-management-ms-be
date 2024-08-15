@@ -75,7 +75,7 @@ public class LoanDisbursementService {
     private final InAppNotificationService inAppNotificationService;
     private final ChargeService chargeService;
 
-    private AccountRetrieverClient accountRetrieverClient;
+    private final AccountRetrieverClient accountRetrieverClient;
     private final LoanAssetRepository loanAssetRepository;
     private final AdditionalFacilityDetailsRepo additionalFacilityDetailsRepo;
 
