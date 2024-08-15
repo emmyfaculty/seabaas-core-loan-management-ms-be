@@ -102,7 +102,7 @@ public class FloatingInterestService {
                     loanRecord.setBaseInterestRate(Optional.ofNullable(record.getBaseInterestRate()).orElse(BigDecimal.ZERO));
                     loanRepository.save(loanRecord);
                     log.debug("Generating repayment schedule for loan ID: {}", loanRecord.getLoanId());
-                    loanRepaymentScheduleService.generateLoanRepaymentSchedule(loanRecord.getLoanId(), false, false, false, false);
+                    loanRepaymentScheduleService.generateLoanRepaymentSchedule(loanRecord.getLoanId(), false, false, false);
                 });
 
         floatingInterestDetailsRepository.save(record);

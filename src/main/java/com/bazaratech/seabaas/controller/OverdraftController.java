@@ -166,8 +166,8 @@ public class OverdraftController {
         innerResponse.setExpiryDate(overdraftContract.getExpiryDate());
         innerResponse.setInitiatedById(overdraftContract.getCustomerId());
         innerResponse.setInitiatedByName(overdraftContract.getAccountName());
-        innerResponse.setApprovedById(overdraftContract.getCustomerId());
-        innerResponse.setApprovedByName(overdraftContract.getAccountName());
+        innerResponse.setApprovedById(overdraftContract.getApprovedById());
+        innerResponse.setApprovedByName(overdraftContract.getApprovedByName());
         innerResponse.setDateCreated(overdraftContract.getDateCreated());
         innerResponse.setDateUpdated(overdraftContract.getDateUpdated());
 

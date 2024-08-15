@@ -79,7 +79,7 @@ public class LoanRepaymentScheduleService {
 
     public LoanRepaymentScheduleDto[] generateLoanRepaymentSchedule(UUID loanId,
                                                                     Boolean isLoanRequest,
-                                                                    Boolean isLoanModification, Boolean isPartialLiquidation, Boolean isTranche) {
+                                                                    Boolean isLoanModification, Boolean isPartialLiquidation) {
 
         Optional<LoanModel> loanOptional = Optional.empty();
         Optional<LoanRequestModel> reqOptional = Optional.empty();
@@ -104,7 +104,7 @@ public class LoanRepaymentScheduleService {
             }
 
 
-            if(isTranche) {
+            if(loanDetails.isTranchedDisbursementEnabled()) {
 
                 List<LoanTranchModel> tranches =  loanTranchRepository.findAllByLoanId(loanId);
                 
