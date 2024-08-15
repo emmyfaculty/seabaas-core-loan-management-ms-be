@@ -449,26 +449,25 @@ public class CorporateLoanService {
 
     private void validateDisbursementTranchesInputs(RequestBodyWrapperDto request) {
 
-        if (request.getLoan().getApplicableTranchMethod().equals(TranchMethodEnum.AdhocTranche)
-                && request.getLoan().isTranchedDisbursementEnabled()
-                && (request.getLoan().getDisbursementTranches() == null || request.getLoan().getDisbursementTranches().isEmpty())) {
-            return;
-        }
-
-        if (disbursementMethodService.isDisbursementDateRequired(request.getLoan().getDisburseMethod()) &&
-                (request.getLoan().getDisburseDate()).compareTo(new Timestamp(System.currentTimeMillis())) < 0) {
-            log.info("CorporateLoanService | createLoanRequest | Error: {} cannot be scheduled in the past!", request.getLoan().getDisburseMethod());
-            throw new BadRequestException(request.getLoan().getDisburseMethod() + " cannot be scheduled in the past. Revise the disbursement dates and try again!");
-        }
-
-        // checks validation of trenches disbursement inputs
-        Integer maxPercentage = 100;
         if (request.getLoan().isTranchedDisbursementEnabled()) {
-            if (!request.getLoan().getApplicableTranchMethod().equals(TranchMethodEnum.AdhocTranche) && request.getLoan().getDisbursementTranches() == null) {
+            if (TranchMethodEnum.AdhocTranche.equals(request.getLoan().getApplicableTranchMethod())
+                    && (request.getLoan().getDisbursementTranches() == null || request.getLoan().getDisbursementTranches().isEmpty())) {
+                return;
+            }
+
+            if (disbursementMethodService.isDisbursementDateRequired(request.getLoan().getDisburseMethod()) &&
+                    (request.getLoan().getDisburseDate()).compareTo(new Timestamp(System.currentTimeMillis())) < 0) {
+                log.info("CorporateLoanService | createLoanRequest | Error: {} cannot be scheduled in the past!", request.getLoan().getDisburseMethod());
+                throw new BadRequestException(request.getLoan().getDisburseMethod() + " cannot be scheduled in the past. Revise the disbursement dates and try again!");
+            }
+
+            // checks validation of trenches disbursement inputs
+            Integer maxPercentage = 100;
+            if (!TranchMethodEnum.AdhocTranche.equals(request.getLoan().getApplicableTranchMethod()) && request.getLoan().getDisbursementTranches() == null) {
                 log.error("CorporateLoanService | createLoanRequest | Trenches Disbursement requires tranch amount (percentage) and disbursement dates to be specified!");
                 throw new BadRequestException("Trenches Disbursement requires tranch amount (percentage) and disbursement dates to be specified!");
             }
-            if (request.getLoan().getApplicableTranchMethod().equals(TranchMethodEnum.ScheduledEqualPercentage)) {
+            if (TranchMethodEnum.ScheduledEqualPercentage.equals(request.getLoan().getApplicableTranchMethod())) {
                 LoanDto.DisbursementTranche firstAdHocTranche = request.getLoan().getDisbursementTranches().stream().findFirst().get();
                 if (maxPercentage % firstAdHocTranche.getPercentage() != 0) {
                     log.error("CorporateLoanService | createLoanRequest | Tranche Percentage specified should not be an odd number.");
@@ -495,8 +494,8 @@ public class CorporateLoanService {
 
             LocalDate maxLoanTenorDate = LocalDate.now().plusDays(numberOfDays.longValue());
             // throw exception if schedule date falls out of the loan tenor period
-            if (request.getLoan().getApplicableTranchMethod().equals(TranchMethodEnum.AdhocTranche) ||
-                    request.getLoan().getApplicableTranchMethod().equals(TranchMethodEnum.ScheduledStaggeredPercentage)) {
+            if (TranchMethodEnum.AdhocTranche.equals(request.getLoan().getApplicableTranchMethod()) ||
+                    TranchMethodEnum.ScheduledStaggeredPercentage.equals(request.getLoan().getApplicableTranchMethod())) {
                 if (request.getLoan().getDisbursementTranches().stream()
                         .filter(tranch -> !(request.getLoan().getDisburseMethod().equals(DisbursementMethodEnum.ON_APPROVAL) && tranch.getTranchId() == 1))
                         .anyMatch(tranch -> (tranch.getScheduledDisbursementDate() == null || tranch.getScheduledDisbursementDate().toLocalDateTime().toLocalDate().isAfter(maxLoanTenorDate)))) {
@@ -506,7 +505,7 @@ public class CorporateLoanService {
             }
 
             // throw exception if total percentage exceeds 100%
-            if (request.getLoan().getApplicableTranchMethod().equals(TranchMethodEnum.ScheduledStaggeredPercentage)) {
+            if (TranchMethodEnum.ScheduledStaggeredPercentage.equals(request.getLoan().getApplicableTranchMethod())) {
                 if (request.getLoan().getDisbursementTranches().stream().mapToInt(tranch -> tranch.getPercentage()).sum() > 100) {
                     log.error("CorporateLoanService | createLoanRequest | Total percentage for all configured disbursement tranches must not exceed 100%");
                     throw new BadRequestException("Total percentage for all configured disbursement tranches must not exceed 100%");
