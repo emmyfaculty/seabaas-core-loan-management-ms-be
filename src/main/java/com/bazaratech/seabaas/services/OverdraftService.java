@@ -26,6 +26,8 @@ import com.bazaratech.seabaas.client.account.management.AccountUpdateRequestDto;
 import com.bazaratech.seabaas.client.account.management.AccountUpdateResponseDto;
 import com.bazaratech.seabaas.client.account.retriever.AccountRetrieverClient;
 import com.bazaratech.seabaas.client.account.retriever.AccountRetrieverResponseDto;
+import com.bazaratech.seabaas.client.casa.CasaProductResponseDto;
+import com.bazaratech.seabaas.client.casa.CasaProductRetrieverClient;
 import com.bazaratech.seabaas.client.product.RetrieveProductCreditFactoryDetails;
 import com.bazaratech.seabaas.client.tax.TaxDetailRetriever;
 import com.bazaratech.seabaas.client.account.management.AccountManagementClient;
@@ -40,6 +42,7 @@ import com.bazaratech.seabaas.dto.request.OverdraftTransactionDto;
 import com.bazaratech.seabaas.dto.response.ChargeResponseBodyDto;
 import com.bazaratech.seabaas.dto.response.JournalResponseStatus;
 import com.bazaratech.seabaas.dto.response.OverDraftTransactionResponseDto;
+import com.bazaratech.seabaas.dto.response.ProductChargeAndTaxResponseBodyDto;
 import com.bazaratech.seabaas.dto.response.RecordDashboardSummaryDto;
 import com.bazaratech.seabaas.dto.response.TaxResponseBodyDto;
 import com.bazaratech.seabaas.exceptions.InternalErrorException;
@@ -66,6 +69,7 @@ public class OverdraftService {
     private final AccountManagementClient accountManagementClient;
     private final LoanDisbursementService loanDisbursementService;
     private final AccountRetrieverClient accountRetrieverClient;
+    private final CasaProductRetrieverClient casaProductRetrieverClient;
     private final ChargeDetailRetriever chargeDetailRetriever;
     private final TaxDetailRetriever taxDetailRetriever;
     private final ObjectMapper objectMapper;
@@ -78,7 +82,7 @@ public class OverdraftService {
             AccountManagementClient accountManagementClient,
             OverdraftTransactionRepository overdraftTransactionRepository,
             OverdraftSessionRepository overdraftSessionRepository, AccountRetrieverClient accountRetrieverClient,
-            ChargeDetailRetriever chargeDetailRetriever, TaxDetailRetriever taxDetailRetriever) {
+            ChargeDetailRetriever chargeDetailRetriever, TaxDetailRetriever taxDetailRetriever, CasaProductRetrieverClient casaProductRetrieverClient) {
         this.productDetails = productDetails;
         this.overdraftContractRepository = overdraftContractRepository;
         this.accountManagementClient = accountManagementClient;
@@ -89,6 +93,7 @@ public class OverdraftService {
         this.loanDisbursementService = loanDisbursementService;
         this.chargeDetailRetriever = chargeDetailRetriever;
         this.taxDetailRetriever = taxDetailRetriever;
+        this.casaProductRetrieverClient = casaProductRetrieverClient;
     }
 
     public OverdraftContractModel createOverdraftContract(OverdraftContractDto overdraftContractDto) {
@@ -115,10 +120,16 @@ public class OverdraftService {
 
             log.info("Overdraft Create | Account Details: {}", objectMapper.writeValueAsString(accountdetails));
 
-            if (accountdetails.getBody().getValue() == null) {
+            if (accountdetails.getBody().getValue() != null) {
+                ResponseEntity<CasaProductResponseDto> casaProduct = casaProductRetrieverClient.fetchCasaProductDetails(accountdetails.getBody().getValue().getProductId(),
+                CommonUtil.prependBearerToAccessToken(token));  
+               
+                if(!casaProduct.getBody().getData().getProduct_type_name().equals("Current")){
+                    throw new InternalErrorException("Account is a not a current account");
+                }
+   
+            } else  {
                 throw new NotFoundException("Account not found");
-            } else if (!Arrays.asList(CURRENT_ACCOUNT_CATEGORIES).contains(accountdetails.getBody().getValue().getAccountCategory())) {
-                throw new NotFoundException("Account is not a current account");
             }
 
             accountUUID = accountdetails.getBody().getValue().getAccountUUID();

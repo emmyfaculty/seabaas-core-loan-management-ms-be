@@ -35,6 +35,7 @@ public class AccountRetrieverResponseDto {
         private BigDecimal maxDailyDebit;
         private BigDecimal maxOneTimeDebit;
         private String freezeCode;
+        private String productId;
     }
 }
 

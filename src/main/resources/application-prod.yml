@@ -3,6 +3,8 @@ client:
         account-management-endpoint: ${CAMS_ACCOUNT_MGMT_API_URL:https://peerless-seabaas-accountmanagement.dev.bepeerless.co}
         audit-logs-endpoint: ${AUDIT_LOGGER_API_URL:https://audit-log-management-api.dev.bepeerless.co}
         audit-logs-uri: ${AUDIT_LOGS_URI:/api/v1/auditlog/create-audit-request}
+        casa-product-endpoint: ${CASA_PRODUCT_API_URL:https://product-mgt-api.sterling.ng}
+        casa-product-retriver-uri: ${CASA_PRODUCT_RETRIVER_URI:/v1/product}
         customer-account-endpoint: ${CAMS_ACCOUNT_ENQUIRIES_API_URL:https://peerless-seabaas-accountenquiries.dev.bepeerless.co}
         customer-account-balance-uri: ${CUSTOMER_ACCOUNT_URL:/Accounts/DoBalanceEnquiryByAccountNo}
         customer-account-name-enquiry-uri: ${CUSTOMER_ACCOUNT_URL:/Accounts/DoNameEnquiryByAccountNo}

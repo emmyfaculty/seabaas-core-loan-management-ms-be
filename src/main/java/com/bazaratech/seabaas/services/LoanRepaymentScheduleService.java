@@ -15,6 +15,8 @@ import com.bazaratech.seabaas.exceptions.NotFoundException;
 import com.bazaratech.seabaas.model.LoanModel;
 import com.bazaratech.seabaas.model.LoanRepaymentScheduleModel;
 import com.bazaratech.seabaas.model.LoanRequestModel;
+import com.bazaratech.seabaas.model.LoanTranchModel;
+import com.bazaratech.seabaas.repository.LoanDisbursementsRepository;
 import com.bazaratech.seabaas.repository.LoanRepaymentScheduleRepository;
 import com.bazaratech.seabaas.repository.LoanRepository;
 import com.bazaratech.seabaas.repository.LoanRequestRepository;
@@ -57,6 +59,7 @@ public class LoanRepaymentScheduleService {
     private final SystemsAuditUtil systemsAuditUtil;
     private final AuditLogPublisherService auditLogPublisherService;
     private final RetrieveProductCreditFactoryDetails productDetails;
+    private final LoanDisbursementsRepository loanDisbursementsRepository;
     DecimalFormat decimalFormat = new DecimalFormat("##.00");
     Map<String, String> changedFields = new HashMap<>();
 
@@ -64,18 +67,19 @@ public class LoanRepaymentScheduleService {
     public LoanRepaymentScheduleService(LoanRepository loanRepository,
                                         RetrieveProductCreditFactoryDetails productDetails,
                                         LoanRepaymentScheduleRepository loanRepaymentScheduleRepository, SystemsAuditUtil systemsAuditUtil,
-                                        AuditLogPublisherService auditLogPublisherService, LoanRequestRepository loanRequestRepository) {
+                                        AuditLogPublisherService auditLogPublisherService, LoanRequestRepository loanRequestRepository, LoanDisbursementsRepository loanDisbursementsRepository) {
         this.loanRepository = loanRepository;
         this.loanRepaymentScheduleRepository = loanRepaymentScheduleRepository;
         this.systemsAuditUtil = systemsAuditUtil;
         this.auditLogPublisherService = auditLogPublisherService;
         this.loanRequestRepository = loanRequestRepository;
         this.productDetails = productDetails;
+        this.loanDisbursementsRepository = loanDisbursementsRepository;
     }
 
     public LoanRepaymentScheduleDto[] generateLoanRepaymentSchedule(UUID loanId,
                                                                     Boolean isLoanRequest,
-                                                                    Boolean isLoanModification, Boolean isPartialLiquidation) {
+                                                                    Boolean isLoanModification, Boolean isPartialLiquidation, Boolean isTranche) {
 
         Optional<LoanModel> loanOptional = Optional.empty();
         Optional<LoanRequestModel> reqOptional = Optional.empty();
@@ -99,8 +103,35 @@ public class LoanRepaymentScheduleService {
                 throw new BadRequestException("Invalid loan repayment pattern, frequency, tenor or tenor value");
             }
 
-            return generateLoanRepaymentSchedule(loanDetails, isLoanRequest,
+
+            if(isTranche) {
+
+                List<LoanTranchModel> tranches =  loanDisbursementsRepository.findAllByLoanId(loanId);
+                
+                if(tranches == null || tranches.isEmpty()) {
+                    log.info("No tranches found for loan with loan ID {}", loanId);
+                    return null;
+                } else {
+
+                    BigDecimal[] totalDisbursedAmount = {BigDecimal.ZERO};
+                    tranches.forEach(tranch -> {
+                        totalDisbursedAmount[0] = totalDisbursedAmount[0].add(tranch.getAmount());
+                        
+                    });
+                    //TODO: generate schedule based on tranche usage
+
+                    loanDetails.setPrincipal(totalDisbursedAmount[0]);
+                    return generateLoanRepaymentSchedule(loanDetails, isLoanRequest,
                     isLoanModification, isPartialLiquidation);
+                }
+                
+               
+            } else {
+                return generateLoanRepaymentSchedule(loanDetails, isLoanRequest,
+                isLoanModification, isPartialLiquidation);
+            }
+
+            
 
         } else if (!(reqOptional == null) && reqOptional.isPresent()) {
             LoanModel loanDetails = new LoanModel();
@@ -129,6 +160,7 @@ public class LoanRepaymentScheduleService {
         }
 
     }
+
 
     public LoanRepaymentScheduleDto[] generateLoanRepaymentSchedule(RepaymentScheduleRequestDto request,
                                                                     Boolean isLoanRequest,

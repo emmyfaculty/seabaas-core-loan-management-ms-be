@@ -482,7 +482,7 @@ public class LoanDisbursementService {
 
     @Async
     protected void generateRepaymentSchedule(UUID loanId, Map<String, String> loanMap) {
-        loanRepaymentScheduleService.generateLoanRepaymentSchedule(loanId, false, false, false);
+        loanRepaymentScheduleService.generateLoanRepaymentSchedule(loanId, false, false, false, false);
 
         Collection<LoanRepaymentScheduleModel> repaymentScheduleModelCollection = loanRepaymentScheduleRepository.findByLoanId(loanId);
         LocalDate    dueDate = getLongestDueDateForLoanId(repaymentScheduleModelCollection, loanId);

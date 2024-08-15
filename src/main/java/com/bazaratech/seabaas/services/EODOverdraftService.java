@@ -313,13 +313,17 @@ public class EODOverdraftService {
                                                 "Overdraft Session | Overdraft contract is inactive and has no outstanding balance");
                         }
 
+                        LocalDateTime countStartDate = overdraftSession.getDateCreated().toLocalDateTime();
+                        if(overdraftSession.getLastEodDate() != null){
+                                countStartDate = overdraftSession.getLastEodDate();
+                        }
+                        
                         try {
                                 // Calculate penal interest if loan is overdue
                                 if (overdraftSession.getDueDate().isBefore(LocalDateTime.now())) {
                                         BigDecimal dpd = BigDecimal
                                                         .valueOf(ChronoUnit.DAYS.between(
-                                                                        overdraftSession.getDueDate(),
-                                                                        LocalDateTime.now()));
+                                                                countStartDate, LocalDateTime.now()));
 
                                         BigDecimal penalInterest = ((overdraftContract.getPenalRate()
                                                         .divide(BigDecimal.valueOf(100), DECIMAL_RESOLUTION,
