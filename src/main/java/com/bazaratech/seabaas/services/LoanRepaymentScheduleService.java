@@ -261,10 +261,10 @@ public class LoanRepaymentScheduleService {
                 log.info("effectiveInterestRatePerPeriod: {}", effectiveInterestRatePerPeriod.getPeriodRate());
 
                 LoanRepaymentScheduleDto nextLoanSchedule = new LoanRepaymentScheduleDto();
-                LocalDateTime dueDate = repaymentDate.atStartOfDay();
+                LocalDate dueDate = repaymentDate;
                 
               
-                dueDate = getRepayemntDueDate(loanDetails, i, dueDate.toLocalDate());
+                dueDate = getRepayemntDueDate(loanDetails, i, dueDate);
 
 
                 // set opening principal balance before repayment.
@@ -373,9 +373,8 @@ public class LoanRepaymentScheduleService {
 
                 LoanRepaymentScheduleDto nextLoanSchedule = new LoanRepaymentScheduleDto();
                 LocalDate repaymentDate = repaymentDateDto.getStartDate();
-                LocalDateTime dueDate = repaymentDate.atStartOfDay();
 
-                dueDate = getRepayemntDueDate(loanDetails, i, dueDate.toLocalDate());
+                LocalDate dueDate = getRepayemntDueDate(loanDetails, i, repaymentDate);
 
 
                 nextLoanSchedule.setDueDate(dueDate);
@@ -456,9 +455,8 @@ public class LoanRepaymentScheduleService {
 
             for (int i = 0; i < repaymentDateDto.getRemainTenure(); i++) {
                 LoanRepaymentScheduleDto nextLoanSchedule = new LoanRepaymentScheduleDto();
-                LocalDateTime dueDate = repaymentDate.atStartOfDay();
-                
-                dueDate = getRepayemntDueDate(loanDetails, i, dueDate.toLocalDate());
+
+                LocalDate dueDate = getRepayemntDueDate(loanDetails, i, repaymentDate);
 
                 BigDecimal princpalPerSchedule = BigDecimal.ZERO;
                 BigDecimal interestPerSchedule = BigDecimal.ZERO;
@@ -1071,19 +1069,19 @@ public class LoanRepaymentScheduleService {
 
     }
 
-    private LocalDateTime getRepayemntDueDate(LoanModel loanDetails, int i, LocalDate repaymentDate) {
+    private LocalDate getRepayemntDueDate(LoanModel loanDetails, int i, LocalDate repaymentDate) {
 
         return switch (loanDetails.getRepaymentFrequency()) {
-            case DAILY -> Date.valueOf(repaymentDate.plusDays(i)).toLocalDate().atStartOfDay();
-            case WEEKLY -> Date.valueOf(repaymentDate.plusWeeks(i)).toLocalDate().atStartOfDay();
-            case MONTHLY -> Date.valueOf(repaymentDate.plusMonths(i)).toLocalDate().atStartOfDay();
-            case QUARTERLY -> Date.valueOf(repaymentDate.plusMonths(i * 3L)).toLocalDate().atStartOfDay();
-            case BI_ANNUALLY -> Date.valueOf(repaymentDate.plusMonths(i * 6L)).toLocalDate().atStartOfDay();
-            case ANNUALLY -> Date.valueOf(repaymentDate.plusYears(i)).toLocalDate().atStartOfDay();
+            case DAILY -> Date.valueOf(repaymentDate.plusDays(i)).toLocalDate();
+            case WEEKLY -> Date.valueOf(repaymentDate.plusWeeks(i)).toLocalDate();
+            case MONTHLY -> Date.valueOf(repaymentDate.plusMonths(i)).toLocalDate();
+            case QUARTERLY -> Date.valueOf(repaymentDate.plusMonths(i * 3L)).toLocalDate();
+            case BI_ANNUALLY -> Date.valueOf(repaymentDate.plusMonths(i * 6L)).toLocalDate();
+            case ANNUALLY -> Date.valueOf(repaymentDate.plusYears(i)).toLocalDate();
             case CUSTOM -> Date.valueOf(repaymentDate
                             .plusDays((long) i * CommonUtil.convertCustomTenorToDays(loanDetails.getCustomTenorDuration())
                                     * loanDetails.getCustomTenor()))
-                    .toLocalDate().atStartOfDay();
+                    .toLocalDate();
         };
     }
 

@@ -30,7 +30,7 @@ public class LoanOutstandingBalanceDto {
     private BigDecimal totalPenaltyPaid;
     private LocalDate moratoriumExpiryDate;
     private boolean isMoratoriumPeriodActive;
-    private LocalDateTime nextRepaymentDate;
+    private LocalDate nextRepaymentDate;
     private BigDecimal pastDueObligationAmount;
     private int remainingRepaymentPeriods;
     private int remainingTenorCountInDays;

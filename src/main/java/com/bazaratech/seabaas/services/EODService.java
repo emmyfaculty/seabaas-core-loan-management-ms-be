@@ -11,9 +11,9 @@ import com.bazaratech.seabaas.client.product.RetrieveProductCreditFactoryDetails
 import com.bazaratech.seabaas.dto.AccountingEntryDto;
 import com.bazaratech.seabaas.dto.AuditMetaInfoDto;
 import com.bazaratech.seabaas.dto.ProductResponseDto;
-import com.bazaratech.seabaas.dto.request.CustomerJournalDto;
-import com.bazaratech.seabaas.dto.request.CustomerJournalDto.CreditEntries;
-import com.bazaratech.seabaas.dto.request.CustomerJournalDto.DebitEntries;
+import com.bazaratech.seabaas.dto.request.TransactionJournalDto;
+import com.bazaratech.seabaas.dto.request.TransactionJournalDto.CreditEntries;
+import com.bazaratech.seabaas.dto.request.TransactionJournalDto.DebitEntries;
 import com.bazaratech.seabaas.dto.response.JournalResponseStatus;
 import com.bazaratech.seabaas.enums.AccountEventEnum;
 import com.bazaratech.seabaas.enums.LoanRepaymentStatus;
@@ -33,10 +33,10 @@ import lombok.RequiredArgsConstructor;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.ResponseEntity;
-import org.springframework.security.access.annotation.Secured;
 import org.springframework.stereotype.Service;
 
 import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
 import java.util.*;
@@ -64,7 +64,7 @@ public class EODService {
         private final EODInterestAccuralService eodInterestAccuralService;
         private final EODLoanRepaymentService eodLoanRepaymentService;
         private final LoanTranchRepository loanTranchRepository;
-        
+
         private JournalResponseStatus journalResponseStatus;
         Map<String, String> changedFields = new HashMap<>();
 
@@ -105,7 +105,7 @@ public class EODService {
                                 .forEach(schedule -> {
                                         if (schedule.getGracePeriod() != null) {
 
-                                                if (schedule.getGracePeriod().isBefore(LocalDateTime.now())) {
+                                                if (schedule.getGracePeriod().isBefore(LocalDate.now())) {
                                                         schedule.setPaymentStatus(LoanRepaymentStatus.DUE);
                                                         loanRepaymentScheduleRepository.save(schedule);
 
@@ -115,7 +115,7 @@ public class EODService {
                                                                         + " | SCHEDULE ID [" + schedule.getId() + "]");
 
                                                 } else if (schedule.getGracePeriod()
-                                                                .isBefore(LocalDateTime.now().minusDays(1))) {
+                                                                .isBefore(LocalDate.now().minusDays(1))) {
                                                         schedule.setPaymentStatus(LoanRepaymentStatus.LATE);
                                                         processPenalties(schedule);
 
@@ -233,8 +233,8 @@ public class EODService {
         private void postPenaltyAccuralJournal(LoanModel loan, BigDecimal penalty, String accessToken,
                         AccountingEntryDto accountingEntry) {
 
-                List<CustomerJournalDto.CreditEntries> creditEntries = new ArrayList<>();
-                List<CustomerJournalDto.DebitEntries> debitEntries = new ArrayList<>();
+                List<TransactionJournalDto.CreditEntries> creditEntries = new ArrayList<>();
+                List<TransactionJournalDto.DebitEntries> debitEntries = new ArrayList<>();
 
                 try {
 
@@ -258,7 +258,7 @@ public class EODService {
                                 }
                         });
 
-                        CustomerJournalDto customerJournalDto = CustomerJournalDto.builder()
+                        TransactionJournalDto transactionJournalDto = TransactionJournalDto.builder()
                                         .requestId(UUID.randomUUID().toString())
                                         .initiatedBy(loan.getCreatedBy())
                                         .approvedBy(loan.getReviewedBy())
@@ -280,7 +280,7 @@ public class EODService {
                                         .debitEntries(debitEntries)
                                         .build();
 
-                        JournalResponseStatus response = loanDisbursementService.postJournalEntry(customerJournalDto);
+                        JournalResponseStatus response = loanDisbursementService.postJournalEntry(transactionJournalDto);
                         log.info("EodActivitiesService | Penalty accrual journal posted | ", response);
 
                 } catch (Exception e) {
@@ -292,8 +292,8 @@ public class EODService {
 
         public void interestAccrualOnDisbursment(LoanModel loan, String accessToken) {
 
-                List<CustomerJournalDto.CreditEntries> creditEntries = new ArrayList<>();
-                List<CustomerJournalDto.DebitEntries> debitEntries = new ArrayList<>();
+                List<TransactionJournalDto.CreditEntries> creditEntries = new ArrayList<>();
+                List<TransactionJournalDto.DebitEntries> debitEntries = new ArrayList<>();
 
                 List<LoanRepaymentScheduleModel> loanRepaymentSchedule = loanRepaymentScheduleRepository
                                 .findByLoanId(loan.getLoanId());
@@ -332,7 +332,7 @@ public class EODService {
 
                                 });
 
-                                CustomerJournalDto customerJournalDto = CustomerJournalDto.builder()
+                                TransactionJournalDto transactionJournalDto = TransactionJournalDto.builder()
                                                 .requestId(UUID.randomUUID().toString())
                                                 .initiatedBy(loan.getCreatedBy())
                                                 .approvedBy(loan.getReviewedBy())
@@ -355,7 +355,7 @@ public class EODService {
                                                 .build();
 
                                 // Post Journal accrued to customer account
-                                journalResponseStatus = loanDisbursementService.postJournalEntry(customerJournalDto);
+                                journalResponseStatus = loanDisbursementService.postJournalEntry(transactionJournalDto);
                                 log.info("EodActivitiesService | Interest accured on disbusment journal posted | ",
                                                 journalResponseStatus.getJournal_response_body());
                         } catch (Exception e) {
@@ -372,7 +372,7 @@ public class EODService {
 
                 int dpd = 0;
 
-                if (oldestLoanSchedule.getGracePeriod().isBefore(LocalDateTime.now())){
+                if (oldestLoanSchedule.getGracePeriod().isBefore(LocalDate.now())){
                         dpd = (int) ChronoUnit.DAYS.between(oldestLoanSchedule.getGracePeriod(), LocalDateTime.now());
                 }
 

@@ -1,0 +1,16 @@
+package com.bazaratech.seabaas.client.journal;
+
+import com.bazaratech.seabaas.configs.FeignClientConfig;
+import com.bazaratech.seabaas.dto.request.TransactionJournalDto;
+import org.springframework.cloud.openfeign.FeignClient;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+
+@FeignClient(name = "transaction-journal-api", url = "${client.integrations.transaction-journal-entry-creation-endpoint}", configuration = FeignClientConfig.class)
+public interface TransactionJournalCreatorClient {
+
+    @PostMapping(value = "${client.integrations.transaction-journal-entry-creation-uri}", consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
+    ResponseEntity<String> createTransactionJournalEntry(@RequestBody TransactionJournalDto transactionJournalDto);
+}

@@ -1,5 +1,6 @@
 package com.bazaratech.seabaas.configs;
 
+import jakarta.annotation.PreDestroy;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -45,7 +46,7 @@ public class AsyncExecutorConfiguration {
      * We should have a dedicated async service for managing EOC activity
      * @return
      */
-    @Bean
+    @Bean(name = "eodAsyncExecutor")
     public DelegatingSecurityContextAsyncTaskExecutor eodAsyncExecutor() {
         SecurityContextHolder.setStrategyName(SecurityContextHolder.MODE_INHERITABLETHREADLOCAL);
 
@@ -77,4 +78,5 @@ public class AsyncExecutorConfiguration {
     public Executor delegatingSecurityContextExecutor() {
         return new DelegatingSecurityContextExecutor(Executors.newCachedThreadPool());
     }
+
 }

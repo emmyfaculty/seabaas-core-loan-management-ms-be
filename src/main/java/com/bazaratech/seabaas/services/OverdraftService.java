@@ -32,9 +32,9 @@ import com.bazaratech.seabaas.client.account.management.AccountManagementClient;
 import com.bazaratech.seabaas.dto.AccountingEntryDto;
 import com.bazaratech.seabaas.dto.ChargesTaxesPenaltyDto;
 import com.bazaratech.seabaas.dto.ProductResponseDto;
-import com.bazaratech.seabaas.dto.request.CustomerJournalDto;
-import com.bazaratech.seabaas.dto.request.CustomerJournalDto.CreditEntries;
-import com.bazaratech.seabaas.dto.request.CustomerJournalDto.DebitEntries;
+import com.bazaratech.seabaas.dto.request.TransactionJournalDto;
+import com.bazaratech.seabaas.dto.request.TransactionJournalDto.CreditEntries;
+import com.bazaratech.seabaas.dto.request.TransactionJournalDto.DebitEntries;
 import com.bazaratech.seabaas.dto.request.OverdraftContractDto;
 import com.bazaratech.seabaas.dto.request.OverdraftTransactionDto;
 import com.bazaratech.seabaas.dto.response.ChargeResponseBodyDto;
@@ -862,8 +862,8 @@ public class OverdraftService {
 
     private void postJournalMapping(OverdraftContractModel overdraft) throws Exception {
 
-        List<CustomerJournalDto.CreditEntries> creditEntries = new ArrayList<>();
-        List<CustomerJournalDto.DebitEntries> debitEntries = new ArrayList<>();
+        List<TransactionJournalDto.CreditEntries> creditEntries = new ArrayList<>();
+        List<TransactionJournalDto.DebitEntries> debitEntries = new ArrayList<>();
 
         try {
             // get loan product accounting entry details
@@ -893,7 +893,7 @@ public class OverdraftService {
                 }
             });
 
-            CustomerJournalDto customerJournalDto = CustomerJournalDto.builder()
+            TransactionJournalDto transactionJournalDto = TransactionJournalDto.builder()
                     .requestId(UUID.randomUUID().toString())
                     .initiatedBy(SYSTEM_NAME)
                     .approvedBy(SYSTEM_NAME)
@@ -914,7 +914,7 @@ public class OverdraftService {
                     .debitEntries(debitEntries)
                     .build();
 
-            JournalResponseStatus response = loanDisbursementService.postJournalEntry(customerJournalDto);
+            JournalResponseStatus response = loanDisbursementService.postJournalEntry(transactionJournalDto);
             log.info("Overdraft Creation | Overdraft mapping journal posted | ", response);
 
         } catch (Exception e) {
@@ -925,8 +925,8 @@ public class OverdraftService {
 
     private void postJournalWithdrawal(OverdraftContractModel overdraft, BigDecimal amount) throws Exception {
 
-        List<CustomerJournalDto.CreditEntries> creditEntries = new ArrayList<>();
-        List<CustomerJournalDto.DebitEntries> debitEntries = new ArrayList<>();
+        List<TransactionJournalDto.CreditEntries> creditEntries = new ArrayList<>();
+        List<TransactionJournalDto.DebitEntries> debitEntries = new ArrayList<>();
 
         try {
             // get loan product accounting entry details
@@ -958,7 +958,7 @@ public class OverdraftService {
                 }
             });
 
-            CustomerJournalDto customerJournalDto = CustomerJournalDto.builder()
+            TransactionJournalDto transactionJournalDto = TransactionJournalDto.builder()
                     .requestId(UUID.randomUUID().toString())
                     .initiatedBy(SYSTEM_NAME)
                     .approvedBy(SYSTEM_NAME)
@@ -979,7 +979,7 @@ public class OverdraftService {
                     .debitEntries(debitEntries)
                     .build();
 
-            JournalResponseStatus response = loanDisbursementService.postJournalEntry(customerJournalDto);
+            JournalResponseStatus response = loanDisbursementService.postJournalEntry(transactionJournalDto);
             log.info("Overdraft Creation | Overdraft withdrawal journal posted | ", response);
         } catch (Exception e) {
             log.error("Overdraft Creation | Overdraft withdrawal journal  | " + amount + " ", e);
@@ -989,8 +989,8 @@ public class OverdraftService {
 
     private void postJournalPrincipalRepayment(OverdraftContractModel overdraft, BigDecimal amount) throws Exception {
 
-        List<CustomerJournalDto.CreditEntries> creditEntries = new ArrayList<>();
-        List<CustomerJournalDto.DebitEntries> debitEntries = new ArrayList<>();
+        List<TransactionJournalDto.CreditEntries> creditEntries = new ArrayList<>();
+        List<TransactionJournalDto.DebitEntries> debitEntries = new ArrayList<>();
 
         try {
             // get loan product accounting entry details
@@ -1022,7 +1022,7 @@ public class OverdraftService {
                 }
             });
 
-            CustomerJournalDto customerJournalDto = CustomerJournalDto.builder()
+            TransactionJournalDto transactionJournalDto = TransactionJournalDto.builder()
                     .requestId(UUID.randomUUID().toString())
                     .initiatedBy(SYSTEM_NAME)
                     .approvedBy(SYSTEM_NAME)
@@ -1043,7 +1043,7 @@ public class OverdraftService {
                     .debitEntries(debitEntries)
                     .build();
 
-            JournalResponseStatus response = loanDisbursementService.postJournalEntry(customerJournalDto);
+            JournalResponseStatus response = loanDisbursementService.postJournalEntry(transactionJournalDto);
             log.info("Overdraft Principal Repayment | Overdraft withdrawal journal posted | ", response);
 
         } catch (Exception e) {
@@ -1054,8 +1054,8 @@ public class OverdraftService {
 
     private void postJournalInterestRepayment(OverdraftContractModel overdraft, BigDecimal amount) throws Exception {
 
-        List<CustomerJournalDto.CreditEntries> creditEntries = new ArrayList<>();
-        List<CustomerJournalDto.DebitEntries> debitEntries = new ArrayList<>();
+        List<TransactionJournalDto.CreditEntries> creditEntries = new ArrayList<>();
+        List<TransactionJournalDto.DebitEntries> debitEntries = new ArrayList<>();
 
         try {
             // get loan product accounting entry details
@@ -1086,7 +1086,7 @@ public class OverdraftService {
                 }
             });
 
-            CustomerJournalDto customerJournalDto = CustomerJournalDto.builder()
+            TransactionJournalDto transactionJournalDto = TransactionJournalDto.builder()
                     .requestId(UUID.randomUUID().toString())
                     .initiatedBy(SYSTEM_NAME)
                     .approvedBy(SYSTEM_NAME)
@@ -1107,7 +1107,7 @@ public class OverdraftService {
                     .debitEntries(debitEntries)
                     .build();
 
-            JournalResponseStatus response = loanDisbursementService.postJournalEntry(customerJournalDto);
+            JournalResponseStatus response = loanDisbursementService.postJournalEntry(transactionJournalDto);
             log.info("Overdraft Creation | Overdraft Interest Repayment journal posted | ", response);
 
         } catch (Exception e) {
@@ -1118,8 +1118,8 @@ public class OverdraftService {
 
     private void postJournalPenaltyRepayment(OverdraftContractModel overdraft, BigDecimal amount) throws Exception {
 
-        List<CustomerJournalDto.CreditEntries> creditEntries = new ArrayList<>();
-        List<CustomerJournalDto.DebitEntries> debitEntries = new ArrayList<>();
+        List<TransactionJournalDto.CreditEntries> creditEntries = new ArrayList<>();
+        List<TransactionJournalDto.DebitEntries> debitEntries = new ArrayList<>();
 
         try {
             // get loan product accounting entry details
@@ -1151,7 +1151,7 @@ public class OverdraftService {
                 }
             });
 
-            CustomerJournalDto customerJournalDto = CustomerJournalDto.builder()
+            TransactionJournalDto transactionJournalDto = TransactionJournalDto.builder()
                     .requestId(UUID.randomUUID().toString())
                     .initiatedBy(SYSTEM_NAME)
                     .approvedBy(SYSTEM_NAME)
@@ -1172,7 +1172,7 @@ public class OverdraftService {
                     .debitEntries(debitEntries)
                     .build();
 
-            JournalResponseStatus response = loanDisbursementService.postJournalEntry(customerJournalDto);
+            JournalResponseStatus response = loanDisbursementService.postJournalEntry(transactionJournalDto);
             log.info("Overdraft Creation | Overdraft Penalty Repayment journal posted | ", response);
 
         } catch (Exception e) {
@@ -1183,8 +1183,8 @@ public class OverdraftService {
 
     private void postJournalInterestAccural(OverdraftContractModel overdraft, BigDecimal amount) throws Exception {
 
-        List<CustomerJournalDto.CreditEntries> creditEntries = new ArrayList<>();
-        List<CustomerJournalDto.DebitEntries> debitEntries = new ArrayList<>();
+        List<TransactionJournalDto.CreditEntries> creditEntries = new ArrayList<>();
+        List<TransactionJournalDto.DebitEntries> debitEntries = new ArrayList<>();
 
         try {
             // get loan product accounting entry details
@@ -1216,7 +1216,7 @@ public class OverdraftService {
 
             });
 
-            CustomerJournalDto customerJournalDto = CustomerJournalDto.builder()
+            TransactionJournalDto transactionJournalDto = TransactionJournalDto.builder()
                     .requestId(UUID.randomUUID().toString())
                     .initiatedBy(SYSTEM_NAME)
                     .approvedBy(SYSTEM_NAME)
@@ -1237,7 +1237,7 @@ public class OverdraftService {
                     .debitEntries(debitEntries)
                     .build();
 
-            JournalResponseStatus response = loanDisbursementService.postJournalEntry(customerJournalDto);
+            JournalResponseStatus response = loanDisbursementService.postJournalEntry(transactionJournalDto);
             log.info("Overdraft Interest Accural | Overdraft Interest journal posted | ", response);
 
         } catch (Exception e) {
@@ -1272,8 +1272,8 @@ public class OverdraftService {
             Collection<ChargesTaxesPenaltyDto> chargesTaxesPenaltyDto,
             BigDecimal principal, String accessToken) {
 
-        List<CustomerJournalDto.CreditEntries> creditEntries = new ArrayList<>();
-        List<CustomerJournalDto.DebitEntries> debitEntries = new ArrayList<>();
+        List<TransactionJournalDto.CreditEntries> creditEntries = new ArrayList<>();
+        List<TransactionJournalDto.DebitEntries> debitEntries = new ArrayList<>();
 
         try {
             chargesTaxesPenaltyDto.stream()
@@ -1290,7 +1290,7 @@ public class OverdraftService {
                                     chargeResponseBodyDto.getData().getCharge_value(), principal);
 
                             if (totalPayableCharge.compareTo(BigDecimal.ZERO) > 0) {
-                                CustomerJournalDto.CreditEntries chargeCreditEntry = CustomerJournalDto.CreditEntries
+                                TransactionJournalDto.CreditEntries chargeCreditEntry = TransactionJournalDto.CreditEntries
                                         .builder()
                                         .creditAmount(roundBigDecimalAmount(totalPayableCharge))
                                         .creditNarration(String.format(
@@ -1303,7 +1303,7 @@ public class OverdraftService {
 
                                 creditEntries.add(chargeCreditEntry);
 
-                                CustomerJournalDto.DebitEntries chargeDebitEntry = CustomerJournalDto.DebitEntries
+                                TransactionJournalDto.DebitEntries chargeDebitEntry = TransactionJournalDto.DebitEntries
                                         .builder()
                                         .debitAmount(roundBigDecimalAmount(totalPayableCharge))
                                         .debitNarration(String.format(
@@ -1318,7 +1318,7 @@ public class OverdraftService {
                         }
                     });
 
-            CustomerJournalDto customerJournalDto = CustomerJournalDto.builder()
+            TransactionJournalDto transactionJournalDto = TransactionJournalDto.builder()
                     .requestId(UUID.randomUUID().toString())
                     .initiatedBy(SYSTEM_NAME)
                     .approvedBy(SYSTEM_NAME)
@@ -1339,7 +1339,7 @@ public class OverdraftService {
                     .debitEntries(debitEntries)
                     .build();
 
-            JournalResponseStatus response = loanDisbursementService.postJournalEntry(customerJournalDto);
+            JournalResponseStatus response = loanDisbursementService.postJournalEntry(transactionJournalDto);
             log.info("Overdraft Charges | Overdraft charge journal posted | ", response);
         } catch (Exception e) {
             log.error("Overdraft charges | Overdraft charges journal  | ", e);
@@ -1352,8 +1352,8 @@ public class OverdraftService {
             Collection<ChargesTaxesPenaltyDto> chargesTaxesPenaltyDto,
             BigDecimal principal, String accessToken) {
 
-        List<CustomerJournalDto.CreditEntries> creditEntries = new ArrayList<>();
-        List<CustomerJournalDto.DebitEntries> debitEntries = new ArrayList<>();
+        List<TransactionJournalDto.CreditEntries> creditEntries = new ArrayList<>();
+        List<TransactionJournalDto.DebitEntries> debitEntries = new ArrayList<>();
 
         try {
             chargesTaxesPenaltyDto.stream()
@@ -1367,7 +1367,7 @@ public class OverdraftService {
                                     BigDecimal totalPayableTax = loanDisbursementService.calculateTotalPayableTaxChargeOnLoan(taxResponseBodyDto.getData().getTax_values(), principal);
 
                             if (totalPayableTax.compareTo(BigDecimal.ZERO) > 0) {
-                                CustomerJournalDto.CreditEntries chargeCreditEntry = CustomerJournalDto.CreditEntries
+                                TransactionJournalDto.CreditEntries chargeCreditEntry = TransactionJournalDto.CreditEntries
                                         .builder()
                                         .creditAmount(roundBigDecimalAmount(totalPayableTax))
                                         .creditNarration(String.format(
@@ -1380,7 +1380,7 @@ public class OverdraftService {
 
                                 creditEntries.add(chargeCreditEntry);
 
-                                CustomerJournalDto.DebitEntries chargeDebitEntry = CustomerJournalDto.DebitEntries
+                                TransactionJournalDto.DebitEntries chargeDebitEntry = TransactionJournalDto.DebitEntries
                                         .builder()
                                         .debitAmount(roundBigDecimalAmount(totalPayableTax))
                                         .debitNarration(String.format(
@@ -1395,7 +1395,7 @@ public class OverdraftService {
                         }
                     });
 
-            CustomerJournalDto customerJournalDto = CustomerJournalDto.builder()
+            TransactionJournalDto transactionJournalDto = TransactionJournalDto.builder()
                     .requestId(UUID.randomUUID().toString())
                     .initiatedBy(SYSTEM_NAME)
                     .approvedBy(SYSTEM_NAME)
@@ -1416,7 +1416,7 @@ public class OverdraftService {
                     .debitEntries(debitEntries)
                     .build();
 
-            JournalResponseStatus response = loanDisbursementService.postJournalEntry(customerJournalDto);
+            JournalResponseStatus response = loanDisbursementService.postJournalEntry(transactionJournalDto);
             log.info("Overdraft Tax | Overdraft tax journal posted | ", response);
         } catch (Exception e) {
             log.error("Overdraft Tax | Overdraft tax journal  | ", e);

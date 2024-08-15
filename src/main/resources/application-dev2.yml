@@ -7,8 +7,8 @@ client:
         customer-account-balance-uri: ${CUSTOMER_ACCOUNT_URL:/Accounts/DoBalanceEnquiryByAccountNo}
         customer-account-name-enquiry-uri: ${CUSTOMER_ACCOUNT_URL:/Accounts/DoNameEnquiryByAccountNo}
         customer-bulk-journal-creation-uri: ${CUSTOMER_JOURNAL_ENTRY_CREATION_URI:/postjournalBulk}
-        customer-journal-entry-creation-endpoint: ${CAMS_POST_JOURNAL_API_URL:https://dev2-peerless-seabaas-centraljournalposting.sterling.ng}
-        customer-journal-entry-creation-uri: ${CUSTOMER_JOURNAL_ENTRY_CREATION_URI:/postjournal/postloan}
+        transaction-journal-entry-creation-endpoint: ${CAMS_POST_JOURNAL_API_URL:https://dev2-peerless-seabaas-centraljournalposting.sterling.ng}
+        transaction-journal-entry-creation-uri: ${CUSTOMER_JOURNAL_ENTRY_CREATION_URI:/postjournal/postloan}
         fetch-charge-uri: ${FETCH_CHARGE_URI:/v1/charges}
         fetch-chargeAndTaxes-endpoint: ${PRODUCT_MGMT_API_URL:https://dev2-product-mgt-api.sterling.ng}
         fetch-product-endpoint: ${CREDIT_FACTORY_API_URL:https://dev2-loan-credit-factory-msa-be.sterling.ng}

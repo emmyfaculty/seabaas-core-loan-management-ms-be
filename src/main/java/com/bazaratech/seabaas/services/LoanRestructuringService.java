@@ -7,7 +7,7 @@ import com.bazaratech.seabaas.client.user.UserProfileDto;
 import com.bazaratech.seabaas.configs.PropConfigs;
 import com.bazaratech.seabaas.corporate.services.CorporateLoanService;
 import com.bazaratech.seabaas.dto.*;
-import com.bazaratech.seabaas.dto.request.CustomerJournalDto;
+import com.bazaratech.seabaas.dto.request.TransactionJournalDto;
 import com.bazaratech.seabaas.dto.request.LoanCheckerRequestDto;
 import com.bazaratech.seabaas.dto.request.LoanRestructureRequestDto;
 import com.bazaratech.seabaas.dto.request.RequestBodyWrapperDto;
@@ -29,12 +29,12 @@ import jakarta.servlet.http.HttpServletRequest;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.modelmapper.ModelMapper;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.*;
 import java.util.stream.Collectors;
@@ -367,7 +367,7 @@ public class LoanRestructuringService {
                     model.setInterestPaid(obpps.getInterestPaid());
                     model.setPrincipalPaid(obpps.getPrincipalPaid());
                     model.setPaymentStatus(obpps.getPaymentStatus());
-                    model.setDateFullyPaid(LocalDateTime.now());
+                    model.setDateFullyPaid(LocalDate.now());
                     break;
                 }
             }
@@ -566,12 +566,12 @@ public class LoanRestructuringService {
                                      String newLoanAccountNumber, AuditMetaInfoDto auditMetaInfoDto) {
 
         try {
-            CustomerJournalDto customerJournalDto = buildCustomerJournalDto(totalPenalty, interestAccrued, principalOwed,
+            TransactionJournalDto transactionJournalDto = buildCustomerJournalDto(totalPenalty, interestAccrued, principalOwed,
                     newLoanAccountNumber, oldLoan, newLoanRequest,  auditMetaInfoDto, productResponseDto);
             log.info("LoanRestructuringService | Processing loan restructuring outstanding payments for Approver branch [{}]",
                     oldLoan.getReviewerBranch());
 
-            journalResponseStatus = loanDisbursementService.postJournalEntry(customerJournalDto);
+            journalResponseStatus = loanDisbursementService.postJournalEntry(transactionJournalDto);
 
             log.info("LoanLiquidationService | processed loan restructuring journal posting successfully | {}", journalResponseStatus.getJournal_response_body());
         } catch (Exception e) {
@@ -581,11 +581,11 @@ public class LoanRestructuringService {
     }
 
 
-    private CustomerJournalDto buildCustomerJournalDto(BigDecimal totalPenalty, BigDecimal interestAccrued, BigDecimal principalOwed, String newLoanAccountNumber,
-                                                       LoanModel oldLoan, LoanRequestModel newLoanRequest, AuditMetaInfoDto auditMetaInfoDto,
-                                                       ProductResponseDto productResponseDto) {
+    private TransactionJournalDto buildCustomerJournalDto(BigDecimal totalPenalty, BigDecimal interestAccrued, BigDecimal principalOwed, String newLoanAccountNumber,
+                                                          LoanModel oldLoan, LoanRequestModel newLoanRequest, AuditMetaInfoDto auditMetaInfoDto,
+                                                          ProductResponseDto productResponseDto) {
 
-        List<CustomerJournalDto.CreditEntries> creditEntries = new ArrayList<>();
+        List<TransactionJournalDto.CreditEntries> creditEntries = new ArrayList<>();
         BigDecimal totalDebitAmount = BigDecimal.ZERO;
 
 
@@ -610,7 +610,7 @@ public class LoanRestructuringService {
             //TODO: Verify from Bayo how this multiple credit thing works
             accountingEntry.getAccountingEntryLedgers().forEach(ledger -> {
                 if (ledger.getType().equalsIgnoreCase("Credit")) {
-                    CustomerJournalDto.CreditEntries creditEntry = CustomerJournalDto.CreditEntries.builder()
+                    TransactionJournalDto.CreditEntries creditEntry = TransactionJournalDto.CreditEntries.builder()
                             .creditAccountNumber(ledger.getAccountNumber())
                             .creditNarration(String.format("%s - Loan: %s - Loan Ref: %s", AccountEventEnum.PenaltyRepayment, oldLoan.getProductName(), oldLoan.getLoanAccount()))
                             .creditAmount(roundBigDecimalAmount(totalPenalty))
@@ -643,7 +643,7 @@ public class LoanRestructuringService {
             //TODO: Verify from Bayo how this multiple credit thing works
             accountingEntry.getAccountingEntryLedgers().forEach(ledger -> {
                 if (ledger.getType().equalsIgnoreCase("Credit")) {
-                    CustomerJournalDto.CreditEntries creditEntry = CustomerJournalDto.CreditEntries.builder()
+                    TransactionJournalDto.CreditEntries creditEntry = TransactionJournalDto.CreditEntries.builder()
                             .creditAccountNumber(ledger.getAccountNumber())
                             .creditNarration(String.format("%s - Loan: %s - Loan Ref: %s", AccountEventEnum.PenaltyRepayment, oldLoan.getProductName(), oldLoan.getLoanAccount()))
                             .creditAmount(roundBigDecimalAmount(interestAccrued))
@@ -667,7 +667,7 @@ public class LoanRestructuringService {
 //
 //            debitEntries.add(debitEntry);
 
-            CustomerJournalDto.CreditEntries creditEntry = CustomerJournalDto.CreditEntries.builder()
+            TransactionJournalDto.CreditEntries creditEntry = TransactionJournalDto.CreditEntries.builder()
                     .creditAccountNumber(oldLoan.getLoanAccount())
                     .creditNarration(String.format("%s - Loan: %s - Loan Ref: %s", AccountEventEnum.PrincipalRepayment, oldLoan.getProductName(), oldLoan.getLoanAccount()))
                     .creditAmount(roundBigDecimalAmount(principalOwed))
@@ -681,19 +681,19 @@ public class LoanRestructuringService {
         auditMetaInfoDto.setDebitAccountLedgers(newLoanAccountNumber);
 
         String commaSeparatedCreditAccounts = creditEntries.stream()
-                .map(CustomerJournalDto.CreditEntries::getCreditAccountNumber)
+                .map(TransactionJournalDto.CreditEntries::getCreditAccountNumber)
                 .collect(Collectors.joining(","));
 
         auditMetaInfoDto.setCreditAccountLedgers(commaSeparatedCreditAccounts);
 
 
-        CustomerJournalDto.DebitEntries debitEntry = CustomerJournalDto.DebitEntries.builder()
+        TransactionJournalDto.DebitEntries debitEntry = TransactionJournalDto.DebitEntries.builder()
                 .debitAccountNumber(newLoanAccountNumber)
                 .debitNarration(String.format("Loan Restructuring - Loan: %s - Loan Ref: %s", oldLoan.getProductName(), oldLoan.getLoanAccount()))
                 .debitAmount(roundBigDecimalAmount(totalDebitAmount))
                 .build();
 
-        return CustomerJournalDto.builder()
+        return TransactionJournalDto.builder()
                 .requestId(UUID.randomUUID().toString())
                 .initiatedBy(newLoanRequest.getCreatedBy())
                 .approvedBy(newLoanRequest.getReviewedBy())

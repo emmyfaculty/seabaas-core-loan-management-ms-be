@@ -18,6 +18,7 @@ import lombok.Setter;
 import org.hibernate.annotations.GenericGenerator;
 
 import java.io.Serializable;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.UUID;
 import java.math.BigDecimal;
@@ -39,15 +40,15 @@ public class LoanRepaymentScheduleModel implements Serializable {
 
     @Basic(optional = false)
     @Column(name = "lm_due_date")
-    private LocalDateTime dueDate;
+    private LocalDate dueDate;
 
     @Basic(optional = false)
     @Column(name = "lm_date_fully_paid")
-    private LocalDateTime dateFullyPaid;
+    private LocalDate dateFullyPaid;
 
     @Basic(optional = true)
     @Column(name = "lm_grace_period")
-    private LocalDateTime gracePeriod;
+    private LocalDate gracePeriod;
 
     @Basic(optional = false)
     @Column(name = "lm_total_amount")

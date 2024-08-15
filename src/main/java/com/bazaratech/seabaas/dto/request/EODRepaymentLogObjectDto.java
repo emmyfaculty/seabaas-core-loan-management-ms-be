@@ -23,7 +23,7 @@ public class EODRepaymentLogObjectDto {
     private String loanAccountNumber;
 
     @JsonProperty("RepaymentAccountBalance")
-    private String repaymentAccountBalance;
+    private BigDecimal repaymentAccountBalance;
 
     @JsonProperty("RepaymentAccountNumber")
     private String repaymentAccountNumber;

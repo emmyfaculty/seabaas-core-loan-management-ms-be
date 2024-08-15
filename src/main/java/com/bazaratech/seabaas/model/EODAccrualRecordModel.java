@@ -1,18 +1,13 @@
 package com.bazaratech.seabaas.model;
 
 import java.math.BigDecimal;
-import java.time.LocalDateTime;
+import java.time.LocalDate;
 import java.util.UUID;
 
+import com.bazaratech.seabaas.enums.EODStatusEnum;
+import jakarta.persistence.*;
 import org.hibernate.annotations.GenericGenerator;
 
-import jakarta.persistence.Basic;
-import jakarta.persistence.Column;
-import jakarta.persistence.Entity;
-import jakarta.persistence.GeneratedValue;
-import jakarta.persistence.Id;
-import jakarta.persistence.Lob;
-import jakarta.persistence.Table;
 import lombok.Getter;
 import lombok.Setter;
 
@@ -20,7 +15,7 @@ import lombok.Setter;
 @Setter
 @Entity
 @Table(name = "lm_eod_accural_record")
-public class EODAccuralRecordModel {
+public class EODAccrualRecordModel {
     private static final long serialVersionUID = 1L;
 
     @Id
@@ -38,13 +33,14 @@ public class EODAccuralRecordModel {
     private UUID repaymentScheduleId;
 
     @Column(name = "lm_accural_date")
-    private LocalDateTime accuralDate;
+    private LocalDate accrualDate;
 
     @Column(name = "lm_amount")
     private BigDecimal amount;
 
+    @Enumerated(EnumType.STRING)
     @Column(name = "lm_status")
-    private String status;
+    private EODStatusEnum status;
 
     @Column(name = "lm_message")
     private String description;

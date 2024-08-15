@@ -8,7 +8,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 
-@FeignClient(name = "journal-reversal-api", url = "${client.integrations.customer-journal-entry-creation-endpoint}", configuration = FeignClientConfig.class)
+@FeignClient(name = "journal-reversal-api", url = "${client.integrations.transaction-journal-entry-creation-endpoint}", configuration = FeignClientConfig.class)
 public interface JournalTransactionReversalClient {
 
     @PostMapping(value = "${client.integrations.journal-reversal-uri}", consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)

@@ -3,17 +3,13 @@ package com.bazaratech.seabaas.dto.request;
 import java.math.BigDecimal;
 import java.util.List;
 
-import org.checkerframework.checker.units.qual.s;
-
 import com.fasterxml.jackson.annotation.JsonProperty;
 import lombok.Builder;
 import lombok.Data;
-import lombok.Getter;
-import lombok.Setter;
 
 @Builder
 @Data
-public class CustomerJournalDto {
+public class TransactionJournalDto {
 
     private String requestId;
     private String currencyCode;

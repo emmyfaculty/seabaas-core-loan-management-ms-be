@@ -4,6 +4,7 @@ import lombok.Getter;
 import lombok.Setter;
 
 import java.io.Serializable;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.UUID;
 import java.math.BigDecimal;
@@ -35,11 +36,11 @@ public class LoanRepaymentScheduleDto implements Serializable {
     private BigDecimal interest;
     private BigDecimal accuredInterest;
     private LoanRepaymentStatus paymentStatus;
-    private LocalDateTime dueDate;
+    private LocalDate dueDate;
     private String currency;
     private BigDecimal outstandingPrincialBalance;
     private BigDecimal openingPrincialBalance;
-    private LocalDateTime gracePeriod;
+    private LocalDate gracePeriod;
 
 
 

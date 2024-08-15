@@ -30,7 +30,7 @@ public class LoanRepaymentDto {
     private BigDecimal OutstandingPrincipal;
     private Integer outstandingTenor;
     private String loanAccount;
-    private LocalDateTime nextRepaymentDate;
+    private LocalDate nextRepaymentDate;
     private boolean isMoratoriumPeriodActive;
 
 }

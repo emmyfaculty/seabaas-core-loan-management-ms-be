@@ -52,10 +52,10 @@ public class LoanOutstandingBalanceCalculator {
                 .findByLoanIdOrderByDueDateAsc(loan.getLoanId());
 
         List<OutstandingBalPaidPerScheduleDto> balPaidPerScheduleList = new ArrayList<>();
-        LocalDateTime lastDueDateTime = null;
+        LocalDate lastDueDate = null;
 
         if (!loanRepaymentSchedule.isEmpty()) {
-            lastDueDateTime = loanRepaymentSchedule.get(0).getDueDate();
+            lastDueDate = loanRepaymentSchedule.get(0).getDueDate();
         }
 
         HashMap<String, TaxResponseBodyDto> taxResponsesCacheMap = new HashMap<>();
@@ -72,7 +72,7 @@ public class LoanOutstandingBalanceCalculator {
         BigDecimal totalPenaltyCharged =  BigDecimal.ZERO;
         BigDecimal totalPenaltyPaid =  BigDecimal.ZERO;
         BigDecimal pastDueObligationAmount =  BigDecimal.ZERO;
-        LocalDateTime nextScheduledRepayment = null;
+        LocalDate nextScheduledRepayment = null;
 
         boolean seenTheNextScheduledRepayment = false;
         int remainingRepaymentPeriods = 0;
@@ -93,7 +93,7 @@ public class LoanOutstandingBalanceCalculator {
 
                 //Fetch next schedule repayment date
                 if (!seenTheNextScheduledRepayment) {
-                    nextScheduledRepayment = schedule.getDueDate().isAfter(LocalDateTime.now())
+                    nextScheduledRepayment = schedule.getDueDate().isAfter(LocalDate.now())
                             ? schedule.getDueDate() : null;
                     if (nextScheduledRepayment != null) {
                         seenTheNextScheduledRepayment = true;
@@ -103,8 +103,8 @@ public class LoanOutstandingBalanceCalculator {
                 if (schedule.getPaymentStatus().equals(LoanRepaymentStatus.NOT_DUE)) {
                     remainingRepaymentPeriods++;
                 } else {
-                    if (schedule.getDueDate() != null && lastDueDateTime != null && schedule.getDueDate().isAfter(lastDueDateTime)) {
-                        lastDueDateTime = schedule.getDueDate();
+                    if (schedule.getDueDate() != null && lastDueDate != null && schedule.getDueDate().isAfter(lastDueDate)) {
+                        lastDueDate = schedule.getDueDate();
                     }
                     if (schedule.getPaymentStatus().equals(LoanRepaymentStatus.DUE)) {
                         loanOutstandingBalanceDto.setAScheduledRepaymentDue(true);
@@ -171,8 +171,8 @@ public class LoanOutstandingBalanceCalculator {
 
 
             } else {
-                if (schedule.getDueDate() != null && lastDueDateTime != null && schedule.getDueDate().isAfter(lastDueDateTime)) {
-                    lastDueDateTime = schedule.getDueDate();
+                if (schedule.getDueDate() != null && lastDueDate != null && schedule.getDueDate().isAfter(lastDueDate)) {
+                    lastDueDate = schedule.getDueDate();
                 }
             }
         }
@@ -206,7 +206,7 @@ public class LoanOutstandingBalanceCalculator {
         loanOutstandingBalanceDto.setRemainingRepaymentPeriods(remainingRepaymentPeriods);
         loanOutstandingBalanceDto.setRemainingTenorCountInDays(convertRemainingRepaymentFrequencyToTenorInDays(remainingRepaymentPeriods,
                 loan.getRepaymentFrequency(), loan.getCustomTenorDuration()));
-        loanOutstandingBalanceDto.setLastDueDate(lastDueDateTime == null ? null : lastDueDateTime.toLocalDate());
+        loanOutstandingBalanceDto.setLastDueDate(lastDueDate);
         return loanOutstandingBalanceDto;
     }
 
