@@ -253,7 +253,7 @@ public class CommonUtil {
                 return null;
             }
 
-            if (loanRequest.getApplicableTranchMethod().equals(TranchMethodEnum.ScheduledEqualPercentage)) {
+            if (TranchMethodEnum.ScheduledEqualPercentage.equals(loanRequest.getApplicableTranchMethod())) {
                 tranchRequest = tranchModels.stream().findFirst().get();
                 int numberOfTranches = maxPercent / tranchRequest.getPercentage();
                 LocalDate firstTrancheDisbursementDate =
@@ -268,7 +268,7 @@ public class CommonUtil {
                             tranchRequest, index + 1, nextTrancheDisbursementDate);
                     populatedTranchModelList.add(disbursementModel);
                 }
-            } else if (loanRequest.getApplicableTranchMethod().equals(TranchMethodEnum.AdhocTranche)) {
+            } else if (TranchMethodEnum.AdhocTranche.equals(loanRequest.getApplicableTranchMethod())) {
                 tranchRequest = tranchModels.stream().findFirst().get();
                 LocalDateTime scheduledDisbursementDate = loanRequest.getDisburseMethod().equals(DisbursementMethodEnum.ON_APPROVAL) ? LocalDateTime.now() : loanRequest.getDisburseDate().toLocalDateTime();
 
@@ -319,24 +319,9 @@ public class CommonUtil {
         UserProfileDto userProfile = getCurrentUserProfile();
         String userFullname = String.format("%s %s", userProfile.getFirstname(), userProfile.getLastname());
         loanTranchModel.setScheduledDisbursementDate(nextTrancheDisbursementDate);
-        /* loanTranchModel.setDisburseMethod(loanRequest.getDisburseMethod());
-        loanTranchModel.setPercentage(loanTranchModel.getPercentage());
-        loanTranchModel.setTranchId(trancheId);
-        loanTranchModel.setApplicableTranchMethod(loanRequest.getApplicableTranchMethod());
-        loanTranchModel.setTranchTenorPeriod(loanTranchModel.getTranchTenorPeriod());
-        loanTranchModel.setCustomTranchIntervalPeriod(loanTranchModel.getCustomTranchIntervalPeriod());
-        loanTranchModel.setCustomTranchIntervalValue(loanTranchModel.getCustomTranchIntervalValue());
-        loanTranchModel.setTranchFrequency(loanTranchModel.getTranchFrequency());
-        loanTranchModel.setTranchTenorValue(loanTranchModel.getTranchTenorValue());
-        loanTranchModel.setAmount(BigDecimal.valueOf(amount));
-        loanTranchModel.setCreatedBy(userProfile.getUsername());
-        loanTranchModel.setCreatedById(userProfile.getId());
-        loanTranchModel.setDateCreated(LocalDateTime.now());
-        loanTranchModel.setDisbursementStatus(DisbursementStatusEnum.PENDING);
-        */
         if ((loanRequest.getStatus().equals(LoanStatus.APPROVED) &&
-                !loanRequest.getApplicableTranchMethod().equals(TranchMethodEnum.AdhocTranche))
-                || ((loanRequest.getApplicableTranchMethod().equals(TranchMethodEnum.AdhocTranche) && trancheId == 1))) {
+                !TranchMethodEnum.AdhocTranche.equals(loanRequest.getApplicableTranchMethod()))
+                || ((TranchMethodEnum.AdhocTranche.equals(loanRequest.getApplicableTranchMethod()) && trancheId == 1))) {
 
             loanTranchModel.setTranchStatus(TranchStatus.APPROVED);
             loanTranchModel.setReviewedBy(userFullname);
