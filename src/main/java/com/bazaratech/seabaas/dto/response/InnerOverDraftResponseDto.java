@@ -15,7 +15,7 @@ import com.bazaratech.seabaas.enums.OverdraftContractStatus;
     public class InnerOverDraftResponseDto {
         private UUID contractId;
         private String overdraftProduct;
-        private String productId;
+        private UUID productId;
         private OverdraftContractStatus status;
         private String accountNumber;
         private BigDecimal overdraftLimit;
