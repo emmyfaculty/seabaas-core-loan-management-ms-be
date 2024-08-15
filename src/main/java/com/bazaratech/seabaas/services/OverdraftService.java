@@ -124,7 +124,8 @@ public class OverdraftService {
                 ResponseEntity<CasaProductResponseDto> casaProduct = casaProductRetrieverClient.fetchCasaProductDetails(accountdetails.getBody().getValue().getProductId(),
                 CommonUtil.prependBearerToAccessToken(token));  
                
-                if(!casaProduct.getBody().getData().getProduct_type_name().equals("Current")){
+                if(casaProduct.getBody() != null && !casaProduct.getBody().getData().getProduct_type_name().equals("Current")){
+
                     //throw new InternalErrorException("Account is a not a current account");
                     log.error("Overdraft Create | Exception: Account is a not a current account");
                 }
