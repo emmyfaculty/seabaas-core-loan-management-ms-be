@@ -432,6 +432,7 @@ public class EODInterestAccuralService {
                                 "Failed to accrue interest for loan ID [" + loan.getLoanId() + "]"
                                         + CommonUtil.getStackTraceAsString(e, 4));
 
+
                         eodAccrualRecordRepository.save(eodAccuralRecord);
 
                         eodLogDataDto.setActivityStatus(EODStatusEnum.Failed.name());
