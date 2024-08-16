@@ -20,7 +20,6 @@ import com.bazaratech.seabaas.repository.*;
 import com.bazaratech.seabaas.util.CommonUtil;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
-import lombok.SneakyThrows;
 import org.apache.commons.lang3.tuple.ImmutablePair;
 import org.apache.commons.lang3.tuple.Pair;
 import org.slf4j.Logger;
@@ -35,7 +34,6 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
 import java.util.*;
-import java.util.concurrent.atomic.AtomicReference;
 import java.util.stream.Collectors;
 
 import static com.bazaratech.seabaas.util.Constants.*;
@@ -84,7 +82,7 @@ public class EODInterestAccuralService {
                         String token = CommonUtil.getCurrentUserToken();
 
                         EODLogDataDto eodLogDataDtoTemplate = initializeEODActivityLogging(eodRunTriggerDto,
-                                disbursedLoans.size(), EOD_CUSTOMER_LOAN_ACCURALS);
+                                disbursedLoans.size(), EOD_CUSTOMER_LOAN_ACCRUALS);
 
                         log.info("EodActivitiesService | LOANS DUE FOR ACCURAL | COUNT [{}]", disbursedLoans.size());
 

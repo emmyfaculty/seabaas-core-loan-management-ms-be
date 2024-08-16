@@ -272,7 +272,7 @@ public class LoanRestructuringService {
                 systemsAuditUtil.populateSuccessCall(auditLogPublisherService,
                         mapper.writeValueAsString(loanResponse.getLoan()),mapper.writeValueAsString(loanRequestModel),
                         LocalDateTime.now(),"Loan restructuring review",changedFields.toString(), auditMetaInfoDto.getDebitAccountLedgers(),
-                        auditMetaInfoDto.getCreditAccountLedgers(), auditMetaInfoDto.getLoanEntryInformation(), auditMetaInfoDto.getLoanAmount(), auditMetaInfoDto.getLoanProduct(), loanRestructuring.getCustomerId(), loanRestructuring.getAcctNo(), httpServletRequest);
+                        auditMetaInfoDto.getCreditAccountLedgers(), auditMetaInfoDto.getLoanEntryInformation(), auditMetaInfoDto.getLoanAmount(), auditMetaInfoDto.getLoanProductName(), loanRestructuring.getCustomerId(), loanRestructuring.getAcctNo(), httpServletRequest);
             } catch (JsonProcessingException e) {
                 log.info("LoanRestructuringService | reviewLoanRestructuring | Exception: {}", e.getLocalizedMessage());
             }

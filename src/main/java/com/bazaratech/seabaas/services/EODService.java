@@ -6,7 +6,6 @@ import com.bazaratech.seabaas.client.account.management.AccountUpdateResponseDto
 import com.bazaratech.seabaas.client.account.retriever.AccountRetrieverClient;
 import com.bazaratech.seabaas.client.account.retriever.AccountRetrieverResponseDto;
 import com.bazaratech.seabaas.client.audit.AuditLogPublisherService;
-import com.bazaratech.seabaas.client.eod.EODActivityLoggingClient;
 import com.bazaratech.seabaas.client.product.RetrieveProductCreditFactoryDetails;
 import com.bazaratech.seabaas.dto.AccountingEntryDto;
 import com.bazaratech.seabaas.dto.AuditMetaInfoDto;
@@ -91,11 +90,11 @@ public class EODService {
                                 auditMetaInfoDto.getDebitAccountLedgers(),
                                 auditMetaInfoDto.getCreditAccountLedgers(),
                                 auditMetaInfoDto.getLoanEntryInformation(),
-                                auditMetaInfoDto.getLoanAmount(), auditMetaInfoDto.getLoanProduct(), null,
+                                auditMetaInfoDto.getLoanAmount(), auditMetaInfoDto.getLoanProductName(), null,
                                 null, httpServletRequest);
 
                 } catch (Exception ex) {
-                        log.error("Error executing EodService | runEODService |", ex.getMessage());
+                        log.error("Error executing EodService | runEODService |", CommonUtil.getStackTraceAsString(ex, 4));
                 }
 
         }
@@ -370,22 +369,26 @@ public class EODService {
                 LoanRepaymentScheduleModel oldestLoanSchedule = loanRepaymentScheduleRepository
                                 .findOldestUnpaidSchedule(loan.getLoanId());
 
-                int dpd = 0;
+                //What if oldest schdule does not exist?
+                if(oldestLoanSchedule != null) {
 
-                if (oldestLoanSchedule.getGracePeriod().isBefore(LocalDate.now())){
-                        dpd = (int) ChronoUnit.DAYS.between(oldestLoanSchedule.getGracePeriod(), LocalDateTime.now());
-                }
+                        int dpd = 0;
 
-                PerformanceConfigurationModel performanceConfiguration = performanceConfigurationRepository
+                        if (oldestLoanSchedule.getGracePeriod().isBefore(LocalDate.now())) {
+                                dpd = (int) ChronoUnit.DAYS.between(oldestLoanSchedule.getGracePeriod(), LocalDateTime.now());
+                        }
+
+                        PerformanceConfigurationModel performanceConfiguration = performanceConfigurationRepository
                                 .findWhereStartDpdIsGreaterThanEqualAndEndDpdIsLessThanEqual(dpd, dpd);
 
-                log.info("EodActivitiesService | Loan Performance | Loan ID: {} | DPD: {} | Performance Category: {}",
+                        log.info("EodActivitiesService | Loan Performance | Loan ID: {} | DPD: {} | Performance Category: {}",
                                 loan.getLoanId(), dpd, performanceConfiguration);
 
-                if (performanceConfiguration != null) {
-                        loan.setPerformanceCategoryId(performanceConfiguration.getLm_id());
-                        loan.setPerformanceCategoryName(performanceConfiguration.getLm_name());
-                        loanRepository.save(loan);
+                        if (performanceConfiguration != null) {
+                                loan.setPerformanceCategoryId(performanceConfiguration.getLm_id());
+                                loan.setPerformanceCategoryName(performanceConfiguration.getLm_name());
+                                loanRepository.save(loan);
+                        }
                 }
 
         }

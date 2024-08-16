@@ -35,7 +35,6 @@ import lombok.SneakyThrows;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang.StringUtils;
 import org.springframework.beans.BeanUtils;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.ResponseEntity;
 import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Service;
@@ -94,7 +93,7 @@ public class LoanDisbursementService {
         Collection<LoanTranchModel> updatedTranchModels = new HashSet<>();
 
         List<TransactionJournalDto.CreditEntries> principleDisbursementCreditEntries = new ArrayList<>();
-        List<TransactionJournalDto.DebitEntries> principleDisbursementDebitEntries =  new ArrayList<>();;
+        List<TransactionJournalDto.DebitEntries> principleDisbursementDebitEntries =  new ArrayList<>();
         List<TransactionJournalDto.CreditEntries> chargeAndTaxCreditEntries =  new ArrayList<>();
         List<TransactionJournalDto.DebitEntries> chargeAndTaxDebitEntries = new ArrayList<>();
         Collection<ChargeAndTaxModel> chargeAndTaxModels = new HashSet<>();
@@ -323,7 +322,7 @@ public class LoanDisbursementService {
                 updateAdditionalFacilityDetailsWithLoanId(loanRequest.getRequestId(), updatedLoanModel.getLoanId());
 
                 auditMetaInfoDto.setLoanAmount(loanModel.getPrincipal().toString());
-                auditMetaInfoDto.setLoanProduct(loanModel.getPrincipal().toString());
+                auditMetaInfoDto.setLoanProductName(loanModel.getProductName());
                 auditMetaInfoDto.setLoanEntryInformation(loanModel.getLoanId().toString());
             }
 
@@ -378,8 +377,8 @@ public class LoanDisbursementService {
     }
 
     @Transactional
-    private UUID updateLoanRequestAndCreateLoanRecord(LoanRequestModel loanRequest, Collection<LoanTranchModel> loanDisbursementTranches, AuditMetaInfoDto auditMetaInfoDto,
-                                                      Map<String, String> loanMap) {
+    public UUID updateLoanRequestAndCreateLoanRecord(LoanRequestModel loanRequest, Collection<LoanTranchModel> loanDisbursementTranches, AuditMetaInfoDto auditMetaInfoDto,
+                                                     Map<String, String> loanMap) {
         UserProfileDto userProfile = CommonUtil.getCurrentUserProfile();
         UUID loanId = loanRequest.getLoanId();
 
@@ -415,7 +414,7 @@ public class LoanDisbursementService {
             updateAdditionalFacilityDetailsWithLoanId(loanRequest.getRequestId(), updatedLoanModel.getLoanId());
 
             auditMetaInfoDto.setLoanAmount(loanModel.getPrincipal().toString());
-            auditMetaInfoDto.setLoanProduct(loanModel.getPrincipal().toString());
+            auditMetaInfoDto.setLoanProductName(loanModel.getProductName());
             auditMetaInfoDto.setLoanEntryInformation(loanModel.getLoanId().toString());
         }
         return loanId;

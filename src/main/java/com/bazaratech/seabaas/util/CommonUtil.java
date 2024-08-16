@@ -18,6 +18,7 @@ import com.bazaratech.seabaas.configs.PropConfigs;
 import com.bazaratech.seabaas.dto.AccountingEntryDto;
 import com.bazaratech.seabaas.dto.LoanDto;
 import com.bazaratech.seabaas.dto.ProductResponseDto;
+import com.bazaratech.seabaas.dto.SupportingDocumentDto;
 import com.bazaratech.seabaas.dto.request.ImpactedLedgerDto;
 import com.bazaratech.seabaas.dto.request.RequestBodyWrapperDto;
 import com.bazaratech.seabaas.dto.response.ChargeResponseBodyDto;
@@ -112,6 +113,7 @@ public class CommonUtil {
     private final LoanAssetRepository loanAssetRepository;
     private final CollateralDocumentsClient collateralDocumentClient;
     private final LoanRequestRepository loanRequestRepository;
+    private final SupportingDocumentRepository supportingDocumentRepository;
 
     public static Double formatValueToDecimalPrecision(BigDecimal value, String decimalPattern) {
         DecimalFormat decimalFormat = new DecimalFormat(decimalPattern);
@@ -498,7 +500,7 @@ public class CommonUtil {
                                 .stream()
                                 .peek(loanAsset -> {
                                     if (!loanAsset.getIsCashCollateral()) {
-                                        String fileUrl = retrieveCollateralUrl(loanAsset.getDocumentReferenceId(),
+                                        String fileUrl = retrieveDocumentUrl(loanAsset.getDocumentReferenceId(),
                                                 token, collateralDocumentClient);
                                         loanAsset.setFileUrl(fileUrl);
                                     }
@@ -524,6 +526,8 @@ public class CommonUtil {
     }
 
     public LoanResponseBodyDto getLoanResponseBodyDto(LoanRequestModel existingLoanRequest) {
+        String token = getCurrentUserToken();
+
         loanResponse = new LoanResponseBodyDto();
         loanResponse.setLoan(convertModelToDto(existingLoanRequest));
         loanResponse.setLoanAccount(existingLoanRequest.getLoanAccount());
@@ -546,9 +550,9 @@ public class CommonUtil {
         loanResponse.setCreatedOn(existingLoanRequest.getDateCreated());
         loanResponse.setReviewedOn(existingLoanRequest.getReviewedDate());
         loanResponse.setBookedDate(existingLoanRequest.getDateCreated());
+        loanResponse.setSupportingDocuments(retrieveUploadedSupportingDoc(existingLoanRequest, token));
 
         try {
-            String token = getCurrentUserToken();
 
             // Retrieve the loan asset list by request ID
             List<LoanAssetModel> loanAssetList = loanAssetRepository
@@ -572,7 +576,7 @@ public class CommonUtil {
             loanAssetList.forEach(loanAsset -> {
                 if (!loanAsset.getIsCashCollateral()) {
                     // Call getUrl endpoint
-                    String fileUrl = retrieveCollateralUrl(loanAsset.getDocumentReferenceId(), token,
+                    String fileUrl = retrieveDocumentUrl(loanAsset.getDocumentReferenceId(), token,
                             collateralDocumentsClient);
                     loanAsset.setFileUrl(fileUrl);
                 }
@@ -595,8 +599,8 @@ public class CommonUtil {
         return loanResponse;
     }
 
-    public static String retrieveCollateralUrl(UUID documentReferenceId, String token,
-                                               CollateralDocumentsClient collateralDocumentsClient) {
+    public static String retrieveDocumentUrl(UUID documentReferenceId, String token,
+                                             CollateralDocumentsClient collateralDocumentsClient) {
         ResponseEntity<CollateralResponseWrapper> collateralDetails = collateralDocumentsClient
                 .fetchCollaterals(documentReferenceId, token);
 
@@ -610,6 +614,26 @@ public class CommonUtil {
             log.error("Oops! An error occurred while processing your request. Kindly contact systems administrator");
             return null;
         }
+    }
+
+    private List<SupportingDocumentDto> retrieveUploadedSupportingDoc(LoanRequestModel loanRequestModel, String token) {
+
+        List<SupportingDocumentDto> supportingDocumentDtos = new ArrayList<>();
+        List<SupportingDocument> supportingDocumentDtoList = supportingDocumentRepository
+                .findByRequestId(loanRequestModel.getRequestId());
+
+        supportingDocumentDtoList.forEach(supportingDocument -> {
+            // Call getUrl endpoint
+            String url = retrieveDocumentUrl(supportingDocument.getDocumentReferenceId(), token,
+                    collateralDocumentsClient);
+            SupportingDocumentDto supportingDocumentDto = new SupportingDocumentDto();
+            supportingDocumentDto.setUrl(url);
+            supportingDocumentDto.setDocumentReferenceId(supportingDocument.getDocumentReferenceId());
+            supportingDocumentDto.setFileName(supportingDocument.getFileName());
+            supportingDocumentDtos.add(supportingDocumentDto);
+        });
+
+        return supportingDocumentDtos;
     }
 
         public List<DisbursementTrancheResponseDto> formulateDisbursementTrancheResponse(UUID loanId, Boolean isRequest) {
