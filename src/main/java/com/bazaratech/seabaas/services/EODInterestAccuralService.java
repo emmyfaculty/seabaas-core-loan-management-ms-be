@@ -195,7 +195,8 @@ public class EODInterestAccuralService {
                         List<LoanRepaymentScheduleModel> loanRepaymentSchedules = loanRepaymentScheduleRepository.findByLoanIdOrderByDueDateAsc(loan.getLoanId());
 
                         // check if loan is paid off
-                        LoanRepaymentScheduleModel lastSchedule = loanRepaymentSchedules.get(loanRepaymentSchedules.size()-1);
+                        LoanRepaymentScheduleModel lastSchedule = !loanRepaymentSchedules.isEmpty() ? loanRepaymentSchedules.get(loanRepaymentSchedules.size()-1) : null;
+
 
                         Map<Long, LoanRepaymentScheduleModel> repaymentSchedulesForAccrual = new HashMap<>();
 
