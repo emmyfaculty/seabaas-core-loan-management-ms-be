@@ -44,6 +44,6 @@ public class LoanResponseBodyDto {
     private Timestamp disbursedDate;
     private List<LoanAssetModel> collaterals;
     private List<SupportingDocumentDto> supportingDocuments;
-    private Collection<DisbursementTrancheResponseDto> disbursementTranches;
+    private DisbursementTrancheResponseDto disbursementTranches;
     private AdditionalFacilityDetailsModel additionalFacilityDetails;
 }
