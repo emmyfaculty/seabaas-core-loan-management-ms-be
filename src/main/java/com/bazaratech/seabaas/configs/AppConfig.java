@@ -31,7 +31,7 @@ public class AppConfig {
             executor.shutdown();
 
             try {
-                while (!executor.getThreadPoolExecutor().awaitTermination(30, TimeUnit.MINUTES)) {
+                if(!executor.getThreadPoolExecutor().awaitTermination(30, TimeUnit.MINUTES)) {
                     executor.getThreadPoolExecutor().shutdownNow(); // Forceful shutdown if necessary
                     if (!executor.getThreadPoolExecutor().awaitTermination(5, TimeUnit.MINUTES)) {
                         System.err.println("Executor did not terminate");
