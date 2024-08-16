@@ -42,9 +42,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
-import org.springframework.data.domain.Page;
 
 import java.util.HashMap;
 import java.util.List;
@@ -109,14 +107,14 @@ public class EODController {
                         eodTrigger.getActivityName().equalsIgnoreCase(EOD_LOAN_REPAYMENTS))
                 .findFirst().orElse(null);
 
-        EODRunTriggerDto eodRunTriggerLoanAccural = eodRequestDto.stream()
+        EODRunTriggerDto eodRunTriggerLoanAccrual = eodRequestDto.stream()
                 .filter(eodTrigger ->
-                        eodTrigger.getActivityName().equalsIgnoreCase(EOD_CUSTOMER_LOAN_ACCURALS))
+                        eodTrigger.getActivityName().equalsIgnoreCase(EOD_CUSTOMER_LOAN_ACCRUALS))
                 .findFirst().orElse(null);
 
-        EODRunTriggerDto eodRunTriggerOverdraftAccural = eodRequestDto.stream()
+        EODRunTriggerDto eodRunTriggerOverdraftAccrual = eodRequestDto.stream()
                 .filter(eodTrigger ->
-                        eodTrigger.getActivityName().equalsIgnoreCase(EOD_OVERDRAFT_ACCURALS))
+                        eodTrigger.getActivityName().equalsIgnoreCase(EOD_OVERDRAFT_ACCRUALS))
                 .findFirst().orElse(null);
 
         EODRunTriggerDto eodRunTriggerOverdraftCapitalization = eodRequestDto.stream()
@@ -137,10 +135,10 @@ public class EODController {
                                 .findAllByStatus(OverdraftContractStatus.ACTIVE);
 
             eodService.runEODService(httpServletRequest, disbursedLoans, loansDueForRepayment, loanMap);
-            eodInterestAccuralService.processInterestAccrualForDisbursedLoans(disbursedLoans, eodRunTriggerLoanAccural);
+            eodInterestAccuralService.processInterestAccrualForDisbursedLoans(disbursedLoans, eodRunTriggerLoanAccrual);
             eodLoanRepaymentService.processEODForDueRepayments(loansDueForRepayment, eodRunTriggerLoanRepayment);
             //What's happening with this job
-            eodOverdraftService.overDraftEODActivites(activeOverdraftContracts, eodRunTriggerOverdraftAccural, eodRunTriggerOverdraftCapitalization);
+            eodOverdraftService.overDraftEODActivites(activeOverdraftContracts, eodRunTriggerOverdraftAccrual, eodRunTriggerOverdraftCapitalization);
 
 
         }, eodAsyncExecutor);
