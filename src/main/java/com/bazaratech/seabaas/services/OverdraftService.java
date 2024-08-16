@@ -122,8 +122,8 @@ public class OverdraftService {
 
             if (accountdetails.getBody().getValue() != null) {
                 ResponseEntity<CasaProductResponseDto> casaProduct = casaProductRetrieverClient.fetchCasaProductDetails(accountdetails.getBody().getValue().getProductId(),
-                CommonUtil.prependBearerToAccessToken(token));
-
+                CommonUtil.prependBearerToAccessToken(token));  
+               
                 if(casaProduct.getBody() != null && !casaProduct.getBody().getData().getProduct_type_name().equals("Current")){
 
                     //throw new InternalErrorException("Account is a not a current account");
@@ -472,15 +472,25 @@ public class OverdraftService {
                         " Error retreving overdraft product details : " + e.getLocalizedMessage());
             }
 
-            Collection<ChargesTaxesPenaltyDto> chargesTaxesPenaltyDto = productResponseDto.getResponseData()
-                    .getChargeAndTaxResponse().getChargesTaxesPenalties();
+            Collection<ChargesTaxesPenaltyDto> chargesTaxesPenaltyDto = new ArrayList<>();
+
+
             log.info("Overdraft Session: {}", newOverdraftTransaction);
 
             if (newOverdraftTransaction.getTransactionType().toString().equals("Withdrawal")) {
+                
+            if(productResponseDto.getResponseData()
+            .getChargeAndTaxResponse().getChargesTaxesPenalties() != null){
+                chargesTaxesPenaltyDto = productResponseDto.getResponseData()
+                .getChargeAndTaxResponse().getChargesTaxesPenalties();
 
                 applyChargeToOverdraft(overdraftContract, OVERDRAFT_USAGE_EVENT,chargesTaxesPenaltyDto,newOverdraftTransaction.getAmount(), token);
                 applyTaxToOverdraft(overdraftContract, token, chargesTaxesPenaltyDto, newOverdraftTransaction.getAmount(), token);
 
+
+            }
+
+               
                 Optional<OverdraftSessionModel> overdraftSessionPromise = overdraftSessionRepository
                         .findByOverdraftIdAndStatus(overdraftContract.getId(), "ACTIVE");
 

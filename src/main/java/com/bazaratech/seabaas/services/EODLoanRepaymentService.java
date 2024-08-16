@@ -113,13 +113,15 @@ public class EODLoanRepaymentService {
                                 .collect(Collectors.groupingBy(LoanRepaymentScheduleModel::getLoanId));
 
                         //Process by loan id to prevent concurrent modification on the same loan
-                        dueLoanRepaymeentsByLoanId.entrySet().parallelStream().forEach(entry -> {
+                        for (Map.Entry<UUID, List<LoanRepaymentScheduleModel>> entry : dueLoanRepaymeentsByLoanId.entrySet()) {
+                        //dueLoanRepaymeentsByLoanId.entrySet().parallelStream().forEach(entry -> {
 
                                 UUID loanId = entry.getKey();
 
                                 List<LoanRepaymentScheduleModel> dueLoanRepaymentForLoanId = entry.getValue();
 
-                                dueLoanRepaymentForLoanId.forEach(dueLoanRepayment -> {
+                                for(LoanRepaymentScheduleModel dueLoanRepayment : dueLoanRepaymentForLoanId) {
+                                //dueLoanRepaymentForLoanId.forEach(dueLoanRepayment -> {
 
                                         boolean executorIsLast = dueLoanRepayments.size() - (count[0] + 1) == 0;
 
@@ -227,8 +229,8 @@ public class EODLoanRepaymentService {
                                         } finally {
                                                 count[0] += 1;
                                         }
-                                });
-                        });
+                                }
+                        }
                 } catch (Exception ex) {
                         log.error("Error executing EODLoanRepaymentService | processEODForDueRepayments |", ex);
                 }
