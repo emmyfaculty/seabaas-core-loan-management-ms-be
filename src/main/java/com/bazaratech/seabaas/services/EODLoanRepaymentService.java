@@ -199,12 +199,10 @@ public class EODLoanRepaymentService {
                                                 eodRepaymentRecord.setRepaymentScheduleId(dueLoanRepayment.getId());
                                                 eodRepaymentRecord.setAmount(dueLoanRepayment.getTotalAmount());
                                                 eodRepaymentRecord.setStatus(EODStatusEnum.Failed.name());
-                                                eodRepaymentRecord.setDescription(eodErrorMessage);
+                                                eodRepaymentRecord.setDescription(StringUtils.isNotBlank(e.getMessage()) ? e.getMessage() : eodErrorMessage);
                                                 eodRecordRepository.save(eodRepaymentRecord);
 
-                                                EODRepaymentLogObjectDto eodLogObjectDto = new EODRepaymentLogObjectDto();
-
-                                                eodLogObjectDto = EODRepaymentLogObjectDto.builder()
+                                                EODRepaymentLogObjectDto eodLogObjectDto = EODRepaymentLogObjectDto.builder()
                                                         .loanId(loan.getLoanAccount() != null
                                                                 ? loan.getLoanAccount()
                                                                 : "")
@@ -215,8 +213,8 @@ public class EODLoanRepaymentService {
 
                                                 eodLogDataDto.setActivityStatus(EODStatusEnum.Failed.name());
                                                 eodLogDataDto.setTotalFailed(1);
-                                                eodLogDataDto.setLogMessage(String.format("Error processing loan Repayment for %s: %s",
-                                                        loan.getLoanAccount(), eodErrorMessage));
+                                                eodLogDataDto.setLogMessage(String.format("Error processing Repayment for %s: %s",
+                                                        loan.getLoanAccount(), StringUtils.isNotBlank(e.getMessage()) ? e.getMessage() : eodErrorMessage));
 
                                                 eodLogDataDto.setHasActivityRunEnded(executorIsLast);
 
@@ -256,6 +254,7 @@ public class EODLoanRepaymentService {
 
 
                         if(accountDetails == null || accountDetails.getBody() == null || accountDetails.getBody().getValue() == null ) {
+
                                 throw new InternalErrorException(String.format("Repayment Account %s for Loan Account: %s not found", loan.getRepaymentAcct(), loan.getLoanAccount()));
                         }
 
@@ -836,9 +835,9 @@ public class EODLoanRepaymentService {
                 } catch (Exception e) {
                         log.error("EodActivitiesService | Error processing penalty accrual | " + penalty + " ", e);
 
-                        eodMessage = "Penalty repayment failed for [" + loan.getLoanAccount() + "] FAILED | ";
+                        eodMessage = "Penalty repayment failed for [" + loan.getLoanAccount() + "] FAILED | " + CommonUtil.getStackTraceAsString(e, 4);
 
-                        throw new LoanRepaymentException(eodMessage, e);
+                        throw new LoanRepaymentException(eodMessage);
                 }
 
                 return new ImmutablePair<>(eodStatus, eodMessage);
@@ -918,11 +917,11 @@ public class EODLoanRepaymentService {
                         log.info("EodActivitiesService | Interest payment journal posted | {}",
                                         journalResponseStatus.getJournal_response_body());
                 } catch (Exception e) {
-                        eodMessage = "Interest repayment failed for [" + loan.getLoanAccount() + "] ";
+                        eodMessage = "Interest repayment failed for [" + loan.getLoanAccount() + "] " + CommonUtil.getStackTraceAsString(e, 4);
 
                         log.error("EodActivitiesService | Error processing interest payment | " + amountPaid + " ", e);
 
-                        throw  new LoanRepaymentException(eodMessage, e);
+                        throw  new LoanRepaymentException(eodMessage);
                 }
 
                 return new ImmutablePair<>(eodStatus, eodMessage);
@@ -1026,9 +1025,9 @@ public class EODLoanRepaymentService {
                 } catch (Exception e) {
                         log.error("EodActivitiesService | Error processing principal and interest payment | " + principalAmount + " ", e);
 
-                        eodMessage = "Interest repayment failed for [" + loan.getLoanAccount() + "] ";
+                        eodMessage = "Interest repayment failed for [" + loan.getLoanAccount() + "] " + CommonUtil.getStackTraceAsString(e, 4);
 
-                        throw new LoanRepaymentException(eodMessage, e);
+                        throw new LoanRepaymentException(eodMessage);
                 }
 
                 return new ImmutablePair<>(eodStatus, eodMessage);
