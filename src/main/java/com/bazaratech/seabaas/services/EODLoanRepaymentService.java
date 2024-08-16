@@ -134,6 +134,7 @@ public class EODLoanRepaymentService {
                         }
 
 
+
                         ResponseEntity<AccountRetrieverResponseDto> accountDetails = accountRetrieverClient
                                 .fetchAccountDetails(loan.getRepaymentAcct(),
                                         CommonUtil.prependBearerToAccessToken(
