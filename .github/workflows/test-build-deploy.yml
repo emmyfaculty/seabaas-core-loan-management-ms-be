@@ -63,6 +63,9 @@ jobs:
       PROD_AZURE_ACR_URL: ${{ secrets.PROD_AZURE_ACR_URL }}
       PROD_AZURE_ACR_USERNAME: ${{ secrets.PROD_AZURE_ACR_USERNAME }}
       PROD_AZURE_ACR_PASSWORD: ${{ secrets.PROD_AZURE_ACR_PASSWORD }}
+      COSIGN_PRIVATE_KEY: ${{secrets.COSIGN_PRIVATE_KEY}}
+      COSIGN_PASSWORD: ${{secrets.COSIGN_PASSWORD}}
+      COSIGN_PUBLIC_KEY: ${{secrets.COSIGN_PUBLIC_KEY}}
 
   deploy:
     uses: sterling-retailcore-team/workflow-templates/.github/workflows/deploy.yml@main
