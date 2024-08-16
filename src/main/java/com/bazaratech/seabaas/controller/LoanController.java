@@ -193,9 +193,8 @@ public class LoanController {
                     @Content(mediaType = "application/json", schema = @Schema(implementation = ResponseBodyWrapperDto.class)) }),
             @ApiResponse(responseCode = "401",description = "Unauthorized", content = { @Content(schema = @Schema()) })
     })
-    @PostMapping(value = "/tranche-addition/{loanId}",consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
-    public ResponseEntity<ResponseBodyWrapperDto<LoanResponseBodyDto>> addTrancheToLoan(@Valid @PathVariable UUID loanId, @RequestHeader("Authorization") String authorizationHeader,
-                                                                              @RequestBody TrancheRequest trancheRequest, BindingResult result,
+    @PostMapping(value = "/tranche-addition",consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
+    public ResponseEntity<ResponseBodyWrapperDto<LoanResponseBodyDto>> addTrancheToLoan(@RequestBody TrancheRequest trancheRequest, BindingResult result,
                                                                                         HttpServletRequest httpServletRequest) throws JsonProcessingException {
         if (result !=null && result.hasErrors()) {
             // Handle validation errors
@@ -204,7 +203,7 @@ public class LoanController {
             statusDto.setStatusCode("1");
             return ResponseEntity.badRequest().body(new ResponseBodyWrapperDto<>(statusDto,null));
         }
-        return ResponseEntity.ok(corporateLoanService.adHocTrancheAdditionToLoan(loanId, trancheRequest));
+        return ResponseEntity.ok(corporateLoanService.adHocTrancheAdditionToLoan(trancheRequest));
     }
 
     @Operation(summary = "Retrieve performing loan to modify by loanId", description = "Retrieve performing loan to modify by loanId")
@@ -227,8 +226,7 @@ public class LoanController {
             @ApiResponse(responseCode = "401",description = "Unauthorized", content = { @Content(schema = @Schema()) }),
             @ApiResponse(responseCode = "500", content = { @Content(schema = @Schema()) }) })
     @PostMapping(value = "/tranch-approval-action", produces = MediaType.APPLICATION_JSON_VALUE)
-    public ResponseEntity<ResponseBodyWrapperDto<LoanResponseBodyDto>> adhocTranchApprovalAction(@RequestHeader("Authorization") String authorizationHeader,
-                                                                                                 HttpServletRequest httpServletRequest,
+    public ResponseEntity<ResponseBodyWrapperDto<LoanResponseBodyDto>> adhocTranchApprovalAction(HttpServletRequest httpServletRequest,
                                                                                                  @RequestBody TranchCheckerRequestDto request) {
         return ResponseEntity.ok(corporateLoanService.confirmTranchAdditionApprovalAction(request));
     }
@@ -239,8 +237,8 @@ public class LoanController {
             @ApiResponse(responseCode = "401", description = "Unauthorized", content = { @Content(schema = @Schema())}),
             @ApiResponse(responseCode = "500", content = { @Content(schema = @Schema())})})
     @GetMapping(value = "/{loanId}/tranches", produces = MediaType.APPLICATION_JSON_VALUE)
-    public ResponseEntity<ResponseBodyWrapperDto<List<DisbursementTrancheResponseDto>>> getAllTranchesByLoanId(@NotNull @PathVariable("loanId") UUID loanId,
-                                                                            @RequestParam(value = "isRequest") Boolean isRequest) {
+    public ResponseEntity<ResponseBodyWrapperDto<DisbursementTrancheResponseDto>> getAllTranchesByLoanId(@NotNull @PathVariable("loanId") UUID loanId,
+                                                                            @RequestParam(value = "isRequest") boolean isRequest) {
         return ResponseEntity.ok(corporateLoanService.getAllTranchesByLoanId(loanId, isRequest));
     }
 

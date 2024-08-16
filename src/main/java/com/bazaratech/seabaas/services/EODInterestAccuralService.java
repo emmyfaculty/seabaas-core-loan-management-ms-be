@@ -147,7 +147,7 @@ public class EODInterestAccuralService {
 
                 LoanRepaymentScheduleModel dueRepayment = null;
 
-                Pair<List<DebitEntries>, List<CreditEntries>> accountingEntries = new ImmutablePair<>(null, null);
+                Pair<List<DebitEntries>, List<CreditEntries>> accountingEntries = null;
 
                 try {
 
@@ -431,8 +431,6 @@ public class EODInterestAccuralService {
                         eodAccuralRecord.setDescription(
                                 "Failed to accrue interest for loan ID [" + loan.getLoanId() + "]"
                                         + CommonUtil.getStackTraceAsString(e, 4));
-
-
                         eodAccrualRecordRepository.save(eodAccuralRecord);
 
                         eodLogDataDto.setActivityStatus(EODStatusEnum.Failed.name());

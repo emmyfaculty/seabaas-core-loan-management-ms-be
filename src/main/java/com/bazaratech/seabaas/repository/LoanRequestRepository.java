@@ -28,6 +28,8 @@ public interface LoanRequestRepository extends JpaRepository<LoanRequestModel, U
 
     //TODO: Ensure that it returns the newest items first in query results
     List<LoanRequestModel> findByLoanId(UUID loanId);
+    List<LoanRequestModel> findByLoanIdAndLoanRequestTypeIn(UUID loanId, List<LoanRequestType> requestTypes);
+    List<LoanRequestModel> findByRequestIdAndLoanRequestTypeIn(UUID requestId, List<LoanRequestType> requestTypes);
     List<LoanRequestModel> findByLoanIdAndLoanRequestTypeInAndApplicationStage(UUID loanId, List<LoanRequestType> requestTypes, LoanActivityState loanActivityState);
     List<LoanRequestModel> findByRequestIdAndRequestStatus(UUID loanId, RequestStatusEnum active);
     List<LoanRequestModel> findByRequestIdAndStatus(UUID loanRequestId, LoanStatus loanStatus);

@@ -384,6 +384,10 @@ public class LoanModel implements LoanModelInterface, Serializable {
     @Column(name = "lm_is_placement")
     private boolean isPlacement;
 
+    @Column(name = "lm_request_id")
+    @NotNull
+    private UUID requestId;
+
     @JsonManagedReference
     @OneToMany(fetch = FetchType.EAGER,cascade= CascadeType.ALL,mappedBy = "loanId")
     private Collection<LoanRepaymentScheduleModel> loanRepaymentScheduleCollection;
