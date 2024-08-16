@@ -1223,7 +1223,7 @@ public class LoanService {
 
                 loanResponse = commonUtil.getLoanResponseBodyDto(updatedLoanRequest);
 
-                loanResponse.setLoanMaturityDate(Timestamp.valueOf(loanMap.get("MaturityDate")));
+                loanResponse.setLoanMaturityDate(Timestamp.valueOf(loanMap.getOrDefault("MaturityDate",null)));
                 commonUtil.logLoanActivities(requestId, "DISBURSED", "Individual loan approved and disbursed by " + userProfile.getFirstname(), userProfile, "PERFORMING", loanActivityRepository);
             }
 

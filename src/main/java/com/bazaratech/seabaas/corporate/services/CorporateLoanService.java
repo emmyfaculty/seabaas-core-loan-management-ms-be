@@ -884,7 +884,7 @@ public class CorporateLoanService {
                 emailNotificationService.sendEmailNotificationOnSuccessfulLoanApprovalAction(loan);
 
                 loanResponse = commonUtil.getLoanResponseBodyDto(updatedLoanRequest);
-                loanResponse.setLoanMaturityDate(Timestamp.valueOf(loanMap.get("MaturityDate")));
+                loanResponse.setLoanMaturityDate(Timestamp.valueOf(loanMap.getOrDefault("MaturityDate", null)));
                 commonUtil.logLoanActivities(requestId, "DISBURSED", loanResponse.getLoanTypeName() + " loan approved and disbursed by " + userProfile.getFirstname(), userProfile, "PERFORMING",loanActivityRepository);
                 systemsAuditUtil.populateSuccessCall(auditLogPublisherService, "", "", startTime, "loan-approval-disbursement", loanMap.toString(), CommonUtil.safeUUIDConverter(loan.getLoanId()), loan.getCustomerId(), loan.getAcctNo(),loan.getPrincipal().toString(),loan.getProductName(),loan.getCustomerId(),loan.getAcctNo(), httpServletRequest);
             }
