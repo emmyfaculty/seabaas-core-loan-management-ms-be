@@ -22,6 +22,7 @@ import com.bazaratech.seabaas.repository.*;
 import com.bazaratech.seabaas.util.CommonUtil;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
+import org.apache.commons.lang.StringUtils;
 import org.apache.commons.lang3.tuple.ImmutablePair;
 import org.apache.commons.lang3.tuple.Pair;
 import org.slf4j.Logger;
@@ -88,10 +89,11 @@ public class EODInterestAccuralService {
 
                         log.info("EodActivitiesService | LOANS DUE FOR ACCURAL | COUNT [{}]", disbursedLoans.size());
 
-                        final int[] count = {0};
-                        final Boolean[] executorIsLast = {false};
+                        int count = 0;
+                        boolean executorIsLast = false;
 
-                        disbursedLoans.parallelStream().forEach(loan -> {
+                        //disbursedLoans.parallelStream().forEach(loan -> {
+                        for(LoanModel loan : disbursedLoans) {
 
                                 EODLogDataDto eodLogDataDto = new EODLogDataDto();
 
@@ -99,14 +101,14 @@ public class EODInterestAccuralService {
 
                                 try {
 
-                                        if (count[0] == disbursedLoans.size() - 1) {
-                                                executorIsLast[0] = true;
+                                        if (count == disbursedLoans.size() - 1) {
+                                                executorIsLast = true;
                                         }
 
-                                        eodLogDataDto = calculateInterestAccrued(loan, executorIsLast[0], eodLogDataDto, token);
+                                        eodLogDataDto = calculateInterestAccrued(loan, executorIsLast, eodLogDataDto, token);
 
 
-                                        eodLogDataDto.setHasActivityRunEnded(executorIsLast[0]);
+                                        eodLogDataDto.setHasActivityRunEnded(executorIsLast);
                                         eodLogDataDto.setTimeStamp(LocalDateTime.now());
                                         logEODActivity(eodLogDataDto);
 
@@ -123,15 +125,15 @@ public class EODInterestAccuralService {
                                         eodLogDataDto.setLogObjects(List.of(eodLogObjectDto));
 
                                         eodLogDataDto.setTotalFailed(1);
-                                        eodLogDataDto.setHasActivityRunEnded(executorIsLast[0]);
+                                        eodLogDataDto.setHasActivityRunEnded(executorIsLast);
                                         eodLogDataDto.setTimeStamp(LocalDateTime.now());
                                         logEODActivity(eodLogDataDto);
 
                                 }
 
-                                count[0] += 1;
+                                count += 1;
 
-                        });
+                        }
                 } catch(Exception ex) {
                         log.error("Error executing EODInterestAccrualService | processInterestAccrualForDisbursedLoans | {}", ex.getMessage());
                 }
@@ -549,7 +551,10 @@ public class EODInterestAccuralService {
                         return null;
                 }
 
-                accountingEntry.get().getAccountingEntryLedgers().forEach(ledger -> {
+                accountingEntry.get().getAccountingEntryLedgers()
+                                //Filter for empty ledgers
+                                .stream().filter(ledger -> StringUtils.isNotBlank(ledger.getAccountNumber()))
+                                .forEach(ledger -> {
                         if (ledger.getType().equalsIgnoreCase("Debit")) {
                                 DebitEntries debitEntry = DebitEntries.builder()
                                                 .debitAccountNumber(ledger.getAccountNumber())
@@ -571,13 +576,13 @@ public class EODInterestAccuralService {
                 });
 
                 //Validate correctness of ledger entries
-                if(debitEntries.isEmpty()) { //The debit entries for the ledger have to be populated
+                if(debitEntries.isEmpty() ) { //The debit entries for the ledger have to be populated
 
-                     throw new LoanAccrualException(String.format("Interest Accrual failed - Loan Product: %s - accrual receivable ledger not provided - Loan Ref: %s", loan.getProductName(), loan.getLoanAccount()));
+                     throw new LoanAccrualException(String.format("Interest Accrual failed - Loan Product: %s - accrual receivable ledger is missing - Loan Ref: %s", loan.getProductName(), loan.getLoanAccount()));
 
                 } else if(creditEntries.isEmpty()) { //The credit entries for the ledger have to be populated
 
-                        throw new LoanAccrualException(String.format("Interest Accrual failed - Loan Product: %s - accrual revenue ledger not provided - Loan Ref: %s", loan.getProductName(), loan.getLoanAccount()));
+                        throw new LoanAccrualException(String.format("Interest Accrual failed - Loan Product: %s - accrual revenue ledger is missing - Loan Ref: %s", loan.getProductName(), loan.getLoanAccount()));
 
                 } else if(debitEntries.size() != creditEntries.size()) { //The number of debit and credit entries have to be the same
                         throw new LoanAccrualException(String.format("Interest Accrual failed - Loan Product: %s - mismatch number of debit ledgers are not equal to number of credit ledgers - Loan Ref: %s", loan.getProductName(), loan.getLoanAccount()));
