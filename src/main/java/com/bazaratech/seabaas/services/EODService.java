@@ -6,7 +6,6 @@ import com.bazaratech.seabaas.client.account.management.AccountUpdateResponseDto
 import com.bazaratech.seabaas.client.account.retriever.AccountRetrieverClient;
 import com.bazaratech.seabaas.client.account.retriever.AccountRetrieverResponseDto;
 import com.bazaratech.seabaas.client.audit.AuditLogPublisherService;
-import com.bazaratech.seabaas.client.eod.EODActivityLoggingClient;
 import com.bazaratech.seabaas.client.product.RetrieveProductCreditFactoryDetails;
 import com.bazaratech.seabaas.dto.AccountingEntryDto;
 import com.bazaratech.seabaas.dto.AuditMetaInfoDto;
@@ -91,7 +90,7 @@ public class EODService {
                                 auditMetaInfoDto.getDebitAccountLedgers(),
                                 auditMetaInfoDto.getCreditAccountLedgers(),
                                 auditMetaInfoDto.getLoanEntryInformation(),
-                                auditMetaInfoDto.getLoanAmount(), auditMetaInfoDto.getLoanProduct(), null,
+                                auditMetaInfoDto.getLoanAmount(), auditMetaInfoDto.getLoanProductName(), null,
                                 null, httpServletRequest);
 
                 } catch (Exception ex) {

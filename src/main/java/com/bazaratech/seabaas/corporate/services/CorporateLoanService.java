@@ -838,7 +838,18 @@ public class CorporateLoanService {
         // check if loan disbursement is set to disbursed on SCHEDULED_DISBURSEMENT_DATE or upon approval
         try {
 
-            if (disbursementMethodService.isDisbursementDateRequired(existingLoanRequest.getDisburseMethod()) &&
+            if (existingLoanRequest.getInitiateDisbursement() != null && !existingLoanRequest.getInitiateDisbursement()) {
+
+                updatedLoanRequest = changeLoanObjectStatusToApproved(request.getApprovalStatus(), request.getApproverComment(), userProfile, existingLoanRequest, token, propConfigs);
+                createLoanRecordWithoutDisbursement(updatedLoanRequest);
+                loanRequestRepository.save(updatedLoanRequest);
+                loanResponse = commonUtil.getLoanResponseBodyDto(updatedLoanRequest);
+
+                commonUtil.logLoanActivities(requestId, "APPROVED",
+                        "Corporate loan " + updatedLoanRequest.getLoanRequestType().toString() + " reviewed by " + userProfile.getFirstname(),
+                        userProfile, "PERFORMING", loanActivityRepository);
+
+            } else if (disbursementMethodService.isDisbursementDateRequired(existingLoanRequest.getDisburseMethod()) &&
                     (existingLoanRequest.getDisburseDate()).compareTo(Timestamp.valueOf(LocalDateTime.now())) > 0) {
                 updatedLoanRequest = changeLoanObjectStatusToApproved(request.getApprovalStatus(), request.getApproverComment(), userProfile, existingLoanRequest, token, propConfigs);
                 updatedLoanRequest.setDisburseDate(Timestamp.valueOf(existingLoanRequest.getDisburseDate().toString()));
@@ -856,12 +867,6 @@ public class CorporateLoanService {
                 systemsAuditUtil.populateSuccessCall(auditLogPublisherService, "", "", startTime, "review-loan", loanMap.toString(), CommonUtil.safeUUIDConverter(loan.getLoanId()), loan.getCustomerId(), loan.getAcctNo(),loan.getPrincipal().toString(),loan.getProductName(),loan.getCustomerId(),loan.getAcctNo(), httpServletRequest);
                 commonUtil.logLoanActivities(requestId, "APPROVED", "Corporate loan booking reviewed by " + userProfile.getFirstname(), userProfile, "DISBURSEMENT", loanActivityRepository);
 
-            } else if (existingLoanRequest.getDisburseMethod().equals(DisbursementMethodEnum.NO_DISBURSEMENT)) {
-                updatedLoanRequest = changeLoanObjectStatusToApproved(request.getApprovalStatus(), request.getApproverComment(), userProfile, existingLoanRequest, token, propConfigs);
-                createLoanRecordWithoutDisbursement(updatedLoanRequest);
-                loanRequestRepository.save(updatedLoanRequest);
-                loanResponse = commonUtil.getLoanResponseBodyDto(updatedLoanRequest);
-                commonUtil.logLoanActivities(requestId, "APPROVED", "Individual loan " + updatedLoanRequest.getLoanRequestType().toString() + " reviewed by " + userProfile.getFirstname(), userProfile, "DISBURSEMENT", loanActivityRepository);
             } else {
                 //update the loan object and send the update loan object to "disbursementToCustomer" method. At this stage, we should persist the changes to DB until loan is fully disbursed
                 updatedLoanRequest = changeLoanObjectStatusToApproved(request.getApprovalStatus(), request.getApproverComment(), userProfile, existingLoanRequest, token, propConfigs);
@@ -1592,6 +1597,7 @@ public class CorporateLoanService {
         generateRepaymentSchedule(createdLoan.getLoanId());
 
         loanRequest.setLoanId(loanModel.getLoanId());
+        loanRequest.setRequestStatus(RequestStatusEnum.INACTIVE);
         loanRequest.setLoanMaturityDate(loanModel.getLoanMaturityDate());
     }
 
