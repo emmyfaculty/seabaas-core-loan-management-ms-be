@@ -376,7 +376,7 @@ public class LoanLiquidationService {
 
             systemsAuditUtil.populateSuccessCall(auditLogPublisherService, mapper.writeValueAsString(requestReviewDto)
                     ,mapper.writeValueAsString(loan), LocalDateTime.now(),"Review partial loan liquidation", changedFields.toString(), auditMetaInfoDto.getDebitAccountLedgers(), auditMetaInfoDto.getCreditAccountLedgers(),  loan.getLoanId().toString(),
-                    loan.getPrincipal().toString(), loan.getProductId().toString(), loan.getCustomerId(), loan.getAcctNo(), httpServletRequest);
+                    loan.getPrincipal().toString(), loan.getProductName(), loan.getCustomerId(), loan.getAcctNo(), httpServletRequest);
 
             commonUtil.logLoanActivities(loan.getLoanId(), loanActivityState, loanActivityComment + userProfileDto.getFirstname(), userProfileDto, loanActivityNextAction, loanActivityRepository);
             return new ResponseBodyWrapperDto<>(createResponseStatusDto(), responseMessage);
@@ -386,7 +386,7 @@ public class LoanLiquidationService {
                 systemsAuditUtil.populateUnsuccessfulCall(auditLogPublisherService,
                         mapper.writeValueAsString(requestReviewDto), mapper.writeValueAsString(loan == null ? "" : loan), LocalDateTime.now(),
                         "Review full loan liquidation", changedFields.toString(), auditMetaInfoDto.getDebitAccountLedgers(), auditMetaInfoDto.getCreditAccountLedgers(),
-                        loan == null ? "" : loan.getLoanId().toString(), loan == null ? "" : loan.getPrincipal().toString(), loan == null ? "" : loan.getProductId().toString(), "", "", httpServletRequest);
+                        loan == null ? "" : loan.getLoanId().toString(), loan == null ? "" : loan.getPrincipal().toString(), loan == null ? "" : loan.getProductName(), "", "", httpServletRequest);
             } catch (Exception e) {
                 log.info("LoanLiquidationService | ReviewPartialLoanLiquidation : An exception occurred while posting unsuccessful audit log | error message : {}", e.getMessage(), e);
             }

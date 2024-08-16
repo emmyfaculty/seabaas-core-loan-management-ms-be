@@ -1,8 +1,11 @@
 package com.bazaratech.seabaas.model;
 
+import com.bazaratech.seabaas.enums.DocumentStatus;
+import com.bazaratech.seabaas.enums.LoanRequestType;
 import jakarta.persistence.*;
 import lombok.Getter;
 import lombok.Setter;
+import org.hibernate.annotations.GenericGenerator;
 
 import java.time.LocalDateTime;
 import java.util.UUID;
@@ -14,13 +17,15 @@ import java.util.UUID;
 public class SupportingDocument {
 
     @Id
-    @Column(name = "lm_id", nullable = false)
+    @GeneratedValue(generator = "uuid2")
+    @GenericGenerator(name = "uuid2", strategy = "uuid2")
+    @Column(name = "lm_id", columnDefinition = "BINARY(16)")
     private UUID id;
 
     @Column(name = "lm_loan_id", nullable = false)
     private UUID loanId;
 
-    @Column(name = "lm_request_id", nullable = false)
+    @Column(name = "lm_request_id", nullable = true)
     private UUID requestId;
 
     @Column(name = "lm_url")
@@ -33,7 +38,8 @@ public class SupportingDocument {
     private UUID documentReferenceId;
 
     @Column(name = "lm_status", length = 50)
-    private String status;
+    @Enumerated(value = EnumType.STRING)
+    private DocumentStatus status;
 
     @Column(name = "lm_created_at")
     private LocalDateTime createdAt;
@@ -54,5 +60,6 @@ public class SupportingDocument {
     private UUID updatedById;
 
     @Column(name = "lm_request_type", length = 50)
-    private String requestType;
+    @Enumerated(value = EnumType.STRING)
+    private LoanRequestType requestType;
 }

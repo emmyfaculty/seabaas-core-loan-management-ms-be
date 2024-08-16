@@ -11,7 +11,7 @@ import lombok.Setter;
 public class WriteOffLoanRequestDto {
     @NotEmpty(message = "Comment cannot be null or empty")
     private String comment;
-    private boolean ShouldNotifyCustomer;
+    private boolean shouldNotifyCustomer;
     @Valid
     private SupportingDocumentDto supportingDocument;
 }

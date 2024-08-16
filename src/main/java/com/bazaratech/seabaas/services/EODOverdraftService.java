@@ -127,7 +127,7 @@ public class EODOverdraftService {
                 List<OverdraftSessionModel> activeOverdraftSessions = overdraftSessionRepository
                                 .findAllByStatus("ACTIVE");
                 EODLogDataDto eodLogDataDtoTemplateAccural = initializeEODActivityLogging(eodRunTriggerDtoAccural,
-                                activeOverdraftSessions.size(), EOD_OVERDRAFT_ACCURALS);
+                                activeOverdraftSessions.size(), EOD_OVERDRAFT_ACCRUALS);
 
                 EODLogDataDto eodLogDataDtoAccural = new EODLogDataDto();
                 BeanUtils.copyProperties(eodLogDataDtoTemplateAccural, eodLogDataDtoAccural);
@@ -172,7 +172,7 @@ public class EODOverdraftService {
                         }
 
                         eodLogDataDtoAccural.setHasActivityRunEnded(executorIsLast);
-                        eodLogDataDtoAccural.setActivityName(EOD_OVERDRAFT_ACCURALS);
+                        eodLogDataDtoAccural.setActivityName(EOD_OVERDRAFT_ACCRUALS);
                         eodLogDataDtoAccural.setTimeStamp(LocalDateTime.now());
                         eodLogDataDtoAccural.setLogObjects(List.of(eodLogObjectDto));
 
@@ -234,7 +234,7 @@ public class EODOverdraftService {
                         }
 
                         eodLogDataDtoCapitalization.setHasActivityRunEnded(executorIsLast);
-                        eodLogDataDtoCapitalization.setActivityName(EOD_OVERDRAFT_ACCURALS);
+                        eodLogDataDtoCapitalization.setActivityName(EOD_OVERDRAFT_ACCRUALS);
                         eodLogDataDtoCapitalization.setTimeStamp(LocalDateTime.now());
                         eodLogDataDtoCapitalization.setLogObjects(List.of(eodLogObjectDtoCap));
 

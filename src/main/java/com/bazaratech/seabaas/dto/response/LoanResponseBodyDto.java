@@ -1,6 +1,7 @@
 package com.bazaratech.seabaas.dto.response;
 
 import com.bazaratech.seabaas.dto.LoanRepaymentDto;
+import com.bazaratech.seabaas.dto.SupportingDocumentDto;
 import com.bazaratech.seabaas.enums.LoanActivityState;
 import com.bazaratech.seabaas.enums.LoanRequestType;
 import com.bazaratech.seabaas.enums.RequestStatusEnum;
@@ -42,6 +43,7 @@ public class LoanResponseBodyDto {
     private Timestamp bookedDate;
     private Timestamp disbursedDate;
     private List<LoanAssetModel> collaterals;
+    private List<SupportingDocumentDto> supportingDocuments;
     private Collection<DisbursementTrancheResponseDto> disbursementTranches;
     private AdditionalFacilityDetailsModel additionalFacilityDetails;
 }
