@@ -415,57 +415,59 @@ public class EODInterestAccuralService {
 
                                 });
 
-                        } catch (Exception e) {
-                                log.error("Error accruing loans", e);
+                } catch (Exception e) {
+                        log.error("Error accruing loans", e);
 
-                                log.error(
-                                        "EodActivitiesService | Error processsing interest accrual for loan ID ["
-                                                + loan.getLoanId() + "]",
-                                        e);
+                        log.error(
+                                "EodActivitiesService | Error processsing interest accrual for loan ID ["
+                                        + loan.getLoanId() + "]",
+                                e);
 
-                                EODAccrualRecordModel eodAccuralRecord = new EODAccrualRecordModel();
-                                eodAccuralRecord.setLoanId(loan.getLoanId());
+                        EODAccrualRecordModel eodAccuralRecord = new EODAccrualRecordModel();
+                        eodAccuralRecord.setLoanId(loan.getLoanId());
+                        if(dueRepayment[0] != null) {
                                 eodAccuralRecord.setRepaymentScheduleId(dueRepayment[0].getId());
-                                eodAccuralRecord.setAccrualDate(LocalDate.now());
-                                eodAccuralRecord.setAmount(accrueInterest[0]);
-                                eodAccuralRecord.setStatus(EODStatusEnum.Failed);
-                                eodAccuralRecord.setDescription(
-                                        "Failed to accrue interest for loan ID [" + loan.getLoanId() + "]"
-                                                + e.getMessage());
-
-                                eodAccrualRecordRepository.save(eodAccuralRecord);
-
-                                eodLogDataDto.setActivityStatus(EODStatusEnum.Failed.name());
-                                eodLogDataDto.setLogMessage(eodMessage.append(String.format(
-                                        "EodActivitiesService | accrual processing failed | interest %.2f, on due repayment :%s on loan :%s",
-                                        accrueInterest[0], dueRepayment[0] != null ? dueRepayment[0].getId() : "", loan.getLoanId())).toString());
-                                eodLogDataDto.setTotalFailed(1);
-
-                                EODAccuralLogObjectDto eodLogObjectDto = EODAccuralLogObjectDto.builder()
-                                        .calculatedInterest(accrueInterest[0])
-                                        .loanAccountNumber(loan.getLoanAccount())
-                                        .loanId(loan.getLoanId().toString())
-                                        .amountToAccrue(accrueInterest[0])
-                                        .interestAccrualLedgerCode(accountingEntries[0] != null
-                                                ? accountingEntries[0]
-                                                .getRight().stream()
-                                                .map(CreditEntries::getCreditAccountNumber)
-                                                .collect(Collectors
-                                                        .joining(", "))
-                                                : "")
-                                        .reasonForFailure("Failed to accrue interest for loan ID [" + loan.getLoanId() + "]"
-                                                + e.getMessage())
-                                        .build();
-
-                                eodLogDataDto.setLogObjects(List.of(eodLogObjectDto));
-
-                                eodLogDataDto.setHasActivityRunEnded(executorIsLast);
-                                eodLogDataDto.setTimeStamp(LocalDateTime.now());
-
-                                loan.setLastEodDate(LocalDateTime.now());
-                                loanRepository.save(loan);
-
                         }
+                        eodAccuralRecord.setAccrualDate(LocalDate.now());
+                        eodAccuralRecord.setAmount(accrueInterest[0]);
+                        eodAccuralRecord.setStatus(EODStatusEnum.Failed);
+                        eodAccuralRecord.setDescription(
+                                "Failed to accrue interest for loan ID [" + loan.getLoanId() + "]"
+                                        + e.getMessage());
+
+                        eodAccrualRecordRepository.save(eodAccuralRecord);
+
+                        eodLogDataDto.setActivityStatus(EODStatusEnum.Failed.name());
+                        eodLogDataDto.setLogMessage(eodMessage.append(String.format(
+                                "EodActivitiesService | accrual processing failed | interest %.2f, on due repayment :%s on loan :%s",
+                                accrueInterest[0], dueRepayment[0] != null ? dueRepayment[0].getId() : "", loan.getLoanId())).toString());
+                        eodLogDataDto.setTotalFailed(1);
+
+                        EODAccuralLogObjectDto eodLogObjectDto = EODAccuralLogObjectDto.builder()
+                                .calculatedInterest(accrueInterest[0])
+                                .loanAccountNumber(loan.getLoanAccount())
+                                .loanId(loan.getLoanId().toString())
+                                .amountToAccrue(accrueInterest[0])
+                                .interestAccrualLedgerCode(accountingEntries[0] != null
+                                        ? accountingEntries[0]
+                                        .getRight().stream()
+                                        .map(CreditEntries::getCreditAccountNumber)
+                                        .collect(Collectors
+                                                .joining(", "))
+                                        : "")
+                                .reasonForFailure("Failed to accrue interest for loan ID [" + loan.getLoanId() + "]"
+                                        + e.getMessage())
+                                .build();
+
+                        eodLogDataDto.setLogObjects(List.of(eodLogObjectDto));
+
+                        eodLogDataDto.setHasActivityRunEnded(executorIsLast);
+                        eodLogDataDto.setTimeStamp(LocalDateTime.now());
+
+                        loan.setLastEodDate(LocalDateTime.now());
+                        loanRepository.save(loan);
+
+                }
 
                 return eodLogDataDto;
 
