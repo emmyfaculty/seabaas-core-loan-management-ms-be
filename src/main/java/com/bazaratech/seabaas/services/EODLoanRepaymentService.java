@@ -274,9 +274,9 @@ public class EODLoanRepaymentService {
 
                         } else {
 
-                                BigDecimal totalOwed = schedule.getTotalAmount().subtract(schedule.getTotalAmountPaid());
-                                BigDecimal totalInterestOwed = schedule.getInterest().subtract(schedule.getInterestPaid());
-                                BigDecimal totalPrincipalOwed = schedule.getPrincipal().subtract(schedule.getPrincipalPaid());
+                                BigDecimal totalOwed = schedule.getTotalAmountPaid() != null ? schedule.getTotalAmount().subtract(schedule.getTotalAmountPaid()) : schedule.getTotalAmount();
+                                BigDecimal totalInterestOwed = schedule.getInterestPaid() != null ? schedule.getInterest().subtract(schedule.getInterestPaid()) : schedule.getInterest();
+                                BigDecimal totalPrincipalOwed = schedule.getPrincipalPaid() != null ? schedule.getPrincipal().subtract(schedule.getPrincipalPaid()) : schedule.getPrincipal();
 
                                 BigDecimal totalPenalty = BigDecimal.ZERO;
                                 //:TOOD Temp removal
