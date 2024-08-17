@@ -110,19 +110,18 @@ public class LoanRepaymentScheduleService {
                 
                 if(tranches == null || tranches.isEmpty()) {
                     log.info("No tranches found for loan with loan ID {}", loanId);
-                    return null;
+                    return new LoanRepaymentScheduleDto[0];
                 } else {
-
-                    BigDecimal[] totalDisbursedAmount = {BigDecimal.ZERO};
-                    tranches.forEach(tranch -> {
-                        totalDisbursedAmount[0] = totalDisbursedAmount[0].add(tranch.getAmount());
+                    
+                    // BigDecimal[] totalDisbursedAmount = {BigDecimal.ZERO};
+                    // tranches.forEach(tranch -> {
+                    //     totalDisbursedAmount[0] = totalDisbursedAmount[0].add(tranch.getAmount());
                         
-                    });
+                    // });
                     //TODO: generate schedule based on tranche usage
 
-                    loanDetails.setPrincipal(totalDisbursedAmount[0]);
-                    return generateLoanRepaymentSchedule(loanDetails, isLoanRequest,
-                    isLoanModification, isPartialLiquidation);
+                    //loanDetails.setPrincipal(totalDisbursedAmount[0]);
+                    return generateLoanRepaymentSchedule(loanDetails, isLoanRequest, isLoanModification, isPartialLiquidation);
                 }
                 
                

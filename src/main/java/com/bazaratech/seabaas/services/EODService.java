@@ -62,6 +62,7 @@ public class EODService {
         private final PerfomanceConfigurationRepository performanceConfigurationRepository;
         private final EODInterestAccuralService eodInterestAccuralService;
         private final EODLoanRepaymentService eodLoanRepaymentService;
+
         private final LoanTranchRepository loanTranchRepository;
 
         private JournalResponseStatus journalResponseStatus;
@@ -81,8 +82,6 @@ public class EODService {
 
                         updateLoanRepaymentStatus(loansDueForRepayment);
                         processScheduledDisbursement(loanMap, httpServletRequest, auditMetaInfoDto);
-
-                        overdraftService.overDraftEODActivites();
 
                         systemsAuditUtil.populateSuccessCall(auditLogPublisherService,
                                 "",
@@ -176,11 +175,11 @@ public class EODService {
                         if (schedule.getInterestAccrued() != null) {
 
                                 //get number days between grace period and now 
-                                BigDecimal dpd = BigDecimal.valueOf(ChronoUnit.DAYS.between(schedule.getGracePeriod(), LocalDateTime.now()));
+                                BigDecimal daysPastDue = BigDecimal.valueOf(ChronoUnit.DAYS.between(schedule.getGracePeriod(), LocalDateTime.now()));
 
                                 BigDecimal penalty = BigDecimal.valueOf(productResponseDto.getResponseData()
                                                 .getChargeAndTaxResponse().getInterestRate()
-                                                / 100).multiply(schedule.getPrincipal().add(schedule.getInterestAccrued()).subtract(schedule.getPrincipalPaid())).multiply(dpd);
+                                                / 100).multiply(schedule.getPrincipal().add(schedule.getInterestAccrued()).subtract(schedule.getPrincipalPaid())).multiply(daysPastDue);
                                 schedule.setPenalty(penalty);
                                 loanRepaymentScheduleRepository.save(schedule);
 
