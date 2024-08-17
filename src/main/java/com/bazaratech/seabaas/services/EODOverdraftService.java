@@ -253,6 +253,8 @@ public class EODOverdraftService {
                                                                 .setDateCreated(new Timestamp(
                                                                                 System.currentTimeMillis()));
                                                 newOverdraftSessionModel.setLastEodDate(LocalDateTime.now());
+                                                overdraftSessionRepository
+                                                                .save(newOverdraftSessionModel);
 
                                                 log.info("Overdraft Session | Overdraft contract has expired");
 
@@ -307,54 +309,49 @@ public class EODOverdraftService {
                                                                                 overdraftContract.getAccountNumber(),
                                                                                 "Credit");
 
+                                                final Boolean[] hasPostiveBalance = { false };
                                                 if (response.getStatusCode().is2xxSuccessful()) {
                                                         if (!response.getBody().getTransactions().isEmpty()) {
-                                                                response.getBody().getTransactions()
-                                                                                .forEach(transaction -> {
-                                                                                        if (transaction.getClearedBalanceAfterTran()
-                                                                                                        .compareTo(BigDecimal.ZERO) > 0) {
-                                                                                                OverdraftSessionModel newOverdraftSessionModel = new OverdraftSessionModel();
-                                                                                                newOverdraftSessionModel
-                                                                                                                .setOverdraftId(
-                                                                                                                                overdraftContract
-                                                                                                                                                .getId());
-                                                                                                newOverdraftSessionModel
-                                                                                                                .setPrincipal(
-                                                                                                                                overdraftSession.getPrincipal());
-                                                                                                newOverdraftSessionModel
-                                                                                                                .setAccruedInterest(
-                                                                                                                                overdraftSession.getAccruedInterest());
-                                                                                                newOverdraftSessionModel
-                                                                                                                .setPenalty(
-                                                                                                                                overdraftSession.getPenalty());
-                                                                                                newOverdraftSessionModel
-                                                                                                                .setTaxesAndCharges(
-                                                                                                                                overdraftSession.getTaxesAndCharges());
-                                                                                                BigDecimal dayDiff = CommonUtil
-                                                                                                                .getTotalNumberOfDays(
-                                                                                                                                overdraftContract
-                                                                                                                                                .getDueDateDurationValue(),
-                                                                                                                                overdraftContract
-                                                                                                                                                .getDueDateDuration());
-                                                                                                newOverdraftSessionModel
-                                                                                                                .setDueDate(LocalDateTime
-                                                                                                                                .now()
-                                                                                                                                .plusDays(dayDiff
-                                                                                                                                                .longValue()));
-                                                                                                newOverdraftSessionModel
-                                                                                                                .setStatus("ACTIVE");
-                                                                                                newOverdraftSessionModel
-                                                                                                                .setDateCreated(new Timestamp(
-                                                                                                                                System.currentTimeMillis()));
-                                                                                                newOverdraftSessionModel
-                                                                                                                .setLastEodDate(
-                                                                                                                                LocalDateTime.now());
-
-                                                                                        }
-                                                                                });
-
+                                                                for (TransactionResponseBodyDto.Transaction transaction : response.getBody()
+                                                                                .getTransactions()) {
+                                                                        if (transaction.getTransactionAmount()
+                                                                                        .compareTo(BigDecimal.ZERO) > 0) {
+                                                                                hasPostiveBalance[0] = true;
+                                                                                break;
+                                                                        }
+                                                                }
+       
                                                         }
                                                 }
+
+                                                if(hasPostiveBalance[0]){
+                                                        OverdraftSessionModel newOverdraftSessionModel = new OverdraftSessionModel();
+                                                        newOverdraftSessionModel.setOverdraftId(overdraftContract.getId());
+                                                        newOverdraftSessionModel.setPrincipal(overdraftSession.getPrincipal());
+                                                        newOverdraftSessionModel
+                                                                        .setAccruedInterest(
+                                                                                        overdraftSession.getAccruedInterest());
+                                                        newOverdraftSessionModel.setPenalty(overdraftSession.getPenalty());
+                                                        newOverdraftSessionModel
+                                                                        .setTaxesAndCharges(
+                                                                                        overdraftSession.getTaxesAndCharges());
+                                                        BigDecimal dayDiff = CommonUtil.getTotalNumberOfDays(
+                                                                        overdraftContract.getDueDateDurationValue(),
+                                                                        overdraftContract.getDueDateDuration());
+                                                        newOverdraftSessionModel
+                                                                        .setDueDate(LocalDateTime.now()
+                                                                                        .plusDays(dayDiff.longValue()));
+                                                        newOverdraftSessionModel.setStatus("ACTIVE");
+                                                        newOverdraftSessionModel
+                                                                        .setDateCreated(new Timestamp(
+                                                                                        System.currentTimeMillis()));
+                                                        newOverdraftSessionModel.setLastEodDate(LocalDateTime.now());
+        
+                                                        overdraftSessionRepository
+                                                                        .save(newOverdraftSessionModel);
+                                                }
+
+
                                         }
 
                                 }
