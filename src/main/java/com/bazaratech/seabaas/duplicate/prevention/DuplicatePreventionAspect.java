@@ -42,6 +42,7 @@ public class DuplicatePreventionAspect {
 
         Object obj = null;
         UUID requestId = null;
+
         Integer hashCode = null;
 
         try {
@@ -71,10 +72,12 @@ public class DuplicatePreventionAspect {
 
                     jsonString = objectMapper.writeValueAsString(requestObj);
 
-                    JsonNode jsonNode = objectMapper.readTree(objectMapper.getFactory().createParser(jsonString));
-                    hashCode = jsonNode.hashCode();
 
-                    Integer checkForDuplicateRequestHash = (Integer) (duplicatePreventionCache.get(requestId) != null ? duplicatePreventionCache.get(requestId).get() : null);
+                // Make the field accessible (if it's private)
+                requestIdField.setAccessible(true);
+
+                // Get the value of the field from the object
+                requestId = (UUID) requestIdField.get(requestObj);
 
                     log.info("Duplicate Prevention Aspect | preventDuplicateTransactionApproval | checking for request hash uniqueness on request id: {}", requestId);
 
@@ -104,5 +107,6 @@ public class DuplicatePreventionAspect {
 
         }
         return obj;
+
     }
 }

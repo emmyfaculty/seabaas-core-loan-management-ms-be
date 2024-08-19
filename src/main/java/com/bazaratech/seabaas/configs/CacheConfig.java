@@ -26,6 +26,7 @@ public class CacheConfig {
     @Value("${spring.redis.port}")
     private Integer redisPort;
 
+
     @Bean
     public LettuceConnectionFactory redisConnectionFactory() {
         RedisStandaloneConfiguration configuration = new RedisStandaloneConfiguration();
