@@ -25,44 +25,43 @@ import java.util.UUID;
 @Component
 public class DuplicatePreventionAspect {
 
-    private final CacheManager cacheManager;
+    private final CacheManager redisCacheManager;
 
     private final ObjectMapper objectMapper;
 
     private Cache duplicatePreventionCache;
 
 
-    public DuplicatePreventionAspect(CacheManager cacheManager, ObjectMapper objectMapper) {
-        this.cacheManager = cacheManager;
+    public DuplicatePreventionAspect(CacheManager lmRedisCacheManager, ObjectMapper objectMapper) {
+        this.redisCacheManager = lmRedisCacheManager;
         this.objectMapper = objectMapper;
     }
 
     @Around("@annotation(duplicatePrevention)")
     public Object preventDuplicateTransactionApproval(ProceedingJoinPoint joinPoint, DuplicatePrevention duplicatePrevention) throws Throwable {
 
-        Object  obj = null;
+        Object obj = null;
+        UUID requestId = null;
+        Integer hashCode = null;
 
         try {
 
-            UUID requestId = null;
-        Integer hashCode = null;
+            if (redisCacheManager != null) {
+                if (duplicatePreventionCache == null) {
 
-        if (cacheManager != null) {
-            if (duplicatePreventionCache == null) {
+                    duplicatePreventionCache = redisCacheManager.getCache(StringUtils.join(new String[]{Constants.MODULE_NAME, Constants.LM_DUPLICATE_PREVENTION_CACHE_NAME}, "-"));
+                }
+                if (duplicatePreventionCache != null) {
+                    //Get the class for the first argument from the join point usually the request object
+                    Object requestObj = joinPoint.getArgs()[0];
 
-                duplicatePreventionCache = cacheManager.getCache(StringUtils.join(new String[]{Constants.MODULE_NAME, Constants.LM_DUPLICATE_PREVENTION_CACHE_NAME}, "-"));
-            }
-            if (duplicatePreventionCache != null) {
-                //Get the class for the first argument from the join point usually the request object
-                Object requestObj = joinPoint.getArgs()[0];
+                    Class<?> clazz = requestObj.getClass();
 
-                Class<?> clazz = requestObj.getClass();
+                    Field requestIdField = null;
 
-                Field requestIdField = null;
+                    String jsonString = null;
 
-                String jsonString = null;
-
-                requestIdField = clazz.getDeclaredField(duplicatePrevention.cacheKey());
+                    requestIdField = clazz.getDeclaredField(duplicatePrevention.cacheKey());
 
                 // Make the field accessible (if it's private)
                 requestIdField.setAccessible(true);
@@ -77,30 +76,29 @@ public class DuplicatePreventionAspect {
 
                 Integer checkForDuplicateRequestHash = (Integer) (duplicatePreventionCache.get(requestId) != null ? duplicatePreventionCache.get(requestId).get() : null);
 
-                //Check to see if request is duplicated;
-                if (hashCode.equals(checkForDuplicateRequestHash)) {
-                    throw new DuplicateRequestException("Duplicate request detected, kindly confirm status of previous request or wait 5 minutes to resubmit: " + requestId);
+                    //Check to see if request is duplicated;
+                    if (hashCode.equals(checkForDuplicateRequestHash)) {
+                        throw new DuplicateRequestException("Duplicate request detected, kindly confirm status of previous request or wait 5 minutes to resubmit: " + requestId);
+                    }
                 }
             }
-        }
-
-        obj = joinPoint.proceed();
-
-        if(requestId != null) {
-            duplicatePreventionCache.putIfAbsent(requestId, hashCode);
-
-        }
 
         } catch (DuplicateRequestException e) {
             log.warn("Error validating request hash uniqueness: {}", duplicatePrevention.cacheKey(), e);
 
             throw new RuntimeException(e);
 
-        }   catch (Exception e) {
-        log.warn("Error applying duplicate prevention cache: {}", e);
+        } catch (Exception e) {
+            log.warn("Error applying duplicate prevention cache:", e);
 
-    }
+        }
 
-        return obj != null ? obj : joinPoint.proceed();
+        obj = joinPoint.proceed();
+
+        if (requestId != null) {
+            duplicatePreventionCache.putIfAbsent(requestId, hashCode);
+
+        }
+        return obj;
     }
 }
