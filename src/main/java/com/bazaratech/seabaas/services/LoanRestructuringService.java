@@ -128,13 +128,11 @@ public class LoanRestructuringService {
                     loanOutstandingBalanceDto);
             loanRestructuringRepository.save(loanRestructuring);
 
-            try {
-                systemsAuditUtil.populateSuccessCall(auditLogPublisherService,
-                        mapper.writeValueAsString(request), "", LocalDateTime.now(), "Request-loan-restructure",
-                        changedFields.toString(), CommonUtil.safeUUIDConverter(oldLoan.getLoanId()), loanRestructuring.getCustomerId(), loanRestructuring.getAcctNo(), httpServletRequest);
-            } catch (JsonProcessingException e) {
-                log.error("Error while populating audit log: {}", e.getMessage());
-            }
+
+            systemsAuditUtil.populateSuccessCall(auditLogPublisherService, ""
+                    ,"", LocalDateTime.now(),"Request loan restructure", "", "", "",  oldLoan.getLoanAccount(),
+                    oldLoan.getPrincipal().toString(), oldLoan.getProductName(), oldLoan.getCustomerNumber(), oldLoan.getAcctNo(), httpServletRequest);
+
             return loanCreationResp;
         } catch (BadRequestException | LoanRestructuringException e) {
             log.error("An error occurred while requesting loan restructuring: {}", e.getMessage(), e);
@@ -181,8 +179,9 @@ public class LoanRestructuringService {
 
         RestructuringLoanResponseDto restructuringLoanResponseDto = buildRestructureLoanResponse(existingLoan, token);
 
-        systemsAuditUtil.populateSuccessCall(auditLogPublisherService, "", "",
-                LocalDateTime.now(), "retrieve-by-loanId-for-restructuring", changedFields.toString(), CommonUtil.safeUUIDConverter(loanId), "", "", httpServletRequest);
+        systemsAuditUtil.populateSuccessCall(auditLogPublisherService, ""
+                ,"", LocalDateTime.now(),"Retrieve loan for restructure", "", "", "",  existingLoan.getLoanAccount(),
+                existingLoan.getPrincipal().toString(), existingLoan.getProductName(), existingLoan.getCustomerNumber(), existingLoan.getAcctNo(), httpServletRequest);
         return new ResponseBodyWrapperDto<>(createResponseStatusDto(), restructuringLoanResponseDto);
 
     }
@@ -268,14 +267,13 @@ public class LoanRestructuringService {
 
             loanRestructuringRepository.save(loanRestructuring);
 
-            try {
-                systemsAuditUtil.populateSuccessCall(auditLogPublisherService,
-                        mapper.writeValueAsString(loanResponse.getLoan()),mapper.writeValueAsString(loanRequestModel),
-                        LocalDateTime.now(),"Loan restructuring review",changedFields.toString(), auditMetaInfoDto.getDebitAccountLedgers(),
-                        auditMetaInfoDto.getCreditAccountLedgers(), auditMetaInfoDto.getLoanEntryInformation(), auditMetaInfoDto.getLoanAmount(), auditMetaInfoDto.getLoanProductName(), loanRestructuring.getCustomerId(), loanRestructuring.getAcctNo(), httpServletRequest);
-            } catch (JsonProcessingException e) {
-                log.info("LoanRestructuringService | reviewLoanRestructuring | Exception: {}", e.getLocalizedMessage());
-            }
+
+            systemsAuditUtil.populateSuccessCall(auditLogPublisherService,
+                    "","",
+                    LocalDateTime.now(),"Review Loan restructuring",changedFields.toString(), auditMetaInfoDto.getDebitAccountLedgers(),
+                    auditMetaInfoDto.getCreditAccountLedgers(), loanResponse.getLoanAccount(), loanResponse.getLoan().getPrincipal().toString(),
+                    loanResponse.getProductName(), oldLoan.getCustomerNumber(), loanRestructuring.getAcctNo(), httpServletRequest);
+
 
             commonUtil.logLoanActivities(loanResponse.getLoanId(), loanActivityState, loanActivityComment + userProfileDto.getFirstname(), userProfileDto, loanActivityNextAction, loanActivityRepository);
             return new ResponseBodyWrapperDto<>(createResponseStatusDto(), loanResponse);
@@ -546,9 +544,6 @@ public class LoanRestructuringService {
             String token = CommonUtil.getCurrentUserToken();
             HttpServletRequest httpServletRequest = CommonUtil.getCurrentHttpServletRequest();
 
-            systemsAuditUtil.populateUnsuccessfulCall(auditLogPublisherService,
-                    new Gson().toJson(request), "", LocalDateTime.now(),
-                    "Approve-loan-restructuring", changedFields.toString(), CommonUtil.safeUUIDConverter(oldLoan.getLoanId()), "", "", httpServletRequest);
             log.error("LoanRestructuringService | Error paying loan restructuring outstanding balance for loan ID ["
                     + oldLoan.getLoanId() + "]", ex);
             extraErrorMessage = ex.getMessage().substring(ex.getMessage().lastIndexOf(":") + 1);

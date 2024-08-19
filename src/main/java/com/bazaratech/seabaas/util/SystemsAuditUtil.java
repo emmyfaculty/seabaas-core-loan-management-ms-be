@@ -124,7 +124,7 @@ public class SystemsAuditUtil {
         auditRequest.setLoanEntryInformation(loanEntryInformation);
         auditRequest.setLoanAmount(loanAmount);
         auditRequest.setLoanProduct(loanProduct);
-        auditRequest.setCustomerId(customerId);
+        auditRequest.setCustomerId(customerAccountId);
         auditRequest.setCustomerAccountId(customerAccountId);
 
         log.info("SystemsAuditUtil | formulateAuditRequestPayload | Request: {}", new Gson().toJson(auditRequest));

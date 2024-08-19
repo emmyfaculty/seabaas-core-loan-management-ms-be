@@ -27,6 +27,7 @@ public class LoanDto {
     private String acctNo;
     @NotNull(message = "bvn cannot be null")
     private String bvn;
+    private String customerNumber;
     private String loanPurpose;
     private String turnOverEarnPeriod;
     private String earningType;

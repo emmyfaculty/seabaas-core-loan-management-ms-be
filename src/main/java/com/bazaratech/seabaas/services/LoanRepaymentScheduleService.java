@@ -571,10 +571,11 @@ public class LoanRepaymentScheduleService {
             }
         } else {
 
-            systemsAuditUtil.populateUnsuccessfulCall(auditLogPublisherService, loanDetails.getLoanId().toString(), "",
-                    LocalDateTime.now(), "generate-repayment-schedule", changedFields.toString(),
-                    CommonUtil.safeUUIDConverter(loanDetails.getLoanId()), "", "", httpServletRequest
-            );
+            systemsAuditUtil.populateUnsuccessfulCall(auditLogPublisherService,
+                    "", "", LocalDateTime.now(),
+                    "Generate repayment schedule", "", "",  "",
+                    loanDetails.getLoanAccount(), loanDetails.getPrincipal().toString(),
+                    loanDetails.getProductName(), loanDetails.getCustomerNumber(), loanDetails.getAcctNo(), httpServletRequest);
 
             if (!isLoanRequest) {
                 updateLoanRepaymentSchedule(loanDetails.getLoanId(), finalLoanSchedule, loanDetails,
@@ -584,10 +585,11 @@ public class LoanRepaymentScheduleService {
             return finalLoanSchedule;
         }
 
-        systemsAuditUtil.populateSuccessCall(auditLogPublisherService, loanDetails.getLoanId().toString(), "",
-                LocalDateTime.now(), "generate-repayment-schedule", changedFields.toString(),
-                CommonUtil.safeUUIDConverter(loanDetails.getLoanId()), loanDetails.getCustomerId(),
-                loanDetails.getAcctNo(), httpServletRequest);
+        systemsAuditUtil.populateSuccessCall(auditLogPublisherService,
+                "", "", LocalDateTime.now(),
+                "Generate repayment schedule", "", "",  "",
+                loanDetails.getLoanAccount(), loanDetails.getPrincipal().toString(),
+                loanDetails.getProductName(), loanDetails.getCustomerNumber(), loanDetails.getAcctNo(), httpServletRequest);
 
         if (!isLoanRequest) {
             updateLoanRepaymentSchedule(loanDetails.getLoanId(), finalLoanSchedule, loanDetails,
@@ -904,9 +906,12 @@ public class LoanRepaymentScheduleService {
                 .orElseThrow(() -> new NotFoundException("Loan for loanId: " + loanId + " not found"));
 
         LoanRepaymentScheduleResponseDto loanRepaymentScheduleResponseDto = generateLoanRepaymentDetails(loan);
-        systemsAuditUtil.populateSuccessCall(auditLogPublisherService, "", "", LocalDateTime.now(),
-                "retrieve-repayment-schedule", changedFields.toString(), CommonUtil.safeUUIDConverter(loanId), "", "",
-                httpServletRequest);
+
+        systemsAuditUtil.populateSuccessCall(auditLogPublisherService,
+                "", "", LocalDateTime.now(),
+                "Generate repayment schedule", "", "",  "",
+                loan.getLoanAccount(), loan.getPrincipal().toString(),
+                loan.getProductName(), loan.getCustomerNumber(), loan.getAcctNo(), httpServletRequest);
         // log.info("LoanRepaymentScheduleService | getLoanRepaymentScheduleList |
         // AuditLog Response: {}", new Gson().toJson(responseDto));
         return loanRepaymentScheduleResponseDto;

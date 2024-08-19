@@ -30,7 +30,10 @@ import com.bazaratech.seabaas.exceptions.*;
 import com.bazaratech.seabaas.model.*;
 import com.bazaratech.seabaas.repository.*;
 import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.NullNode;
+import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
 import com.google.gson.Gson;
 import com.google.gson.JsonElement;
@@ -826,6 +829,48 @@ public class CommonUtil {
         accountOpeningRequestDto.setSubLedgerId(loanModel.getDisbursementAccountLedgerId());
 
         return accountOpeningRequestDto;
+    }
+
+    public ObjectNode getChangedFieldsV2(LoanDto original, LoanDto updated) throws JsonProcessingException {
+        // Convert LoanDto objects to JsonNode
+        JsonNode originalJson = mapper.valueToTree(original);
+        JsonNode updatedJson = mapper.valueToTree(updated);
+
+        // Create ObjectNodes for old_data and new_data
+        ObjectNode oldData = mapper.createObjectNode();
+        ObjectNode newData = mapper.createObjectNode();
+
+        // Iterate over the fields and compare
+        Iterator<Map.Entry<String, JsonNode>> fields = originalJson.fields();
+        while (fields.hasNext()) {
+            Map.Entry<String, JsonNode> entry = fields.next();
+            String fieldName = entry.getKey();
+            JsonNode originalValue = entry.getValue();
+            JsonNode updatedValue = updatedJson.get(fieldName);
+
+            if (!originalValue.equals(updatedValue)) {
+                oldData.set(fieldName, originalValue);
+                newData.set(fieldName, updatedValue);
+            }
+        }
+
+        // Handle fields that are present in the updatedJson but not in the originalJson
+        Iterator<Map.Entry<String, JsonNode>> updatedFields = updatedJson.fields();
+        while (updatedFields.hasNext()) {
+            Map.Entry<String, JsonNode> entry = updatedFields.next();
+            String fieldName = entry.getKey();
+            if (!originalJson.has(fieldName)) {
+                oldData.set(fieldName, NullNode.getInstance());
+                newData.set(fieldName, entry.getValue());
+            }
+        }
+
+        // Create the final response object
+        ObjectNode response = mapper.createObjectNode();
+        response.set("oldData", oldData);
+        response.set("newData", newData);
+
+        return response;
     }
 
     public static String convertDateString(String dateString) {

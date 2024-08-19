@@ -314,8 +314,9 @@ public class DashboardFiltersCommonUtil {
             loanResponse.setLoanId(null);
             loanRepository.save(existingLoan);
             // log loan activities
-            systemsAuditUtil.populateSuccessCall(auditLogPublisherService,
-                    "", "", startTime, "cancel-loan", "", CommonUtil.safeUUIDConverter(loanId), "", "", httpServletRequest);
+            systemsAuditUtil.populateSuccessCall(auditLogPublisherService, "", "", startTime, "Cancel loan", "",
+                    "", "", existingLoan.getLoanAccount(), existingLoan.getPrincipal().toString(),
+                    existingLoan.getProductName(), "", existingLoan.getAcctNo(), httpServletRequest);
             commonUtil.logLoanActivities(existingLoan.getLoanId(), "CANCELLED", "Individual loan booking cancelled by " +
                     String.format("%s %s", userProfile.getFirstname(), userProfile.getLastname()), userProfile, "", loanActivityRepository);
 
