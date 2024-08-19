@@ -16,6 +16,7 @@ import java.time.Duration;
 @EnableCaching
 public class CacheConfig {
 
+
     @Bean
     public CacheManager cacheManager(RedisConnectionFactory redisConnectionFactory) {
         RedisCacheConfiguration cacheConfig = RedisCacheConfiguration.defaultCacheConfig()
