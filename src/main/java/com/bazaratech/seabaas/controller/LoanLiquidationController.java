@@ -6,6 +6,7 @@ import com.bazaratech.seabaas.dto.LoanOutstandingBalanceDto;
 import com.bazaratech.seabaas.dto.request.LoanLiquidationRequestDto;
 import com.bazaratech.seabaas.dto.request.RequestReviewDto;
 import com.bazaratech.seabaas.dto.response.ResponseBodyWrapperDto;
+import com.bazaratech.seabaas.duplicate.prevention.DuplicatePrevention;
 import com.bazaratech.seabaas.model.LoanLiquidationModel;
 import com.bazaratech.seabaas.services.LoanLiquidationService;
 import com.bazaratech.seabaas.util.CommonUtil;
@@ -90,7 +91,7 @@ public class LoanLiquidationController {
                     @Content(mediaType = "application/json", schema = @Schema(implementation = Map.class)) }),
             @ApiResponse(responseCode = "401",description = "Unauthorized", content = { @Content(schema = @Schema()) })
     })
-
+    @DuplicatePrevention
     @PostMapping(value = "full-liquidation/review", produces = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<ResponseBodyWrapperDto<String>> reviewFullLoanLiquidation(@RequestBody @Valid RequestReviewDto requestReviewDto){
 
@@ -104,7 +105,7 @@ public class LoanLiquidationController {
                     @Content(mediaType = "application/json", schema = @Schema(implementation = Map.class)) }),
             @ApiResponse(responseCode = "401",description = "Unauthorized", content = { @Content(schema = @Schema()) })
     })
-
+    @DuplicatePrevention
     @PostMapping(value = "partial-liquidation/review", produces = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<ResponseBodyWrapperDto<String>> reviewLoanPartialLiquidation(@RequestBody @Valid RequestReviewDto requestReviewDto){
 

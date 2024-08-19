@@ -20,6 +20,8 @@ public class Constants {
     public static final String FIXED_EARNING_TYPE = "fixed";
     public static final String PERCENT_EARNING_TYPE = "percent";
     public static final String MODULE_NAME = "credit-mgt";
+
+    public static final String LM_DUPLICATE_PREVENTION_CACHE_NAME = "LM_DUPLICATE_PREVENTION_CACHE";
     public static final String AUTHORIZATION_HEADER_TEXT = "Authorization";
 
     public static final String EOD_CUSTOMER_LOAN_ACCRUALS = "Customer Loan Accruals";

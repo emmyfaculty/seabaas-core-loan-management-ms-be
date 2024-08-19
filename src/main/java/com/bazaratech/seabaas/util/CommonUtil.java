@@ -43,8 +43,11 @@ import com.google.gson.JsonSyntaxException;
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.apache.commons.lang3.StringUtils;
 import org.modelmapper.ModelMapper;
 import org.springframework.beans.BeanUtils;
+import org.springframework.cache.Cache;
+import org.springframework.cache.CacheManager;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
@@ -62,6 +65,7 @@ import org.springframework.web.client.ResourceAccessException;
 import org.springframework.web.context.request.RequestContextHolder;
 import org.springframework.web.context.request.ServletRequestAttributes;
 
+import java.io.IOException;
 import java.io.PrintWriter;
 import java.io.StringWriter;
 import java.math.BigDecimal;
@@ -117,6 +121,9 @@ public class CommonUtil {
     private final CollateralDocumentsClient collateralDocumentClient;
     private final LoanRequestRepository loanRequestRepository;
     private final SupportingDocumentRepository supportingDocumentRepository;
+    private final CacheManager cacheManager;
+    private final ObjectMapper objectMapper;
+
 
     public static Double formatValueToDecimalPrecision(BigDecimal value, String decimalPattern) {
         DecimalFormat decimalFormat = new DecimalFormat(decimalPattern);
@@ -1290,4 +1297,63 @@ public class CommonUtil {
         // Return the stack trace as a string
         return sw.toString();
     }
+
+    /**
+     * Implement a request cache mechanism to prevent duplicate requests...
+     * @param requestId
+     * @param requestObject
+
+    public void checkCacheForDuplicateRequestHash(UUID requestId, Object requestObject) {
+        //If cache manager not set, just return
+        if(cacheManager == null) {
+            return;
+        }
+
+
+
+        String jsonString = null;
+
+        try {
+            jsonString = objectMapper.writeValueAsString(requestObject);
+
+            JsonNode jsonNode = mapper.readTree(objectMapper.getFactory().createParser(jsonString));
+            Integer hashCode = jsonNode.hashCode();
+
+            Integer checkForDuplicateRequestHash = (Integer)(duplicatePreventionCache.get(requestId) != null ? duplicatePreventionCache.get(requestId).get(): null);
+
+            //Check to see if request is duplicated;
+            if(hashCode.equals(checkForDuplicateRequestHash)) {
+                throw new DuplicateRequestException("Duplicate request detected, kindly confirm status of previous request or wait 5 minutes to resubmit: "+ requestId);
+            }
+
+        } catch (IOException e) {
+            log.error("Error generating hash for jsonString: {}", jsonString);
+        }
+    }
+
+    public void saveRequestHashInDuplicateCache(UUID requestId, Object requestObject) {
+        if(cacheManager == null) {
+            return;
+        }
+
+        if(duplicatePreventionCache == null) {
+
+            duplicatePreventionCache = cacheManager.getCache(StringUtils.join(new String[]{Constants.MODULE_NAME, Constants.LM_DUPLICATE_PREVENTION_CACHE_NAME}, "-"));
+        }
+
+        String jsonString = null;
+
+        try {
+            jsonString = objectMapper.writeValueAsString(requestObject);
+
+            JsonNode jsonNode = mapper.readTree(objectMapper.getFactory().createParser(jsonString));
+            Integer hashCode = jsonNode.hashCode();
+
+            duplicatePreventionCache.putIfAbsent(requestId, hashCode);
+
+        } catch (IOException e) {
+            log.error("Error generating hash for jsonString: {}", jsonString);
+        }
+    } */
 }
+

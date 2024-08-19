@@ -3,13 +3,13 @@ package com.bazaratech.seabaas.controller;
 import com.bazaratech.seabaas.corporate.services.CorporateLoanService;
 import com.bazaratech.seabaas.dto.request.*;
 import com.bazaratech.seabaas.dto.response.*;
+import com.bazaratech.seabaas.duplicate.prevention.DuplicatePrevention;
 import com.bazaratech.seabaas.enums.LoanActivityState;
 import com.bazaratech.seabaas.enums.LoanFetchType;
 import com.bazaratech.seabaas.enums.LoanTypesEnum;
 import com.bazaratech.seabaas.services.LoanService;
 import com.bazaratech.seabaas.util.CommonUtil;
 import com.fasterxml.jackson.core.JsonProcessingException;
-import feign.Response;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.Schema;
@@ -25,7 +25,6 @@ import org.springframework.beans.propertyeditors.UUIDEditor;
 import org.springframework.data.domain.Page;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
-import org.springframework.security.access.annotation.Secured;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.validation.BindingResult;
 import org.springframework.validation.annotation.Validated;
@@ -48,14 +47,17 @@ public class LoanController {
 
     private final LoanService loanService;
     private final CorporateLoanService corporateLoanService;
+
+    private final CommonUtil commonUtil;
     @InitBinder
     public void initBinder(WebDataBinder binder) {
         binder.registerCustomEditor(UUID.class, new UUIDEditor());
     }
     @Autowired
-    public LoanController(LoanService loanService, CorporateLoanService corporateLoanService) {
+    public LoanController(LoanService loanService, CorporateLoanService corporateLoanService, CommonUtil commonUtil) {
             this.loanService = loanService;
-        this.corporateLoanService = corporateLoanService;
+            this.corporateLoanService = corporateLoanService;
+            this.commonUtil = commonUtil;
     }
 
     @Operation(summary = "Create a new Loan")
@@ -139,13 +141,25 @@ public class LoanController {
                     @Content(schema = @Schema(implementation = RequestBodyWrapperDto.class), mediaType = "application/json") }),
             @ApiResponse(responseCode = "401",description = "Unauthorized", content = { @Content(schema = @Schema()) }),
             @ApiResponse(responseCode = "500", content = { @Content(schema = @Schema()) }) })
+    @DuplicatePrevention
     @PostMapping(value = "/confirm-action", produces = MediaType.APPLICATION_JSON_VALUE)
-    public ResponseEntity<ResponseBodyWrapperDto<LoanResponseBodyDto>> confirmAction(@RequestParam(value = "loanType", required = false) LoanTypesEnum loanType,
-                                                                                     @RequestBody LoanCheckerRequestDto request) {
+    public ResponseEntity<ResponseBodyWrapperDto<LoanResponseBodyDto>> confirmAction(@RequestBody LoanCheckerRequestDto request,
+                 @RequestParam(value = "loanType", required = false) LoanTypesEnum loanType) {
+        ResponseBodyWrapperDto<LoanResponseBodyDto> loanResponseBodyDtoResponseBodyWrapperDto = null;
+
+        //commonUtil.checkCacheForDuplicateRequestHash(request.getRequestId(), request);
+
         if (isCorporateLoan(loanType)){
-            return ResponseEntity.ok(corporateLoanService.confirmLoanAction(request));
+            loanResponseBodyDtoResponseBodyWrapperDto = corporateLoanService.confirmLoanAction(request);
+
+        } else {
+            //commonUtil.saveRequestHashInDuplicateCache(request.getRequestId(), request);
+
+            loanResponseBodyDtoResponseBodyWrapperDto = loanService.confirmLoanAction(request);
         }
-        return ResponseEntity.ok(loanService.confirmLoanAction(request));
+
+
+        return ResponseEntity.ok(loanResponseBodyDtoResponseBodyWrapperDto);
     }
 
     @Operation(summary = "Request for loan approval")
