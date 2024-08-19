@@ -957,10 +957,10 @@ public class LoanService {
                     loanCopy.setTenorValue(loanOutstandingBalanceDto.getRemainingRepaymentPeriods());
                     loanCopy.setRepaymentStartDate(loanRequestModel.getRepaymentStartDate() == null ?
                             loanOutstandingBalanceDto.getLastDueDate() : loanRequestModel.getRepaymentStartDate());
-                    loanRepaymentScheduleService.generateLoanRepaymentSchedule(loanCopy, false, true, true);
+                    loanRepaymentScheduleService.generateLoanRepaymentSchedule(loanCopy, false, true, true, BigDecimal.ZERO);
                 } else {
                     //TODO:We need to rethink repayment schedule to accommodate interest that has accrued before modification occurred.
-                    loanRepaymentScheduleService.generateLoanRepaymentSchedule(loanCopy, false, true, false);
+                    loanRepaymentScheduleService.generateLoanRepaymentSchedule(loanCopy, false, true, false, BigDecimal.ZERO);
                 }
 
             }

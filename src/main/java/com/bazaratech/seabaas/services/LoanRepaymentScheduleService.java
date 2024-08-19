@@ -113,21 +113,21 @@ public class LoanRepaymentScheduleService {
                     return new LoanRepaymentScheduleDto[0];
                 } else {
                     
-                    // BigDecimal[] totalDisbursedAmount = {BigDecimal.ZERO};
-                    // tranches.forEach(tranch -> {
-                    //     totalDisbursedAmount[0] = totalDisbursedAmount[0].add(tranch.getAmount());
+                    BigDecimal[] totalDisbursedAmount = {BigDecimal.ZERO};
+                    tranches.forEach(tranch -> {
+                        totalDisbursedAmount[0] = totalDisbursedAmount[0].add(tranch.getAmount());
                         
-                    // });
+                    });
                     //TODO: generate schedule based on tranche usage
 
                     //loanDetails.setPrincipal(totalDisbursedAmount[0]);
-                    return generateLoanRepaymentSchedule(loanDetails, isLoanRequest, isLoanModification, isPartialLiquidation);
+                    return generateLoanRepaymentSchedule(loanDetails, isLoanRequest, isLoanModification, isPartialLiquidation, totalDisbursedAmount[0]);
                 }
                 
                
             } else {
                 return generateLoanRepaymentSchedule(loanDetails, isLoanRequest,
-                isLoanModification, isPartialLiquidation);
+                isLoanModification, isPartialLiquidation, BigDecimal.ZERO);
             }
 
             
@@ -145,7 +145,7 @@ public class LoanRepaymentScheduleService {
             }
 
             return generateLoanRepaymentSchedule(loanDetails, isLoanRequest,
-                    isLoanModification, isPartialLiquidation);
+                    isLoanModification, isPartialLiquidation, BigDecimal.ZERO);
 
         } else {
             UserProfileDto userProfile = CommonUtil.getCurrentUserProfile();
@@ -190,11 +190,11 @@ public class LoanRepaymentScheduleService {
         oldLoanRequest.setRepaymentStartDate(request.getRepaymentStartDate());
 
         return generateLoanRepaymentSchedule(oldLoanRequest, isLoanRequest,
-                isLoanModification, isPartialLiquidation);
+                isLoanModification, isPartialLiquidation, BigDecimal.ZERO);
     }
 
     public LoanRepaymentScheduleDto[] generateLoanRepaymentSchedule(LoanModel loanDetails,
-                                                                    Boolean isLoanRequest, Boolean isLoanModification, Boolean isPartialLiquidation) {
+                                                                    Boolean isLoanRequest, Boolean isLoanModification, Boolean isPartialLiquidation, BigDecimal totalDisbursedAmount) {
 
         UserProfileDto userProfile = CommonUtil.getCurrentUserProfile();
         String token = CommonUtil.getCurrentUserToken();
@@ -239,7 +239,12 @@ public class LoanRepaymentScheduleService {
         // loanPrincipal = loanDetails.getPrincipal();
         // }
 
-        loanPrincipal = loanDetails.getPrincipal();
+        if (loanDetails.isTranchedDisbursementEnabled()){
+            loanPrincipal = totalDisbursedAmount;
+        } else {
+            loanPrincipal = loanDetails.getPrincipal();
+        }
+
 
         if (loanPrincipal.doubleValue() <= 0) {
             throw new BadRequestException("Invalid loan principal: Principal cannot be less than or equal to 0.0");
@@ -294,10 +299,12 @@ public class LoanRepaymentScheduleService {
                 LoanRepaymentScheduleDto nextLoanSchedule = new LoanRepaymentScheduleDto();
                 LocalDate dueDate = repaymentDate;
                 
-              
-                dueDate = getRepayemntDueDate(loanDetails, i, dueDate);
-
-
+                if(loanDetails.getRepaymentFrequencyStartDate() != null) {
+                    dueDate = getRepayemntDueDate(loanDetails, i, dueDate);
+                } else {
+                    dueDate = getRepayemntDueDate(loanDetails, i+1, repaymentDate);
+                }
+            
                 // set opening principal balance before repayment.
                 nextLoanSchedule
                         .setOpeningPrincialBalance(roundBigDecimalAmount(outstandingPrincipal));
@@ -407,6 +414,10 @@ public class LoanRepaymentScheduleService {
 
                 LocalDate dueDate = getRepayemntDueDate(loanDetails, i, repaymentDate);
 
+                if(loanDetails.getRepaymentFrequencyStartDate() == null) {
+                    dueDate = getRepayemntDueDate(loanDetails, i+1, repaymentDate);
+                }
+
 
                 nextLoanSchedule.setDueDate(dueDate);
                 nextLoanSchedule.setGracePeriod(dueDate.plusDays(graceperiodAddition));
@@ -488,6 +499,10 @@ public class LoanRepaymentScheduleService {
                 LoanRepaymentScheduleDto nextLoanSchedule = new LoanRepaymentScheduleDto();
 
                 LocalDate dueDate = getRepayemntDueDate(loanDetails, i, repaymentDate);
+
+                if(loanDetails.getRepaymentFrequencyStartDate() == null) {
+                    dueDate = getRepayemntDueDate(loanDetails, i+1, repaymentDate);
+                }
 
                 BigDecimal princpalPerSchedule = BigDecimal.ZERO;
                 BigDecimal interestPerSchedule = BigDecimal.ZERO;
