@@ -115,8 +115,8 @@ spring:
                         readTimeout: 30000
                         logger-level: FULL
     redis:
-        host: ${REDIS_CACHE_URL}
-        port: ${REDIS_CACHE_PORT}
+        host: ${REDIS_CACHE_URL:localhost}
+        port: ${REDIS_CACHE_PORT:6379}
     datasource:
         driver-class-name: org.postgresql.Driver
         hikari:

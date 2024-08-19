@@ -52,26 +52,17 @@ public class DuplicatePreventionAspect {
 
                     duplicatePreventionCache = redisCacheManager.getCache(StringUtils.join(new String[]{Constants.MODULE_NAME, Constants.LM_DUPLICATE_PREVENTION_CACHE_NAME}, "-"));
                 }
-                if (duplicatePreventionCache != null) {
-                    //Get the class for the first argument from the join point usually the request object
-                    Object requestObj = joinPoint.getArgs()[0];
 
-                    Class<?> clazz = requestObj.getClass();
+                //Get the class for the first argument from the join point usually the request object
+                Object requestObj = joinPoint.getArgs()[0];
 
-                    Field requestIdField = null;
+                Class<?> clazz = requestObj.getClass();
 
-                    String jsonString = null;
+                Field requestIdField = null;
 
-                    requestIdField = clazz.getDeclaredField(duplicatePrevention.cacheKey());
+                String jsonString = null;
 
-                    // Make the field accessible (if it's private)
-                    requestIdField.setAccessible(true);
-
-                    // Get the value of the field from the object
-                    requestId = (UUID) requestIdField.get(requestObj);
-
-                    jsonString = objectMapper.writeValueAsString(requestObj);
-
+                requestIdField = clazz.getDeclaredField(duplicatePrevention.cacheKey());
 
                 // Make the field accessible (if it's private)
                 requestIdField.setAccessible(true);
@@ -79,13 +70,23 @@ public class DuplicatePreventionAspect {
                 // Get the value of the field from the object
                 requestId = (UUID) requestIdField.get(requestObj);
 
-                    log.info("Duplicate Prevention Aspect | preventDuplicateTransactionApproval | checking for request hash uniqueness on request id: {}", requestId);
+                jsonString = objectMapper.writeValueAsString(requestObj);
 
-                    //Check to see if request is duplicated;
-                    if (hashCode.equals(checkForDuplicateRequestHash)) {
-                        throw new DuplicateRequestException("Duplicate request detected, kindly confirm status of previous request or wait 5 minutes to resubmit: " + requestId);
-                    }
+                // Make the field accessible (if it's private)
+                requestIdField.setAccessible(true);
+
+                // Get the value of the field from the object
+                requestId = (UUID) requestIdField.get(requestObj);
+
+                log.info("Duplicate Prevention Aspect | preventDuplicateTransactionApproval | checking for request hash uniqueness on request id: {}", requestId);
+
+                Integer checkForDuplicateRequestHash = (Integer) (duplicatePreventionCache.get(requestId) != null ? duplicatePreventionCache.get(requestId).get() : null);
+
+                //Check to see if request is duplicated;
+                if (hashCode.equals(checkForDuplicateRequestHash)) {
+                    throw new DuplicateRequestException("Duplicate request detected, kindly confirm status of previous request or wait 5 minutes to resubmit: " + requestId);
                 }
+
             }
 
         } catch (DuplicateRequestException e) {
