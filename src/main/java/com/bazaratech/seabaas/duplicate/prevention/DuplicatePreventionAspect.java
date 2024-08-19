@@ -63,18 +63,20 @@ public class DuplicatePreventionAspect {
 
                     requestIdField = clazz.getDeclaredField(duplicatePrevention.cacheKey());
 
-                // Make the field accessible (if it's private)
-                requestIdField.setAccessible(true);
+                    // Make the field accessible (if it's private)
+                    requestIdField.setAccessible(true);
 
-                // Get the value of the field from the object
-                requestId = (UUID) requestIdField.get(requestObj);
+                    // Get the value of the field from the object
+                    requestId = (UUID) requestIdField.get(requestObj);
 
-                jsonString = objectMapper.writeValueAsString(requestObj);
+                    jsonString = objectMapper.writeValueAsString(requestObj);
 
-                JsonNode jsonNode = objectMapper.readTree(objectMapper.getFactory().createParser(jsonString));
-                hashCode = jsonNode.hashCode();
+                    JsonNode jsonNode = objectMapper.readTree(objectMapper.getFactory().createParser(jsonString));
+                    hashCode = jsonNode.hashCode();
 
-                Integer checkForDuplicateRequestHash = (Integer) (duplicatePreventionCache.get(requestId) != null ? duplicatePreventionCache.get(requestId).get() : null);
+                    Integer checkForDuplicateRequestHash = (Integer) (duplicatePreventionCache.get(requestId) != null ? duplicatePreventionCache.get(requestId).get() : null);
+
+                    log.info("Duplicate Prevention Aspect | preventDuplicateTransactionApproval | checking for request hash uniqueness on request id: {}", requestId);
 
                     //Check to see if request is duplicated;
                     if (hashCode.equals(checkForDuplicateRequestHash)) {
@@ -96,6 +98,8 @@ public class DuplicatePreventionAspect {
         obj = joinPoint.proceed();
 
         if (requestId != null) {
+            log.info("Duplicate Prevention Aspect | preventDuplicateTransactionApproval | storing request hash in cache: {} for request Id", requestId);
+
             duplicatePreventionCache.putIfAbsent(requestId, hashCode);
 
         }
