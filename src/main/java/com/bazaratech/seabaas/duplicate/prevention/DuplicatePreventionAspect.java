@@ -39,7 +39,12 @@ public class DuplicatePreventionAspect {
 
     @Around("@annotation(duplicatePrevention)")
     public Object preventDuplicateTransactionApproval(ProceedingJoinPoint joinPoint, DuplicatePrevention duplicatePrevention) throws Throwable {
-        UUID requestId = null;
+
+        Object  obj = null;
+
+        try {
+
+            UUID requestId = null;
         Integer hashCode = null;
 
         if (cacheManager != null) {
@@ -57,43 +62,45 @@ public class DuplicatePreventionAspect {
 
                 String jsonString = null;
 
-                try {
-                    requestIdField = clazz.getDeclaredField(duplicatePrevention.cacheKey());
+                requestIdField = clazz.getDeclaredField(duplicatePrevention.cacheKey());
 
-                    // Make the field accessible (if it's private)
-                    requestIdField.setAccessible(true);
+                // Make the field accessible (if it's private)
+                requestIdField.setAccessible(true);
 
-                    // Get the value of the field from the object
-                    requestId = (UUID) requestIdField.get(requestObj);
+                // Get the value of the field from the object
+                requestId = (UUID) requestIdField.get(requestObj);
 
-                    jsonString = objectMapper.writeValueAsString(requestObj);
+                jsonString = objectMapper.writeValueAsString(requestObj);
 
-                    JsonNode jsonNode = objectMapper.readTree(objectMapper.getFactory().createParser(jsonString));
-                    hashCode = jsonNode.hashCode();
+                JsonNode jsonNode = objectMapper.readTree(objectMapper.getFactory().createParser(jsonString));
+                hashCode = jsonNode.hashCode();
 
-                    Integer checkForDuplicateRequestHash = (Integer) (duplicatePreventionCache.get(requestId) != null ? duplicatePreventionCache.get(requestId).get() : null);
+                Integer checkForDuplicateRequestHash = (Integer) (duplicatePreventionCache.get(requestId) != null ? duplicatePreventionCache.get(requestId).get() : null);
 
-                    //Check to see if request is duplicated;
-                    if (hashCode.equals(checkForDuplicateRequestHash)) {
-                        throw new DuplicateRequestException("Duplicate request detected, kindly confirm status of previous request or wait 5 minutes to resubmit: " + requestId);
-                    }
-
-
-                } catch (Exception e) {
-                    log.warn("Error validating request hash uniqueness: {}", duplicatePrevention.cacheKey(), e);
-
-                    throw new RuntimeException(e);
+                //Check to see if request is duplicated;
+                if (hashCode.equals(checkForDuplicateRequestHash)) {
+                    throw new DuplicateRequestException("Duplicate request detected, kindly confirm status of previous request or wait 5 minutes to resubmit: " + requestId);
                 }
             }
         }
 
-        Object  obj = joinPoint.proceed();
+        obj = joinPoint.proceed();
 
         if(requestId != null) {
             duplicatePreventionCache.putIfAbsent(requestId, hashCode);
 
         }
 
-        return obj;
+        } catch (DuplicateRequestException e) {
+            log.warn("Error validating request hash uniqueness: {}", duplicatePrevention.cacheKey(), e);
+
+            throw new RuntimeException(e);
+
+        }   catch (Exception e) {
+        log.warn("Error applying duplicate prevention cache: {}", e);
+
+    }
+
+        return obj != null ? obj : joinPoint.proceed();
     }
 }
