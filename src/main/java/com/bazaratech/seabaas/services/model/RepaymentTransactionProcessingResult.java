@@ -18,5 +18,6 @@ public class RepaymentTransactionProcessingResult {
     EODStatusEnum eodStatus;
     String eodMessage;
     JournalResponseStatus journalResponseStatus;
+    TransactionJournalDto transactionJournal;
 
 }

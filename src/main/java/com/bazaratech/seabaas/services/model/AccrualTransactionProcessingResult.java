@@ -14,6 +14,7 @@ import java.util.List;
 @Builder
 public class AccrualTransactionProcessingResult {
 
+    TransactionJournalDto transactionJournal;
     JournalResponseStatus journalResponseStatus;
     List<TransactionJournalDto.DebitEntries> debitEntries;
 

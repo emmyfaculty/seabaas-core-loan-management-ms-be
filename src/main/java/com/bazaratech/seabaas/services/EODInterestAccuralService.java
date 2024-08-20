@@ -380,7 +380,8 @@ public class EODInterestAccuralService {
                         if(txnJournalProcessingResult != null &&
                                 txnJournalProcessingResult.getJournalResponseStatus() != null &&
                                 !txnJournalProcessingResult.getJournalResponseStatus().is_posting_success()) {
-                                throw new LoanAccrualException(txnJournalProcessingResult.getJournalResponseStatus().getJournal_response_body());
+                                throw new LoanAccrualException("request: " + objectMapper.writeValueAsString(txnJournalProcessingResult.getTransactionJournal()) +
+                                                ", response: " + txnJournalProcessingResult.getJournalResponseStatus().getJournal_response_body());
                         }
 
 
@@ -624,7 +625,7 @@ public class EODInterestAccuralService {
                 log.info("EodActivitiesService | Interest accured journal posted | {}",
                                 journalResponseStatus.getJournal_response_body());
 
-                return new AccrualTransactionProcessingResult(journalResponseStatus, debitEntries, creditEntries);
+                return new AccrualTransactionProcessingResult(transactionJournalDto, journalResponseStatus, debitEntries, creditEntries);
 
         }
 
