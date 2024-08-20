@@ -642,7 +642,7 @@ public class EODLoanRepaymentService {
                                                 eodErrorMessage.append(String.format(
                                                                 "\nEodActivitiesService | Error processing full repayment for loan ID [ %s ] | %s",
                                                                 loan.getLoanAccount(),
-                                                                CommonUtil.getStackTraceAsString(e, 4)));
+                                                                CommonUtil.getStackTraceAsString(e, 100 )));
 
                                                 throw new InternalErrorException(eodErrorMessage.toString());
                                         }
@@ -920,7 +920,6 @@ public class EODLoanRepaymentService {
                                         .initiatedBy(loan.getCreatedBy())
                                         .approvedBy(loan.getReviewedBy())
                                         .transactionCategory(TRANSACTION_CATEGORY)
-                                        .loanContractId(loan.getLoanId().toString())
                                         .transactionSource(TRANSACTION_SOURCE)
                                         .transactionSubSource(TRANSACTION_SUBSOURCE)
                                         .initiatedByBranchCode(loan.getInitiatorBranch())
@@ -1135,7 +1134,6 @@ public class EODLoanRepaymentService {
                                         .approvedBy(loan.getReviewedBy())
                                         .transactionCategory(TRANSACTION_CATEGORY)
                                         .transactionSource(TRANSACTION_SOURCE)
-                                        .loanContractId(loan.getLoanId().toString())
                                         .transactionSubSource(TRANSACTION_SUBSOURCE)
                                         .initiatedByBranchCode(loan.getInitiatorBranch())
                                         .approvedByBranchCode(loan.getReviewerBranch())
@@ -1163,8 +1161,8 @@ public class EODLoanRepaymentService {
                         log.error("EodActivitiesService | Error processing principal and interest payment | "
                                         + principalAmount + " ", e);
 
-                        eodMessage = "Interest repayment failed for [" + loan.getLoanAccount() + "] "
-                                        + CommonUtil.getStackTraceAsString(e, 4);
+                        eodMessage = "Principal and Interest repayment failed for [" + loan.getLoanAccount() + "] "
+                                        + CommonUtil.getStackTraceAsString(e, 200);
 
                         throw new LoanRepaymentException(eodMessage);
                 }
