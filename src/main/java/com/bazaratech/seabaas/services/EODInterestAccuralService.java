@@ -114,13 +114,15 @@ public class EODInterestAccuralService {
 
                                 } catch (Exception e) {
 
+                                        log.error("Error executing EODInterestAccrualService | Error processing accrual for loan %s | {} | {}", loan.getLoanAccount(),  CommonUtil.getStackTraceAsString(ex, 200));
+
                                         BeanUtils.copyProperties(eodLogDataDtoTemplate, eodLogDataDto);
 
                                         EODAccuralLogObjectDto eodLogObjectDto = EODAccuralLogObjectDto.builder()
                                                 .loanAccountNumber(loan.getLoanAccount())
                                                 .loanId(loan.getLoanId().toString())
-                                                .reasonForFailure(String.format("Error processing accrual for loan %s | %s", loan.getLoanId(),
-                                                        CommonUtil.getStackTraceAsString(e,  4)))
+                                                .reasonForFailure(String.format("Error processing accrual for loan %s | %s", loan.getLoanAccount(),
+                                                        CommonUtil.getStackTraceAsString(e,  200)))
                                                 .build();
                                         eodLogDataDto.setLogObjects(List.of(eodLogObjectDto));
 
