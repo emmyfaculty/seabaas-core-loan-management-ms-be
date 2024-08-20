@@ -16,15 +16,13 @@ import com.bazaratech.seabaas.dto.request.TransactionJournalDto.DebitEntries;
 import com.bazaratech.seabaas.dto.response.JournalResponseStatus;
 import com.bazaratech.seabaas.enums.*;
 import com.bazaratech.seabaas.exceptions.LoanAccrualException;
-import com.bazaratech.seabaas.exceptions.LoanRepaymentException;
 import com.bazaratech.seabaas.model.*;
 import com.bazaratech.seabaas.repository.*;
+import com.bazaratech.seabaas.services.model.AccrualTransactionProcessingResult;
 import com.bazaratech.seabaas.util.CommonUtil;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
 import org.apache.commons.lang.StringUtils;
-import org.apache.commons.lang3.tuple.ImmutablePair;
-import org.apache.commons.lang3.tuple.Pair;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.BeanUtils;
@@ -114,7 +112,7 @@ public class EODInterestAccuralService {
 
                                 } catch (Exception e) {
 
-                                        log.error("Error executing EODInterestAccrualService | Error processing accrual for loan %s | {} | {}", loan.getLoanAccount(),  CommonUtil.getStackTraceAsString(e, 200));
+                                        log.error("Error executing EODInterestAccrualService | Error processing accrual for loan %s | {} | {}", loan.getLoanAccount(),  CommonUtil.getStackTraceAsString(e, 4));
 
                                         BeanUtils.copyProperties(eodLogDataDtoTemplate, eodLogDataDto);
 
@@ -122,7 +120,7 @@ public class EODInterestAccuralService {
                                                 .loanAccountNumber(loan.getLoanAccount())
                                                 .loanId(loan.getLoanId().toString())
                                                 .reasonForFailure(String.format("Error processing accrual for loan %s | %s", loan.getLoanAccount(),
-                                                        CommonUtil.getStackTraceAsString(e,  200)))
+                                                        CommonUtil.getStackTraceAsString(e,  4)))
                                                 .build();
                                         eodLogDataDto.setLogObjects(List.of(eodLogObjectDto));
 
@@ -151,7 +149,7 @@ public class EODInterestAccuralService {
 
                 LoanRepaymentScheduleModel dueRepayment = null;
 
-                Pair<List<DebitEntries>, List<CreditEntries>> accountingEntries = null;
+                AccrualTransactionProcessingResult txnJournalProcessingResult = null;
 
                 try {
 
@@ -298,14 +296,16 @@ public class EODInterestAccuralService {
 
                         dueRepayment = repaymentScheduleForAccrual.getValue();
 
+                        BigDecimal principalAmountToAccrueFor = loan.getDisburseAmount() != null ? loan.getDisburseAmount() : loan.getPrincipal();
+
                         switch (loan.getRepaymentFrequency()) {
                             case DAILY:
                                 accrueInterest = effectiveLoanDetails.getPeriodRate()
-                                        .multiply(loan.getPrincipal());
+                                        .multiply(principalAmountToAccrueFor);
                                 break;
                             case WEEKLY:
                                 accrueInterest = (effectiveLoanDetails.getPeriodRate()
-                                        .multiply(loan.getPrincipal()))
+                                        .multiply(principalAmountToAccrueFor))
                                         .divide(BigDecimal.valueOf(
                                                         CommonUtil.DAYS_IN_WEEK), CommonUtil.DECIMAL_RESOLUTION,
                                                 RoundingMode.HALF_EVEN)
@@ -313,7 +313,7 @@ public class EODInterestAccuralService {
                                 break;
                             case MONTHLY:
                                 accrueInterest = (effectiveLoanDetails.getPeriodRate()
-                                        .multiply(loan.getPrincipal()))
+                                        .multiply(principalAmountToAccrueFor))
                                         .divide(BigDecimal.valueOf(
                                                         CommonUtil.DAYS_IN_MONTH), CommonUtil.DECIMAL_RESOLUTION,
                                                 RoundingMode.HALF_EVEN)
@@ -321,7 +321,7 @@ public class EODInterestAccuralService {
                                 break;
                             case QUARTERLY:
                                 accrueInterest = (effectiveLoanDetails.getPeriodRate()
-                                        .multiply(loan.getPrincipal()))
+                                        .multiply(principalAmountToAccrueFor))
                                         .divide(BigDecimal.valueOf(
                                                         CommonUtil.MONTHS_IN_QUARTER), CommonUtil.DECIMAL_RESOLUTION,
                                                 RoundingMode.HALF_EVEN)
@@ -330,7 +330,7 @@ public class EODInterestAccuralService {
 
                             case BI_ANNUALLY:
                                 accrueInterest = (effectiveLoanDetails.getPeriodRate()
-                                        .multiply(loan.getPrincipal()))
+                                        .multiply(principalAmountToAccrueFor))
                                         .divide(BigDecimal.valueOf(
                                                         CommonUtil.MONTHS_IN_HALF_YEAR), CommonUtil.DECIMAL_RESOLUTION,
                                                 RoundingMode.HALF_EVEN)
@@ -338,7 +338,7 @@ public class EODInterestAccuralService {
                                 break;
                             case ANNUALLY:
                                 accrueInterest = (effectiveLoanDetails.getPeriodRate()
-                                        .multiply(loan.getPrincipal()))
+                                        .multiply(principalAmountToAccrueFor))
                                         .divide(BigDecimal.valueOf(
                                                         CommonUtil.MONTHS_IN_YEAR), CommonUtil.DECIMAL_RESOLUTION,
                                                 RoundingMode.HALF_EVEN)
@@ -349,7 +349,7 @@ public class EODInterestAccuralService {
                             case CUSTOM:
 
                                 accrueInterest = (effectiveLoanDetails.getPeriodRate()
-                                        .multiply(loan.getPrincipal()))
+                                        .multiply(principalAmountToAccrueFor))
                                         .divide(BigDecimal.valueOf((long) CommonUtil
                                                         .convertCustomTenorToDays(
                                                                 loan.getCustomTenorDuration())
@@ -360,14 +360,16 @@ public class EODInterestAccuralService {
                         }
 
 
-                        if (accrueInterest.compareTo(BigDecimal.ZERO) == 0) {
-                            log.info("EodActivitiesService | Zero interest calculated for loan, skipping journal posting | Loan ID: {} | Interest [{}]",
-                                    loan.getLoanAccount(), accrueInterest);
+                        //Compare to a rounded down minimum value less that 2 decimal places
+                        if (accrueInterest.compareTo(BigDecimal.valueOf(0.004)) <= 0) {
+                            log.info("EodActivitiesService | Zero interest calculated for loan, skipping journal posting | Loan ID: {} | Interest Accrued: {} | Days to Accrue: {} | Principal Amount {} | Interest rate {}",
+                                    loan.getLoanAccount(), accrueInterest, daysToAccrueFor, principalAmountToAccrueFor, loan.getInterestRate());
 
-                            eodStatus = EODStatusEnum.Successful.name();
-                            eodMessage.append(String.format(
-                                    "EodActivitiesService | Skipping | Zero interest calculated for loan accrual, skipping journal posting on repayment schedule :%s on loan :%s",
-                                    dueRepayment.getId(), loan.getLoanAccount()));
+                            //eodStatus = EODStatusEnum.Successful.name();
+
+                            throw new LoanAccrualException(String.format(
+                                    "EodActivitiesService | Skipping | Zero interest calculated for loan, skipping journal posting | Loan ID: %s | Interest Accrued: %.2f | Days to Accrue: %s | Principal Amount %.2f | Interest rate %.6f | repayment schedule %s",
+                                    loan.getLoanAccount(), accrueInterest, daysToAccrueFor, principalAmountToAccrueFor, loan.getInterestRate(),  dueRepayment.getId()));
 
                         }
 
@@ -377,7 +379,14 @@ public class EODInterestAccuralService {
                                 loan.getLoanId(), accrueInterest, interestAccruedToBePosted);
 
 
-                        accountingEntries = postInterestAccrual(loan, accessToken, interestAccruedToBePosted);
+                        txnJournalProcessingResult = postInterestAccrual(loan, accessToken, interestAccruedToBePosted);
+
+                        if(txnJournalProcessingResult != null &&
+                                txnJournalProcessingResult.getJournalResponseStatus() != null &&
+                                !txnJournalProcessingResult.getJournalResponseStatus().is_posting_success()) {
+                                throw new LoanAccrualException("request: " + objectMapper.writeValueAsString(txnJournalProcessingResult.getTransactionJournal()) +
+                                                ", response: " + txnJournalProcessingResult.getJournalResponseStatus().getJournal_response_body());
+                        }
 
 
                         EODAccrualRecordModel eodAccrualRecord = new EODAccrualRecordModel();
@@ -390,18 +399,18 @@ public class EODInterestAccuralService {
                         eodAccrualRecordRepository.save(eodAccrualRecord);
 
                         eodLogDataDto.setActivityStatus(eodStatus);
-                        eodLogDataDto.setLogMessage(eodMessage.append(String.format("\nEodActivitiesService | accrual processed | interest %.2f, on due repayment :%s on loan :%s",
-                                interestAccruedToBePosted, dueRepayment.getId(), loan.getLoanAccount())).toString());
+                        eodLogDataDto.setLogMessage(eodMessage.append(String.format("\nEodActivitiesService | accrual processed | Loan ID: %s | Interest Accrued: %.2f | Days to Accrue: %s | Principal Amount %.2f | Interest rate %.6f | repayment schedule %s",
+                                loan.getLoanAccount(), interestAccruedToBePosted, daysToAccrueFor, principalAmountToAccrueFor, loan.getInterestRate(),  dueRepayment.getId())).toString());
                         eodLogDataDto.setTotalSuccessful(1);
                         EODAccuralLogObjectDto eodLogObjectDto = EODAccuralLogObjectDto.builder()
                                 .calculatedInterest(interestAccruedToBePosted)
                                 .loanAccountNumber(loan.getLoanAccount())
                                 .loanId(loan.getLoanId().toString())
                                 .amountToAccrue(accrueInterest)
-                                .interestAccrualLedgerCode(accountingEntries != null
-                                        ? accountingEntries
-                                        .getRight().stream()
-                                        .map(CreditEntries::getCreditAccountNumber)
+                                .interestAccrualLedgerCode(txnJournalProcessingResult != null
+                                        ? txnJournalProcessingResult
+                                        .getDebitEntries().stream()
+                                        .map(DebitEntries::getDebitAccountNumber)
                                         .collect(Collectors
                                                 .joining(", "))
                                         : "")
@@ -451,10 +460,10 @@ public class EODInterestAccuralService {
                                 .loanAccountNumber(loan.getLoanAccount())
                                 .loanId(loan.getLoanId().toString())
                                 .amountToAccrue(accrueInterest)
-                                .interestAccrualLedgerCode(accountingEntries != null
-                                        ? accountingEntries
-                                        .getRight().stream()
-                                        .map(CreditEntries::getCreditAccountNumber)
+                                .interestAccrualLedgerCode(txnJournalProcessingResult != null
+                                        ? txnJournalProcessingResult
+                                        .getDebitEntries().stream()
+                                        .map(DebitEntries::getDebitAccountNumber)
                                         .collect(Collectors
                                                 .joining(", "))
                                         : "")
@@ -533,11 +542,11 @@ public class EODInterestAccuralService {
 
         }
 
-        private Pair<List<DebitEntries>, List<CreditEntries>> postInterestAccrual(LoanModel loan, String accessToken,
-                                                                                  BigDecimal interestAccrued) throws Exception {
+        private AccrualTransactionProcessingResult postInterestAccrual(LoanModel loan, String accessToken,
+                                                                       BigDecimal interestAccrued) throws Exception {
 
-                List<TransactionJournalDto.CreditEntries> creditEntries = new ArrayList<>();
-                List<TransactionJournalDto.DebitEntries> debitEntries = new ArrayList<>();
+                List<CreditEntries> creditEntries = new ArrayList<>();
+                List<DebitEntries> debitEntries = new ArrayList<>();
 
                 // get loan product accounting entry details
                 ProductResponseDto productResponseDto = productDetails.retrieveProductDetails(
@@ -620,7 +629,7 @@ public class EODInterestAccuralService {
                 log.info("EodActivitiesService | Interest accured journal posted | {}",
                                 journalResponseStatus.getJournal_response_body());
 
-                return new ImmutablePair<>(debitEntries, creditEntries);
+                return new AccrualTransactionProcessingResult(transactionJournalDto, journalResponseStatus, debitEntries, creditEntries);
 
         }
 
