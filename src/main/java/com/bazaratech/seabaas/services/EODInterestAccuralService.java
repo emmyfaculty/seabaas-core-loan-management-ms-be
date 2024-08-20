@@ -114,7 +114,7 @@ public class EODInterestAccuralService {
 
                                 } catch (Exception e) {
 
-                                        log.error("Error executing EODInterestAccrualService | Error processing accrual for loan %s | {} | {}", loan.getLoanAccount(),  CommonUtil.getStackTraceAsString(ex, 200));
+                                        log.error("Error executing EODInterestAccrualService | Error processing accrual for loan %s | {} | {}", loan.getLoanAccount(),  CommonUtil.getStackTraceAsString(e, 200));
 
                                         BeanUtils.copyProperties(eodLogDataDtoTemplate, eodLogDataDto);
 
