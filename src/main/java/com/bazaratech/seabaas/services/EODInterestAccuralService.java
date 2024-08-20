@@ -162,16 +162,19 @@ public class EODInterestAccuralService {
                         EODAccrualRecordModel accrualRecordModel = eodAccrualRecordRepository.findLastSuccessfulEODAccrual(loan.getLoanId())
                                 .stream().findFirst().orElse(null);
 
-                        LocalDate accrualStartDate = accrualRecordModel != null ? accrualRecordModel.getAccrualDate() : loan.getDisburseDate().toLocalDateTime().toLocalDate();
-
-                        //LocalDateTime accrualStartDateTime = accrualStartDate.plusDays(1).atStartOfDay();
+                        /*
+                                Start accruals based on the following
+                                - Last successful EOD run date
+                                - Last successful accrual date
+                                - If not available use the loan disbursement
+                         */
+                        LocalDate accrualStartDate = loan.getLastEodDate() != null ? loan.getLastEodDate() :
+                                                        accrualRecordModel != null ? accrualRecordModel.getAccrualDate() : loan.getDisburseDate().toLocalDateTime().toLocalDate();
 
                         LocalDate accrualDate = LocalDate.now();
 
-                        //LocalDateTime accrualDateTime = accrualDate.atStartOfDay();
-
-                        Long daysToAccrue = ChronoUnit.DAYS.between(accrualStartDate,
-                                accrualDate);
+                        Long daysToAccrue = Math.max(ChronoUnit.DAYS.between(accrualStartDate,
+                                accrualDate), 1);
 
 
                         // EOD accrual already successfully processed no need to run again...
@@ -406,8 +409,8 @@ public class EODInterestAccuralService {
                                 .build();
                         eodLogDataDto.setLogObjects(List.of(eodLogObjectDto));
 
-
-                        loan.setLastEodDate(LocalDateTime.now());
+                        //Capture last successful accrual run date
+                        loan.setLastEodDate(LocalDate.now());
                         loanRepository.save(loan);
 
                         dueRepayment.setInterestAccrued(accrueInterest);
@@ -464,7 +467,7 @@ public class EODInterestAccuralService {
                         eodLogDataDto.setHasActivityRunEnded(executorIsLast);
                         eodLogDataDto.setTimeStamp(LocalDateTime.now());
 
-                        loan.setLastEodDate(LocalDateTime.now());
+                        //loan.setLastEodDate(LocalDateTime.now());
                         loanRepository.save(loan);
 
                 }
