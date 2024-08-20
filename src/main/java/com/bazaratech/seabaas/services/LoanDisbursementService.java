@@ -949,7 +949,7 @@ public class LoanDisbursementService {
                 journalTransactionId = journalResponseNode.get(value).get(transactionId).asText();
                 log.info("Journal posted successfully: Success code: {} Response Message Body: {}", customerJournalDtoResponse.getStatusCode(), customerJournalDtoResponse.getBody());
             } else {
-                errors = journalResponseNode.get(errorMessage).asText();
+                errors = journalResponseNode.asText();
                 log.error("An error occurred while trying to post journal transaction: Exception details: {}", errors);
                 throw new InternalErrorException("An error occurred while trying to post journal transaction: Exception details: " + errors);
             }

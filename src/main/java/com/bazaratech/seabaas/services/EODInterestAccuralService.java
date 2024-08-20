@@ -16,15 +16,13 @@ import com.bazaratech.seabaas.dto.request.TransactionJournalDto.DebitEntries;
 import com.bazaratech.seabaas.dto.response.JournalResponseStatus;
 import com.bazaratech.seabaas.enums.*;
 import com.bazaratech.seabaas.exceptions.LoanAccrualException;
-import com.bazaratech.seabaas.exceptions.LoanRepaymentException;
 import com.bazaratech.seabaas.model.*;
 import com.bazaratech.seabaas.repository.*;
+import com.bazaratech.seabaas.services.model.AccrualTransactionProcessingResult;
 import com.bazaratech.seabaas.util.CommonUtil;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
 import org.apache.commons.lang.StringUtils;
-import org.apache.commons.lang3.tuple.ImmutablePair;
-import org.apache.commons.lang3.tuple.Pair;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.BeanUtils;
@@ -114,7 +112,7 @@ public class EODInterestAccuralService {
 
                                 } catch (Exception e) {
 
-                                        log.error("Error executing EODInterestAccrualService | Error processing accrual for loan %s | {} | {}", loan.getLoanAccount(),  CommonUtil.getStackTraceAsString(e, 200));
+                                        log.error("Error executing EODInterestAccrualService | Error processing accrual for loan %s | {} | {}", loan.getLoanAccount(),  CommonUtil.getStackTraceAsString(e, 4));
 
                                         BeanUtils.copyProperties(eodLogDataDtoTemplate, eodLogDataDto);
 
@@ -122,7 +120,7 @@ public class EODInterestAccuralService {
                                                 .loanAccountNumber(loan.getLoanAccount())
                                                 .loanId(loan.getLoanId().toString())
                                                 .reasonForFailure(String.format("Error processing accrual for loan %s | %s", loan.getLoanAccount(),
-                                                        CommonUtil.getStackTraceAsString(e,  200)))
+                                                        CommonUtil.getStackTraceAsString(e,  4)))
                                                 .build();
                                         eodLogDataDto.setLogObjects(List.of(eodLogObjectDto));
 
@@ -151,7 +149,7 @@ public class EODInterestAccuralService {
 
                 LoanRepaymentScheduleModel dueRepayment = null;
 
-                Pair<List<DebitEntries>, List<CreditEntries>> accountingEntries = null;
+                AccrualTransactionProcessingResult txnJournalProcessingResult = null;
 
                 try {
 
@@ -377,7 +375,13 @@ public class EODInterestAccuralService {
                                 loan.getLoanId(), accrueInterest, interestAccruedToBePosted);
 
 
-                        accountingEntries = postInterestAccrual(loan, accessToken, interestAccruedToBePosted);
+                        txnJournalProcessingResult = postInterestAccrual(loan, accessToken, interestAccruedToBePosted);
+
+                        if(txnJournalProcessingResult != null &&
+                                txnJournalProcessingResult.getJournalResponseStatus() != null &&
+                                !txnJournalProcessingResult.getJournalResponseStatus().is_posting_success()) {
+                                throw new LoanAccrualException(txnJournalProcessingResult.getJournalResponseStatus().getJournal_response_body());
+                        }
 
 
                         EODAccrualRecordModel eodAccrualRecord = new EODAccrualRecordModel();
@@ -398,10 +402,10 @@ public class EODInterestAccuralService {
                                 .loanAccountNumber(loan.getLoanAccount())
                                 .loanId(loan.getLoanId().toString())
                                 .amountToAccrue(accrueInterest)
-                                .interestAccrualLedgerCode(accountingEntries != null
-                                        ? accountingEntries
-                                        .getRight().stream()
-                                        .map(CreditEntries::getCreditAccountNumber)
+                                .interestAccrualLedgerCode(txnJournalProcessingResult != null
+                                        ? txnJournalProcessingResult
+                                        .getDebitEntries().stream()
+                                        .map(DebitEntries::getDebitAccountNumber)
                                         .collect(Collectors
                                                 .joining(", "))
                                         : "")
@@ -451,10 +455,10 @@ public class EODInterestAccuralService {
                                 .loanAccountNumber(loan.getLoanAccount())
                                 .loanId(loan.getLoanId().toString())
                                 .amountToAccrue(accrueInterest)
-                                .interestAccrualLedgerCode(accountingEntries != null
-                                        ? accountingEntries
-                                        .getRight().stream()
-                                        .map(CreditEntries::getCreditAccountNumber)
+                                .interestAccrualLedgerCode(txnJournalProcessingResult != null
+                                        ? txnJournalProcessingResult
+                                        .getDebitEntries().stream()
+                                        .map(DebitEntries::getDebitAccountNumber)
                                         .collect(Collectors
                                                 .joining(", "))
                                         : "")
@@ -533,11 +537,11 @@ public class EODInterestAccuralService {
 
         }
 
-        private Pair<List<DebitEntries>, List<CreditEntries>> postInterestAccrual(LoanModel loan, String accessToken,
-                                                                                  BigDecimal interestAccrued) throws Exception {
+        private AccrualTransactionProcessingResult postInterestAccrual(LoanModel loan, String accessToken,
+                                                                       BigDecimal interestAccrued) throws Exception {
 
-                List<TransactionJournalDto.CreditEntries> creditEntries = new ArrayList<>();
-                List<TransactionJournalDto.DebitEntries> debitEntries = new ArrayList<>();
+                List<CreditEntries> creditEntries = new ArrayList<>();
+                List<DebitEntries> debitEntries = new ArrayList<>();
 
                 // get loan product accounting entry details
                 ProductResponseDto productResponseDto = productDetails.retrieveProductDetails(
@@ -620,7 +624,7 @@ public class EODInterestAccuralService {
                 log.info("EodActivitiesService | Interest accured journal posted | {}",
                                 journalResponseStatus.getJournal_response_body());
 
-                return new ImmutablePair<>(debitEntries, creditEntries);
+                return new AccrualTransactionProcessingResult(journalResponseStatus, debitEntries, creditEntries);
 
         }
 
