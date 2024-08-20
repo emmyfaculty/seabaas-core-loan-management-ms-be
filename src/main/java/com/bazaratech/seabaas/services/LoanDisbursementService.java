@@ -940,9 +940,7 @@ public class LoanDisbursementService {
             log.info("postJournalEntry() received response: {}", customerJournalDtoResponse.getBody());
 
             String isSuccessLabel = journalResponseNode.has("IsSuccess") ? "IsSuccess" : "isSuccess";
-            String errorMessage = journalResponseNode.has("ErrorMessage") ? "ErrorMessage" : "errorMessage";
-            String hasError = journalResponseNode.has("HasError") ? "HasError" : "hasError";
-            String errors = journalResponseNode.has("Errors") ? "Errors" : "errors";
+            errors = journalResponseNode.has("Errors") ? "Errors" : "errors";
             String value = journalResponseNode.has("Value") ? "Value" : "value";
             String transactionId = journalResponseNode.has("TransactionId") ? "TransactionId" : "transactionId";
             String journalTransactionId;
