@@ -19,7 +19,6 @@ on:
       - qa
       - staging
       - main
-
   workflow_dispatch:
     inputs:
       DEPLOY_TARGET:
