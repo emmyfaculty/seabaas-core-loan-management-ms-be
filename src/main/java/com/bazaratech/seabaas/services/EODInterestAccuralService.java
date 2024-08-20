@@ -365,10 +365,11 @@ public class EODInterestAccuralService {
                             log.info("EodActivitiesService | Zero interest calculated for loan, skipping journal posting | Loan ID: {} | Interest Accrued: {} | Days to Accrue: {} | Principal Amount {} | Interest rate {}",
                                     loan.getLoanAccount(), accrueInterest, daysToAccrueFor, principalAmountToAccrueFor, loan.getInterestRate());
 
-                            eodStatus = EODStatusEnum.Successful.name();
-                            eodMessage.append(String.format(
+                            //eodStatus = EODStatusEnum.Successful.name();
+
+                            throw new LoanAccrualException(String.format(
                                     "EodActivitiesService | Skipping | Zero interest calculated for loan, skipping journal posting | Loan ID: %s | Interest Accrued: %.2f | Days to Accrue: %s | Principal Amount %.2f | Interest rate %.6f | repayment schedule %s",
-                                   loan.getLoanAccount(), accrueInterest, daysToAccrueFor, principalAmountToAccrueFor, loan.getInterestRate(),  dueRepayment.getId()));
+                                    loan.getLoanAccount(), accrueInterest, daysToAccrueFor, principalAmountToAccrueFor, loan.getInterestRate(),  dueRepayment.getId()));
 
                         }
 

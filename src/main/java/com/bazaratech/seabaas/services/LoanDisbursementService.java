@@ -941,6 +941,8 @@ public class LoanDisbursementService {
 
             String isSuccessLabel = journalResponseNode.has("IsSuccess") ? "IsSuccess" : "isSuccess";
             String errorMessage = journalResponseNode.has("ErrorMessage") ? "ErrorMessage" : "errorMessage";
+            String hasError = journalResponseNode.has("HasError") ? "HasError" : "hasError";
+            String errors = journalResponseNode.has("Errors") ? "Errors" : "errors";
             String value = journalResponseNode.has("Value") ? "Value" : "value";
             String transactionId = journalResponseNode.has("TransactionId") ? "TransactionId" : "transactionId";
             String journalTransactionId;
@@ -949,7 +951,7 @@ public class LoanDisbursementService {
                 journalTransactionId = journalResponseNode.get(value).get(transactionId).asText();
                 log.info("Journal posted successfully: Success code: {} Response Message Body: {}", customerJournalDtoResponse.getStatusCode(), customerJournalDtoResponse.getBody());
             } else {
-                errors = journalResponseNode.asText();
+                errors = journalResponseNode.get(errors).asText();
                 log.error("An error occurred while trying to post journal transaction: Exception details: {}", errors);
                 throw new InternalErrorException("An error occurred while trying to post journal transaction: Exception details: " + errors);
             }
@@ -962,7 +964,7 @@ public class LoanDisbursementService {
 
         } catch (Exception exception) {
             log.error("An error occurred while trying to post journal transaction: Exception details: {}", (StringUtils.isEmpty(errors) ? exception.getLocalizedMessage() : errors));
-            throw new InternalErrorException("An error occurred while trying to post journal transaction: Exception details: " + (StringUtils.isEmpty(errors) ? exception.getLocalizedMessage() : errors));
+                throw new InternalErrorException("An error occurred while trying to post journal transaction: Exception details: " + (StringUtils.isEmpty(errors) ? exception.getLocalizedMessage() : errors));
         }
         return journalResponseStatus;
     }
