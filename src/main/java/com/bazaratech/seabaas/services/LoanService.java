@@ -1583,21 +1583,24 @@ public class LoanService {
             draftLoan.setStaff(userProfile.getIs_staff());
             draftLoan.setSuperUser(userProfile.getIs_superuser());
 
-            LoanResponseBodyDto loanRequestResponse;
             draftLoan.setLoanAccount(null);
 
             LoanRequestModel draft = loanRequestRepository.save(draftLoan);
-            loanRequestResponse = commonUtil.getLoanResponseBodyDto(draft);
+            LoanResponseBodyDto loanResponse = commonUtil.getLoanResponseBodyDto(draft);
 
             if (request.getCollaterals() != null && !request.getCollaterals().isEmpty()) {
                 List<LoanAssetModel> collaterals = associateCollateralsWithLoan(request.getCollaterals(), draft.getRequestId());
-                loanRequestResponse.setCollaterals(collaterals);
+                loanResponse.setCollaterals(collaterals);
+            }
+            if (request.getAdditionalFacilityDetails() != null) {
+                AdditionalFacilityDetailsModel facilityDetailsModel = associateAdditionalDetailsToLoan(request.getAdditionalFacilityDetails(), draft.getRequestId(), additionalFacilityDetailsRepo);
+                loanResponse.setAdditionalFacilityDetails(facilityDetailsModel);
             }
 
             commonUtil.logLoanActivities(draft.getRequestId(), "INITIATED", "Individual loan draft initiated  by " + userProfile.getFirstname(), userProfile, "UPDATE", loanActivityRepository);
             systemsAuditUtil.populateSuccessCall(auditLogPublisherService, "", "", startTime, "New Booking-draft", "",
                     "", "", draft.getLoanAccount(), request.getLoan().getPrincipal().toString(), draftLoan.getProductName(), "", request.getLoan().getAcctNo(), httpServletRequest);
-            return new ResponseBodyWrapperDto<>(createResponseStatusDto(), loanRequestResponse);
+            return new ResponseBodyWrapperDto<>(createResponseStatusDto(), loanResponse);
         } catch (Exception e) {
             systemsAuditUtil.populateUnsuccessfulCall(auditLogPublisherService, "", "", startTime, "New Booking-draft", loanMap.toString(),
                     "", "", "", request.getLoan().getPrincipal().toString(), request.getLoan().getProductId() != null ? request.getLoan().getProductId().toString() : "", "", request.getLoan().getAcctNo(), httpServletRequest);
