@@ -472,18 +472,24 @@ public class EODOverdraftService {
                                 overdraftContractModel.setMinPrincipalLimit(totalOutstanding);
                                 overdraftContractRepository.save(overdraftContractModel);
 
-                                // Leave session active but prevent customer from making further withdrawals
-                                AccountUpdateRequestDto accountUpdateRequestDto = new AccountUpdateRequestDto();
-                                accountUpdateRequestDto.setAccountUuid(
-                                                overdraftContractModel.getAccountUUID().toString());
-                                accountUpdateRequestDto.setOverdraftLimit(totalOutstanding);
+                                try {
+                                        // Leave session active but prevent customer from making further withdrawals
+                                        AccountUpdateRequestDto accountUpdateRequestDto = new AccountUpdateRequestDto();
+                                        accountUpdateRequestDto.setAccountUuid(
+                                                        overdraftContractModel.getAccountUUID().toString());
+                                        accountUpdateRequestDto.setOverdraftLimit(totalOutstanding);
 
-                                log.info("Overdraft Capitalisation | Account Update Request: {}",
-                                                objectMapper.writeValueAsString(
-                                                                accountUpdateRequestDto));
-                                ResponseEntity<AccountUpdateResponseDto> response = accountManagementClient
-                                                .updateAccount(accountUpdateRequestDto,
-                                                                CommonUtil.getCurrentUserToken());
+                                        log.info("Overdraft Capitalisation | Account Update Request: {}",
+                                                        objectMapper.writeValueAsString(
+                                                                        accountUpdateRequestDto));
+                                        ResponseEntity<AccountUpdateResponseDto> response = accountManagementClient
+                                                        .updateAccount(accountUpdateRequestDto,
+                                                                        CommonUtil.getCurrentUserToken());
+                                } catch (Exception e) {
+                                        log.error("Overdraft Capitalisation | Error updating account overdraft limit:"
+                                                        + e);
+                                }
+                               
 
                         }
 
