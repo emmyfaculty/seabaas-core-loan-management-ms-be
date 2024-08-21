@@ -260,7 +260,9 @@ public class LoanDisbursementService {
                                 throw new InternalErrorException(exception.getMessage());
                             }
                         } else {
-                            loanRequest.setLoanAccount(null);
+                            if (!loanRequest.isPlacement()) {
+                                loanRequest.setLoanAccount(null);
+                            }
                             loanRequestRepository.save(loanRequest);
                             log.error("LoanDisbursementService | disburseLoanInTranchesToCustomer | Disbursement Failed. Journal posting could not be completed: error: {} ",
                                     journalStatusResponse.getError_message());
@@ -277,7 +279,9 @@ public class LoanDisbursementService {
                     index++;
                 }
             }
-            loanRequest.setLoanAccount(null);
+            if (!loanRequest.isPlacement()) {
+                loanRequest.setLoanAccount(null);
+            }
             loanRequestRepository.save(loanRequest);
             log.error("LoanDisbursementService | disburseLoanInTranchesToCustomer | loanRequest disbursement error: ", exception);
             throw new InternalErrorException(exception.getMessage());
