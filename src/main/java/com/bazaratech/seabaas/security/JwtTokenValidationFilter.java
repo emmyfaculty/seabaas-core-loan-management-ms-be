@@ -22,6 +22,7 @@ import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
 
 import java.io.IOException;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.stream.Collectors;
 
@@ -57,8 +58,8 @@ public class JwtTokenValidationFilter extends OncePerRequestFilter {
             // Create or modify the SecurityContext here
             SecurityContext context = SecurityContextHolder.createEmptyContext();
 
-            List<SimpleGrantedAuthority> permissions = userProfile.getUser_permissions()
-                    .stream().map(SimpleGrantedAuthority::new).collect(Collectors.toList());
+            List<SimpleGrantedAuthority> permissions = userProfile.getUser_permissions() != null ?
+                    userProfile.getUser_permissions().stream().map(SimpleGrantedAuthority::new).collect(Collectors.toList()) : new ArrayList<>();
 
 
             if(userProfile.getIs_superuser()) {
