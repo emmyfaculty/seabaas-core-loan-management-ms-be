@@ -74,7 +74,7 @@ public class EODController {
     public EODController(EODService eodService, RetrieveUserDetailsService retrieveUserDetailsService,LoanRepository loanRepository,
                          LoanRepaymentScheduleRepository loanRepaymentScheduleRepository,
                          EODLoanRepaymentService eodLoanRepaymentService, EODInterestAccuralService eodInterestAccuralService, EODAccrualRecordRepository eodAccrualRecordRepository, EODRepaymentRecordRepository eodRepaymentRecordRepository,
-                         DelegatingSecurityContextAsyncTaskExecutor eodAsyncExecutor, OverdraftContractRepository overdraftContractRepository) {
+                         DelegatingSecurityContextAsyncTaskExecutor eodAsyncExecutor, OverdraftContractRepository overdraftContractRepository, EODOverdraftService eodOverdraftService) {
         this.eodService = eodService;
         this.retrieveUserDetailsService = retrieveUserDetailsService;
         this.loanRepository = loanRepository;
@@ -83,7 +83,7 @@ public class EODController {
         this.eodInterestAccuralService = eodInterestAccuralService;
         this.eodAccrualRecordRepository = eodAccrualRecordRepository;
         this.eodRepaymentRecordRepository = eodRepaymentRecordRepository;
-        this.eodOverdraftService = null;
+        this.eodOverdraftService = eodOverdraftService;
         this.eodAsyncExecutor = eodAsyncExecutor;
         this.overdraftContractRepository = overdraftContractRepository;
     }
@@ -135,12 +135,15 @@ public class EODController {
                                 .findAllByStatus(OverdraftContractStatus.ACTIVE);
 
             eodService.runEODService(httpServletRequest, disbursedLoans, loansDueForRepayment, loanMap);
-            eodInterestAccuralService.processInterestAccrualForDisbursedLoans(disbursedLoans, eodRunTriggerLoanAccrual);
-            eodLoanRepaymentService.processEODForDueRepayments(loansDueForRepayment, eodRunTriggerLoanRepayment);
-            //What's happening with this job
-            eodOverdraftService.overDraftEODActivites(activeOverdraftContracts, eodRunTriggerOverdraftAccrual, eodRunTriggerOverdraftCapitalization);
-
-
+            if(eodRunTriggerLoanAccrual != null) {
+                eodInterestAccuralService.processInterestAccrualForDisbursedLoans(disbursedLoans, eodRunTriggerLoanAccrual);
+            }
+            if(eodRunTriggerLoanRepayment != null) {
+                eodLoanRepaymentService.processEODForDueRepayments(loansDueForRepayment, eodRunTriggerLoanRepayment);
+            }
+            if(eodRunTriggerOverdraftCapitalization != null) {
+                eodOverdraftService.overDraftEODActivites(activeOverdraftContracts, eodRunTriggerOverdraftAccrual, eodRunTriggerOverdraftCapitalization);
+            }
         }, eodAsyncExecutor);
 
         EODResponseDto eodResponseDto = new EODResponseDto();
