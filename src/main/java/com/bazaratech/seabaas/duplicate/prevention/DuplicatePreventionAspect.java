@@ -99,14 +99,15 @@ public class DuplicatePreventionAspect {
 
         }
 
-        obj = joinPoint.proceed();
-
         if (requestId != null) {
             log.info("Duplicate Prevention Aspect | preventDuplicateTransactionApproval | storing request hash in cache: {} for request Id", requestId);
 
             duplicatePreventionCache.putIfAbsent(requestId, hashCode);
 
         }
+
+        obj = joinPoint.proceed();
+
         return obj;
 
     }
