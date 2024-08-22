@@ -603,6 +603,7 @@ public class EODLoanRepaymentService {
                                                         RepaymentTransactionProcessingResult penaltyPaymentResult = postPenaltyPaymentJournal(
                                                                         loan, totalPenalty, productResponseDto);
 
+
                                                         if(penaltyPaymentResult.getJournalResponseStatus() != null &&
                                                                 !penaltyPaymentResult.getJournalResponseStatus().is_posting_success()) {
                                                                 throw new LoanRepaymentException(penaltyPaymentResult.getEodMessage() + " | request: " + objectMapper.writeValueAsString(penaltyPaymentResult.getTransactionJournal()) +
@@ -678,6 +679,7 @@ public class EODLoanRepaymentService {
                                                                         throw new LoanRepaymentException(penaltyPaymentResult.getEodMessage() + " | request: " + objectMapper.writeValueAsString(penaltyPaymentResult.getTransactionJournal()) +
                                                                                 ", response: " + penaltyPaymentResult.getJournalResponseStatus().getJournal_response_body());
                                                                 }
+
 
                                                                 repaymentResult.appendMessage(penaltyPaymentResult.getEodMessage());
                                                                 repaymentResult.setPenaltyRepaymentAmount(totalPenalty);
@@ -810,6 +812,7 @@ public class EODLoanRepaymentService {
                                                                         ", response: " +  penaltyPaymentResult.getJournalResponseStatus().getJournal_response_body());
                                                         }
 
+
                                                         repaymentResult.setStatus(penaltyPaymentResult.getEodStatus());
                                                         repaymentResult.appendMessage(penaltyPaymentResult.getEodMessage());
                                                         repaymentResult.setPenaltyRepaymentAmount(
@@ -905,6 +908,7 @@ public class EODLoanRepaymentService {
         }
 
         private RepaymentTransactionProcessingResult postPenaltyPaymentJournal(LoanModel loan, BigDecimal penalty, ProductResponseDto productResponseDto) {
+
 
                 List<TransactionJournalDto.CreditEntries> creditEntries = new ArrayList<>();
 

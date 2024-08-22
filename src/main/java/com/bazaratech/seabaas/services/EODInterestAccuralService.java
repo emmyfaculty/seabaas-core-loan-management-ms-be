@@ -386,13 +386,6 @@ public class EODInterestAccuralService {
 
                         txnJournalProcessingResult = postInterestAccrual(loan, interestAccruedToBePosted, productResponseDto);
 
-//                        if(txnJournalProcessingResult != null &&
-//                                txnJournalProcessingResult.getJournalResponseStatus() != null &&
-//                                !txnJournalProcessingResult.getJournalResponseStatus().is_posting_success()) {
-//                                throw new LoanAccrualException("request: " + objectMapper.writeValueAsString(txnJournalProcessingResult.getTransactionJournal()) +
-//                                                ", response: " + txnJournalProcessingResult.getJournalResponseStatus().getJournal_response_body());
-//                        }
-
 
                         EODAccrualRecordModel eodAccrualRecord = new EODAccrualRecordModel();
                         eodAccrualRecord.setLoanId(loan.getLoanId());
@@ -552,6 +545,7 @@ public class EODInterestAccuralService {
 
                 List<CreditEntries> creditEntries = new ArrayList<>();
                 List<DebitEntries> debitEntries = new ArrayList<>();
+
 
                 log.info("EodActivitiesService | productResponseDto | {}",
                                 objectMapper.writeValueAsString(productResponseDto.getResponseData()));

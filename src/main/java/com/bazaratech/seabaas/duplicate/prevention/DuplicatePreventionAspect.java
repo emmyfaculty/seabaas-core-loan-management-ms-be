@@ -109,6 +109,7 @@ public class DuplicatePreventionAspect {
                 try {
                     duplicatePreventionCache.putIfAbsent(requestId, hashCode);
 
+
                 } catch(DataAccessResourceFailureException e) {
 
                     log.warn("Unable to access redis cache: {}", duplicatePrevention.cacheKey(), e);
@@ -117,6 +118,7 @@ public class DuplicatePreventionAspect {
             }
         }
         return joinPoint.proceed();
+
 
     }
 }
