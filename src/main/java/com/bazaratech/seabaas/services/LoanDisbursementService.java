@@ -260,7 +260,9 @@ public class LoanDisbursementService {
                                 throw new InternalErrorException(exception.getMessage());
                             }
                         } else {
-                            loanRequest.setLoanAccount(null);
+                            if (!loanRequest.isPlacement()) {
+                                loanRequest.setLoanAccount(null);
+                            }
                             loanRequestRepository.save(loanRequest);
                             log.error("LoanDisbursementService | disburseLoanInTranchesToCustomer | Disbursement Failed. Journal posting could not be completed: error: {} ",
                                     journalStatusResponse.getError_message());
@@ -277,7 +279,9 @@ public class LoanDisbursementService {
                     index++;
                 }
             }
-            loanRequest.setLoanAccount(null);
+            if (!loanRequest.isPlacement()) {
+                loanRequest.setLoanAccount(null);
+            }
             loanRequestRepository.save(loanRequest);
             log.error("LoanDisbursementService | disburseLoanInTranchesToCustomer | loanRequest disbursement error: ", exception);
             throw new InternalErrorException(exception.getMessage());
@@ -926,6 +930,7 @@ public class LoanDisbursementService {
         return CommonUtil.roundBigDecimalAmount(totalTax);
     }
 
+    @SneakyThrows
     public JournalResponseStatus postJournalEntry(TransactionJournalDto transactionJournalDto) {
 
         JournalResponseStatus journalResponseStatus;
@@ -952,7 +957,7 @@ public class LoanDisbursementService {
             } else {
                 errors = journalResponseNode.get(errors).asText() + " | " + journalResponseNode.get(errorMessage).asText();
                 log.error("An error occurred while trying to post journal transaction: Exception details: {}", errors);
-                throw new InternalErrorException("An error occurred while trying to post journal transaction: Exception details: " + errors);
+                throw new InternalErrorException("An error occurred while trying to post journal transaction: Exception details: " + objectMapper.writeValueAsString(transactionJournalDto) + " | " + errors);
             }
             journalResponseStatus = JournalResponseStatus.builder()
                     .transactionId(journalTransactionId)
@@ -962,8 +967,9 @@ public class LoanDisbursementService {
                     .build();
 
         } catch (Exception exception) {
-            log.error("An error occurred while trying to post journal transaction: Exception details: {}", (StringUtils.isEmpty(errors) ? exception.getLocalizedMessage() : errors));
-                throw new InternalErrorException("An error occurred while trying to post journal transaction: Exception details: " + (StringUtils.isEmpty(errors) ? exception.getLocalizedMessage() : errors));
+            log.error("An error occurred while trying to post journal transaction: Exception details: {},  {}", (StringUtils.isEmpty(errors) ? exception.getLocalizedMessage() : errors), objectMapper.writeValueAsString(transactionJournalDto));
+
+            throw exception;
         }
         return journalResponseStatus;
     }

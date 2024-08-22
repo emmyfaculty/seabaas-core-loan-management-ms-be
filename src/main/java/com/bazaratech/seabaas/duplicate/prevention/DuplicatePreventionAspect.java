@@ -14,6 +14,8 @@ import org.aspectj.lang.annotation.Aspect;
 import org.aspectj.lang.annotation.Before;
 import org.springframework.cache.Cache;
 import org.springframework.cache.CacheManager;
+import org.springframework.dao.DataAccessResourceFailureException;
+import org.springframework.data.redis.RedisConnectionFailureException;
 import org.springframework.stereotype.Component;
 
 import java.io.IOException;
@@ -40,14 +42,15 @@ public class DuplicatePreventionAspect {
     @Around("@annotation(duplicatePrevention)")
     public Object preventDuplicateTransactionApproval(ProceedingJoinPoint joinPoint, DuplicatePrevention duplicatePrevention) throws Throwable {
 
-        Object obj = null;
-        UUID requestId = null;
+        if (redisCacheManager != null) {
 
-        Integer hashCode = null;
+            Object obj = null;
+            UUID requestId = null;
 
-        try {
+            Integer hashCode = null;
 
-            if (redisCacheManager != null) {
+            try {
+
                 if (duplicatePreventionCache == null) {
 
                     duplicatePreventionCache = redisCacheManager.getCache(StringUtils.join(new String[]{Constants.MODULE_NAME, Constants.LM_DUPLICATE_PREVENTION_CACHE_NAME}, "-"));
@@ -86,29 +89,36 @@ public class DuplicatePreventionAspect {
                 if (hashCode.equals(checkForDuplicateRequestHash)) {
                     throw new DuplicateRequestException("Duplicate request detected, kindly confirm status of previous request or wait 5 minutes to resubmit: " + requestId);
                 }
+            } catch(DataAccessResourceFailureException e) {
+
+                log.warn("Unable to access redis cache: {}", duplicatePrevention.cacheKey(), e);
+
+            } catch (DuplicateRequestException e) {
+                log.warn("Error validating request hash uniqueness: {}", duplicatePrevention.cacheKey(), e);
+
+                throw new RuntimeException(e);
+
+            } catch (Exception e) {
+                log.warn("Error applying duplicate prevention cache:", e);
 
             }
 
-        } catch (DuplicateRequestException e) {
-            log.warn("Error validating request hash uniqueness: {}", duplicatePrevention.cacheKey(), e);
+            if (requestId != null) {
+                log.info("Duplicate Prevention Aspect | preventDuplicateTransactionApproval | storing request hash in cache: {} for request Id", requestId);
 
-            throw new RuntimeException(e);
+                try {
+                    duplicatePreventionCache.putIfAbsent(requestId, hashCode);
 
-        } catch (Exception e) {
-            log.warn("Error applying duplicate prevention cache:", e);
 
+                } catch(DataAccessResourceFailureException e) {
+
+                    log.warn("Unable to access redis cache: {}", duplicatePrevention.cacheKey(), e);
+
+                }
+            }
         }
+        return joinPoint.proceed();
 
-        if (requestId != null) {
-            log.info("Duplicate Prevention Aspect | preventDuplicateTransactionApproval | storing request hash in cache: {} for request Id", requestId);
-
-            duplicatePreventionCache.putIfAbsent(requestId, hashCode);
-
-        }
-
-        obj = joinPoint.proceed();
-
-        return obj;
 
     }
 }

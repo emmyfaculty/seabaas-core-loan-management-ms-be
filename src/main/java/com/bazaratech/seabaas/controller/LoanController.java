@@ -147,13 +147,10 @@ public class LoanController {
                  @RequestParam(value = "loanType", required = false) LoanTypesEnum loanType) {
         ResponseBodyWrapperDto<LoanResponseBodyDto> loanResponseBodyDtoResponseBodyWrapperDto = null;
 
-        //commonUtil.checkCacheForDuplicateRequestHash(request.getRequestId(), request);
-
         if (isCorporateLoan(loanType)){
             loanResponseBodyDtoResponseBodyWrapperDto = corporateLoanService.confirmLoanAction(request);
 
         } else {
-            //commonUtil.saveRequestHashInDuplicateCache(request.getRequestId(), request);
 
             loanResponseBodyDtoResponseBodyWrapperDto = loanService.confirmLoanAction(request);
         }

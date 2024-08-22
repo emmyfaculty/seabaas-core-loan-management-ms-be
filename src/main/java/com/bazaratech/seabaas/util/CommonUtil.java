@@ -43,10 +43,8 @@ import com.google.gson.JsonSyntaxException;
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.apache.commons.lang3.StringUtils;
 import org.modelmapper.ModelMapper;
 import org.springframework.beans.BeanUtils;
-import org.springframework.cache.Cache;
 import org.springframework.cache.CacheManager;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
@@ -65,7 +63,6 @@ import org.springframework.web.client.ResourceAccessException;
 import org.springframework.web.context.request.RequestContextHolder;
 import org.springframework.web.context.request.ServletRequestAttributes;
 
-import java.io.IOException;
 import java.io.PrintWriter;
 import java.io.StringWriter;
 import java.math.BigDecimal;
@@ -1259,7 +1256,7 @@ public class CommonUtil {
 
     public static void validateCustomerKYCProfile(RequestBodyWrapperDto request, CustomerProfileRetrieverService customerProfileRetrieverService) {
 
-        if(!request.getLoan().isPlacement()) {
+        if(!request.getLoan().getIsPlacement()) {
             CustomerProfileResponseDto.CustomerProfileDto customerProfileDto = null;
 
             //Don't fail if customer profile not found just skip validation for now

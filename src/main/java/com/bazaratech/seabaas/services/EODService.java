@@ -157,6 +157,8 @@ public class EODService {
                         AccountUpdateRequestDto accountUpdateRequestDto = new AccountUpdateRequestDto();
                         accountUpdateRequestDto.setAccountUuid(accountUUID.toString());
                         accountUpdateRequestDto.setPnd(true);
+
+
                         log.info("EodActivitiesService | Set account to POD: {}",
                                         objectMapper.writeValueAsString(accountUpdateRequestDto));
                         ResponseEntity<AccountUpdateResponseDto> response = accountManagementClient
