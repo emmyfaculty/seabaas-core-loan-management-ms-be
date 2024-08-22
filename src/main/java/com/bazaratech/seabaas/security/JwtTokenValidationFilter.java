@@ -58,8 +58,8 @@ public class JwtTokenValidationFilter extends OncePerRequestFilter {
             // Create or modify the SecurityContext here
             SecurityContext context = SecurityContextHolder.createEmptyContext();
 
-            List<SimpleGrantedAuthority> permissions = userProfile.getUser_permissions() != null ?
-                    userProfile.getUser_permissions().stream().map(SimpleGrantedAuthority::new).collect(Collectors.toList()) : new ArrayList<>();
+            List<SimpleGrantedAuthority> permissions = userProfile.getPermissions() != null ?
+                    userProfile.getPermissions().stream().map(SimpleGrantedAuthority::new).collect(Collectors.toList()) : new ArrayList<>();
 
 
             if(userProfile.getIs_superuser()) {
@@ -84,7 +84,7 @@ public class JwtTokenValidationFilter extends OncePerRequestFilter {
             log.warn("JwtTokenValidationFilter | doFilterInternal | " + ex.getMessage());
 
             // Set custom error message
-            response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
+            response.setStatus(HttpServletResponse.SC_FORBIDDEN);
             response.setContentType("application/json");
 
             String errorMessage = "Authentication failed: " + ex.getMessage();
