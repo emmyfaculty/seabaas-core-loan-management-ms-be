@@ -26,7 +26,6 @@ import com.bazaratech.seabaas.exceptions.*;
 import com.bazaratech.seabaas.model.*;
 import com.bazaratech.seabaas.repository.*;
 import com.bazaratech.seabaas.util.CommonUtil;
-import com.bazaratech.seabaas.util.Constants;
 import com.bazaratech.seabaas.util.ModelMapperUtil;
 import com.bazaratech.seabaas.util.SystemsAuditUtil;
 import com.fasterxml.jackson.core.JsonGenerator;
@@ -35,22 +34,16 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.SerializationFeature;
 import com.fasterxml.jackson.databind.node.JsonNodeFactory;
-import com.fasterxml.jackson.databind.node.NullNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
-import io.swagger.v3.core.util.Json;
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.SneakyThrows;
 import lombok.extern.slf4j.Slf4j;
-import org.apache.commons.lang3.StringUtils;
 import org.modelmapper.ModelMapper;
 import org.springframework.beans.BeanUtils;
 import org.springframework.beans.BeanWrapper;
 import org.springframework.beans.BeanWrapperImpl;
-import org.springframework.beans.BeansException;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.cache.Cache;
-import org.springframework.cache.CacheManager;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.http.HttpStatus;
@@ -223,6 +216,13 @@ public class LoanService {
 
                 loanRequestModel.setApplicationStage(LoanActivityState.INITIATED);
                 loanRequestModel.setDisbursementAccountSource(request.getLoan().getDisbursementAccountSource());
+
+
+                if (request.getLoan().getIsPlacement()) {
+                    //Extract account number from product and set as loan account number for placement loan type
+                    insertLoanAccountForPlacementType(loanRequestModel, product);
+                }
+
                 updateGateKeeperFields(userProfile, loanRequestModel);
 
                 //Setup audit meta info
@@ -1421,25 +1421,28 @@ public class LoanService {
                     .filter(LoanAssetModel::getIsCashCollateral)
                     .forEach(cashAsset -> lockInvestmentFunds(cashAsset, accessToken));
 
-            existingLoanRequest.setLoanAccount(loanAccountNumber);
-            existingLoanRequest.setStatus(LoanStatus.APPROVED);
-            existingLoanRequest.setReviewedBy(userFullname);
-            existingLoanRequest.setReviewedById(user.getId());
-            existingLoanRequest.setReviewedDate(getCurrentTimestamp());
-            existingLoanRequest.setReviewerBranch(branchCode);
-            existingLoanRequest.setReviewerComment(comment);
+                existingLoanRequest.setStatus(LoanStatus.APPROVED);
+                existingLoanRequest.setReviewedBy(userFullname);
+                existingLoanRequest.setReviewedById(user.getId());
+                existingLoanRequest.setReviewedDate(getCurrentTimestamp());
+                existingLoanRequest.setReviewerBranch(branchCode);
+                existingLoanRequest.setReviewerComment(comment);
 
-            //create internal account
-            AccountOpeningRequestDto accountOpeningRequestDto = formulateAccountOpeningRequest(existingLoanRequest, propConfigs);
-            try {
-                log.info("LoanService | confirmAction | changeLoanObjectStatusToApproved | InternalAccountOpening | Request: {}", mapper.writeValueAsString(accountOpeningRequestDto));
-                AccountOpeningResponseDto accountOpeningResponse = accountOpeningClient.openInternalAccount(accountOpeningRequestDto, accessToken).getBody();
-                log.info("LoanService | confirmAction | changeLoanObjectStatusToApproved | InternalAccountOpening | Request: {}", mapper.writeValueAsString(accountOpeningRequestDto));
+            if (!existingLoanRequest.isPlacement()) {
+                existingLoanRequest.setLoanAccount(loanAccountNumber);
 
-                log.info("LoanService | confirmAction | changeLoanObjectStatusToApproved | InternalAccountOpening | Response: {}", mapper.writeValueAsString(accountOpeningResponse));
-            } catch (Exception exception) {
-                log.error("LoanService | confirmAction | changeLoanObjectStatusToApproved | InternalAccountOpening | Exception: {}", exception.getLocalizedMessage());
-                throw new InternalErrorException("Error occurred: " + exception.getLocalizedMessage());
+                //create internal account
+                AccountOpeningRequestDto accountOpeningRequestDto = formulateAccountOpeningRequest(existingLoanRequest, propConfigs);
+                try {
+                    log.info("LoanService | confirmAction | changeLoanObjectStatusToApproved | InternalAccountOpening | Request: {}", mapper.writeValueAsString(accountOpeningRequestDto));
+                    AccountOpeningResponseDto accountOpeningResponse = accountOpeningClient.openInternalAccount(accountOpeningRequestDto, accessToken).getBody();
+                    log.info("LoanService | confirmAction | changeLoanObjectStatusToApproved | InternalAccountOpening | Request: {}", mapper.writeValueAsString(accountOpeningRequestDto));
+
+                    log.info("LoanService | confirmAction | changeLoanObjectStatusToApproved | InternalAccountOpening | Response: {}", mapper.writeValueAsString(accountOpeningResponse));
+                } catch (Exception exception) {
+                    log.error("LoanService | confirmAction | changeLoanObjectStatusToApproved | InternalAccountOpening | Exception: {}", exception.getLocalizedMessage());
+                    throw new InternalErrorException("Error occurred: " + exception.getLocalizedMessage());
+                }
             }
         }
 
@@ -2128,6 +2131,23 @@ public class LoanService {
         waiverRequestModel.setStatus(WaiverRequestStatus.PENDING_APPROVAL);
         waiverRequestRepository.save(waiverRequestModel);
 
+
+    }
+
+    private void insertLoanAccountForPlacementType(LoanRequestModel loanRequestModel, ProductResponseDto product) {
+            if (product != null && product.getResponseData() != null) {
+                List<AccountingEntryDto> accountingEntries = product.getResponseData().getAccountingEntry();
+
+                if (accountingEntries != null) {
+                    Optional<String> accountNumber = accountingEntries.stream()
+                            .filter(entry -> entry.getAccountEvent() == AccountEventEnum.Disbursement)
+                            .flatMap(entry -> entry.getAccountingEntryLedgers().stream())
+                            .map(AccountingEntryDto.Ledger::getAccountNumber)
+                            .findFirst();
+
+                    accountNumber.ifPresent(loanRequestModel::setLoanAccount);
+                }
+            }
 
     }
 

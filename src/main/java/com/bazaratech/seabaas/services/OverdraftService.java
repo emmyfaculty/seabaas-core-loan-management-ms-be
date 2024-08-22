@@ -846,6 +846,11 @@ public class OverdraftService {
                     productResponseDto.getResponseData().getAccountingEntry(),
                     AccountEventEnum.OverdraftUsage);
 
+            if(accountingEntry.isEmpty()){
+                log.error("Overdraft Creation | Accounting entry not found");
+                return;
+            }
+
             accountingEntry.get().getAccountingEntryLedgers().forEach(ledger -> {
 
                 if (ledger.getType().equalsIgnoreCase("Debit")) {
@@ -909,6 +914,11 @@ public class OverdraftService {
             Optional<AccountingEntryDto> accountingEntry = CommonUtil.findAccountingEntryByEventName(
                     productResponseDto.getResponseData().getAccountingEntry(),
                     AccountEventEnum.PrincipalRepayment);
+
+                    if(accountingEntry.isEmpty()){
+                        log.error("Overdraft Repayment | Accounting entry not found");
+                        return;
+                    }
 
             accountingEntry.get().getAccountingEntryLedgers().forEach(ledger -> {
 
@@ -975,6 +985,12 @@ public class OverdraftService {
                     productResponseDto.getResponseData().getAccountingEntry(),
                     AccountEventEnum.InterestRepayment);
 
+                    
+                    if(accountingEntry.isEmpty()){
+                        log.error("Overdraft Repayment | Accounting entry not found");
+                        return;
+                    }
+
             accountingEntry.get().getAccountingEntryLedgers().forEach(ledger -> {
                 if (ledger.getType().equalsIgnoreCase("Debit")) {
                     DebitEntries debitEntry = DebitEntries.builder()
@@ -1038,6 +1054,12 @@ public class OverdraftService {
             Optional<AccountingEntryDto> accountingEntry = CommonUtil.findAccountingEntryByEventName(
                     productResponseDto.getResponseData().getAccountingEntry(),
                     AccountEventEnum.PenaltyRepayment);
+
+                    
+                    if(accountingEntry.isEmpty()){
+                        log.error("Overdraft Repayment | Accounting entry not found");
+                        return;
+                    }
 
             accountingEntry.get().getAccountingEntryLedgers().forEach(ledger -> {
                 if (ledger.getType().equalsIgnoreCase("Debit")) {
@@ -1103,6 +1125,11 @@ public class OverdraftService {
             Optional<AccountingEntryDto> accountingEntry = CommonUtil.findAccountingEntryByEventName(
                     productResponseDto.getResponseData().getAccountingEntry(),
                     AccountEventEnum.InterestAccrual);
+                    
+                    if(accountingEntry.isEmpty()){
+                        log.error("Overdraft Repayment | Accounting entry not found");
+                        return;
+                    }
 
             accountingEntry.get().getAccountingEntryLedgers().forEach(ledger -> {
                 if (ledger.getType().equalsIgnoreCase("Debit")) {

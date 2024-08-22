@@ -151,6 +151,7 @@ public class EODInterestAccuralService {
 
                 AccrualTransactionProcessingResult txnJournalProcessingResult = null;
 
+                ProductResponseDto productResponseDto = null;
                 try {
 
                         // calculate interest accured for the day
@@ -378,15 +379,12 @@ public class EODInterestAccuralService {
                         log.info("EodActivitiesService | calculated Interest accrued for loan | Loan ID: {} | Interest [{}] | Accrued [{}]",
                                 loan.getLoanId(), accrueInterest, interestAccruedToBePosted);
 
+                        // get loan product accounting entry detail
+                        productResponseDto = productDetails.retrieveProductDetails(
+                                    loan.getProductId());
 
-                        txnJournalProcessingResult = postInterestAccrual(loan, accessToken, interestAccruedToBePosted);
 
-                        if(txnJournalProcessingResult != null &&
-                                txnJournalProcessingResult.getJournalResponseStatus() != null &&
-                                !txnJournalProcessingResult.getJournalResponseStatus().is_posting_success()) {
-                                throw new LoanAccrualException("request: " + objectMapper.writeValueAsString(txnJournalProcessingResult.getTransactionJournal()) +
-                                                ", response: " + txnJournalProcessingResult.getJournalResponseStatus().getJournal_response_body());
-                        }
+                        txnJournalProcessingResult = postInterestAccrual(loan, interestAccruedToBePosted, productResponseDto);
 
 
                         EODAccrualRecordModel eodAccrualRecord = new EODAccrualRecordModel();
@@ -451,8 +449,9 @@ public class EODInterestAccuralService {
 
                         eodLogDataDto.setActivityStatus(EODStatusEnum.Failed.name());
                         eodLogDataDto.setLogMessage(eodMessage.append(String.format(
-                                "EodActivitiesService | accrual processing failed | interest %.2f, on due repayment :%s on loan :%s",
-                                accrueInterest, dueRepayment != null ? dueRepayment.getId() : "", loan.getLoanId())).toString());
+                                "EodActivitiesService | accrual processing failed | interest %.2f, on due repayment :%s on loan :%s on loan product :%s",
+                                accrueInterest, dueRepayment != null ? dueRepayment.getId() : "", loan.getLoanAccount(),
+                                productResponseDto != null ? productResponseDto.getResponseData().getName() : "")).toString());
                         eodLogDataDto.setTotalFailed(1);
 
                         EODAccuralLogObjectDto eodLogObjectDto = EODAccuralLogObjectDto.builder()
@@ -467,8 +466,8 @@ public class EODInterestAccuralService {
                                         .collect(Collectors
                                                 .joining(", "))
                                         : "")
-                                .reasonForFailure("Failed to accrue interest for loan ID [" + loan.getLoanId() + "]"
-                                        + CommonUtil.getStackTraceAsString(e, 4))
+                                .reasonForFailure("Failed to accrue interest for loan ID [" + loan.getLoanAccount() + "]" + " On loan product: " +
+                                         CommonUtil.getStackTraceAsString(e, 4))
                                 .build();
 
                         eodLogDataDto.setLogObjects(List.of(eodLogObjectDto));
@@ -476,7 +475,6 @@ public class EODInterestAccuralService {
                         eodLogDataDto.setHasActivityRunEnded(executorIsLast);
                         eodLogDataDto.setTimeStamp(LocalDateTime.now());
 
-                        //loan.setLastEodDate(LocalDateTime.now());
                         loanRepository.save(loan);
 
                 }
@@ -542,15 +540,12 @@ public class EODInterestAccuralService {
 
         }
 
-        private AccrualTransactionProcessingResult postInterestAccrual(LoanModel loan, String accessToken,
-                                                                       BigDecimal interestAccrued) throws Exception {
+        private AccrualTransactionProcessingResult postInterestAccrual(LoanModel loan,
+                                                                       BigDecimal interestAccrued, ProductResponseDto productResponseDto) throws Exception {
 
                 List<CreditEntries> creditEntries = new ArrayList<>();
                 List<DebitEntries> debitEntries = new ArrayList<>();
 
-                // get loan product accounting entry details
-                ProductResponseDto productResponseDto = productDetails.retrieveProductDetails(
-                                loan.getProductId());
 
                 log.info("EodActivitiesService | productResponseDto | {}",
                                 objectMapper.writeValueAsString(productResponseDto.getResponseData()));
@@ -562,7 +557,9 @@ public class EODInterestAccuralService {
                 if (!accountingEntry.isPresent()) {
                         log.error("EodActivitiesService | No accounting entry found for interest accrual | Loan ID: {}",
                                         loan.getLoanId());
-                        return null;
+
+                        throw new LoanAccrualException(String.format("Interest Accrual failed - No accounting entries found for interest accrual: %s - Loan Ref: %s", loan.getProductName(), loan.getLoanAccount()));
+
                 }
 
                 accountingEntry.get().getAccountingEntryLedgers()

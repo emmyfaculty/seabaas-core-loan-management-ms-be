@@ -388,7 +388,6 @@ public class LoanModel implements LoanModelInterface, Serializable {
     private boolean isPlacement;
 
     @Column(name = "lm_request_id")
-    @NotNull
     private UUID requestId;
 
     @JsonManagedReference

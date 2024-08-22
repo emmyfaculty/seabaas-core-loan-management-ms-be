@@ -335,6 +335,10 @@ public class DashboardFiltersCommonUtil {
         String filterBranch;
         UserProfileDto userProfile = CommonUtil.getCurrentUserProfile();
 
+        spec = spec.and((root, query, criteriaBuilder) ->
+                criteriaBuilder.equal(root.get("isPlacement"), false)
+        );
+
         if(StringUtils.isNotBlank(acctOrLoanAcctNo)) {
             spec = spec.and((root, query, criteriaBuilder) ->
                     criteriaBuilder.equal(root.get("acctNo"), acctOrLoanAcctNo)
@@ -466,6 +470,9 @@ public class DashboardFiltersCommonUtil {
         String filterBranch;
         UserProfileDto userProfile = CommonUtil.getCurrentUserProfile();
 
+        spec = spec.and((root, query, criteriaBuilder) ->
+                criteriaBuilder.equal(root.get("isPlacement"), false)
+        );
         //Account number search should out weigh all other parameters
         if(StringUtils.isNotBlank(acctNo)) {
             spec = spec.and((root, query, criteriaBuilder) ->
