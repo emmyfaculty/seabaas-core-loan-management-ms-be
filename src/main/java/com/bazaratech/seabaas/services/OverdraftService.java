@@ -417,9 +417,9 @@ public class OverdraftService {
         return !results.isEmpty() ? results.get(0) : null;
     }
 
-    public Page<OverdraftTransactionModel> getOverdraftTransactions(Pageable pageable, UUID OverdraftSessionId) {
-        return (Page<OverdraftTransactionModel>) overdraftTransactionRepository
-                .findByOverdraftSessionId(OverdraftSessionId, pageable);
+    public List<OverdraftTransactionModel> getOverdraftTransactions( UUID OverdraftSessionId) {
+        return (List<OverdraftTransactionModel>) overdraftTransactionRepository
+                .findByOverdraftSessionId(OverdraftSessionId);
     }
 
     public OverDraftTransactionResponseDto getOverdraftTransactionsByContract(UUID OverdraftContractId,
