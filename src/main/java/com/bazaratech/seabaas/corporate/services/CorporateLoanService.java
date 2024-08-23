@@ -1069,57 +1069,60 @@ public class CorporateLoanService {
     @SneakyThrows
     public ResponseBodyWrapperDto<LoanResponseBodyDto> createLoanDraft(RequestBodyWrapperDraftDto request) {
         mapper.registerModule(new JavaTimeModule());
+
         UserProfileDto userProfile = CommonUtil.getCurrentUserProfile();
         String token = CommonUtil.getCurrentUserToken();
         HttpServletRequest httpServletRequest = CommonUtil.getCurrentHttpServletRequest();
 
         LoanRequestModel draftLoan = toDraftEntity(request.getLoan());
-        try {
-            if (request.getLoan() != null && request.getLoan().getProductId() != null && request.getLoan().getProductId().toString().isEmpty()) {
 
-                product = retrieveProductDetails.retrieveProductDetails(request.getLoan().getProductId());
+        try {
+            if (request.getLoan() != null && request.getLoan().getProductId() != null && !request.getLoan().getProductId().toString().isEmpty()) {
+
+                ProductResponseDto product = retrieveProductDetails.retrieveProductDetails(request.getLoan().getProductId());
                 BigDecimal obligorLimit = retrieveProductDetails.retrieveGlobalObligorLimit(CUSTOMER_CATEGORY, "Bearer " + token);
 
                 RequestBodyWrapperDto requestDto = new RequestBodyWrapperDto();
                 BeanUtils.copyProperties(request, requestDto);
 
-                customerWithinAllowedObligorLimit(loanRepository, overdraftContractRepository, customerObligorLimitRepository, requestDto.getLoan(),obligorLimit, true);
+                customerWithinAllowedObligorLimit(loanRepository, overdraftContractRepository, customerObligorLimitRepository, requestDto.getLoan(), obligorLimit, true);
 
                 draftLoan.setProductName(product.getResponseData().getName());
             }
-            draftLoan.setApplicationStage(LoanActivityState.DRAFT);
 
+            draftLoan.setApplicationStage(LoanActivityState.DRAFT);
             updateGateKeeperFields(userProfile, draftLoan);
 
             draftLoan.setRequestStatus(RequestStatusEnum.ACTIVE);
             draftLoan.setIsLoanDraft(true);
             draftLoan.setIsLoanRequest(true);
-            draftLoan.setLoanTypeName(LoanTypesEnum.INDIVIDUAL.name());
-
+            draftLoan.setLoanTypeName(LoanTypesEnum.CORPORATE.name());
             draftLoan.setStaff(userProfile.getIs_staff());
             draftLoan.setSuperUser(userProfile.getIs_superuser());
-
-            LoanResponseBodyDto loanRequestResponse;
             draftLoan.setLoanAccount(null);
 
             LoanRequestModel draft = loanRequestRepository.save(draftLoan);
             LoanResponseBodyDto loanResponse = commonUtil.getLoanResponseBodyDto(draft);
+
+            if (request.getCollaterals() != null && !request.getCollaterals().isEmpty()) {
+                List<LoanAssetModel> collaterals = associateCollateralsWithLoan(request.getCollaterals(), draft.getRequestId());
+                loanResponse.setCollaterals(collaterals);
+            }
 
             if (request.getAdditionalFacilityDetails() != null) {
                 AdditionalFacilityDetailsModel facilityDetailsModel = associateAdditionalDetailsToLoan(request.getAdditionalFacilityDetails(), draft.getRequestId(), additionalFacilityDetailsRepo);
                 loanResponse.setAdditionalFacilityDetails(facilityDetailsModel);
             }
 
-            commonUtil.logLoanActivities(draft.getRequestId(), "INITIATED", "Individual loan draft initiated  by " + userProfile.getFirstname(), userProfile, "UPDATE",loanActivityRepository);
-            systemsAuditUtil.populateSuccessCall(auditLogPublisherService, mapper.writeValueAsString(request),"",startTime,"New Booking-draft", loanMap.toString(),
-                    "", "", draft.getRequestId().toString(), request.getLoan().getPrincipal().toString(), request.getLoan().getProductId().toString(), request.getLoan().getCustomerId(), request.getLoan().getAcctNo(), httpServletRequest);
+            commonUtil.logLoanActivities(draft.getRequestId(), "INITIATED", "Corporate loan draft initiated by " + userProfile.getFirstname(), userProfile, "UPDATE", loanActivityRepository);
+            systemsAuditUtil.populateSuccessCall(auditLogPublisherService, "", "", startTime, "New Booking-draft", "",
+                    "", "", draft.getLoanAccount(), request.getLoan().getPrincipal().toString(), draftLoan.getProductName(), "", request.getLoan().getAcctNo(), httpServletRequest);
             return new ResponseBodyWrapperDto<>(createResponseStatusDto(), loanResponse);
         } catch (Exception e) {
-            systemsAuditUtil.populateUnsuccessfulCall(auditLogPublisherService, mapper.writeValueAsString(request),"",startTime,"New Booking-draft", loanMap.toString(),
-                    "", "", "", request.getLoan().getPrincipal().toString(), request.getLoan().getProductId() != null ? request.getLoan().getProductId().toString():"", "", "", httpServletRequest);
-            throw new InternalErrorException("Oops! Something went wrong. Contact system administrator. Error: " + e.getMessage());
+            systemsAuditUtil.populateUnsuccessfulCall(auditLogPublisherService, "", "", startTime, "New Booking-draft", loanMap.toString(),
+                    "", "", "", request.getLoan().getPrincipal().toString(), request.getLoan().getProductId() != null ? request.getLoan().getProductId().toString() : "", "", request.getLoan().getAcctNo(), httpServletRequest);
+            throw new InternalErrorException("Oops! Something went wrong. Contact the system administrator. Error: " + e.getMessage());
         }
-
     }
 
     @SneakyThrows
@@ -1160,7 +1163,7 @@ public class CorporateLoanService {
             BeanUtils.copyProperties(updatedLoanDraft, existingLoan, getNullPropertyNames(updatedLoanDraft));
 
             existingLoan.setApplicationStage(LoanActivityState.DRAFT);
-            existingLoan.setLoanTypeName(LoanTypesEnum.INDIVIDUAL.name());
+            existingLoan.setLoanTypeName(LoanTypesEnum.CORPORATE.name());
 
             existingLoan.setLastModifiedDate(getCurrentTimestamp());
             existingLoan.setLastModifiedBy(String.format("%s %s", userProfile.getFirstname(), userProfile.getLastname()));
@@ -1187,7 +1190,7 @@ public class CorporateLoanService {
             LoanRequestModel draft = loanRequestRepository.save(existingLoan);
             loanResponse = commonUtil.getLoanResponseBodyDto(draft);
 
-            commonUtil.logLoanActivities(draft.getRequestId(), "MODIFIED", "Individual loan draft updated by " + userProfile.getFirstname(), userProfile,"REVIEW", loanActivityRepository);
+            commonUtil.logLoanActivities(draft.getRequestId(), "MODIFIED", "Corporate loan draft updated by " + userProfile.getFirstname(), userProfile,"REVIEW", loanActivityRepository);
 
             systemsAuditUtil.populateSuccessCall(auditLogPublisherService, "", "", startTime, "New Booking-draft", "",
                     "", "", draft.getLoanAccount(), request.getLoan().getPrincipal().toString(), existingLoan.getProductName(), "", request.getLoan().getAcctNo(), httpServletRequest);
@@ -1456,7 +1459,7 @@ public class CorporateLoanService {
         systemsAuditUtil.populateSuccessCall(auditLogPublisherService, "", "", startTime, "routing-loans", "",
                     "", "", existingLoan.getLoanAccount(), existingLoan.getPrincipal().toString(), existingLoan.getProductName(), existingLoan.getCustomerNumber(), existingLoan.getAcctNo(), httpServletRequest);
 
-        logLoanRoutingActivities(loanId, "Individual loan booking routed by " + userProfile.getUsername(), userProfile);
+        logLoanRoutingActivities(loanId, "Corporate loan booking routed by " + userProfile.getUsername(), userProfile);
 
         return new ResponseBodyWrapperDto<>(createResponseStatusDto(), loanResponse);
     }

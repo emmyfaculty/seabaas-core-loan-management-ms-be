@@ -1553,7 +1553,6 @@ public class LoanService {
 
     @SneakyThrows
     public ResponseBodyWrapperDto<LoanResponseBodyDto> createLoanDraft(RequestBodyWrapperDraftDto request) {
-        ProductResponseDto product;
         mapper.registerModule(new JavaTimeModule());
 
         UserProfileDto userProfile = CommonUtil.getCurrentUserProfile();
@@ -1561,31 +1560,30 @@ public class LoanService {
         HttpServletRequest httpServletRequest = CommonUtil.getCurrentHttpServletRequest();
 
         LoanRequestModel draftLoan = toDraftEntity(request.getLoan());
+
         try {
-            if (request.getLoan() != null && request.getLoan().getProductId() != null && request.getLoan().getProductId().toString().isEmpty()) {
-                product = retrieveProductDetails.retrieveProductDetails(request.getLoan().getProductId());
+            if (request.getLoan() != null && request.getLoan().getProductId() != null && !request.getLoan().getProductId().toString().isEmpty()) {
+
+                ProductResponseDto product = retrieveProductDetails.retrieveProductDetails(request.getLoan().getProductId());
                 BigDecimal obligorLimit = retrieveProductDetails.retrieveGlobalObligorLimit(CUSTOMER_CATEGORY, "Bearer " + token);
 
                 RequestBodyWrapperDto requestDto = new RequestBodyWrapperDto();
                 BeanUtils.copyProperties(request, requestDto);
 
-
                 customerWithinAllowedObligorLimit(loanRepository, overdraftContractRepository, customerObligorLimitRepository, requestDto.getLoan(), obligorLimit, true);
 
                 draftLoan.setProductName(product.getResponseData().getName());
             }
-            draftLoan.setApplicationStage(LoanActivityState.DRAFT);
 
+            draftLoan.setApplicationStage(LoanActivityState.DRAFT);
             updateGateKeeperFields(userProfile, draftLoan);
 
             draftLoan.setRequestStatus(RequestStatusEnum.ACTIVE);
             draftLoan.setIsLoanDraft(true);
             draftLoan.setIsLoanRequest(true);
             draftLoan.setLoanTypeName(LoanTypesEnum.INDIVIDUAL.name());
-
             draftLoan.setStaff(userProfile.getIs_staff());
             draftLoan.setSuperUser(userProfile.getIs_superuser());
-
             draftLoan.setLoanAccount(null);
 
             LoanRequestModel draft = loanRequestRepository.save(draftLoan);
@@ -1595,21 +1593,21 @@ public class LoanService {
                 List<LoanAssetModel> collaterals = associateCollateralsWithLoan(request.getCollaterals(), draft.getRequestId());
                 loanResponse.setCollaterals(collaterals);
             }
+
             if (request.getAdditionalFacilityDetails() != null) {
                 AdditionalFacilityDetailsModel facilityDetailsModel = associateAdditionalDetailsToLoan(request.getAdditionalFacilityDetails(), draft.getRequestId(), additionalFacilityDetailsRepo);
                 loanResponse.setAdditionalFacilityDetails(facilityDetailsModel);
             }
 
-            commonUtil.logLoanActivities(draft.getRequestId(), "INITIATED", "Individual loan draft initiated  by " + userProfile.getFirstname(), userProfile, "UPDATE", loanActivityRepository);
+            commonUtil.logLoanActivities(draft.getRequestId(), "INITIATED", "Individual loan draft initiated by " + userProfile.getFirstname(), userProfile, "UPDATE", loanActivityRepository);
             systemsAuditUtil.populateSuccessCall(auditLogPublisherService, "", "", startTime, "New Booking-draft", "",
                     "", "", draft.getLoanAccount(), request.getLoan().getPrincipal().toString(), draftLoan.getProductName(), "", request.getLoan().getAcctNo(), httpServletRequest);
             return new ResponseBodyWrapperDto<>(createResponseStatusDto(), loanResponse);
         } catch (Exception e) {
             systemsAuditUtil.populateUnsuccessfulCall(auditLogPublisherService, "", "", startTime, "New Booking-draft", loanMap.toString(),
                     "", "", "", request.getLoan().getPrincipal().toString(), request.getLoan().getProductId() != null ? request.getLoan().getProductId().toString() : "", "", request.getLoan().getAcctNo(), httpServletRequest);
-            throw new InternalErrorException("Oops! Something went wrong. Contact system administrator. Error: " + e.getMessage());
+            throw new InternalErrorException("Oops! Something went wrong. Contact the system administrator. Error: " + e.getMessage());
         }
-
     }
 
     @SneakyThrows
