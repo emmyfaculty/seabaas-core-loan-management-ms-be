@@ -21,10 +21,8 @@ import com.bazaratech.seabaas.model.*;
 import com.bazaratech.seabaas.repository.*;
 import com.bazaratech.seabaas.util.CommonUtil;
 import com.bazaratech.seabaas.util.SystemsAuditUtil;
-import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
-import com.google.gson.Gson;
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -102,7 +100,7 @@ public class LoanRestructuringService {
                     .orElseThrow(() -> new LoanRestructuringException("Loan has not been disbursed yet",
                             HttpStatus.BAD_REQUEST));
 
-            LoanOutstandingBalanceDto loanOutstandingBalanceDto = loanOutstandingBalanceCalculator.calculate(oldLoan, token);
+            LoanOutstandingBalanceDto loanOutstandingBalanceDto = loanOutstandingBalanceCalculator.calculate(oldLoan, token, true);
 
 
             validateOutstandingBalance(request.getOutstandingBalance(), loanOutstandingBalanceDto.getTotalOutstandingAmountOwed());
@@ -219,7 +217,7 @@ public class LoanRestructuringService {
                     .orElseThrow(() -> new LoanRestructuringException(
                             "Loan cannot be restructured. Kindly check loan status.", HttpStatus.BAD_REQUEST));
 
-            LoanOutstandingBalanceDto loanOutstandingBalanceDto = loanOutstandingBalanceCalculator.calculate(oldLoan, token);
+            LoanOutstandingBalanceDto loanOutstandingBalanceDto = loanOutstandingBalanceCalculator.calculate(oldLoan, token, true);
 
             if (loanOutstandingBalanceDto.getLoanRepaymentSchedule().isEmpty()) {
                 throw new LoanRestructuringException("Loan has no repayment schedule", HttpStatus.NOT_ACCEPTABLE);
@@ -429,7 +427,7 @@ public class LoanRestructuringService {
     }
 
     public RestructuringLoanResponseDto buildRestructureLoanResponse(LoanModel existingLoan, String token) {
-        LoanOutstandingBalanceDto loanOutstandingBalanceDto = loanOutstandingBalanceCalculator.calculate(existingLoan, token);
+        LoanOutstandingBalanceDto loanOutstandingBalanceDto = loanOutstandingBalanceCalculator.calculate(existingLoan, token, true);
         RestructuringLoanResponseDto restructuringLoanResponseDto = new RestructuringLoanResponseDto();
         restructuringLoanResponseDto
                 .setTotalOutstandingBalance(loanOutstandingBalanceDto.getTotalOutstandingAmountOwed());

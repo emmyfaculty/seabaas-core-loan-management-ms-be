@@ -455,7 +455,7 @@ public class LoanService {
 
 //            validateCustomerAndProductDetails(request.getLoan(), loan);
 
-            LoanOutstandingBalanceDto loanOutstandingBalanceDto = loanOutstandingBalanceCalculator.calculate(loan, token);
+            LoanOutstandingBalanceDto loanOutstandingBalanceDto = loanOutstandingBalanceCalculator.calculate(loan, token, true);
 
             LoanRequestModel loanRequestModel = modelMapper.map(request.getLoan(), LoanRequestModel.class);
             //This check is to ensure that customer details and product details can't be changed
@@ -468,31 +468,14 @@ public class LoanService {
 
             validateNewPrincipalAndUpdateLoanRequest(request.getLoan().getPrincipal(), loanOutstandingBalanceDto.getTotalPrincipalOwed(), loanRequestModel);
 
-            Integer tenorValue;
-            LoanTenorPeriod tenorPeriod;
-            BigDecimal principal;
-            BigDecimal interestRate;
+            LoanTermsDto loanTermRequest = new LoanTermsDto();
+            loanTermRequest.setPrincipal(request.getLoan().getPrincipal());
+            loanTermRequest.setTenorValue(request.getLoan().getTenorValue());
+            loanTermRequest.setTenorPeriod(request.getLoan().getTenorPeriod());
+            loanTermRequest.setInterestRate(BigDecimal.valueOf(request.getLoan().getInterestRate()));
 
-            // Checking if a loan term was modified
-            boolean isTenorValueChanged = !request.getLoan().getTenorValue().equals(loanOutstandingBalanceDto.getRemainingTenorCountInDays());
-            boolean isTenorPeriodChanged = !request.getLoan().getTenorPeriod().equals(LoanTenorPeriod.DAYS);
-            boolean isPrincipalChanged = request.getLoan().getPrincipal().compareTo(loanOutstandingBalanceDto.getTotalPrincipalOwed()) != 0;
-            boolean isInterestRateChanged = BigDecimal.valueOf(request.getLoan().getInterestRate()).compareTo(loan.getInterestRate()) != 0;
-
-
-            //Checking if a loan term ws modified
-            if (isTenorValueChanged || isTenorPeriodChanged || isPrincipalChanged || isInterestRateChanged) {
-
-                tenorValue = isTenorValueChanged ? request.getLoan().getTenorValue() : loan.getTenorValue();
-                tenorPeriod = isTenorPeriodChanged ? request.getLoan().getTenorPeriod() : loan.getTenorPeriod();
-                principal = request.getLoan().getPrincipal();
-                interestRate = BigDecimal.valueOf(request.getLoan().getInterestRate());
-            } else {
-                tenorValue = loan.getTenorValue();
-                tenorPeriod = loan.getTenorPeriod();
-                principal = loan.getPrincipal();
-                interestRate = loan.getInterestRate();
-            }
+            //This is to check if any loan term was modified
+            LoanTermsDto determinedLoanTerms = commonUtil.determineLoanTerms(loanTermRequest, loan, loanOutstandingBalanceDto);
 
             validateObligorLimit(request.getLoan(), token, false);
 
@@ -513,10 +496,10 @@ public class LoanService {
             LoanDto updatedLoanDetailsCopy = new LoanDto();
             modelMapper.map(loanRequestModel, updatedLoanDetailsCopy);
             updatedLoanDetailsCopy.setInterestRate(loan.getInterestRate().intValue());
-            updatedLoanDetailsCopy.setPrincipal(principal);
-            updatedLoanDetailsCopy.setInterestRate(interestRate.intValue());
-            updatedLoanDetailsCopy.setTenorPeriod(tenorPeriod);
-            updatedLoanDetailsCopy.setTenorValue(tenorValue);
+            updatedLoanDetailsCopy.setPrincipal(determinedLoanTerms.getPrincipal());
+            updatedLoanDetailsCopy.setInterestRate(determinedLoanTerms.getInterestRate().intValue());
+            updatedLoanDetailsCopy.setTenorPeriod(determinedLoanTerms.getTenorPeriod());
+            updatedLoanDetailsCopy.setTenorValue(determinedLoanTerms.getTenorValue());
 
 
             // Capture the current state of the existing loan before updates
@@ -538,10 +521,10 @@ public class LoanService {
             loanRequestModel.setLoanId(loanId);
             loanRequestModel.setEmails(mapper.writeValueAsString(request.getLoan().getEmails()));
             //loanRequestModel.setEmail(request.getLoan().getEmail());
-            loanRequestModel.setTenorPeriod(tenorPeriod);
-            loanRequestModel.setTenorValue(tenorValue);
-            loanRequestModel.setPrincipal(principal);
-            loanRequestModel.setInterestRate(interestRate);
+            loanRequestModel.setTenorPeriod(determinedLoanTerms.getTenorPeriod());
+            loanRequestModel.setTenorValue(determinedLoanTerms.getTenorValue());
+            loanRequestModel.setPrincipal(determinedLoanTerms.getPrincipal());
+            loanRequestModel.setInterestRate(determinedLoanTerms.getInterestRate());
             loanRequestModel.setChangedColumns(changedFields);
 
             loanRequestModel.setApplicationStage(LoanActivityState.IN_REVIEW);
@@ -953,7 +936,7 @@ public class LoanService {
                 boolean tenorPeriodNotChanged = Objects.equals(loanRequestModel.getTenorPeriod(), loanRecordToBeModified.getTenorPeriod());
                 boolean tenorValueNotChanged = Objects.equals(loanRequestModel.getTenorValue(), loanRecordToBeModified.getTenorValue());
                 if (tenorPeriodNotChanged && tenorValueNotChanged) {
-                    LoanOutstandingBalanceDto loanOutstandingBalanceDto = loanOutstandingBalanceCalculator.calculate(loanRecordToBeModified, token);
+                    LoanOutstandingBalanceDto loanOutstandingBalanceDto = loanOutstandingBalanceCalculator.calculate(loanRecordToBeModified, token, true);
                     loanCopy.setTenorValue(loanOutstandingBalanceDto.getRemainingRepaymentPeriods());
                     loanCopy.setRepaymentStartDate(loanRequestModel.getRepaymentStartDate() == null ?
                             loanOutstandingBalanceDto.getLastDueDate() : loanRequestModel.getRepaymentStartDate());
