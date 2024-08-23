@@ -18,6 +18,7 @@ import lombok.Setter;
 public class EODLogDataDto implements Serializable {
     private String eocRunId;
     private String eocRunName;
+    private String sortCode;
     private String stageId;
     private String stageName;
     private String activityId;

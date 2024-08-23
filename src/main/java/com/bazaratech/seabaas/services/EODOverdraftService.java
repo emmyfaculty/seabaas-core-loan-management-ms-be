@@ -320,7 +320,7 @@ public class EODOverdraftService {
                                                                                 break;
                                                                         }
                                                                 }
-       
+
                                                         }
                                                 }
 
@@ -346,7 +346,7 @@ public class EODOverdraftService {
                                                                         .setDateCreated(new Timestamp(
                                                                                         System.currentTimeMillis()));
                                                         newOverdraftSessionModel.setLastEodDate(LocalDateTime.now());
-        
+
                                                         overdraftSessionRepository
                                                                         .save(newOverdraftSessionModel);
                                                 }
@@ -380,13 +380,11 @@ public class EODOverdraftService {
                         EODOverdraftLogObjectDto eodLogObjectDtoCap = new EODOverdraftLogObjectDto();
 
                         try {
-                                if (overdraftContract.getLastCapitalizationDate() != null
-                                                && LocalDateTime.now().getMonth() == overdraftContract
-                                                                .getLastCapitalizationDate().getMonth()) {
-                                        // skpping
-                                        eodLogDataDtoCapitalization.setLogMessage(String.format(
-                                                        "EodActivitiesService | Overdraft Capitalization | Skipping for id:%s",
-                                                        overdraftContract.getId()));
+                                if(overdraftContract.getLastCapitalizationDate() != null && LocalDateTime.now().getMonth() == overdraftContract.getLastCapitalizationDate().getMonth()){
+                                 //skpping 
+                                 eodLogDataDtoCapitalization.setLogMessage(String.format(
+                                        "EodActivitiesService | Overdraft Capitalization | Skipping for id:%s",
+                                        overdraftContract.getId()));
                                 } else {
                                         overdraftCapitalisation(overdraftContract);
                                         eodLogDataDtoCapitalization.setLogMessage(String.format(
@@ -489,7 +487,7 @@ public class EODOverdraftService {
                                         log.error("Overdraft Capitalisation | Error updating account overdraft limit:"
                                                         + e);
                                 }
-                               
+
 
                         }
 
@@ -615,6 +613,7 @@ public class EODOverdraftService {
                 eodLogDataDtoTemplate.setTotalNumberOfActivities(eodRunTriggerDto.getTotalNumberOfActivities());
                 eodLogDataDtoTemplate.setLogLevel("Info");
                 eodLogDataDtoTemplate.setTotalCount(totalCount);
+                eodLogDataDtoTemplate.setSortCode(eodRunTriggerDto.getSortCode());
 
                 eodLogDataDtoTemplate.setActivityId(UUID.randomUUID().toString());
                 eodLogDataDtoTemplate.setActivityName(activityName);

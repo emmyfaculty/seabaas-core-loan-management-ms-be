@@ -225,6 +225,7 @@ public class EODInterestAccuralService {
 
 
                         Map<Long, LoanRepaymentScheduleModel> repaymentSchedulesForAccrual = new HashMap<>();
+                        Boolean accrueOnLastScheule = false;
 
                         if (lastSchedule != null && lastSchedule.getPaymentStatus() == LoanRepaymentStatus.PAID) {
 
@@ -266,6 +267,23 @@ public class EODInterestAccuralService {
 
                         //Loan is still within maturity
                         else if(accrualDate.isBefore(lastSchedule.getDueDate()) || accrualDate.isEqual(lastSchedule.getDueDate())) {
+                                
+                                //check if loan is a bullet repayment type
+                                if(loan.getRepaymentPattern().equals(LoanRepaymentPattern.BULLET)){
+                                        switch(loan.getBulletType()) {
+                                                case PRINCIPAL_REPAYMENT:
+                                                        accrueOnLastScheule = false;
+                                                        break;
+                                                case INTEREST_REPAYMENT:
+                                                        accrueOnLastScheule = true;
+                                                        break;
+                                                case NO_REPAYMENT:
+                                                        accrueOnLastScheule = true;
+                                                        break;
+                                        }
+
+                                }
+
 
                                 //Check for sole repayment schedules
                                 LoanRepaymentScheduleModel soleRepaymentSchedule = loanRepaymentSchedules.stream()
@@ -273,11 +291,11 @@ public class EODInterestAccuralService {
                                                 accrualStartDate.isBefore(repaymentSchedule.getDueDate()) && accrualDate.isBefore(repaymentSchedule.getDueDate()))
                                         .findFirst().orElse(null);
 
-                                if(soleRepaymentSchedule != null) {
-
+                                if(soleRepaymentSchedule != null && !accrueOnLastScheule) {
                                         repaymentSchedulesForAccrual.put(daysToAccrue, soleRepaymentSchedule);
+                                } else if(accrueOnLastScheule) {
+                                        repaymentSchedulesForAccrual.put(daysToAccrue, lastSchedule);
                                 } else {
-
                                         //Check for repayment schedules due for accrual with overlap to the next schedule
                                         LoanRepaymentScheduleModel inBetweenRepaymentSchedule = loanRepaymentSchedules.stream()
                                                 .filter(repaymentSchedule -> !LoanRepaymentStatus.PAID.equals(repaymentSchedule.getPaymentStatus()) &&
@@ -520,6 +538,7 @@ public class EODInterestAccuralService {
                 eodLogDataDtoTemplate.setTotalNumberOfActivities(eodRunTriggerDto.getTotalNumberOfActivities());
                 eodLogDataDtoTemplate.setLogLevel("Info");
                 eodLogDataDtoTemplate.setTotalCount(totalCount);
+                eodLogDataDtoTemplate.setSortCode(eodRunTriggerDto.getSortCode());
 
                 eodLogDataDtoTemplate.setActivityId(UUID.randomUUID().toString());
                 eodLogDataDtoTemplate.setActivityName(activityName);
@@ -683,6 +702,7 @@ public class EODInterestAccuralService {
                                 accountUpdateRequestDto.setPnd(true);
                                 accountUpdateRequestDto.setPnc(true);
                                 accountUpdateRequestDto.setAccountStatus("CLOSED");
+
                                 log.info("EodActivitiesService | Set account to close paid off loan account: {}",
                                         objectMapper.writeValueAsString(accountUpdateRequestDto));
                                 ResponseEntity<AccountUpdateResponseDto> response = accountManagementClient
