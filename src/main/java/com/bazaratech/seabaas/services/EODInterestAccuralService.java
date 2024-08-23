@@ -37,7 +37,6 @@ import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
 import java.util.*;
 import java.util.concurrent.CompletableFuture;
-import java.util.concurrent.ExecutionException;
 import java.util.stream.Collectors;
 
 import static com.bazaratech.seabaas.util.Constants.*;
@@ -62,6 +61,7 @@ public class EODInterestAccuralService {
         private final DelegatingSecurityContextAsyncTaskExecutor eodAsyncExecutor;
 
 
+
         public EODInterestAccuralService(EODAccrualRecordRepository eodAccrualRecordRepository,
                                          LoanRepository loanRepository, LoanRepaymentScheduleRepository loanRepaymentScheduleRepository,
 
@@ -83,7 +83,7 @@ public class EODInterestAccuralService {
         }
 
         public void processInterestAccrualForDisbursedLoans(List<LoanModel> disbursedLoans,
-                                                            EODRunTriggerDto eodRunTriggerDto) {
+                                                            EODRunTriggerDto eodRunTriggerDto, Map<UUID, ProductResponseDto> inMemoryProductCache) {
 
                 try {
 
@@ -113,7 +113,7 @@ public class EODInterestAccuralService {
                                                         executorIsLast[0] = true;
                                                 }
 
-                                                eodLogDataDto = calculateInterestAccrued(loan, executorIsLast[0], eodLogDataDto, token);
+                                                eodLogDataDto = calculateInterestAccrued(loan, executorIsLast[0], eodLogDataDto, token, inMemoryProductCache);
 
 
                                                 eodLogDataDto.setHasActivityRunEnded(executorIsLast[0]);
@@ -158,7 +158,7 @@ public class EODInterestAccuralService {
 
         }
 
-        public EODLogDataDto calculateInterestAccrued(LoanModel loan, Boolean executorIsLast, EODLogDataDto eodLogDataDto, String accessToken) {
+        public EODLogDataDto calculateInterestAccrued(LoanModel loan, Boolean executorIsLast, EODLogDataDto eodLogDataDto, String accessToken, Map<UUID, ProductResponseDto> inMemoryProductCache) {
 
                 StringBuilder eodMessage = new StringBuilder();
                 String eodStatus = null;
@@ -415,10 +415,15 @@ public class EODInterestAccuralService {
                         log.info("EodActivitiesService | calculated Interest accrued for loan | Loan ID: {} | Interest [{}] | Accrued [{}]",
                                 loan.getLoanId(), accrueInterest, interestAccruedToBePosted);
 
-                        // get loan product accounting entry detail
-                        productResponseDto = productDetails.retrieveProductDetails(
-                                    loan.getProductId());
+                        // get loan product accounting entry detail - let's cache this for efficiency shouldn't have to fetch for every call
+                        if(inMemoryProductCache.containsKey(loan.getProductId())) {
+                                productResponseDto = inMemoryProductCache.get(loan.getProductId());
+                        } else {
+                                productResponseDto = productDetails.retrieveProductDetails(
+                                        loan.getProductId());
 
+                                inMemoryProductCache.put(loan.getProductId(), productResponseDto);
+                        }
 
                         txnJournalProcessingResult = postInterestAccrual(loan, interestAccruedToBePosted, productResponseDto);
 

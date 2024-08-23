@@ -13,7 +13,6 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
-import java.util.concurrent.ExecutionException;
 import java.util.stream.Collectors;
 
 import com.bazaratech.seabaas.enums.EODStatusEnum;
@@ -108,7 +107,7 @@ public class EODLoanRepaymentService {
         }
 
         public void processEODForDueRepayments(List<LoanRepaymentScheduleModel> dueLoanRepayments,
-                        EODRunTriggerDto eodRunTriggerDto) {
+                                               EODRunTriggerDto eodRunTriggerDto, Map<UUID, ProductResponseDto> inMemoryProductCache) {
                 try {
 
                         String token = getCurrentUserToken();
@@ -157,7 +156,7 @@ public class EODLoanRepaymentService {
                                                                                 token));
 
                                                         RepaymentProcessingResult repaymentResult = processRepayment(
-                                                                dueLoanRepayment, token, accountDetails);
+                                                                dueLoanRepayment, token, accountDetails, inMemoryProductCache);
 
                                                         EODRepaymentLogObjectDto eodLogObjectDto;
 
@@ -280,7 +279,7 @@ public class EODLoanRepaymentService {
         }
 
         private RepaymentProcessingResult processRepayment(LoanRepaymentScheduleModel schedule, String accessToken,
-                        ResponseEntity<AccountRetrieverResponseDto> accountDetails) {
+                                                           ResponseEntity<AccountRetrieverResponseDto> accountDetails, Map<UUID, ProductResponseDto> inMemoryProductCache) {
 
                 // String eodStatus = EODStatusEnum.Failed.name(); //Set to failed by default
                 StringBuilder eodErrorMessage = new StringBuilder();
@@ -357,8 +356,17 @@ public class EODLoanRepaymentService {
                                 // BigDecimal totalTaxAppliedToChargesOnInterestPrincipal = BigDecimal.ZERO;
                                 Map<String, BigDecimal> postedTaxChargeResultMap = new HashMap<>();
 
-                                ProductResponseDto productResponseDto = productDetails
-                                                .retrieveProductDetails(loan.getProductId());
+
+
+                                ProductResponseDto productResponseDto = null;
+
+                                if(inMemoryProductCache.containsKey(loan.getProductId())) {
+                                        productResponseDto = inMemoryProductCache.get(loan.getProductId());
+                                } else {
+                                        productResponseDto = productDetails.retrieveProductDetails(loan.getProductId());
+
+                                        inMemoryProductCache.put(loan.getProductId(), productResponseDto);
+                                }
 
                                 // :TODO Temp removal
                                 // List<TransactionJournalDto.CreditEntries> creditEntries = new ArrayList<>();
