@@ -128,33 +128,10 @@ public class CommonUtil {
 
     public static Optional<AccountingEntryDto> findAccountingEntryByEventName(
             List<AccountingEntryDto> accountingEntries, final AccountEventEnum accountEvent) {
-        Optional<AccountingEntryDto> accountingEntryDto = accountingEntries.stream()
+            Optional<AccountingEntryDto> accountingEntryDto = accountingEntries.stream()
                 .filter(accountingEntry -> accountingEntry.getAccountEvent().name()
                         .equalsIgnoreCase(accountEvent.name()))
                 .findFirst();
-
-
-        // TODO: Commented this out cos this check should happen at the point us usage of this utility. 
-        // Disbursment is not the only event and loan products are not the only classes using this utility      
-        // if (accountingEntryDto.isEmpty()) {
-        //     throw new BadRequestException("Account Event 'Disbursement' is missing in the " +
-        //             " accountingEntries for the loan product");
-        // }
-
-        // DebitEntries[] debitEntries = new
-        // DebitEntries[accountingEntryDto.get().getAccountingEntryLedgerRequests().size()];
-        // for (int i = 0; i <
-        // accountingEntryDto.get().getAccountingEntryLedgerRequests().size(); i++) {
-        // AccountingEntryDto.Ledger ledger =
-        // accountingEntryDto.get().getAccountingEntryLedgerRequests().get(i);
-        // DebitEntries debitEntry = new DebitEntries();
-        // debitEntry.setAmount(BigDecimal.ZERO);
-        // debitEntry.setLedgerCode(ledger.getGl());
-        // debitEntry.setLedgerName(ledger.getLedgerName());
-        // debitEntry.setAccountNumber(ledger.getAccountNumber());
-        // debitEntries[i] = debitEntry;
-        // }
-
         return accountingEntryDto;
     }
 
