@@ -29,6 +29,7 @@ import com.bazaratech.seabaas.enums.OverdraftContractStatus;
         private Long daysLate;
         private BigDecimal penaltyDue;
         private String currency;
+        private LocalDateTime tenorDueDate;
 
         private String accountName;
         private BigDecimal interestRate;

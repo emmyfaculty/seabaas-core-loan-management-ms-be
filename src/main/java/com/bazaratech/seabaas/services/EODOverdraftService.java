@@ -613,6 +613,7 @@ public class EODOverdraftService {
                 eodLogDataDtoTemplate.setTotalNumberOfActivities(eodRunTriggerDto.getTotalNumberOfActivities());
                 eodLogDataDtoTemplate.setLogLevel("Info");
                 eodLogDataDtoTemplate.setTotalCount(totalCount);
+                eodLogDataDtoTemplate.setSortCode(eodRunTriggerDto.getSortCode());
 
                 eodLogDataDtoTemplate.setActivityId(UUID.randomUUID().toString());
                 eodLogDataDtoTemplate.setActivityName(activityName);
