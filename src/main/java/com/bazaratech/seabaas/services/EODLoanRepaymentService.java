@@ -182,7 +182,7 @@ public class EODLoanRepaymentService {
                                                 // Let's use this for accruals for now
                                                 // We always want to try and debit the customer's account
                                                 // loan.setLastEodDate(LocalDateTime.now());
-                                                loanRepository.save(loan);
+                                                //loanRepository.save(loan);
 
                                                 EODRepaymentRecordModel eodRepaymentRecord = new EODRepaymentRecordModel();
                                                 eodRepaymentRecord.setLoanId(dueLoanRepayment.getLoanId());
@@ -603,7 +603,6 @@ public class EODLoanRepaymentService {
                                                         RepaymentTransactionProcessingResult penaltyPaymentResult = postPenaltyPaymentJournal(
                                                                         loan, totalPenalty, productResponseDto);
 
-
                                                         if(penaltyPaymentResult.getJournalResponseStatus() != null &&
                                                                 !penaltyPaymentResult.getJournalResponseStatus().is_posting_success()) {
                                                                 throw new LoanRepaymentException(penaltyPaymentResult.getEodMessage() + " | request: " + objectMapper.writeValueAsString(penaltyPaymentResult.getTransactionJournal()) +
@@ -908,7 +907,6 @@ public class EODLoanRepaymentService {
         }
 
         private RepaymentTransactionProcessingResult postPenaltyPaymentJournal(LoanModel loan, BigDecimal penalty, ProductResponseDto productResponseDto) {
-
 
                 List<TransactionJournalDto.CreditEntries> creditEntries = new ArrayList<>();
 
