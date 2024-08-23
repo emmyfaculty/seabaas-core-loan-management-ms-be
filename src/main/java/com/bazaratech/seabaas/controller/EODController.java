@@ -3,6 +3,7 @@ package com.bazaratech.seabaas.controller;
 import static com.bazaratech.seabaas.util.Constants.*;
 
 import com.bazaratech.seabaas.client.user.RetrieveUserDetailsService;
+import com.bazaratech.seabaas.dto.ProductResponseDto;
 import com.bazaratech.seabaas.dto.request.EODRunTriggerDto;
 import com.bazaratech.seabaas.dto.response.EODResponseDto;
 import com.bazaratech.seabaas.enums.LoanStatus;
@@ -134,12 +135,14 @@ public class EODController {
             List<OverdraftContractModel> activeOverdraftContracts = overdraftContractRepository
                                 .findAllByStatus(OverdraftContractStatus.ACTIVE);
 
+            Map<UUID, ProductResponseDto> inMemoryProductCache = new HashMap<>();
+
             eodService.runEODService(httpServletRequest, disbursedLoans, loansDueForRepayment, loanMap);
             if(eodRunTriggerLoanAccrual != null) {
-                eodInterestAccuralService.processInterestAccrualForDisbursedLoans(disbursedLoans, eodRunTriggerLoanAccrual);
+                eodInterestAccuralService.processInterestAccrualForDisbursedLoans(disbursedLoans, eodRunTriggerLoanAccrual, inMemoryProductCache);
             }
             if(eodRunTriggerLoanRepayment != null) {
-                eodLoanRepaymentService.processEODForDueRepayments(loansDueForRepayment, eodRunTriggerLoanRepayment);
+                eodLoanRepaymentService.processEODForDueRepayments(loansDueForRepayment, eodRunTriggerLoanRepayment, inMemoryProductCache);
             }
             if(eodRunTriggerOverdraftCapitalization != null) {
                 eodOverdraftService.overDraftEODActivites(activeOverdraftContracts, eodRunTriggerOverdraftAccrual, eodRunTriggerOverdraftCapitalization);
