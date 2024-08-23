@@ -36,7 +36,7 @@ public class AsyncExecutorConfiguration {
 
         ThreadPoolTaskExecutor executor = new ThreadPoolTaskExecutor();
         executor.setCorePoolSize(Runtime.getRuntime().availableProcessors());
-        executor.setMaxPoolSize(Runtime.getRuntime().availableProcessors());
+        executor.setMaxPoolSize(Runtime.getRuntime().availableProcessors() * Integer.parseInt(propConfigs.getNumberOfThreads());
         executor.initialize();
         return new DelegatingSecurityContextAsyncTaskExecutor(executor);
     }
@@ -52,7 +52,7 @@ public class AsyncExecutorConfiguration {
 
         ThreadPoolTaskExecutor executor = new ThreadPoolTaskExecutor();
         executor.setCorePoolSize(Runtime.getRuntime().availableProcessors());
-        executor.setMaxPoolSize(Runtime.getRuntime().availableProcessors());
+        executor.setMaxPoolSize(Runtime.getRuntime().availableProcessors() * Integer.parseInt(propConfigs.getNumberOfThreads()));
         executor.setThreadNamePrefix("EOD-Thread-Executor-");
         executor.initialize();
         return new DelegatingSecurityContextAsyncTaskExecutor(executor);
@@ -74,9 +74,9 @@ public class AsyncExecutorConfiguration {
         return new DelegatingSecurityContextAsyncTaskExecutor(executor);
     }
 
-    @Bean(name = "delegatingSecurityContextExecutor")
-    public Executor delegatingSecurityContextExecutor() {
-        return new DelegatingSecurityContextExecutor(Executors.newCachedThreadPool());
-    }
+//    @Bean(name = "delegatingSecurityContextExecutor")
+//    public Executor delegatingSecurityContextExecutor() {
+//        return new DelegatingSecurityContextExecutor(Executors.newCachedThreadPool());
+//    }
 
 }
