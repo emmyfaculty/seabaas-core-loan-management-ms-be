@@ -95,7 +95,7 @@ public class FloatingInterestService {
                 .forEach(loanRecord -> {
                     log.debug("Updating loan record ID: {}", loanRecord.getLoanId());
 
-                    LoanOutstandingBalanceDto loanOutstandingBalanceDto = loanOutstandingBalanceCalculator.calculate(loanRecord, token);
+                    LoanOutstandingBalanceDto loanOutstandingBalanceDto = loanOutstandingBalanceCalculator.calculate(loanRecord, token, true);
 
                     loanRecord.setInterestRate(Optional.ofNullable(record.getBaseInterestRate()).orElse(BigDecimal.ZERO) .add(Optional.ofNullable(loanRecord.getInterestRateSpread()).orElse(BigDecimal.ZERO)));
                     loanRecord.setPrincipal(loanOutstandingBalanceDto.getTotalOutstandingAmountOwed());

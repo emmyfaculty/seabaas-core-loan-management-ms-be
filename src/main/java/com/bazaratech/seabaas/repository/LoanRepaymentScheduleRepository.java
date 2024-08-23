@@ -1,7 +1,6 @@
 package com.bazaratech.seabaas.repository;
 
 import java.math.BigDecimal;
-import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.UUID;
@@ -47,5 +46,7 @@ public interface LoanRepaymentScheduleRepository extends JpaRepository<LoanRepay
 
     @Query("select sum(interestAccrued) from LoanRepaymentScheduleModel where paymentStatus != 'PAID' and loanId = ?1")
     BigDecimal getAccruedInterestSum(UUID loanId);
+
+    List<LoanRepaymentScheduleModel> findAllByLoanIdAndPaymentStatusOrderByDueDateAsc(UUID loanId, LoanRepaymentStatus status);
 
 }

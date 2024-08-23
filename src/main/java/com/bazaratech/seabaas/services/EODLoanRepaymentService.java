@@ -12,6 +12,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ExecutionException;
 import java.util.stream.Collectors;
 
 import com.bazaratech.seabaas.enums.EODStatusEnum;
@@ -24,6 +26,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.BeanUtils;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.task.DelegatingSecurityContextAsyncTaskExecutor;
 import org.springframework.stereotype.Service;
 
 import com.bazaratech.seabaas.client.account.management.AccountManagementClient;
@@ -75,18 +78,21 @@ public class EODLoanRepaymentService {
         private final ChargeDetailRetriever chargeDetailsRetriever;
         private final ObjectMapper objectMapper;
 
+        private final DelegatingSecurityContextAsyncTaskExecutor eodAsyncExecutor;
+
+
         // private String EodStatus;
         // private String EodMessage;
 
         public EODLoanRepaymentService(EODRepaymentRecordRepository eodRecordRepository,
-                        LoanRepository loanRepository, LoanDisbursementService loanDisbursementService,
-                        RetrieveProductCreditFactoryDetails productDetails,
-                        AccountRetrieverClient accountRetrieverClient,
-                        AccountManagementClient accountManagementClient,
-                        EODActivityLoggingClient eodActivityLoggingClient,
-                        ObjectMapper objectMapper,
-                        LoanRepaymentScheduleRepository loanRepaymentScheduleRepository,
-                        TaxDetailRetriever taxDetailRetriever, ChargeDetailRetriever chargeDetailsRetriever) {
+                                       LoanRepository loanRepository, LoanDisbursementService loanDisbursementService,
+                                       RetrieveProductCreditFactoryDetails productDetails,
+                                       AccountRetrieverClient accountRetrieverClient,
+                                       AccountManagementClient accountManagementClient,
+                                       EODActivityLoggingClient eodActivityLoggingClient,
+                                       ObjectMapper objectMapper,
+                                       LoanRepaymentScheduleRepository loanRepaymentScheduleRepository,
+                                       TaxDetailRetriever taxDetailRetriever, ChargeDetailRetriever chargeDetailsRetriever, DelegatingSecurityContextAsyncTaskExecutor eodAsyncExecutor) {
                 this.eodRecordRepository = eodRecordRepository;
                 this.loanRepository = loanRepository;
                 this.loanDisbursementService = loanDisbursementService;
@@ -98,6 +104,7 @@ public class EODLoanRepaymentService {
                 this.taxDetailRetriever = taxDetailRetriever;
                 this.chargeDetailsRetriever = chargeDetailsRetriever;
                 this.objectMapper = objectMapper;
+                this.eodAsyncExecutor = eodAsyncExecutor;
         }
 
         public void processEODForDueRepayments(List<LoanRepaymentScheduleModel> dueLoanRepayments,
@@ -112,7 +119,9 @@ public class EODLoanRepaymentService {
                         log.info("EodActivitiesService | LOANS DUE FOR REPAYMENT | COUNT [{}]",
                                         dueLoanRepayments.size());
 
-                        int count = 0;
+                        final int[] count = {0};
+
+                        List<CompletableFuture<Void>> futures = new ArrayList<>();
 
                         Map<UUID, List<LoanRepaymentScheduleModel>> dueLoanRepaymeentsByLoanId = dueLoanRepayments
                                         .stream()
@@ -121,142 +130,150 @@ public class EODLoanRepaymentService {
                         // Process by loan id to prevent concurrent modification on the same loan
                         for (Map.Entry<UUID, List<LoanRepaymentScheduleModel>> entry : dueLoanRepaymeentsByLoanId
                                         .entrySet()) {
-                                // dueLoanRepaymeentsByLoanId.entrySet().parallelStream().forEach(entry -> {
+                                CompletableFuture<Void> future = CompletableFuture.runAsync(() -> {
 
-                                UUID loanId = entry.getKey();
+                                        UUID loanId = entry.getKey();
 
-                                List<LoanRepaymentScheduleModel> dueLoanRepaymentForLoanId = entry.getValue();
+                                        List<LoanRepaymentScheduleModel> dueLoanRepaymentForLoanId = entry.getValue();
 
-                                for (LoanRepaymentScheduleModel dueLoanRepayment : dueLoanRepaymentForLoanId) {
-                                        // dueLoanRepaymentForLoanId.forEach(dueLoanRepayment -> {
+                                        for (LoanRepaymentScheduleModel dueLoanRepayment : dueLoanRepaymentForLoanId) {
 
-                                        boolean executorIsLast = dueLoanRepayments.size() - (count + 1) == 0;
+                                                boolean executorIsLast = dueLoanRepayments.size() - (count[0] + 1) == 0;
 
-                                        LoanModel loan = loanRepository.findByLoanId(loanId).orElse(null);
+                                                LoanModel loan = loanRepository.findByLoanId(loanId).orElse(null);
 
-                                        try {
+                                                try {
 
-                                                if (loan == null) {
-                                                        throw new LoanRepaymentException(String.format(
+                                                        if (loan == null) {
+                                                                throw new LoanRepaymentException(String.format(
                                                                         "Loan contract for Loan id %s with repayment schedule id: %s not found",
                                                                         dueLoanRepayment.getLoanId(),
                                                                         dueLoanRepayment.getId()));
-                                                }
+                                                        }
 
-                                                ResponseEntity<AccountRetrieverResponseDto> accountDetails = accountRetrieverClient
+                                                        ResponseEntity<AccountRetrieverResponseDto> accountDetails = accountRetrieverClient
                                                                 .fetchAccountDetails(loan.getRepaymentAcct(),
-                                                                                CommonUtil.prependBearerToAccessToken(
-                                                                                                token));
+                                                                        CommonUtil.prependBearerToAccessToken(
+                                                                                token));
 
-                                                RepaymentProcessingResult repaymentResult = processRepayment(
+                                                        RepaymentProcessingResult repaymentResult = processRepayment(
                                                                 dueLoanRepayment, token, accountDetails);
 
-                                                EODRepaymentLogObjectDto eodLogObjectDto;
+                                                        EODRepaymentLogObjectDto eodLogObjectDto;
 
-                                                EODLogDataDto eodLogDataDto = new EODLogDataDto();
-                                                BeanUtils.copyProperties(eodLogDataDtoTemplate, eodLogDataDto);
+                                                        EODLogDataDto eodLogDataDto = new EODLogDataDto();
+                                                        BeanUtils.copyProperties(eodLogDataDtoTemplate, eodLogDataDto);
 
-                                                eodLogObjectDto = EODRepaymentLogObjectDto.builder()
+                                                        eodLogObjectDto = EODRepaymentLogObjectDto.builder()
                                                                 .loanId(loan.getLoanId() != null
-                                                                                ? loan.getLoanId().toString()
-                                                                                : "")
+                                                                        ? loan.getLoanId().toString()
+                                                                        : "")
                                                                 .loanAccountNumber(loan.getLoanAccount() != null
-                                                                                ? loan.getLoanAccount()
-                                                                                : "")
+                                                                        ? loan.getLoanAccount()
+                                                                        : "")
                                                                 .repaymentAccountNumber(loan.getRepaymentAcct() != null
-                                                                                ? loan.getRepaymentAcct()
-                                                                                : "")
+                                                                        ? loan.getRepaymentAcct()
+                                                                        : "")
                                                                 .totalRepaymentAmount(repaymentResult
-                                                                                .getTotalRepaymentAmount())
+                                                                        .getTotalRepaymentAmount())
                                                                 .principalRepaymentAmount(repaymentResult
-                                                                                .getPrincipalRepaymentAmount())
+                                                                        .getPrincipalRepaymentAmount())
                                                                 .interestRepaymentAmount(repaymentResult
-                                                                                .getInterestRepaymentAmount())
+                                                                        .getInterestRepaymentAmount())
                                                                 .penaltyRepaymentAmount(repaymentResult
-                                                                                .getPenaltyRepaymentAmount())
+                                                                        .getPenaltyRepaymentAmount())
                                                                 .repaymentAccountBalance(repaymentResult
-                                                                                .getRepaymentAccountBalance())
+                                                                        .getRepaymentAccountBalance())
                                                                 .build();
 
-                                                eodLogDataDto.setLogObjects(List.of(eodLogObjectDto));
-                                                // Let's use this for accruals for now
-                                                // We always want to try and debit the customer's account
-                                                // loan.setLastEodDate(LocalDateTime.now());
-                                                //loanRepository.save(loan);
+                                                        eodLogDataDto.setLogObjects(List.of(eodLogObjectDto));
+                                                        // Let's use this for accruals for now
+                                                        // We always want to try and debit the customer's account
+                                                        // loan.setLastEodDate(LocalDateTime.now());
+                                                        //loanRepository.save(loan);
 
-                                                EODRepaymentRecordModel eodRepaymentRecord = new EODRepaymentRecordModel();
-                                                eodRepaymentRecord.setLoanId(dueLoanRepayment.getLoanId());
-                                                eodRepaymentRecord.setRepaymentDate(LocalDateTime.now());
-                                                eodRepaymentRecord.setRepaymentScheduleId(dueLoanRepayment.getId());
-                                                eodRepaymentRecord.setAmount(dueLoanRepayment.getTotalAmount());
-                                                eodRepaymentRecord.setStatus(repaymentResult.getStatus().name());
-                                                eodRepaymentRecord.setDescription(repaymentResult.getMessage());
-                                                eodRecordRepository.save(eodRepaymentRecord);
+                                                        EODRepaymentRecordModel eodRepaymentRecord = new EODRepaymentRecordModel();
+                                                        eodRepaymentRecord.setLoanId(dueLoanRepayment.getLoanId());
+                                                        eodRepaymentRecord.setRepaymentDate(LocalDateTime.now());
+                                                        eodRepaymentRecord.setRepaymentScheduleId(dueLoanRepayment.getId());
+                                                        eodRepaymentRecord.setAmount(dueLoanRepayment.getTotalAmount());
+                                                        eodRepaymentRecord.setStatus(repaymentResult.getStatus().name());
+                                                        eodRepaymentRecord.setDescription(repaymentResult.getMessage());
+                                                        eodRecordRepository.save(eodRepaymentRecord);
 
-                                                eodLogDataDto.setActivityStatus(repaymentResult.getStatus().name());
-                                                eodLogDataDto.setTotalSuccessful(1);
-                                                eodLogDataDto.setLogMessage(String.format("Loan Repayment for %s: %s",
+                                                        eodLogDataDto.setActivityStatus(repaymentResult.getStatus().name());
+                                                        eodLogDataDto.setTotalSuccessful(1);
+                                                        eodLogDataDto.setLogMessage(String.format("Loan Repayment for %s: %s",
+
                                                                 loan.getLoanAccount(), repaymentResult.getMessage()));
-                                                eodLogDataDto.setHasActivityRunEnded(executorIsLast);
-                                                eodLogDataDto.setActivityName(EOD_LOAN_REPAYMENTS);
-                                                eodLogDataDto.setTimeStamp(LocalDateTime.now());
-                                                logEODActivity(eodLogDataDto);
+                                                        eodLogDataDto.setHasActivityRunEnded(executorIsLast);
+                                                        eodLogDataDto.setActivityName(EOD_LOAN_REPAYMENTS);
+                                                        eodLogDataDto.setTimeStamp(LocalDateTime.now());
+                                                        logEODActivity(eodLogDataDto);
 
-                                        } catch (Exception e) {
+                                                } catch (Exception e) {
 
-                                                String eodErrorMessage = CommonUtil.getStackTraceAsString(e, 4);
+                                                        String eodErrorMessage = CommonUtil.getStackTraceAsString(e, 4);
 
-                                                EODLogDataDto eodLogDataDto = new EODLogDataDto();
+                                                        EODLogDataDto eodLogDataDto = new EODLogDataDto();
 
-                                                BeanUtils.copyProperties(eodLogDataDtoTemplate, eodLogDataDto);
+                                                        BeanUtils.copyProperties(eodLogDataDtoTemplate, eodLogDataDto);
 
-                                                log.error("EodActivitiesService | Error processing repayment for loan ID ["
-                                                                + dueLoanRepayment.getLoanId() + "]",
+                                                        log.error("EodActivitiesService | Error processing repayment for loan ID ["
+                                                                        + dueLoanRepayment.getLoanId() + "]",
                                                                 e);
 
-                                                EODRepaymentRecordModel eodRepaymentRecord = new EODRepaymentRecordModel();
-                                                eodRepaymentRecord.setLoanId(dueLoanRepayment.getLoanId());
-                                                eodRepaymentRecord.setRepaymentDate(LocalDateTime.now());
-                                                eodRepaymentRecord.setRepaymentScheduleId(dueLoanRepayment.getId());
-                                                eodRepaymentRecord.setAmount(dueLoanRepayment.getTotalAmount());
-                                                eodRepaymentRecord.setStatus(EODStatusEnum.Failed.name());
-                                                eodRepaymentRecord.setDescription(
+                                                        EODRepaymentRecordModel eodRepaymentRecord = new EODRepaymentRecordModel();
+                                                        eodRepaymentRecord.setLoanId(dueLoanRepayment.getLoanId());
+                                                        eodRepaymentRecord.setRepaymentDate(LocalDateTime.now());
+                                                        eodRepaymentRecord.setRepaymentScheduleId(dueLoanRepayment.getId());
+                                                        eodRepaymentRecord.setAmount(dueLoanRepayment.getTotalAmount());
+                                                        eodRepaymentRecord.setStatus(EODStatusEnum.Failed.name());
+                                                        eodRepaymentRecord.setDescription(
                                                                 StringUtils.isNotBlank(e.getMessage()) ? e.getMessage()
-                                                                                : eodErrorMessage);
-                                                eodRecordRepository.save(eodRepaymentRecord);
+                                                                        : eodErrorMessage);
+                                                        eodRecordRepository.save(eodRepaymentRecord);
 
-                                                EODRepaymentLogObjectDto eodLogObjectDto = EODRepaymentLogObjectDto
+                                                        EODRepaymentLogObjectDto eodLogObjectDto = EODRepaymentLogObjectDto
                                                                 .builder()
                                                                 .loanId(loan != null && loan.getLoanAccount() != null
-                                                                                ? loan.getLoanAccount()
-                                                                                : dueLoanRepayment.getLoanId()
-                                                                                                .toString())
+                                                                        ? loan.getLoanAccount()
+                                                                        : dueLoanRepayment.getLoanId()
+                                                                        .toString())
                                                                 .reasonForFailure(eodErrorMessage)
                                                                 .build();
-                                                eodLogDataDto.setLogObjects(List.of(eodLogObjectDto));
+                                                        eodLogDataDto.setLogObjects(List.of(eodLogObjectDto));
 
-                                                eodLogDataDto.setActivityStatus(EODStatusEnum.Failed.name());
-                                                eodLogDataDto.setTotalFailed(1);
-                                                eodLogDataDto.setLogMessage(String.format(
+                                                        eodLogDataDto.setActivityStatus(EODStatusEnum.Failed.name());
+                                                        eodLogDataDto.setTotalFailed(1);
+                                                        eodLogDataDto.setLogMessage(String.format(
                                                                 "Error processing Repayment for %s: %s",
                                                                 loan != null ? loan.getLoanAccount()
-                                                                                : dueLoanRepayment.getLoanId(),
+                                                                        : dueLoanRepayment.getLoanId(),
                                                                 StringUtils.isNotBlank(e.getMessage()) ? e.getMessage()
-                                                                                : eodErrorMessage));
+                                                                        : eodErrorMessage));
 
-                                                eodLogDataDto.setHasActivityRunEnded(executorIsLast);
+                                                        eodLogDataDto.setHasActivityRunEnded(executorIsLast);
 
-                                                eodLogDataDto.setActivityName(EOD_LOAN_REPAYMENTS);
-                                                eodLogDataDto.setTimeStamp(LocalDateTime.now());
-                                                eodLogDataDto.setLogObjects(List.of(eodLogObjectDto));
+                                                        eodLogDataDto.setActivityName(EOD_LOAN_REPAYMENTS);
+                                                        eodLogDataDto.setTimeStamp(LocalDateTime.now());
+                                                        eodLogDataDto.setLogObjects(List.of(eodLogObjectDto));
 
-                                                logEODActivity(eodLogDataDto);
+                                                        logEODActivity(eodLogDataDto);
 
-                                        } finally {
-                                                count += 1;
+                                                } finally {
+                                                        count[0] += 1;
+                                                }
                                         }
-                                }
+                                }, eodAsyncExecutor);
+                                futures.add(future);
                         }
+                        // Wait for all futures to complete
+                        CompletableFuture<Void> allOf = CompletableFuture.allOf(futures.toArray(new CompletableFuture[0]));
+
+                        allOf.get();  // This will block until all futures are complete
+                        log.info("executing EODLoanRepaymentService | processEODForDueRepayments | all loan repayments have been now been processed");
+
                 } catch (Exception ex) {
                         log.error("Error executing EODLoanRepaymentService | processEODForDueRepayments |", ex);
                 }

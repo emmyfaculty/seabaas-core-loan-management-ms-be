@@ -15,10 +15,7 @@ import com.bazaratech.seabaas.client.user.DecodeDto;
 import com.bazaratech.seabaas.client.user.RetrieveUserDetailsService;
 import com.bazaratech.seabaas.client.user.UserProfileDto;
 import com.bazaratech.seabaas.configs.PropConfigs;
-import com.bazaratech.seabaas.dto.AccountingEntryDto;
-import com.bazaratech.seabaas.dto.LoanDto;
-import com.bazaratech.seabaas.dto.ProductResponseDto;
-import com.bazaratech.seabaas.dto.SupportingDocumentDto;
+import com.bazaratech.seabaas.dto.*;
 import com.bazaratech.seabaas.dto.request.ImpactedLedgerDto;
 import com.bazaratech.seabaas.dto.request.RequestBodyWrapperDto;
 import com.bazaratech.seabaas.dto.response.ChargeResponseBodyDto;
@@ -72,6 +69,7 @@ import java.time.Duration;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
+import java.time.temporal.ChronoUnit;
 import java.util.*;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.atomic.AtomicReference;
@@ -349,6 +347,38 @@ public class CommonUtil {
         }
         loanTranchModel.setRequestId(loanRequest.getRequestId());
         return loanTranchModel;
+    }
+
+    public LoanTermsDto determineLoanTerms(LoanTermsDto request, LoanModel loan, LoanOutstandingBalanceDto loanOutstandingBalanceDto) {
+
+        boolean isAtLeastOneLoanTermModified = false;
+
+        Integer tenorValue;
+        LoanTenorPeriod tenorPeriod;
+        BigDecimal principal;
+        BigDecimal interestRate;
+
+        // Checking if a loan term was modified
+        boolean isTenorValueChanged = !request.getTenorValue().equals(loanOutstandingBalanceDto.getRemainingTenorCountInDays());
+        boolean isTenorPeriodChanged = !request.getTenorPeriod().equals(LoanTenorPeriod.DAYS);
+        boolean isPrincipalChanged = request.getPrincipal().compareTo(loanOutstandingBalanceDto.getTotalPrincipalOwed()) != 0;
+        boolean isInterestRateChanged = request.getInterestRate().compareTo(loan.getInterestRate()) != 0;
+
+        // Determine the updated loan terms
+        if (isTenorValueChanged || isTenorPeriodChanged || isPrincipalChanged || isInterestRateChanged) {
+            tenorValue = isTenorValueChanged ? request.getTenorValue() : loan.getTenorValue();
+            tenorPeriod = isTenorPeriodChanged ? request.getTenorPeriod() : loan.getTenorPeriod();
+            principal = request.getPrincipal();
+            interestRate = request.getInterestRate();
+            isAtLeastOneLoanTermModified = true;
+        } else {
+            tenorValue = loan.getTenorValue();
+            tenorPeriod = loan.getTenorPeriod();
+            principal = loan.getPrincipal();
+            interestRate = loan.getInterestRate();
+        }
+
+        return new LoanTermsDto(tenorValue, tenorPeriod, principal, interestRate, isAtLeastOneLoanTermModified);
     }
 
     public static UserProfileDto getCurrentUserProfile(){
@@ -1213,6 +1243,20 @@ public class CommonUtil {
     }
 
 
+    public static long getRemainingTenorInDays(LoanModel loanModel, List<LoanRepaymentScheduleModel> repaymentScheduleModels) {
+
+        Optional<LoanRepaymentScheduleModel> result = repaymentScheduleModels.stream()
+                .max(Comparator.comparing(LoanRepaymentScheduleModel::getDueDate));
+        if (result.isPresent()) {
+            LocalDate loanDueDate = result.get().getDueDate();
+            LocalDate today = LocalDate.now();
+
+            return ChronoUnit.DAYS.between(today, loanDueDate);
+        } else {
+            // Handle the case where there's no repayment schedule
+            return 0;
+        }
+    }
 
     public static int convertRemainingRepaymentFrequencyToTenorInDays(int remainingRepaymentPeriods, LoanRepaymentFrequency repaymentFrequency, LoanCustomTenorPeriod customTenorDuration) {
         return switch (repaymentFrequency) {
