@@ -29,4 +29,6 @@ public class EODRunTriggerDto {
     private String activityStage;
     private String module;
     private String impactedDatabaseTables;
+    private String sortCode;
+    
 }

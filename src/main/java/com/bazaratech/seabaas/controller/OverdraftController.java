@@ -172,6 +172,7 @@ public class OverdraftController {
         innerResponse.setDateCreated(overdraftContract.getDateCreated());
         innerResponse.setDateUpdated(overdraftContract.getDateUpdated());
         innerResponse.setProductId(overdraftContract.getProductId());
+        innerResponse.setTenorDueDate(overdraftContract.getTenorDate());
 
         if (activeOverdraft.isPresent()) {
             OverdraftSessionModel session = activeOverdraft.get();
@@ -225,11 +226,9 @@ public class OverdraftController {
     }
 
     @GetMapping(value = "/get-transaction-history-by-session-id", produces = MediaType.APPLICATION_JSON_VALUE) 
-    public ResponseEntity<Page<OverdraftTransactionModel>> getTransactions(@RequestParam UUID overdraftSessionId,
-            @RequestParam(name = "page", defaultValue = "0") int page,
-            @RequestParam(name = "size", defaultValue = "50") int size) {
+    public ResponseEntity<List<OverdraftTransactionModel>> getTransactions(@RequestParam UUID overdraftSessionId) {
 
-        return ResponseEntity.ok(overdraftService.getOverdraftTransactions((CommonUtil.pageable(page,size)), overdraftSessionId));
+        return ResponseEntity.ok(overdraftService.getOverdraftTransactions((overdraftSessionId)));
     }
 
     @GetMapping(value = "/get-transaction-history-by-contract-id", produces = MediaType.APPLICATION_JSON_VALUE) 

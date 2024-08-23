@@ -105,7 +105,6 @@ public class LoanRepaymentScheduleService {
                 throw new BadRequestException("Invalid loan repayment pattern, frequency, tenor or tenor value");
             }
 
-
             if(loanDetails.isTranchedDisbursementEnabled()) {
 
                 List<LoanTranchModel> tranches =  loanTranchRepository.findAllByLoanId(loanId);
@@ -132,8 +131,6 @@ public class LoanRepaymentScheduleService {
                 isLoanModification, isPartialLiquidation, BigDecimal.ZERO);
             }
 
-            
-
         } else if (!(reqOptional == null) && reqOptional.isPresent()) {
             LoanModel loanDetails = new LoanModel();
             LoanRequestModel loanRequest = reqOptional.get();
@@ -146,8 +143,30 @@ public class LoanRepaymentScheduleService {
                 throw new BadRequestException("Invalid loan repayment pattern, frequency, tenor or tenor value");
             }
 
+            if(loanDetails.isTranchedDisbursementEnabled()) {
+
+            List<LoanTranchModel> tranches =  loanTranchRepository.findAllByRequestId(loanId);
+
+            if(tranches == null || tranches.isEmpty()) {
+                log.info("No tranches found for loan with loan request ID {}", loanId);
+                return new LoanRepaymentScheduleDto[0];
+            } else {
+
+                BigDecimal[] totalDisbursedAmount = {BigDecimal.ZERO};
+                tranches.forEach(tranch -> {
+                    totalDisbursedAmount[0] = totalDisbursedAmount[0].add(tranch.getAmount());
+
+                });
+                //TODO: generate schedule based on tranche usage
+
+                //loanDetails.setPrincipal(totalDisbursedAmount[0]);
+                return generateLoanRepaymentSchedule(loanDetails, isLoanRequest, isLoanModification, isPartialLiquidation, totalDisbursedAmount[0]);
+            }
+
+        } else {
             return generateLoanRepaymentSchedule(loanDetails, isLoanRequest,
                     isLoanModification, isPartialLiquidation, BigDecimal.ZERO);
+        }
 
         } else {
             UserProfileDto userProfile = CommonUtil.getCurrentUserProfile();

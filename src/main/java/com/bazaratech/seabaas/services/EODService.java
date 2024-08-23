@@ -15,6 +15,7 @@ import com.bazaratech.seabaas.dto.request.TransactionJournalDto.CreditEntries;
 import com.bazaratech.seabaas.dto.request.TransactionJournalDto.DebitEntries;
 import com.bazaratech.seabaas.dto.response.JournalResponseStatus;
 import com.bazaratech.seabaas.enums.AccountEventEnum;
+import com.bazaratech.seabaas.enums.LoanRepaymentPattern;
 import com.bazaratech.seabaas.enums.LoanRepaymentStatus;
 import com.bazaratech.seabaas.enums.LoanStatus;
 import com.bazaratech.seabaas.enums.LoanTypesEnum;
@@ -101,7 +102,17 @@ public class EODService {
         private void updateLoanRepaymentStatus(List<LoanRepaymentScheduleModel> loansDueForRepayment) {
                 loansDueForRepayment
                                 .forEach(schedule -> {
-                                        if (schedule.getGracePeriod() != null) {
+
+                                        if ((schedule.getPrincipal().add(schedule.getInterest())).compareTo(BigDecimal.ZERO) == 0) {
+                                                schedule.setPaymentStatus(LoanRepaymentStatus.PAID);
+                                                loanRepaymentScheduleRepository.save(schedule);
+
+                                                log.info("EodActivitiesService | SCHEDULE SET TO PAID FOR BULLET LOAN | LOAN ID ["
+                                                                + schedule.getLoanId()
+                                                                + "]"
+                                                                + " | SCHEDULE ID [" + schedule.getId() + "]");
+                                                
+                                        } else if (schedule.getGracePeriod() != null) {
 
                                                 if (schedule.getGracePeriod().isBefore(LocalDate.now())) {
                                                         schedule.setPaymentStatus(LoanRepaymentStatus.DUE);

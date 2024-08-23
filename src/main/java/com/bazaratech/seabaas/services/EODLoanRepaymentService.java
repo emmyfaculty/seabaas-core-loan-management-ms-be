@@ -343,8 +343,8 @@ public class EODLoanRepaymentService {
                                                 ? schedule.getTotalAmount().subtract(schedule.getTotalAmountPaid())
                                                 : schedule.getTotalAmount();
                                 BigDecimal totalInterestOwed = schedule.getInterestPaid() != null
-                                                ? schedule.getInterest().subtract(schedule.getInterestPaid())
-                                                : schedule.getInterest();
+                                                ? schedule.getInterestAccrued().subtract(schedule.getInterestPaid())
+                                                : schedule.getInterestAccrued();
                                 BigDecimal totalPrincipalOwed = schedule.getPrincipalPaid() != null
                                                 ? schedule.getPrincipal().subtract(schedule.getPrincipalPaid())
                                                 : schedule.getPrincipal();
@@ -886,6 +886,7 @@ public class EODLoanRepaymentService {
                 eodLogDataDtoTemplate.setTotalNumberOfActivities(eodRunTriggerDto.getTotalNumberOfActivities());
                 eodLogDataDtoTemplate.setLogLevel("Info");
                 eodLogDataDtoTemplate.setTotalCount(totalCount);
+                eodLogDataDtoTemplate.setSortCode(eodRunTriggerDto.getSortCode());
 
                 eodLogDataDtoTemplate.setActivityId(UUID.randomUUID().toString());
                 eodLogDataDtoTemplate.setActivityName(activityName);
