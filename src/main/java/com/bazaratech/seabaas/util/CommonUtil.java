@@ -135,10 +135,13 @@ public class CommonUtil {
                         .equalsIgnoreCase(accountEvent.name()))
                 .findFirst();
 
-        if (accountingEntryDto.isEmpty()) {
-            throw new BadRequestException("Account Event 'Disbursement' is missing in the " +
-                    " accountingEntries for the loan product");
-        }
+
+        // TODO: Commented this out cos this check should happen at the point us usage of this utility. 
+        // Disbursment is not the only event and loan products are not the only classes using this utility      
+        // if (accountingEntryDto.isEmpty()) {
+        //     throw new BadRequestException("Account Event 'Disbursement' is missing in the " +
+        //             " accountingEntries for the loan product");
+        // }
 
         // DebitEntries[] debitEntries = new
         // DebitEntries[accountingEntryDto.get().getAccountingEntryLedgerRequests().size()];
