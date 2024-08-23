@@ -204,6 +204,7 @@ public class EODLoanRepaymentService {
                                                         eodLogDataDto.setActivityStatus(repaymentResult.getStatus().name());
                                                         eodLogDataDto.setTotalSuccessful(1);
                                                         eodLogDataDto.setLogMessage(String.format("Loan Repayment for %s: %s",
+
                                                                 loan.getLoanAccount(), repaymentResult.getMessage()));
                                                         eodLogDataDto.setHasActivityRunEnded(executorIsLast);
                                                         eodLogDataDto.setActivityName(EOD_LOAN_REPAYMENTS);
