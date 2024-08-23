@@ -455,7 +455,7 @@ public class LoanService {
 
 //            validateCustomerAndProductDetails(request.getLoan(), loan);
 
-            LoanOutstandingBalanceDto loanOutstandingBalanceDto = loanOutstandingBalanceCalculator.calculate(loan, token);
+            LoanOutstandingBalanceDto loanOutstandingBalanceDto = loanOutstandingBalanceCalculator.calculate(loan, token, true);
 
             LoanRequestModel loanRequestModel = modelMapper.map(request.getLoan(), LoanRequestModel.class);
             //This check is to ensure that customer details and product details can't be changed
@@ -468,31 +468,14 @@ public class LoanService {
 
             validateNewPrincipalAndUpdateLoanRequest(request.getLoan().getPrincipal(), loanOutstandingBalanceDto.getTotalPrincipalOwed(), loanRequestModel);
 
-            Integer tenorValue;
-            LoanTenorPeriod tenorPeriod;
-            BigDecimal principal;
-            BigDecimal interestRate;
+            LoanTermsDto loanTermRequest = new LoanTermsDto();
+            loanTermRequest.setPrincipal(request.getLoan().getPrincipal());
+            loanTermRequest.setTenorValue(request.getLoan().getTenorValue());
+            loanTermRequest.setTenorPeriod(request.getLoan().getTenorPeriod());
+            loanTermRequest.setInterestRate(BigDecimal.valueOf(request.getLoan().getInterestRate()));
 
-            // Checking if a loan term was modified
-            boolean isTenorValueChanged = !request.getLoan().getTenorValue().equals(loanOutstandingBalanceDto.getRemainingTenorCountInDays());
-            boolean isTenorPeriodChanged = !request.getLoan().getTenorPeriod().equals(LoanTenorPeriod.DAYS);
-            boolean isPrincipalChanged = request.getLoan().getPrincipal().compareTo(loanOutstandingBalanceDto.getTotalPrincipalOwed()) != 0;
-            boolean isInterestRateChanged = BigDecimal.valueOf(request.getLoan().getInterestRate()).compareTo(loan.getInterestRate()) != 0;
-
-
-            //Checking if a loan term ws modified
-            if (isTenorValueChanged || isTenorPeriodChanged || isPrincipalChanged || isInterestRateChanged) {
-
-                tenorValue = isTenorValueChanged ? request.getLoan().getTenorValue() : loan.getTenorValue();
-                tenorPeriod = isTenorPeriodChanged ? request.getLoan().getTenorPeriod() : loan.getTenorPeriod();
-                principal = request.getLoan().getPrincipal();
-                interestRate = BigDecimal.valueOf(request.getLoan().getInterestRate());
-            } else {
-                tenorValue = loan.getTenorValue();
-                tenorPeriod = loan.getTenorPeriod();
-                principal = loan.getPrincipal();
-                interestRate = loan.getInterestRate();
-            }
+            //This is to check if any loan term was modified
+            LoanTermsDto determinedLoanTerms = commonUtil.determineLoanTerms(loanTermRequest, loan, loanOutstandingBalanceDto);
 
             validateObligorLimit(request.getLoan(), token, false);
 
@@ -513,10 +496,10 @@ public class LoanService {
             LoanDto updatedLoanDetailsCopy = new LoanDto();
             modelMapper.map(loanRequestModel, updatedLoanDetailsCopy);
             updatedLoanDetailsCopy.setInterestRate(loan.getInterestRate().intValue());
-            updatedLoanDetailsCopy.setPrincipal(principal);
-            updatedLoanDetailsCopy.setInterestRate(interestRate.intValue());
-            updatedLoanDetailsCopy.setTenorPeriod(tenorPeriod);
-            updatedLoanDetailsCopy.setTenorValue(tenorValue);
+            updatedLoanDetailsCopy.setPrincipal(determinedLoanTerms.getPrincipal());
+            updatedLoanDetailsCopy.setInterestRate(determinedLoanTerms.getInterestRate().intValue());
+            updatedLoanDetailsCopy.setTenorPeriod(determinedLoanTerms.getTenorPeriod());
+            updatedLoanDetailsCopy.setTenorValue(determinedLoanTerms.getTenorValue());
 
 
             // Capture the current state of the existing loan before updates
@@ -538,10 +521,10 @@ public class LoanService {
             loanRequestModel.setLoanId(loanId);
             loanRequestModel.setEmails(mapper.writeValueAsString(request.getLoan().getEmails()));
             //loanRequestModel.setEmail(request.getLoan().getEmail());
-            loanRequestModel.setTenorPeriod(tenorPeriod);
-            loanRequestModel.setTenorValue(tenorValue);
-            loanRequestModel.setPrincipal(principal);
-            loanRequestModel.setInterestRate(interestRate);
+            loanRequestModel.setTenorPeriod(determinedLoanTerms.getTenorPeriod());
+            loanRequestModel.setTenorValue(determinedLoanTerms.getTenorValue());
+            loanRequestModel.setPrincipal(determinedLoanTerms.getPrincipal());
+            loanRequestModel.setInterestRate(determinedLoanTerms.getInterestRate());
             loanRequestModel.setChangedColumns(changedFields);
 
             loanRequestModel.setApplicationStage(LoanActivityState.IN_REVIEW);
@@ -953,7 +936,7 @@ public class LoanService {
                 boolean tenorPeriodNotChanged = Objects.equals(loanRequestModel.getTenorPeriod(), loanRecordToBeModified.getTenorPeriod());
                 boolean tenorValueNotChanged = Objects.equals(loanRequestModel.getTenorValue(), loanRecordToBeModified.getTenorValue());
                 if (tenorPeriodNotChanged && tenorValueNotChanged) {
-                    LoanOutstandingBalanceDto loanOutstandingBalanceDto = loanOutstandingBalanceCalculator.calculate(loanRecordToBeModified, token);
+                    LoanOutstandingBalanceDto loanOutstandingBalanceDto = loanOutstandingBalanceCalculator.calculate(loanRecordToBeModified, token, true);
                     loanCopy.setTenorValue(loanOutstandingBalanceDto.getRemainingRepaymentPeriods());
                     loanCopy.setRepaymentStartDate(loanRequestModel.getRepaymentStartDate() == null ?
                             loanOutstandingBalanceDto.getLastDueDate() : loanRequestModel.getRepaymentStartDate());
@@ -1553,7 +1536,6 @@ public class LoanService {
 
     @SneakyThrows
     public ResponseBodyWrapperDto<LoanResponseBodyDto> createLoanDraft(RequestBodyWrapperDraftDto request) {
-        ProductResponseDto product;
         mapper.registerModule(new JavaTimeModule());
 
         UserProfileDto userProfile = CommonUtil.getCurrentUserProfile();
@@ -1561,31 +1543,30 @@ public class LoanService {
         HttpServletRequest httpServletRequest = CommonUtil.getCurrentHttpServletRequest();
 
         LoanRequestModel draftLoan = toDraftEntity(request.getLoan());
+
         try {
-            if (request.getLoan() != null && request.getLoan().getProductId() != null && request.getLoan().getProductId().toString().isEmpty()) {
-                product = retrieveProductDetails.retrieveProductDetails(request.getLoan().getProductId());
+            if (request.getLoan() != null && request.getLoan().getProductId() != null && !request.getLoan().getProductId().toString().isEmpty()) {
+
+                ProductResponseDto product = retrieveProductDetails.retrieveProductDetails(request.getLoan().getProductId());
                 BigDecimal obligorLimit = retrieveProductDetails.retrieveGlobalObligorLimit(CUSTOMER_CATEGORY, "Bearer " + token);
 
                 RequestBodyWrapperDto requestDto = new RequestBodyWrapperDto();
                 BeanUtils.copyProperties(request, requestDto);
 
-
                 customerWithinAllowedObligorLimit(loanRepository, overdraftContractRepository, customerObligorLimitRepository, requestDto.getLoan(), obligorLimit, true);
 
                 draftLoan.setProductName(product.getResponseData().getName());
             }
-            draftLoan.setApplicationStage(LoanActivityState.DRAFT);
 
+            draftLoan.setApplicationStage(LoanActivityState.DRAFT);
             updateGateKeeperFields(userProfile, draftLoan);
 
             draftLoan.setRequestStatus(RequestStatusEnum.ACTIVE);
             draftLoan.setIsLoanDraft(true);
             draftLoan.setIsLoanRequest(true);
             draftLoan.setLoanTypeName(LoanTypesEnum.INDIVIDUAL.name());
-
             draftLoan.setStaff(userProfile.getIs_staff());
             draftLoan.setSuperUser(userProfile.getIs_superuser());
-
             draftLoan.setLoanAccount(null);
 
             LoanRequestModel draft = loanRequestRepository.save(draftLoan);
@@ -1595,21 +1576,21 @@ public class LoanService {
                 List<LoanAssetModel> collaterals = associateCollateralsWithLoan(request.getCollaterals(), draft.getRequestId());
                 loanResponse.setCollaterals(collaterals);
             }
+
             if (request.getAdditionalFacilityDetails() != null) {
                 AdditionalFacilityDetailsModel facilityDetailsModel = associateAdditionalDetailsToLoan(request.getAdditionalFacilityDetails(), draft.getRequestId(), additionalFacilityDetailsRepo);
                 loanResponse.setAdditionalFacilityDetails(facilityDetailsModel);
             }
 
-            commonUtil.logLoanActivities(draft.getRequestId(), "INITIATED", "Individual loan draft initiated  by " + userProfile.getFirstname(), userProfile, "UPDATE", loanActivityRepository);
+            commonUtil.logLoanActivities(draft.getRequestId(), "INITIATED", "Individual loan draft initiated by " + userProfile.getFirstname(), userProfile, "UPDATE", loanActivityRepository);
             systemsAuditUtil.populateSuccessCall(auditLogPublisherService, "", "", startTime, "New Booking-draft", "",
                     "", "", draft.getLoanAccount(), request.getLoan().getPrincipal().toString(), draftLoan.getProductName(), "", request.getLoan().getAcctNo(), httpServletRequest);
             return new ResponseBodyWrapperDto<>(createResponseStatusDto(), loanResponse);
         } catch (Exception e) {
             systemsAuditUtil.populateUnsuccessfulCall(auditLogPublisherService, "", "", startTime, "New Booking-draft", loanMap.toString(),
                     "", "", "", request.getLoan().getPrincipal().toString(), request.getLoan().getProductId() != null ? request.getLoan().getProductId().toString() : "", "", request.getLoan().getAcctNo(), httpServletRequest);
-            throw new InternalErrorException("Oops! Something went wrong. Contact system administrator. Error: " + e.getMessage());
+            throw new InternalErrorException("Oops! Something went wrong. Contact the system administrator. Error: " + e.getMessage());
         }
-
     }
 
     @SneakyThrows

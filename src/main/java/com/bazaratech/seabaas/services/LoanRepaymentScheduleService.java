@@ -3,10 +3,7 @@ package com.bazaratech.seabaas.services;
 import com.bazaratech.seabaas.client.audit.AuditLogPublisherService;
 import com.bazaratech.seabaas.client.product.RetrieveProductCreditFactoryDetails;
 import com.bazaratech.seabaas.client.user.UserProfileDto;
-import com.bazaratech.seabaas.dto.EffectiveLoanDetailsDto;
-import com.bazaratech.seabaas.dto.LoanRepaymentScheduleDto;
-import com.bazaratech.seabaas.dto.ProductResponseDto;
-import com.bazaratech.seabaas.dto.RepaymentDateDto;
+import com.bazaratech.seabaas.dto.*;
 import com.bazaratech.seabaas.dto.request.RepaymentScheduleRequestDto;
 import com.bazaratech.seabaas.dto.response.LoanRepaymentScheduleResponseDto;
 import com.bazaratech.seabaas.enums.*;
@@ -29,13 +26,12 @@ import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 
 import jakarta.servlet.http.HttpServletRequest;
-import lombok.extern.java.Log;
 
+import org.modelmapper.ModelMapper;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.BeanUtils;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.cglib.core.Local;
 import org.springframework.stereotype.Service;
 
 import java.sql.Date;
@@ -60,6 +56,9 @@ public class LoanRepaymentScheduleService {
     private final AuditLogPublisherService auditLogPublisherService;
     private final RetrieveProductCreditFactoryDetails productDetails;
     private final LoanTranchRepository loanTranchRepository;
+    private final LoanOutstandingBalanceCalculator loanOutstandingBalanceCalculator;
+    private final ModelMapper modelMapper;
+    private final CommonUtil commonUtil;
     DecimalFormat decimalFormat = new DecimalFormat("##.00");
     Map<String, String> changedFields = new HashMap<>();
 
@@ -67,7 +66,7 @@ public class LoanRepaymentScheduleService {
     public LoanRepaymentScheduleService(LoanRepository loanRepository,
                                         RetrieveProductCreditFactoryDetails productDetails,
                                         LoanRepaymentScheduleRepository loanRepaymentScheduleRepository, SystemsAuditUtil systemsAuditUtil,
-                                        AuditLogPublisherService auditLogPublisherService, LoanRequestRepository loanRequestRepository, LoanTranchRepository loanTranchRepository) {
+                                        AuditLogPublisherService auditLogPublisherService, LoanRequestRepository loanRequestRepository, LoanTranchRepository loanTranchRepository, LoanOutstandingBalanceCalculator loanOutstandingBalanceCalculator, ModelMapper modelMapper, CommonUtil commonUtil) {
         this.loanRepository = loanRepository;
         this.loanRepaymentScheduleRepository = loanRepaymentScheduleRepository;
         this.systemsAuditUtil = systemsAuditUtil;
@@ -75,6 +74,9 @@ public class LoanRepaymentScheduleService {
         this.loanRequestRepository = loanRequestRepository;
         this.productDetails = productDetails;
         this.loanTranchRepository = loanTranchRepository;
+        this.loanOutstandingBalanceCalculator = loanOutstandingBalanceCalculator;
+        this.modelMapper = modelMapper;
+        this.commonUtil = commonUtil;
     }
 
     public LoanRepaymentScheduleDto[] generateLoanRepaymentSchedule(UUID loanId,
@@ -170,6 +172,29 @@ public class LoanRepaymentScheduleService {
 
         LoanModel oldLoanRequest = loanRepository.findById(request.getLoanId())
                 .orElseThrow(() -> new NotFoundException("Loan not found"));
+
+        LoanOutstandingBalanceDto loanOutstandingBalanceDto = loanOutstandingBalanceCalculator
+                .calculate(oldLoanRequest, getCurrentUserToken(), true);
+
+        LoanTermsDto loanTermRequest = new LoanTermsDto();
+        loanTermRequest.setPrincipal(request.getPrincipal());
+        loanTermRequest.setTenorValue(request.getTenorValue());
+        loanTermRequest.setTenorPeriod(request.getTenorPeriod());
+        loanTermRequest.setInterestRate(request.getInterestRate());
+
+        //This is to check if any loan term was modified
+        LoanTermsDto determinedLoanTerms = commonUtil
+                .determineLoanTerms(loanTermRequest, oldLoanRequest, loanOutstandingBalanceDto);
+
+        if (!determinedLoanTerms.getIsAtLeastOneLoanTermModified()) {
+            List<LoanRepaymentScheduleModel>  loanRepaymentScheduleModels = loanRepaymentScheduleRepository
+                    .findAllByLoanIdAndPaymentStatusOrderByDueDateAsc(oldLoanRequest.getLoanId(), LoanRepaymentStatus.NOT_DUE);
+
+            return loanRepaymentScheduleModels.stream()
+                    .map(model -> modelMapper.map(model, LoanRepaymentScheduleDto.class))
+                    .toList().toArray(new LoanRepaymentScheduleDto[0]);
+
+        }
 
         oldLoanRequest.setInterestRate(request.getInterestRate());
         oldLoanRequest.setTenorValue(request.getTenorValue());
@@ -935,7 +960,7 @@ public class LoanRepaymentScheduleService {
     public LoanRepaymentScheduleResponseDto generateLoanRepaymentDetails(LoanModel loan) {
 
         List<LoanRepaymentScheduleModel> rawLoanSchedule = loanRepaymentScheduleRepository
-                .findByLoanId(loan.getLoanId());
+                .findByLoanIdOrderByDueDateAsc(loan.getLoanId());
         List<LoanRepaymentScheduleDto> loanRepaymentScheduleDtoList = new ArrayList<LoanRepaymentScheduleDto>();
         BigDecimal openingPrincialBalance = loan.getPrincipal();
 

@@ -27,6 +27,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.BeanUtils;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.task.DelegatingSecurityContextAsyncTaskExecutor;
 import org.springframework.stereotype.Service;
 
 import java.math.BigDecimal;
@@ -35,6 +36,8 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
 import java.util.*;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ExecutionException;
 import java.util.stream.Collectors;
 
 import static com.bazaratech.seabaas.util.Constants.*;
@@ -56,6 +59,9 @@ public class EODInterestAccuralService {
         private final AccountManagementClient accountManagementClient;
         private final EODActivityLoggingClient eodActivityLoggingClient;
 
+        private final DelegatingSecurityContextAsyncTaskExecutor eodAsyncExecutor;
+
+
         public EODInterestAccuralService(EODAccrualRecordRepository eodAccrualRecordRepository,
                                          LoanRepository loanRepository, LoanRepaymentScheduleRepository loanRepaymentScheduleRepository,
 
@@ -63,7 +69,7 @@ public class EODInterestAccuralService {
                                          ObjectMapper objectMapper, LoanDisbursementService loanDisbursementService,
                                          AccountRetrieverClient accountRetrieverClient,
                                          AccountManagementClient accountManagementClient,
-                                         EODActivityLoggingClient eodActivityLoggingClient) {
+                                         EODActivityLoggingClient eodActivityLoggingClient, DelegatingSecurityContextAsyncTaskExecutor eodAsyncExecutor) {
                 this.eodAccrualRecordRepository = eodAccrualRecordRepository;
                 this.loanRepository = loanRepository;
                 this.loanRepaymentScheduleRepository = loanRepaymentScheduleRepository;
@@ -73,6 +79,7 @@ public class EODInterestAccuralService {
                 this.accountRetrieverClient = accountRetrieverClient;
                 this.accountManagementClient = accountManagementClient;
                 this.eodActivityLoggingClient = eodActivityLoggingClient;
+            this.eodAsyncExecutor = eodAsyncExecutor;
         }
 
         public void processInterestAccrualForDisbursedLoans(List<LoanModel> disbursedLoans,
@@ -87,53 +94,64 @@ public class EODInterestAccuralService {
 
                         log.info("EodActivitiesService | LOANS DUE FOR ACCURAL | COUNT [{}]", disbursedLoans.size());
 
-                        int count = 0;
-                        boolean executorIsLast = false;
+                        // Create a list to hold all CompletableFutures
+                        List<CompletableFuture<Void>> futures = new ArrayList<>();
 
+                        final int[] count = {0};
+                        final boolean[] executorIsLast = {false};
                         //disbursedLoans.parallelStream().forEach(loan -> {
                         for(LoanModel loan : disbursedLoans) {
+                                CompletableFuture<Void> future = CompletableFuture.runAsync(() -> {
 
-                                EODLogDataDto eodLogDataDto = new EODLogDataDto();
-
-                                BeanUtils.copyProperties(eodLogDataDtoTemplate, eodLogDataDto);
-
-                                try {
-
-                                        if (count == disbursedLoans.size() - 1) {
-                                                executorIsLast = true;
-                                        }
-
-                                        eodLogDataDto = calculateInterestAccrued(loan, executorIsLast, eodLogDataDto, token);
-
-
-                                        eodLogDataDto.setHasActivityRunEnded(executorIsLast);
-                                        eodLogDataDto.setTimeStamp(LocalDateTime.now());
-                                        logEODActivity(eodLogDataDto);
-
-                                } catch (Exception e) {
-
-                                        log.error("Error executing EODInterestAccrualService | Error processing accrual for loan %s | {} | {}", loan.getLoanAccount(),  CommonUtil.getStackTraceAsString(e, 4));
+                                        EODLogDataDto eodLogDataDto = new EODLogDataDto();
 
                                         BeanUtils.copyProperties(eodLogDataDtoTemplate, eodLogDataDto);
 
-                                        EODAccuralLogObjectDto eodLogObjectDto = EODAccuralLogObjectDto.builder()
-                                                .loanAccountNumber(loan.getLoanAccount())
-                                                .loanId(loan.getLoanId().toString())
-                                                .reasonForFailure(String.format("Error processing accrual for loan %s | %s", loan.getLoanAccount(),
-                                                        CommonUtil.getStackTraceAsString(e,  4)))
-                                                .build();
-                                        eodLogDataDto.setLogObjects(List.of(eodLogObjectDto));
+                                        try {
 
-                                        eodLogDataDto.setTotalFailed(1);
-                                        eodLogDataDto.setHasActivityRunEnded(executorIsLast);
-                                        eodLogDataDto.setTimeStamp(LocalDateTime.now());
-                                        logEODActivity(eodLogDataDto);
+                                                if (count[0] == disbursedLoans.size() - 1) {
+                                                        executorIsLast[0] = true;
+                                                }
 
-                                }
+                                                eodLogDataDto = calculateInterestAccrued(loan, executorIsLast[0], eodLogDataDto, token);
 
-                                count += 1;
 
+                                                eodLogDataDto.setHasActivityRunEnded(executorIsLast[0]);
+                                                eodLogDataDto.setTimeStamp(LocalDateTime.now());
+                                                logEODActivity(eodLogDataDto);
+
+                                        } catch (Exception e) {
+
+                                                log.error("Error executing EODInterestAccrualService | Error processing accrual for loan %s | {} | {}", loan.getLoanAccount(), CommonUtil.getStackTraceAsString(e, 4));
+
+                                                BeanUtils.copyProperties(eodLogDataDtoTemplate, eodLogDataDto);
+
+                                                EODAccuralLogObjectDto eodLogObjectDto = EODAccuralLogObjectDto.builder()
+                                                        .loanAccountNumber(loan.getLoanAccount())
+                                                        .loanId(loan.getLoanId().toString())
+                                                        .reasonForFailure(String.format("Error processing accrual for loan %s | %s", loan.getLoanAccount(),
+                                                                CommonUtil.getStackTraceAsString(e, 4)))
+                                                        .build();
+                                                eodLogDataDto.setLogObjects(List.of(eodLogObjectDto));
+
+                                                eodLogDataDto.setTotalFailed(1);
+                                                eodLogDataDto.setHasActivityRunEnded(executorIsLast[0]);
+                                                eodLogDataDto.setTimeStamp(LocalDateTime.now());
+                                                logEODActivity(eodLogDataDto);
+
+                                        }
+
+                                        count[0] += 1;
+                                }, eodAsyncExecutor);
+                                futures.add(future);
                         }
+
+                        // Wait for all futures to complete
+                        CompletableFuture<Void> allOf = CompletableFuture.allOf(futures.toArray(new CompletableFuture[0]));
+
+                        allOf.get();  // This will block until all futures are complete
+                        log.info("executing EODInterestAccrualService | processInterestAccrualForDisbursedLoans | all loan accruals have been processed");
+
                 } catch(Exception ex) {
                         log.error("Error executing EODInterestAccrualService | processInterestAccrualForDisbursedLoans | {}", ex.getMessage());
                 }
