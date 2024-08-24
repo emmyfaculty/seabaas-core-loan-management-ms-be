@@ -68,6 +68,7 @@ public class AsyncExecutorConfiguration {
         int poolSize = Runtime.getRuntime().availableProcessors();
         executor.setCorePoolSize(poolSize);
         executor.setMaxPoolSize(Runtime.getRuntime().availableProcessors() * Integer.parseInt(propConfigs.getNumberOfThreads()));
+
         executor.setThreadNamePrefix("LoanManagementAsyncTask-");
         executor.initialize();
 
