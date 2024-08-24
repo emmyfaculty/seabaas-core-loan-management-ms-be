@@ -96,7 +96,7 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(value = BadRequestException.class)
     public ResponseEntity<Object> exception(BadRequestException exception) {
         log.error("An exception occurred -- {}", exception.getLocalizedMessage(), exception);
-        HttpStatus status = HttpStatus.BAD_REQUEST; // 404
+        HttpStatus status = HttpStatus.BAD_REQUEST; // 400
         // converting the stack trace to String
         StringWriter stringWriter = new StringWriter();
         PrintWriter printWriter = new PrintWriter(stringWriter);

@@ -67,8 +67,7 @@ public class AsyncExecutorConfiguration {
         ThreadPoolTaskExecutor executor = new ThreadPoolTaskExecutor();
         int poolSize = Runtime.getRuntime().availableProcessors();
         executor.setCorePoolSize(poolSize);
-        executor.setMaxPoolSize(poolSize);
-        executor.setQueueCapacity(poolSize);
+        executor.setMaxPoolSize(Runtime.getRuntime().availableProcessors() * Integer.parseInt(propConfigs.getNumberOfThreads());
         executor.setThreadNamePrefix("LoanManagementAsyncTask-");
         executor.initialize();
 
