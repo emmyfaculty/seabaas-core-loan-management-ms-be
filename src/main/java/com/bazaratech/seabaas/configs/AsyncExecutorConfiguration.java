@@ -31,7 +31,7 @@ public class AsyncExecutorConfiguration {
      */
     @Bean
     @Primary
-    public DelegatingSecurityContextAsyncTaskExecutor asyncExecutor() {
+    public DelegatingSecurityContextAsyncTaskExecutor asyncTaskExecutor() {
         SecurityContextHolder.setStrategyName(SecurityContextHolder.MODE_INHERITABLETHREADLOCAL);
 
         ThreadPoolTaskExecutor executor = new ThreadPoolTaskExecutor();
