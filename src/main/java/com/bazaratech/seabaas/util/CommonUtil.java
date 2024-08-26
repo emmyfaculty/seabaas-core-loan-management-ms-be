@@ -876,7 +876,6 @@ public class CommonUtil {
 
                     //Only call CAMS for account details if not already captured in add parent ledger if it's not in the parent
                     if (disbursementLedger.getParentLedgerId() == null || disbursementLedger.getAccountUUID() == null) {
-                        accountOpeningRequestDto.setParentLedgerId(disbursementLedger.getParentLedgerId().toString());
 
                         ResponseEntity<AccountRetrieverResponseDto> accountDetails = accountRetrieverClient
                                 .fetchAccountDetails(disbursementLedger.getAccountNumber(), prependBearerToAccessToken(getCurrentUserToken()));
