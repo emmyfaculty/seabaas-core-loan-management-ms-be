@@ -65,6 +65,7 @@ import static java.util.Collections.singleton;
 @RequiredArgsConstructor
 public class CorporateLoanService {
 
+    public static final String MATURITY_DATE = "MaturityDate";
     public static HashMap<String, String> tokenMap = new HashMap<>();
     private final LoanRequestRepository loanRequestRepository;
     private final LoanRepository loanRepository;
@@ -309,14 +310,18 @@ public class CorporateLoanService {
     @Transactional
     public ResponseBodyWrapperDto<LoanResponseBodyDto> adHocTrancheAdditionToLoan(TrancheRequest trancheRequest) throws JsonProcessingException {
 
-        LoanResponseBodyDto loanResponse;
         String accountNo;
         UserProfileDto userProfile = getCurrentUserProfile();
         HttpServletRequest httpServletRequest = CommonUtil.getCurrentHttpServletRequest();
 
-        UUID loanId = trancheRequest.getLoanId();
+        LoanResponseBodyDto loanResponseBody;
+        Optional<LoanModel> loanModelOptional;
+
+        final UUID loanId = trancheRequest.getLoanId();
         LoanModel loan = loanRepository.findById(loanId)
                 .orElseThrow(() -> new NotFoundException("No loan with loan id: " + loanId + " found"));
+        accountNo = loan.getAcctNo();
+
         String branchCode = "HQ";
         if (userProfile != null && userProfile.getBranch_code().size() > 0) {
             branchCode = extractBranchCode(userProfile.getBranch_code().get(0));
@@ -325,8 +330,6 @@ public class CorporateLoanService {
         if (!TranchMethodEnum.AdhocTranche.equals(loan.getApplicableTranchMethod())) {
             throw new BadRequestException("Tranch can only be added adhoc loans");
         }
-
-        accountNo = loan.getAcctNo();
 
         try {
             List<LoanTranchModel> loanTranchModels = loanTranchRepository.findAllByLoanId(loanId);
@@ -337,9 +340,7 @@ public class CorporateLoanService {
                         .sum();
             }
 
-            Double newTotalTranchAllocationAmount =
-                    totalExistingTrancheAllocationAmount + trancheRequest.getNewTrancheAmount().doubleValue();
-
+            Double newTotalTranchAllocationAmount = totalExistingTrancheAllocationAmount + trancheRequest.getNewTrancheAmount().doubleValue();
             if (newTotalTranchAllocationAmount.compareTo(loan.getPrincipal().doubleValue()) > 0) {
                 log.info("CorporateLoanService | addAdHocTrancheToLoan | Total tranche allocations (of {}. {}) cannot be more than the approved Loan Principal (of {}. {})",
                         loan.getCurrency(), totalExistingTrancheAllocationAmount, loan.getCurrency(), loan.getPrincipal());
@@ -348,38 +349,105 @@ public class CorporateLoanService {
             }
 
             // create a tranch request in loan_management-requests for review & approval by checker.
-            LoanRequestModel loanRequestModel = new LoanRequestModel();
-            BeanUtils.copyProperties(loan, loanRequestModel);
-            loanRequestModel.setTranches(null);
-            loanRequestModel.setPrincipal(trancheRequest.getNewTrancheAmount());
-            loanRequestModel.setApplicationStage(LoanActivityState.INITIATED);
-            loanRequestModel.setDisburseAmount(null);
-            loanRequestModel.setTenorPeriod(trancheRequest.getNewTrancheTenor());
-            loanRequestModel.setTenorValue(trancheRequest.getNewTrancheValue());
-            loanRequestModel.setStatus(LoanStatus.PENDING_APPROVAL);
-            loanRequestModel.setInitiatorBranch(null);
-            loanRequestModel.setRequestId(null);
-            loanRequestModel.setReviewer(null);
-            loanRequestModel.setReviewedDate(null);
-            loanRequestModel.setReviewerBranch(null);
-            loanRequestModel.setReviewerComment(null);
-            loanRequestModel.setDisburseDate(null);
-            loanRequestModel.setCreatedBy(userProfile.getUsername());
-            loanRequestModel.setCreatedById(userProfile.getId());
-            loanRequestModel.setDateCreated(Timestamp.valueOf(LocalDateTime.now()));
-            loanRequestModel.setLoanRequestType(LoanRequestType.TRANCH_ADDITION);
-            loanRequestModel.setRequestStatus(RequestStatusEnum.ACTIVE);
-            loanRequestModel.setIsLoanRequest(true);
-            loanRequestModel.setInitiatorBranch(branchCode);
-            loanRequestModel.setSuperUser(userProfile.getIs_superuser());
-            loanRequestModel.setStaff(userProfile.getIs_staff());
-            loanRequestModel.setApplicableTranchMethod(TranchMethodEnum.AdhocTranche);
+            LoanRequestModel loanTranchRequest = new LoanRequestModel();
+            BeanUtils.copyProperties(loan, loanTranchRequest);
+            loanTranchRequest.setTranches(null);
+            loanTranchRequest.setPrincipal(trancheRequest.getNewTrancheAmount());
+            loanTranchRequest.setApplicationStage(LoanActivityState.IN_REVIEW);
+            loanTranchRequest.setDisburseAmount(null);
+            loanTranchRequest.setTenorPeriod(trancheRequest.getNewTrancheTenor());
+            loanTranchRequest.setTenorValue(trancheRequest.getNewTrancheValue());
+            loanTranchRequest.setStatus(LoanStatus.PENDING_APPROVAL);
+            loanTranchRequest.setInitiatorBranch(null);
+            loanTranchRequest.setRequestId(null);
+            loanTranchRequest.setReviewer(null);
+            loanTranchRequest.setReviewedDate(null);
+            loanTranchRequest.setReviewerBranch(null);
+            loanTranchRequest.setReviewerComment(null);
+            loanTranchRequest.setDisburseDate(null);
+            loanTranchRequest.setCreatedBy(userProfile.getUsername());
+            loanTranchRequest.setCreatedById(userProfile.getId());
+            loanTranchRequest.setDateCreated(Timestamp.valueOf(LocalDateTime.now()));
+            loanTranchRequest.setLoanRequestType(LoanRequestType.TRANCH_ADDITION);
+            loanTranchRequest.setRequestStatus(RequestStatusEnum.ACTIVE);
+            loanTranchRequest.setIsLoanRequest(true);
+            loanTranchRequest.setInitiatorBranch(branchCode);
+            loanTranchRequest.setSuperUser(userProfile.getIs_superuser());
+            loanTranchRequest.setStaff(userProfile.getIs_staff());
+            loanTranchRequest.setApplicableTranchMethod(TranchMethodEnum.AdhocTranche);
+            loanTranchRequest = loanRequestRepository.save(loanTranchRequest);
 
-            LoanRequestModel loanTranchRequest = loanRequestRepository.save(loanRequestModel);
-            commonUtil.logLoanActivities(loanId, "INITIATED", "Tranch Addition initiated by " + userProfile.getFirstname(), userProfile, "REVIEW", loanActivityRepository);
-            loanResponse = commonUtil.getLoanResponseBodyDto(loanTranchRequest);
-            return new ResponseBodyWrapperDto<>(createResponseStatusDto(), loanResponse);
+            if (userProfile.getIs_superuser()) {
+                // Is super user. Approve the request - approve the tranch and add it into the tranches table.
+                Integer tranchId = 1;
+                if (loanTranchModels != null) {
+                    Optional<Integer> maxTranchId = loanTranchModels.stream()
+                            .map(LoanTranchModel::getTranchId)
+                            .max(Comparator.naturalOrder());
+                    if (maxTranchId.isPresent()) {
+                        tranchId = maxTranchId.get() + 1;
+                    }
+                }
 
+                Double tranchPercentValue = (loanTranchRequest.getPrincipal().doubleValue() / loan.getPrincipal().doubleValue()) * 100;
+                LoanTranchModel tranchModel = new LoanTranchModel();
+                tranchModel.setLoanId(loanId);
+                tranchModel.setApplicableTranchMethod(loanTranchRequest.getApplicableTranchMethod());
+                tranchModel.setDateCreated(LocalDateTime.now());
+                tranchModel.setDisburseMethod(loanTranchRequest.getDisburseMethod());
+                tranchModel.setCreatedBy(userProfile.getUsername());
+                tranchModel.setCreatedById(userProfile.getId());
+                tranchModel.setAmount(loanTranchRequest.getPrincipal());
+                tranchModel.setPercentage(tranchPercentValue.intValue());
+                tranchModel.setTranchId(tranchId);
+                tranchModel.setDisbursed(false);
+                tranchModel.setTranchTenorPeriod(loanTranchRequest.getTenorPeriod());
+                tranchModel.setTranchTenorValue(loanTranchRequest.getTenorValue());
+                tranchModel.setDisbursementStatus(DisbursementStatusEnum.PENDING);
+                tranchModel.setTranchStatus(LoanStatus.APPROVED);
+                tranchModel.setCreatedBy(userProfile.getUsername());
+                tranchModel.setCreatedById(userProfile.getId());
+                tranchModel.setDateCreated(LocalDateTime.now());
+                tranchModel.setRequestId(loanTranchRequest.getRequestId());
+                tranchModel.setScheduledDisbursementDate(LocalDateTime.now());
+                tranchModel.setTranchId(tranchId);
+                tranchModel.setDisbursed(false);
+                tranchModel.setReviewerComment("Superuser approval");
+
+                loanTranchRequest.setReviewerBranch(branchCode);
+                loanTranchRequest.setReviewerComment("Superuser approval");
+                loanTranchRequest.setStatus(LoanStatus.APPROVED);
+                loanTranchRequest.setIsLoanRequest(false);
+                loanTranchRequest.setIsLoanRecord(true);
+                loanTranchRequest.setReviewedById(userProfile.getId());
+                loanTranchRequest.setReviewedBy(userProfile.getUsername());
+                loanTranchRequest.setApplicationStage(LoanActivityState.APPROVED);
+                loanTranchRequest.setReviewedDate(Timestamp.valueOf(LocalDateTime.now()));
+                loanTranchRequest.setRequestStatus(RequestStatusEnum.INACTIVE);
+                loanTranchRequest.setTranches(singleton(tranchModel));
+
+                loanDisbursementService.disburseLoanToCustomer(loanTranchRequest, singleton(tranchModel), loanMap, new AuditMetaInfoDto());
+                loanModelOptional = loanRepository.findById(loanId);
+                loan = loanModelOptional.isEmpty() ? null : loanModelOptional.get();
+                loanResponseBody = commonUtil.getLoanResponseBodyDto(loan);
+
+                commonUtil.logLoanActivities(loanId, "DISBURSED", loanResponseBody.getLoanTypeName() + " addition tranch approved and disbursed by " + userProfile.getFirstname(), userProfile, "PERFORMING", loanActivityRepository);
+                try {
+                    systemsAuditUtil.populateSuccessCall(auditLogPublisherService, "", "", startTime, "adhoc tranch approval & disbursement", "",
+                            "", "", loanResponseBody.getLoanAccount(), loanTranchRequest.getPrincipal().toString(),
+                            loan.getProductName(), loan.getCustomerNumber(), loan.getAcctNo(), httpServletRequest);
+                } catch (Exception e) {
+                    log.error("Error while populating audit log: {}", e.getMessage());
+                }
+            } else {
+                loanResponseBody = commonUtil.getLoanResponseBodyDto(loanTranchRequest);
+                try {
+                    commonUtil.logLoanActivities(loanId, "INITIATED", "Tranch Addition initiated by " + userProfile.getFirstname(), userProfile, "APPROVAL", loanActivityRepository);
+                } catch (Exception e) {
+                    log.error("Error while populating audit log: {}", e.getMessage());
+                }
+                return new ResponseBodyWrapperDto<>(createResponseStatusDto(), loanResponseBody);
+            }
         } catch (Exception e) {
             systemsAuditUtil.populateUnsuccessfulCall(auditLogPublisherService, "", "",
                     startTime, "New Adhoc Tranche", loanMap.toString(),
@@ -387,6 +455,7 @@ public class CorporateLoanService {
                     loan.getProductName(), loan.getCustomerNumber(), accountNo, httpServletRequest);
             throw new InternalErrorException("Exception occurred while adding an adhoc tranche to the loan: "+loan.getLoanId()+". Exception details: " + e.getLocalizedMessage());
         }
+        return new ResponseBodyWrapperDto<>(createResponseStatusDto(), loanResponseBody);
     }
 
     @Transactional
@@ -594,6 +663,7 @@ public class CorporateLoanService {
                 loanTranchRequest = loanRequestRepository.save(loanTranchRequest);
                 loanResponseBody = commonUtil.getLoanResponseBodyDto(loanTranchRequest);
             }
+
         } catch (Exception exception) {
             log.error("Error occurred while executing this request to approve tranch addition. Error details: "
                     + exception.getLocalizedMessage());
@@ -1078,7 +1148,9 @@ public class CorporateLoanService {
                 emailNotificationService.sendEmailNotificationOnSuccessfulLoanApprovalAction(loan);
 
                 loanResponse = commonUtil.getLoanResponseBodyDto(updatedLoanRequest);
-                loanResponse.setLoanMaturityDate(Timestamp.valueOf(loanMap.getOrDefault("MaturityDate", null)));
+                if (loanMap.containsKey(MATURITY_DATE)) {
+                    loanResponse.setLoanMaturityDate(Timestamp.valueOf(loanMap.getOrDefault(MATURITY_DATE, null)));
+                }
                 commonUtil.logLoanActivities(requestId, "DISBURSED", loanResponse.getLoanTypeName() + " loan approved and disbursed by " + userProfile.getFirstname(), userProfile, "PERFORMING",loanActivityRepository);
             }
 

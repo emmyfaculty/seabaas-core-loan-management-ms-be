@@ -423,9 +423,6 @@ public class LoanController {
         return loanService.retrieveLoanByLoanId(loanId);
     }
 
-
-
-
     @Operation(summary = "Retrieve loan request by request ID", description = "Retrieve loan request details by request ID")
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "Successful operation", content = {
