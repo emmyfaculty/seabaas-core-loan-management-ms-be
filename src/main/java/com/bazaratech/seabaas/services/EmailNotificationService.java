@@ -28,6 +28,7 @@ import org.springframework.scheduling.annotation.Async;
 import org.springframework.security.concurrent.DelegatingSecurityContextExecutorService;
 import org.springframework.security.core.context.SecurityContext;
 import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.task.DelegatingSecurityContextAsyncTaskExecutor;
 import org.springframework.stereotype.Service;
 
 import java.time.LocalDateTime;
@@ -50,11 +51,13 @@ public class EmailNotificationService {
     private final ObjectMapper objectMapper;
     private final EmailNotificationSender emailNotificationSender;
     private final EmailNotificationsRepository emailNotificationsRepository;
-    private final RetrieveAllUsersByPermissionService retrieveAllUsersByPermissionService;
     private final RetrieveAllUsersByUserIdsService retrieveAllUsersByUserIdsService;
     private final LoanRepaymentScheduleRepository loanRepaymentScheduleRepository;
     private final LoanRepaymentScheduleService repaymentScheduleService;
     private final InAppNotificationService inAppNotificationService;
+
+    private final CommonUtil commonUtil;
+
     @Value("${notifications.email.templateCodes.loan-request-approved-template}")
     private String loanRequestApprovedTemplate;
     @Value("${notifications.email.templateCodes.loan-request-rejected-template}")
@@ -67,7 +70,8 @@ public class EmailNotificationService {
     private String responseDeadline;
     @Value("${notifications.email.templateCodes.loan-modified-template}")
     private String loanModifiedTemplate;
-    private final ExecutorService executorService = new DelegatingSecurityContextExecutorService(Executors.newCachedThreadPool());
+
+    private final DelegatingSecurityContextAsyncTaskExecutor notificationTaskExecutor;
 
     @Autowired
     public EmailNotificationService(final ObjectMapper objectMapper, final LoanRepaymentScheduleRepository loanRepaymentScheduleRepository,
@@ -76,15 +80,16 @@ public class EmailNotificationService {
                                     final InAppNotificationService inAppNotificationService,
                                     final LoanRepaymentScheduleService repaymentScheduleService,
                                     final RetrieveAllUsersByUserIdsService retrieveAllUsersByUserIdsService,
-                                    final RetrieveAllUsersByPermissionService retrieveAllUsersByPermissionService) {
+                                    final RetrieveAllUsersByPermissionService retrieveAllUsersByPermissionService, CommonUtil commonUtil, DelegatingSecurityContextAsyncTaskExecutor notificationTaskExecutor) {
         this.emailNotificationSender = emailNotificationSender;
         this.emailNotificationsRepository = emailNotificationsRepository;
         this.objectMapper = objectMapper;
-        this.retrieveAllUsersByPermissionService = retrieveAllUsersByPermissionService;
         this.retrieveAllUsersByUserIdsService = retrieveAllUsersByUserIdsService;
         this.loanRepaymentScheduleRepository = loanRepaymentScheduleRepository;
         this.repaymentScheduleService = repaymentScheduleService;
         this.inAppNotificationService = inAppNotificationService;
+        this.commonUtil = commonUtil;
+        this.notificationTaskExecutor = notificationTaskExecutor;
     }
 
     private static LocalDateTime getNextNotificationDate(LoanTenorPeriod period, Integer number) {
@@ -126,7 +131,7 @@ public class EmailNotificationService {
 
                         if (users != null && loan.getEmails() != null) {
                         List<LoanRepaymentScheduleModel> repaymentSchedules = loanRepaymentScheduleRepository.findByLoanId(loan.getLoanId());
-                        BigDecimal totalRepaymentAmount = calculateTotalLoanRepaymentAmount(repaymentSchedules);
+                        BigDecimal totalRepaymentAmount = commonUtil.calculateTotalLoanRepaymentAmount(repaymentSchedules);
 
                         List<String> emails = new ArrayList<>();
                         try {
@@ -200,7 +205,7 @@ public class EmailNotificationService {
                             }
                         }
                         }
-                    },executorService);
+                    },notificationTaskExecutor);
         }catch (Exception e){
             log.error("EmailNotificationService | sendEmailNotificationOnSuccessfulLoanApprovalAction | An error occured: {}", e.getLocalizedMessage());
         }
@@ -281,7 +286,7 @@ public class EmailNotificationService {
                             }
                         }
                         }
-                    },executorService);
+                    },notificationTaskExecutor);
         }catch (Exception e){
             log.error("EmailNotificationService | sendEmailNotificationUponLoanModification | An error occurred: {}", e.getLocalizedMessage());
         }
@@ -390,7 +395,7 @@ public class EmailNotificationService {
                             }
                         }
                         }
-                    },executorService);
+                    },notificationTaskExecutor);
         }catch (Exception e){
             log.error("EmailNotificationService | sendEmailNotificationOnLoanRejectionAction | An error occurred: {}", e.getLocalizedMessage());
         }
@@ -408,7 +413,7 @@ public class EmailNotificationService {
                             log.info("EmailNotificationService | sendLoanDisbursementEmailNotification | customer does not have an email address assigned...");
                         } else {
                             List<LoanRepaymentScheduleModel> repaymentSchedules = loanRepaymentScheduleRepository.findByLoanId(loan.getLoanId());
-                            BigDecimal totalRepaymentAmount = calculateTotalLoanRepaymentAmount(repaymentSchedules);
+                            BigDecimal totalRepaymentAmount = commonUtil.calculateTotalLoanRepaymentAmount(repaymentSchedules);
 
                             if (totalRepaymentAmount.compareTo(BigDecimal.ZERO) > 0 && loan.getEmails() != null) {
 
@@ -490,7 +495,7 @@ public class EmailNotificationService {
                                 }
                             }
                         }
-                    },executorService);
+                    },notificationTaskExecutor);
         }catch (Exception e){
             log.error("EmailNotificationService | sendLoanDisbursementEmailNotification | An error occurred: {}", e.getLocalizedMessage());
         }
@@ -503,14 +508,14 @@ public class EmailNotificationService {
             CompletableFuture.runAsync(() -> {
                         SecurityContext context = SecurityContextHolder.getContext();
                         SecurityContextHolder.setContext(context);
-                        UserProfileDto[] users = fetchAllUsersByPermission(LOAN_APPROVE_REJECT_PERMISSION);
+                        UserProfileDto[] users = commonUtil.fetchAllUsersByPermission(LOAN_APPROVE_REJECT_PERMISSION);
 
                         if (users != null) {
                         UserProfileDto userProfileDto = CommonUtil.getCurrentUserProfile();
                         List<Personalization> recipientEmails = new LinkedList<>();
                         for (UserProfileDto user : users) {
                             Personalization personalization = Personalization.builder()
-                                    .name(getUserFullName(user))
+                                    .name(commonUtil.getUserFullName(user))
                                     .address(user.getEmail())
                                     .build();
                             recipientEmails.add(personalization);
@@ -561,40 +566,13 @@ public class EmailNotificationService {
                             }
                         }
                         }
-                    },executorService);
+                    },notificationTaskExecutor);
         }catch (Exception e){
             log.error("EmailNotificationService | sendNewLoanRequestsEmailNotification | An error occurred: {}", e.getLocalizedMessage());
         }
     }
 
 
-    private BigDecimal calculateTotalLoanRepaymentAmount(List<LoanRepaymentScheduleModel> repaymentSchedules) {
-        BigDecimal totalPrincipleAmount = BigDecimal.ZERO;
-        BigDecimal totalInterestAmount = BigDecimal.ZERO;
-        if (!repaymentSchedules.isEmpty()) {
-            totalPrincipleAmount = repaymentSchedules.stream()
-                    .map(LoanRepaymentScheduleModel::getPrincipal)
-                    .reduce(BigDecimal.ZERO, BigDecimal::add);
-            totalInterestAmount = repaymentSchedules.stream()
-                    .map(LoanRepaymentScheduleModel::getInterest)
-                    .reduce(BigDecimal.ZERO, BigDecimal::add);
-        }
-        BigDecimal totalRepaymentAmount = totalPrincipleAmount.add(totalInterestAmount);
-        return totalRepaymentAmount;
-    }
 
-    public String getUserFullName(UserProfileDto user) {
-        if (user.getFirstname() != null && user.getLastname() != null) {
-            return user.getFirstname() + " " + user.getLastname();
-        }
-        return user.getFirstname();
-    }
-
-    public UserProfileDto[] fetchAllUsersByPermission(final String userPermission) {
-        String token = CommonUtil.getCurrentUserToken();
-        log.info("fetchAllUsersByPermission | token: {}", token);
-        UserProfileDto[] users = retrieveAllUsersByPermissionService.fetchAllUsersByPermission(userPermission, token);
-        return users;
-    }
 
 }

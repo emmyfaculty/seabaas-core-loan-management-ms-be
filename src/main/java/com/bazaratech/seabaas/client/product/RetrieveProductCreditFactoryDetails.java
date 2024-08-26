@@ -31,22 +31,28 @@ public class RetrieveProductCreditFactoryDetails {
 
     public ProductResponseDto retrieveProductDetails(UUID productId)  {
 
-        ResponseEntity<ProductResponseDto> response = productRetrieverClient.fetchProductDetails(productId);
+        try {
 
-        if (response.getStatusCode().is2xxSuccessful()) {
-            if (Objects.requireNonNull(response.getBody()).getResponseData().getAccountingEntry().isEmpty()) {
-                throw new UnProcessableEntityException("Accounting Entries are not configured on the Product [id=" + productId + "]." +
-                        "Please link the product to required accounting entries and try again.");
+            ResponseEntity<ProductResponseDto> response = productRetrieverClient.fetchProductDetails(productId);
+
+            if (response.getStatusCode().is2xxSuccessful()) {
+                if (Objects.requireNonNull(response.getBody()).getResponseData().getAccountingEntry().isEmpty()) {
+                    throw new UnProcessableEntityException("Accounting Entries are not configured on the Product [id=" + productId + "]." +
+                            "Please link the product to required accounting entries and try again.");
+                }
+                if (response.getBody().getResponseData().getProductEligibilityCriteria() == null) {
+                    throw new UnProcessableEntityException("Product Eligibility Criteria is not configured on the Product [id=" + productId + "]." +
+                            "Please ensure that Eligibility criteria is configured and try again.");
+                }
+                return response.getBody();
+            } else if (response.getStatusCode().is4xxClientError()) {
+                throw new NotFoundException("Product with product id: " + productId + " not found");
+            } else {
+                throw new InternalErrorException("Oops! An error occurred while processing your request. Kindly contact systems administrator");
             }
-            if (response.getBody().getResponseData().getProductEligibilityCriteria() == null) {
-                throw new UnProcessableEntityException("Product Eligibility Criteria is not configured on the Product [id=" + productId + "]." +
-                        "Please ensure that Eligibility criteria is configured and try again.");
-            }
-            return response.getBody();
-        } else if (response.getStatusCode().is4xxClientError()) {
-            throw new NotFoundException("Product with product id: " + productId + " not found");
-        } else {
-            throw new InternalErrorException("Oops! An error occurred while processing your request. Kindly contact systems administrator");
+        } catch(Exception ex) {
+            throw new InternalErrorException("Exception occurred trying to retrieve the product [productId=" + productId + "] from loan-credit-factory : Exception " +
+                    ex.getLocalizedMessage());
         }
     }
 

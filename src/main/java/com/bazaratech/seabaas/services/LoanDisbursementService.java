@@ -142,9 +142,11 @@ public class LoanDisbursementService {
                 }
 
                 tranches.stream()
-                        .filter(tranchRequest -> (loanRequest.getStatus().equals(LoanStatus.APPROVED) || loanRequest.getStatus().equals(LoanStatus.DISBURSED)) && tranchRequest.getDisbursementStatus().equals(DisbursementStatusEnum.PENDING))
+                        .filter(tranchRequest -> (loanRequest.getStatus().equals(LoanStatus.APPROVED) || loanRequest.getStatus().equals(LoanStatus.DISBURSED) || LoanStatus.APPROVED.equals(tranchRequest.getTranchStatus())) && DisbursementStatusEnum.PENDING.equals(tranchRequest.getDisbursementStatus()))
                         .filter(tranchRequest -> (loanRequest.getDisburseMethod().equals(DisbursementMethodEnum.ON_APPROVAL) && tranchRequest.getTranchId() == 1) ||
-                                (LocalDate.now().isAfter(tranchRequest.getScheduledDisbursementDate().toLocalDate()) || tranchRequest.getScheduledDisbursementDate().toLocalDate().isEqual(LocalDate.now())))
+                                ((tranchRequest.getScheduledDisbursementDate() != null && LocalDate.now().isAfter(tranchRequest.getScheduledDisbursementDate().toLocalDate())) ||
+                                        (tranchRequest.getScheduledDisbursementDate() != null && tranchRequest.getScheduledDisbursementDate().toLocalDate().isEqual(LocalDate.now())))
+                                || (LoanStatus.APPROVED.equals(tranchRequest.getTranchStatus())))
                         .forEach(tranchRequest -> {
 
                             String recipientAccountNumber = isDisbursementToOtherCustomerAccount(loanRequest) ? loanRequest.getOtherAcctNo() : loanRequest.getDisburseAcct();

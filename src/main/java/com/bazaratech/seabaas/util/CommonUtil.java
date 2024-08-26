@@ -11,7 +11,9 @@ import com.bazaratech.seabaas.client.customer.management.CustomerProfileResponse
 import com.bazaratech.seabaas.client.customer.management.CustomerProfileRetrieverService;
 import com.bazaratech.seabaas.client.dms.CollateralDocumentsClient;
 import com.bazaratech.seabaas.client.dms.CollateralResponseWrapper;
+import com.bazaratech.seabaas.client.product.RetrieveProductCreditFactoryDetails;
 import com.bazaratech.seabaas.client.user.DecodeDto;
+import com.bazaratech.seabaas.client.user.RetrieveAllUsersByPermissionService;
 import com.bazaratech.seabaas.client.user.RetrieveUserDetailsService;
 import com.bazaratech.seabaas.client.user.UserProfileDto;
 import com.bazaratech.seabaas.configs.PropConfigs;
@@ -42,7 +44,6 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.modelmapper.ModelMapper;
 import org.springframework.beans.BeanUtils;
-import org.springframework.cache.CacheManager;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
@@ -110,14 +111,21 @@ public class CommonUtil {
     private final LoanTranchRepository loanTranchRepository;
     private final CollateralDocumentsClient collateralDocumentsClient;
     private final AdditionalFacilityDetailsRepo additionalFacilityDetailsRepo;
-    private final CustomerProfileRetrieverService customerProfileRetrieverService;
-    private final AccountRetrieverClient accountRetrieverClient;
     private final LoanAssetRepository loanAssetRepository;
     private final CollateralDocumentsClient collateralDocumentClient;
     private final LoanRequestRepository loanRequestRepository;
     private final SupportingDocumentRepository supportingDocumentRepository;
-    private final CacheManager cacheManager;
-    private final ObjectMapper objectMapper;
+    private final RetrieveAllUsersByPermissionService retrieveAllUsersByPermissionService;
+    private final RetrieveProductCreditFactoryDetails productDetails;
+    private final LoanRepaymentScheduleRepository repaymentScheduleRepository;
+    private final LoanRepository loanRepository;
+    private final OverdraftContractRepository overdraftContractRepository;
+    private final CustomerObligorLimitRepository customerObligorLimitRepository;
+    private final AccountRetrieverClient accountRetrieverClient;
+
+
+
+
 
 
     public static Double formatValueToDecimalPrecision(BigDecimal value, String decimalPattern) {
@@ -193,7 +201,7 @@ public class CommonUtil {
         return pageable;
     }
 
-    public static LoanRequestModel updateGateKeeperFields(UserProfileDto userProfile,
+    public LoanRequestModel updateGateKeeperFields(UserProfileDto userProfile,
                                                           LoanRequestModel loanRequestModel) {
         String branch = "HQ";
         if (!userProfile.getBranch_code().isEmpty()) {
@@ -292,7 +300,7 @@ public class CommonUtil {
             disbursement.setCreatedById(userProfile.getId());
             disbursement.setDateCreated(LocalDateTime.now());
             disbursement.setDisbursementStatus(DisbursementStatusEnum.PENDING);
-            disbursement.setTranchStatus(TranchStatus.APPROVED);
+            disbursement.setTranchStatus(LoanStatus.APPROVED);
             disbursement.setRequestId(loanRequest.getRequestId());
             populatedTranchModelList.add(disbursement);
         }
@@ -310,7 +318,7 @@ public class CommonUtil {
                 !TranchMethodEnum.AdhocTranche.equals(loanRequest.getApplicableTranchMethod()))
                 || ((TranchMethodEnum.AdhocTranche.equals(loanRequest.getApplicableTranchMethod()) && trancheId == 1))) {
 
-            loanTranchModel.setTranchStatus(TranchStatus.APPROVED);
+            loanTranchModel.setTranchStatus(LoanStatus.APPROVED);
             loanTranchModel.setReviewedBy(userFullname);
             loanTranchModel.setReviewedById(userProfile.getId());
             loanTranchModel.setReviewedDate(getCurrentTimestamp());
@@ -320,7 +328,7 @@ public class CommonUtil {
             loanTranchModel.setLastModifiedById(userProfile.getId());
             loanTranchModel.setLastModifiedDate(getCurrentTimestamp().toLocalDateTime());
         } else {
-            loanTranchModel.setTranchStatus(TranchStatus.PENDING_APPROVAL);
+            loanTranchModel.setTranchStatus(LoanStatus.PENDING_APPROVAL);
         }
         loanTranchModel.setRequestId(loanRequest.getRequestId());
         return loanTranchModel;
@@ -487,6 +495,7 @@ public class CommonUtil {
         loanResponse.setLoanAccount(existingLoan.getLoanAccount());
         loanResponse.setLoanId(existingLoan.getLoanId());
         loanResponse.setLoanStatus(existingLoan.getApplicationStage());
+        loanResponse.setDisburseAmount(existingLoan.getDisburseAmount());
         loanResponse.setProductName(existingLoan.getProductName());
         loanResponse.setUpdatedOn(existingLoan.getLastModifiedDate());
         loanResponse.setReviewedBy(existingLoan.getReviewedBy());
@@ -549,6 +558,7 @@ public class CommonUtil {
         loanResponse.setLoan(convertModelToDto(existingLoanRequest));
         loanResponse.setLoanAccount(existingLoanRequest.getLoanAccount());
         loanResponse.setRequestId(existingLoanRequest.getRequestId());
+        loanResponse.setDisburseAmount(existingLoanRequest.getDisburseAmount());
         loanResponse.setLoanId(existingLoanRequest.getLoanId());
         loanResponse.setLoanStatus(existingLoanRequest.getApplicationStage());
         loanResponse.setProductName(existingLoanRequest.getProductName());
@@ -707,8 +717,7 @@ public class CommonUtil {
         return token;
     }
 
-    public static BigDecimal getPrincipalBalance(String loanAccount, String accessToken,
-                                                 AccountRetrieverClient accountRetrieverClient) {
+    public BigDecimal getPrincipalBalance(String loanAccount, String accessToken) {
         try {
             ResponseEntity<AccountRetrieverResponseDto> accountDetails = accountRetrieverClient
                     .fetchAccountDetails(loanAccount, CommonUtil.prependBearerToAccessToken(accessToken));
@@ -804,7 +813,7 @@ public class CommonUtil {
         }
     }
 
-    public static AccountOpeningRequestDto formulateAccountOpeningRequest(LoanRequestModel loanModel,
+    public AccountOpeningRequestDto formulateAccountOpeningRequest(LoanRequestModel loanModel,
                                                                           PropConfigs propConfigs) {
         AccountOpeningRequestDto accountOpeningRequestDto = new AccountOpeningRequestDto();
         accountOpeningRequestDto.setAccountNo(loanModel.getLoanAccount());
@@ -823,26 +832,69 @@ public class CommonUtil {
         accountOpeningRequestDto.setBranchCodeOfApprover(loanModel.getReviewerBranch());
         accountOpeningRequestDto.setDateApproved(convertDateString(new Date().toString()));
         accountOpeningRequestDto.setMinBalance(BigDecimal.valueOf(Long.parseLong(propConfigs.getMinBalance())));
-        accountOpeningRequestDto.setMaxBalance(BigDecimal.ZERO.subtract(BigDecimal.ONE)/* loanModel.getPrincipal() */);
-        accountOpeningRequestDto.setMaxDailyCredit(BigDecimal.ZERO.subtract(BigDecimal.ONE)/*
-         * loanModel.getPrincipal()
-         */);
-        accountOpeningRequestDto.setMaxOneTimeDebit(BigDecimal.ZERO.subtract(BigDecimal.ONE)/*
-         * loanModel.getPrincipal()
-         */);
+        accountOpeningRequestDto.setMaxBalance(BigDecimal.ZERO.subtract(BigDecimal.ONE));
+        accountOpeningRequestDto.setMaxDailyCredit(BigDecimal.ZERO.subtract(BigDecimal.ONE));
+        accountOpeningRequestDto.setMaxOneTimeDebit(BigDecimal.ZERO.subtract(BigDecimal.ONE));
         accountOpeningRequestDto
-                .setMaxDailyDebit(BigDecimal.ZERO.subtract(BigDecimal.ONE)/* loanModel.getPrincipal() */);
-        // accountOpeningRequestDto.setMaxBalance(BigDecimal.valueOf(Long.parseLong(propConfigs.getMaxBalance())));
-        // accountOpeningRequestDto.setMaxDailyCredit(BigDecimal.valueOf(Long.parseLong(propConfigs.getMaxDailyCredit())));
-        // accountOpeningRequestDto.setMaxDailyDebit(BigDecimal.valueOf(Long.parseLong(propConfigs.getMaxDailyDebit())));
-        // accountOpeningRequestDto.setMaxOneTimeDebit(BigDecimal.valueOf(Long.parseLong(propConfigs.getMaxOneTimeDebit())));
+                .setMaxDailyDebit(BigDecimal.ZERO.subtract(BigDecimal.ONE));
         accountOpeningRequestDto.setTenantId(loanModel.getTenantId());
         accountOpeningRequestDto.setFreezeCode(propConfigs.getFreezeCode());
         accountOpeningRequestDto
                 .setAccountCategory(BigDecimal.valueOf(Long.parseLong(propConfigs.getAccountCategory())));
-        accountOpeningRequestDto.setSubLedgerId(loanModel.getDisbursementAccountLedgerId());
+
+
+        populateAccountParentAndSubLedgerIds(loanModel, accountOpeningRequestDto);
 
         return accountOpeningRequestDto;
+    }
+
+    private void populateAccountParentAndSubLedgerIds(LoanRequestModel loanModel, AccountOpeningRequestDto accountOpeningRequestDto) {
+        try {
+            ProductResponseDto product = productDetails.retrieveProductDetails(loanModel.getProductId());
+
+            if (product != null && product.getResponseData() != null) {
+                List<AccountingEntryDto> accountingEntries = product.getResponseData().getAccountingEntry();
+
+                if (accountingEntries != null) {
+                    AccountingEntryDto.Ledger disbursementLedger = accountingEntries.stream()
+                            .filter(entry -> entry.getAccountEvent() == AccountEventEnum.Disbursement)
+                            .flatMap(entry -> entry.getAccountingEntryLedgers().stream())
+                            .filter(ledger -> ledger.getType().equalsIgnoreCase("Debit"))
+                            .findFirst().orElse(null);
+
+                    accountOpeningRequestDto.setSubLedgerCode(disbursementLedger.getAccountNumber());
+
+                    if (disbursementLedger.getAccountUUID() != null) {
+                        accountOpeningRequestDto.setSubLedgerId(disbursementLedger.getAccountUUID().toString());
+                    }
+
+                    if (disbursementLedger.getParentLedgerId() != null) {
+                        accountOpeningRequestDto.setParentLedgerId(disbursementLedger.getParentLedgerId().toString());
+
+                    }
+
+                    AccountRetrieverResponseDto.AccountValue account;
+
+                    //Only call CAMS for account details if not already captured in add parent ledger if it's not in the parent
+                    if (disbursementLedger.getParentLedgerId() == null || disbursementLedger.getAccountUUID() == null) {
+                        accountOpeningRequestDto.setParentLedgerId(disbursementLedger.getParentLedgerId().toString());
+
+                        ResponseEntity<AccountRetrieverResponseDto> accountDetails = accountRetrieverClient
+                                .fetchAccountDetails(disbursementLedger.getAccountNumber(), prependBearerToAccessToken(getCurrentUserToken()));
+
+                        account = accountDetails.getBody().getValue();
+
+                        accountOpeningRequestDto.setSubLedgerId(account.getAccountUUID().toString());
+
+                        accountOpeningRequestDto.setParentLedgerId(account.getParentLedgerId().toString());
+
+                    }
+                }
+            }
+        } catch(Exception ex) {
+            log.warn("CommonUtil | populateAccountParentAndSubLedgerIds | Exception: {}", ex.getLocalizedMessage());
+
+        }
     }
 
     public ObjectNode getChangedFieldsV2(LoanDto original, LoanDto updated) throws JsonProcessingException {
@@ -939,9 +991,7 @@ public class CommonUtil {
 
     }
 
-    public static void customerWithinAllowedObligorLimit(LoanRepository loanRepository,
-                                                         OverdraftContractRepository overdraftContractRepository,
-                                                         CustomerObligorLimitRepository customerObligorLimitRepository, LoanDto loanDto, BigDecimal obligorLimit, boolean isALoanBookingRequest) {
+    public void customerWithinAllowedObligorLimit(LoanDto loanDto, BigDecimal obligorLimit, boolean isALoanBookingRequest) {
         String customerId = "";
         if (loanDto != null && loanDto.getCustomerId() != null) {
             customerId = loanDto.getCustomerId();
@@ -1014,10 +1064,8 @@ public class CommonUtil {
 
 
 
-    public static boolean validatePortfolioLimit(ProductResponseDto product,
-                                                 LoanRequestRepository loanRequestRepository,
-                                                 LoanRepaymentScheduleRepository repaymentScheduleRepository,
-                                                 LoanDto loan, LoanRepository loanRepository) {
+    public boolean validatePortfolioLimit(ProductResponseDto product,
+                                                 LoanDto loan) {
         // Initialize the total disbursed amounts
         boolean isValidationSuccess = true;
         BigDecimal totalDisbursedAmounts;
@@ -1096,9 +1144,8 @@ public class CommonUtil {
         return isValidationSuccess;
     }
 
-    public static AdditionalFacilityDetailsModel associateAdditionalDetailsToLoan(
-            AdditionalFacilityDetailsModel additionalFacilityDetails, UUID requestId,
-            AdditionalFacilityDetailsRepo additionalFacilityDetailsRepo) {
+    public AdditionalFacilityDetailsModel associateAdditionalDetailsToLoan(
+            AdditionalFacilityDetailsModel additionalFacilityDetails, UUID requestId) {
         try {
             additionalFacilityDetails.setRequestId(requestId);
             return additionalFacilityDetailsRepo.save(additionalFacilityDetails);
@@ -1319,62 +1366,32 @@ public class CommonUtil {
         return sw.toString();
     }
 
-    /**
-     * Implement a request cache mechanism to prevent duplicate requests...
-     * @param requestId
-     * @param requestObject
-
-    public void checkCacheForDuplicateRequestHash(UUID requestId, Object requestObject) {
-        //If cache manager not set, just return
-        if(cacheManager == null) {
-            return;
+    public BigDecimal calculateTotalLoanRepaymentAmount(List<LoanRepaymentScheduleModel> repaymentSchedules) {
+        BigDecimal totalPrincipleAmount = BigDecimal.ZERO;
+        BigDecimal totalInterestAmount = BigDecimal.ZERO;
+        if (!repaymentSchedules.isEmpty()) {
+            totalPrincipleAmount = repaymentSchedules.stream()
+                    .map(LoanRepaymentScheduleModel::getPrincipal)
+                    .reduce(BigDecimal.ZERO, BigDecimal::add);
+            totalInterestAmount = repaymentSchedules.stream()
+                    .map(LoanRepaymentScheduleModel::getInterest)
+                    .reduce(BigDecimal.ZERO, BigDecimal::add);
         }
-
-
-
-        String jsonString = null;
-
-        try {
-            jsonString = objectMapper.writeValueAsString(requestObject);
-
-            JsonNode jsonNode = mapper.readTree(objectMapper.getFactory().createParser(jsonString));
-            Integer hashCode = jsonNode.hashCode();
-
-            Integer checkForDuplicateRequestHash = (Integer)(duplicatePreventionCache.get(requestId) != null ? duplicatePreventionCache.get(requestId).get(): null);
-
-            //Check to see if request is duplicated;
-            if(hashCode.equals(checkForDuplicateRequestHash)) {
-                throw new DuplicateRequestException("Duplicate request detected, kindly confirm status of previous request or wait 5 minutes to resubmit: "+ requestId);
-            }
-
-        } catch (IOException e) {
-            log.error("Error generating hash for jsonString: {}", jsonString);
-        }
+        return totalPrincipleAmount.add(totalInterestAmount);
     }
 
-    public void saveRequestHashInDuplicateCache(UUID requestId, Object requestObject) {
-        if(cacheManager == null) {
-            return;
+    public String getUserFullName(UserProfileDto user) {
+        if (user.getFirstname() != null && user.getLastname() != null) {
+            return user.getFirstname() + " " + user.getLastname();
         }
+        return user.getFirstname();
+    }
 
-        if(duplicatePreventionCache == null) {
-
-            duplicatePreventionCache = cacheManager.getCache(StringUtils.join(new String[]{Constants.MODULE_NAME, Constants.LM_DUPLICATE_PREVENTION_CACHE_NAME}, "-"));
-        }
-
-        String jsonString = null;
-
-        try {
-            jsonString = objectMapper.writeValueAsString(requestObject);
-
-            JsonNode jsonNode = mapper.readTree(objectMapper.getFactory().createParser(jsonString));
-            Integer hashCode = jsonNode.hashCode();
-
-            duplicatePreventionCache.putIfAbsent(requestId, hashCode);
-
-        } catch (IOException e) {
-            log.error("Error generating hash for jsonString: {}", jsonString);
-        }
-    } */
+    public UserProfileDto[] fetchAllUsersByPermission(final String userPermission) {
+        String token = CommonUtil.getCurrentUserToken();
+        log.info("fetchAllUsersByPermission | token: {}", token);
+        UserProfileDto[] users = retrieveAllUsersByPermissionService.fetchAllUsersByPermission(userPermission, token);
+        return users;
+    }
 }
 

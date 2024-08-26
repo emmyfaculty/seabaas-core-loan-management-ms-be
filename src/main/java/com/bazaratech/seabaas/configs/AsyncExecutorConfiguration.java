@@ -31,7 +31,7 @@ public class AsyncExecutorConfiguration {
      */
     @Bean
     @Primary
-    public DelegatingSecurityContextAsyncTaskExecutor asyncExecutor() {
+    public DelegatingSecurityContextAsyncTaskExecutor asyncTaskExecutor() {
         SecurityContextHolder.setStrategyName(SecurityContextHolder.MODE_INHERITABLETHREADLOCAL);
 
         ThreadPoolTaskExecutor executor = new ThreadPoolTaskExecutor();
@@ -59,8 +59,8 @@ public class AsyncExecutorConfiguration {
         return new DelegatingSecurityContextAsyncTaskExecutor(executor);
     }
 
-    @Bean(name = "asyncTaskExecutor")
-    public DelegatingSecurityContextAsyncTaskExecutor asyncTaskExecutor() {
+    @Bean(name = "notificationTaskExecutor")
+    public DelegatingSecurityContextAsyncTaskExecutor notificationTaskExecutor() {
         SecurityContextHolder.setStrategyName(SecurityContextHolder.MODE_INHERITABLETHREADLOCAL);
         log.debug("Creating Async Task Executor with security context propagation");
 
@@ -74,10 +74,4 @@ public class AsyncExecutorConfiguration {
 
         return new DelegatingSecurityContextAsyncTaskExecutor(executor);
     }
-
-//    @Bean(name = "delegatingSecurityContextExecutor")
-//    public Executor delegatingSecurityContextExecutor() {
-//        return new DelegatingSecurityContextExecutor(Executors.newCachedThreadPool());
-//    }
-
 }

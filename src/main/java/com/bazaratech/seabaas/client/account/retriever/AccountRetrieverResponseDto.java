@@ -36,6 +36,7 @@ public class AccountRetrieverResponseDto {
         private BigDecimal maxOneTimeDebit;
         private String freezeCode;
         private String productId;
+        private UUID parentLedgerId;
     }
 }
 

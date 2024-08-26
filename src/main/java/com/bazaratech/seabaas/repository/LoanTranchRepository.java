@@ -17,4 +17,5 @@ public interface LoanTranchRepository extends JpaRepository<LoanTranchModel, UUI
     List<LoanTranchModel> findAllByLoanId(UUID loanId);
     void deleteAllByLoanId(UUID loanId);
     Optional<LoanTranchModel> findByIdAndLoanIdAndTranchStatus(UUID tranchId, UUID loanId, TranchStatus status);
+    Optional<LoanTranchModel> findByIdAndTranchStatus(UUID tranchId, TranchStatus status);
 }
