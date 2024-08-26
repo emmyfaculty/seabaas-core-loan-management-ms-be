@@ -46,6 +46,7 @@ import static com.bazaratech.seabaas.util.DateTimeUtil.getUTCDateTimeStamp;
 public class EODInterestAccuralService {
 
         private static final Logger log = LoggerFactory.getLogger(EODInterestAccuralService.class);
+        public static final double ACCRUAL_FLOOR_THRESHOLD = 0.004;
 
         private final EODAccrualRecordRepository eodAccrualRecordRepository;
         private final LoanRepository loanRepository;
@@ -397,19 +398,6 @@ public class EODInterestAccuralService {
                         }
 
 
-                        //Compare to a rounded down minimum value less that 2 decimal places
-                        if (accrueInterest.compareTo(BigDecimal.valueOf(0.004)) <= 0) {
-                            log.info("EodActivitiesService | Zero interest calculated for loan, skipping journal posting | Loan ID: {} | Interest Accrued: {} | Days to Accrue: {} | Principal Amount {} | Interest rate {}",
-                                    loan.getLoanAccount(), accrueInterest, daysToAccrueFor, principalAmountToAccrueFor, loan.getInterestRate());
-
-                            //eodStatus = EODStatusEnum.Successful.name();
-
-                            throw new LoanAccrualException(String.format(
-                                    "EodActivitiesService | Skipping | Zero interest calculated for loan, skipping journal posting | Loan ID: %s | Interest Accrued: %.2f | Days to Accrue: %s | Principal Amount %.2f | Interest rate %.6f | repayment schedule %s",
-                                    loan.getLoanAccount(), accrueInterest, daysToAccrueFor, principalAmountToAccrueFor, loan.getInterestRate(),  dueRepayment.getId()));
-
-                        }
-
                         BigDecimal interestAccruedToBePosted = accrueInterest;
 
                         log.info("EodActivitiesService | calculated Interest accrued for loan | Loan ID: {} | Interest [{}] | Accrued [{}]",
@@ -425,8 +413,9 @@ public class EODInterestAccuralService {
                                 inMemoryProductCache.put(loan.getProductId(), productResponseDto);
                         }
 
-                        txnJournalProcessingResult = postInterestAccrual(loan, interestAccruedToBePosted, productResponseDto);
-
+                        if (accrueInterest.compareTo(BigDecimal.valueOf(ACCRUAL_FLOOR_THRESHOLD)) > 0) {
+                                txnJournalProcessingResult = postInterestAccrual(loan, interestAccruedToBePosted, productResponseDto);
+                        }
 
                         EODAccrualRecordModel eodAccrualRecord = new EODAccrualRecordModel();
                         eodAccrualRecord.setLoanId(loan.getLoanId());

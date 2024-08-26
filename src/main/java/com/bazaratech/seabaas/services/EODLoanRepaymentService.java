@@ -315,7 +315,7 @@ public class EODLoanRepaymentService {
                                 log.info("EodActivitiesService | skipped : {} | Insufficient balance in customer account",
                                                 loan.getRepaymentAcct());
 
-                                repaymentResult.setStatus(EODStatusEnum.Failed);
+                                repaymentResult.setStatus(EODStatusEnum.Successful);
                                 repaymentResult.appendMessage(String.format(
                                                 "Insufficient balance in customer account %s | balance %.2f",
                                                 loan.getRepaymentAcct(), account.getClearedBalance()));
