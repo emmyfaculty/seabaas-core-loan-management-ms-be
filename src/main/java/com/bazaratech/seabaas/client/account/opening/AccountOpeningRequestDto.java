@@ -57,9 +57,18 @@ public class AccountOpeningRequestDto {
     @JsonProperty("subLedgerId")
     private String subLedgerId;
 
- /*
+
     @JsonProperty("parentLedgerId")
     private String parentLedgerId;
+
+
+    @JsonProperty("subLedgerCode")
+    private String subLedgerCode;
+
+
+    @JsonProperty("parentLedgerCode")
+    private String parentLedgerCode;
+
 /*
     @JsonProperty("subParentLedgerName")
     private String subParentLedgerName;

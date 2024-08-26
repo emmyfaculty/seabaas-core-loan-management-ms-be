@@ -28,6 +28,8 @@ public class AccountingEntryDto implements Serializable {
         private String ledgerName;
         private String type;
         private String accountNumber;
+        private UUID parentLedgerId;
+
     }
 
 }

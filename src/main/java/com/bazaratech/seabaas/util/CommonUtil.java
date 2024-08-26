@@ -12,6 +12,7 @@ import com.bazaratech.seabaas.client.customer.management.CustomerProfileRetrieve
 import com.bazaratech.seabaas.client.dms.CollateralDocumentsClient;
 import com.bazaratech.seabaas.client.dms.CollateralResponseWrapper;
 import com.bazaratech.seabaas.client.user.DecodeDto;
+import com.bazaratech.seabaas.client.user.RetrieveAllUsersByPermissionService;
 import com.bazaratech.seabaas.client.user.RetrieveUserDetailsService;
 import com.bazaratech.seabaas.client.user.UserProfileDto;
 import com.bazaratech.seabaas.configs.PropConfigs;
@@ -116,8 +117,9 @@ public class CommonUtil {
     private final CollateralDocumentsClient collateralDocumentClient;
     private final LoanRequestRepository loanRequestRepository;
     private final SupportingDocumentRepository supportingDocumentRepository;
-    private final CacheManager cacheManager;
-    private final ObjectMapper objectMapper;
+    private final RetrieveAllUsersByPermissionService retrieveAllUsersByPermissionService;
+
+
 
 
     public static Double formatValueToDecimalPrecision(BigDecimal value, String decimalPattern) {
@@ -825,23 +827,17 @@ public class CommonUtil {
         accountOpeningRequestDto.setBranchCodeOfApprover(loanModel.getReviewerBranch());
         accountOpeningRequestDto.setDateApproved(convertDateString(new Date().toString()));
         accountOpeningRequestDto.setMinBalance(BigDecimal.valueOf(Long.parseLong(propConfigs.getMinBalance())));
-        accountOpeningRequestDto.setMaxBalance(BigDecimal.ZERO.subtract(BigDecimal.ONE)/* loanModel.getPrincipal() */);
-        accountOpeningRequestDto.setMaxDailyCredit(BigDecimal.ZERO.subtract(BigDecimal.ONE)/*
-         * loanModel.getPrincipal()
-         */);
-        accountOpeningRequestDto.setMaxOneTimeDebit(BigDecimal.ZERO.subtract(BigDecimal.ONE)/*
-         * loanModel.getPrincipal()
-         */);
+        accountOpeningRequestDto.setMaxBalance(BigDecimal.ZERO.subtract(BigDecimal.ONE));
+        accountOpeningRequestDto.setMaxDailyCredit(BigDecimal.ZERO.subtract(BigDecimal.ONE));
+        accountOpeningRequestDto.setMaxOneTimeDebit(BigDecimal.ZERO.subtract(BigDecimal.ONE));
         accountOpeningRequestDto
-                .setMaxDailyDebit(BigDecimal.ZERO.subtract(BigDecimal.ONE)/* loanModel.getPrincipal() */);
-        // accountOpeningRequestDto.setMaxBalance(BigDecimal.valueOf(Long.parseLong(propConfigs.getMaxBalance())));
-        // accountOpeningRequestDto.setMaxDailyCredit(BigDecimal.valueOf(Long.parseLong(propConfigs.getMaxDailyCredit())));
-        // accountOpeningRequestDto.setMaxDailyDebit(BigDecimal.valueOf(Long.parseLong(propConfigs.getMaxDailyDebit())));
-        // accountOpeningRequestDto.setMaxOneTimeDebit(BigDecimal.valueOf(Long.parseLong(propConfigs.getMaxOneTimeDebit())));
+                .setMaxDailyDebit(BigDecimal.ZERO.subtract(BigDecimal.ONE));
         accountOpeningRequestDto.setTenantId(loanModel.getTenantId());
         accountOpeningRequestDto.setFreezeCode(propConfigs.getFreezeCode());
         accountOpeningRequestDto
                 .setAccountCategory(BigDecimal.valueOf(Long.parseLong(propConfigs.getAccountCategory())));
+
+
         accountOpeningRequestDto.setSubLedgerId(loanModel.getDisbursementAccountLedgerId());
 
         return accountOpeningRequestDto;
@@ -1321,62 +1317,32 @@ public class CommonUtil {
         return sw.toString();
     }
 
-    /**
-     * Implement a request cache mechanism to prevent duplicate requests...
-     * @param requestId
-     * @param requestObject
-
-    public void checkCacheForDuplicateRequestHash(UUID requestId, Object requestObject) {
-        //If cache manager not set, just return
-        if(cacheManager == null) {
-            return;
+    public BigDecimal calculateTotalLoanRepaymentAmount(List<LoanRepaymentScheduleModel> repaymentSchedules) {
+        BigDecimal totalPrincipleAmount = BigDecimal.ZERO;
+        BigDecimal totalInterestAmount = BigDecimal.ZERO;
+        if (!repaymentSchedules.isEmpty()) {
+            totalPrincipleAmount = repaymentSchedules.stream()
+                    .map(LoanRepaymentScheduleModel::getPrincipal)
+                    .reduce(BigDecimal.ZERO, BigDecimal::add);
+            totalInterestAmount = repaymentSchedules.stream()
+                    .map(LoanRepaymentScheduleModel::getInterest)
+                    .reduce(BigDecimal.ZERO, BigDecimal::add);
         }
-
-
-
-        String jsonString = null;
-
-        try {
-            jsonString = objectMapper.writeValueAsString(requestObject);
-
-            JsonNode jsonNode = mapper.readTree(objectMapper.getFactory().createParser(jsonString));
-            Integer hashCode = jsonNode.hashCode();
-
-            Integer checkForDuplicateRequestHash = (Integer)(duplicatePreventionCache.get(requestId) != null ? duplicatePreventionCache.get(requestId).get(): null);
-
-            //Check to see if request is duplicated;
-            if(hashCode.equals(checkForDuplicateRequestHash)) {
-                throw new DuplicateRequestException("Duplicate request detected, kindly confirm status of previous request or wait 5 minutes to resubmit: "+ requestId);
-            }
-
-        } catch (IOException e) {
-            log.error("Error generating hash for jsonString: {}", jsonString);
-        }
+        return totalPrincipleAmount.add(totalInterestAmount);
     }
 
-    public void saveRequestHashInDuplicateCache(UUID requestId, Object requestObject) {
-        if(cacheManager == null) {
-            return;
+    public String getUserFullName(UserProfileDto user) {
+        if (user.getFirstname() != null && user.getLastname() != null) {
+            return user.getFirstname() + " " + user.getLastname();
         }
+        return user.getFirstname();
+    }
 
-        if(duplicatePreventionCache == null) {
-
-            duplicatePreventionCache = cacheManager.getCache(StringUtils.join(new String[]{Constants.MODULE_NAME, Constants.LM_DUPLICATE_PREVENTION_CACHE_NAME}, "-"));
-        }
-
-        String jsonString = null;
-
-        try {
-            jsonString = objectMapper.writeValueAsString(requestObject);
-
-            JsonNode jsonNode = mapper.readTree(objectMapper.getFactory().createParser(jsonString));
-            Integer hashCode = jsonNode.hashCode();
-
-            duplicatePreventionCache.putIfAbsent(requestId, hashCode);
-
-        } catch (IOException e) {
-            log.error("Error generating hash for jsonString: {}", jsonString);
-        }
-    } */
+    public UserProfileDto[] fetchAllUsersByPermission(final String userPermission) {
+        String token = CommonUtil.getCurrentUserToken();
+        log.info("fetchAllUsersByPermission | token: {}", token);
+        UserProfileDto[] users = retrieveAllUsersByPermissionService.fetchAllUsersByPermission(userPermission, token);
+        return users;
+    }
 }
 
