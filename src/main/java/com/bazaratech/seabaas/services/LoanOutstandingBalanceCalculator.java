@@ -11,6 +11,7 @@ import com.bazaratech.seabaas.model.LoanModel;
 import com.bazaratech.seabaas.model.LoanRepaymentScheduleModel;
 import com.bazaratech.seabaas.repository.LoanRepaymentScheduleRepository;
 
+import com.bazaratech.seabaas.util.CommonUtil;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -27,6 +28,8 @@ import static com.bazaratech.seabaas.util.CommonUtil.*;
 public class LoanOutstandingBalanceCalculator {
     private final LoanRepaymentScheduleRepository loanRepaymentScheduleRepository;
     private final AccountRetrieverClient accountRetrieverClient;
+    private final CommonUtil commonUtil;
+
     public static final String POSTED_TAX_AMOUNT = "tax";
     public static final String POSTED_CHARGE_AMOUNT = "charge";
 
@@ -168,7 +171,7 @@ public class LoanOutstandingBalanceCalculator {
         BigDecimal totalPrincipalOwed = BigDecimal.ZERO;
 
         if (shouldGetPrincipalBal) {
-            totalPrincipalOwed = getPrincipalBalance(loan.getLoanAccount(), token, accountRetrieverClient);
+            totalPrincipalOwed = commonUtil.getPrincipalBalance(loan.getLoanAccount(), token);
         }
 
 

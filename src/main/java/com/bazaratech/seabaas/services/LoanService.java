@@ -172,7 +172,7 @@ public class LoanService {
             validateObligorLimit(request.getLoan(), token, !request.getLoan().getLoanRequestType().equals(LoanRequestType.RESTRUCTURING));
 
 
-            boolean isValidationSuccess = validatePortfolioLimit(product, loanRequestRepository, repaymentScheduleRepository, request.getLoan(), loanRepository);
+            boolean isValidationSuccess = commonUtil.validatePortfolioLimit(product, request.getLoan());
 
             if (!isValidationSuccess) {
                 throw new BadRequestException("The booked loans exceed the portfolio limit. Please try with smaller principal amounts.");
@@ -223,7 +223,7 @@ public class LoanService {
                     insertLoanAccountForPlacementType(loanRequestModel, product);
                 }
 
-                updateGateKeeperFields(userProfile, loanRequestModel);
+                commonUtil.updateGateKeeperFields(userProfile, loanRequestModel);
 
                 //Setup audit meta info
                 AuditMetaInfoDto auditMetaInfoDto = new AuditMetaInfoDto();
@@ -291,7 +291,7 @@ public class LoanService {
                         loanResponseBody.setCollaterals(collaterals);
                     }
                     if (request.getAdditionalFacilityDetails() != null) {
-                        AdditionalFacilityDetailsModel facilityDetailsModel = associateAdditionalDetailsToLoan(request.getAdditionalFacilityDetails(), loanRequest.getRequestId(), additionalFacilityDetailsRepo);
+                        AdditionalFacilityDetailsModel facilityDetailsModel = commonUtil.associateAdditionalDetailsToLoan(request.getAdditionalFacilityDetails(), loanRequest.getRequestId());
                         loanResponseBody.setAdditionalFacilityDetails(facilityDetailsModel);
                     }
                 } catch (Exception e) {
@@ -321,7 +321,7 @@ public class LoanService {
         obligorLimit = retrieveProductDetails.retrieveGlobalObligorLimit(CUSTOMER_CATEGORY, "Bearer " + token);
 
 
-        customerWithinAllowedObligorLimit(loanRepository, overdraftContractRepository, customerObligorLimitRepository, loanDto, obligorLimit, isALoanBookingRequest);
+        commonUtil.customerWithinAllowedObligorLimit(loanDto, obligorLimit, isALoanBookingRequest);
     }
 
     private void validateDisbursementDate(LoanDto loanDto) {
@@ -480,7 +480,7 @@ public class LoanService {
 
             validateObligorLimit(request.getLoan(), token, false);
 
-            boolean isValidationSuccess = validatePortfolioLimit(product, loanRequestRepository, repaymentScheduleRepository, request.getLoan(), loanRepository);
+            boolean isValidationSuccess = commonUtil.validatePortfolioLimit(product, request.getLoan());
 
             if (!isValidationSuccess) {
                 throw new BadRequestException("The Principal top-up amount has exceeded the portfolio limit. Please try with smaller principal amounts.");
@@ -530,7 +530,7 @@ public class LoanService {
 
             loanRequestModel.setApplicationStage(LoanActivityState.IN_REVIEW);
             loanRequestModel.setDisbursementAccountSource(request.getLoan().getDisbursementAccountSource());
-            updateGateKeeperFields(userProfile, loanRequestModel);
+            commonUtil.updateGateKeeperFields(userProfile, loanRequestModel);
 
             if (request.getWaiverRequest() != null) {
                 loanRequestModel.setLoanRequestType(LoanRequestType.WAIVER_MODIFICATION);
@@ -653,7 +653,7 @@ public class LoanService {
             loanRequestModel.setApplicationStage(LoanActivityState.IN_REVIEW);
             loanRequestModel.setLoanRequestType(LoanRequestType.WRITE_OFF);
 
-            updateGateKeeperFields(userProfile, loanRequestModel);
+            commonUtil.updateGateKeeperFields(userProfile, loanRequestModel);
             LoanRequestModel updatedLoanRequest = loanRequestRepository.save(loanRequestModel);
 
             //Store supporting document on the DB
@@ -1035,7 +1035,7 @@ public class LoanService {
             product = retrieveProductDetails.retrieveProductDetails(updatedLoan.getProductId());
             BigDecimal obligorLimit = retrieveProductDetails.retrieveGlobalObligorLimit(CUSTOMER_CATEGORY, "Bearer " + token);
 
-            customerWithinAllowedObligorLimit(loanRepository, overdraftContractRepository, customerObligorLimitRepository, request.getLoan(), obligorLimit, true);
+            commonUtil.customerWithinAllowedObligorLimit( request.getLoan(), obligorLimit, true);
 
             LoanResponseBodyDto loanResponse;
             LoanDto originalLoanDto;
@@ -1416,7 +1416,7 @@ public class LoanService {
                 existingLoanRequest.setLoanAccount(loanAccountNumber);
 
                 //create internal account
-                AccountOpeningRequestDto accountOpeningRequestDto = formulateAccountOpeningRequest(existingLoanRequest, propConfigs);
+                AccountOpeningRequestDto accountOpeningRequestDto = commonUtil.formulateAccountOpeningRequest(existingLoanRequest, propConfigs);
                 try {
                     log.info("LoanService | confirmAction | changeLoanObjectStatusToApproved | InternalAccountOpening | Request: {}", mapper.writeValueAsString(accountOpeningRequestDto));
                     AccountOpeningResponseDto accountOpeningResponse = accountOpeningClient.openInternalAccount(accountOpeningRequestDto, accessToken).getBody();
@@ -1554,13 +1554,13 @@ public class LoanService {
                 RequestBodyWrapperDto requestDto = new RequestBodyWrapperDto();
                 BeanUtils.copyProperties(request, requestDto);
 
-                customerWithinAllowedObligorLimit(loanRepository, overdraftContractRepository, customerObligorLimitRepository, requestDto.getLoan(), obligorLimit, true);
+                commonUtil.customerWithinAllowedObligorLimit(requestDto.getLoan(), obligorLimit, true);
 
                 draftLoan.setProductName(product.getResponseData().getName());
             }
 
             draftLoan.setApplicationStage(LoanActivityState.DRAFT);
-            updateGateKeeperFields(userProfile, draftLoan);
+            commonUtil.updateGateKeeperFields(userProfile, draftLoan);
 
             draftLoan.setRequestStatus(RequestStatusEnum.ACTIVE);
             draftLoan.setIsLoanDraft(true);
@@ -1579,7 +1579,7 @@ public class LoanService {
             }
 
             if (request.getAdditionalFacilityDetails() != null) {
-                AdditionalFacilityDetailsModel facilityDetailsModel = associateAdditionalDetailsToLoan(request.getAdditionalFacilityDetails(), draft.getRequestId(), additionalFacilityDetailsRepo);
+                AdditionalFacilityDetailsModel facilityDetailsModel = commonUtil.associateAdditionalDetailsToLoan(request.getAdditionalFacilityDetails(), draft.getRequestId());
                 loanResponse.setAdditionalFacilityDetails(facilityDetailsModel);
             }
 
@@ -1618,7 +1618,7 @@ public class LoanService {
 
             RequestBodyWrapperDto requestDto = mapper.convertValue(request, RequestBodyWrapperDto.class);
 
-            customerWithinAllowedObligorLimit(loanRepository, overdraftContractRepository, customerObligorLimitRepository, requestDto.getLoan(), obligorLimit, true);
+            commonUtil.customerWithinAllowedObligorLimit(requestDto.getLoan(), obligorLimit, true);
 
             LoanDto updatedLoanDto = mapper.convertValue(requestDto.getLoan(), LoanDto.class);
 

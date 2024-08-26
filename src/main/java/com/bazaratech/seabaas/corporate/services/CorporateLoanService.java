@@ -56,6 +56,7 @@ import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.*;
 import java.util.stream.Collectors;
+
 import static com.bazaratech.seabaas.util.CommonUtil.*;
 import static java.util.Collections.singleton;
 
@@ -66,7 +67,6 @@ public class CorporateLoanService {
 
     public static HashMap<String, String> tokenMap = new HashMap<>();
     private final LoanRequestRepository loanRequestRepository;
-    private final LoanRepaymentScheduleRepository repaymentScheduleRepository;
     private final LoanRepository loanRepository;
     private final LoanActivityRepository loanActivityRepository;
 
@@ -85,6 +85,7 @@ public class CorporateLoanService {
     private final InAppNotificationService inAppNotificationService;
     private final EmailNotificationService emailNotificationService;
     private final LoanOutstandingBalanceCalculator loanOutstandingBalanceCalculator;
+    private final CommonUtil commonUtil;
     LocalDateTime startTime = LocalDateTime.now();
     ObjectMapper mapper = new ObjectMapper();
     private final PropConfigs propConfigs;
@@ -97,11 +98,8 @@ public class CorporateLoanService {
     ObligorLimitResponseDto obligorLimitResponseDto = new ObligorLimitResponseDto();
     private static final String CUSTOMER_CATEGORY = "Corporate";
     private final InvestmentCashLockClient investmentCashLockClient;
-    private final CollateralDocumentsClient collateralDocumentsClient;
     private final AdditionalFacilityDetailsRepo additionalFacilityDetailsRepo;
     private final CustomerProfileRetrieverService customerProfileRetrieverService;
-    private final AccountRetrieverClient accountRetrieverClient;
-    private final CommonUtil commonUtil;
     private final LoanTranchRepository loanTranchRepository;
 
     public ResponseBodyWrapperDto<LoanResponseBodyDto> createLoanRequest(RequestBodyWrapperDto request) {
@@ -110,7 +108,7 @@ public class CorporateLoanService {
         LoanResponseBodyDto loanResponse;
 
         try {
-            UserProfileDto userProfile = CommonUtil.getCurrentUserProfile();
+            UserProfileDto userProfile = getCurrentUserProfile();
             String token = CommonUtil.getCurrentUserToken();
             HttpServletRequest httpServletRequest = CommonUtil.getCurrentHttpServletRequest();
             tokenMap.put("ACCESS_TOKEN", token);
@@ -123,15 +121,15 @@ public class CorporateLoanService {
             try {
                 product = retrieveProductDetails.retrieveProductDetails(request.getLoan().getProductId());
 
-                boolean isValidationSuccess = validatePortfolioLimit(product, loanRequestRepository, repaymentScheduleRepository, request.getLoan(), loanRepository);
+                boolean isValidationSuccess = commonUtil.validatePortfolioLimit(product, request.getLoan());
 
                 if (!isValidationSuccess) {
                     throw new BadRequestException("The booked loans exceed the portfolio limit. Please try with smaller principal amounts.");
                 }
                 BigDecimal obligorLimit = retrieveProductDetails.retrieveGlobalObligorLimit(CUSTOMER_CATEGORY, "Bearer " + token);
 
-                customerWithinAllowedObligorLimit(loanRepository, overdraftContractRepository,
-                        customerObligorLimitRepository, request.getLoan(), obligorLimit, !request.getLoan().getLoanRequestType().equals(LoanRequestType.RESTRUCTURING));
+                commonUtil.customerWithinAllowedObligorLimit(
+                        request.getLoan(), obligorLimit, !request.getLoan().getLoanRequestType().equals(LoanRequestType.RESTRUCTURING));
 
             } catch (Exception e) {
                 log.info("CorporateLoanService | createLoanRequest | Exception: ", e);
@@ -169,7 +167,7 @@ public class CorporateLoanService {
 
                     loanRequestModel.setApplicationStage(LoanActivityState.INITIATED);
                     loanRequestModel.setDisbursementAccountSource(request.getLoan().getDisbursementAccountSource());
-                    updateGateKeeperFields(userProfile, loanRequestModel);
+                    commonUtil.updateGateKeeperFields(userProfile, loanRequestModel);
 
                     // validate turnover and earnings requirement for loan booking
                     //TODO: We are disabling earning and turnover functionality for the time being
@@ -240,7 +238,7 @@ public class CorporateLoanService {
                             loanResponse.setCollaterals(collaterals);
                         }
                         if (request.getAdditionalFacilityDetails() != null) {
-                            AdditionalFacilityDetailsModel facilityDetailsModel = associateAdditionalDetailsToLoan(request.getAdditionalFacilityDetails(), loanRequest.getRequestId(), additionalFacilityDetailsRepo);
+                            AdditionalFacilityDetailsModel facilityDetailsModel = commonUtil.associateAdditionalDetailsToLoan(request.getAdditionalFacilityDetails(), loanRequest.getRequestId());
                             loanResponse.setAdditionalFacilityDetails(facilityDetailsModel);
                         }
                     } catch (Exception e) {
@@ -313,7 +311,7 @@ public class CorporateLoanService {
 
         LoanResponseBodyDto loanResponse;
         String accountNo;
-        UserProfileDto userProfile = CommonUtil.getCurrentUserProfile();
+        UserProfileDto userProfile = getCurrentUserProfile();
         HttpServletRequest httpServletRequest = CommonUtil.getCurrentHttpServletRequest();
 
         UUID loanId = trancheRequest.getLoanId();
@@ -394,7 +392,7 @@ public class CorporateLoanService {
     @Transactional
     public ResponseBodyWrapperDto<LoanResponseBodyDto> requestAdhocTranchReview(UUID loanTranchRequestId) {
 
-        UserProfileDto userProfile = CommonUtil.getCurrentUserProfile();
+        UserProfileDto userProfile = getCurrentUserProfile();
         LoanResponseBodyDto loanResponseBody;
         Optional<LoanModel> loanModelOptional;
         HttpServletRequest httpServletRequest = CommonUtil.getCurrentHttpServletRequest();
@@ -514,7 +512,7 @@ public class CorporateLoanService {
         mapper.registerModule(new JavaTimeModule());
         LoanResponseBodyDto loanResponseBody = new LoanResponseBodyDto();
         String branchCode = "HQ";
-        UserProfileDto userProfile = CommonUtil.getCurrentUserProfile();
+        UserProfileDto userProfile = getCurrentUserProfile();
 
         final UUID tranchRequestId = request.getTranchRequestId();
         final UUID loanId;
@@ -702,7 +700,7 @@ public class CorporateLoanService {
 
     public ResponseBodyWrapperDto<LoanResponseBodyDto> requestLoanReview(UUID loanId) {
 
-        UserProfileDto userProfile = CommonUtil.getCurrentUserProfile();
+        UserProfileDto userProfile = getCurrentUserProfile();
 
         String token = CommonUtil.getCurrentUserToken();
 
@@ -776,14 +774,14 @@ public class CorporateLoanService {
             mapper.registerModule(new JavaTimeModule());
 
             String token = CommonUtil.getCurrentUserToken();
-            UserProfileDto userProfile = CommonUtil.getCurrentUserProfile();
+            UserProfileDto userProfile = getCurrentUserProfile();
 
             tokenMap.put("ACCESS_TOKEN", token);
             LoanDto updatedLoan = request.getLoan();
             product = retrieveProductDetails.retrieveProductDetails(updatedLoan.getProductId());
             BigDecimal obligorLimit = retrieveProductDetails.retrieveGlobalObligorLimit(CUSTOMER_CATEGORY, "Bearer " + token);
 
-            customerWithinAllowedObligorLimit(loanRepository, overdraftContractRepository, customerObligorLimitRepository, request.getLoan(),obligorLimit, true);
+            commonUtil.customerWithinAllowedObligorLimit(request.getLoan(),obligorLimit, true);
 
             LoanResponseBodyDto loanResponse = new LoanResponseBodyDto();
             LoanDto originalLoanDto = new LoanDto();
@@ -957,7 +955,7 @@ public class CorporateLoanService {
         LoanRequestModel existingLoanRequest = loanRequestRepository.findByRequestIdAndApplicationStageAndRequestStatusAndIsLoanRequestOrderByDateCreatedDesc(request.getRequestId(), LoanActivityState.IN_REVIEW, RequestStatusEnum.ACTIVE, true)
                 .orElseThrow(() -> new NotFoundException("Loan request with Application State[IN_REVIEW] and request Id:" + request.getRequestId() + " not found"));
 
-        UserProfileDto userProfile = CommonUtil.getCurrentUserProfile();
+        UserProfileDto userProfile = getCurrentUserProfile();
         String token = CommonUtil.getCurrentUserToken();
         HttpServletRequest httpServletRequest = CommonUtil.getCurrentHttpServletRequest();
 
@@ -1023,7 +1021,7 @@ public class CorporateLoanService {
         LoanRequestModel updatedLoanRequest;
         Collection<LoanTranchModel> tranches;
 
-        UserProfileDto userProfile = CommonUtil.getCurrentUserProfile();
+        UserProfileDto userProfile = getCurrentUserProfile();
         String token = CommonUtil.getCurrentUserToken();
         HttpServletRequest httpServletRequest = CommonUtil.getCurrentHttpServletRequest();
 
@@ -1131,7 +1129,7 @@ public class CorporateLoanService {
             existingLoanRequest.setReviewerComment(comment);
 
             //create internal account
-            AccountOpeningRequestDto accountOpeningRequestDto = formulateAccountOpeningRequest(existingLoanRequest, propConfigs);
+            AccountOpeningRequestDto accountOpeningRequestDto = commonUtil.formulateAccountOpeningRequest(existingLoanRequest, propConfigs);
             try {
                 log.info("CorporateLoanService | confirmAction | changeLoanObjectStatusToApproved | InternalAccountOpening | Request: {}", mapper.writeValueAsString(accountOpeningRequestDto));
                 AccountOpeningResponseDto accountOpeningResponse = accountOpeningClient.openInternalAccount(accountOpeningRequestDto, accessToken).getBody();
@@ -1147,7 +1145,7 @@ public class CorporateLoanService {
     @SneakyThrows
     public ResponseBodyWrapperDto<LoanResponseBodyDto> deleteLoan(UUID loanId) {
         mapper.registerModule(new JavaTimeModule());
-        UserProfileDto userProfile = CommonUtil.getCurrentUserProfile();
+        UserProfileDto userProfile = getCurrentUserProfile();
         String token = CommonUtil.getCurrentUserToken();
         HttpServletRequest httpServletRequest = CommonUtil.getCurrentHttpServletRequest();
 
@@ -1183,7 +1181,7 @@ public class CorporateLoanService {
     public ResponseBodyWrapperDto<LoanResponseBodyDto> retrieveLoanByLoanId(UUID loanId) {
         mapper.registerModule(new JavaTimeModule());
 
-        UserProfileDto userProfile = CommonUtil.getCurrentUserProfile();
+        UserProfileDto userProfile = getCurrentUserProfile();
         String token = CommonUtil.getCurrentUserToken();
         HttpServletRequest httpServletRequest = CommonUtil.getCurrentHttpServletRequest();
 
@@ -1209,7 +1207,7 @@ public class CorporateLoanService {
 
     public ResponseBodyWrapperDto<List<LoanResponseBodyDto>> retrieveLoanByProductId(UUID productId) {
         mapper.registerModule(new JavaTimeModule());
-        UserProfileDto userProfile = CommonUtil.getCurrentUserProfile();
+        UserProfileDto userProfile = getCurrentUserProfile();
         String token = CommonUtil.getCurrentUserToken();
         HttpServletRequest httpServletRequest = CommonUtil.getCurrentHttpServletRequest();
 
@@ -1233,7 +1231,7 @@ public class CorporateLoanService {
     public ResponseBodyWrapperDto<LoanResponseBodyDto> createLoanDraft(RequestBodyWrapperDraftDto request) {
         mapper.registerModule(new JavaTimeModule());
 
-        UserProfileDto userProfile = CommonUtil.getCurrentUserProfile();
+        UserProfileDto userProfile = getCurrentUserProfile();
         String token = CommonUtil.getCurrentUserToken();
         HttpServletRequest httpServletRequest = CommonUtil.getCurrentHttpServletRequest();
 
@@ -1248,13 +1246,13 @@ public class CorporateLoanService {
                 RequestBodyWrapperDto requestDto = new RequestBodyWrapperDto();
                 BeanUtils.copyProperties(request, requestDto);
 
-                customerWithinAllowedObligorLimit(loanRepository, overdraftContractRepository, customerObligorLimitRepository, requestDto.getLoan(), obligorLimit, true);
+                commonUtil.customerWithinAllowedObligorLimit(requestDto.getLoan(), obligorLimit, true);
 
                 draftLoan.setProductName(product.getResponseData().getName());
             }
 
             draftLoan.setApplicationStage(LoanActivityState.DRAFT);
-            updateGateKeeperFields(userProfile, draftLoan);
+            commonUtil.updateGateKeeperFields(userProfile, draftLoan);
 
             draftLoan.setRequestStatus(RequestStatusEnum.ACTIVE);
             draftLoan.setIsLoanDraft(true);
@@ -1273,7 +1271,7 @@ public class CorporateLoanService {
             }
 
             if (request.getAdditionalFacilityDetails() != null) {
-                AdditionalFacilityDetailsModel facilityDetailsModel = associateAdditionalDetailsToLoan(request.getAdditionalFacilityDetails(), draft.getRequestId(), additionalFacilityDetailsRepo);
+                AdditionalFacilityDetailsModel facilityDetailsModel = commonUtil.associateAdditionalDetailsToLoan(request.getAdditionalFacilityDetails(), draft.getRequestId());
                 loanResponse.setAdditionalFacilityDetails(facilityDetailsModel);
             }
 
@@ -1291,7 +1289,7 @@ public class CorporateLoanService {
     @SneakyThrows
     public ResponseBodyWrapperDto<LoanResponseBodyDto> updateLoanDraft(UUID loanId, RequestBodyWrapperDraftDto request) {
         mapper.registerModule(new JavaTimeModule());
-        UserProfileDto userProfile = CommonUtil.getCurrentUserProfile();
+        UserProfileDto userProfile = getCurrentUserProfile();
         String token = CommonUtil.getCurrentUserToken();
         HttpServletRequest httpServletRequest = CommonUtil.getCurrentHttpServletRequest();
 
@@ -1308,7 +1306,7 @@ public class CorporateLoanService {
 
             RequestBodyWrapperDto requestDto = mapper.convertValue(request, RequestBodyWrapperDto.class);
 
-            customerWithinAllowedObligorLimit(loanRepository, overdraftContractRepository, customerObligorLimitRepository, requestDto.getLoan(),obligorLimit, true);
+            commonUtil.customerWithinAllowedObligorLimit(requestDto.getLoan(),obligorLimit, true);
 
             LoanDto updatedLoanDto = mapper.convertValue(requestDto.getLoan(), LoanDto.class);
 
@@ -1370,7 +1368,7 @@ public class CorporateLoanService {
     public ResponseBodyWrapperDto<List<LoanResponseBodyDto>> fetchAllLoanDrafts() {
         mapper.registerModule(new JavaTimeModule());
 
-        UserProfileDto userProfile = CommonUtil.getCurrentUserProfile();
+        UserProfileDto userProfile = getCurrentUserProfile();
         String token = CommonUtil.getCurrentUserToken();
         HttpServletRequest httpServletRequest = CommonUtil.getCurrentHttpServletRequest();
 
@@ -1393,7 +1391,7 @@ public class CorporateLoanService {
 
     public ResponseBodyWrapperDto<List<LoanResponseBodyDto>> filterLoans(UUID loanId, UUID product) {
         mapper.registerModule(new JavaTimeModule());
-        UserProfileDto userProfile = CommonUtil.getCurrentUserProfile();
+        UserProfileDto userProfile = getCurrentUserProfile();
         String token = CommonUtil.getCurrentUserToken();
         HttpServletRequest httpServletRequest = CommonUtil.getCurrentHttpServletRequest();
 
@@ -1414,7 +1412,7 @@ public class CorporateLoanService {
 
     public ResponseBodyWrapperDto<Page<LoanResponseBodyDto>> getAllLoans(Pageable pageable, Boolean isLoanRecord) {
         mapper.registerModule(new JavaTimeModule());
-        UserProfileDto userProfile = CommonUtil.getCurrentUserProfile();
+        UserProfileDto userProfile = getCurrentUserProfile();
         String token = CommonUtil.getCurrentUserToken();
         HttpServletRequest httpServletRequest = CommonUtil.getCurrentHttpServletRequest();
 
@@ -1434,7 +1432,7 @@ public class CorporateLoanService {
 
     public ResponseBodyWrapperDto<List<LoanResponseBodyDto>> findLoanDraftByUserId(UUID userId) {
         mapper.registerModule(new JavaTimeModule());
-        UserProfileDto userProfile = CommonUtil.getCurrentUserProfile();
+        UserProfileDto userProfile = getCurrentUserProfile();
         String token = CommonUtil.getCurrentUserToken();
         HttpServletRequest httpServletRequest = CommonUtil.getCurrentHttpServletRequest();
 
@@ -1452,7 +1450,7 @@ public class CorporateLoanService {
 
     public ResponseBodyWrapperDto<Page<LoanResponseBodyDto>> listAllPendingLoans(Pageable pageable) {
         mapper.registerModule(new JavaTimeModule());
-        UserProfileDto userProfile = CommonUtil.getCurrentUserProfile();
+        UserProfileDto userProfile = getCurrentUserProfile();
         String token = CommonUtil.getCurrentUserToken();
         HttpServletRequest httpServletRequest = CommonUtil.getCurrentHttpServletRequest();
 
@@ -1467,7 +1465,7 @@ public class CorporateLoanService {
 
     public ResponseBodyWrapperDto<Page<LoanResponseBodyDto>> filterByLoanStatus(LoanActivityState loanStatus, Pageable pageable) {
         mapper.registerModule(new JavaTimeModule());
-        UserProfileDto userProfile = CommonUtil.getCurrentUserProfile();
+        UserProfileDto userProfile = getCurrentUserProfile();
         String token = CommonUtil.getCurrentUserToken();
         HttpServletRequest httpServletRequest = CommonUtil.getCurrentHttpServletRequest();
 
@@ -1490,7 +1488,7 @@ public class CorporateLoanService {
 
     public ResponseBodyWrapperDto<List<LoanActivityState>> fetchAllLoanStatuses() {
         mapper.registerModule(new JavaTimeModule());
-        UserProfileDto userProfile = CommonUtil.getCurrentUserProfile();
+        UserProfileDto userProfile = getCurrentUserProfile();
         String token = CommonUtil.getCurrentUserToken();
         HttpServletRequest httpServletRequest = CommonUtil.getCurrentHttpServletRequest();
 
@@ -1502,7 +1500,7 @@ public class CorporateLoanService {
         mapper.registerModule(new JavaTimeModule());
 
 
-        UserProfileDto userProfile = CommonUtil.getCurrentUserProfile();
+        UserProfileDto userProfile = getCurrentUserProfile();
         String token = CommonUtil.getCurrentUserToken();
         HttpServletRequest httpServletRequest = CommonUtil.getCurrentHttpServletRequest();
 
@@ -1536,7 +1534,7 @@ public class CorporateLoanService {
                                                                                          LoanFetchType fetchType) {
         mapper.registerModule(new JavaTimeModule());
 
-        UserProfileDto userProfile = CommonUtil.getCurrentUserProfile();
+        UserProfileDto userProfile = getCurrentUserProfile();
         String token = CommonUtil.getCurrentUserToken();
         HttpServletRequest httpServletRequest = CommonUtil.getCurrentHttpServletRequest();
 
@@ -1597,7 +1595,7 @@ public class CorporateLoanService {
                 () -> new NotFoundException("Loan with loan id: " + loanId + " not found"));
 
         String branch = "HQ";
-        UserProfileDto userProfile = CommonUtil.getCurrentUserProfile();
+        UserProfileDto userProfile = getCurrentUserProfile();
         String token = CommonUtil.getCurrentUserToken();
         HttpServletRequest httpServletRequest = CommonUtil.getCurrentHttpServletRequest();
 

@@ -11,6 +11,7 @@ import com.bazaratech.seabaas.client.customer.management.CustomerProfileResponse
 import com.bazaratech.seabaas.client.customer.management.CustomerProfileRetrieverService;
 import com.bazaratech.seabaas.client.dms.CollateralDocumentsClient;
 import com.bazaratech.seabaas.client.dms.CollateralResponseWrapper;
+import com.bazaratech.seabaas.client.product.RetrieveProductCreditFactoryDetails;
 import com.bazaratech.seabaas.client.user.DecodeDto;
 import com.bazaratech.seabaas.client.user.RetrieveAllUsersByPermissionService;
 import com.bazaratech.seabaas.client.user.RetrieveUserDetailsService;
@@ -43,7 +44,6 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.modelmapper.ModelMapper;
 import org.springframework.beans.BeanUtils;
-import org.springframework.cache.CacheManager;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
@@ -111,13 +111,19 @@ public class CommonUtil {
     private final LoanTranchRepository loanTranchRepository;
     private final CollateralDocumentsClient collateralDocumentsClient;
     private final AdditionalFacilityDetailsRepo additionalFacilityDetailsRepo;
-    private final CustomerProfileRetrieverService customerProfileRetrieverService;
-    private final AccountRetrieverClient accountRetrieverClient;
     private final LoanAssetRepository loanAssetRepository;
     private final CollateralDocumentsClient collateralDocumentClient;
     private final LoanRequestRepository loanRequestRepository;
     private final SupportingDocumentRepository supportingDocumentRepository;
     private final RetrieveAllUsersByPermissionService retrieveAllUsersByPermissionService;
+    private final RetrieveProductCreditFactoryDetails productDetails;
+    private final LoanRepaymentScheduleRepository repaymentScheduleRepository;
+    private final LoanRepository loanRepository;
+    private final OverdraftContractRepository overdraftContractRepository;
+    private final CustomerObligorLimitRepository customerObligorLimitRepository;
+    private final AccountRetrieverClient accountRetrieverClient;
+
+
 
 
 
@@ -195,7 +201,7 @@ public class CommonUtil {
         return pageable;
     }
 
-    public static LoanRequestModel updateGateKeeperFields(UserProfileDto userProfile,
+    public LoanRequestModel updateGateKeeperFields(UserProfileDto userProfile,
                                                           LoanRequestModel loanRequestModel) {
         String branch = "HQ";
         if (!userProfile.getBranch_code().isEmpty()) {
@@ -711,8 +717,7 @@ public class CommonUtil {
         return token;
     }
 
-    public static BigDecimal getPrincipalBalance(String loanAccount, String accessToken,
-                                                 AccountRetrieverClient accountRetrieverClient) {
+    public BigDecimal getPrincipalBalance(String loanAccount, String accessToken) {
         try {
             ResponseEntity<AccountRetrieverResponseDto> accountDetails = accountRetrieverClient
                     .fetchAccountDetails(loanAccount, CommonUtil.prependBearerToAccessToken(accessToken));
@@ -808,7 +813,7 @@ public class CommonUtil {
         }
     }
 
-    public static AccountOpeningRequestDto formulateAccountOpeningRequest(LoanRequestModel loanModel,
+    public AccountOpeningRequestDto formulateAccountOpeningRequest(LoanRequestModel loanModel,
                                                                           PropConfigs propConfigs) {
         AccountOpeningRequestDto accountOpeningRequestDto = new AccountOpeningRequestDto();
         accountOpeningRequestDto.setAccountNo(loanModel.getLoanAccount());
@@ -838,9 +843,58 @@ public class CommonUtil {
                 .setAccountCategory(BigDecimal.valueOf(Long.parseLong(propConfigs.getAccountCategory())));
 
 
-        accountOpeningRequestDto.setSubLedgerId(loanModel.getDisbursementAccountLedgerId());
+        populateAccountParentAndSubLedgerIds(loanModel, accountOpeningRequestDto);
 
         return accountOpeningRequestDto;
+    }
+
+    private void populateAccountParentAndSubLedgerIds(LoanRequestModel loanModel, AccountOpeningRequestDto accountOpeningRequestDto) {
+        try {
+            ProductResponseDto product = productDetails.retrieveProductDetails(loanModel.getProductId());
+
+            if (product != null && product.getResponseData() != null) {
+                List<AccountingEntryDto> accountingEntries = product.getResponseData().getAccountingEntry();
+
+                if (accountingEntries != null) {
+                    AccountingEntryDto.Ledger disbursementLedger = accountingEntries.stream()
+                            .filter(entry -> entry.getAccountEvent() == AccountEventEnum.Disbursement)
+                            .flatMap(entry -> entry.getAccountingEntryLedgers().stream())
+                            .filter(ledger -> ledger.getType().equalsIgnoreCase("Debit"))
+                            .findFirst().orElse(null);
+
+                    accountOpeningRequestDto.setSubLedgerCode(disbursementLedger.getAccountNumber());
+
+                    if (disbursementLedger.getAccountUUID() != null) {
+                        accountOpeningRequestDto.setSubLedgerId(disbursementLedger.getAccountUUID().toString());
+                    }
+
+                    if (disbursementLedger.getParentLedgerId() != null) {
+                        accountOpeningRequestDto.setParentLedgerId(disbursementLedger.getParentLedgerId().toString());
+
+                    }
+
+                    AccountRetrieverResponseDto.AccountValue account;
+
+                    //Only call CAMS for account details if not already captured in add parent ledger if it's not in the parent
+                    if (disbursementLedger.getParentLedgerId() == null || disbursementLedger.getAccountUUID() == null) {
+                        accountOpeningRequestDto.setParentLedgerId(disbursementLedger.getParentLedgerId().toString());
+
+                        ResponseEntity<AccountRetrieverResponseDto> accountDetails = accountRetrieverClient
+                                .fetchAccountDetails(disbursementLedger.getAccountNumber(), prependBearerToAccessToken(getCurrentUserToken()));
+
+                        account = accountDetails.getBody().getValue();
+
+                        accountOpeningRequestDto.setSubLedgerId(account.getAccountUUID().toString());
+
+                        accountOpeningRequestDto.setParentLedgerId(account.getParentLedgerId().toString());
+
+                    }
+                }
+            }
+        } catch(Exception ex) {
+            log.warn("CommonUtil | populateAccountParentAndSubLedgerIds | Exception: {}", ex.getLocalizedMessage());
+
+        }
     }
 
     public ObjectNode getChangedFieldsV2(LoanDto original, LoanDto updated) throws JsonProcessingException {
@@ -937,9 +991,7 @@ public class CommonUtil {
 
     }
 
-    public static void customerWithinAllowedObligorLimit(LoanRepository loanRepository,
-                                                         OverdraftContractRepository overdraftContractRepository,
-                                                         CustomerObligorLimitRepository customerObligorLimitRepository, LoanDto loanDto, BigDecimal obligorLimit, boolean isALoanBookingRequest) {
+    public void customerWithinAllowedObligorLimit(LoanDto loanDto, BigDecimal obligorLimit, boolean isALoanBookingRequest) {
         String customerId = "";
         if (loanDto != null && loanDto.getCustomerId() != null) {
             customerId = loanDto.getCustomerId();
@@ -1012,10 +1064,8 @@ public class CommonUtil {
 
 
 
-    public static boolean validatePortfolioLimit(ProductResponseDto product,
-                                                 LoanRequestRepository loanRequestRepository,
-                                                 LoanRepaymentScheduleRepository repaymentScheduleRepository,
-                                                 LoanDto loan, LoanRepository loanRepository) {
+    public boolean validatePortfolioLimit(ProductResponseDto product,
+                                                 LoanDto loan) {
         // Initialize the total disbursed amounts
         boolean isValidationSuccess = true;
         BigDecimal totalDisbursedAmounts;
@@ -1094,9 +1144,8 @@ public class CommonUtil {
         return isValidationSuccess;
     }
 
-    public static AdditionalFacilityDetailsModel associateAdditionalDetailsToLoan(
-            AdditionalFacilityDetailsModel additionalFacilityDetails, UUID requestId,
-            AdditionalFacilityDetailsRepo additionalFacilityDetailsRepo) {
+    public AdditionalFacilityDetailsModel associateAdditionalDetailsToLoan(
+            AdditionalFacilityDetailsModel additionalFacilityDetails, UUID requestId) {
         try {
             additionalFacilityDetails.setRequestId(requestId);
             return additionalFacilityDetailsRepo.save(additionalFacilityDetails);
