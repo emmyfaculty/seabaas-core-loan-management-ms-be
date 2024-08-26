@@ -687,16 +687,16 @@ public class CorporateLoanService {
             }
         }
     }
-
+    @SneakyThrows
     private List<LoanAssetModel> associateCollateralsWithLoan(List<LoanAssetModel> collaterals, UUID loanRequestId) {
-        log.info("LoanService | associateCollateralsWithLoan | RequestId: {}", loanRequestId);
+        log.info("LoanService | associateCollateralsWithLoan | RequestId: {} | Collateral Req Object: {}", loanRequestId, mapper.writeValueAsString(collaterals));
         List<LoanAssetModel> collateralResponse = new ArrayList<>();
         collaterals.forEach(collateral -> {
             collateral.setRequestId(loanRequestId);
             LoanAssetModel loanAssetModel = loanAssetRepository.save(collateral);
             collateralResponse.add(loanAssetModel);
         });
-
+        log.info("LoanService | associateCollateralsWithLoan | RequestId: {} | Collateral Persisted Object: {}", loanRequestId, mapper.writeValueAsString(collateralResponse));
         return collateralResponse;
     }
 
