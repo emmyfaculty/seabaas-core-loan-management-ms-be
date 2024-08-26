@@ -292,7 +292,7 @@ public class CommonUtil {
             disbursement.setCreatedById(userProfile.getId());
             disbursement.setDateCreated(LocalDateTime.now());
             disbursement.setDisbursementStatus(DisbursementStatusEnum.PENDING);
-            disbursement.setTranchStatus(TranchStatus.APPROVED);
+            disbursement.setTranchStatus(LoanStatus.APPROVED);
             disbursement.setRequestId(loanRequest.getRequestId());
             populatedTranchModelList.add(disbursement);
         }
@@ -310,7 +310,7 @@ public class CommonUtil {
                 !TranchMethodEnum.AdhocTranche.equals(loanRequest.getApplicableTranchMethod()))
                 || ((TranchMethodEnum.AdhocTranche.equals(loanRequest.getApplicableTranchMethod()) && trancheId == 1))) {
 
-            loanTranchModel.setTranchStatus(TranchStatus.APPROVED);
+            loanTranchModel.setTranchStatus(LoanStatus.APPROVED);
             loanTranchModel.setReviewedBy(userFullname);
             loanTranchModel.setReviewedById(userProfile.getId());
             loanTranchModel.setReviewedDate(getCurrentTimestamp());
@@ -320,7 +320,7 @@ public class CommonUtil {
             loanTranchModel.setLastModifiedById(userProfile.getId());
             loanTranchModel.setLastModifiedDate(getCurrentTimestamp().toLocalDateTime());
         } else {
-            loanTranchModel.setTranchStatus(TranchStatus.PENDING_APPROVAL);
+            loanTranchModel.setTranchStatus(LoanStatus.PENDING_APPROVAL);
         }
         loanTranchModel.setRequestId(loanRequest.getRequestId());
         return loanTranchModel;
@@ -487,6 +487,7 @@ public class CommonUtil {
         loanResponse.setLoanAccount(existingLoan.getLoanAccount());
         loanResponse.setLoanId(existingLoan.getLoanId());
         loanResponse.setLoanStatus(existingLoan.getApplicationStage());
+        loanResponse.setDisburseAmount(existingLoan.getDisburseAmount());
         loanResponse.setProductName(existingLoan.getProductName());
         loanResponse.setUpdatedOn(existingLoan.getLastModifiedDate());
         loanResponse.setReviewedBy(existingLoan.getReviewedBy());
@@ -549,6 +550,7 @@ public class CommonUtil {
         loanResponse.setLoan(convertModelToDto(existingLoanRequest));
         loanResponse.setLoanAccount(existingLoanRequest.getLoanAccount());
         loanResponse.setRequestId(existingLoanRequest.getRequestId());
+        loanResponse.setDisburseAmount(existingLoanRequest.getDisburseAmount());
         loanResponse.setLoanId(existingLoanRequest.getLoanId());
         loanResponse.setLoanStatus(existingLoanRequest.getApplicationStage());
         loanResponse.setProductName(existingLoanRequest.getProductName());

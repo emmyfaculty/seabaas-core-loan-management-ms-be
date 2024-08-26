@@ -10,8 +10,9 @@ import com.bazaratech.seabaas.model.LoanAssetModel;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import lombok.Getter;
 import lombok.Setter;
+
+import java.math.BigDecimal;
 import java.sql.Timestamp;
-import java.util.Collection;
 import java.util.List;
 import java.util.UUID;
 
@@ -27,6 +28,7 @@ public class LoanResponseBodyDto {
     private LoanRepaymentDto loanRepayments;
     private LoanRequestType loanRequestType;
     private String productName;
+    private BigDecimal disburseAmount;
     private Timestamp updatedOn;
     private String reviewedBy;
     private UUID loanTypeId;

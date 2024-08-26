@@ -88,7 +88,7 @@ public class LoanTranchModel implements Serializable {
     @Basic(optional = false)
     @Column(name = "lm_tranch_status")
     @NotNull
-    private TranchStatus tranchStatus;
+    private LoanStatus tranchStatus;
 
     @Basic(optional = false)
     @Lob
