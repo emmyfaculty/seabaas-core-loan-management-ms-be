@@ -114,6 +114,10 @@ spring:
                         connectTimeout: 30000
                         readTimeout: 30000
                         logger-level: FULL
+                    transaction-journal-api:
+                        defaultRequestHeaders:
+                            APP_ID: ${CAMS_TRANSACTION_APP_ID:LOAN_005}
+                            API_KEY: ${CAMS_TRANSACTION_API_KEY:1298bd13-92cb-4aa3-bdde-40c8679b5187}
     redis:
         host: ${REDIS_CACHE_URL:localhost}
         port: ${REDIS_CACHE_PORT:6379}
