@@ -937,10 +937,11 @@ public class LoanDisbursementService {
 
         JournalResponseStatus journalResponseStatus;
         String errors = null;
+        String token =  CommonUtil.getCurrentUserToken();
         try {
             log.info("postJournalEntry() invoked with payload: {}", objectMapper.writeValueAsString(transactionJournalDto));
 
-            ResponseEntity<String> customerJournalDtoResponse = transactionJournalCreatorClient.createTransactionJournalEntry(transactionJournalDto);
+            ResponseEntity<String> customerJournalDtoResponse = transactionJournalCreatorClient.createTransactionJournalEntry(transactionJournalDto, token);
 
             JsonNode journalResponseNode = getJsonNode(customerJournalDtoResponse);
 
@@ -983,6 +984,7 @@ public class LoanDisbursementService {
         int max_retries = 3;
         int retryCount = 0;
         Boolean isSuccess = Boolean.FALSE;
+        String token = CommonUtil.getCurrentUserToken();
         Map<Integer, String> retrySequenceMap = Map.of(
                 1,"1st",
                 2,"2nd & last");
@@ -1002,7 +1004,7 @@ public class LoanDisbursementService {
                     log.info("LoanDisbursementService | journalReversal | {} retry", retrySequenceMap.getOrDefault(retryCount, "1st"));
                 }
 
-                journalResponse = journalTransactionReversalClient.reverseJournalTransaction(journalReversalPayload);
+                journalResponse = journalTransactionReversalClient.reverseJournalTransaction(journalReversalPayload, token);
                 log.info("LoanDisbursementService | journalReversal | journal response: {}", journalResponse.getBody());
                 journalResponseNode = getJsonNode(journalResponse);
                 isSuccessLabel = journalResponseNode.has("IsSuccess") ? "IsSuccess" : "isSuccess";

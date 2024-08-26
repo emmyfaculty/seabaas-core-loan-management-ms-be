@@ -174,17 +174,6 @@ public class LoanController {
         return ResponseEntity.ok(loanService.requestLoanReview(loanId));
     }
 
-    @Operation(summary = "Request for tranch addition approval")
-    @ApiResponses({
-            @ApiResponse(responseCode = "200", description = "Successful operation", content = {
-                    @Content(mediaType = "application/json", schema = @Schema(implementation = ResponseBodyWrapperDto.class)) }),
-            @ApiResponse(responseCode = "401",description = "Unauthorized", content = { @Content(schema = @Schema()) })
-    })
-    @PostMapping(value = "/request-adhoc-tranch-approval/{tranchRequestId}", produces = MediaType.APPLICATION_JSON_VALUE)
-    public ResponseEntity<ResponseBodyWrapperDto<LoanResponseBodyDto>> requestAdhocTranchReview(@PathVariable UUID tranchRequestId){
-        return ResponseEntity.ok(corporateLoanService.requestAdhocTranchReview(tranchRequestId));
-    }
-
     @Operation(summary = "Update loan")
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "Successful operation", content = {
@@ -422,9 +411,6 @@ public class LoanController {
         }
         return loanService.retrieveLoanByLoanId(loanId);
     }
-
-
-
 
     @Operation(summary = "Retrieve loan request by request ID", description = "Retrieve loan request details by request ID")
     @ApiResponses({

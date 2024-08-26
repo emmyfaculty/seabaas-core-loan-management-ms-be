@@ -615,9 +615,8 @@ public class CommonUtil {
         }
 
         try {
-            additionalFacilityDetailsRepo.findByRequestId(existingLoanRequest.getRequestId())
-                    .forEach(additionalDetails -> loanResponse.setAdditionalFacilityDetails(additionalDetails));
-
+            Optional.ofNullable(additionalFacilityDetailsRepo.findByRequestId(existingLoanRequest.getRequestId()))
+                    .ifPresent(list -> list.forEach(additionalDetails -> loanResponse.setAdditionalFacilityDetails(additionalDetails)));
         } catch (Exception e) {
             log.error("CommonUtil | getLoanResponseBodyDto | additionalFacilityDetailsRepo | Exception: {}",
                     e.getLocalizedMessage());
