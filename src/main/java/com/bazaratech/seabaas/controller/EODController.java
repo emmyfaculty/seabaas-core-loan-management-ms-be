@@ -30,7 +30,9 @@ import jakarta.validation.Valid;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.beans.propertyeditors.UUIDEditor;
+import org.springframework.core.task.AsyncTaskExecutor;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -68,14 +70,15 @@ public class EODController {
     private final OverdraftContractRepository overdraftContractRepository;
     private final EODOverdraftService eodOverdraftService;
 
-    private final DelegatingSecurityContextAsyncTaskExecutor eodAsyncExecutor;
+    @Qualifier("eodAsyncExecutor")
+    private final AsyncTaskExecutor eodAsyncExecutor;
 
     
 
     public EODController(EODService eodService, RetrieveUserDetailsService retrieveUserDetailsService, LoanRepository loanRepository,
                          LoanRepaymentScheduleRepository loanRepaymentScheduleRepository,
                          EODLoanRepaymentService eodLoanRepaymentService, EODInterestAccrualService eodInterestAccrualService, EODAccrualRecordRepository eodAccrualRecordRepository, EODRepaymentRecordRepository eodRepaymentRecordRepository,
-                         DelegatingSecurityContextAsyncTaskExecutor eodAsyncExecutor, OverdraftContractRepository overdraftContractRepository, EODOverdraftService eodOverdraftService) {
+                         AsyncTaskExecutor eodAsyncExecutor, OverdraftContractRepository overdraftContractRepository, EODOverdraftService eodOverdraftService) {
         this.eodService = eodService;
         this.retrieveUserDetailsService = retrieveUserDetailsService;
         this.loanRepository = loanRepository;

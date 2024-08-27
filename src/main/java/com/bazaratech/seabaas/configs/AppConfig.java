@@ -17,7 +17,7 @@ import java.util.concurrent.TimeUnit;
 public class AppConfig {
 
     @Autowired
-    private AsyncTaskExecutor eodAsyncExecutor;
+    private ThreadPoolTaskExecutor threadPoolTaskExecutor;
 
     @Bean
     public ModelMapper modelMapper() {
@@ -27,8 +27,8 @@ public class AppConfig {
     @PreDestroy
     public void onShutdown() {
 
-        if (eodAsyncExecutor instanceof ThreadPoolTaskExecutor) {
-            ThreadPoolTaskExecutor executor = (ThreadPoolTaskExecutor) eodAsyncExecutor;
+        if (threadPoolTaskExecutor != null) {
+            ThreadPoolTaskExecutor executor = threadPoolTaskExecutor;
             executor.shutdown();
 
             try {
