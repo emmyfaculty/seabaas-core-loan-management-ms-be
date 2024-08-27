@@ -81,7 +81,7 @@ public class EODInterestAccrualService {
                         final int[] count = {0};
                         final boolean[] executorIsLast = {false};
                         for(LoanModel loan : disbursedLoans) {
-                                CompletableFuture<Void> future = CompletableFuture.runAsync(() -> {
+                                //CompletableFuture<Void> future = CompletableFuture.runAsync(() -> {
 
                                         EODLogDataDto eodLogDataDto = new EODLogDataDto();
 
@@ -122,14 +122,14 @@ public class EODInterestAccrualService {
                                         }
 
                                         count[0] += 1;
-                                }, eodAsyncExecutor);
-                                futures.add(future);
+                               // }, eodAsyncExecutor);
+                               // futures.add(future);
                         }
 
                         // Wait for all futures to complete
-                        CompletableFuture<Void> allOf = CompletableFuture.allOf(futures.toArray(new CompletableFuture[0]));
+                        //CompletableFuture<Void> allOf = CompletableFuture.allOf(futures.toArray(new CompletableFuture[0]));
 
-                        allOf.get();  // This will block until all futures are complete
+                       // allOf.get();  // This will block until all futures are complete
                         log.info("executing EODInterestAccrualService | processInterestAccrualForDisbursedLoans | all loan accruals have been processed");
 
                 } catch(Exception ex) {
