@@ -14,7 +14,7 @@ import java.math.BigDecimal;
 @AllArgsConstructor
 @NoArgsConstructor
 @Builder
-public class EODAccuralLogObjectDto {
+public class EODAccrualLogObjectDto {
 
     @JsonProperty("LoanId")
     private String loanId;

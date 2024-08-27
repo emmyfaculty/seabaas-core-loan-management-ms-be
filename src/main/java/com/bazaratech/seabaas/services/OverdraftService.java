@@ -5,17 +5,14 @@ import static com.bazaratech.seabaas.util.Constants.*;
 import static com.bazaratech.seabaas.util.DateTimeUtil.getUTCDateTimeStamp;
 
 import java.math.BigDecimal;
-import java.math.RoundingMode;
 import java.sql.Timestamp;
 import java.time.LocalDateTime;
-import java.time.temporal.ChronoUnit;
 import java.util.*;
 
 import com.bazaratech.seabaas.client.user.UserProfileDto;
 import com.bazaratech.seabaas.enums.*;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang.StringUtils;
-import org.apache.commons.lang3.ArrayUtils;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -26,7 +23,6 @@ import com.bazaratech.seabaas.client.account.management.AccountUpdateRequestDto;
 import com.bazaratech.seabaas.client.account.management.AccountUpdateResponseDto;
 import com.bazaratech.seabaas.client.account.retriever.AccountRetrieverClient;
 import com.bazaratech.seabaas.client.account.retriever.AccountRetrieverResponseDto;
-import com.bazaratech.seabaas.client.casa.CasaProductResponseDto;
 import com.bazaratech.seabaas.client.casa.CasaProductRetrieverClient;
 import com.bazaratech.seabaas.client.product.RetrieveProductCreditFactoryDetails;
 import com.bazaratech.seabaas.client.tax.TaxDetailRetriever;
@@ -42,7 +38,6 @@ import com.bazaratech.seabaas.dto.request.OverdraftTransactionDto;
 import com.bazaratech.seabaas.dto.response.ChargeResponseBodyDto;
 import com.bazaratech.seabaas.dto.response.JournalResponseStatus;
 import com.bazaratech.seabaas.dto.response.OverDraftTransactionResponseDto;
-import com.bazaratech.seabaas.dto.response.ProductChargeAndTaxResponseBodyDto;
 import com.bazaratech.seabaas.dto.response.RecordDashboardSummaryDto;
 import com.bazaratech.seabaas.dto.response.TaxResponseBodyDto;
 import com.bazaratech.seabaas.exceptions.InternalErrorException;
@@ -1126,7 +1121,7 @@ public class OverdraftService {
         }
     }
 
-    private void postJournalInterestAccural(OverdraftContractModel overdraft, BigDecimal amount) throws Exception {
+    private void postJournalInterestAccrual(OverdraftContractModel overdraft, BigDecimal amount) throws Exception {
 
         List<TransactionJournalDto.CreditEntries> creditEntries = new ArrayList<>();
         List<TransactionJournalDto.DebitEntries> debitEntries = new ArrayList<>();
@@ -1188,10 +1183,10 @@ public class OverdraftService {
                     .build();
 
             JournalResponseStatus response = loanDisbursementService.postJournalEntry(transactionJournalDto);
-            log.info("Overdraft Interest Accural | Overdraft Interest journal posted | ", response);
+            log.info("Overdraft Interest Accrual | Overdraft Interest journal posted | ", response);
 
         } catch (Exception e) {
-            log.error("Overdraft Interest Accural | Overdraft Interest journal  | " + amount + " ", e);
+            log.error("Overdraft Interest Accrual | Overdraft Interest journal  | " + amount + " ", e);
             throw e;
         }
     }

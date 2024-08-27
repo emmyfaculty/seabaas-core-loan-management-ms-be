@@ -18,7 +18,7 @@ import com.bazaratech.seabaas.repository.EODRepaymentRecordRepository;
 import com.bazaratech.seabaas.repository.LoanRepaymentScheduleRepository;
 import com.bazaratech.seabaas.repository.LoanRepository;
 import com.bazaratech.seabaas.repository.OverdraftContractRepository;
-import com.bazaratech.seabaas.services.EODInterestAccuralService;
+import com.bazaratech.seabaas.services.EODInterestAccrualService;
 import com.bazaratech.seabaas.services.EODLoanRepaymentService;
 import com.bazaratech.seabaas.services.EODOverdraftService;
 import com.bazaratech.seabaas.services.EODService;
@@ -62,7 +62,7 @@ public class EODController {
     private final LoanRepository loanRepository;
     private final LoanRepaymentScheduleRepository loanRepaymentScheduleRepository;
     private final EODLoanRepaymentService eodLoanRepaymentService;
-    private final EODInterestAccuralService eodInterestAccuralService;
+    private final EODInterestAccrualService eodInterestAccrualService;
     private final EODAccrualRecordRepository eodAccrualRecordRepository;
     private final EODRepaymentRecordRepository eodRepaymentRecordRepository;
     private final OverdraftContractRepository overdraftContractRepository;
@@ -72,16 +72,16 @@ public class EODController {
 
     
 
-    public EODController(EODService eodService, RetrieveUserDetailsService retrieveUserDetailsService,LoanRepository loanRepository,
+    public EODController(EODService eodService, RetrieveUserDetailsService retrieveUserDetailsService, LoanRepository loanRepository,
                          LoanRepaymentScheduleRepository loanRepaymentScheduleRepository,
-                         EODLoanRepaymentService eodLoanRepaymentService, EODInterestAccuralService eodInterestAccuralService, EODAccrualRecordRepository eodAccrualRecordRepository, EODRepaymentRecordRepository eodRepaymentRecordRepository,
+                         EODLoanRepaymentService eodLoanRepaymentService, EODInterestAccrualService eodInterestAccrualService, EODAccrualRecordRepository eodAccrualRecordRepository, EODRepaymentRecordRepository eodRepaymentRecordRepository,
                          DelegatingSecurityContextAsyncTaskExecutor eodAsyncExecutor, OverdraftContractRepository overdraftContractRepository, EODOverdraftService eodOverdraftService) {
         this.eodService = eodService;
         this.retrieveUserDetailsService = retrieveUserDetailsService;
         this.loanRepository = loanRepository;
         this.loanRepaymentScheduleRepository = loanRepaymentScheduleRepository;
         this.eodLoanRepaymentService = eodLoanRepaymentService;
-        this.eodInterestAccuralService = eodInterestAccuralService;
+        this.eodInterestAccrualService = eodInterestAccrualService;
         this.eodAccrualRecordRepository = eodAccrualRecordRepository;
         this.eodRepaymentRecordRepository = eodRepaymentRecordRepository;
         this.eodOverdraftService = eodOverdraftService;
@@ -139,7 +139,7 @@ public class EODController {
 
             eodService.runEODService(httpServletRequest, disbursedLoans, loansDueForRepayment, loanMap);
             if(eodRunTriggerLoanAccrual != null) {
-                eodInterestAccuralService.processInterestAccrualForDisbursedLoans(disbursedLoans, eodRunTriggerLoanAccrual, inMemoryProductCache);
+                eodInterestAccrualService.processInterestAccrualForDisbursedLoans(disbursedLoans, eodRunTriggerLoanAccrual, inMemoryProductCache);
             }
             if(eodRunTriggerLoanRepayment != null) {
                 eodLoanRepaymentService.processEODForDueRepayments(loansDueForRepayment, eodRunTriggerLoanRepayment, inMemoryProductCache);
@@ -150,7 +150,7 @@ public class EODController {
         }, eodAsyncExecutor);
 
         EODResponseDto eodResponseDto = new EODResponseDto();
-        eodResponseDto.setAccuralCount(disbursedLoansCount);
+        eodResponseDto.setAccrualCount(disbursedLoansCount);
         eodResponseDto.setRepaymentCount(loansDueForRepaymentCount);
         eodResponseDto.setOverdraftCount(activeOverdraftContractsCount);
         eodResponseDto.setMessage("EOD Started");
@@ -160,7 +160,7 @@ public class EODController {
     }
 
     @GetMapping(value = "/get-accrual-records",produces = MediaType.APPLICATION_JSON_VALUE)
-    public ResponseEntity<List<EODAccrualRecordModel>> getAccuralRecords(
+    public ResponseEntity<List<EODAccrualRecordModel>> getAccrualRecords(
             HttpServletRequest httpServletRequest) {
         return ResponseEntity.ok(eodAccrualRecordRepository.findAll());
     }

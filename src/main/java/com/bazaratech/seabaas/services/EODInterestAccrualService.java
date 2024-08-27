@@ -43,9 +43,9 @@ import static com.bazaratech.seabaas.util.Constants.*;
 import static com.bazaratech.seabaas.util.DateTimeUtil.getUTCDateTimeStamp;
 
 @Service
-public class EODInterestAccuralService {
+public class EODInterestAccrualService {
 
-        private static final Logger log = LoggerFactory.getLogger(EODInterestAccuralService.class);
+        private static final Logger log = LoggerFactory.getLogger(EODInterestAccrualService.class);
         public static final double ACCRUAL_FLOOR_THRESHOLD = 0.004;
 
         private final EODAccrualRecordRepository eodAccrualRecordRepository;
@@ -63,7 +63,7 @@ public class EODInterestAccuralService {
 
 
 
-        public EODInterestAccuralService(EODAccrualRecordRepository eodAccrualRecordRepository,
+        public EODInterestAccrualService(EODAccrualRecordRepository eodAccrualRecordRepository,
                                          LoanRepository loanRepository, LoanRepaymentScheduleRepository loanRepaymentScheduleRepository,
 
                                          RetrieveProductCreditFactoryDetails productDetails,
@@ -93,7 +93,7 @@ public class EODInterestAccuralService {
                         EODLogDataDto eodLogDataDtoTemplate = initializeEODActivityLogging(eodRunTriggerDto,
                                 disbursedLoans.size(), EOD_CUSTOMER_LOAN_ACCRUALS);
 
-                        log.info("EodActivitiesService | LOANS DUE FOR ACCURAL | COUNT [{}]", disbursedLoans.size());
+                        log.info("EodActivitiesService | LOANS DUE FOR ACCRUAL | COUNT [{}]", disbursedLoans.size());
 
                         // Create a list to hold all CompletableFutures
                         List<CompletableFuture<Void>> futures = new ArrayList<>();
@@ -127,7 +127,7 @@ public class EODInterestAccuralService {
 
                                                 BeanUtils.copyProperties(eodLogDataDtoTemplate, eodLogDataDto);
 
-                                                EODAccuralLogObjectDto eodLogObjectDto = EODAccuralLogObjectDto.builder()
+                                                EODAccrualLogObjectDto eodLogObjectDto = EODAccrualLogObjectDto.builder()
                                                         .loanAccountNumber(loan.getLoanAccount())
                                                         .loanId(loan.getLoanId().toString())
                                                         .reasonForFailure(String.format("Error processing accrual for loan %s | %s", loan.getLoanAccount(),
@@ -202,7 +202,7 @@ public class EODInterestAccuralService {
                                         "\nEodActivitiesService | Skipping | Interest accrual for loan :%s already Successfully processed", loan.getLoanAccount()));
 
 
-                                EODAccuralLogObjectDto eodLogObjectDto = EODAccuralLogObjectDto.builder()
+                                EODAccrualLogObjectDto eodLogObjectDto = EODAccrualLogObjectDto.builder()
                                         .loanAccountNumber(loan.getLoanAccount())
                                         .loanId(loan.getLoanId().toString())
                                         .build();
@@ -232,7 +232,7 @@ public class EODInterestAccuralService {
 
                                 closePaidOffLoans(loan.getLoanId(), loan.getLoanAccount());
 
-                                EODAccuralLogObjectDto eodLogObjectDto = EODAccuralLogObjectDto.builder()
+                                EODAccrualLogObjectDto eodLogObjectDto = EODAccrualLogObjectDto.builder()
                                         .loanAccountNumber(loan.getLoanAccount())
                                         .loanId(loan.getLoanId().toString())
                                         .repaymentScheduleId(lastSchedule.getId().toString())
@@ -250,7 +250,7 @@ public class EODInterestAccuralService {
 
                         } else if (lastSchedule == null) {
 
-                                EODAccuralLogObjectDto eodLogObjectDto = EODAccuralLogObjectDto.builder()
+                                EODAccrualLogObjectDto eodLogObjectDto = EODAccrualLogObjectDto.builder()
                                         .loanAccountNumber(loan.getLoanAccount())
                                         .loanId(loan.getLoanId().toString())
                                         .build();
@@ -430,7 +430,7 @@ public class EODInterestAccuralService {
                         eodLogDataDto.setLogMessage(eodMessage.append(String.format("\nEodActivitiesService | accrual processed | Loan ID: %s | Interest Accrued: %.2f | Days to Accrue: %s | Principal Amount %.2f | Interest rate %.6f | repayment schedule %s",
                                 loan.getLoanAccount(), interestAccruedToBePosted, daysToAccrueFor, principalAmountToAccrueFor, loan.getInterestRate(),  dueRepayment.getId())).toString());
                         eodLogDataDto.setTotalSuccessful(1);
-                        EODAccuralLogObjectDto eodLogObjectDto = EODAccuralLogObjectDto.builder()
+                        EODAccrualLogObjectDto eodLogObjectDto = EODAccrualLogObjectDto.builder()
                                 .calculatedInterest(interestAccruedToBePosted)
                                 .loanAccountNumber(loan.getLoanAccount())
                                 .loanId(loan.getLoanId().toString())
@@ -464,18 +464,18 @@ public class EODInterestAccuralService {
                                         + loan.getLoanId() + "]",
                                 e);
 
-                        EODAccrualRecordModel eodAccuralRecord = new EODAccrualRecordModel();
-                        eodAccuralRecord.setLoanId(loan.getLoanId());
+                        EODAccrualRecordModel eodAccrualRecord = new EODAccrualRecordModel();
+                        eodAccrualRecord.setLoanId(loan.getLoanId());
                         if(dueRepayment != null) {
-                                eodAccuralRecord.setRepaymentScheduleId(dueRepayment.getId());
+                                eodAccrualRecord.setRepaymentScheduleId(dueRepayment.getId());
                         }
-                        eodAccuralRecord.setAccrualDate(LocalDate.now());
-                        eodAccuralRecord.setAmount(accrueInterest);
-                        eodAccuralRecord.setStatus(EODStatusEnum.Failed);
-                        eodAccuralRecord.setDescription(
+                        eodAccrualRecord.setAccrualDate(LocalDate.now());
+                        eodAccrualRecord.setAmount(accrueInterest);
+                        eodAccrualRecord.setStatus(EODStatusEnum.Failed);
+                        eodAccrualRecord.setDescription(
                                 "Failed to accrue interest for loan ID [" + loan.getLoanId() + "]"
                                         + CommonUtil.getStackTraceAsString(e, 4));
-                        eodAccrualRecordRepository.save(eodAccuralRecord);
+                        eodAccrualRecordRepository.save(eodAccrualRecord);
 
                         eodLogDataDto.setActivityStatus(EODStatusEnum.Failed.name());
                         eodLogDataDto.setLogMessage(eodMessage.append(String.format(
@@ -484,7 +484,7 @@ public class EODInterestAccuralService {
                                 productResponseDto != null ? productResponseDto.getResponseData().getName() : "")).toString());
                         eodLogDataDto.setTotalFailed(1);
 
-                        EODAccuralLogObjectDto eodLogObjectDto = EODAccuralLogObjectDto.builder()
+                        EODAccrualLogObjectDto eodLogObjectDto = EODAccrualLogObjectDto.builder()
                                 .calculatedInterest(accrueInterest)
                                 .loanAccountNumber(loan.getLoanAccount())
                                 .loanId(loan.getLoanId().toString())
@@ -563,10 +563,10 @@ public class EODInterestAccuralService {
 
                         eodActivityLoggingClient.logEODActivity(eodLogDto);
 
-                        log.info("logging EOC accural activity {}", eodLogDto.toString());
+                        log.info("logging EOC accrual activity {}", eodLogDto.toString());
 
                 } catch (Exception ex) {
-                        log.info("Error logging EOC accural activity {}", ex.getMessage());
+                        log.info("Error logging EOC accrual activity {}", ex.getMessage());
                 }
 
         }

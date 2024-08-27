@@ -14,7 +14,7 @@ import lombok.Setter;
 @Getter
 @Setter
 @Entity
-@Table(name = "lm_eod_accural_record")
+@Table(name = "lm_eod_accrual_record")
 public class EODAccrualRecordModel {
     private static final long serialVersionUID = 1L;
 
@@ -32,7 +32,7 @@ public class EODAccrualRecordModel {
     @Column(name = "lm_repayment_schedule_id")
     private UUID repaymentScheduleId;
 
-    @Column(name = "lm_accural_date")
+    @Column(name = "lm_accrual_date")
     private LocalDate accrualDate;
 
     @Column(name = "lm_amount")
