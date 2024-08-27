@@ -20,10 +20,15 @@ import com.bazaratech.seabaas.exceptions.InternalErrorException;
 import com.bazaratech.seabaas.exceptions.LoanRepaymentException;
 import com.bazaratech.seabaas.services.model.RepaymentProcessingResult;
 import com.bazaratech.seabaas.services.model.RepaymentTransactionProcessingResult;
+import lombok.AllArgsConstructor;
+import lombok.RequiredArgsConstructor;
 import org.apache.commons.lang.StringUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.BeanUtils;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.core.task.AsyncTaskExecutor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.task.DelegatingSecurityContextAsyncTaskExecutor;
 import org.springframework.stereotype.Service;
@@ -77,11 +82,9 @@ public class EODLoanRepaymentService {
         private final ChargeDetailRetriever chargeDetailsRetriever;
         private final ObjectMapper objectMapper;
 
-        private final DelegatingSecurityContextAsyncTaskExecutor eodAsyncExecutor;
-
-
-        // private String EodStatus;
-        // private String EodMessage;
+        @Autowired
+        @Qualifier("eodAsyncExecutor")
+        private AsyncTaskExecutor eodAsyncExecutor;
 
         public EODLoanRepaymentService(EODRepaymentRecordRepository eodRecordRepository,
                                        LoanRepository loanRepository, LoanDisbursementService loanDisbursementService,
@@ -91,7 +94,7 @@ public class EODLoanRepaymentService {
                                        EODActivityLoggingClient eodActivityLoggingClient,
                                        ObjectMapper objectMapper,
                                        LoanRepaymentScheduleRepository loanRepaymentScheduleRepository,
-                                       TaxDetailRetriever taxDetailRetriever, ChargeDetailRetriever chargeDetailsRetriever, DelegatingSecurityContextAsyncTaskExecutor eodAsyncExecutor) {
+                                       TaxDetailRetriever taxDetailRetriever, ChargeDetailRetriever chargeDetailsRetriever) {
                 this.eodRecordRepository = eodRecordRepository;
                 this.loanRepository = loanRepository;
                 this.loanDisbursementService = loanDisbursementService;
@@ -103,7 +106,6 @@ public class EODLoanRepaymentService {
                 this.taxDetailRetriever = taxDetailRetriever;
                 this.chargeDetailsRetriever = chargeDetailsRetriever;
                 this.objectMapper = objectMapper;
-                this.eodAsyncExecutor = eodAsyncExecutor;
         }
 
         public void processEODForDueRepayments(List<LoanRepaymentScheduleModel> dueLoanRepayments,
@@ -129,7 +131,7 @@ public class EODLoanRepaymentService {
                         // Process by loan id to prevent concurrent modification on the same loan
                         for (Map.Entry<UUID, List<LoanRepaymentScheduleModel>> entry : dueLoanRepaymeentsByLoanId
                                         .entrySet()) {
-                                CompletableFuture<Void> future = CompletableFuture.runAsync(() -> {
+                                CompletableFuture<Void> future = eodAsyncExecutor.submitCompletable(() -> {
 
                                         UUID loanId = entry.getKey();
 
@@ -264,13 +266,13 @@ public class EODLoanRepaymentService {
                                                         count[0] += 1;
                                                 }
                                         }
-                                }, eodAsyncExecutor);
+                                });
                                 futures.add(future);
                         }
                         // Wait for all futures to complete
                         CompletableFuture<Void> allOf = CompletableFuture.allOf(futures.toArray(new CompletableFuture[0]));
 
-                        allOf.get();  // This will block until all futures are complete
+                        allOf.join();  // This will block until all futures are complete
                         log.info("executing EODLoanRepaymentService | processEODForDueRepayments | all loan repayments have been now been processed");
 
                 } catch (Exception ex) {
