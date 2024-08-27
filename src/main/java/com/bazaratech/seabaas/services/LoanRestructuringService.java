@@ -566,9 +566,9 @@ public class LoanRestructuringService {
 
             journalResponseStatus = loanDisbursementService.postJournalEntry(transactionJournalDto);
 
-            log.info("LoanLiquidationService | processed loan restructuring journal posting successfully | {}", journalResponseStatus.getJournal_response_body());
+            log.info("LoanRestructuringService | processed loan restructuring journal posting successfully | {}", journalResponseStatus.getJournal_response_body());
         } catch (Exception e) {
-            log.error("LoanLiquidationService | Error processing loan restructuring journal posting", e);
+            log.error("LoanRestructuringService | Error processing loan restructuring journal posting", e);
             throw e;
         }
     }
@@ -638,7 +638,7 @@ public class LoanRestructuringService {
                 if (ledger.getType().equalsIgnoreCase("Credit")) {
                     TransactionJournalDto.CreditEntries creditEntry = TransactionJournalDto.CreditEntries.builder()
                             .creditAccountNumber(ledger.getAccountNumber())
-                            .creditNarration(String.format("%s - Loan: %s - Loan Ref: %s", AccountEventEnum.PenaltyRepayment, oldLoan.getProductName(), oldLoan.getLoanAccount()))
+                            .creditNarration(String.format("%s - Loan: %s - Loan Ref: %s", AccountEventEnum.InterestRepayment, oldLoan.getProductName(), oldLoan.getLoanAccount()))
                             .creditAmount(roundBigDecimalAmount(interestAccrued))
                             .build();
 
