@@ -23,6 +23,7 @@ import org.json.JSONArray;
 import org.json.JSONObject;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.core.task.AsyncTaskExecutor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.scheduling.annotation.Async;
 import org.springframework.security.concurrent.DelegatingSecurityContextExecutorService;
@@ -71,7 +72,7 @@ public class EmailNotificationService {
     @Value("${notifications.email.templateCodes.loan-modified-template}")
     private String loanModifiedTemplate;
 
-    private final DelegatingSecurityContextAsyncTaskExecutor notificationTaskExecutor;
+    private final AsyncTaskExecutor notificationTaskExecutor;
 
     @Autowired
     public EmailNotificationService(final ObjectMapper objectMapper, final LoanRepaymentScheduleRepository loanRepaymentScheduleRepository,
@@ -80,7 +81,7 @@ public class EmailNotificationService {
                                     final InAppNotificationService inAppNotificationService,
                                     final LoanRepaymentScheduleService repaymentScheduleService,
                                     final RetrieveAllUsersByUserIdsService retrieveAllUsersByUserIdsService,
-                                    final RetrieveAllUsersByPermissionService retrieveAllUsersByPermissionService, CommonUtil commonUtil, DelegatingSecurityContextAsyncTaskExecutor notificationTaskExecutor) {
+                                    final RetrieveAllUsersByPermissionService retrieveAllUsersByPermissionService, CommonUtil commonUtil, AsyncTaskExecutor notificationTaskExecutor) {
         this.emailNotificationSender = emailNotificationSender;
         this.emailNotificationsRepository = emailNotificationsRepository;
         this.objectMapper = objectMapper;

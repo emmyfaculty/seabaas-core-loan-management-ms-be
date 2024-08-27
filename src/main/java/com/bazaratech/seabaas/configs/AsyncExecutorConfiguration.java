@@ -5,6 +5,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Primary;
+import org.springframework.core.task.AsyncTaskExecutor;
 import org.springframework.core.task.TaskExecutor;
 import org.springframework.scheduling.annotation.EnableAsync;
 import org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor;
@@ -31,14 +32,14 @@ public class AsyncExecutorConfiguration {
      */
     @Bean
     @Primary
-    public DelegatingSecurityContextAsyncTaskExecutor asyncTaskExecutor() {
+    public AsyncTaskExecutor asyncTaskExecutor() {
         SecurityContextHolder.setStrategyName(SecurityContextHolder.MODE_INHERITABLETHREADLOCAL);
 
         ThreadPoolTaskExecutor executor = new ThreadPoolTaskExecutor();
         executor.setCorePoolSize(Runtime.getRuntime().availableProcessors());
         executor.setMaxPoolSize(Runtime.getRuntime().availableProcessors() * Integer.parseInt(propConfigs.getNumberOfThreads()));
-
         executor.initialize();
+
         return new DelegatingSecurityContextAsyncTaskExecutor(executor);
     }
 
@@ -47,20 +48,33 @@ public class AsyncExecutorConfiguration {
      * We should have a dedicated async service for managing EOC activity
      * @return
      */
-    @Bean(name = "eodAsyncExecutor")
-    public DelegatingSecurityContextAsyncTaskExecutor eodAsyncExecutor() {
+
+
+    @Bean
+    public ThreadPoolTaskExecutor threadPoolTaskExecutor() {
         SecurityContextHolder.setStrategyName(SecurityContextHolder.MODE_INHERITABLETHREADLOCAL);
 
         ThreadPoolTaskExecutor executor = new ThreadPoolTaskExecutor();
         executor.setCorePoolSize(Runtime.getRuntime().availableProcessors());
         executor.setMaxPoolSize(Runtime.getRuntime().availableProcessors() * Integer.parseInt(propConfigs.getNumberOfThreads()));
+
         executor.setThreadNamePrefix("EOD-Thread-Executor-");
         executor.initialize();
-        return new DelegatingSecurityContextAsyncTaskExecutor(executor);
+
+        // no need to invoke initialize because it is an initializing bean
+        // which automatically invokes afterPropertiesSet which in turn
+        // invokes initialize
+        return executor;
+    }
+
+    @Bean(name = "eodAsyncExecutor")
+    public AsyncTaskExecutor eodAsyncExecutor(ThreadPoolTaskExecutor delegate) {
+
+        return new DelegatingSecurityContextAsyncTaskExecutor(delegate);
     }
 
     @Bean(name = "notificationTaskExecutor")
-    public DelegatingSecurityContextAsyncTaskExecutor notificationTaskExecutor() {
+    public AsyncTaskExecutor notificationTaskExecutor() {
         SecurityContextHolder.setStrategyName(SecurityContextHolder.MODE_INHERITABLETHREADLOCAL);
         log.debug("Creating Async Task Executor with security context propagation");
 

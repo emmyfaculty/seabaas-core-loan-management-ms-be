@@ -22,10 +22,14 @@ import com.bazaratech.seabaas.services.model.AccrualTransactionProcessingResult;
 import com.bazaratech.seabaas.util.CommonUtil;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
+import lombok.RequiredArgsConstructor;
 import org.apache.commons.lang.StringUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.BeanUtils;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.core.task.AsyncTaskExecutor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.task.DelegatingSecurityContextAsyncTaskExecutor;
 import org.springframework.stereotype.Service;
@@ -59,18 +63,17 @@ public class EODInterestAccrualService {
         private final AccountManagementClient accountManagementClient;
         private final EODActivityLoggingClient eodActivityLoggingClient;
 
-        private final DelegatingSecurityContextAsyncTaskExecutor eodAsyncExecutor;
-
-
+        @Autowired
+        @Qualifier("eodAsyncExecutor")
+        private AsyncTaskExecutor eodAsyncExecutor;
 
         public EODInterestAccrualService(EODAccrualRecordRepository eodAccrualRecordRepository,
                                          LoanRepository loanRepository, LoanRepaymentScheduleRepository loanRepaymentScheduleRepository,
-
                                          RetrieveProductCreditFactoryDetails productDetails,
                                          ObjectMapper objectMapper, LoanDisbursementService loanDisbursementService,
                                          AccountRetrieverClient accountRetrieverClient,
                                          AccountManagementClient accountManagementClient,
-                                         EODActivityLoggingClient eodActivityLoggingClient, DelegatingSecurityContextAsyncTaskExecutor eodAsyncExecutor) {
+                                         EODActivityLoggingClient eodActivityLoggingClient) {
                 this.eodAccrualRecordRepository = eodAccrualRecordRepository;
                 this.loanRepository = loanRepository;
                 this.loanRepaymentScheduleRepository = loanRepaymentScheduleRepository;
@@ -80,8 +83,8 @@ public class EODInterestAccrualService {
                 this.accountRetrieverClient = accountRetrieverClient;
                 this.accountManagementClient = accountManagementClient;
                 this.eodActivityLoggingClient = eodActivityLoggingClient;
-            this.eodAsyncExecutor = eodAsyncExecutor;
         }
+
 
         public void processInterestAccrualForDisbursedLoans(List<LoanModel> disbursedLoans,
                                                             EODRunTriggerDto eodRunTriggerDto, Map<UUID, ProductResponseDto> inMemoryProductCache) {
@@ -100,9 +103,10 @@ public class EODInterestAccrualService {
 
                         final int[] count = {0};
                         final boolean[] executorIsLast = {false};
-                        //disbursedLoans.parallelStream().forEach(loan -> {
+                  
                         for(LoanModel loan : disbursedLoans) {
-                                CompletableFuture<Void> future = CompletableFuture.runAsync(() -> {
+                                CompletableFuture<Void> future = eodAsyncExecutor.submitCompletable(() -> {
+
 
                                         EODLogDataDto eodLogDataDto = new EODLogDataDto();
 
@@ -143,14 +147,16 @@ public class EODInterestAccrualService {
                                         }
 
                                         count[0] += 1;
-                                }, eodAsyncExecutor);
-                                futures.add(future);
+                               });
+                               futures.add(future);
+
                         }
 
                         // Wait for all futures to complete
                         CompletableFuture<Void> allOf = CompletableFuture.allOf(futures.toArray(new CompletableFuture[0]));
 
-                        allOf.get();  // This will block until all futures are complete
+                        allOf.join();  // This will block until all futures are complete
+
                         log.info("executing EODInterestAccrualService | processInterestAccrualForDisbursedLoans | all loan accruals have been processed");
 
                 } catch(Exception ex) {
