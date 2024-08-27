@@ -108,6 +108,7 @@ public class EODInterestAccrualService {
                                 CompletableFuture<Void> future = eodAsyncExecutor.submitCompletable(() -> {
 
 
+
                                         EODLogDataDto eodLogDataDto = new EODLogDataDto();
 
                                         BeanUtils.copyProperties(eodLogDataDtoTemplate, eodLogDataDto);
@@ -149,6 +150,7 @@ public class EODInterestAccrualService {
                                         count[0] += 1;
                                });
                                futures.add(future);
+
 
                         }
 
