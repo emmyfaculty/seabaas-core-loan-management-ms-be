@@ -12,6 +12,6 @@ BEGIN
         AND column_name = 'lm_accural_date'
     ) THEN
         -- Rename the column if it exists
-        EXECUTE 'ALTER TABLE lm_eod_accrual_record RENAME COLUMN IF EXISTS lm_accural_date TO lm_accrual_date';
+        EXECUTE 'ALTER TABLE lm_eod_accrual_record RENAME COLUMN lm_accural_date TO lm_accrual_date';
     END IF;
 END $$;
