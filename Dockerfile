@@ -7,7 +7,6 @@ FROM eclipse-temurin:17-jdk-jammy
 
 ARG JAR_FILE=/home/gradle/src/build/libs/*.jar
 ARG PROFILE=${BUILDTIME_ARGS}
-
 # RUN mkdir /app
 COPY --from=build ${JAR_FILE} app.jar
 EXPOSE 80
