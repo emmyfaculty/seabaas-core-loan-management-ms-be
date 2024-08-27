@@ -189,7 +189,6 @@ public class LoanRepaymentScheduleService {
         // Create a LoanModel to generate repayment schedule on the fly
         // Copying all the other loan feilds from original loan
 
-        BigDecimal principal = request.getIsTranchRequest() ? request.getPrincipal() : BigDecimal.ZERO;
         LoanModel oldLoanRequest = loanRepository.findById(request.getLoanId())
                 .orElseThrow(() -> new NotFoundException("Loan not found"));
 
@@ -235,7 +234,7 @@ public class LoanRepaymentScheduleService {
         oldLoanRequest.setRepaymentStartDate(request.getRepaymentStartDate());
 
         return generateLoanRepaymentSchedule(oldLoanRequest, isLoanRequest,
-                isLoanModification, isPartialLiquidation, principal);
+                isLoanModification, isPartialLiquidation, request.getPrincipal());
     }
 
     public LoanRepaymentScheduleDto[] generateLoanRepaymentSchedule(LoanModel loanDetails,
@@ -344,7 +343,8 @@ public class LoanRepaymentScheduleService {
                 LoanRepaymentScheduleDto nextLoanSchedule = new LoanRepaymentScheduleDto();
                 LocalDate dueDate = repaymentDate;
                 
-                if(loanDetails.getRepaymentFrequencyStartDate() != null) {
+
+                if(loanDetails.getRepaymentStartDate() != null) {
                     dueDate = getRepayemntDueDate(loanDetails, i, dueDate);
                 } else {
                     dueDate = getRepayemntDueDate(loanDetails, i+1, repaymentDate);

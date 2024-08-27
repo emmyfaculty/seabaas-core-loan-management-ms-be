@@ -19,7 +19,7 @@ public class RepaymentScheduleRequestDto {
 
     @NotNull(message = "InterestRate cannot be null")
     private BigDecimal interestRate;
-    private Boolean isTranchRequest;
+    private Boolean isTranchRequest = false;
     @NotNull(message = "Tenor value cannot be null")
     @Min(value = 1, message = "tenorValue cannot be less than 1")
     private Integer tenorValue;
