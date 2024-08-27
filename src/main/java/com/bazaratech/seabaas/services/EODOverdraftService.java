@@ -87,7 +87,7 @@ public class EODOverdraftService {
         }
 
         public void overDraftEODActivites(List<OverdraftContractModel> activeOverdraftContracts,
-                        EODRunTriggerDto eodRunTriggerDtoAccural, EODRunTriggerDto eodRunTriggerDtoCap) {
+                        EODRunTriggerDto eodRunTriggerDtoAccrual, EODRunTriggerDto eodRunTriggerDtoCap) {
 
                 // check for expired overdraft contracts and set to expired
                 for (OverdraftContractModel overdraftContract : activeOverdraftContracts) { // change to tenor
@@ -103,11 +103,11 @@ public class EODOverdraftService {
 
                 List<OverdraftSessionModel> activeOverdraftSessions = overdraftSessionRepository
                                 .findAllByStatus("ACTIVE");
-                EODLogDataDto eodLogDataDtoTemplateAccural = initializeEODActivityLogging(eodRunTriggerDtoAccural,
+                EODLogDataDto eodLogDataDtoTemplateAccrual = initializeEODActivityLogging(eodRunTriggerDtoAccrual,
                                 activeOverdraftSessions.size(), EOD_OVERDRAFT_ACCRUALS);
 
-                EODLogDataDto eodLogDataDtoAccural = new EODLogDataDto();
-                BeanUtils.copyProperties(eodLogDataDtoTemplateAccural, eodLogDataDtoAccural);
+                EODLogDataDto eodLogDataDtoAccrual = new EODLogDataDto();
+                BeanUtils.copyProperties(eodLogDataDtoTemplateAccrual, eodLogDataDtoAccrual);
                 final int[] count = { 0 };
 
                 for (OverdraftSessionModel overdraftSession : activeOverdraftSessions) {
@@ -191,19 +191,19 @@ public class EODOverdraftService {
                         }
 
                         try {
-                                overdraftInterestAccural(overdraftSession);
+                                overdraftInterestAccrual(overdraftSession);
 
                                 eodLogObjectDto = EODOverdraftLogObjectDto.builder()
                                                 .accountNumber(null)
                                                 .contractId(overdraftSession.getOverdraftId())
                                                 .reasonForFailure(null)
                                                 .build();
-                                eodLogDataDtoAccural.setLogObjects(List.of(eodLogObjectDto));
-                                eodLogDataDtoAccural.setLogMessage(String.format(
-                                                "EodActivitiesService | Overdraft accural | Successful Contract id:%s",
+                                eodLogDataDtoAccrual.setLogObjects(List.of(eodLogObjectDto));
+                                eodLogDataDtoAccrual.setLogMessage(String.format(
+                                                "EodActivitiesService | Overdraft accrual | Successful Contract id:%s",
                                                 overdraftSession.getOverdraftId()));
-                                eodLogDataDtoAccural.setTotalSuccessful(1);
-                                eodLogDataDtoAccural.setActivityStatus(EODStatusEnum.Failed.name());
+                                eodLogDataDtoAccrual.setTotalSuccessful(1);
+                                eodLogDataDtoAccrual.setActivityStatus(EODStatusEnum.Failed.name());
                         } catch (Exception e) {
 
                                 eodLogObjectDto = EODOverdraftLogObjectDto.builder()
@@ -211,12 +211,12 @@ public class EODOverdraftService {
                                                 .contractId(overdraftSession.getOverdraftId())
                                                 .reasonForFailure(e.getMessage())
                                                 .build();
-                                eodLogDataDtoAccural.setLogObjects(List.of(eodLogObjectDto));
-                                eodLogDataDtoAccural.setLogMessage(String.format(
-                                                "EodActivitiesService | Overdraft accural | Failed Contract id:%s",
+                                eodLogDataDtoAccrual.setLogObjects(List.of(eodLogObjectDto));
+                                eodLogDataDtoAccrual.setLogMessage(String.format(
+                                                "EodActivitiesService | Overdraft accrual | Failed Contract id:%s",
                                                 e.getLocalizedMessage()));
-                                eodLogDataDtoAccural.setTotalFailed(1);
-                                eodLogDataDtoAccural.setActivityStatus(EODStatusEnum.Successful.name());
+                                eodLogDataDtoAccrual.setTotalFailed(1);
+                                eodLogDataDtoAccrual.setActivityStatus(EODStatusEnum.Successful.name());
 
                         } finally {
                                 count[0] += 1;
@@ -359,12 +359,12 @@ public class EODOverdraftService {
                                 log.error("Overdraft Session | Implementing roll over specification:" + e);
                         }
 
-                        eodLogDataDtoAccural.setHasActivityRunEnded(executorIsLast);
-                        eodLogDataDtoAccural.setActivityName(EOD_OVERDRAFT_ACCRUALS);
-                        eodLogDataDtoAccural.setTimeStamp(LocalDateTime.now());
-                        eodLogDataDtoAccural.setLogObjects(List.of(eodLogObjectDto));
+                        eodLogDataDtoAccrual.setHasActivityRunEnded(executorIsLast);
+                        eodLogDataDtoAccrual.setActivityName(EOD_OVERDRAFT_ACCRUALS);
+                        eodLogDataDtoAccrual.setTimeStamp(LocalDateTime.now());
+                        eodLogDataDtoAccrual.setLogObjects(List.of(eodLogObjectDto));
 
-                        logEODActivity(eodLogDataDtoAccural);
+                        logEODActivity(eodLogDataDtoAccrual);
 
                 }
 
@@ -502,7 +502,7 @@ public class EODOverdraftService {
 
         }
 
-        public void overdraftInterestAccural(OverdraftSessionModel overdraftSession) {
+        public void overdraftInterestAccrual(OverdraftSessionModel overdraftSession) {
 
                 Optional<OverdraftContractModel> overdraftContractPromise = overdraftContractRepository
                                 .findById(overdraftSession.getOverdraftId());
@@ -577,7 +577,7 @@ public class EODOverdraftService {
                                 overdraftSession.setLastEodDate(LocalDateTime.now());
 
                                 if (overDraftInterest.compareTo(BigDecimal.ZERO) > 0) {
-                                        postJournalInterestAccural(overdraftContract, overDraftInterest);
+                                        postJournalInterestAccrual(overdraftContract, overDraftInterest);
                                 }
 
                         } catch (Exception e) {
@@ -644,15 +644,15 @@ public class EODOverdraftService {
 
                         eodActivityLoggingClient.logEODActivity(eodLogDto);
 
-                        log.info("logging EOC accural activity {}", eodLogDto.toString());
+                        log.info("logging EOC accrual activity {}", eodLogDto.toString());
 
                 } catch (Exception ex) {
-                        log.info("Error logging EOC accural activity {}", ex.getMessage());
+                        log.info("Error logging EOC accrual activity {}", ex.getMessage());
                 }
 
         }
 
-        private void postJournalInterestAccural(OverdraftContractModel overdraft, BigDecimal amount) throws Exception {
+        private void postJournalInterestAccrual(OverdraftContractModel overdraft, BigDecimal amount) throws Exception {
 
                 List<TransactionJournalDto.CreditEntries> creditEntries = new ArrayList<>();
                 List<TransactionJournalDto.DebitEntries> debitEntries = new ArrayList<>();
@@ -715,10 +715,10 @@ public class EODOverdraftService {
 
                         JournalResponseStatus response = loanDisbursementService
                                         .postJournalEntry(transactionJournalDto);
-                        log.info("Overdraft Interest Accural | Overdraft Interest journal posted | ", response);
+                        log.info("Overdraft Interest Accrual | Overdraft Interest journal posted | ", response);
 
                 } catch (Exception e) {
-                        log.error("Overdraft Interest Accural | Overdraft Interest journal  | " + amount + " ", e);
+                        log.error("Overdraft Interest Accrual | Overdraft Interest journal  | " + amount + " ", e);
                         throw e;
                 }
         }

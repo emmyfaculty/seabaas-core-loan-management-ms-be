@@ -15,7 +15,6 @@ import com.bazaratech.seabaas.dto.request.TransactionJournalDto.CreditEntries;
 import com.bazaratech.seabaas.dto.request.TransactionJournalDto.DebitEntries;
 import com.bazaratech.seabaas.dto.response.JournalResponseStatus;
 import com.bazaratech.seabaas.enums.AccountEventEnum;
-import com.bazaratech.seabaas.enums.LoanRepaymentPattern;
 import com.bazaratech.seabaas.enums.LoanRepaymentStatus;
 import com.bazaratech.seabaas.enums.LoanStatus;
 import com.bazaratech.seabaas.enums.LoanTypesEnum;
@@ -61,7 +60,7 @@ public class EODService {
         private final LoanRequestRepository loanRequestRepository;
         private final OverdraftService overdraftService;
         private final PerfomanceConfigurationRepository performanceConfigurationRepository;
-        private final EODInterestAccuralService eodInterestAccuralService;
+        private final EODInterestAccrualService eodInterestAccrualService;
         private final EODLoanRepaymentService eodLoanRepaymentService;
 
         private final LoanTranchRepository loanTranchRepository;
@@ -202,7 +201,7 @@ public class EODService {
                                                                                 .getAccountingEntry(),
                                                                 AccountEventEnum.PenaltyAccrual);
 
-                                postPenaltyAccuralJournal(loan, penalty, accessToken, accountingEntry.get());
+                                postPenaltyAccrualJournal(loan, penalty, accessToken, accountingEntry.get());
 
                         }
 
@@ -241,8 +240,8 @@ public class EODService {
 
         ///////////////////////////////////////////////////////////////////////////////////////////////////
 
-        private void postPenaltyAccuralJournal(LoanModel loan, BigDecimal penalty, String accessToken,
-                        AccountingEntryDto accountingEntry) {
+        private void postPenaltyAccrualJournal(LoanModel loan, BigDecimal penalty, String accessToken,
+                                               AccountingEntryDto accountingEntry) {
 
                 List<TransactionJournalDto.CreditEntries> creditEntries = new ArrayList<>();
                 List<TransactionJournalDto.DebitEntries> debitEntries = new ArrayList<>();
