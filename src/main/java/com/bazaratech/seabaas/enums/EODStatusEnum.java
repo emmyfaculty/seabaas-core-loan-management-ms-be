@@ -4,5 +4,5 @@ public enum EODStatusEnum {
     Successful,
     Failed,
     FAILED,
-    SUCCESSFUL
+    SUCCESS
 }
