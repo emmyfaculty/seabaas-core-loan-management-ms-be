@@ -20,6 +20,8 @@ import com.bazaratech.seabaas.exceptions.InternalErrorException;
 import com.bazaratech.seabaas.exceptions.LoanRepaymentException;
 import com.bazaratech.seabaas.services.model.RepaymentProcessingResult;
 import com.bazaratech.seabaas.services.model.RepaymentTransactionProcessingResult;
+import lombok.AllArgsConstructor;
+import lombok.RequiredArgsConstructor;
 import org.apache.commons.lang.StringUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -63,6 +65,7 @@ import com.bazaratech.seabaas.util.CommonUtil;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
 @Service
+@RequiredArgsConstructor
 public class EODLoanRepaymentService {
         private final Logger log = LoggerFactory.getLogger(this.getClass());
         private final EODRepaymentRecordRepository eodRecordRepository;
@@ -78,33 +81,6 @@ public class EODLoanRepaymentService {
         private final ObjectMapper objectMapper;
 
         private final DelegatingSecurityContextAsyncTaskExecutor eodAsyncExecutor;
-
-
-        // private String EodStatus;
-        // private String EodMessage;
-
-        public EODLoanRepaymentService(EODRepaymentRecordRepository eodRecordRepository,
-                                       LoanRepository loanRepository, LoanDisbursementService loanDisbursementService,
-                                       RetrieveProductCreditFactoryDetails productDetails,
-                                       AccountRetrieverClient accountRetrieverClient,
-                                       AccountManagementClient accountManagementClient,
-                                       EODActivityLoggingClient eodActivityLoggingClient,
-                                       ObjectMapper objectMapper,
-                                       LoanRepaymentScheduleRepository loanRepaymentScheduleRepository,
-                                       TaxDetailRetriever taxDetailRetriever, ChargeDetailRetriever chargeDetailsRetriever, DelegatingSecurityContextAsyncTaskExecutor eodAsyncExecutor) {
-                this.eodRecordRepository = eodRecordRepository;
-                this.loanRepository = loanRepository;
-                this.loanDisbursementService = loanDisbursementService;
-                this.productDetails = productDetails;
-                this.accountRetrieverClient = accountRetrieverClient;
-                this.accountManagementClient = accountManagementClient;
-                this.eodActivityLoggingClient = eodActivityLoggingClient;
-                this.loanRepaymentScheduleRepository = loanRepaymentScheduleRepository;
-                this.taxDetailRetriever = taxDetailRetriever;
-                this.chargeDetailsRetriever = chargeDetailsRetriever;
-                this.objectMapper = objectMapper;
-                this.eodAsyncExecutor = eodAsyncExecutor;
-        }
 
         public void processEODForDueRepayments(List<LoanRepaymentScheduleModel> dueLoanRepayments,
                                                EODRunTriggerDto eodRunTriggerDto, Map<UUID, ProductResponseDto> inMemoryProductCache) {

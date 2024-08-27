@@ -22,6 +22,8 @@ import com.bazaratech.seabaas.services.model.AccrualTransactionProcessingResult;
 import com.bazaratech.seabaas.util.CommonUtil;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
+import lombok.AllArgsConstructor;
+import lombok.RequiredArgsConstructor;
 import org.apache.commons.lang.StringUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -43,6 +45,7 @@ import static com.bazaratech.seabaas.util.Constants.*;
 import static com.bazaratech.seabaas.util.DateTimeUtil.getUTCDateTimeStamp;
 
 @Service
+@RequiredArgsConstructor
 public class EODInterestAccrualService {
 
         private static final Logger log = LoggerFactory.getLogger(EODInterestAccrualService.class);
@@ -58,30 +61,7 @@ public class EODInterestAccrualService {
         private final AccountRetrieverClient accountRetrieverClient;
         private final AccountManagementClient accountManagementClient;
         private final EODActivityLoggingClient eodActivityLoggingClient;
-
         private final DelegatingSecurityContextAsyncTaskExecutor eodAsyncExecutor;
-
-
-
-        public EODInterestAccrualService(EODAccrualRecordRepository eodAccrualRecordRepository,
-                                         LoanRepository loanRepository, LoanRepaymentScheduleRepository loanRepaymentScheduleRepository,
-
-                                         RetrieveProductCreditFactoryDetails productDetails,
-                                         ObjectMapper objectMapper, LoanDisbursementService loanDisbursementService,
-                                         AccountRetrieverClient accountRetrieverClient,
-                                         AccountManagementClient accountManagementClient,
-                                         EODActivityLoggingClient eodActivityLoggingClient, DelegatingSecurityContextAsyncTaskExecutor eodAsyncExecutor) {
-                this.eodAccrualRecordRepository = eodAccrualRecordRepository;
-                this.loanRepository = loanRepository;
-                this.loanRepaymentScheduleRepository = loanRepaymentScheduleRepository;
-                this.productDetails = productDetails;
-                this.objectMapper = objectMapper;
-                this.loanDisbursementService = loanDisbursementService;
-                this.accountRetrieverClient = accountRetrieverClient;
-                this.accountManagementClient = accountManagementClient;
-                this.eodActivityLoggingClient = eodActivityLoggingClient;
-            this.eodAsyncExecutor = eodAsyncExecutor;
-        }
 
         public void processInterestAccrualForDisbursedLoans(List<LoanModel> disbursedLoans,
                                                             EODRunTriggerDto eodRunTriggerDto, Map<UUID, ProductResponseDto> inMemoryProductCache) {
@@ -100,7 +80,6 @@ public class EODInterestAccrualService {
 
                         final int[] count = {0};
                         final boolean[] executorIsLast = {false};
-                        //disbursedLoans.parallelStream().forEach(loan -> {
                         for(LoanModel loan : disbursedLoans) {
                                 CompletableFuture<Void> future = CompletableFuture.runAsync(() -> {
 
