@@ -240,7 +240,7 @@ public class EODInterestAccrualService {
 
 
                         Map<Long, LoanRepaymentScheduleModel> repaymentSchedulesForAccrual = new HashMap<>();
-                        Boolean accrueOnLastScheule = false;
+                        boolean accrueOnLastScheule = false;
 
                         if (lastSchedule != null && lastSchedule.getPaymentStatus() == LoanRepaymentStatus.PAID) {
 
@@ -431,18 +431,20 @@ public class EODInterestAccrualService {
                                 txnJournalProcessingResult = postInterestAccrual(loan, interestAccruedToBePosted, productResponseDto);
                         }
 
+                        String successMessageLog = String.format("Eod Interest Accrual Service | accrual processed | Loan ID: %s | Interest Accrued: %.2f | Days to Accrue: %s | Principal Amount %.2f | Interest rate %.6f | repayment schedule %s",
+                                loan.getLoanAccount(), interestAccruedToBePosted, daysToAccrueFor, principalAmountToAccrueFor, loan.getInterestRate(),  dueRepayment.getId());
+
                         EODAccrualRecordModel eodAccrualRecord = new EODAccrualRecordModel();
                         eodAccrualRecord.setLoanId(loan.getLoanId());
                         eodAccrualRecord.setRepaymentScheduleId(dueRepayment.getId());
                         eodAccrualRecord.setAccrualDate(LocalDate.now());
                         eodAccrualRecord.setAmount(interestAccruedToBePosted);
                         eodAccrualRecord.setStatus(EODStatusEnum.Successful);
-                        eodAccrualRecord.setDescription("Interest Accrual for loan ID [" + loan.getLoanId() + "]");
+                        eodAccrualRecord.setDescription(successMessageLog);
                         eodAccrualRecordRepository.save(eodAccrualRecord);
 
                         eodLogDataDto.setActivityStatus(eodStatus);
-                        eodLogDataDto.setLogMessage(eodMessage.append(String.format("\nEodActivitiesService | accrual processed | Loan ID: %s | Interest Accrued: %.2f | Days to Accrue: %s | Principal Amount %.2f | Interest rate %.6f | repayment schedule %s",
-                                loan.getLoanAccount(), interestAccruedToBePosted, daysToAccrueFor, principalAmountToAccrueFor, loan.getInterestRate(),  dueRepayment.getId())).toString());
+                        eodLogDataDto.setLogMessage(eodMessage.append("\n").append(successMessageLog).toString());
                         eodLogDataDto.setTotalSuccessful(1);
                         EODAccrualLogObjectDto eodLogObjectDto = EODAccrualLogObjectDto.builder()
                                 .calculatedInterest(interestAccruedToBePosted)
