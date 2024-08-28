@@ -35,7 +35,7 @@ public class LoanOutstandingBalanceCalculator {
 
 
 
-    public LoanOutstandingBalanceDto calculate(LoanModel loan, String token, boolean shouldGetPrincipalBal) {
+    public LoanOutstandingBalanceDto calculate(LoanModel loan, boolean shouldGetPrincipalBal) {
 
         List<LoanRepaymentScheduleModel> loanRepaymentSchedule = loanRepaymentScheduleRepository
                 .findByLoanIdOrderByDueDateAsc(loan.getLoanId());
@@ -171,7 +171,7 @@ public class LoanOutstandingBalanceCalculator {
         BigDecimal totalPrincipalOwed = BigDecimal.ZERO;
 
         if (shouldGetPrincipalBal) {
-            totalPrincipalOwed = commonUtil.getPrincipalBalance(loan.getLoanAccount(), token);
+            totalPrincipalOwed = commonUtil.getPrincipalBalance(loan.getLoanAccount());
         }
 
 
@@ -209,7 +209,7 @@ public class LoanOutstandingBalanceCalculator {
 
     public LoanRepaymentDto formulateLoanRepaymentsDto(LoanModel loanModel) {
 
-        LoanOutstandingBalanceDto loanOutstandingBalanceDto = calculate(loanModel, getCurrentUserToken(), true);
+        LoanOutstandingBalanceDto loanOutstandingBalanceDto = calculate(loanModel, true);
 
         return LoanRepaymentDto.builder()
                 .totalPrinciple(loanModel.getPrincipal())
