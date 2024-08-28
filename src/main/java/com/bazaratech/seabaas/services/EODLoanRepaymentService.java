@@ -216,20 +216,7 @@ public class EODLoanRepaymentService {
                                                         eodLogDataDto.setTimeStamp(LocalDateTime.now());
                                                         logEODActivity(eodLogDataDto, executorIsLast);
 
-
-                                                        // Run notification if Activity has ended 
-                                                        if(executorIsLast){
-                                                                EODEndNotificationDto eodEndNotificationDto = EODEndNotificationDto.builder()
-                                                                        .ActivityRunId(eodRunTriggerDtoAccrual.getEocRunId())
-                                                                        .Status(true)
-                                                                        .CurrentlyRunningEoCId(eodRunTriggerDtoAccrual.getEocRunId())
-                                                                        .CycleId(eodRunTriggerDtoAccrual.getEocRunId())
-                                                                        .BranchCode(eodRunTriggerDtoAccrual.getBranchCode())
-                                                                        .BranchName(eodRunTriggerDtoAccrual.getBranchName())
-                                                                        .build();
-                                                                eoDActivityEndNotificationClient.logEODEndActivityNotification(eodEndNotificationDto);  
-                                                        }
-
+                                                       
 
                                                 } catch (Exception e) {
 
@@ -280,20 +267,6 @@ public class EODLoanRepaymentService {
                                                         eodLogDataDto.setLogObjects(List.of(eodLogObjectDto));
 
                                                         logEODActivity(eodLogDataDto, executorIsLast);
-
-
-                                                        // Run notification if Activity has ended 
-                                                        if(executorIsLast){
-                                                                EODEndNotificationDto eodEndNotificationDto = EODEndNotificationDto.builder()
-                                                                        .ActivityRunId(eodRunTriggerDtoAccrual.getEocRunId())
-                                                                        .Status(true)
-                                                                        .CurrentlyRunningEoCId(eodRunTriggerDtoAccrual.getEocRunId())
-                                                                        .CycleId(eodRunTriggerDtoAccrual.getEocRunId())
-                                                                        .BranchCode(eodRunTriggerDtoAccrual.getBranchCode())
-                                                                        .BranchName(eodRunTriggerDtoAccrual.getBranchName())
-                                                                        .build();
-                                                                eoDActivityEndNotificationClient.logEODEndActivityNotification(eodEndNotificationDto);  
-                                                        }
 
 
                                                 } finally {
