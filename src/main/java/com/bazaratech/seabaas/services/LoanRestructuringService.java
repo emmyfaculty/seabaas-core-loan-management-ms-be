@@ -13,6 +13,7 @@ import com.bazaratech.seabaas.dto.request.LoanRestructureRequestDto;
 import com.bazaratech.seabaas.dto.request.RequestBodyWrapperDto;
 import com.bazaratech.seabaas.dto.response.*;
 import com.bazaratech.seabaas.enums.*;
+import com.bazaratech.seabaas.enums.NotificationEventType;
 import com.bazaratech.seabaas.exceptions.BadRequestException;
 import com.bazaratech.seabaas.exceptions.LoanLiquidationException;
 import com.bazaratech.seabaas.exceptions.LoanRestructuringException;
@@ -74,6 +75,7 @@ public class LoanRestructuringService {
     private final CollateralDocumentsClient collateralDocumentsClient;
     private final AdditionalFacilityDetailsRepo additionalFacilityDetailsRepo;
     private final CommonUtil commonUtil;
+    private final EmailNotificationService emailNotificationService;
 
     @Transactional
     public ResponseBodyWrapperDto<LoanResponseBodyDto>requestLoanRestructuring(LoanRestructureRequestDto request)  {
@@ -100,7 +102,7 @@ public class LoanRestructuringService {
                     .orElseThrow(() -> new LoanRestructuringException("Loan has not been disbursed yet",
                             HttpStatus.BAD_REQUEST));
 
-            LoanOutstandingBalanceDto loanOutstandingBalanceDto = loanOutstandingBalanceCalculator.calculate(oldLoan, token, true);
+            LoanOutstandingBalanceDto loanOutstandingBalanceDto = loanOutstandingBalanceCalculator.calculate(oldLoan, true);
 
 
             validateOutstandingBalance(request.getOutstandingBalance(), loanOutstandingBalanceDto.getTotalOutstandingAmountOwed());
@@ -125,7 +127,6 @@ public class LoanRestructuringService {
                     loanCreationResp.getData().getRequestId(), request.getLoanId(), userProfileDto,
                     loanOutstandingBalanceDto);
             loanRestructuringRepository.save(loanRestructuring);
-
 
             systemsAuditUtil.populateSuccessCall(auditLogPublisherService, ""
                     ,"", LocalDateTime.now(),"Request loan restructure", "", "", "",  oldLoan.getLoanAccount(),
@@ -217,7 +218,7 @@ public class LoanRestructuringService {
                     .orElseThrow(() -> new LoanRestructuringException(
                             "Loan cannot be restructured. Kindly check loan status.", HttpStatus.BAD_REQUEST));
 
-            LoanOutstandingBalanceDto loanOutstandingBalanceDto = loanOutstandingBalanceCalculator.calculate(oldLoan, token, true);
+            LoanOutstandingBalanceDto loanOutstandingBalanceDto = loanOutstandingBalanceCalculator.calculate(oldLoan, true);
 
             if (loanOutstandingBalanceDto.getLoanRepaymentSchedule().isEmpty()) {
                 throw new LoanRestructuringException("Loan has no repayment schedule", HttpStatus.NOT_ACCEPTABLE);
@@ -261,6 +262,8 @@ public class LoanRestructuringService {
                 loanActivityState = "APPROVED LOAN RESTRUCTURING";
                 loanActivityComment = "Approved loan restructuring by ";
                 loanActivityNextAction = "CLOSED_PAID_OFF";
+
+                emailNotificationService.sendEmailNotificationUponLoanRestructuring(loanRestructuring, oldLoan, loanResponse.getLoanId());
             }
 
             loanRestructuringRepository.save(loanRestructuring);
@@ -427,7 +430,7 @@ public class LoanRestructuringService {
     }
 
     public RestructuringLoanResponseDto buildRestructureLoanResponse(LoanModel existingLoan, String token) {
-        LoanOutstandingBalanceDto loanOutstandingBalanceDto = loanOutstandingBalanceCalculator.calculate(existingLoan, token, true);
+        LoanOutstandingBalanceDto loanOutstandingBalanceDto = loanOutstandingBalanceCalculator.calculate(existingLoan, true);
         RestructuringLoanResponseDto restructuringLoanResponseDto = new RestructuringLoanResponseDto();
         restructuringLoanResponseDto
                 .setTotalOutstandingBalance(loanOutstandingBalanceDto.getTotalOutstandingAmountOwed());

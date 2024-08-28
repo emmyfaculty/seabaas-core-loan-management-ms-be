@@ -41,6 +41,8 @@ client:
         investment-collateral-lock-uri: ${INVESTMENT_COLLATERAL_LOCK_URI:/v1/Investment/lock}
         end-of-cycle-log-endpoint: ${EOC_ACTIVITY_LOG_URL:https://prod-eoc-activity-log.sterling.ng}
         end-of-cycle-log-trigger-uri: ${ENDOFCYCLE_LOG_TRIGGER_URI:/api/v1/eoc-activity-log/publish}
+        end-of-cycle-notificatiion-endpoint: ${EOC_NOTIFICATION_URL:https://endofcycle.sterling.ng}
+        end-of-cycle-notification-uri: ${ENDOFCYCLE_NOTIFICATION_URI:/EocRunNotifiers/AccrualNotifier}
         dms-fetch-collateral-endpoint: ${DOCUMENT_UPLOAD_API_URL:https://dev-document-management.sterling.ng}
         dms-fetch-collateral-uri: ${DMS_URI:/api/v1/docs}
         customer-management-endpoint: ${CUSTOMER_MGMT_API_URL:https://customer-management-api.sterling.ng}
@@ -171,6 +173,7 @@ notifications:
             loan-request-rejected-template: ${LOAN_REQUEST_REJECTED_TEMPLATE:loan-request-rejected}
             loan-disbursement-customer-template: ${LOAN_DISBURSEMENT_CUSTOMER_TEMPLATE:loan-disbursement}
             loan-modified-template: ${LOAN_MODIFIED_TEMPLATE:loan-modified-template}
+            loan-restructure-template: ${LOAN_RESTRUCTURE_TEMPLATE:loan-restructure}
     in-app:
         new-loans-req-msg-template: ${NEW_LOANS_REQ_MSG_TEMPLATE:Hello, you have %s new loan request assigned to you} # %s is placeholder for total number of requests assigned for review
         loans-pending-approval-msg-template: ${LOANS_PENDING_APPROVAL_MSG_TEMPLATE:Hello, %s loan request(s) have been approved.} # %s is placeholder for total number of requests assigned for approval

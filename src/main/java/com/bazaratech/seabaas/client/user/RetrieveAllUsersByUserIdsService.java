@@ -9,6 +9,8 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Service;
+
+import java.util.Arrays;
 import java.util.List;
 
 import static com.bazaratech.seabaas.util.CommonUtil.prependBearerToAccessToken;
@@ -37,7 +39,9 @@ public class RetrieveAllUsersByUserIdsService {
                 if (response.getBody() != null && response.getBody().has("data")) {
                     String data = response.getBody().get("data").toString();
                     UserProfileDto[] users = objectMapper.readValue(data, UserProfileDto[].class);
-                    return users;
+                    return Arrays.stream(users).filter(userProfileDto -> !userProfileDto.getIs_superuser() &&
+                                    userProfileDto.getIs_active() && !userProfileDto.getIs_locked())
+                            .toArray(UserProfileDto[]::new);
                 }
             } else if (response.getStatusCode().is4xxClientError()) {
                 log.error("FetchAllUsersByUserIdsClient | fetchAllUsersByUsersIds | Invalid or expired token");
