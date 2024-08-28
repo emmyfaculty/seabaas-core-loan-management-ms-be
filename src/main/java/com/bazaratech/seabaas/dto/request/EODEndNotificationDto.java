@@ -16,9 +16,9 @@ import lombok.Getter;
 public class EODEndNotificationDto {
 
     private String ActivityRunId;
-    private Boolean Status;
-    private UUID CurrentlyRunningEoCId;
-    private UUID CycleId;
+    private boolean Status;
+    private String CurrentlyRunningEoCId;
+    private String CycleId;
     private String BranchCode;
     private String BranchName;
 

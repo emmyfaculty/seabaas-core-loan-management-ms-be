@@ -368,7 +368,7 @@ public class EODOverdraftService {
                         eodLogDataDtoAccrual.setTimeStamp(LocalDateTime.now());
                         eodLogDataDtoAccrual.setLogObjects(List.of(eodLogObjectDto));
 
-                        logEODActivity(eodLogDataDtoAccrual);
+                        logEODActivity(eodLogDataDtoAccrual, executorIsLast);
 
                         // Run notification if Activity has ended 
                         if(executorIsLast){
@@ -440,7 +440,7 @@ public class EODOverdraftService {
                         eodLogDataDtoCapitalization.setTimeStamp(LocalDateTime.now());
                         eodLogDataDtoCapitalization.setLogObjects(List.of(eodLogObjectDtoCap));
 
-                        logEODActivity(eodLogDataDtoCapitalization);
+                        logEODActivity(eodLogDataDtoCapitalization, executorIsLast);
 
                         // Run notification if Activity has ended 
                         if(executorIsLast){
@@ -657,13 +657,13 @@ public class EODOverdraftService {
                 eodLogDataDto.setLogMessage(String.format("Initiated %s EOD Process", activityName));
                 eodLogDataDto.setTimeStamp(LocalDateTime.now());
 
-                logEODActivity(eodLogDataDto);
+                logEODActivity(eodLogDataDto, false);
 
                 return eodLogDataDtoTemplate;
 
         }
 
-        public void logEODActivity(EODLogDataDto eodLogDataDto) {
+        public void logEODActivity(EODLogDataDto eodLogDataDto, boolean hasActivityRunEnded) {
 
                 try {
                         EODLogDto eodLogDto = new EODLogDto();
@@ -675,6 +675,20 @@ public class EODOverdraftService {
                         eodActivityLoggingClient.logEODActivity(eodLogDto);
 
                         log.info("logging EOC accrual activity {}", eodLogDto.toString());
+
+                        
+                        // Run notification if Activity has ended 
+                        if(hasActivityRunEnded){
+                                EODEndNotificationDto eodEndNotificationDto = EODEndNotificationDto.builder()
+                                        .ActivityRunId(eodLogDataDto.getEocRunId())
+                                        .Status(true)
+                                        .CurrentlyRunningEoCId(eodLogDataDto.getEocRunId())
+                                        .CycleId(eodLogDataDto.getEocRunId())
+                                        .BranchCode(eodLogDataDto.getBranchCode())
+                                        .BranchName(eodLogDataDto.getBranchName())
+                                        .build();
+                                eoDActivityEndNotificationClient.logEODEndActivityNotification(eodEndNotificationDto);  
+                        }
 
                 } catch (Exception ex) {
                         log.info("Error logging EOC accrual activity {}", ex.getMessage());

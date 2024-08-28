@@ -214,7 +214,8 @@ public class EODLoanRepaymentService {
                                                         eodLogDataDto.setHasActivityRunEnded(executorIsLast);
                                                         eodLogDataDto.setActivityName(EOD_LOAN_REPAYMENTS);
                                                         eodLogDataDto.setTimeStamp(LocalDateTime.now());
-                                                        logEODActivity(eodLogDataDto);
+                                                        logEODActivity(eodLogDataDto, executorIsLast);
+
 
                                                         // Run notification if Activity has ended 
                                                         if(executorIsLast){
@@ -278,7 +279,8 @@ public class EODLoanRepaymentService {
                                                         eodLogDataDto.setTimeStamp(LocalDateTime.now());
                                                         eodLogDataDto.setLogObjects(List.of(eodLogObjectDto));
 
-                                                        logEODActivity(eodLogDataDto);
+                                                        logEODActivity(eodLogDataDto, executorIsLast);
+
 
                                                         // Run notification if Activity has ended 
                                                         if(executorIsLast){
@@ -942,22 +944,35 @@ public class EODLoanRepaymentService {
                 eodLogDataDto.setLogMessage(String.format("Initiated %s EOD Process", activityName));
                 eodLogDataDto.setTimeStamp(LocalDateTime.now());
 
-                logEODActivity(eodLogDataDto);
+                logEODActivity(eodLogDataDto, false);
 
                 return eodLogDataDtoTemplate;
 
         }
 
-        public void logEODActivity(EODLogDataDto eodLogDataDto) {
+        public void logEODActivity(EODLogDataDto eodLogDataDto, boolean hasActivityRunEnded) {
 
                 try {
                         EODLogDto eodLogDto = new EODLogDto();
 
                         eodLogDataDto.setTimeStamp(LocalDateTime.now());
-
                         eodLogDto.setLogData(List.of(eodLogDataDto));
 
                         eodActivityLoggingClient.logEODActivity(eodLogDto);
+
+                        
+                       // Run notification if Activity has ended 
+                        if(hasActivityRunEnded){
+                                EODEndNotificationDto eodEndNotificationDto = EODEndNotificationDto.builder()
+                                        .ActivityRunId(eodLogDataDto.getEocRunId())
+                                        .Status(true)
+                                        .CurrentlyRunningEoCId(eodLogDataDto.getEocRunId())
+                                        .CycleId(eodLogDataDto.getEocRunId())
+                                        .BranchCode(eodLogDataDto.getBranchCode())
+                                        .BranchName(eodLogDataDto.getBranchName())
+                                        .build();
+                                eoDActivityEndNotificationClient.logEODEndActivityNotification(eodEndNotificationDto);  
+                        }
 
                         log.info("logging EOC repayment activity {}", eodLogDto.toString());
 
