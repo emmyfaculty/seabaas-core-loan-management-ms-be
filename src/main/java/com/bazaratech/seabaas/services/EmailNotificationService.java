@@ -73,6 +73,7 @@ public class EmailNotificationService {
     private String loanModifiedTemplate;
     @Value("${notifications.email.templateCodes.loan-restructure-template}")
     private String loanRestructureTemplate;
+
     private final AsyncTaskExecutor notificationTaskExecutor;
 
     @Autowired
@@ -83,6 +84,7 @@ public class EmailNotificationService {
                                     final LoanRepaymentScheduleService repaymentScheduleService,
                                     final RetrieveAllUsersByUserIdsService retrieveAllUsersByUserIdsService,
                                     CommonUtil commonUtil, AsyncTaskExecutor notificationTaskExecutor) {
+
         this.emailNotificationSender = emailNotificationSender;
         this.emailNotificationsRepository = emailNotificationsRepository;
         this.objectMapper = objectMapper;
