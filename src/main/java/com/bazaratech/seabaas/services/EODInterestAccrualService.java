@@ -6,7 +6,8 @@ import com.bazaratech.seabaas.client.account.management.AccountUpdateResponseDto
 import com.bazaratech.seabaas.client.account.retriever.AccountRetrieverClient;
 import com.bazaratech.seabaas.client.account.retriever.AccountRetrieverResponseDto;
 import com.bazaratech.seabaas.client.product.RetrieveProductCreditFactoryDetails;
-import com.bazaratech.seabaas.client.eod.EODActivityLoggingClient;
+import com.bazaratech.seabaas.client.eod.EndofCycleNotification.EODActivityEndNotificationClient;
+import com.bazaratech.seabaas.client.eod.ActivityLogging.EODActivityLoggingClient;
 import com.bazaratech.seabaas.dto.AccountingEntryDto;
 import com.bazaratech.seabaas.dto.EffectiveLoanDetailsDto;
 import com.bazaratech.seabaas.dto.ProductResponseDto;
@@ -62,6 +63,7 @@ public class EODInterestAccrualService {
         private final AccountRetrieverClient accountRetrieverClient;
         private final AccountManagementClient accountManagementClient;
         private final EODActivityLoggingClient eodActivityLoggingClient;
+        private final EODActivityEndNotificationClient eoDActivityEndNotificationClient;
 
         @Autowired
         @Qualifier("eodAsyncExecutor")
@@ -73,6 +75,7 @@ public class EODInterestAccrualService {
                                          ObjectMapper objectMapper, LoanDisbursementService loanDisbursementService,
                                          AccountRetrieverClient accountRetrieverClient,
                                          AccountManagementClient accountManagementClient,
+                                         EODActivityEndNotificationClient eoDActivityEndNotificationClient,
                                          EODActivityLoggingClient eodActivityLoggingClient) {
                 this.eodAccrualRecordRepository = eodAccrualRecordRepository;
                 this.loanRepository = loanRepository;
@@ -83,6 +86,7 @@ public class EODInterestAccrualService {
                 this.accountRetrieverClient = accountRetrieverClient;
                 this.accountManagementClient = accountManagementClient;
                 this.eodActivityLoggingClient = eodActivityLoggingClient;
+                this.eoDActivityEndNotificationClient = eoDActivityEndNotificationClient;
         }
 
 
@@ -125,6 +129,20 @@ public class EODInterestAccrualService {
                                                 eodLogDataDto.setTimeStamp(LocalDateTime.now());
                                                 logEODActivity(eodLogDataDto);
 
+                                                // Run notification if Activity has ended 
+                                                if(executorIsLast){
+                                                        EODEndNotificationDto eodEndNotificationDto = EODEndNotificationDto.builder()
+                                                                .ActivityRunId(eodRunTriggerDtoAccrual.getEocRunId())
+                                                                .Status(true)
+                                                                .CurrentlyRunningEoCId(eodRunTriggerDtoAccrual.getEocRunId())
+                                                                .CycleId(eodRunTriggerDtoAccrual.getEocRunId())
+                                                                .BranchCode(eodRunTriggerDtoAccrual.getBranchCode())
+                                                                .BranchName(eodRunTriggerDtoAccrual.getBranchName())
+                                                                .build();
+                                                        eoDActivityEndNotificationClient.logEODEndActivityNotification(eodEndNotificationDto);  
+                                                }
+
+
                                         } catch (Exception e) {
 
                                                 log.error("Error executing EODInterestAccrualService | Error processing accrual for loan %s | {} | {}", loan.getLoanAccount(), CommonUtil.getStackTraceAsString(e, 4));
@@ -143,6 +161,20 @@ public class EODInterestAccrualService {
                                                 eodLogDataDto.setHasActivityRunEnded(executorIsLast[0]);
                                                 eodLogDataDto.setTimeStamp(LocalDateTime.now());
                                                 logEODActivity(eodLogDataDto);
+
+                                                // Run notification if Activity has ended 
+                                                if(executorIsLast){
+                                                        EODEndNotificationDto eodEndNotificationDto = EODEndNotificationDto.builder()
+                                                                .ActivityRunId(eodRunTriggerDtoAccrual.getEocRunId())
+                                                                .Status(true)
+                                                                .CurrentlyRunningEoCId(eodRunTriggerDtoAccrual.getEocRunId())
+                                                                .CycleId(eodRunTriggerDtoAccrual.getEocRunId())
+                                                                .BranchCode(eodRunTriggerDtoAccrual.getBranchCode())
+                                                                .BranchName(eodRunTriggerDtoAccrual.getBranchName())
+                                                                .build();
+                                                        eoDActivityEndNotificationClient.logEODEndActivityNotification(eodEndNotificationDto);  
+                                                }
+
 
                                         }
 

@@ -5,7 +5,8 @@ import com.bazaratech.seabaas.client.account.management.AccountUpdateRequestDto;
 import com.bazaratech.seabaas.client.account.management.AccountUpdateResponseDto;
 import com.bazaratech.seabaas.client.account.retriever.AccountRetrieverClient;
 import com.bazaratech.seabaas.client.account.retriever.AccountRetrieverResponseDto;
-import com.bazaratech.seabaas.client.eod.EODActivityLoggingClient;
+import com.bazaratech.seabaas.client.eod.EndofCycleNotification.EODActivityEndNotificationClient;
+import com.bazaratech.seabaas.client.eod.ActivityLogging.EODActivityLoggingClient;
 
 import com.bazaratech.seabaas.client.product.RetrieveProductCreditFactoryDetails;
 import com.bazaratech.seabaas.client.transactions.TransactionsByAccountRetrieverClient;
@@ -58,6 +59,7 @@ public class EODOverdraftService {
         private final OverdraftService overdraftService;
         private final LoanDisbursementService loanDisbursementService;
         private final EODActivityLoggingClient eodActivityLoggingClient;
+        private final EODActivityEndNotificationClient eoDActivityEndNotificationClient;
         private final AccountRetrieverClient accountRetrieverClient;
         private final AccountManagementClient accountManagementClient;
         private final ObjectMapper objectMapper;
@@ -72,6 +74,7 @@ public class EODOverdraftService {
                         LoanDisbursementService loanDisbursementService,
                         EODActivityLoggingClient eodActivityLoggingClient,
                         AccountManagementClient accountManagementClient,
+                        EODActivityEndNotificationClient eoDActivityEndNotificationClient,
                         TransactionsByAccountRetrieverClient transactionsByAccountRetrieverClient,
                         AccountRetrieverClient accountRetrieverClient, ObjectMapper objectMapper) {
                 this.productDetails = productDetails;
@@ -84,6 +87,7 @@ public class EODOverdraftService {
                 this.objectMapper = objectMapper;
                 this.accountManagementClient = accountManagementClient;
                 this.transactionsByAccountRetrieverClient = transactionsByAccountRetrieverClient;
+                this.eoDActivityEndNotificationClient = eoDActivityEndNotificationClient;
         }
 
         public void overDraftEODActivites(List<OverdraftContractModel> activeOverdraftContracts,
@@ -366,6 +370,19 @@ public class EODOverdraftService {
 
                         logEODActivity(eodLogDataDtoAccrual);
 
+                        // Run notification if Activity has ended 
+                        if(executorIsLast){
+                                EODEndNotificationDto eodEndNotificationDto = EODEndNotificationDto.builder()
+                                                .ActivityRunId(eodRunTriggerDtoAccrual.getEocRunId())
+                                                .Status(true)
+                                                .CurrentlyRunningEoCId(eodRunTriggerDtoAccrual.getEocRunId())
+                                                .CycleId(eodRunTriggerDtoAccrual.getEocRunId())
+                                                .BranchCode(eodRunTriggerDtoAccrual.getBranchCode())
+                                                .BranchName(eodRunTriggerDtoAccrual.getBranchName())
+                                                .build();
+                                eoDActivityEndNotificationClient.logEODEndActivityNotification(eodEndNotificationDto);  
+                        }
+
                 }
 
                 EODLogDataDto eodLogDataDtoTemplateCap = initializeEODActivityLogging(eodRunTriggerDtoCap,
@@ -424,6 +441,19 @@ public class EODOverdraftService {
                         eodLogDataDtoCapitalization.setLogObjects(List.of(eodLogObjectDtoCap));
 
                         logEODActivity(eodLogDataDtoCapitalization);
+
+                        // Run notification if Activity has ended 
+                        if(executorIsLast){
+                                EODEndNotificationDto eodEndNotificationDto = EODEndNotificationDto.builder()
+                                        .ActivityRunId(eodRunTriggerDtoAccrual.getEocRunId())
+                                        .Status(true)
+                                        .CurrentlyRunningEoCId(eodRunTriggerDtoAccrual.getEocRunId())
+                                        .CycleId(eodRunTriggerDtoAccrual.getEocRunId())
+                                        .BranchCode(eodRunTriggerDtoAccrual.getBranchCode())
+                                        .BranchName(eodRunTriggerDtoAccrual.getBranchName())
+                                        .build();
+                                eoDActivityEndNotificationClient.logEODEndActivityNotification(eodEndNotificationDto);  
+                        }
 
                 }
 

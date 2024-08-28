@@ -1,5 +1,5 @@
 
-package com.bazaratech.seabaas.client.eod;
+package com.bazaratech.seabaas.client.eod.ActivityLogging;
 
 import org.springframework.cloud.openfeign.FeignClient;
 import org.springframework.http.MediaType;
