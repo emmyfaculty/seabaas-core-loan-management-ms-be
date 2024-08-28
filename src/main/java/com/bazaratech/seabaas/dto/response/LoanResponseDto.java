@@ -58,7 +58,7 @@ public class LoanResponseDto {
     private String supportingDocument;
     private String currency;
     private String channel;
-    private List<String> emails;
+    private String emails;
     private DisbursementAccountSourceEnum disbursementAccountSource;
     private InterestAccrualOptionEnum interestAccrualOption;
     private UUID productId;

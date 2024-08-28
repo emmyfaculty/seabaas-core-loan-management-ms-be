@@ -716,10 +716,10 @@ public class CommonUtil {
         return token;
     }
 
-    public BigDecimal getPrincipalBalance(String loanAccount, String accessToken) {
+    public BigDecimal getPrincipalBalance(String loanAccount) {
         try {
             ResponseEntity<AccountRetrieverResponseDto> accountDetails = accountRetrieverClient
-                    .fetchAccountDetails(loanAccount, CommonUtil.prependBearerToAccessToken(accessToken));
+                    .fetchAccountDetails(loanAccount, CommonUtil.prependBearerToAccessToken(CommonUtil.getCurrentUserToken()));
 
             return Optional.ofNullable(accountDetails.getBody())
                     .map(body -> {

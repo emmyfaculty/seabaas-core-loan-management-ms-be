@@ -193,7 +193,7 @@ public class LoanRepaymentScheduleService {
                 .orElseThrow(() -> new NotFoundException("Loan not found"));
 
         LoanOutstandingBalanceDto loanOutstandingBalanceDto = loanOutstandingBalanceCalculator
-                .calculate(oldLoanRequest, getCurrentUserToken(), true);
+                .calculate(oldLoanRequest, true);
 
         LoanTermsDto loanTermRequest = new LoanTermsDto();
         loanTermRequest.setPrincipal(request.getPrincipal());

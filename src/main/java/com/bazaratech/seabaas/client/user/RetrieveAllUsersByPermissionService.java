@@ -10,6 +10,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Service;
 
+import java.util.Arrays;
 import java.util.List;
 
 import static com.bazaratech.seabaas.util.CommonUtil.prependBearerToAccessToken;
@@ -40,7 +41,9 @@ public class RetrieveAllUsersByPermissionService {
                 if (response.getBody() != null) {
                     String result = response.getBody().get("data").get("results").toString();
                     UserProfileDto[] users = objectMapper.readValue(result, UserProfileDto[].class);
-                    return users;
+                    return Arrays.stream(users).filter(userProfileDto -> !userProfileDto.getIs_superuser() &&
+                                    userProfileDto.getIs_active() && !userProfileDto.getIs_locked())
+                            .toArray(UserProfileDto[]::new);
                 }
             } else if (response.getStatusCode().is4xxClientError()) {
                 throw new UnAuthorizedAccess("Invalid or expired token");

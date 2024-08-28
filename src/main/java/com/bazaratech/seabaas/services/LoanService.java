@@ -456,7 +456,7 @@ public class LoanService {
 
 //            validateCustomerAndProductDetails(request.getLoan(), loan);
 
-            LoanOutstandingBalanceDto loanOutstandingBalanceDto = loanOutstandingBalanceCalculator.calculate(loan, token, true);
+            LoanOutstandingBalanceDto loanOutstandingBalanceDto = loanOutstandingBalanceCalculator.calculate(loan, true);
 
             LoanRequestModel loanRequestModel = modelMapper.map(request.getLoan(), LoanRequestModel.class);
             //This check is to ensure that customer details and product details can't be changed
@@ -925,8 +925,10 @@ public class LoanService {
 
             loanRequestModel.setStatus(LoanStatus.APPROVED);
             loanRequestModel.setApplicationStage(LoanActivityState.APPROVED);
-
-
+            BigDecimal totalRepaymentAmountForOldLoan = BigDecimal.ZERO;
+            LoanOutstandingBalanceDto loanOutstandingBalanceDto = loanOutstandingBalanceCalculator.calculate(loanRecordToBeModified, true);
+            totalRepaymentAmountForOldLoan = loanRecordToBeModified.getPrincipal()
+                    .add(loanOutstandingBalanceDto.getTotalFullTermInterest());
             if (atLeastOneLoanTermChanged(loanRequestModel, loanRecordToBeModified)) {
                 //Get a copy of LoanModel for generating repayment schedule
                 LoanModel loanCopy = new LoanModel();
@@ -937,7 +939,6 @@ public class LoanService {
                 boolean tenorPeriodNotChanged = Objects.equals(loanRequestModel.getTenorPeriod(), loanRecordToBeModified.getTenorPeriod());
                 boolean tenorValueNotChanged = Objects.equals(loanRequestModel.getTenorValue(), loanRecordToBeModified.getTenorValue());
                 if (tenorPeriodNotChanged && tenorValueNotChanged) {
-                    LoanOutstandingBalanceDto loanOutstandingBalanceDto = loanOutstandingBalanceCalculator.calculate(loanRecordToBeModified, token, true);
                     loanCopy.setTenorValue(loanOutstandingBalanceDto.getRemainingRepaymentPeriods());
                     loanCopy.setRepaymentStartDate(loanRequestModel.getRepaymentStartDate() == null ?
                             loanOutstandingBalanceDto.getLastDueDate() : loanRequestModel.getRepaymentStartDate());
@@ -991,7 +992,11 @@ public class LoanService {
             LoanResponseBodyDto loanResponse = commonUtil.getLoanResponseBodyDto(updatedLoanModel);
             inAppNotificationService.generateInAppNotificationEvent(NotificationEventType.LOAN_MODIFICATION_EVENT,
                     true, updatedLoanModel.getLoanId());
-            emailNotificationService.sendEmailNotificationOnSuccessfulLoanApprovalAction(updatedLoanModel);
+            loanOutstandingBalanceDto = loanOutstandingBalanceCalculator.calculate(updatedLoanModel, true);
+            BigDecimal totalRepaymentAmountForNewLoan = updatedLoanModel.getPrincipal()
+                    .add(loanOutstandingBalanceDto.getTotalFullTermInterest());
+            emailNotificationService.sendEmailNotificationUponLoanModification(loanRecordToBeModified,
+                    updatedLoanModel, totalRepaymentAmountForOldLoan, totalRepaymentAmountForNewLoan);
             commonUtil.logLoanActivities(updatedLoanModel.getLoanId(), "APPROVED", "Loan modification reviewed by " + userProfile.getFirstname(), userProfile, "MODIFICATION", loanActivityRepository);
 
             systemsAuditUtil.populateSuccessCall(auditLogPublisherService, mapper.writeValueAsString(changedColumnNode.get("newData")), mapper.writeValueAsString(changedColumnNode.get("oldData")), startTime, "Approval of a loan modification request", "",
@@ -1147,10 +1152,8 @@ public class LoanService {
                         existingLoan.setChangedColumns(changedValues);
                         log.info("LoanService | updateLoan | Changed fields: {}", changedValues);
 
-                        LoanModel savedUpdatedLoan = loanRepository.save(existingLoan);
-                        loanResponse = commonUtil.getLoanResponseBodyDto(savedUpdatedLoan);
-                        emailNotificationService.sendEmailNotificationUponLoanModification(savedUpdatedLoan);
-
+                        LoanModel newUpdatedLoan = loanRepository.save(existingLoan);
+                        loanResponse = commonUtil.getLoanResponseBodyDto(newUpdatedLoan);
                         systemsAuditUtil.populateSuccessCall(auditLogPublisherService, mapper.writeValueAsString(changedValuesNode.get("newData")), mapper.writeValueAsString(changedValuesNode.get("oldData")), startTime, "update-loan", loanMap.toString(),
                                 "", "", loanId.toString(), request.getLoan().getPrincipal().toString(), request.getLoan().getProductId().toString(), request.getLoan().getCustomerId(), request.getLoan().getAcctNo(), httpServletRequest);
                         commonUtil.logLoanActivities(loanId, "MODIFIED", "Individual Loan updated by " + userProfile.getFirstname(), userProfile, "REVIEW", loanActivityRepository);

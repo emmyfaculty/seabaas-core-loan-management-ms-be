@@ -1,5 +1,6 @@
 package com.bazaratech.seabaas.services;
 
+import com.bazaratech.seabaas.dto.request.EODEndNotificationDto;
 import static com.bazaratech.seabaas.util.CommonUtil.*;
 import static com.bazaratech.seabaas.util.Constants.*;
 import static com.bazaratech.seabaas.util.DateTimeUtil.getUTCDateTimeStamp;
@@ -39,7 +40,8 @@ import com.bazaratech.seabaas.client.account.management.AccountUpdateResponseDto
 import com.bazaratech.seabaas.client.account.retriever.AccountRetrieverClient;
 import com.bazaratech.seabaas.client.account.retriever.AccountRetrieverResponseDto;
 import com.bazaratech.seabaas.client.charge.ChargeDetailRetriever;
-import com.bazaratech.seabaas.client.eod.EODActivityLoggingClient;
+import com.bazaratech.seabaas.client.eod.EndofCycleNotification.EODActivityEndNotificationClient;
+import com.bazaratech.seabaas.client.eod.ActivityLogging.EODActivityLoggingClient;
 import com.bazaratech.seabaas.client.product.RetrieveProductCreditFactoryDetails;
 import com.bazaratech.seabaas.client.tax.TaxDetailRetriever;
 import com.bazaratech.seabaas.dto.AccountingEntryDto;
@@ -78,6 +80,7 @@ public class EODLoanRepaymentService {
         private final AccountManagementClient accountManagementClient;
         private final EODActivityLoggingClient eodActivityLoggingClient;
         private final LoanRepaymentScheduleRepository loanRepaymentScheduleRepository;
+        private final EODActivityEndNotificationClient eoDActivityEndNotificationClient;
         private final TaxDetailRetriever taxDetailRetriever;
         private final ChargeDetailRetriever chargeDetailsRetriever;
         private final ObjectMapper objectMapper;
@@ -92,7 +95,7 @@ public class EODLoanRepaymentService {
                                        AccountRetrieverClient accountRetrieverClient,
                                        AccountManagementClient accountManagementClient,
                                        EODActivityLoggingClient eodActivityLoggingClient,
-                                       ObjectMapper objectMapper,
+                                       ObjectMapper objectMapper,EODActivityEndNotificationClient eoDActivityEndNotificationClient,
                                        LoanRepaymentScheduleRepository loanRepaymentScheduleRepository,
                                        TaxDetailRetriever taxDetailRetriever, ChargeDetailRetriever chargeDetailsRetriever) {
                 this.eodRecordRepository = eodRecordRepository;
@@ -106,6 +109,7 @@ public class EODLoanRepaymentService {
                 this.taxDetailRetriever = taxDetailRetriever;
                 this.chargeDetailsRetriever = chargeDetailsRetriever;
                 this.objectMapper = objectMapper;
+                this.eoDActivityEndNotificationClient = eoDActivityEndNotificationClient;
         }
 
         public void processEODForDueRepayments(List<LoanRepaymentScheduleModel> dueLoanRepayments,
@@ -210,7 +214,9 @@ public class EODLoanRepaymentService {
                                                         eodLogDataDto.setHasActivityRunEnded(executorIsLast);
                                                         eodLogDataDto.setActivityName(EOD_LOAN_REPAYMENTS);
                                                         eodLogDataDto.setTimeStamp(LocalDateTime.now());
-                                                        logEODActivity(eodLogDataDto);
+                                                        logEODActivity(eodLogDataDto, executorIsLast);
+
+                                                       
 
                                                 } catch (Exception e) {
 
@@ -260,7 +266,8 @@ public class EODLoanRepaymentService {
                                                         eodLogDataDto.setTimeStamp(LocalDateTime.now());
                                                         eodLogDataDto.setLogObjects(List.of(eodLogObjectDto));
 
-                                                        logEODActivity(eodLogDataDto);
+                                                        logEODActivity(eodLogDataDto, executorIsLast);
+
 
                                                 } finally {
                                                         count[0] += 1;
@@ -910,22 +917,35 @@ public class EODLoanRepaymentService {
                 eodLogDataDto.setLogMessage(String.format("Initiated %s EOD Process", activityName));
                 eodLogDataDto.setTimeStamp(LocalDateTime.now());
 
-                logEODActivity(eodLogDataDto);
+                logEODActivity(eodLogDataDto, false);
 
                 return eodLogDataDtoTemplate;
 
         }
 
-        public void logEODActivity(EODLogDataDto eodLogDataDto) {
+        public void logEODActivity(EODLogDataDto eodLogDataDto, boolean hasActivityRunEnded) {
 
                 try {
                         EODLogDto eodLogDto = new EODLogDto();
 
                         eodLogDataDto.setTimeStamp(LocalDateTime.now());
-
                         eodLogDto.setLogData(List.of(eodLogDataDto));
 
                         eodActivityLoggingClient.logEODActivity(eodLogDto);
+
+                        
+                       // Run notification if Activity has ended 
+                        if(hasActivityRunEnded){
+                                EODEndNotificationDto eodEndNotificationDto = EODEndNotificationDto.builder()
+                                        .ActivityRunId(eodLogDataDto.getEocRunId())
+                                        .Status(true)
+                                        .CurrentlyRunningEoCId(eodLogDataDto.getEocRunId())
+                                        .CycleId(eodLogDataDto.getEocRunId())
+                                        .BranchCode(eodLogDataDto.getBranchCode())
+                                        .BranchName(eodLogDataDto.getBranchName())
+                                        .build();
+                                eoDActivityEndNotificationClient.logEODEndActivityNotification(eodEndNotificationDto);  
+                        }
 
                         log.info("logging EOC repayment activity {}", eodLogDto.toString());
 
