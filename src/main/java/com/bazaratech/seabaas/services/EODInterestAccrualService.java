@@ -112,6 +112,7 @@ public class EODInterestAccrualService {
                                 CompletableFuture<Void> future = eodAsyncExecutor.submitCompletable(() -> {
 
 
+
                                         EODLogDataDto eodLogDataDto = new EODLogDataDto();
 
                                         BeanUtils.copyProperties(eodLogDataDtoTemplate, eodLogDataDto);
