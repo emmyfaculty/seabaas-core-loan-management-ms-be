@@ -3,11 +3,9 @@ package com.bazaratech.seabaas.corporate.services;
 import com.bazaratech.seabaas.client.account.opening.AccountOpeningClient;
 import com.bazaratech.seabaas.client.account.opening.AccountOpeningRequestDto;
 import com.bazaratech.seabaas.client.account.opening.AccountOpeningResponseDto;
-import com.bazaratech.seabaas.client.account.retriever.AccountRetrieverClient;
 import com.bazaratech.seabaas.client.audit.AuditLogPublisherService;
-import com.bazaratech.seabaas.client.customer.management.CustomerProfileResponseDto;
+import com.bazaratech.seabaas.client.customer.management.CustomerManagementClient;
 import com.bazaratech.seabaas.client.customer.management.CustomerProfileRetrieverService;
-import com.bazaratech.seabaas.client.dms.CollateralDocumentsClient;
 import com.bazaratech.seabaas.client.investment.InvestmentCashLockClient;
 import com.bazaratech.seabaas.client.investment.InvestmentLockResponseDto;
 import com.bazaratech.seabaas.client.product.RetrieveProductCreditFactoryDetails;
@@ -86,6 +84,7 @@ public class CorporateLoanService {
     private final InAppNotificationService inAppNotificationService;
     private final EmailNotificationService emailNotificationService;
     private final LoanOutstandingBalanceCalculator loanOutstandingBalanceCalculator;
+    private final CustomerManagementClient customerManagementClient;
     private final CommonUtil commonUtil;
     LocalDateTime startTime = LocalDateTime.now();
     ObjectMapper mapper = new ObjectMapper();
@@ -114,9 +113,8 @@ public class CorporateLoanService {
             HttpServletRequest httpServletRequest = CommonUtil.getCurrentHttpServletRequest();
             tokenMap.put("ACCESS_TOKEN", token);
 
-            CustomerProfileResponseDto.CustomerProfileDto customerProfileDto = null;
 
-        CommonUtil.validateCustomerKYCProfile(request, customerProfileRetrieverService);
+            CommonUtil.validateCustomerKYCProfile(request, customerProfileRetrieverService);
 
             //retrieving the product to validate all the product related checks before creating the loan
             try {
@@ -141,6 +139,10 @@ public class CorporateLoanService {
             // validate dates & percentages specified for disbursement tranches
             validateDisbursementTranchesInputs(request);
 
+            //TODO: Should be removed as soon as Kayode implements the email field on the frontend and begins to send email address(es) for email notifications
+            // This fetches customer's email from customer-management.
+            List<String> notificationEmails = commonUtil.getCustomerNotificationEmailAddresses(request);
+
             //check if the loan amount is within the product minimum and maximum loan principal
             if (isPrincipalAmountWithinProductMinAndMax(request.getLoan(), product.getResponseData())) {
                 //check if the loan tenor is within the product minimum and maximum loan tenor
@@ -152,7 +154,7 @@ public class CorporateLoanService {
                     loanRequestModel.setSuperUser(userProfile.getIs_superuser());
                     loanRequestModel.setLoanAccount(null);
                     loanRequestModel.setIsLoanDraft(false);
-                    loanRequestModel.setEmails(mapper.writeValueAsString(request.getLoan().getEmails()));
+                    loanRequestModel.setEmails(mapper.writeValueAsString(notificationEmails));
                     loanRequestModel.setStatus(LoanStatus.PENDING_APPROVAL);
                     loanRequestModel.setIsLoanRequest(false);
                     loanRequestModel.setIsLoanRecord(false);
@@ -792,6 +794,10 @@ public class CorporateLoanService {
                         throw new BadRequestException("The moratorium value must be greater than 0.");
                     }
 
+                    //TODO: Should be removed as soon as Kayode implements the email field on the frontend and begins to send email address(es) for email notifications
+                    // This fetches customer's email from customer-management.
+                    List<String> notificationEmails = commonUtil.getCustomerNotificationEmailAddresses(request);
+
                     if (existingLoanRequestOptional.isPresent()) {
                         if (!existingLoanRequest.getApplicationStage().equals(LoanActivityState.APPROVED)) {
                             existingLoanRequest.setLastModifiedBy(String.format("%s %s", userProfile.getFirstname(), userProfile.getLastname()));
@@ -799,7 +805,7 @@ public class CorporateLoanService {
                             existingLoanRequest.setLastModifiedDate(getCurrentTimestamp());
                             existingLoanRequest.setLoanAccount(null);
                             existingLoanRequest.setIsLoanDraft(false);
-                            existingLoan.setEmails(mapper.writeValueAsString(request.getLoan().getEmails()));
+                            existingLoan.setEmails(mapper.writeValueAsString(notificationEmails));
                             existingLoanRequest.setProductName(product.getResponseData().getName());
                             existingLoanRequest.setLoanTypeId(product.getResponseData().getProductTypeId());
                             existingLoanRequest.setLoanTypeName(product.getResponseData().getProductTypeName().toUpperCase());

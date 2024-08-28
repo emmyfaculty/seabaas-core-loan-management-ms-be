@@ -7,8 +7,10 @@ import static com.bazaratech.seabaas.util.DateTimeUtil.getCurrentTimestamp;
 import com.bazaratech.seabaas.client.account.opening.AccountOpeningRequestDto;
 import com.bazaratech.seabaas.client.account.retriever.AccountRetrieverClient;
 import com.bazaratech.seabaas.client.account.retriever.AccountRetrieverResponseDto;
+import com.bazaratech.seabaas.client.customer.management.CustomerManagementClient;
 import com.bazaratech.seabaas.client.customer.management.CustomerProfileResponseDto;
 import com.bazaratech.seabaas.client.customer.management.CustomerProfileRetrieverService;
+import com.bazaratech.seabaas.client.customer.management.ProfileDto;
 import com.bazaratech.seabaas.client.dms.CollateralDocumentsClient;
 import com.bazaratech.seabaas.client.dms.CollateralResponseWrapper;
 import com.bazaratech.seabaas.client.product.RetrieveProductCreditFactoryDetails;
@@ -42,6 +44,7 @@ import com.google.gson.JsonSyntaxException;
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.jetbrains.annotations.Nullable;
 import org.modelmapper.ModelMapper;
 import org.springframework.beans.BeanUtils;
 import org.springframework.data.domain.PageRequest;
@@ -122,10 +125,7 @@ public class CommonUtil {
     private final OverdraftContractRepository overdraftContractRepository;
     private final CustomerObligorLimitRepository customerObligorLimitRepository;
     private final AccountRetrieverClient accountRetrieverClient;
-
-
-
-
+    private final CustomerManagementClient customerManagementClient;
 
 
     public static Double formatValueToDecimalPrecision(BigDecimal value, String decimalPattern) {
@@ -1264,6 +1264,27 @@ public class CommonUtil {
         return tenorInRepaymentFrequencyPeriod;
     }
 
+    @Nullable
+    public List<String> getCustomerNotificationEmailAddresses(RequestBodyWrapperDto request) {
+        List<String> notificationEmails = null;
+        if (request.getLoan().getIsDisburseNotificationReq()) {
+            if (request.getLoan().getEmails() == null) {
+                ResponseEntity<CustomerProfileResponseDto> response = customerManagementClient.fetchCustomerProfile(request.getLoan().getCustomerId(), CommonUtil.getCurrentUserToken());
+                if (response.getStatusCode().is2xxSuccessful() && response.getBody() != null) {
+                    notificationEmails = Optional.ofNullable(response.getBody().getCustomerProfile())
+                            .map(CustomerProfileResponseDto.CustomerProfileDto::getCustomer_profiles)
+                            .filter(profiles -> profiles != null && !profiles.isEmpty())
+                            .flatMap(profiles -> Optional.ofNullable(profiles.get(0)))
+                            .map(ProfileDto::getEmail)
+                            .map(Arrays::asList)
+                            .orElse(null);
+                }
+            } else {
+                notificationEmails = request.getLoan().getEmails();
+            }
+        }
+        return notificationEmails;
+    }
 
     public static long getRemainingTenorInDays(LoanModel loanModel, List<LoanRepaymentScheduleModel> repaymentScheduleModels) {
 
