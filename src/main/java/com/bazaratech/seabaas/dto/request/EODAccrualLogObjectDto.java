@@ -28,8 +28,6 @@ public class EODAccrualLogObjectDto {
     @JsonProperty("CalculatedInterest")
     private BigDecimal calculatedInterest;
 
-    @JsonProperty("AmountToAccrue")
-    private BigDecimal amountToAccrue;
 
     @JsonProperty("InterestAccrualLedgerCode")
     private String interestAccrualLedgerCode;

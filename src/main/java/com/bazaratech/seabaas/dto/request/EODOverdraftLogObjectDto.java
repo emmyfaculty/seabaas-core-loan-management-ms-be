@@ -26,4 +26,9 @@ public class EODOverdraftLogObjectDto {
     @JsonProperty("ReasonForFailure")
     private String reasonForFailure;
 
+    @JsonProperty("CalculatedInterest")
+    private BigDecimal calculatedInterest;
+
+    @JsonProperty("InterestAccrualLedgerCode")
+    private String interestAccrualLedgerCode;
 }

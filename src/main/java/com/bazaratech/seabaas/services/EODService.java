@@ -93,7 +93,7 @@ public class EODService {
                                 null, httpServletRequest);
 
                 } catch (Exception ex) {
-                        log.error("Error executing EodService | runEODService |", CommonUtil.getStackTraceAsString(ex, 4));
+                        log.error("Error executing EodService | runEODService | {}", CommonUtil.getStackTraceAsString(ex, 4));
                 }
 
         }
