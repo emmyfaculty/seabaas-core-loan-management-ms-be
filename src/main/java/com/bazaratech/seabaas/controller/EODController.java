@@ -147,7 +147,7 @@ public class EODController {
             if(eodRunTriggerLoanRepayment != null) {
                 eodLoanRepaymentService.processEODForDueRepayments(loansDueForRepayment, eodRunTriggerLoanRepayment, inMemoryProductCache);
             }
-            if(eodRunTriggerOverdraftCapitalization != null) {
+            if(eodRunTriggerOverdraftCapitalization != null || eodRunTriggerOverdraftAccrual != null) {
                 eodOverdraftService.overDraftEODActivites(activeOverdraftContracts, eodRunTriggerOverdraftAccrual, eodRunTriggerOverdraftCapitalization);
             }
         }, eodAsyncExecutor);
