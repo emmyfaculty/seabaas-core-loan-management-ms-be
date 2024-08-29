@@ -28,8 +28,8 @@ import com.bazaratech.seabaas.services.model.AccrualTransactionProcessingResult;
 import com.bazaratech.seabaas.util.CommonUtil;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import org.apache.commons.lang3.tuple.ImmutablePair;
-import org.apache.commons.lang3.tuple.Pair;
+import org.apache.commons.lang3.tuple.ImmutableTriple;
+import org.apache.commons.lang3.tuple.Triple;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.BeanUtils;
@@ -201,10 +201,11 @@ public class EODOverdraftService {
                         }
 
                         try {
-                                Pair<AccrualTransactionProcessingResult, BigDecimal> result = overdraftInterestAccrual(overdraftSession);
+                                Triple<AccrualTransactionProcessingResult, BigDecimal, Integer> result = overdraftInterestAccrual(overdraftSession);
 
-                                AccrualTransactionProcessingResult txnResult = result.getKey();
-                                BigDecimal calculatedInterest = result.getRight();
+                                AccrualTransactionProcessingResult txnResult = result.getLeft();
+                                BigDecimal calculatedInterest = result.getMiddle();
+                                Integer interestPeriod = result.getRight();
 
                                 eodLogObjectDto = EODOverdraftLogObjectDto.builder()
                                                 .accountNumber(overdraftContract.getAccountNumber())
@@ -219,8 +220,8 @@ public class EODOverdraftService {
                                                 .build();
                                 eodLogDataDtoAccrual.setLogObjects(List.of(eodLogObjectDto));
                                 eodLogDataDtoAccrual.setLogMessage(String.format(
-                                                "EodActivitiesService | Overdraft accrual | Successful Contract id:%s, account number: %s, overdrawn amount: %.2f, accrual amount: %.2f",
-                                                overdraftSession.getOverdraftId(), overdraftContract.getAccountNumber(), ));
+                                                "EodActivitiesService | Overdraft accrual | Successful Contract id:%s, account number: %s, overdrawn amount: %.2f, interest accrued: %.2f, interest period: %d",
+                                                overdraftSession.getOverdraftId(), overdraftContract.getAccountNumber(), overdraftSession.getPrincipal(), calculatedInterest, interestPeriod));
                                 eodLogDataDtoAccrual.setTotalSuccessful(1);
                                 eodLogDataDtoAccrual.setActivityStatus(EODStatusEnum.Successful.name());
                         } catch (Exception e) {
@@ -549,7 +550,7 @@ public class EODOverdraftService {
 
         }
 
-        public Pair<AccrualTransactionProcessingResult, BigDecimal> overdraftInterestAccrual(OverdraftSessionModel overdraftSession) {
+        public Triple<AccrualTransactionProcessingResult, BigDecimal, Integer> overdraftInterestAccrual(OverdraftSessionModel overdraftSession) {
 
             AccrualTransactionProcessingResult txnJournalProcessingResult = null;
 
@@ -557,6 +558,7 @@ public class EODOverdraftService {
                     .findById(overdraftSession.getOverdraftId());
 
             BigDecimal overdraftInterest;
+            BigDecimal interestPeriod;
             if (overdraftContractPromise.isPresent()) {
                 OverdraftContractModel overdraftContract = overdraftContractPromise.get();
 
@@ -603,7 +605,7 @@ public class EODOverdraftService {
 
                 try {
 
-                    BigDecimal interestPeriod = BigDecimal.valueOf(ChronoUnit.DAYS
+                    interestPeriod = BigDecimal.valueOf(ChronoUnit.DAYS
                             .between(overdraftSession.getDateCreated().toLocalDateTime(),
                                     LocalDateTime.now()));
 
@@ -642,7 +644,7 @@ public class EODOverdraftService {
                 log.error("Overdraft contract not found: {} ", overdraftSession.getOverdraftId());
                 throw new InternalErrorException("Overdraft contract not found");
             }
-            return new ImmutablePair<>(txnJournalProcessingResult, overdraftInterest);
+            return new ImmutableTriple<>(txnJournalProcessingResult, overdraftInterest, interestPeriod.intValue());
         }
 
         public EODLogDataDto initializeEODActivityLogging(EODRunTriggerDto eodRunTriggerDto,

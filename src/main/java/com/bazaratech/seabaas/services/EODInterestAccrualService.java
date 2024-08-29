@@ -451,7 +451,6 @@ public class EODInterestAccrualService {
                                 .calculatedInterest(interestAccruedToBePosted)
                                 .loanAccountNumber(loan.getLoanAccount())
                                 .loanId(loan.getLoanId().toString())
-                                .amountToAccrue(accrueInterest)
                                 .interestAccrualLedgerCode(txnJournalProcessingResult != null
                                         ? txnJournalProcessingResult
                                         .getDebitEntries().stream()
@@ -505,7 +504,6 @@ public class EODInterestAccrualService {
                                 .calculatedInterest(accrueInterest)
                                 .loanAccountNumber(loan.getLoanAccount())
                                 .loanId(loan.getLoanId().toString())
-                                .amountToAccrue(accrueInterest)
                                 .interestAccrualLedgerCode(txnJournalProcessingResult != null
                                         ? txnJournalProcessingResult
                                         .getDebitEntries().stream()
