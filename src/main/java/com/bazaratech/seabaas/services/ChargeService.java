@@ -127,7 +127,6 @@ public class ChargeService {
         }
     }
 
-    @Transactional
     public ResponseBodyWrapperDto<List<ChargeResponseDto>> getAllChargesByLoanIdOrRequestId(UUID loanId, Boolean isRequest) {
 
         List<ChargeModel> chargeModelList;
