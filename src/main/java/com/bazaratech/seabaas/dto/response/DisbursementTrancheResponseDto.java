@@ -33,7 +33,7 @@ public class DisbursementTrancheResponseDto {
         private LocalDateTime dateCreated;
         private LocalDateTime disbursedDate;
         private DisbursementStatusEnum disbursementStatus;
-        private TranchStatus tranchStatus;
+        private LoanStatus tranchStatus;
         private DisbursementMethodEnum disburseMethod;
         private TranchMethodEnum applicableTranchMethod;
         private LoanRepaymentFrequency tranchFrequency;

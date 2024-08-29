@@ -1269,7 +1269,7 @@ public class CommonUtil {
         List<String> notificationEmails = null;
         if (request.getLoan().getIsDisburseNotificationReq()) {
             if (request.getLoan().getEmails() == null) {
-                ResponseEntity<CustomerProfileResponseDto> response = customerManagementClient.fetchCustomerProfile(request.getLoan().getCustomerId(), CommonUtil.getCurrentUserToken());
+                ResponseEntity<CustomerProfileResponseDto> response = customerManagementClient.fetchCustomerProfile(request.getLoan().getCustomerId(), "Bearer " + CommonUtil.getCurrentUserToken());
                 if (response.getStatusCode().is2xxSuccessful() && response.getBody() != null) {
                     notificationEmails = Optional.ofNullable(response.getBody().getCustomerProfile())
                             .map(CustomerProfileResponseDto.CustomerProfileDto::getCustomer_profiles)
