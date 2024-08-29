@@ -940,7 +940,7 @@ public class LoanDisbursementService {
 
         JournalResponseStatus journalResponseStatus;
         String errors = null;
-        String token =  CommonUtil.getCurrentUserToken();
+        String token =  "Bearer " + CommonUtil.getCurrentUserToken();
         try {
             log.info("postJournalEntry() invoked with payload: {}", objectMapper.writeValueAsString(transactionJournalDto));
 
