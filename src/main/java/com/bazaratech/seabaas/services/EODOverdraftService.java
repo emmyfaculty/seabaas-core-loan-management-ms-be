@@ -405,6 +405,7 @@ public class EODOverdraftService {
                         EODLogDataDto eodLogDataDtoTemplateCap = initializeEODActivityLogging(eodRunTriggerDtoCap,
                                         activeOverdraftContracts.size(), EOD_OVERDRAFT_CAPITALIZATION);
 
+
                         EODLogDataDto eodLogDataDtoCapitalization = new EODLogDataDto();
                         BeanUtils.copyProperties(eodLogDataDtoTemplateCap, eodLogDataDtoCapitalization);
                         final int[] countCap = { 0 };
