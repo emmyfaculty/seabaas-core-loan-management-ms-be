@@ -205,6 +205,7 @@ public class LoanController {
             @ApiResponse(responseCode = "401",description = "Unauthorized", content = { @Content(schema = @Schema()) })
     })
     @PostMapping(value = "/tranche-addition",consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
+    @DuplicatePrevention(cacheKey = "tranchRequestId")
     public ResponseEntity<ResponseBodyWrapperDto<LoanResponseBodyDto>> addTrancheToLoan(@RequestBody TrancheRequest trancheRequest, BindingResult result,
                                                                                         HttpServletRequest httpServletRequest) throws JsonProcessingException {
         if (result !=null && result.hasErrors()) {
