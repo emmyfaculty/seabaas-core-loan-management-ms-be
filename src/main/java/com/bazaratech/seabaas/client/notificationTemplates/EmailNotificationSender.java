@@ -1,7 +1,6 @@
 package com.bazaratech.seabaas.client.notificationTemplates;
 
 import com.bazaratech.seabaas.dto.request.EmailNotificationRequestDto;
-import com.bazaratech.seabaas.exceptions.InternalErrorException;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;

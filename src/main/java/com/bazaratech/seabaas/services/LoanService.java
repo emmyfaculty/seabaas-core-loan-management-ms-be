@@ -5,6 +5,7 @@ import com.bazaratech.seabaas.client.account.opening.AccountOpeningRequestDto;
 import com.bazaratech.seabaas.client.account.opening.AccountOpeningResponseDto;
 import com.bazaratech.seabaas.client.account.retriever.AccountRetrieverClient;
 import com.bazaratech.seabaas.client.audit.AuditLogPublisherService;
+import com.bazaratech.seabaas.client.customer.management.CustomerManagementClient;
 import com.bazaratech.seabaas.client.customer.management.CustomerProfileRetrieverService;
 import com.bazaratech.seabaas.client.dms.CollateralDocumentsClient;
 import com.bazaratech.seabaas.client.investment.InvestmentCashLockClient;
@@ -39,6 +40,7 @@ import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.SneakyThrows;
 import lombok.extern.slf4j.Slf4j;
+import org.jetbrains.annotations.Nullable;
 import org.modelmapper.ModelMapper;
 import org.springframework.beans.BeanUtils;
 import org.springframework.beans.BeanWrapper;
@@ -107,6 +109,7 @@ public class LoanService {
     Map<String, String> loanMap = new HashMap<>();
     ObligorLimitResponseDto obligorLimitResponseDto = new ObligorLimitResponseDto();
     private final CommonUtil commonUtil;
+    private CustomerManagementClient customerManagementClient;
 
     @Autowired
     public LoanService(LoanRepository loanRepository, LoanRequestRepository loanRequestRepository, OverdraftContractRepository overdraftContractRepository,
@@ -119,7 +122,7 @@ public class LoanService {
                        LoanRepaymentScheduleService loanRepaymentScheduleService, PropConfigs propConfigs, CustomerProfileRetrieverService customerProfileRetrieverService,
                        LoanOutstandingBalanceCalculator loanOutstandingBalanceCalculator, WaiverRequestRepository waiverRequestRepository, InvestmentCashLockClient investmentCashLockClient,
                        CustomerObligorLimitRepository customerObligorLimitRepository, CustomerGroupObligorLimitRepository customerGroupObligorLimitRepository, CollateralDocumentsClient collateralDocumentsClient, AdditionalFacilityDetailsRepo additionalFacilityDetailsRepo, AccountRetrieverClient accountRetrieverClient,
-                       final CommonUtil commonUtil) {
+                       final CommonUtil commonUtil, CustomerManagementClient customerManagementClient) {
         this.loanRepository = loanRepository;
         this.supportingDocumentRepository = supportingDocumentRepository;
         this.overdraftContractRepository = overdraftContractRepository;
@@ -148,6 +151,7 @@ public class LoanService {
         this.customerProfileRetrieverService = customerProfileRetrieverService;
         this.accountRetrieverClient = accountRetrieverClient;
         this.commonUtil = commonUtil;
+        this.customerManagementClient = customerManagementClient;
     }
 
     @SneakyThrows
@@ -189,6 +193,10 @@ public class LoanService {
             throw new BadRequestException("Repayment start date cannot be before today");
         }
 
+        //TODO: Should be removed as soon as Kayode implement the email field on the frontend and begins to send email address(es) for email notifications
+        // This fetches customer's email from customer-management.
+        List<String> notificationEmails = commonUtil.getCustomerNotificationEmailAddresses(request);
+
         //check if the loan amount is within the product minimum and maximum loan principal
         if (isPrincipalAmountWithinProductMinAndMax(request.getLoan(), product.getResponseData())) {
             //check if the loan tenor is within the product minimum and maximum loan tenor
@@ -206,8 +214,7 @@ public class LoanService {
                 loanRequestModel.setLoanTypeName(product.getResponseData().getProductTypeName().toUpperCase());
                 loanRequestModel.setTranchedDisbursementEnabled(false);
                 loanRequestModel.setLoanId(null);
-                //loanRequestModel.setEmail(request.getLoan().getEmail());
-                loanRequestModel.setEmails(mapper.writeValueAsString(request.getLoan().getEmails()));
+                loanRequestModel.setEmails(mapper.writeValueAsString(notificationEmails));
                 loanRequestModel.setBaseInterestRate(request.getLoan().getBaseInterestRate() == null ? BigDecimal.ZERO : request.getLoan().getBaseInterestRate());
                 loanRequestModel.setInterestRateSpread(request.getLoan().getInterestRateSpread() == null ? BigDecimal.ZERO : request.getLoan().getInterestRateSpread());
                 loanRequestModel.setInterestRateType(request.getLoan().getInterestRateType() == null ? InterestRateTypeEnum.FIXED : request.getLoan().getInterestRateType());
@@ -1087,6 +1094,10 @@ public class LoanService {
                         throw new BadRequestException("The moratorium value must be greater than 0.");
                     }
 
+                    //TODO: Should be removed as soon as Kayode implement the email field on the frontend and begins to send email address(es) for email notifications
+                    // This fetches customer's email from customer-management.
+                    List<String> notificationEmails = commonUtil.getCustomerNotificationEmailAddresses(request);
+
                     if (existingLoanRequestOptional.isPresent()) {
                         if (!existingLoanRequest.getApplicationStage().equals(LoanActivityState.APPROVED)) {
                             existingLoanRequest.setLastModifiedBy(String.format("%s %s", userProfile.getFirstname(), userProfile.getLastname()));
@@ -1094,7 +1105,7 @@ public class LoanService {
                             existingLoanRequest.setLastModifiedDate(getCurrentTimestamp());
                             existingLoanRequest.setLoanAccount(null);
                             existingLoanRequest.setIsLoanDraft(false);
-                            existingLoanRequest.setEmails(mapper.writeValueAsString(request.getLoan().getEmails()));
+                            existingLoanRequest.setEmails(mapper.writeValueAsString(notificationEmails));
                             existingLoanRequest.setProductName(product.getResponseData().getName());
                             existingLoanRequest.setLoanTypeId(product.getResponseData().getProductTypeId());
                             existingLoanRequest.setLoanTypeName(product.getResponseData().getProductTypeName().toUpperCase());
