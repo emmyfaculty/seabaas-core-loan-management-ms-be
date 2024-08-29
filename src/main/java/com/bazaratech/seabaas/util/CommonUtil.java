@@ -1267,21 +1267,25 @@ public class CommonUtil {
     @Nullable
     public List<String> getCustomerNotificationEmailAddresses(RequestBodyWrapperDto request) {
         List<String> notificationEmails = null;
-        if (request.getLoan().getIsDisburseNotificationReq()) {
-            if (request.getLoan().getEmails() == null) {
-                ResponseEntity<CustomerProfileResponseDto> response = customerManagementClient.fetchCustomerProfile(request.getLoan().getCustomerId(), "Bearer " + CommonUtil.getCurrentUserToken());
-                if (response.getStatusCode().is2xxSuccessful() && response.getBody() != null) {
-                    notificationEmails = Optional.ofNullable(response.getBody().getCustomerProfile())
-                            .map(CustomerProfileResponseDto.CustomerProfileDto::getCustomer_profiles)
-                            .filter(profiles -> profiles != null && !profiles.isEmpty())
-                            .flatMap(profiles -> Optional.ofNullable(profiles.get(0)))
-                            .map(ProfileDto::getEmail)
-                            .map(Arrays::asList)
-                            .orElse(null);
+        try {
+            if (request.getLoan().getIsDisburseNotificationReq()) {
+                if (request.getLoan().getEmails() == null) {
+                    ResponseEntity<CustomerProfileResponseDto> response = customerManagementClient.fetchCustomerProfile(request.getLoan().getCustomerId(), "Bearer " + CommonUtil.getCurrentUserToken());
+                    if (response.getStatusCode().is2xxSuccessful() && response.getBody() != null) {
+                        notificationEmails = Optional.ofNullable(response.getBody().getCustomerProfile())
+                                .map(CustomerProfileResponseDto.CustomerProfileDto::getCustomer_profiles)
+                                .filter(profiles -> profiles != null && !profiles.isEmpty())
+                                .flatMap(profiles -> Optional.ofNullable(profiles.get(0)))
+                                .map(ProfileDto::getEmail)
+                                .map(Arrays::asList)
+                                .orElse(null);
+                    }
+                } else {
+                    notificationEmails = request.getLoan().getEmails();
                 }
-            } else {
-                notificationEmails = request.getLoan().getEmails();
             }
+        } catch (Exception exception) {
+            log.error("CommonUtil | getCustomerNotificationEmailAddresses | Exception occurred fetching customer profile: {}", exception.getLocalizedMessage());
         }
         return notificationEmails;
     }
