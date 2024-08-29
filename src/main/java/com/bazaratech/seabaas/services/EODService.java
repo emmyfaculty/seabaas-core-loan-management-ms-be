@@ -385,8 +385,10 @@ public class EODService {
 
                         int dpd = 0;
 
-                        if (oldestLoanSchedule.getGracePeriod().isBefore(LocalDate.now())) {
-                                dpd = (int) ChronoUnit.DAYS.between(oldestLoanSchedule.getGracePeriod(), LocalDateTime.now());
+                        LocalDate performanceClassificationDate = oldestLoanSchedule.getGracePeriod() != null ? oldestLoanSchedule.getGracePeriod() : oldestLoanSchedule.getDueDate();
+
+                        if (performanceClassificationDate.isBefore(LocalDate.now())) {
+                                dpd = (int) ChronoUnit.DAYS.between(performanceClassificationDate, LocalDateTime.now());
                         }
 
                         PerformanceConfigurationModel performanceConfiguration = performanceConfigurationRepository
