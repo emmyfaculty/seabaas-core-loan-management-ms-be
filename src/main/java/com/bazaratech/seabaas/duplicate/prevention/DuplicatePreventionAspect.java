@@ -75,11 +75,7 @@ public class DuplicatePreventionAspect {
 
                 jsonString = objectMapper.writeValueAsString(requestObj);
 
-                // Make the field accessible (if it's private)
-                requestIdField.setAccessible(true);
-
-                // Get the value of the field from the object
-                requestId = (UUID) requestIdField.get(requestObj);
+                hashCode = jsonString.hashCode();
 
                 log.info("Duplicate Prevention Aspect | preventDuplicateTransactionApproval | checking for request hash uniqueness on request id: {}", requestId);
 
