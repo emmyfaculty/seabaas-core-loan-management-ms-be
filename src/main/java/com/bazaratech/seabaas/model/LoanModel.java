@@ -131,7 +131,7 @@ public class LoanModel implements LoanModelInterface, Serializable {
     private String otherAcctNo;
 
     @Column(name = "lm_is_disburse_not_req")
-    private Boolean isDisburseNotificationReq;
+    private boolean isDisburseNotificationReq;
 
     @Column(name = "lm_notification_channel")
     private String notificationChannel;
@@ -386,6 +386,9 @@ public class LoanModel implements LoanModelInterface, Serializable {
 
     @Column(name = "lm_is_placement")
     private boolean isPlacement;
+
+    @Column(name = "lm_transaction_sub_source")
+    private Integer transactionSubSource;
 
     @Column(name = "lm_request_id")
     private UUID requestId;
