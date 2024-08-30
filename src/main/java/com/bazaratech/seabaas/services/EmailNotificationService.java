@@ -589,13 +589,13 @@ public class EmailNotificationService {
 
     @Async("asyncTaskExecutor")
     public void sendNewLoanRequestsEmailNotification(LoanRequestModel loanRequest) {
-        if (!loanRequest.getIsDisburseNotificationReq()) {
-            log.info("EmailNotificationService | sendNewLoanRequestsEmailNotification | Email notification not enabled for this loan: [loanId={}]. " +
-                    "Skipping the sending of email notification", loanRequest.getRequestId());
-            return;
-        }
         log.info("EmailNotificationService | sendNewLoanRequestsEmailNotification |  sending notifications for new loan requests...");
         try {
+            if (!loanRequest.getIsDisburseNotificationReq()) {
+                log.info("EmailNotificationService | sendNewLoanRequestsEmailNotification | Email notification not enabled for this loan: [loanId={}]. " +
+                        "Skipping the sending of email notification", loanRequest.getRequestId());
+                return;
+            }
             CompletableFuture.runAsync(() -> {
                         SecurityContext context = SecurityContextHolder.getContext();
                         SecurityContextHolder.setContext(context);
