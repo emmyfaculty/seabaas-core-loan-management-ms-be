@@ -108,7 +108,7 @@ public class LoanLiquidationService {
                     loanLiquidationRequestDto,LiquidationEvent.FULL_LIQUIDATION, loanRequestModel.getRequestId());
             loanLiquidationRepository.save(liquidationModel);
 
-            if (userProfileDto.getIs_superuser()) {
+            if (Boolean.TRUE.equals(userProfileDto.getIs_superuser())) {
 
                 RequestReviewDto requestReviewDto = new RequestReviewDto();
                 requestReviewDto.setApprovalStatus(LoanRequestReview.APPROVED);
@@ -171,7 +171,7 @@ public class LoanLiquidationService {
                     LiquidationEvent.PARTIAL_LIQUIDATION, loanRequestModel.getRequestId());
             loanLiquidationRepository.save(liquidationModel);
 
-            if (userProfileDto.getIs_superuser()) {
+            if (Boolean.TRUE.equals(userProfileDto.getIs_superuser())) {
                 RequestReviewDto requestReviewDto = new RequestReviewDto();
                 requestReviewDto.setApprovalStatus(LoanRequestReview.APPROVED);
                 requestReviewDto.setRequestId(liquidationModel.getLoanRequestId());
@@ -445,7 +445,7 @@ public class LoanLiquidationService {
 
     private void validateThatUserHasTheRightAuthority(UserProfileDto userProfileDto, boolean isARequest) {
 
-        if (userProfileDto.getIs_superuser()) {
+        if (Boolean.TRUE.equals(userProfileDto.getIs_superuser())) {
             return;
         }
 

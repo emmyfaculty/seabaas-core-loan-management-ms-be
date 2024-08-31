@@ -41,7 +41,7 @@ public class RetrieveAllUsersByPermissionService {
                 if (response.getBody() != null) {
                     String result = response.getBody().get("data").get("results").toString();
                     UserProfileDto[] users = objectMapper.readValue(result, UserProfileDto[].class);
-                    return Arrays.stream(users).filter(userProfileDto -> !userProfileDto.getIs_superuser() &&
+                    return Arrays.stream(users).filter(userProfileDto -> !Boolean.TRUE.equals(userProfileDto.getIs_superuser()) &&
                                     userProfileDto.getIs_active() && !userProfileDto.getIs_locked())
                             .toArray(UserProfileDto[]::new);
                 }

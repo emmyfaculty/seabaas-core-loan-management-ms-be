@@ -679,7 +679,7 @@ public class LoanService {
                 supportingDocumentRepository.save(supportingDocument);
             }
 
-            if (userProfile.getIs_superuser()) {
+            if (Boolean.TRUE.equals(userProfile.getIs_superuser())) {
 
                 RequestReviewDto requestReviewDto = new RequestReviewDto();
                 requestReviewDto.setRequestId(updatedLoanRequest.getRequestId());
@@ -2198,7 +2198,7 @@ public class LoanService {
     private void validateThatUserHasLoanModificationCreationWriteOffAuthority(UserProfileDto userProfileDto, boolean isARequest, boolean waiverObjectIsNull) {
 
         String errorMessage = "";
-        if (userProfileDto.getIs_superuser()) {
+        if (Boolean.TRUE.equals(userProfileDto.getIs_superuser())) {
             return;
         }
 

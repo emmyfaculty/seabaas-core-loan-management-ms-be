@@ -387,6 +387,9 @@ public class LoanModel implements LoanModelInterface, Serializable {
     @Column(name = "lm_is_placement")
     private boolean isPlacement;
 
+    @Column(name = "lm_transaction_sub_source")
+    private Integer transactionSubSource;
+
     @Column(name = "lm_request_id")
     private UUID requestId;
 

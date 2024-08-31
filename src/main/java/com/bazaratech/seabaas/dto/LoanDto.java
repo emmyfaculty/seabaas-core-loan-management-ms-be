@@ -108,6 +108,7 @@ public class LoanDto {
     @Schema(hidden = true)
     private Boolean initiateDisbursement = true;
     private Boolean isPlacement = false;
+    private Integer transactionSubSource = 4;
 
     @Setter
     @Getter

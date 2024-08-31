@@ -191,7 +191,7 @@ public class LoanDisbursementService {
                             .approvedBy(loanRequest.getReviewedBy())
                             .transactionCategory(TRANSACTION_CATEGORY)
                             .transactionSource(TRANSACTION_SOURCE)
-                            .transactionSubSource(TRANSACTION_SUBSOURCE)
+                            .transactionSubSource(loanRequest.getTransactionSubSource())
                             .initiatedByBranchCode(loanRequest.getInitiatorBranch())
                             .approvedByBranchCode(loanRequest.getReviewerBranch())
                             .thirdPartySource(SYSTEM_NAME)
