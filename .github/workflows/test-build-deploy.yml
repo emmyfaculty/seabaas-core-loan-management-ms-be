@@ -29,6 +29,7 @@ on:
         - gc
         - pp
         - prod
+        - simulation
 
       
 jobs:
