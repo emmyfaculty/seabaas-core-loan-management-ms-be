@@ -239,8 +239,7 @@ public class LoanController {
             @ApiResponse(responseCode = "500", content = { @Content(schema = @Schema()) }) })
     @PostMapping(value = "/tranch-approval-action", produces = MediaType.APPLICATION_JSON_VALUE)
     @DuplicatePrevention(cacheKey = "tranchRequestId")
-    public ResponseEntity<ResponseBodyWrapperDto<LoanResponseBodyDto>> adhocTranchApprovalAction(HttpServletRequest httpServletRequest,
-                                                                                                 @RequestBody TranchCheckerRequestDto request) {
+    public ResponseEntity<ResponseBodyWrapperDto<LoanResponseBodyDto>> adhocTranchApprovalAction(@RequestBody TranchCheckerRequestDto request) {
         return ResponseEntity.ok(corporateLoanService.confirmTranchAdditionApprovalAction(request));
     }
 

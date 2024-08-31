@@ -144,7 +144,7 @@ public class LoanRequestModel implements LoanModelInterface, Serializable {
     private String otherAcctNo;
 
     @Column(name = "lm_is_disburse_not_req")
-    private boolean isDisburseNotificationReq;
+    private Boolean isDisburseNotificationReq;
 
     @Column(name = "lm_notification_channel")
     private String notificationChannel;

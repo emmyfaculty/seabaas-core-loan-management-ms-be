@@ -591,7 +591,8 @@ public class EmailNotificationService {
     public void sendNewLoanRequestsEmailNotification(LoanRequestModel loanRequest) {
         log.info("EmailNotificationService | sendNewLoanRequestsEmailNotification |  sending notifications for new loan requests...");
         try {
-            if (!loanRequest.getIsDisburseNotificationReq()) {
+            if (loanRequest.getIsDisburseNotificationReq() == null || !loanRequest.getIsDisburseNotificationReq()) {
+
                 log.info("EmailNotificationService | sendNewLoanRequestsEmailNotification | Email notification not enabled for this loan: [loanId={}]. " +
                         "Skipping the sending of email notification", loanRequest.getRequestId());
                 return;

@@ -83,7 +83,7 @@ public class SystemsAuditUtil {
         String role = "Admin"; // TODO: Default role - Change this to blank when user profiles are properly populated
 
 
-        if (userProfileDto != null && !userProfileDto.getIs_superuser() && userProfileDto.getRoles() != null
+        if (!Boolean.TRUE.equals(userProfileDto.getIs_superuser()) && userProfileDto.getRoles() != null
                 && !userProfileDto.getRoles().isEmpty() && userProfileDto.getRoles().get(0) != null && !userProfileDto.getRoles().get(0).isEmpty()) {
             role = userProfileDto.getRoles().get(0);
         }

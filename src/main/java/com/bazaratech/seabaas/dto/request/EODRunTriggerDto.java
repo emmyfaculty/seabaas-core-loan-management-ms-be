@@ -30,5 +30,5 @@ public class EODRunTriggerDto {
     private String module;
     private String impactedDatabaseTables;
     private String sortCode;
-    
+    private boolean isRetry;
 }

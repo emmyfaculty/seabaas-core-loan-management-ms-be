@@ -62,7 +62,7 @@ public class JwtTokenValidationFilter extends OncePerRequestFilter {
                     userProfile.getPermissions().stream().map(SimpleGrantedAuthority::new).collect(Collectors.toList()) : new ArrayList<>();
 
 
-            if(userProfile.getIs_superuser()) {
+            if(Boolean.TRUE.equals(userProfile.getIs_superuser())) {
                 permissions.add(new SimpleGrantedAuthority("SUPER_ADMIN"));
             }
 
