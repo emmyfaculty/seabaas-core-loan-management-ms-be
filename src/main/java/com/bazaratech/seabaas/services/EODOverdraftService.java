@@ -20,6 +20,7 @@ import com.bazaratech.seabaas.dto.response.TransactionResponseBodyDto;
 import com.bazaratech.seabaas.enums.*;
 import com.bazaratech.seabaas.exceptions.InternalErrorException;
 import com.bazaratech.seabaas.exceptions.NotFoundException;
+import com.bazaratech.seabaas.model.LoanModel;
 import com.bazaratech.seabaas.model.OverdraftContractModel;
 import com.bazaratech.seabaas.model.OverdraftSessionModel;
 import com.bazaratech.seabaas.repository.OverdraftContractRepository;
@@ -620,7 +621,18 @@ public class EODOverdraftService {
                                                         .multiply(daysPastDue);
                                         overdraftSession.setPenalty(
                                                         overdraftSession.getPenalty().add(penalInterest));
+
+                                        try {
+                                                postPenaltyAccrualJournal(overdraftContract, penalInterest, CommonUtil.getCurrentUserToken());
+
+                                        } catch (Exception e) {
+                                                log.error("Overdraft Session | Error posting journal for overdraft contract : "
+                                                                + e.getLocalizedMessage());
+
+                                        }
                                 }
+
+
                         } catch (Exception e) {
                                 log.error("Overdraft Session | Error calculating overdraft penal interest: ",
                                                 e);
@@ -815,6 +827,75 @@ public class EODOverdraftService {
 
                 } catch (Exception e) {
                         log.error("Overdraft Interest Accrual | Overdraft Interest journal  | " + amount + " ", e);
+                        throw e;
+                }
+        }
+
+        private void postPenaltyAccrualJournal(OverdraftContractModel overdraft, BigDecimal penalty, String accessToken) {
+
+                List<TransactionJournalDto.CreditEntries> creditEntries = new ArrayList<>();
+                List<TransactionJournalDto.DebitEntries> debitEntries = new ArrayList<>();
+
+                try {
+
+                        ProductResponseDto productResponseDto = productDetails
+                        .retrieveProductDetails(overdraft.getProductId());
+                        Optional<AccountingEntryDto> accountingEntry = CommonUtil.findAccountingEntryByEventName(
+                        productResponseDto.getResponseData().getAccountingEntry(),
+                        AccountEventEnum.PenaltyAccrual);
+
+                        accountingEntry.get().getAccountingEntryLedgers().forEach(ledger -> {
+                                if (ledger.getType().equalsIgnoreCase("DEBIT")) {
+                                        DebitEntries debitEntry = DebitEntries.builder()
+                                                        .debitAccountNumber(ledger.getAccountNumber())
+                                                        .debitNarration("Penalty Accrual - Overdraft "
+                                                                        + overdraft.getProductName() + " - Overdraft contract "
+                                                                        + overdraft.getId())
+                                                        .debitAmount(roundBigDecimalAmount(penalty))
+                                                        .build();
+
+                                        debitEntries.add(debitEntry);
+                                } else {
+                                        CreditEntries creditEntry = CreditEntries.builder()
+                                                        .creditAccountNumber(ledger.getAccountNumber())
+                                                        .creditNarration("Penalty Accrual - Overdraft "
+                                                                        + overdraft.getProductName() + " - Overdraft contract "
+                                                                        + overdraft.getId())
+                                                        .creditAmount(roundBigDecimalAmount(penalty))
+                                                        .build();
+
+                                        creditEntries.add(creditEntry);
+                                }
+                        });
+
+                        TransactionJournalDto transactionJournalDto = TransactionJournalDto.builder()
+                                        .requestId(UUID.randomUUID().toString())
+                                        .initiatedBy(overdraft.getInitiatedByName())
+                                        .approvedBy(overdraft.getApprovedByName())
+                                        .transactionCategory(TRANSACTION_CATEGORY)
+                                        .loanContractId(overdraft.getId().toString())
+                                        .transactionSource(TRANSACTION_SOURCE)
+                                        .transactionSubSource(TRANSACTION_SUBSOURCE)
+                                        .initiatedByBranchCode("HQ")
+                                        .approvedByBranchCode("HQ")
+                                        .thirdPartySource(SYSTEM_NAME)
+                                        .currencyCode(overdraft.getCurrency())
+                                        .approvedDate(getUTCDateTimeStamp())
+                                        .initiatedDate(getUTCDateTimeStamp())
+                                        .valueDate(getUTCDateTimeStamp())
+                                        .isFuture(false)
+                                        .isCrossCurrency(true)
+                                        .creditEntries(creditEntries)
+                                        .debitEntries(debitEntries)
+                                        .build();
+
+                        JournalResponseStatus response = loanDisbursementService
+                                        .postJournalEntry(transactionJournalDto);
+                        log.info("EodOverdraftService | Penalty accrual journal posted | ", response);
+
+                } catch (Exception e) {
+                        log.error("EodOverdraftService | Error processing penalty accrual | " + penalty + " ", e);
+
                         throw e;
                 }
         }
