@@ -392,3 +392,4 @@ dkms.conf
 
 # Developer's local application-default.yml configuration file
 application-default.yml
+gradle/gradle-daemon-jvm.properties
