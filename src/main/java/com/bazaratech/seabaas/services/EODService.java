@@ -199,16 +199,16 @@ public class EODService {
                         }
 
 
+                        BigDecimal oldPenalty = schedule.getPenalty() != null ? schedule.getPenalty() : BigDecimal.ZERO;
+
                         BigDecimal penalty = BigDecimal.valueOf(productResponseDto.getResponseData()
                                         .getChargeAndTaxResponse().getInterestRate()
                                         / 100)
-                                        .multiply(schedule.getPrincipal().add(schedule.getInterestAccrued())
-                                                        .subtract(schedule.getPrincipalPaid()))
-                                        .multiply(daysPastDue);
+                                .multiply(schedule.getPrincipal().add(schedule.getInterestAccrued())
+                                        .subtract(schedule.getPrincipalPaid()))
+                                .multiply(daysPastDue);
                         schedule.setPenalty(penalty);
                         loanRepaymentScheduleRepository.save(schedule);
-
-                        BigDecimal oldPenalty = schedule.getPenalty() != null ? schedule.getPenalty() : BigDecimal.ZERO;
 
                         Optional<AccountingEntryDto> accountingEntry = CommonUtil
                                         .findAccountingEntryByEventName(
