@@ -55,7 +55,7 @@ public class LoanAssetModel implements Serializable {
     @Column(name = "lm_investment_booking_id")
     private UUID cashInvestmentBookingId;
     @Column(name = "lm_is_cash_collateral")
-    private boolean isCashCollateral;
+    private Boolean isCashCollateral;
 
     @Column(name = "lm_document_reference_id")
     private UUID documentReferenceId;
@@ -66,7 +66,7 @@ public class LoanAssetModel implements Serializable {
     private String collateralMetadata;
 
     @Column(name = "lm_is_request")
-    private boolean isRequest;
+    private Boolean isRequest;
 
     @Column(name = "lm_modification_request_data")
     private String modificationRequestData;

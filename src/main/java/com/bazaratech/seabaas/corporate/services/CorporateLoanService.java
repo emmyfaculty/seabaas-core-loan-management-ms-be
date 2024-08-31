@@ -379,7 +379,7 @@ public class CorporateLoanService {
             loanTranchRequest.setApplicableTranchMethod(TranchMethodEnum.AdhocTranche);
             loanTranchRequest = loanRequestRepository.save(loanTranchRequest);
 
-            if (userProfile.getIs_superuser()) {
+            if (Boolean.TRUE.equals(userProfile.getIs_superuser())) {
                 // Is super user. Approve the request - approve the tranch and add it into the tranches table.
                 Integer tranchId = 1;
                 if (loanTranchModels != null) {

@@ -293,7 +293,7 @@ public class LoanRestructuringService {
 
         UserProfileDto userProfile = CommonUtil.getCurrentUserProfile();
 
-        if (userProfile.getIs_superuser()) {
+        if (Boolean.TRUE.equals(userProfile.getIs_superuser())) {
             LoanCheckerRequestDto checkerRequestDto = new LoanCheckerRequestDto();
             checkerRequestDto.setApprovalStatus(LoanActivityState.APPROVED);
             checkerRequestDto.setRequestId(loanRequestId);
@@ -454,7 +454,7 @@ public class LoanRestructuringService {
 
     private void validateThatUserHasTheRightAuthority(UserProfileDto userProfileDto, boolean isARequest) {
 
-        if (userProfileDto.getIs_superuser()) {
+        if (Boolean.TRUE.equals(userProfileDto.getIs_superuser())) {
             return;
         }
 
