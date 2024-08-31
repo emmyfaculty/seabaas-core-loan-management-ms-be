@@ -96,7 +96,7 @@ public class LoanLiquidationModel implements Serializable {
     private LocalDateTime dateReviewed;
 
     @Column(name = "lm_notify_customer")
-    private Boolean notifyCustomer;
+    private boolean notifyCustomer;
 
     @Column(name = "lm_reason")
     private String reason;
