@@ -195,7 +195,7 @@ public class EODService {
                                         ChronoUnit.DAYS.between(schedule.getDueDate(), LocalDateTime.now()));
                         } else {
                                 daysPastDue = BigDecimal.valueOf(
-                                        ChronoUnit.DAYS.between(schedule.getGracePeriod(), LocalDateTime.now()));
+                                        ChronoUnit.DAYS.between(schedule.getGracePeriod() != null ? schedule.getGracePeriod() : schedule.getDueDate(), LocalDateTime.now()));
                         }
 
 
