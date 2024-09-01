@@ -40,5 +40,6 @@ public class EODLogDataDto implements Serializable {
     private int totalSuccessful;
     private int totalFailed;
     private int totalCount;
+    private boolean isRetry;
 
 }
