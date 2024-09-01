@@ -907,6 +907,7 @@ public class EODLoanRepaymentService {
 
                 eodLogDataDtoTemplate.setActivityId(eodRunTriggerDto.getActivityId());
                 eodLogDataDtoTemplate.setActivityName(activityName);
+                eodLogDataDtoTemplate.setRetry(eodRunTriggerDto.isRetry());
 
                 // Log EOD session start
                 EODLogDataDto eodLogDataDto = new EODLogDataDto();

@@ -548,6 +548,7 @@ public class EODInterestAccrualService {
                 eodLogDataDtoTemplate.setLogLevel("Info");
                 eodLogDataDtoTemplate.setTotalCount(totalCount);
                 eodLogDataDtoTemplate.setSortCode(eodRunTriggerDto.getSortCode());
+                eodLogDataDtoTemplate.setRetry(eodRunTriggerDto.isRetry());
 
                 eodLogDataDtoTemplate.setActivityId(eodRunTriggerDto.getActivityId());
                 eodLogDataDtoTemplate.setActivityName(activityName);

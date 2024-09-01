@@ -4,6 +4,7 @@ import java.time.LocalDateTime;
 import java.util.List;
 import java.io.Serializable;
 
+import com.fasterxml.jackson.annotation.JsonProperty;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Getter;
@@ -40,5 +41,7 @@ public class EODLogDataDto implements Serializable {
     private int totalSuccessful;
     private int totalFailed;
     private int totalCount;
+    @JsonProperty("isRetry")
+    private boolean isRetry;
 
 }
