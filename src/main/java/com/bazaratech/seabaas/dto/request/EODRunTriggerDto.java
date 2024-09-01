@@ -1,5 +1,6 @@
 package com.bazaratech.seabaas.dto.request;
 
+import com.fasterxml.jackson.annotation.JsonProperty;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Getter;
@@ -30,5 +31,6 @@ public class EODRunTriggerDto {
     private String module;
     private String impactedDatabaseTables;
     private String sortCode;
+    @JsonProperty("isRetry")
     private boolean isRetry;
 }
