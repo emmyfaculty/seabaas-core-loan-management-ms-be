@@ -18,7 +18,7 @@ public class OverdraftTransactionDto {
     private String accountNumber;
     private BigDecimal amount;
     private OverdraftTransactionTypeEnum transactionType;
-    private UUID transactionId;
+    private String transactionId;
     private String narration;
 
 }
