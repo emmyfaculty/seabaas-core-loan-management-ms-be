@@ -92,7 +92,7 @@ proc:
     retry-count: ${MAX_RETRY_COUNT:5}
     retry-duration: ${RETRY_DURATION_IN_MINUTES:5}
     threading-enabled: ${PROC_THREADING:YES}
-    threads: ${THREAD_SIZE:10}
+    threads: ${THREAD_SIZE:20}
 server:
     error:
         include-binding-errors: always
