@@ -20,7 +20,6 @@ import com.bazaratech.seabaas.dto.response.TransactionResponseBodyDto;
 import com.bazaratech.seabaas.enums.*;
 import com.bazaratech.seabaas.exceptions.InternalErrorException;
 import com.bazaratech.seabaas.exceptions.NotFoundException;
-import com.bazaratech.seabaas.model.LoanModel;
 import com.bazaratech.seabaas.model.OverdraftContractModel;
 import com.bazaratech.seabaas.model.OverdraftSessionModel;
 import com.bazaratech.seabaas.repository.OverdraftContractRepository;
@@ -564,7 +563,7 @@ public class EODOverdraftService {
 
                         }
 
-                        overdraftService.registerOverdraftTransaction(newOverdraftTransaction, token);
+                        overdraftService.registerOverdraftTransaction(newOverdraftTransaction);
 
                         overdraftContractModel.setLastCapitalizationDate(LocalDateTime.now());
                         overdraftContractRepository.save(overdraftContractModel);
