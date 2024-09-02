@@ -204,6 +204,29 @@ public class OverdraftService {
             overdraftContractModel.setApprovedById(overdraftContractDto.getApprovedById());
             overdraftContractModel.setApprovedByName(overdraftContractDto.getApprovedByName());
 
+
+            if (overdraftContractDto.getCharges() == null) {
+                overdraftContractDto.getCharges().getCharges().forEach(charge -> {
+
+                    if(charge.getAccountingEventType().equals(AccountEventEnum.OverdraftMapping)){
+                        BigDecimal chargeAmount = BigDecimal.ZERO;
+                        if(charge.getChargeValue().get(0).getCharge_type().equals("PERCENTAGE")){
+                            chargeAmount = overdraftContractModel.getMaxPrincipalLimit().multiply(charge.getChargeValue().get(0).getCharge_amount());
+                        }else if (charge.getChargeValue().get(0).getCharge_type().equals("FIXED")){
+                            chargeAmount = charge.getChargeValue().get(0).getCharge_amount();
+                        }
+    
+                        try {
+                            postJournalUsageCharges(overdraftContractModel, chargeAmount, charge.getImpactedLedgers().get(0).getLedgerCode());
+                        } catch (Exception e) {
+                            log.error("Overdraft Create | Exception: ", e);
+                            throw new InternalErrorException(" Error posting journal for overdraft contract mapping: " + e.getLocalizedMessage());
+                        }
+                    }
+
+                });
+            }
+
             log.info("Overdraft Product Response: {}", objectMapper.writeValueAsString(productResponseDto));
 
         } catch (Exception e) {
@@ -978,6 +1001,65 @@ public class OverdraftService {
             throw e;
         }
     }
+
+    private void postJournalUsageCharges(OverdraftContractModel overdraft, BigDecimal amount, String creditlegder) throws Exception {
+
+        List<TransactionJournalDto.CreditEntries> creditEntries = new ArrayList<>();
+        List<TransactionJournalDto.DebitEntries> debitEntries = new ArrayList<>();
+
+        try {
+            // get loan product accounting entry details
+
+                    DebitEntries debitEntry = DebitEntries.builder()
+                            .debitAccountNumber(overdraft.getAccountNumber())
+                            .debitNarration(String.format("Overdraft Mapping Charges Journal posting - Overdraft: %s - Overdraft Ref: %s",
+                                    overdraft.getProductName(), overdraft.getAccountNumber()))
+                            .debitAmount(roundBigDecimalAmount(amount))
+                            .build();
+
+                    debitEntries.add(debitEntry);
+
+                    CreditEntries creditEntry = CreditEntries.builder()
+                            .creditAccountNumber(creditlegder)
+                            .creditNarration(String.format("Overdraft Mapping Charges Journal posting - Overdraft: %s - Overdraft Ref: %s",
+                                    overdraft.getProductName(), overdraft.getAccountNumber()))
+                            .creditAmount(roundBigDecimalAmount(amount))
+                            .build();
+
+                    creditEntries.add(creditEntry);
+                
+
+
+            TransactionJournalDto transactionJournalDto = TransactionJournalDto.builder()
+                    .requestId(UUID.randomUUID().toString())
+                    .initiatedBy(SYSTEM_NAME)
+                    .approvedBy(SYSTEM_NAME)
+                    .transactionCategory(TRANSACTION_CATEGORY)
+                    .loanContractId(overdraft.getAccountNumber())
+                    .transactionSource(TRANSACTION_SOURCE)
+                    .transactionSubSource(TRANSACTION_SUBSOURCE)
+                    .initiatedByBranchCode(branchCode)
+                    .approvedByBranchCode(branchCode)
+                    .thirdPartySource(SYSTEM_NAME)
+                    .currencyCode(overdraft.getCurrency())
+                    .approvedDate(getUTCDateTimeStamp())
+                    .initiatedDate(getUTCDateTimeStamp())
+                    .valueDate(getUTCDateTimeStamp())
+                    .isFuture(false)
+                    .isCrossCurrency(true)
+                    .creditEntries(creditEntries)
+                    .debitEntries(debitEntries)
+                    .build();
+
+            JournalResponseStatus response = loanDisbursementService.postJournalEntry(transactionJournalDto);
+            log.info("Overdraft Creation | Overdraft Mapping Charges Journal posted | ", response);
+
+        } catch (Exception e) {
+            log.error("Overdraft Creation | Overdraft Mapping Charges Journal posting  | " + amount + " ", e);
+            throw e;
+        }
+    }
+
 
     private void postJournalInterestRepayment(OverdraftContractModel overdraft, BigDecimal amount) throws Exception {
 

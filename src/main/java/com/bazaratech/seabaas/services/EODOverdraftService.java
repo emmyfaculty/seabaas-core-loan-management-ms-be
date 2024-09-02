@@ -714,7 +714,6 @@ public class EODOverdraftService {
                 eodLogDataDtoTemplate.setTotalCount(totalCount);
                 eodLogDataDtoTemplate.setSortCode(eodRunTriggerDto.getSortCode());
                 eodLogDataDtoTemplate.setRetry(eodRunTriggerDto.isRetry());
-
                 
                 eodLogDataDtoTemplate.setActivityId(eodRunTriggerDto.getActivityId());
                 eodLogDataDtoTemplate.setActivityName(activityName);
