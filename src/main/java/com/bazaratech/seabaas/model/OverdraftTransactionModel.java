@@ -52,7 +52,7 @@ public class OverdraftTransactionModel {
     private BigDecimal principalBalance;
 
     @Column(name = "lm_transaction_id", nullable = true)
-    private UUID transactionId;
+    private String transactionId;
 
     @Column(name = "lm_narration")
     private String narration;

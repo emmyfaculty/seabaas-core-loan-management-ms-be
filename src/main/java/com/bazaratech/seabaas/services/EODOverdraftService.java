@@ -536,7 +536,7 @@ public class EODOverdraftService {
                         newOverdraftTransaction.setCustomerId(overdraftContractModel.getCustomerId());
                         newOverdraftTransaction.setNarration("End of Month Capitalization");
                         newOverdraftTransaction.setTransactionType(OverdraftTransactionTypeEnum.Withdrawal);
-                        newOverdraftTransaction.setTransactionId(java.util.UUID.randomUUID());
+                        newOverdraftTransaction.setTransactionId(java.util.UUID.randomUUID().toString());
 
                         if (totalOutstanding.compareTo(overdraftContractModel.getMinPrincipalLimit()) > 0) {
                                 // update overdraft contract limit to allow for successful capitalization
