@@ -465,8 +465,7 @@ public class OverdraftService {
         return recordDashboardSummaryDto;
     }
 
-    public OverdraftSessionModel registerOverdraftTransaction(OverdraftTransactionDto newOverdraftTransaction,
-            String token) {
+    public OverdraftSessionModel registerOverdraftTransaction(OverdraftTransactionDto newOverdraftTransaction) {
 
         Optional<OverdraftContractModel> overdraftContractPromise = overdraftContractRepository
                 .findByAccountNumber(newOverdraftTransaction.getAccountNumber());
