@@ -301,6 +301,8 @@ public class LoanDisbursementService {
         LoanModel updatedLoanModel = null;
         try {
             if (LoanRequestType.TRANCH_ADDITION.equals(loanRequest.getLoanRequestType())) {
+                Collection<LoanTranchModel> tranchModels = loanTranchRepository.saveAll(loanRequest.getTranches());
+                loanRequest.setTranches(loanTranchRepository.saveAll(tranchModels));
                 loanRequestRepository.save(loanRequest);
             } else if (loanRequest.getLoanId() == null) {
                 LoanModel loanModel = new LoanModel();
@@ -359,13 +361,19 @@ public class LoanDisbursementService {
                         .sum();
 
                 if (totalDisbursedAmount > 0.00) {
-                    if (!LoanRequestType.TRANCH_ADDITION.equals(loanRequest.getLoanRequestType())) {
-                        updatedLoanModel.setDisburseAmount(BigDecimal.valueOf(totalDisbursedAmount));
-                        updatedLoanModel.setLastModifiedBy(userProfile.getUsername());
-                        updatedLoanModel.setLastModifiedById(userProfile.getId());
-                        updatedLoanModel.setLastModifiedDate(Timestamp.valueOf(LocalDateTime.now()));
-                        updatedLoanModel.setDisburseDate(Timestamp.valueOf(LocalDateTime.now()));
-                        loanRepository.save(updatedLoanModel);
+                    boolean isTranchAddition = LoanRequestType.TRANCH_ADDITION.equals(loanRequest.getLoanRequestType());
+                    LoanModel loanModel = updatedLoanModel;
+                    if (isTranchAddition && loanRequest.getLoanId() != null && loanRepository.findByLoanId(loanRequest.getLoanId()).isPresent()) {
+                        loanModel = loanRepository.findByLoanId(loanRequest.getLoanId()).get();
+                    }
+
+                    if (loanModel != null) {
+                        loanModel.setDisburseAmount(BigDecimal.valueOf(totalDisbursedAmount));
+                        loanModel.setLastModifiedBy(userProfile.getUsername());
+                        loanModel.setLastModifiedById(userProfile.getId());
+                        loanModel.setLastModifiedDate(Timestamp.valueOf(LocalDateTime.now()));
+                        loanModel.setDisburseDate(Timestamp.valueOf(LocalDateTime.now()));
+                        loanRepository.save(loanModel);
                     }
                     // Generate & persist in-app notification event and send email notifications to loan iniatiator, and other approvers
                     inAppNotificationService.generateInAppNotificationEvent(NotificationEventType.LOAN_DISBURSEMENT_EVENT,
@@ -381,6 +389,7 @@ public class LoanDisbursementService {
         } catch (Exception exception) {
             log.error("LoanDisbursementService | persistLoanDisbursementUpdatesOnSuccessfulJournalPosting | Exception occurred while updating loan request [requestId={}] | Exception {}", loanRequest.getRequestId(),
                     exception.getLocalizedMessage());
+            exception.printStackTrace();
             throw exception;
         }
     }
