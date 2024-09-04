@@ -46,6 +46,7 @@ import java.sql.Timestamp;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.*;
+import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 
 
@@ -73,7 +74,7 @@ public class LoanDisbursementService {
     private final EmailNotificationService emailNotificationService;
     private final InAppNotificationService inAppNotificationService;
     private final ChargeService chargeService;
-
+    private final ChargeModelRepository chargeModelRepository;
     private final AccountRetrieverClient accountRetrieverClient;
     private final LoanAssetRepository loanAssetRepository;
     private final AdditionalFacilityDetailsRepo additionalFacilityDetailsRepo;
@@ -304,6 +305,7 @@ public class LoanDisbursementService {
                 Collection<LoanTranchModel> tranchModels = loanTranchRepository.saveAll(loanRequest.getTranches());
                 loanRequest.setTranches(loanTranchRepository.saveAll(tranchModels));
                 loanRequestRepository.save(loanRequest);
+                updateChargesWithLoanId(loanRequest.getRequestId(), loanId);
             } else if (loanRequest.getLoanId() == null) {
                 LoanModel loanModel = new LoanModel();
                 BeanUtils.copyProperties(loanRequest, loanModel);
@@ -321,6 +323,7 @@ public class LoanDisbursementService {
                 loanModel.setIsLoanRequest(false);
                 updatedLoanModel = loanRepository.save(loanModel);
                 loanId = updatedLoanModel.getLoanId();
+                updateChargesWithLoanId(loanRequest.getRequestId(), loanId);
 
                 updateLoanRestructureWithLoanId(loanRequest, updatedLoanModel, userProfile);
                 loanRequest.setLoanId(updatedLoanModel.getLoanId());
@@ -420,6 +423,7 @@ public class LoanDisbursementService {
             loanModel.setIsLoanRequest(false);
             LoanModel updatedLoanModel = loanRepository.save(loanModel);
             loanId = updatedLoanModel.getLoanId();
+            updateChargesWithLoanId(loanRequest.getRequestId(), loanId);
 
             updateLoanRestructureWithLoanId(loanRequest, updatedLoanModel, userProfile);
             loanRequest.setLoanId(updatedLoanModel.getLoanId());
@@ -450,6 +454,25 @@ public class LoanDisbursementService {
         additionalFacilityDetailsRepo.findByRequestId(requestId).stream()
                 .peek(additionalDetails -> additionalDetails.setLoanId(loanId))
                 .forEach(additionalFacilityDetailsRepo::save);
+    }
+
+    private void updateChargesWithLoanId(UUID loanRequestId, UUID loanId) {
+        try {
+            if (loanId != null && loanRequestId != null) {
+                List<ChargeModel> charges = chargeModelRepository.findAllByLoanRequestId(loanRequestId);
+                if (charges.size() > 0) {
+                    List<ChargeModel> updatedCharges = charges.stream()
+                            .filter(charge -> StringUtils.isNotEmpty(String.valueOf(charge.getLoanId())))
+                            .map(charge -> {
+                                charge.setLoanId(loanId);
+                                return charge;
+                            }).collect(Collectors.toList());
+                    chargeModelRepository.saveAll(updatedCharges);
+                }
+            }
+        } catch (Exception exception) {
+            log.error("LoanDisbursementService | updateChargesWithLoanId | Exception {}", exception.getLocalizedMessage());
+        }
     }
 
     private void updateAndSaveDisbursements(LoanRequestModel loanRequest, Collection<LoanTranchModel> updatedLoanDisbursementModels, String customerJournalRequestString,

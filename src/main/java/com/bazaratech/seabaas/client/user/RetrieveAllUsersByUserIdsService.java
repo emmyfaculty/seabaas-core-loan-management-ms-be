@@ -40,7 +40,7 @@ public class RetrieveAllUsersByUserIdsService {
                     String data = response.getBody().get("data").toString();
                     UserProfileDto[] users = objectMapper.readValue(data, UserProfileDto[].class);
                     return Arrays.stream(users).filter(userProfileDto -> !userProfileDto.getIs_superuser() &&
-                                    userProfileDto.getIs_active() && !userProfileDto.getIs_locked())
+                                    userProfileDto.getIs_active())
                             .toArray(UserProfileDto[]::new);
                 }
             } else if (response.getStatusCode().is4xxClientError()) {

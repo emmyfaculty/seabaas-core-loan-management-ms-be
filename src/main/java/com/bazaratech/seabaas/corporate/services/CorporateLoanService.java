@@ -165,7 +165,7 @@ public class CorporateLoanService {
                     loanRequestModel.setBaseInterestRate(request.getLoan().getBaseInterestRate() == null ? BigDecimal.ZERO : request.getLoan().getBaseInterestRate());
                     loanRequestModel.setInterestRateSpread(request.getLoan().getInterestRateSpread() == null ? BigDecimal.ZERO : request.getLoan().getInterestRateSpread());
                     loanRequestModel.setInterestRateType(request.getLoan().getInterestRateType() == null ? InterestRateTypeEnum.FIXED : request.getLoan().getInterestRateType());
-                    if (request.getLoan().getInterestRate() <= 0)
+                    if (request.getLoan().getInterestRate().compareTo(BigDecimal.ZERO) <= 0)
                         loanRequestModel.setInterestRate(computeLoanInterestRate(request.getLoan()));
 
                     loanRequestModel.setApplicationStage(LoanActivityState.INITIATED);
@@ -813,7 +813,7 @@ public class CorporateLoanService {
                             existingLoanRequest.setBaseInterestRate(request.getLoan().getBaseInterestRate() == null ? BigDecimal.ZERO : request.getLoan().getBaseInterestRate());
                             existingLoanRequest.setInterestRateSpread(request.getLoan().getInterestRateSpread() == null ? BigDecimal.ZERO : request.getLoan().getInterestRateSpread());
                             existingLoanRequest.setInterestRateType(request.getLoan().getInterestRateType() == null ? InterestRateTypeEnum.FIXED : request.getLoan().getInterestRateType());
-                            if (request.getLoan().getInterestRate() <= 0)
+                            if (request.getLoan().getInterestRate().compareTo(BigDecimal.ZERO) <= 0)
                                 existingLoanRequest.setInterestRate(computeLoanInterestRate(request.getLoan()));
                         }
                         // Log changed fields

@@ -29,7 +29,7 @@ public class LoanRestructureRequestDto implements Serializable {
     @DecimalMin(value = "1.00", message = "new principal be at least 1.00")
     private BigDecimal newPrincipal;
     @NotNull(message = "interest rate cannot be null")
-    private Integer interestRate;
+    private BigDecimal interestRate;
     @NotNull(message = "tenor value cannot be null")
     private Integer tenorValue;
     @NotNull(message = "tenor period cannot be null")
