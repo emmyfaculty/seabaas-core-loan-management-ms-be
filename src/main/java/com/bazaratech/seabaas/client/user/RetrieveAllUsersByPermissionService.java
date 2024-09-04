@@ -42,7 +42,7 @@ public class RetrieveAllUsersByPermissionService {
                     String result = response.getBody().get("data").get("results").toString();
                     UserProfileDto[] users = objectMapper.readValue(result, UserProfileDto[].class);
                     return Arrays.stream(users).filter(userProfileDto -> !Boolean.TRUE.equals(userProfileDto.getIs_superuser()) &&
-                                    userProfileDto.getIs_active() && !userProfileDto.getIs_locked())
+                                    userProfileDto.getIs_active())
                             .toArray(UserProfileDto[]::new);
                 }
             } else if (response.getStatusCode().is4xxClientError()) {

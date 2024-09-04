@@ -46,7 +46,7 @@ public class LoanDraftDto {
     private int earningDuration;
     private BigDecimal earnValue;
     private BigDecimal principal;
-    private Integer interestRate; // interestRate = baseInterestRate + interestRateSpread
+    private BigDecimal interestRate; // interestRate = baseInterestRate + interestRateSpread
     private Integer tenorValue;
     private LoanTenorPeriod tenorPeriod;
     private Boolean isMoratoriumReq;

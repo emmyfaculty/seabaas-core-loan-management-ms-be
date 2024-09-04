@@ -218,7 +218,7 @@ public class LoanService {
                 loanRequestModel.setBaseInterestRate(request.getLoan().getBaseInterestRate() == null ? BigDecimal.ZERO : request.getLoan().getBaseInterestRate());
                 loanRequestModel.setInterestRateSpread(request.getLoan().getInterestRateSpread() == null ? BigDecimal.ZERO : request.getLoan().getInterestRateSpread());
                 loanRequestModel.setInterestRateType(request.getLoan().getInterestRateType() == null ? InterestRateTypeEnum.FIXED : request.getLoan().getInterestRateType());
-                if (request.getLoan().getInterestRate() <= 0)
+                if (request.getLoan().getInterestRate().compareTo(BigDecimal.ZERO) <= 0)
                     loanRequestModel.setInterestRate(computeLoanInterestRate(request.getLoan()));
 
                 loanRequestModel.setApplicationStage(LoanActivityState.INITIATED);
@@ -480,7 +480,7 @@ public class LoanService {
             loanTermRequest.setPrincipal(request.getLoan().getPrincipal());
             loanTermRequest.setTenorValue(request.getLoan().getTenorValue());
             loanTermRequest.setTenorPeriod(request.getLoan().getTenorPeriod());
-            loanTermRequest.setInterestRate(BigDecimal.valueOf(request.getLoan().getInterestRate()));
+            loanTermRequest.setInterestRate(request.getLoan().getInterestRate());
 
             //This is to check if any loan term was modified
             LoanTermsDto determinedLoanTerms = commonUtil.determineLoanTerms(loanTermRequest, loan, loanOutstandingBalanceDto);
@@ -503,9 +503,9 @@ public class LoanService {
 
             LoanDto updatedLoanDetailsCopy = new LoanDto();
             modelMapper.map(loanRequestModel, updatedLoanDetailsCopy);
-            updatedLoanDetailsCopy.setInterestRate(loan.getInterestRate().intValue());
+            updatedLoanDetailsCopy.setInterestRate(loan.getInterestRate());
             updatedLoanDetailsCopy.setPrincipal(determinedLoanTerms.getPrincipal());
-            updatedLoanDetailsCopy.setInterestRate(determinedLoanTerms.getInterestRate().intValue());
+            updatedLoanDetailsCopy.setInterestRate(determinedLoanTerms.getInterestRate());
             updatedLoanDetailsCopy.setTenorPeriod(determinedLoanTerms.getTenorPeriod());
             updatedLoanDetailsCopy.setTenorValue(determinedLoanTerms.getTenorValue());
 
@@ -1113,7 +1113,7 @@ public class LoanService {
                             existingLoanRequest.setBaseInterestRate(request.getLoan().getBaseInterestRate() == null ? BigDecimal.ZERO : request.getLoan().getBaseInterestRate());
                             existingLoanRequest.setInterestRateSpread(request.getLoan().getInterestRateSpread() == null ? BigDecimal.ZERO : request.getLoan().getInterestRateSpread());
                             existingLoanRequest.setInterestRateType(request.getLoan().getInterestRateType() == null ? InterestRateTypeEnum.FIXED : request.getLoan().getInterestRateType());
-                            if (request.getLoan().getInterestRate() <= 0)
+                            if (request.getLoan().getInterestRate().compareTo(BigDecimal.ZERO) <= 0)
                                 existingLoanRequest.setInterestRate(computeLoanInterestRate(request.getLoan()));
                         }
                         ObjectNode changedValuesNode = commonUtil.getChangedFieldsV2(originalLoanDto, updatedLoan);
