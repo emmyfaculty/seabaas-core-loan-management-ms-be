@@ -25,6 +25,7 @@ public class AccountRetrieverResponseDto {
         private int accountId;
         private UUID accountUUID;
         private String accountName;
+        private String accountType;
         private int accountCategory;
         private BigDecimal unClearedBalance;
         private BigDecimal clearedBalance;

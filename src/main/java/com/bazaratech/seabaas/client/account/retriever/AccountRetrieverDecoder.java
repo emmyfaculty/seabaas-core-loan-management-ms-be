@@ -1,0 +1,60 @@
+package com.bazaratech.seabaas.client.account.retriever;
+
+import com.fasterxml.jackson.databind.ObjectMapper;
+import feign.Feign;
+import feign.FeignException;
+import feign.codec.DecodeException;
+import feign.codec.Decoder;
+import feign.Response;
+
+import java.io.IOException;
+import java.lang.reflect.Type;
+import java.math.BigDecimal;
+
+/**
+ * The creation of this custom feign decoder is to address the update to CAMS service that was executed without due notification
+ * to the loan management squad
+ * This uninformed update invalidated all loan/overdraft computations that relied on the cleared account balance returned from CAMS
+ * The CAMS team updated to return this balance as a negative value for asset accounts where-as all our computation relied on CAMS
+ * to return a positive balance
+ *
+ * By converting the balance back to negative in this filter for asset balances, we hope to avoid modifying computation logic
+ * with the code base...
+ */
+public class AccountRetrieverDecoder implements Decoder {
+
+    private final Decoder defaultDecoder;
+
+    public AccountRetrieverDecoder() {
+        this.defaultDecoder = new Default();
+    }
+
+    @Override
+    public Object decode(Response response, Type type) throws IOException, DecodeException, FeignException {
+        // Extract the response body as a string
+        String responseBody = new String(response.body().asInputStream().readAllBytes());
+
+        ObjectMapper objectMapper = new ObjectMapper();
+
+        AccountRetrieverResponseDto accountRetrieverResponseDto = objectMapper.readValue(responseBody, AccountRetrieverResponseDto.class);
+
+        if(accountRetrieverResponseDto.getValue() != null && "ASSETS".equalsIgnoreCase(accountRetrieverResponseDto.getValue().getAccountType())) {
+            AccountRetrieverResponseDto.AccountValue account = accountRetrieverResponseDto.getValue();
+
+            account.setClearedBalance(account.getClearedBalance()
+                    .multiply(BigDecimal.ZERO
+                    .subtract(BigDecimal.ONE)));
+
+        }
+
+        // Create a new response with the modified body
+        Response modifiedResponse = Response.builder()
+                .status(response.status())
+                .headers(response.headers())
+                .body(objectMapper.writeValueAsString(accountRetrieverResponseDto).getBytes())
+                .build();
+
+        // Decode the modified response using the original decoder
+        return defaultDecoder.decode(modifiedResponse, type);
+    }
+}
