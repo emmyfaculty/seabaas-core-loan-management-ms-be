@@ -6,6 +6,7 @@ import feign.FeignException;
 import feign.codec.DecodeException;
 import feign.codec.Decoder;
 import feign.Response;
+import org.springframework.stereotype.Component;
 
 import java.io.IOException;
 import java.lang.reflect.Type;
@@ -21,6 +22,7 @@ import java.math.BigDecimal;
  * By converting the balance back to negative in this filter for asset balances, we hope to avoid modifying computation logic
  * with the code base...
  */
+
 public class AccountRetrieverDecoder implements Decoder {
 
     private final Decoder defaultDecoder;
@@ -49,6 +51,7 @@ public class AccountRetrieverDecoder implements Decoder {
 
         // Create a new response with the modified body
         Response modifiedResponse = Response.builder()
+                .request(response.request())
                 .status(response.status())
                 .headers(response.headers())
                 .body(objectMapper.writeValueAsString(accountRetrieverResponseDto).getBytes())
