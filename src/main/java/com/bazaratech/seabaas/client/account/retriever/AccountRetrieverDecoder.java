@@ -6,6 +6,9 @@ import feign.FeignException;
 import feign.codec.DecodeException;
 import feign.codec.Decoder;
 import feign.Response;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+
 import org.springframework.stereotype.Component;
 
 import java.io.IOException;
@@ -25,20 +28,17 @@ import java.math.BigDecimal;
 
 public class AccountRetrieverDecoder implements Decoder {
 
-    private final Decoder defaultDecoder;
+    private final ObjectMapper objectMapper;
 
     public AccountRetrieverDecoder() {
-        this.defaultDecoder = new Default();
+        this.objectMapper = new ObjectMapper();
     }
 
     @Override
-    public Object decode(Response response, Type type) throws IOException, DecodeException, FeignException {
-        // Extract the response body as a string
-        String responseBody = new String(response.body().asInputStream().readAllBytes());
+    public Object decode(Response response, Type type) throws IOException, FeignException {
 
-        ObjectMapper objectMapper = new ObjectMapper();
 
-        AccountRetrieverResponseDto accountRetrieverResponseDto = objectMapper.readValue(responseBody, AccountRetrieverResponseDto.class);
+        AccountRetrieverResponseDto accountRetrieverResponseDto = objectMapper.readValue(response.body().asInputStream(), AccountRetrieverResponseDto.class);
 
         if(accountRetrieverResponseDto.getValue() != null && "ASSETS".equalsIgnoreCase(accountRetrieverResponseDto.getValue().getAccountType())) {
             AccountRetrieverResponseDto.AccountValue account = accountRetrieverResponseDto.getValue();
@@ -58,6 +58,11 @@ public class AccountRetrieverDecoder implements Decoder {
                 .build();
 
         // Decode the modified response using the original decoder
-        return defaultDecoder.decode(modifiedResponse, type);
+        //return objectMapper.readValue(modifiedResponse.body().asInputStream(), objectMapper.constructType(type));
+
+        return new ResponseEntity<>(
+                objectMapper.readValue(modifiedResponse.body().asInputStream(), AccountRetrieverResponseDto.class),
+                HttpStatus.valueOf(response.status())
+        );
     }
 }
