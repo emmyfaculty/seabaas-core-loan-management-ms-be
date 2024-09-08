@@ -38,7 +38,7 @@ public class LoanDto {
     @NotNull(message = "principal cannot be null")
     private BigDecimal principal;
     @NotNull(message = "interest rate cannot be null")
-    private Integer interestRate; // interestRate = baseInterestRate + interestRateSpread
+    private BigDecimal interestRate; // interestRate = baseInterestRate + interestRateSpread
     @NotNull(message = "tenor value cannot be null")
     private Integer tenorValue;
     @NotNull(message = "tenor period cannot be null")
