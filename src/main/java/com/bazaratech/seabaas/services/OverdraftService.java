@@ -327,7 +327,6 @@ public class OverdraftService {
             overdraftContract.setDueDateDuration(overdraftContractDto.getTenorPeriod());
             overdraftContract.setMaxPrincipalLimit(overdraftContractDto.getOverdraftLimit());
             overdraftContract.setDueDateDurationValue(overdraftContractDto.getTenor());
-            overdraftContract.setDueDateDuration(overdraftContractDto.getTenorPeriod());
             overdraftContract.setDateUpdated(new Timestamp(System.currentTimeMillis()));
             overdraftContract.setInitiatedById(overdraftContractDto.getInitiatedById());
             overdraftContract.setInitiatedByName(overdraftContractDto.getInitiatedByName());

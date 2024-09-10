@@ -125,7 +125,6 @@ public class LoanRepaymentScheduleService {
                     return generateLoanRepaymentSchedule(loanDetails, isLoanRequest, isLoanModification, isPartialLiquidation, totalDisbursedAmount[0]);
                 }
                 
-               
             } else {
                 return generateLoanRepaymentSchedule(loanDetails, isLoanRequest,
                 isLoanModification, isPartialLiquidation, BigDecimal.ZERO);
