@@ -91,7 +91,7 @@ public class EODInterestAccrualService {
 
 
         public void processInterestAccrualForDisbursedLoans(List<LoanModel> disbursedLoans,
-                                                            EODRunTriggerDto eodRunTriggerDto, Map<UUID, ProductResponseDto> inMemoryProductCache) {
+                                                        EODRunTriggerDto eodRunTriggerDto, Map<UUID, ProductResponseDto> inMemoryProductCache) {
 
                 try {
 
@@ -107,7 +107,7 @@ public class EODInterestAccrualService {
 
                         final int[] count = {0};
                         final boolean[] executorIsLast = {false};
-                  
+                        
                         for(LoanModel loan : disbursedLoans) {
                                 CompletableFuture<Void> future = eodAsyncExecutor.submitCompletable(() -> {
 
@@ -155,10 +155,8 @@ public class EODInterestAccrualService {
                                         }
 
                                         count[0] += 1;
-                               });
-                               futures.add(future);
-
-
+                        });
+                        futures.add(future);
                         }
 
                         // Wait for all futures to complete
@@ -350,73 +348,17 @@ public class EODInterestAccrualService {
                         dueRepayment = repaymentScheduleForAccrual.getValue();
 
                         BigDecimal principalAmountToAccrueFor = loan.getDisburseAmount() != null ? loan.getDisburseAmount() : loan.getPrincipal();
+                        BigDecimal interestAccruedToBePosted = BigDecimal.ZERO;
 
-                        switch (loan.getRepaymentFrequency()) {
-                            case DAILY:
-                                accrueInterest = effectiveLoanDetails.getPeriodRate()
-                                        .multiply(principalAmountToAccrueFor);
-                                break;
-                            case WEEKLY:
-                                accrueInterest = (effectiveLoanDetails.getPeriodRate()
-                                        .multiply(principalAmountToAccrueFor))
-                                        .divide(BigDecimal.valueOf(
-                                                        CommonUtil.DAYS_IN_WEEK), CommonUtil.DECIMAL_RESOLUTION,
-                                                RoundingMode.HALF_EVEN)
-                                        .multiply(BigDecimal.valueOf(daysToAccrueFor));
-                                break;
-                            case MONTHLY:
-                                accrueInterest = (effectiveLoanDetails.getPeriodRate()
-                                        .multiply(principalAmountToAccrueFor))
-                                        .divide(BigDecimal.valueOf(
-                                                        CommonUtil.DAYS_IN_MONTH), CommonUtil.DECIMAL_RESOLUTION,
-                                                RoundingMode.HALF_EVEN)
-                                        .multiply(BigDecimal.valueOf(daysToAccrueFor));
-                                break;
-                            case QUARTERLY:
-                                accrueInterest = (effectiveLoanDetails.getPeriodRate()
-                                        .multiply(principalAmountToAccrueFor))
-                                        .divide(BigDecimal.valueOf(
-                                                        CommonUtil.MONTHS_IN_QUARTER), CommonUtil.DECIMAL_RESOLUTION,
-                                                RoundingMode.HALF_EVEN)
-                                        .multiply(BigDecimal.valueOf(daysToAccrueFor));
-                                break;
-
-                            case BI_ANNUALLY:
-                                accrueInterest = (effectiveLoanDetails.getPeriodRate()
-                                        .multiply(principalAmountToAccrueFor))
-                                        .divide(BigDecimal.valueOf(
-                                                        CommonUtil.MONTHS_IN_HALF_YEAR), CommonUtil.DECIMAL_RESOLUTION,
-                                                RoundingMode.HALF_EVEN)
-                                        .multiply(BigDecimal.valueOf(daysToAccrueFor));
-                                break;
-                            case ANNUALLY:
-                                accrueInterest = (effectiveLoanDetails.getPeriodRate()
-                                        .multiply(principalAmountToAccrueFor))
-                                        .divide(BigDecimal.valueOf(
-                                                        CommonUtil.MONTHS_IN_YEAR), CommonUtil.DECIMAL_RESOLUTION,
-                                                RoundingMode.HALF_EVEN)
-                                        .multiply(BigDecimal.valueOf(daysToAccrueFor));
-
-                                break;
-
-                            case CUSTOM:
-
-                                accrueInterest = (effectiveLoanDetails.getPeriodRate()
-                                        .multiply(principalAmountToAccrueFor))
-                                        .divide(BigDecimal.valueOf((long) CommonUtil
-                                                        .convertCustomTenorToDays(
-                                                                loan.getCustomTenorDuration())
-                                                        * loan.getCustomTenor()), CommonUtil.DECIMAL_RESOLUTION,
-                                                RoundingMode.HALF_EVEN)
-                                        .multiply(BigDecimal.valueOf(daysToAccrueFor));
-                                break;
+                        if(loan.getRepaymentPattern().equals(LoanRepaymentPattern.REDUCING_BALANCE)){
+                                BigDecimal outstandingPrincipal = dueRepayment.getOpeningPrincipalBalance();
+                                interestAccruedToBePosted = outstandingPrincipal.multiply(effectiveLoanDetails.getDailyRate()).multiply(BigDecimal.valueOf(daysToAccrueFor));
+                        } else {
+                                interestAccruedToBePosted = effectiveLoanDetails.getDailyRate().multiply(principalAmountToAccrueFor).multiply(BigDecimal.valueOf(daysToAccrueFor));
                         }
 
-
-                        BigDecimal interestAccruedToBePosted = accrueInterest;
-
-                        log.info("EodActivitiesService | calculated Interest accrued for loan | Loan ID: {} | Interest [{}] | Accrued [{}]",
-                                loan.getLoanId(), accrueInterest, interestAccruedToBePosted);
+                        log.info("EodActivitiesService | calculated Interest accrued for loan | Loan ID: {} |  Accrued [{}]",
+                                loan.getLoanId(), interestAccruedToBePosted);
 
                         // get loan product accounting entry detail - let's cache this for efficiency shouldn't have to fetch for every call
                         if(inMemoryProductCache.containsKey(loan.getProductId())) {
@@ -469,8 +411,7 @@ public class EODInterestAccrualService {
                         dueRepayment.setInterestAccrued(accrueInterest);
                         loanRepaymentScheduleRepository.save(dueRepayment);
 
-
-                    }
+                        }
 
                 } catch (Exception e) {
                         log.error("Error accruing loans", e);
@@ -581,8 +522,7 @@ public class EODInterestAccrualService {
 
                         log.info("logging EOC accrual activity {}", eodLogDto.toString());
 
-                       
-                        // Run notification if Activity has ended 
+                        // Run notification if Activity has ended
                         if(hasEocRunEnded){
                                 EODEndNotificationDto eodEndNotificationDto = EODEndNotificationDto.builder()
                                         .ActivityRunId(eodLogDataDto.getEocRunId())
