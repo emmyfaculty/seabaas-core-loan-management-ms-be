@@ -36,7 +36,6 @@ import org.springframework.core.task.AsyncTaskExecutor;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
-import org.springframework.security.task.DelegatingSecurityContextAsyncTaskExecutor;
 import org.springframework.web.bind.WebDataBinder;
 import org.springframework.web.bind.annotation.CrossOrigin;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -47,10 +46,7 @@ import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.UUID;
+import java.util.*;
 import java.util.concurrent.*;
 
 @Tag(name = "EOD", description = "End of day services API")
@@ -99,7 +95,7 @@ public class EODController {
 
     @PreAuthorize("hasAuthority('SUPER_ADMIN')")
     @PostMapping(value = "/run", consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
-    public ResponseEntity<EODResponseDto> runEodSerivce(@RequestHeader("Authorization") String authorizationHeader, @RequestBody @Valid List<EODRunTriggerDto> eodRequestDto) {
+    public ResponseEntity<EODResponseDto> runEodService(@RequestHeader("Authorization") String authorizationHeader, @RequestBody @Valid List<EODRunTriggerDto> eodRequestDto) {
 
        HttpServletRequest httpServletRequest = CommonUtil.getCurrentHttpServletRequest();
 
@@ -141,15 +137,38 @@ public class EODController {
             Map<UUID, ProductResponseDto> inMemoryProductCache = new HashMap<>();
 
             eodService.runEODService(httpServletRequest, disbursedLoans, loansDueForRepayment, loanMap);
-            if(eodRunTriggerLoanAccrual != null) {
-                eodInterestAccrualService.processInterestAccrualForDisbursedLoans(disbursedLoans, eodRunTriggerLoanAccrual, inMemoryProductCache);
+
+            List<CompletableFuture<Void>> futures = new ArrayList<>();
+
+            try {
+                if (eodRunTriggerLoanAccrual != null) {
+                    CompletableFuture<Void> future = eodAsyncExecutor.submitCompletable(() -> {
+                        eodInterestAccrualService.processInterestAccrualForDisbursedLoans(disbursedLoans, eodRunTriggerLoanAccrual, inMemoryProductCache);
+
+                    });
+                    futures.add(future);
+                }
+                if (eodRunTriggerOverdraftCapitalization != null || eodRunTriggerOverdraftAccrual != null) {
+                    CompletableFuture<Void> future = eodAsyncExecutor.submitCompletable(() -> {
+                        eodOverdraftService.overDraftEODActivites(activeOverdraftContracts, eodRunTriggerOverdraftAccrual, eodRunTriggerOverdraftCapitalization);
+                    });
+                    futures.add(future);
+                }
+                // Wait for all futures to complete
+                CompletableFuture<Void> allOf = CompletableFuture.allOf(futures.toArray(new CompletableFuture[0]));
+
+                allOf.join();  // This will block until all futures are complete
+
+                log.info("successfully executed overdraft and loan interest accrual activities | runEodService ");
+
+            } catch(Exception ex) {
+                log.error("Error executing overdraft and loan interest accrual activities | runEodService | {}", ex.getMessage());
+
             }
             if(eodRunTriggerLoanRepayment != null) {
                 eodLoanRepaymentService.processEODForDueRepayments(loansDueForRepayment, eodRunTriggerLoanRepayment, inMemoryProductCache);
             }
-            if(eodRunTriggerOverdraftCapitalization != null || eodRunTriggerOverdraftAccrual != null) {
-                eodOverdraftService.overDraftEODActivites(activeOverdraftContracts, eodRunTriggerOverdraftAccrual, eodRunTriggerOverdraftCapitalization);
-            }
+
         }, eodAsyncExecutor);
 
         EODResponseDto eodResponseDto = new EODResponseDto();

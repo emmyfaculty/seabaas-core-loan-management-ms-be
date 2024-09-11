@@ -38,6 +38,9 @@ public class AsyncExecutorConfiguration {
         ThreadPoolTaskExecutor executor = new ThreadPoolTaskExecutor();
         executor.setCorePoolSize(Runtime.getRuntime().availableProcessors());
         executor.setMaxPoolSize(Runtime.getRuntime().availableProcessors() * Integer.parseInt(propConfigs.getNumberOfThreads()));
+
+        executor.setThreadNamePrefix("LoanManagement-Default-Executor-");
+
         executor.initialize();
 
         return new DelegatingSecurityContextAsyncTaskExecutor(executor);
@@ -61,9 +64,6 @@ public class AsyncExecutorConfiguration {
         executor.setThreadNamePrefix("EOD-Thread-Executor-");
         executor.initialize();
 
-        // no need to invoke initialize because it is an initializing bean
-        // which automatically invokes afterPropertiesSet which in turn
-        // invokes initialize
         return executor;
     }
 
