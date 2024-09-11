@@ -122,10 +122,6 @@ public class EODController {
                         eodTrigger.getActivityName().equalsIgnoreCase(EOD_OVERDRAFT_CAPITALIZATION))
                 .findFirst().orElse(null);
 
-        long disbursedLoansCount = loanRepository.countLoansByStatus(LoanStatus.DISBURSED);
-        long loansDueForRepaymentCount = loanRepaymentScheduleRepository.countAllUnpaidSchedules();
-        long activeOverdraftContractsCount = overdraftContractRepository.countAllByStatus(OverdraftContractStatus.ACTIVE);
-
         CompletableFuture.runAsync(() -> {
             //Return disbursed loans
             List<LoanModel> disbursedLoans = loanRepository.findAllByStatus(LoanStatus.DISBURSED);
@@ -138,33 +134,16 @@ public class EODController {
 
             eodService.runEODService(httpServletRequest, disbursedLoans, loansDueForRepayment, loanMap);
 
-            List<CompletableFuture<Void>> futures = new ArrayList<>();
+            if (eodRunTriggerLoanAccrual != null) {
+                    eodInterestAccrualService.processInterestAccrualForDisbursedLoans(disbursedLoans, eodRunTriggerLoanAccrual, inMemoryProductCache);
 
-            try {
-                if (eodRunTriggerLoanAccrual != null) {
-                    CompletableFuture<Void> future = eodAsyncExecutor.submitCompletable(() -> {
-                        eodInterestAccrualService.processInterestAccrualForDisbursedLoans(disbursedLoans, eodRunTriggerLoanAccrual, inMemoryProductCache);
-
-                    });
-                    futures.add(future);
-                }
-                if (eodRunTriggerOverdraftCapitalization != null || eodRunTriggerOverdraftAccrual != null) {
-                    CompletableFuture<Void> future = eodAsyncExecutor.submitCompletable(() -> {
-                        eodOverdraftService.overDraftEODActivites(activeOverdraftContracts, eodRunTriggerOverdraftAccrual, eodRunTriggerOverdraftCapitalization);
-                    });
-                    futures.add(future);
-                }
-                // Wait for all futures to complete
-                CompletableFuture<Void> allOf = CompletableFuture.allOf(futures.toArray(new CompletableFuture[0]));
-
-                allOf.join();  // This will block until all futures are complete
-
-                log.info("successfully executed overdraft and loan interest accrual activities | runEodService ");
-
-            } catch(Exception ex) {
-                log.error("Error executing overdraft and loan interest accrual activities | runEodService | {}", ex.getMessage());
 
             }
+            if (eodRunTriggerOverdraftCapitalization != null || eodRunTriggerOverdraftAccrual != null) {
+                    eodOverdraftService.overDraftEODActivites(activeOverdraftContracts, eodRunTriggerOverdraftAccrual, eodRunTriggerOverdraftCapitalization);
+
+            }
+
             if(eodRunTriggerLoanRepayment != null) {
                 eodLoanRepaymentService.processEODForDueRepayments(loansDueForRepayment, eodRunTriggerLoanRepayment, inMemoryProductCache);
             }
@@ -172,9 +151,6 @@ public class EODController {
         }, eodAsyncExecutor);
 
         EODResponseDto eodResponseDto = new EODResponseDto();
-        eodResponseDto.setAccrualCount(disbursedLoansCount);
-        eodResponseDto.setRepaymentCount(loansDueForRepaymentCount);
-        eodResponseDto.setOverdraftCount(activeOverdraftContractsCount);
         eodResponseDto.setMessage("EOD Started");
 
         return ResponseEntity.ok(eodResponseDto);
