@@ -11,6 +11,7 @@ import java.util.*;
 
 import com.bazaratech.seabaas.client.user.UserProfileDto;
 import com.bazaratech.seabaas.enums.*;
+import com.bazaratech.seabaas.exceptions.InsufficientFundsException;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang.StringUtils;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -500,7 +501,7 @@ public class OverdraftService {
 
             if (overdraftContract.getStatus().equals(OverdraftContractStatus.CLOSED)
                     || overdraftContract.getStatus().equals(OverdraftContractStatus.EXPIRED)) {
-                throw new InternalErrorException("Overdraft contract is invalid");
+                throw new InsufficientFundsException("Overdraft contract is invalid");
             } else if (overdraftContract.getStatus().equals(OverdraftContractStatus.INACTIVE)) {
                 overdraftContract.setStatus(OverdraftContractStatus.ACTIVE);
                 overdraftContractRepository.save(overdraftContract);
@@ -536,7 +537,7 @@ public class OverdraftService {
                                     .add(currentOverdraftSession.getTaxesAndCharges())
                                     .add(newOverdraftTransaction.getAmount())) < 0) {
 
-                        throw new InternalErrorException("Customer overdraft limit exceeded");
+                        throw new InsufficientFundsException("Customer overdraft limit exceeded");
                     }
 
                     overdraftContract.setTotalPrincipal(
@@ -578,7 +579,7 @@ public class OverdraftService {
 
                     if (overdraftContract.getMaxPrincipalLimit().compareTo(
                             overdraftContract.getTotalPrincipal().add(newOverdraftTransaction.getAmount())) < 0) {
-                        throw new InternalErrorException("Customer overdraft limit exceeded");
+                        throw new InsufficientFundsException("Customer overdraft limit exceeded");
                     }
 
                     OverdraftSessionModel overdraftSessionModel = new OverdraftSessionModel();
@@ -633,7 +634,7 @@ public class OverdraftService {
                         .findByOverdraftIdAndStatus(overdraftContract.getId(), "ACTIVE");
 
                 if (!overdraftSessionPromise.isPresent()) {
-                    throw new InternalErrorException("No Overdraft session found for repayment");
+                    throw new InsufficientFundsException("No Overdraft session found for repayment");
                 }
 
                 OverdraftSessionModel overdraftSession = overdraftSessionPromise.get();
@@ -776,11 +777,11 @@ public class OverdraftService {
                 return overdraftSessionRepository.save(overdraftSession);
 
             } else {
-                throw new InternalErrorException("Invalid transaction type");
+                throw new InsufficientFundsException("Invalid transaction type");
             }
         }
 
-        throw new InternalErrorException("Active Overdraft contract not found");
+        throw new InsufficientFundsException("Active Overdraft contract not found");
     }
 
     public List<OverdraftSessionModel> getAllOverdraftSession(UUID accountUUID) {
