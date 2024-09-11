@@ -134,38 +134,16 @@ public class EODController {
 
             eodService.runEODService(httpServletRequest, disbursedLoans, loansDueForRepayment, loanMap);
 
-            try {
-                List<CompletableFuture<Void>> futures = new ArrayList<>();
-
-                if (eodRunTriggerLoanAccrual != null) {
-                    CompletableFuture<Void> future = eodAsyncForkJoinExecutor.submitCompletable(() -> {
-                        eodInterestAccrualService.processInterestAccrualForDisbursedLoans(disbursedLoans, eodRunTriggerLoanAccrual, inMemoryProductCache);
-                    });
-                    futures.add(future);
-                }
-
-
-                if (eodRunTriggerOverdraftCapitalization != null || eodRunTriggerOverdraftAccrual != null) {
-                    CompletableFuture<Void> future = eodAsyncForkJoinExecutor.submitCompletable(() -> {
-
-                        eodOverdraftService.overDraftEODActivites(activeOverdraftContracts, eodRunTriggerOverdraftAccrual, eodRunTriggerOverdraftCapitalization);
-                    });
-                    futures.add(future);
-                }
-
-                CompletableFuture<Void> allOf = CompletableFuture.allOf(futures.toArray(new CompletableFuture[0]));
-
-                allOf.join();  // This will block until all futures are complete
-                log.info("runEodService | successfully executed executing Loan and Overdraft Accruals | loan accruals have been processed");
-
-
-            } catch(Exception ex) {
-                log.error("runEodService | failed executed executing Loan and Overdraft Accruals | {}", ex.getMessage());
-
+            if (eodRunTriggerLoanAccrual != null) {
+                    eodInterestAccrualService.processInterestAccrualForDisbursedLoans(disbursedLoans, eodRunTriggerLoanAccrual, inMemoryProductCache);
             }
 
             if(eodRunTriggerLoanRepayment != null) {
                 eodLoanRepaymentService.processEODForDueRepayments(loansDueForRepayment, eodRunTriggerLoanRepayment, inMemoryProductCache);
+            }
+
+            if (eodRunTriggerOverdraftCapitalization != null || eodRunTriggerOverdraftAccrual != null) {
+                eodOverdraftService.overDraftEODActivites(activeOverdraftContracts, eodRunTriggerOverdraftAccrual, eodRunTriggerOverdraftCapitalization);
             }
 
         }, eodAsyncForkJoinExecutor);
