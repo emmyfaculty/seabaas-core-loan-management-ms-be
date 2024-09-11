@@ -66,15 +66,15 @@ public class EODController {
     private final OverdraftContractRepository overdraftContractRepository;
     private final EODOverdraftService eodOverdraftService;
 
-    @Qualifier("eodAsyncExecutor")
-    private final AsyncTaskExecutor eodAsyncExecutor;
+    @Qualifier("eodAsyncForkJoinExecutor")
+    private final AsyncTaskExecutor eodAsyncForkJoinExecutor;
 
     
 
     public EODController(EODService eodService, RetrieveUserDetailsService retrieveUserDetailsService, LoanRepository loanRepository,
                          LoanRepaymentScheduleRepository loanRepaymentScheduleRepository,
                          EODLoanRepaymentService eodLoanRepaymentService, EODInterestAccrualService eodInterestAccrualService, EODAccrualRecordRepository eodAccrualRecordRepository, EODRepaymentRecordRepository eodRepaymentRecordRepository,
-                         AsyncTaskExecutor eodAsyncExecutor, OverdraftContractRepository overdraftContractRepository, EODOverdraftService eodOverdraftService) {
+                         AsyncTaskExecutor eodAsyncForkJoinExecutor, OverdraftContractRepository overdraftContractRepository, EODOverdraftService eodOverdraftService) {
         this.eodService = eodService;
         this.retrieveUserDetailsService = retrieveUserDetailsService;
         this.loanRepository = loanRepository;
@@ -84,7 +84,7 @@ public class EODController {
         this.eodAccrualRecordRepository = eodAccrualRecordRepository;
         this.eodRepaymentRecordRepository = eodRepaymentRecordRepository;
         this.eodOverdraftService = eodOverdraftService;
-        this.eodAsyncExecutor = eodAsyncExecutor;
+        this.eodAsyncForkJoinExecutor = eodAsyncForkJoinExecutor;
         this.overdraftContractRepository = overdraftContractRepository;
     }
 
@@ -134,13 +134,33 @@ public class EODController {
 
             eodService.runEODService(httpServletRequest, disbursedLoans, loansDueForRepayment, loanMap);
 
-            if (eodRunTriggerLoanAccrual != null) {
-                    eodInterestAccrualService.processInterestAccrualForDisbursedLoans(disbursedLoans, eodRunTriggerLoanAccrual, inMemoryProductCache);
+            try {
+                List<CompletableFuture<Void>> futures = new ArrayList<>();
+
+                if (eodRunTriggerLoanAccrual != null) {
+                    CompletableFuture<Void> future = eodAsyncForkJoinExecutor.submitCompletable(() -> {
+                        eodInterestAccrualService.processInterestAccrualForDisbursedLoans(disbursedLoans, eodRunTriggerLoanAccrual, inMemoryProductCache);
+                    });
+                    futures.add(future);
+                }
 
 
-            }
-            if (eodRunTriggerOverdraftCapitalization != null || eodRunTriggerOverdraftAccrual != null) {
-                    eodOverdraftService.overDraftEODActivites(activeOverdraftContracts, eodRunTriggerOverdraftAccrual, eodRunTriggerOverdraftCapitalization);
+                if (eodRunTriggerOverdraftCapitalization != null || eodRunTriggerOverdraftAccrual != null) {
+                    CompletableFuture<Void> future = eodAsyncForkJoinExecutor.submitCompletable(() -> {
+
+                        eodOverdraftService.overDraftEODActivites(activeOverdraftContracts, eodRunTriggerOverdraftAccrual, eodRunTriggerOverdraftCapitalization);
+                    });
+                    futures.add(future);
+                }
+
+                CompletableFuture<Void> allOf = CompletableFuture.allOf(futures.toArray(new CompletableFuture[0]));
+
+                allOf.join();  // This will block until all futures are complete
+                log.info("runEodService | successfully executed executing Loan and Overdraft Accruals | loan accruals have been processed");
+
+
+            } catch(Exception ex) {
+                log.error("runEodService | failed executed executing Loan and Overdraft Accruals | {}", ex.getMessage());
 
             }
 
@@ -148,7 +168,7 @@ public class EODController {
                 eodLoanRepaymentService.processEODForDueRepayments(loansDueForRepayment, eodRunTriggerLoanRepayment, inMemoryProductCache);
             }
 
-        }, eodAsyncExecutor);
+        }, eodAsyncForkJoinExecutor);
 
         EODResponseDto eodResponseDto = new EODResponseDto();
         eodResponseDto.setMessage("EOD Started");

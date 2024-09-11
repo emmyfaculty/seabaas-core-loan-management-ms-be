@@ -86,8 +86,8 @@ public class EODLoanRepaymentService {
         private final ObjectMapper objectMapper;
 
         @Autowired
-        @Qualifier("eodAsyncExecutor")
-        private AsyncTaskExecutor eodAsyncExecutor;
+        @Qualifier("eodAsyncForkJoinExecutor")
+        private AsyncTaskExecutor eodAsyncForkJoinExecutor;
 
         public EODLoanRepaymentService(EODRepaymentRecordRepository eodRecordRepository,
                                        LoanRepository loanRepository, LoanDisbursementService loanDisbursementService,
@@ -135,7 +135,7 @@ public class EODLoanRepaymentService {
                         // Process by loan id to prevent concurrent modification on the same loan
                         for (Map.Entry<UUID, List<LoanRepaymentScheduleModel>> entry : dueLoanRepaymeentsByLoanId
                                         .entrySet()) {
-                                CompletableFuture<Void> future = eodAsyncExecutor.submitCompletable(() -> {
+                                CompletableFuture<Void> future = eodAsyncForkJoinExecutor.submitCompletable(() -> {
 
                                         UUID loanId = entry.getKey();
 

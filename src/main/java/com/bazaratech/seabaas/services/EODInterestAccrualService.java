@@ -42,6 +42,7 @@ import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
 import java.util.*;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.Executor;
 import java.util.stream.Collectors;
 
 import static com.bazaratech.seabaas.util.Constants.*;
@@ -66,8 +67,9 @@ public class EODInterestAccrualService {
         private final EODActivityEndNotificationClient eoDActivityEndNotificationClient;
 
         @Autowired
-        @Qualifier("eodAsyncExecutor")
-        private AsyncTaskExecutor eodAsyncExecutor;
+        @Qualifier("eodAsyncForkJoinExecutor")
+        private AsyncTaskExecutor eodAsyncForkJoinExecutor;
+
 
         public EODInterestAccrualService(EODAccrualRecordRepository eodAccrualRecordRepository,
                                          LoanRepository loanRepository, LoanRepaymentScheduleRepository loanRepaymentScheduleRepository,
@@ -109,7 +111,7 @@ public class EODInterestAccrualService {
                         final boolean[] executorIsLast = {false};
                         
                         for(LoanModel loan : disbursedLoans) {
-                                CompletableFuture<Void> future = eodAsyncExecutor.submitCompletable(() -> {
+                                CompletableFuture<Void> future = eodAsyncForkJoinExecutor.submitCompletable(() -> {
 
 
                                         EODLogDataDto eodLogDataDto = new EODLogDataDto();
