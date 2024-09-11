@@ -338,6 +338,7 @@ public class LoanDisbursementService {
                 auditMetaInfoDto.setLoanAmount(loanModel.getPrincipal().toString());
                 auditMetaInfoDto.setLoanProductName(loanModel.getProductName());
                 auditMetaInfoDto.setLoanEntryInformation(loanModel.getLoanId().toString());
+                auditMetaInfoDto.setDisbursementDate(loanModel.getDisburseDate());
             }
 
             if (loanDisbursements != null && !loanDisbursements.isEmpty()) {

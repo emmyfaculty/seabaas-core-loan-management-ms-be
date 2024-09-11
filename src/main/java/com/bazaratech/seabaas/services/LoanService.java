@@ -40,7 +40,6 @@ import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.SneakyThrows;
 import lombok.extern.slf4j.Slf4j;
-import org.jetbrains.annotations.Nullable;
 import org.modelmapper.ModelMapper;
 import org.springframework.beans.BeanUtils;
 import org.springframework.beans.BeanWrapper;
@@ -403,6 +402,9 @@ public class LoanService {
 
             //Setup audit meta info
             auditMetaInfoDto.setLoanEntryInformation(loanResponse.getLoanAccount());
+            auditMetaInfoDto.setInterestRate(loanResponse.getLoan().getInterestRate());
+            auditMetaInfoDto.setTenorValue(loanResponse.getLoan().getTenorValue());
+            auditMetaInfoDto.setTenorPeriod(loanResponse.getLoan().getTenorPeriod());
 
             try {
                 systemsAuditUtil.populateSuccessCall(auditLogPublisherService, mapper.writeValueAsString(auditMetaInfoDto), "", startTime, "New Booking", "",
@@ -1221,6 +1223,9 @@ public class LoanService {
         auditMetaInfoDto.setAccountNumber(existingLoanRequest.getAcctNo());
         auditMetaInfoDto.setLoanAmount(existingLoanRequest.getPrincipal().toString());
         auditMetaInfoDto.setLoanProductName(existingLoanRequest.getProductName());
+        auditMetaInfoDto.setInterestRate(existingLoanRequest.getInterestRate());
+        auditMetaInfoDto.setTenorValue(existingLoanRequest.getTenorValue());
+        auditMetaInfoDto.setTenorPeriod(existingLoanRequest.getTenorPeriod());
 
         if (request.getApprovalStatus().equals(LoanActivityState.IN_ISSUE)) {
             existingLoanRequest.setApplicationStage(LoanActivityState.IN_ISSUE);

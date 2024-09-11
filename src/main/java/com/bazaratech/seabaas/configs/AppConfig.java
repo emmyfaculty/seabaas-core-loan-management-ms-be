@@ -16,34 +16,9 @@ import java.util.concurrent.TimeUnit;
 @Configuration
 public class AppConfig {
 
-    @Autowired
-    private ThreadPoolTaskExecutor threadPoolTaskExecutor;
-
     @Bean
     public ModelMapper modelMapper() {
         return new ModelMapper();
     }
 
-    @PreDestroy
-    public void onShutdown() {
-
-        if (threadPoolTaskExecutor != null) {
-            ThreadPoolTaskExecutor executor = threadPoolTaskExecutor;
-            executor.shutdown();
-
-            try {
-                if(!executor.getThreadPoolExecutor().awaitTermination(30, TimeUnit.MINUTES)) {
-                    executor.getThreadPoolExecutor().shutdownNow(); // Forceful shutdown if necessary
-                    if (!executor.getThreadPoolExecutor().awaitTermination(5, TimeUnit.MINUTES)) {
-                        System.err.println("Executor did not terminate");
-                    }
-                }
-            } catch (InterruptedException e) {
-                {
-                    // Handle interruption
-                    Thread.currentThread().interrupt();
-                }
-            }
-        }
-    }
 }

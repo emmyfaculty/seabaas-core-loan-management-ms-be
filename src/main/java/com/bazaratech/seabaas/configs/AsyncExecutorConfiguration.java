@@ -1,5 +1,6 @@
 package com.bazaratech.seabaas.configs;
 
+import com.bazaratech.seabaas.util.ForkJoinAsyncTaskExecutor;
 import jakarta.annotation.PreDestroy;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.context.annotation.Bean;
@@ -15,6 +16,7 @@ import org.springframework.security.task.DelegatingSecurityContextAsyncTaskExecu
 
 import java.util.concurrent.Executor;
 import java.util.concurrent.Executors;
+import java.util.concurrent.ForkJoinPool;
 
 @Configuration
 @Slf4j
@@ -37,40 +39,23 @@ public class AsyncExecutorConfiguration {
 
         ThreadPoolTaskExecutor executor = new ThreadPoolTaskExecutor();
         executor.setCorePoolSize(Runtime.getRuntime().availableProcessors());
-        executor.setMaxPoolSize(Runtime.getRuntime().availableProcessors() * Integer.parseInt(propConfigs.getNumberOfThreads()));
+        //executor.setMaxPoolSize(Runtime.getRuntime().availableProcessors() * Integer.parseInt(propConfigs.getNumberOfThreads()));
+
+        executor.setThreadNamePrefix("LoanManagement-Default-Executor-");
+
         executor.initialize();
 
         return new DelegatingSecurityContextAsyncTaskExecutor(executor);
     }
 
 
-    /**
-     * We should have a dedicated async service for managing EOC activity
-     * @return
-     */
+    @Bean(name = "eodAsyncForkJoinExecutor")
+    public AsyncTaskExecutor customEODExecutor() {
+        ForkJoinPool forkJoinPool = new ForkJoinPool(Runtime.getRuntime().availableProcessors());
 
+        ForkJoinAsyncTaskExecutor forkJoinAsyncTaskExecutor = new ForkJoinAsyncTaskExecutor(forkJoinPool);
 
-    @Bean
-    public ThreadPoolTaskExecutor threadPoolTaskExecutor() {
-        SecurityContextHolder.setStrategyName(SecurityContextHolder.MODE_INHERITABLETHREADLOCAL);
-
-        ThreadPoolTaskExecutor executor = new ThreadPoolTaskExecutor();
-        executor.setCorePoolSize(Runtime.getRuntime().availableProcessors());
-        executor.setMaxPoolSize(Runtime.getRuntime().availableProcessors() * Integer.parseInt(propConfigs.getNumberOfThreads()));
-
-        executor.setThreadNamePrefix("EOD-Thread-Executor-");
-        executor.initialize();
-
-        // no need to invoke initialize because it is an initializing bean
-        // which automatically invokes afterPropertiesSet which in turn
-        // invokes initialize
-        return executor;
-    }
-
-    @Bean(name = "eodAsyncExecutor")
-    public AsyncTaskExecutor eodAsyncExecutor(ThreadPoolTaskExecutor delegate) {
-
-        return new DelegatingSecurityContextAsyncTaskExecutor(delegate);
+        return new DelegatingSecurityContextAsyncTaskExecutor(forkJoinAsyncTaskExecutor);
     }
 
     @Bean(name = "notificationTaskExecutor")
@@ -81,7 +66,7 @@ public class AsyncExecutorConfiguration {
         ThreadPoolTaskExecutor executor = new ThreadPoolTaskExecutor();
         int poolSize = Runtime.getRuntime().availableProcessors();
         executor.setCorePoolSize(poolSize);
-        executor.setMaxPoolSize(Runtime.getRuntime().availableProcessors() * Integer.parseInt(propConfigs.getNumberOfThreads()));
+        //executor.setMaxPoolSize(Runtime.getRuntime().availableProcessors() * Integer.parseInt(propConfigs.getNumberOfThreads()));
 
         executor.setThreadNamePrefix("LoanManagementAsyncTask-");
         executor.initialize();
