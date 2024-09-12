@@ -87,6 +87,13 @@ public class EODLoanRepaymentService {
         private final ChargeDetailRetriever chargeDetailsRetriever;
         private final ObjectMapper objectMapper;
         private final KafkaProducerService kafkaProducer;
+        int totalRepaymentCount = 0;
+        int totalRepaymentProcessedCount = 0;
+        int totalRepaymentSuccessCount = 0;
+        int totalRepaymentFailedCount = 0;
+        int totalRepaymentSkippedCount = 0;
+
+
 
         @Autowired
         @Qualifier("eodAsyncForkJoinExecutor")
@@ -124,6 +131,8 @@ public class EODLoanRepaymentService {
 
                         EODLogDataDto eodLogDataDtoTemplate = initializeEODActivityLogging(eodRunTriggerDto,
                                         dueLoanRepayments.size(), EOD_LOAN_REPAYMENTS);
+
+                        totalRepaymentCount = dueLoanRepayments.size();
 
                         log.info("EodActivitiesService | LOANS DUE FOR REPAYMENT | COUNT [{}]",
                                         dueLoanRepayments.size());
@@ -214,13 +223,14 @@ public class EODLoanRepaymentService {
                                                         eodLogDataDto.setTotalSuccessful(1);
                                                         eodLogDataDto.setLogMessage(String.format("Loan Repayment for %s: %s",
 
-                                                                loan.getLoanAccount(), repaymentResult.getMessage()));
+                                                        loan.getLoanAccount(), repaymentResult.getMessage()));
                                                         eodLogDataDto.setHasActivityRunEnded(executorIsLast);
                                                         eodLogDataDto.setActivityName(EOD_LOAN_REPAYMENTS);
                                                         eodLogDataDto.setTimeStamp(LocalDateTime.now());
                                                         logEODActivity(eodLogDataDto, executorIsLast);
 
-                                                       
+                                                        totalRepaymentSuccessCount += 1;
+                                                        
 
                                                 } catch (Exception e) {
 
@@ -272,9 +282,11 @@ public class EODLoanRepaymentService {
 
                                                         logEODActivity(eodLogDataDto, executorIsLast);
 
+                                                        totalRepaymentFailedCount += 1;
 
                                                 } finally {
                                                         count[0] += 1;
+                                                        totalRepaymentProcessedCount += 1;
                                                 }
                                         }
                                 });
@@ -956,7 +968,11 @@ public class EODLoanRepaymentService {
                                 updateActivityRunStatusRequestDto.setEocRunId(eodLogDataDto.getEocRunId());
                                 updateActivityRunStatusRequestDto.setActivityId(eodLogDataDto.getActivityId());
                                 updateActivityRunStatusRequestDto.setStatus(EODStatusEnum.Successful.name());
-                                //TODO: store count of all successful and failed activities
+                                updateActivityRunStatusRequestDto.setTotalVolumesToBeProcessed(totalRepaymentCount);
+                                updateActivityRunStatusRequestDto.setTotalVolumesProcessed(totalRepaymentProcessedCount);
+                                updateActivityRunStatusRequestDto.setTotalVolumesFailed(totalRepaymentFailedCount);
+                                updateActivityRunStatusRequestDto.setTotalVolumesSkipped(totalRepaymentSkippedCount);
+                                updateActivityRunStatusRequestDto.setTotalVolumePassed(totalRepaymentSuccessCount);
 
                                 kafkaProducer.sendMessage(updateActivityRunStatusRequestDto.toString(), EOC_KAFKA_TOPIC);
                                 

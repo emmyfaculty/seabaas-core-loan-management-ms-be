@@ -70,6 +70,11 @@ public class EODOverdraftService {
         private final ObjectMapper objectMapper;
         private final TransactionsByAccountRetrieverClient transactionsByAccountRetrieverClient;
         private final KafkaProducerService kafkaProducer;
+        int totalRepaymentCount = 0;
+        int totalRepaymentProcessedCount = 0;
+        int totalRepaymentSuccessCount = 0;
+        int totalRepaymentFailedCount = 0;
+        int totalRepaymentSkippedCount = 0;
 
         private final String branchCode = "HQ";
         private final String SYSTEM_NAME = "loan management service";
@@ -205,6 +210,12 @@ public class EODOverdraftService {
                                 updateActivityRunStatusRequestDto.setEocRunId(eodRunTriggerDtoCap.getEocRunId());
                                 updateActivityRunStatusRequestDto.setActivityId(eodRunTriggerDtoCap.getActivityId());
                                 updateActivityRunStatusRequestDto.setStatus(EODStatusEnum.Successful.name());
+                                updateActivityRunStatusRequestDto.setTotalVolumesToBeProcessed(totalRepaymentCount);
+                                updateActivityRunStatusRequestDto.setTotalVolumesProcessed(totalRepaymentProcessedCount);
+                                updateActivityRunStatusRequestDto.setTotalVolumesFailed(totalRepaymentFailedCount);
+                                updateActivityRunStatusRequestDto.setTotalVolumesSkipped(totalRepaymentSkippedCount);
+                                updateActivityRunStatusRequestDto.setTotalVolumePassed(totalRepaymentSuccessCount);
+
                                 //TODO: store count of all successful and failed activities
 
                                 kafkaProducer.sendMessage(updateActivityRunStatusRequestDto.toString(), EOC_KAFKA_TOPIC);

@@ -68,6 +68,11 @@ public class EODInterestAccrualService {
         private final EODActivityLoggingClient eodActivityLoggingClient;
         private final EODActivityEndNotificationClient eoDActivityEndNotificationClient;
         private final KafkaProducerService kafkaProducer;
+        int totalRepaymentCount = 0;
+        int totalRepaymentProcessedCount = 0;
+        int totalRepaymentSuccessCount = 0;
+        int totalRepaymentFailedCount = 0;
+        int totalRepaymentSkippedCount = 0;
 
         @Autowired
         @Qualifier("eodAsyncForkJoinExecutor")
@@ -106,6 +111,8 @@ public class EODInterestAccrualService {
                         EODLogDataDto eodLogDataDtoTemplate = initializeEODActivityLogging(eodRunTriggerDto,
                                 disbursedLoans.size(), EOD_CUSTOMER_LOAN_ACCRUALS);
 
+                                totalRepaymentCount = disbursedLoans.size();
+
                         log.info("EodActivitiesService | LOANS DUE FOR ACCRUAL | COUNT [{}]", disbursedLoans.size());
 
                         // Create a list to hold all CompletableFutures
@@ -130,6 +137,11 @@ public class EODInterestAccrualService {
 
                                                 eodLogDataDto = calculateInterestAccrued(loan, executorIsLast[0], eodLogDataDto, token, inMemoryProductCache);
 
+                                                if (EODStatusEnum.Failed.name().equals(eodLogDataDto.getActivityStatus())) {
+                                                        totalRepaymentFailedCount += 1;
+                                                } else {
+                                                        totalRepaymentSuccessCount += 1;
+                                                }
 
                                                 eodLogDataDto.setHasActivityRunEnded(executorIsLast[0]);
                                                 eodLogDataDto.setTimeStamp(LocalDateTime.now());
@@ -151,6 +163,8 @@ public class EODInterestAccrualService {
                                                         .build();
                                                 eodLogDataDto.setLogObjects(List.of(eodLogObjectDto));
 
+                                                totalRepaymentFailedCount += 1;
+
                                                 eodLogDataDto.setTotalFailed(1);
                                                 eodLogDataDto.setHasActivityRunEnded(executorIsLast[0]);
                                                 eodLogDataDto.setTimeStamp(LocalDateTime.now());
@@ -160,6 +174,7 @@ public class EODInterestAccrualService {
 
                                         }
 
+                                        totalRepaymentProcessedCount += 1;
                                         count[0] += 1;
                         });
                         futures.add(future);
@@ -357,7 +372,8 @@ public class EODInterestAccrualService {
                         BigDecimal interestAccruedToBePosted = BigDecimal.ZERO;
 
                         if(loan.getRepaymentPattern().equals(LoanRepaymentPattern.REDUCING_BALANCE)){
-                                BigDecimal outstandingPrincipal = dueRepayment.getOpeningPrincipalBalance();
+        
+                                BigDecimal outstandingPrincipal = dueRepayment.getOpeningPrincipalBalance()==null ? BigDecimal.ZERO : dueRepayment.getOpeningPrincipalBalance();
                                 interestAccruedToBePosted = outstandingPrincipal.multiply(effectiveLoanDetails.getDailyRate()).multiply(BigDecimal.valueOf(daysToAccrueFor));
                         } else {
                                 interestAccruedToBePosted = effectiveLoanDetails.getDailyRate().multiply(principalAmountToAccrueFor).multiply(BigDecimal.valueOf(daysToAccrueFor));
@@ -545,6 +561,12 @@ public class EODInterestAccrualService {
                                 updateActivityRunStatusRequestDto.setEocRunId(eodLogDataDto.getEocRunId());
                                 updateActivityRunStatusRequestDto.setActivityId(eodLogDataDto.getActivityId());
                                 updateActivityRunStatusRequestDto.setStatus(EODStatusEnum.Successful.name());
+                                updateActivityRunStatusRequestDto.setTotalVolumesToBeProcessed(totalRepaymentCount);
+                                updateActivityRunStatusRequestDto.setTotalVolumesProcessed(totalRepaymentProcessedCount);
+                                updateActivityRunStatusRequestDto.setTotalVolumesFailed(totalRepaymentFailedCount);
+                                updateActivityRunStatusRequestDto.setTotalVolumesSkipped(totalRepaymentSkippedCount);
+                                updateActivityRunStatusRequestDto.setTotalVolumePassed(totalRepaymentSuccessCount);
+
                                 //TODO: store count of all successful and failed activities
 
                                 kafkaProducer.sendMessage(updateActivityRunStatusRequestDto.toString(), EOC_KAFKA_TOPIC);
