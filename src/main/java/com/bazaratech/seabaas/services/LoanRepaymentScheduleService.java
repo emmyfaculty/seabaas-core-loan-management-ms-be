@@ -1106,15 +1106,13 @@ public class LoanRepaymentScheduleService {
 
     private BigDecimal getTotalAmountOfPastDueObligation(LoanRepaymentScheduleModel loanRepaymentScheduleModel) {
         BigDecimal totalPastDueObligation = BigDecimal.ZERO;
+        
 
-        totalPastDueObligation = loanRepaymentScheduleModel.getPrincipal()
-                .subtract(loanRepaymentScheduleModel.getPrincipalPaid()).add(totalPastDueObligation);
-        totalPastDueObligation = loanRepaymentScheduleModel.getInterest()
-                .subtract(loanRepaymentScheduleModel.getInterestPaid()).add(totalPastDueObligation);
-        totalPastDueObligation = loanRepaymentScheduleModel.getFees().subtract(loanRepaymentScheduleModel.getFeesPaid())
-                .add(totalPastDueObligation);
-        totalPastDueObligation = loanRepaymentScheduleModel.getPenalty()
-                .subtract(loanRepaymentScheduleModel.getPenaltyPaid()).add(totalPastDueObligation);
+        totalPastDueObligation = loanRepaymentScheduleModel.getPrincipal()!= null ? loanRepaymentScheduleModel.getPrincipal().subtract(loanRepaymentScheduleModel.getPrincipalPaid()).add(totalPastDueObligation) : totalPastDueObligation;
+        totalPastDueObligation = loanRepaymentScheduleModel.getInterest()!= null ? loanRepaymentScheduleModel.getInterest().subtract(loanRepaymentScheduleModel.getInterestPaid()).add(totalPastDueObligation) : totalPastDueObligation;
+
+        totalPastDueObligation = loanRepaymentScheduleModel.getFees()!=null? loanRepaymentScheduleModel.getFees().subtract(loanRepaymentScheduleModel.getFeesPaid()).add(totalPastDueObligation): totalPastDueObligation;
+        totalPastDueObligation = loanRepaymentScheduleModel.getPenalty()!=null?  loanRepaymentScheduleModel.getPenalty().subtract(loanRepaymentScheduleModel.getPenaltyPaid()).add(totalPastDueObligation): totalPastDueObligation;
         return totalPastDueObligation;
     }
 

@@ -10,6 +10,7 @@ import com.bazaratech.seabaas.client.eod.ActivityLogging.EODActivityLoggingClien
 
 import com.bazaratech.seabaas.client.product.RetrieveProductCreditFactoryDetails;
 import com.bazaratech.seabaas.client.transactions.TransactionsByAccountRetrieverClient;
+import com.bazaratech.seabaas.configs.KafkaProducerConfig;
 import com.bazaratech.seabaas.dto.AccountingEntryDto;
 import com.bazaratech.seabaas.dto.ProductResponseDto;
 import com.bazaratech.seabaas.dto.request.*;
@@ -20,14 +21,21 @@ import com.bazaratech.seabaas.dto.response.TransactionResponseBodyDto;
 import com.bazaratech.seabaas.enums.*;
 import com.bazaratech.seabaas.exceptions.InternalErrorException;
 import com.bazaratech.seabaas.exceptions.NotFoundException;
+import com.bazaratech.seabaas.model.EODOverdraftRecordModel;
 import com.bazaratech.seabaas.model.OverdraftContractModel;
 import com.bazaratech.seabaas.model.OverdraftSessionModel;
+import com.bazaratech.seabaas.repository.EODAccrualRecordRepository;
+import com.bazaratech.seabaas.repository.EODOverdraftRecordRepository;
 import com.bazaratech.seabaas.repository.OverdraftContractRepository;
 import com.bazaratech.seabaas.repository.OverdraftSessionRepository;
 import com.bazaratech.seabaas.services.model.AccrualTransactionProcessingResult;
 import com.bazaratech.seabaas.util.CommonUtil;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
+
+import jakarta.persistence.Column;
+import jakarta.persistence.Enumerated;
+
 import org.apache.commons.lang3.tuple.ImmutableTriple;
 import org.apache.commons.lang3.tuple.Triple;
 import org.slf4j.Logger;
@@ -39,6 +47,7 @@ import org.springframework.stereotype.Service;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.sql.Timestamp;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
@@ -68,6 +77,13 @@ public class EODOverdraftService {
         private final AccountManagementClient accountManagementClient;
         private final ObjectMapper objectMapper;
         private final TransactionsByAccountRetrieverClient transactionsByAccountRetrieverClient;
+        private final KafkaProducerService kafkaProducer;
+        private final EODOverdraftRecordRepository eodOverdraftRecordRepository;
+        int totalRepaymentCount = 0;
+        int totalRepaymentProcessedCount = 0;
+        int totalRepaymentSuccessCount = 0;
+        int totalRepaymentFailedCount = 0;
+        int totalRepaymentSkippedCount = 0;
 
         private final String branchCode = "HQ";
         private final String SYSTEM_NAME = "loan management service";
@@ -80,7 +96,7 @@ public class EODOverdraftService {
                         AccountManagementClient accountManagementClient,
                         EODActivityEndNotificationClient eoDActivityEndNotificationClient,
                         TransactionsByAccountRetrieverClient transactionsByAccountRetrieverClient,
-                        AccountRetrieverClient accountRetrieverClient, ObjectMapper objectMapper) {
+                        AccountRetrieverClient accountRetrieverClient, ObjectMapper objectMapper, KafkaProducerService kafkaProducer, EODOverdraftRecordRepository eodOverdraftRecordRepository) {
                 this.productDetails = productDetails;
                 this.overdraftContractRepository = overdraftContractRepository;
                 this.overdraftSessionRepository = overdraftSessionRepository;
@@ -92,6 +108,8 @@ public class EODOverdraftService {
                 this.accountManagementClient = accountManagementClient;
                 this.transactionsByAccountRetrieverClient = transactionsByAccountRetrieverClient;
                 this.eoDActivityEndNotificationClient = eoDActivityEndNotificationClient;
+                this.kafkaProducer = kafkaProducer;
+                this.eodOverdraftRecordRepository = eodOverdraftRecordRepository;
         }
 
         public void overDraftEODActivites(List<OverdraftContractModel> activeOverdraftContracts,
@@ -160,6 +178,7 @@ public class EODOverdraftService {
                                 eodLogDataDtoCapitalization.setLogObjects(List.of(eodLogObjectDtoCap));
                                 eodLogDataDtoCapitalization.setTotalSuccessful(1);
                                 eodLogDataDtoCapitalization.setActivityStatus(EODStatusEnum.Successful.name());
+
                         } catch (Exception e) {
 
                                 eodLogObjectDtoCap = EODOverdraftLogObjectDto.builder()
@@ -196,6 +215,21 @@ public class EODOverdraftService {
                                                 .BranchName(eodRunTriggerDtoCap.getBranchName())
                                                 .build();
                                 eoDActivityEndNotificationClient.logEODEndActivityNotification(eodEndNotificationDto);
+
+                                // Send notification to Kafka
+                                UpdateActivityRunStatusRequestDto updateActivityRunStatusRequestDto = new UpdateActivityRunStatusRequestDto();
+                                updateActivityRunStatusRequestDto.setEocRunId(eodRunTriggerDtoCap.getEocRunId());
+                                updateActivityRunStatusRequestDto.setActivityId(eodRunTriggerDtoCap.getActivityId());
+                                updateActivityRunStatusRequestDto.setStatus(EODStatusEnum.Successful.name());
+                                updateActivityRunStatusRequestDto.setTotalVolumesToBeProcessed(totalRepaymentCount);
+                                updateActivityRunStatusRequestDto.setTotalVolumesProcessed(totalRepaymentProcessedCount);
+                                updateActivityRunStatusRequestDto.setTotalVolumesFailed(totalRepaymentFailedCount);
+                                updateActivityRunStatusRequestDto.setTotalVolumesSkipped(totalRepaymentSkippedCount);
+                                updateActivityRunStatusRequestDto.setTotalVolumePassed(totalRepaymentSuccessCount);
+
+                                //TODO: store count of all successful and failed activities
+
+                                kafkaProducer.sendMessage(updateActivityRunStatusRequestDto.toString(), EOC_KAFKA_TOPIC);
                         }
 
                 }
@@ -224,6 +258,11 @@ public class EODOverdraftService {
                                 if (overdraftSession.getDueDate().isBefore(LocalDateTime.now())) {
                                         overdraftContract = overdraftContractRepository
                                                 .getReferenceById(overdraftSession.getOverdraftId());
+
+                                        //Overdraft contract not found by overdraft id
+                                        if(overdraftContract == null) {
+                                                throw new NotFoundException(String.format("Overdraft Contract not found: %s", overdraftSession.getOverdraftId()));
+                                        }
                                         overdraftSession.setStatus("INACTIVE");
                                         overdraftSessionRepository.save(overdraftSession);
 
@@ -298,6 +337,10 @@ public class EODOverdraftService {
                         }
 
                         try {
+                                if(overdraftContract == null) {
+                                        throw new NotFoundException(String.format("Overdraft Contract not found: %s", overdraftSession.getOverdraftId()));
+                                }
+
                                 Triple<AccrualTransactionProcessingResult, BigDecimal, Integer> result = overdraftInterestAccrual(
                                                 overdraftSession);
 
@@ -324,6 +367,19 @@ public class EODOverdraftService {
                                                 overdraftSession.getPrincipal(), calculatedInterest, interestPeriod));
                                 eodLogDataDtoAccrual.setTotalSuccessful(1);
                                 eodLogDataDtoAccrual.setActivityStatus(EODStatusEnum.Successful.name());
+
+
+                                
+
+                                EODOverdraftRecordModel eodOverdraftRecordmodel = new EODOverdraftRecordModel();
+                                eodOverdraftRecordmodel.setOverdraftContractId(overdraftContract.getId());
+                                eodOverdraftRecordmodel.setAccrualDate(LocalDate.now());
+                                eodOverdraftRecordmodel.setAmount(calculatedInterest);
+                                eodOverdraftRecordmodel.setStatus(EODStatusEnum.Successful);
+                                eodOverdraftRecordmodel.setDescription("Overdraft Interest Accrual");
+
+                                eodOverdraftRecordRepository.save(eodOverdraftRecordmodel);
+
                         } catch (Exception e) {
 
                                 eodLogObjectDto = EODOverdraftLogObjectDto.builder()
@@ -336,11 +392,24 @@ public class EODOverdraftService {
                                 eodLogDataDtoAccrual.setLogObjects(List.of(eodLogObjectDto));
                                 eodLogDataDtoAccrual.setLogMessage(String.format(
                                                 "EodActivitiesService | Overdraft accrual | Failed Contract id:%s",
-                                                e.getLocalizedMessage()));
+                                                CommonUtil.getStackTraceAsString(e, 4)));
                                 eodLogDataDtoAccrual.setTotalFailed(1);
                                 eodLogDataDtoAccrual.setActivityStatus(EODStatusEnum.Failed.name());
 
                                 log.error("EODOverdraftService | processOverdraftEODAccrualActivities | processing overdraft accrual: " + CommonUtil.getStackTraceAsString(e, 4));
+
+                                EODOverdraftRecordModel eodOverdraftRecordmodel = new EODOverdraftRecordModel();
+
+                                eodOverdraftRecordmodel.setOverdraftContractId(overdraftContract != null ? overdraftContract.getId() : overdraftSession.getOverdraftId());
+                                eodOverdraftRecordmodel.setAccrualDate(LocalDate.now());
+                                eodOverdraftRecordmodel.setAmount(BigDecimal.ZERO);
+                                eodOverdraftRecordmodel.setStatus(EODStatusEnum.Failed);
+                                eodOverdraftRecordmodel.setDescription(String.format(
+                                        "EodActivitiesService | Overdraft accrual | Failed Contract id:%s",
+                                        CommonUtil.getStackTraceAsString(e, 4)));
+
+                                eodOverdraftRecordRepository.save(eodOverdraftRecordmodel);
+
 
 
                         } finally {
@@ -368,6 +437,12 @@ public class EODOverdraftService {
                         }
 
                         try {
+
+                                //Overdraft contract not found by overdraft id
+                                if(overdraftContract == null) {
+                                        throw new NotFoundException(String.format("Overdraft Contract not found: %s", overdraftSession.getOverdraftId()));
+                                }
+
                                 // check for overdraft tenor expiry and deal based on the rollover specification
                                 if (overdraftSession.getDueDate().isBefore(LocalDateTime.now())) {
                                         // OverdraftContractModel overdraftContract = overdraftContractRepository
