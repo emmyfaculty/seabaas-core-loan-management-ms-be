@@ -204,6 +204,7 @@ public class OverdraftService {
             overdraftContractModel.setInitiatedByName(overdraftContractDto.getInitiatedByName());
             overdraftContractModel.setApprovedById(overdraftContractDto.getApprovedById());
             overdraftContractModel.setApprovedByName(overdraftContractDto.getApprovedByName());
+            overdraftContractModel.setCrms(overdraftContractDto.getCRMS());
 
 
             if (overdraftContractDto.getCharges() == null) {
