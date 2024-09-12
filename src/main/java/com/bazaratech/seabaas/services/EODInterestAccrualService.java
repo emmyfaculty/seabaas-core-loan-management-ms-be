@@ -374,6 +374,7 @@ public class EODInterestAccrualService {
                         if(loan.getRepaymentPattern().equals(LoanRepaymentPattern.REDUCING_BALANCE)){
         
                                 BigDecimal outstandingPrincipal = dueRepayment.getOpeningPrincipalBalance()==null ? loan.getPrincipal() : dueRepayment.getOpeningPrincipalBalance();
+
                                 interestAccruedToBePosted = outstandingPrincipal.multiply(effectiveLoanDetails.getDailyRate()).multiply(BigDecimal.valueOf(daysToAccrueFor));
                         } else {
                                 interestAccruedToBePosted = effectiveLoanDetails.getDailyRate().multiply(principalAmountToAccrueFor).multiply(BigDecimal.valueOf(daysToAccrueFor));
