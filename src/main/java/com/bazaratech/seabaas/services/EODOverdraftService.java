@@ -258,6 +258,11 @@ public class EODOverdraftService {
                                 if (overdraftSession.getDueDate().isBefore(LocalDateTime.now())) {
                                         overdraftContract = overdraftContractRepository
                                                 .getReferenceById(overdraftSession.getOverdraftId());
+
+                                        //Overdraft contract not found by overdraft id
+                                        if(overdraftContract == null) {
+                                                throw new NotFoundException(String.format("Overdraft Contract not found: %s", overdraftSession.getOverdraftId()));
+                                        }
                                         overdraftSession.setStatus("INACTIVE");
                                         overdraftSessionRepository.save(overdraftSession);
 
@@ -332,6 +337,10 @@ public class EODOverdraftService {
                         }
 
                         try {
+                                if(overdraftContract == null) {
+                                        throw new NotFoundException(String.format("Overdraft Contract not found: %s", overdraftSession.getOverdraftId()));
+                                }
+
                                 Triple<AccrualTransactionProcessingResult, BigDecimal, Integer> result = overdraftInterestAccrual(
                                                 overdraftSession);
 
@@ -383,18 +392,21 @@ public class EODOverdraftService {
                                 eodLogDataDtoAccrual.setLogObjects(List.of(eodLogObjectDto));
                                 eodLogDataDtoAccrual.setLogMessage(String.format(
                                                 "EodActivitiesService | Overdraft accrual | Failed Contract id:%s",
-                                                e.getLocalizedMessage()));
+                                                CommonUtil.getStackTraceAsString(e, 4)));
                                 eodLogDataDtoAccrual.setTotalFailed(1);
                                 eodLogDataDtoAccrual.setActivityStatus(EODStatusEnum.Failed.name());
 
                                 log.error("EODOverdraftService | processOverdraftEODAccrualActivities | processing overdraft accrual: " + CommonUtil.getStackTraceAsString(e, 4));
 
                                 EODOverdraftRecordModel eodOverdraftRecordmodel = new EODOverdraftRecordModel();
-                                eodOverdraftRecordmodel.setOverdraftContractId(overdraftContract.getId());
+
+                                eodOverdraftRecordmodel.setOverdraftContractId(overdraftContract != null ? overdraftContract.getId() : overdraftSession.getOverdraftId());
                                 eodOverdraftRecordmodel.setAccrualDate(LocalDate.now());
                                 eodOverdraftRecordmodel.setAmount(BigDecimal.ZERO);
                                 eodOverdraftRecordmodel.setStatus(EODStatusEnum.Failed);
-                                eodOverdraftRecordmodel.setDescription(e.getLocalizedMessage());
+                                eodOverdraftRecordmodel.setDescription(String.format(
+                                        "EodActivitiesService | Overdraft accrual | Failed Contract id:%s",
+                                        CommonUtil.getStackTraceAsString(e, 4)));
 
                                 eodOverdraftRecordRepository.save(eodOverdraftRecordmodel);
 
@@ -425,6 +437,12 @@ public class EODOverdraftService {
                         }
 
                         try {
+
+                                //Overdraft contract not found by overdraft id
+                                if(overdraftContract == null) {
+                                        throw new NotFoundException(String.format("Overdraft Contract not found: %s", overdraftSession.getOverdraftId()));
+                                }
+
                                 // check for overdraft tenor expiry and deal based on the rollover specification
                                 if (overdraftSession.getDueDate().isBefore(LocalDateTime.now())) {
                                         // OverdraftContractModel overdraftContract = overdraftContractRepository
