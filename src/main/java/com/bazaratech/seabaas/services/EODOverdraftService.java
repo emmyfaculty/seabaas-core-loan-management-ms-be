@@ -367,7 +367,7 @@ public class EODOverdraftService {
                                 eodOverdraftRecordmodel.setAccrualDate(LocalDate.now());
                                 eodOverdraftRecordmodel.setAmount(calculatedInterest);
                                 eodOverdraftRecordmodel.setStatus(EODStatusEnum.Successful);
-                                eodOverdraftRecordmodel.setDescription("Overdraft Capitalization");
+                                eodOverdraftRecordmodel.setDescription("Overdraft Interest Accrual");
 
                                 eodOverdraftRecordRepository.save(eodOverdraftRecordmodel);
 
