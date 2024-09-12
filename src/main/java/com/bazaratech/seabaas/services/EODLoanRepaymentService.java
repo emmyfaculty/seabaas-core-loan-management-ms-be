@@ -44,9 +44,11 @@ import com.bazaratech.seabaas.client.eod.EndofCycleNotification.EODActivityEndNo
 import com.bazaratech.seabaas.client.eod.ActivityLogging.EODActivityLoggingClient;
 import com.bazaratech.seabaas.client.product.RetrieveProductCreditFactoryDetails;
 import com.bazaratech.seabaas.client.tax.TaxDetailRetriever;
+import com.bazaratech.seabaas.configs.KafkaProducerConfig;
 import com.bazaratech.seabaas.dto.AccountingEntryDto;
 import com.bazaratech.seabaas.dto.ProductResponseDto;
 import com.bazaratech.seabaas.dto.request.TransactionJournalDto;
+import com.bazaratech.seabaas.dto.request.UpdateActivityRunStatusRequestDto;
 import com.bazaratech.seabaas.dto.request.TransactionJournalDto.CreditEntries;
 import com.bazaratech.seabaas.dto.request.TransactionJournalDto.DebitEntries;
 import com.bazaratech.seabaas.dto.request.EODLogDataDto;
@@ -84,6 +86,7 @@ public class EODLoanRepaymentService {
         private final TaxDetailRetriever taxDetailRetriever;
         private final ChargeDetailRetriever chargeDetailsRetriever;
         private final ObjectMapper objectMapper;
+        private final KafkaProducerService kafkaProducer;
 
         @Autowired
         @Qualifier("eodAsyncForkJoinExecutor")
@@ -97,7 +100,7 @@ public class EODLoanRepaymentService {
                                        EODActivityLoggingClient eodActivityLoggingClient,
                                        ObjectMapper objectMapper,EODActivityEndNotificationClient eoDActivityEndNotificationClient,
                                        LoanRepaymentScheduleRepository loanRepaymentScheduleRepository,
-                                       TaxDetailRetriever taxDetailRetriever, ChargeDetailRetriever chargeDetailsRetriever) {
+                                       TaxDetailRetriever taxDetailRetriever, ChargeDetailRetriever chargeDetailsRetriever, KafkaProducerService kafkaProducer) {
                 this.eodRecordRepository = eodRecordRepository;
                 this.loanRepository = loanRepository;
                 this.loanDisbursementService = loanDisbursementService;
@@ -110,6 +113,7 @@ public class EODLoanRepaymentService {
                 this.chargeDetailsRetriever = chargeDetailsRetriever;
                 this.objectMapper = objectMapper;
                 this.eoDActivityEndNotificationClient = eoDActivityEndNotificationClient;
+                this.kafkaProducer = kafkaProducer;
         }
 
         public void processEODForDueRepayments(List<LoanRepaymentScheduleModel> dueLoanRepayments,
@@ -945,7 +949,17 @@ public class EODLoanRepaymentService {
                                         .BranchCode(eodLogDataDto.getBranchCode())
                                         .BranchName(eodLogDataDto.getBranchName())
                                         .build();
-                                eoDActivityEndNotificationClient.logEODEndActivityNotification(eodEndNotificationDto);  
+                                eoDActivityEndNotificationClient.logEODEndActivityNotification(eodEndNotificationDto);
+
+                                // Send notification to Kafka
+                                UpdateActivityRunStatusRequestDto updateActivityRunStatusRequestDto = new UpdateActivityRunStatusRequestDto();
+                                updateActivityRunStatusRequestDto.setEocRunId(eodLogDataDto.getEocRunId());
+                                updateActivityRunStatusRequestDto.setActivityId(eodLogDataDto.getActivityId());
+                                updateActivityRunStatusRequestDto.setStatus(EODStatusEnum.Successful.name());
+                                //TODO: store count of all successful and failed activities
+
+                                kafkaProducer.sendMessage(updateActivityRunStatusRequestDto.toString(), EOC_KAFKA_TOPIC);
+                                
                         }
 
                         log.info("logging EOC repayment activity {}", eodLogDto.toString());

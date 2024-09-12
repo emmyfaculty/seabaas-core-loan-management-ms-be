@@ -21,10 +21,12 @@ import com.bazaratech.seabaas.model.*;
 import com.bazaratech.seabaas.repository.*;
 import com.bazaratech.seabaas.services.model.AccrualTransactionProcessingResult;
 import com.bazaratech.seabaas.util.CommonUtil;
+import com.bazaratech.seabaas.services.KafkaProducerService;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
 import lombok.RequiredArgsConstructor;
 import org.apache.commons.lang.StringUtils;
+import org.checkerframework.checker.units.qual.K;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.BeanUtils;
@@ -65,6 +67,7 @@ public class EODInterestAccrualService {
         private final AccountManagementClient accountManagementClient;
         private final EODActivityLoggingClient eodActivityLoggingClient;
         private final EODActivityEndNotificationClient eoDActivityEndNotificationClient;
+        private final KafkaProducerService kafkaProducer;
 
         @Autowired
         @Qualifier("eodAsyncForkJoinExecutor")
@@ -78,7 +81,7 @@ public class EODInterestAccrualService {
                                          AccountRetrieverClient accountRetrieverClient,
                                          AccountManagementClient accountManagementClient,
                                          EODActivityEndNotificationClient eoDActivityEndNotificationClient,
-                                         EODActivityLoggingClient eodActivityLoggingClient) {
+                                         EODActivityLoggingClient eodActivityLoggingClient,KafkaProducerService kafkaProducer) {
                 this.eodAccrualRecordRepository = eodAccrualRecordRepository;
                 this.loanRepository = loanRepository;
                 this.loanRepaymentScheduleRepository = loanRepaymentScheduleRepository;
@@ -89,6 +92,7 @@ public class EODInterestAccrualService {
                 this.accountManagementClient = accountManagementClient;
                 this.eodActivityLoggingClient = eodActivityLoggingClient;
                 this.eoDActivityEndNotificationClient = eoDActivityEndNotificationClient;
+                this.kafkaProducer = kafkaProducer;
         }
 
 
@@ -535,6 +539,15 @@ public class EODInterestAccrualService {
                                         .BranchName(eodLogDataDto.getBranchName())
                                         .build();
                                 eoDActivityEndNotificationClient.logEODEndActivityNotification(eodEndNotificationDto);  
+
+                                // Send notification to Kafka
+                                UpdateActivityRunStatusRequestDto updateActivityRunStatusRequestDto = new UpdateActivityRunStatusRequestDto();
+                                updateActivityRunStatusRequestDto.setEocRunId(eodLogDataDto.getEocRunId());
+                                updateActivityRunStatusRequestDto.setActivityId(eodLogDataDto.getActivityId());
+                                updateActivityRunStatusRequestDto.setStatus(EODStatusEnum.Successful.name());
+                                //TODO: store count of all successful and failed activities
+
+                                kafkaProducer.sendMessage(updateActivityRunStatusRequestDto.toString(), EOC_KAFKA_TOPIC);
                         }
                         
 

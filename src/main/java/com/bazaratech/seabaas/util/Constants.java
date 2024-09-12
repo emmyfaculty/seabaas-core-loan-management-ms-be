@@ -37,4 +37,6 @@ public class Constants {
     public static final Integer[] CURRENT_ACCOUNT_CATEGORIES = {2, 3, 7, 8, 10, 12, 17, 19, 20, 27, 29, 30, 33};
     public static final String OVERDRAFT_USAGE_EVENT = "Overdraft Usage";
 
+    public static final String EOC_KAFKA_TOPIC = "eoc-activity-status";
+
 }

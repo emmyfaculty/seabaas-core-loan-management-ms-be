@@ -10,6 +10,7 @@ import com.bazaratech.seabaas.client.eod.ActivityLogging.EODActivityLoggingClien
 
 import com.bazaratech.seabaas.client.product.RetrieveProductCreditFactoryDetails;
 import com.bazaratech.seabaas.client.transactions.TransactionsByAccountRetrieverClient;
+import com.bazaratech.seabaas.configs.KafkaProducerConfig;
 import com.bazaratech.seabaas.dto.AccountingEntryDto;
 import com.bazaratech.seabaas.dto.ProductResponseDto;
 import com.bazaratech.seabaas.dto.request.*;
@@ -68,6 +69,7 @@ public class EODOverdraftService {
         private final AccountManagementClient accountManagementClient;
         private final ObjectMapper objectMapper;
         private final TransactionsByAccountRetrieverClient transactionsByAccountRetrieverClient;
+        private final KafkaProducerService kafkaProducer;
 
         private final String branchCode = "HQ";
         private final String SYSTEM_NAME = "loan management service";
@@ -80,7 +82,7 @@ public class EODOverdraftService {
                         AccountManagementClient accountManagementClient,
                         EODActivityEndNotificationClient eoDActivityEndNotificationClient,
                         TransactionsByAccountRetrieverClient transactionsByAccountRetrieverClient,
-                        AccountRetrieverClient accountRetrieverClient, ObjectMapper objectMapper) {
+                        AccountRetrieverClient accountRetrieverClient, ObjectMapper objectMapper, KafkaProducerService kafkaProducer) {
                 this.productDetails = productDetails;
                 this.overdraftContractRepository = overdraftContractRepository;
                 this.overdraftSessionRepository = overdraftSessionRepository;
@@ -92,6 +94,7 @@ public class EODOverdraftService {
                 this.accountManagementClient = accountManagementClient;
                 this.transactionsByAccountRetrieverClient = transactionsByAccountRetrieverClient;
                 this.eoDActivityEndNotificationClient = eoDActivityEndNotificationClient;
+                this.kafkaProducer = kafkaProducer;
         }
 
         public void overDraftEODActivites(List<OverdraftContractModel> activeOverdraftContracts,
@@ -196,6 +199,15 @@ public class EODOverdraftService {
                                                 .BranchName(eodRunTriggerDtoCap.getBranchName())
                                                 .build();
                                 eoDActivityEndNotificationClient.logEODEndActivityNotification(eodEndNotificationDto);
+
+                                // Send notification to Kafka
+                                UpdateActivityRunStatusRequestDto updateActivityRunStatusRequestDto = new UpdateActivityRunStatusRequestDto();
+                                updateActivityRunStatusRequestDto.setEocRunId(eodRunTriggerDtoCap.getEocRunId());
+                                updateActivityRunStatusRequestDto.setActivityId(eodRunTriggerDtoCap.getActivityId());
+                                updateActivityRunStatusRequestDto.setStatus(EODStatusEnum.Successful.name());
+                                //TODO: store count of all successful and failed activities
+
+                                kafkaProducer.sendMessage(updateActivityRunStatusRequestDto.toString(), EOC_KAFKA_TOPIC);
                         }
 
                 }
