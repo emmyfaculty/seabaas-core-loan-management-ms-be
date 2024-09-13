@@ -242,6 +242,9 @@ public class EODOverdraftService {
                 EODLogDataDto eodLogDataDtoTemplateAccrual = initializeEODActivityLogging(eodRunTriggerDtoAccrual,
                                 activeOverdraftSessions.size(), EOD_OVERDRAFT_ACCRUALS);
 
+                log.info("EodOverdraftService | processOverdraftEODAccrualActivities | active overdraft session count [{}]",
+                        activeOverdraftSessions.size());
+
                 EODLogDataDto eodLogDataDtoAccrual = new EODLogDataDto();
                 BeanUtils.copyProperties(eodLogDataDtoTemplateAccrual, eodLogDataDtoAccrual);
                 final int[] count = { 0 };
@@ -253,6 +256,8 @@ public class EODOverdraftService {
                         OverdraftContractModel overdraftContract = null;
 
                         try {
+
+                                log.info("EodOverdraftService | processOverdraftEODAccrualActivities | started overdraft tenor expiry for overdraft contract {}", overdraftSession.getOverdraftId());
 
                                 // check for overdraft tenor expiry and deal based on the rollover specification
                                 if (overdraftSession.getDueDate().isBefore(LocalDateTime.now())) {
@@ -337,6 +342,9 @@ public class EODOverdraftService {
                         }
 
                         try {
+                                log.info("EodOverdraftService | processOverdraftEODAccrualActivities | started overdraft accrual processing for overdraft contract {}", overdraftSession.getOverdraftId());
+
+
                                 if(overdraftContract == null) {
                                         throw new NotFoundException(String.format("Overdraft Contract not found: %s", overdraftSession.getOverdraftId()));
                                 }
@@ -437,6 +445,8 @@ public class EODOverdraftService {
                         }
 
                         try {
+
+                                log.info("EodOverdraftService | processOverdraftEODAccrualActivities | started rollover execution for overdraft contract {}", overdraftSession.getOverdraftId());
 
                                 //Overdraft contract not found by overdraft id
                                 if(overdraftContract == null) {
@@ -802,7 +812,8 @@ public class EODOverdraftService {
                 eodLogDataDto.setLogMessage(String.format("Initiated %s EOD Process", activityName));
                 eodLogDataDto.setTimeStamp(LocalDateTime.now());
 
-                logEODActivity(eodLogDataDto, false);
+                //If total count is zero then flag will return false
+                logEODActivity(eodLogDataDto, totalCount == 0);
 
                 return eodLogDataDtoTemplate;
 
