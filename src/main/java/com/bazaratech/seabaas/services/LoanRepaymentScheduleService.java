@@ -317,7 +317,7 @@ public class LoanRepaymentScheduleService {
             BigDecimal additonalInterestOnFirstRepayment = BigDecimal.ZERO;
             LocalDate repaymentDate = repaymentDateDto.getStartDate();
 
-            if (repaymentDate.isAfter(LocalDate.now()) && !(isPartialLiquidation || isLoanModification)) {
+            if (repaymentDate.isAfter(LocalDate.now()) && repaymentDateDto.getStartDate() != null && !(isPartialLiquidation || isLoanModification)) {
                 additonalInterestOnFirstRepayment = loanPrincipal
                         .multiply(effectiveInterestRatePerPeriod.getDailyRate()
                                 .multiply(BigDecimal.valueOf(ChronoUnit.DAYS.between(LocalDate.now(), repaymentDate))));
@@ -403,7 +403,7 @@ public class LoanRepaymentScheduleService {
 
             BigDecimal firstLoanRepaymentInterest = BigDecimal.ZERO;
 
-            if(repaymentDateDto.getStartDate() != LocalDate.now() && !(isPartialLiquidation || isLoanModification)) {
+            if( repaymentDateDto.getStartDate().isAfter(LocalDate.now()) && repaymentDateDto.getStartDate() != null  && !(isPartialLiquidation || isLoanModification)) {
 
                 int daysDiff =  (int) Math.abs(ChronoUnit.DAYS.between(LocalDate.now(), repaymentDateDto.getStartDate()));
 
@@ -509,7 +509,7 @@ public class LoanRepaymentScheduleService {
             LocalDate repaymentDate = repaymentDateDto.getStartDate();
             BigDecimal additonalInterestOnFirstRepayment = BigDecimal.ZERO;
 
-            if (repaymentDate.isAfter(LocalDate.now()) && !(isPartialLiquidation || isLoanModification)) {
+            if (repaymentDate.isAfter(LocalDate.now()) && repaymentDateDto.getStartDate() != null && !(isPartialLiquidation || isLoanModification)) {
                 additonalInterestOnFirstRepayment = loanPrincipal
                         .multiply(effectiveInterestRatePerPeriod.getDailyRate()
                                 .multiply(BigDecimal.valueOf(ChronoUnit.DAYS.between(LocalDate.now(), repaymentDate))));
