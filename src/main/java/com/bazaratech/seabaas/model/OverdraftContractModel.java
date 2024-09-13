@@ -122,7 +122,7 @@ public class OverdraftContractModel {
     @Column(name = "lm_last_capitalization_date")
     private LocalDateTime lastCapitalizationDate;
 
-    @Column(name = "lm_CRMS")
+    @Column(name = "lm_crms")
     private String crms;
 
     @Column(name = "lm_date_created")
