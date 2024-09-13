@@ -17,6 +17,8 @@ import jakarta.persistence.TemporalType;
 import jakarta.validation.constraints.Null;
 import lombok.Getter;
 import lombok.Setter;
+
+import org.checkerframework.checker.units.qual.C;
 import org.hibernate.annotations.GenericGenerator;
 
 import java.math.BigDecimal;
@@ -119,6 +121,9 @@ public class OverdraftContractModel {
 
     @Column(name = "lm_last_capitalization_date")
     private LocalDateTime lastCapitalizationDate;
+
+    @Column(name = "lm_CRMS")
+    private String crms;
 
     @Column(name = "lm_date_created")
     @Temporal(TemporalType.TIMESTAMP)

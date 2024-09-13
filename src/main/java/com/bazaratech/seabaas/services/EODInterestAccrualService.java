@@ -21,10 +21,12 @@ import com.bazaratech.seabaas.model.*;
 import com.bazaratech.seabaas.repository.*;
 import com.bazaratech.seabaas.services.model.AccrualTransactionProcessingResult;
 import com.bazaratech.seabaas.util.CommonUtil;
+import com.bazaratech.seabaas.services.KafkaProducerService;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
 import lombok.RequiredArgsConstructor;
 import org.apache.commons.lang.StringUtils;
+import org.checkerframework.checker.units.qual.K;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.BeanUtils;
@@ -65,6 +67,12 @@ public class EODInterestAccrualService {
         private final AccountManagementClient accountManagementClient;
         private final EODActivityLoggingClient eodActivityLoggingClient;
         private final EODActivityEndNotificationClient eoDActivityEndNotificationClient;
+        private final KafkaProducerService kafkaProducer;
+        int totalRepaymentCount = 0;
+        int totalRepaymentProcessedCount = 0;
+        int totalRepaymentSuccessCount = 0;
+        int totalRepaymentFailedCount = 0;
+        int totalRepaymentSkippedCount = 0;
 
         @Autowired
         @Qualifier("eodAsyncForkJoinExecutor")
@@ -78,7 +86,7 @@ public class EODInterestAccrualService {
                                          AccountRetrieverClient accountRetrieverClient,
                                          AccountManagementClient accountManagementClient,
                                          EODActivityEndNotificationClient eoDActivityEndNotificationClient,
-                                         EODActivityLoggingClient eodActivityLoggingClient) {
+                                         EODActivityLoggingClient eodActivityLoggingClient,KafkaProducerService kafkaProducer) {
                 this.eodAccrualRecordRepository = eodAccrualRecordRepository;
                 this.loanRepository = loanRepository;
                 this.loanRepaymentScheduleRepository = loanRepaymentScheduleRepository;
@@ -89,6 +97,7 @@ public class EODInterestAccrualService {
                 this.accountManagementClient = accountManagementClient;
                 this.eodActivityLoggingClient = eodActivityLoggingClient;
                 this.eoDActivityEndNotificationClient = eoDActivityEndNotificationClient;
+                this.kafkaProducer = kafkaProducer;
         }
 
 
@@ -101,6 +110,8 @@ public class EODInterestAccrualService {
 
                         EODLogDataDto eodLogDataDtoTemplate = initializeEODActivityLogging(eodRunTriggerDto,
                                 disbursedLoans.size(), EOD_CUSTOMER_LOAN_ACCRUALS);
+
+                                totalRepaymentCount = disbursedLoans.size();
 
                         log.info("EodActivitiesService | LOANS DUE FOR ACCRUAL | COUNT [{}]", disbursedLoans.size());
 
@@ -126,6 +137,11 @@ public class EODInterestAccrualService {
 
                                                 eodLogDataDto = calculateInterestAccrued(loan, executorIsLast[0], eodLogDataDto, token, inMemoryProductCache);
 
+                                                if (EODStatusEnum.Failed.name().equals(eodLogDataDto.getActivityStatus())) {
+                                                        totalRepaymentFailedCount += 1;
+                                                } else {
+                                                        totalRepaymentSuccessCount += 1;
+                                                }
 
                                                 eodLogDataDto.setHasActivityRunEnded(executorIsLast[0]);
                                                 eodLogDataDto.setTimeStamp(LocalDateTime.now());
@@ -147,6 +163,8 @@ public class EODInterestAccrualService {
                                                         .build();
                                                 eodLogDataDto.setLogObjects(List.of(eodLogObjectDto));
 
+                                                totalRepaymentFailedCount += 1;
+
                                                 eodLogDataDto.setTotalFailed(1);
                                                 eodLogDataDto.setHasActivityRunEnded(executorIsLast[0]);
                                                 eodLogDataDto.setTimeStamp(LocalDateTime.now());
@@ -156,6 +174,7 @@ public class EODInterestAccrualService {
 
                                         }
 
+                                        totalRepaymentProcessedCount += 1;
                                         count[0] += 1;
                         });
                         futures.add(future);
@@ -353,7 +372,9 @@ public class EODInterestAccrualService {
                         BigDecimal interestAccruedToBePosted = BigDecimal.ZERO;
 
                         if(loan.getRepaymentPattern().equals(LoanRepaymentPattern.REDUCING_BALANCE)){
-                                BigDecimal outstandingPrincipal = dueRepayment.getOpeningPrincipalBalance();
+        
+                                BigDecimal outstandingPrincipal = dueRepayment.getOpeningPrincipalBalance()==null ? loan.getPrincipal() : dueRepayment.getOpeningPrincipalBalance();
+
                                 interestAccruedToBePosted = outstandingPrincipal.multiply(effectiveLoanDetails.getDailyRate()).multiply(BigDecimal.valueOf(daysToAccrueFor));
                         } else {
                                 interestAccruedToBePosted = effectiveLoanDetails.getDailyRate().multiply(principalAmountToAccrueFor).multiply(BigDecimal.valueOf(daysToAccrueFor));
@@ -535,6 +556,21 @@ public class EODInterestAccrualService {
                                         .BranchName(eodLogDataDto.getBranchName())
                                         .build();
                                 eoDActivityEndNotificationClient.logEODEndActivityNotification(eodEndNotificationDto);  
+
+                                // Send notification to Kafka
+                                UpdateActivityRunStatusRequestDto updateActivityRunStatusRequestDto = new UpdateActivityRunStatusRequestDto();
+                                updateActivityRunStatusRequestDto.setEocRunId(eodLogDataDto.getEocRunId());
+                                updateActivityRunStatusRequestDto.setActivityId(eodLogDataDto.getActivityId());
+                                updateActivityRunStatusRequestDto.setStatus(EODStatusEnum.Successful.name());
+                                updateActivityRunStatusRequestDto.setTotalVolumesToBeProcessed(totalRepaymentCount);
+                                updateActivityRunStatusRequestDto.setTotalVolumesProcessed(totalRepaymentProcessedCount);
+                                updateActivityRunStatusRequestDto.setTotalVolumesFailed(totalRepaymentFailedCount);
+                                updateActivityRunStatusRequestDto.setTotalVolumesSkipped(totalRepaymentSkippedCount);
+                                updateActivityRunStatusRequestDto.setTotalVolumePassed(totalRepaymentSuccessCount);
+
+                                //TODO: store count of all successful and failed activities
+
+                                kafkaProducer.sendMessage(updateActivityRunStatusRequestDto.toString(), EOC_KAFKA_TOPIC);
                         }
                         
 

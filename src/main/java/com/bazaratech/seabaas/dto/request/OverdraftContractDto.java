@@ -55,4 +55,6 @@ public class OverdraftContractDto {
     private LocalDateTime expiryDate;
 
     private ChargeRequestDtoWrapper charges;
+
+    private String CRMS;
 }
