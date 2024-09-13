@@ -122,6 +122,10 @@ public class EODController {
                         eodTrigger.getActivityName().equalsIgnoreCase(EOD_OVERDRAFT_CAPITALIZATION))
                 .findFirst().orElse(null);
 
+        long disbursedLoansCount = loanRepository.countLoansByStatus(LoanStatus.DISBURSED);
+        long loansDueForRepaymentCount = loanRepaymentScheduleRepository.countAllUnpaidSchedules();
+        long activeOverdraftContractsCount = overdraftContractRepository.countAllByStatus(OverdraftContractStatus.ACTIVE);
+
         CompletableFuture.runAsync(() -> {
             //Return disbursed loans
             List<LoanModel> disbursedLoans = loanRepository.findAllByStatus(LoanStatus.DISBURSED);
@@ -149,6 +153,9 @@ public class EODController {
         }, eodAsyncForkJoinExecutor);
 
         EODResponseDto eodResponseDto = new EODResponseDto();
+        eodResponseDto.setAccrualCount(disbursedLoansCount);
+        eodResponseDto.setRepaymentCount(loansDueForRepaymentCount);
+        eodResponseDto.setOverdraftCount(activeOverdraftContractsCount);
         eodResponseDto.setMessage("EOD Started");
 
         return ResponseEntity.ok(eodResponseDto);
