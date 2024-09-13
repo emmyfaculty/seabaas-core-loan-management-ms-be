@@ -526,7 +526,8 @@ public class EODInterestAccrualService {
                 eodLogDataDto.setLogMessage(String.format("Initiated %s EOD Process", activityName));
                 eodLogDataDto.setTimeStamp(LocalDateTime.now());
 
-                logEODActivity(eodLogDataDto, false);
+                //If total count is zero then flag will return false
+                logEODActivity(eodLogDataDto, totalCount == 0);
 
                 return eodLogDataDtoTemplate;
 
