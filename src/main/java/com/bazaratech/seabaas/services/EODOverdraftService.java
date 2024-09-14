@@ -375,6 +375,19 @@ public class EODOverdraftService {
                                                 overdraftSession.getPrincipal(), calculatedInterest, interestPeriod));
                                 eodLogDataDtoAccrual.setTotalSuccessful(1);
                                 eodLogDataDtoAccrual.setActivityStatus(EODStatusEnum.Successful.name());
+
+
+                                
+
+                                EODOverdraftRecordModel eodOverdraftRecordmodel = new EODOverdraftRecordModel();
+                                eodOverdraftRecordmodel.setOverdraftContractId(overdraftContract.getId());
+                                eodOverdraftRecordmodel.setAccrualDate(LocalDate.now());
+                                eodOverdraftRecordmodel.setAmount(calculatedInterest);
+                                eodOverdraftRecordmodel.setStatus(EODStatusEnum.Successful);
+                                eodOverdraftRecordmodel.setDescription("Overdraft Interest Accrual");
+
+                                eodOverdraftRecordRepository.save(eodOverdraftRecordmodel);
+
                         } catch (Exception e) {
 
                                 eodLogObjectDto = EODOverdraftLogObjectDto.builder()
@@ -392,6 +405,19 @@ public class EODOverdraftService {
                                 eodLogDataDtoAccrual.setActivityStatus(EODStatusEnum.Failed.name());
 
                                 log.error("EODOverdraftService | processOverdraftEODAccrualActivities | processing overdraft accrual: " + CommonUtil.getStackTraceAsString(e, 4));
+
+                                EODOverdraftRecordModel eodOverdraftRecordmodel = new EODOverdraftRecordModel();
+
+                                eodOverdraftRecordmodel.setOverdraftContractId(overdraftContract != null ? overdraftContract.getId() : overdraftSession.getOverdraftId());
+                                eodOverdraftRecordmodel.setAccrualDate(LocalDate.now());
+                                eodOverdraftRecordmodel.setAmount(BigDecimal.ZERO);
+                                eodOverdraftRecordmodel.setStatus(EODStatusEnum.Failed);
+                                eodOverdraftRecordmodel.setDescription(String.format(
+                                        "EodActivitiesService | Overdraft accrual | Failed Contract id:%s",
+                                        CommonUtil.getStackTraceAsString(e, 4)));
+
+                                eodOverdraftRecordRepository.save(eodOverdraftRecordmodel);
+
 
 
                         } finally {

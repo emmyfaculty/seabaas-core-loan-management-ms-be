@@ -569,8 +569,6 @@ public class EODInterestAccrualService {
                                 updateActivityRunStatusRequestDto.setTotalVolumesSkipped(totalRepaymentSkippedCount);
                                 updateActivityRunStatusRequestDto.setTotalVolumePassed(totalRepaymentSuccessCount);
 
-                                //TODO: store count of all successful and failed activities
-
                                 kafkaProducer.sendMessage(updateActivityRunStatusRequestDto.toString(), EOC_KAFKA_TOPIC);
                         }
                         

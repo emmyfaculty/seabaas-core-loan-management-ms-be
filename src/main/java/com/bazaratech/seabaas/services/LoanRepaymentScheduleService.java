@@ -121,7 +121,6 @@ public class LoanRepaymentScheduleService {
                     });
                     //TODO: generate schedule based on tranche usage
 
-                    //loanDetails.setPrincipal(totalDisbursedAmount[0]);
                     return generateLoanRepaymentSchedule(loanDetails, isLoanRequest, isLoanModification, isPartialLiquidation, totalDisbursedAmount[0]);
                 }
                 
@@ -157,8 +156,6 @@ public class LoanRepaymentScheduleService {
 
                 });
                 //TODO: generate schedule based on tranche usage
-
-                //loanDetails.setPrincipal(totalDisbursedAmount[0]);
                 return generateLoanRepaymentSchedule(loanDetails, isLoanRequest, isLoanModification, isPartialLiquidation, totalDisbursedAmount[0]);
             }
 
@@ -873,7 +870,6 @@ public class LoanRepaymentScheduleService {
 
         BigDecimal periodRate = calculateEffectiveRate(loanDetails.getInterestRate(), loanDetails.getRepaymentFrequency(), loanDetails.getCustomTenorDuration());
         BigDecimal dailyRate = calculateEffectiveRate(loanDetails.getInterestRate(), LoanRepaymentFrequency.DAILY, loanDetails.getCustomTenorDuration());
-
         int totalTenorInDays = calculateTotalTenorInDays(loanDetails);
 
         log.info("interestRate: {}", loanDetails.getInterestRate());
@@ -977,7 +973,6 @@ public class LoanRepaymentScheduleService {
     }
 
     public LoanRepaymentScheduleResponseDto generateLoanRepaymentDetails(LoanModel loan) {
-
         List<LoanRepaymentScheduleModel> rawLoanSchedule = loanRepaymentScheduleRepository
                 .findByLoanIdOrderByDueDateAsc(loan.getLoanId());
         List<LoanRepaymentScheduleDto> loanRepaymentScheduleDtoList = new ArrayList<LoanRepaymentScheduleDto>();
@@ -1107,7 +1102,6 @@ public class LoanRepaymentScheduleService {
     private BigDecimal getTotalAmountOfPastDueObligation(LoanRepaymentScheduleModel loanRepaymentScheduleModel) {
         BigDecimal totalPastDueObligation = BigDecimal.ZERO;
         
-
         totalPastDueObligation = loanRepaymentScheduleModel.getPrincipal()!= null ? loanRepaymentScheduleModel.getPrincipal().subtract(loanRepaymentScheduleModel.getPrincipalPaid()).add(totalPastDueObligation) : totalPastDueObligation;
         totalPastDueObligation = loanRepaymentScheduleModel.getInterest()!= null ? loanRepaymentScheduleModel.getInterest().subtract(loanRepaymentScheduleModel.getInterestPaid()).add(totalPastDueObligation) : totalPastDueObligation;
 
@@ -1177,5 +1171,5 @@ public class LoanRepaymentScheduleService {
                     .toLocalDate();
         };
     }
-
+    
 }
