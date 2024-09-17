@@ -386,7 +386,6 @@ public class EODOverdraftService {
                                 eodOverdraftRecordmodel.setStatus(EODStatusEnum.Successful);
                                 eodOverdraftRecordmodel.setDescription("Overdraft Interest Accrual");
 
-
                                 eodOverdraftRecordRepository.save(eodOverdraftRecordmodel);
 
                         } catch (Exception e) {
