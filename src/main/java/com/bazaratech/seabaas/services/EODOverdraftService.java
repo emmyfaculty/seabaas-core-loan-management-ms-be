@@ -10,7 +10,6 @@ import com.bazaratech.seabaas.client.eod.ActivityLogging.EODActivityLoggingClien
 
 import com.bazaratech.seabaas.client.product.RetrieveProductCreditFactoryDetails;
 import com.bazaratech.seabaas.client.transactions.TransactionsByAccountRetrieverClient;
-import com.bazaratech.seabaas.configs.KafkaProducerConfig;
 import com.bazaratech.seabaas.dto.AccountingEntryDto;
 import com.bazaratech.seabaas.dto.ProductResponseDto;
 import com.bazaratech.seabaas.dto.request.*;
@@ -24,20 +23,15 @@ import com.bazaratech.seabaas.exceptions.NotFoundException;
 import com.bazaratech.seabaas.model.EODOverdraftRecordModel;
 import com.bazaratech.seabaas.model.OverdraftContractModel;
 import com.bazaratech.seabaas.model.OverdraftSessionModel;
-import com.bazaratech.seabaas.repository.EODAccrualRecordRepository;
 import com.bazaratech.seabaas.repository.EODOverdraftRecordRepository;
 import com.bazaratech.seabaas.repository.OverdraftContractRepository;
 import com.bazaratech.seabaas.repository.OverdraftSessionRepository;
 import com.bazaratech.seabaas.services.model.AccrualTransactionProcessingResult;
+import com.bazaratech.seabaas.services.model.OverdraftAccrualTransactionProcessingResult;
 import com.bazaratech.seabaas.util.CommonUtil;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
-import jakarta.persistence.Column;
-import jakarta.persistence.Enumerated;
-
-import org.apache.commons.lang3.tuple.ImmutableTriple;
-import org.apache.commons.lang3.tuple.Triple;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.BeanUtils;
@@ -253,93 +247,9 @@ public class EODOverdraftService {
                         boolean executorIsLast = activeOverdraftSessions.size() - 1 == count[0];
                         EODOverdraftLogObjectDto eodLogObjectDto = new EODOverdraftLogObjectDto();
 
-                        OverdraftContractModel overdraftContract = null;
+                        OverdraftContractModel overdraftContract = overdraftContractRepository.getReferenceById(overdraftSession.getOverdraftId());;
 
-                        try {
-
-                                log.info("EodOverdraftService | processOverdraftEODAccrualActivities | started overdraft tenor expiry for overdraft contract {}", overdraftSession.getOverdraftId());
-
-                                // check for overdraft tenor expiry and deal based on the rollover specification
-                                if (overdraftSession.getDueDate().isBefore(LocalDateTime.now())) {
-                                        overdraftContract = overdraftContractRepository
-                                                .getReferenceById(overdraftSession.getOverdraftId());
-
-                                        //Overdraft contract not found by overdraft id
-                                        if(overdraftContract == null) {
-                                                throw new NotFoundException(String.format("Overdraft Contract not found: %s", overdraftSession.getOverdraftId()));
-                                        }
-                                        overdraftSession.setStatus("INACTIVE");
-                                        overdraftSessionRepository.save(overdraftSession);
-
-                                        if (overdraftContract.getOverdraftRolloverSpecification()
-                                                .equals(OverdraftRolloverSpecificationEnum.AUTOMATIC)) {
-                                                OverdraftSessionModel newOverdraftSessionModel = new OverdraftSessionModel();
-                                                newOverdraftSessionModel.setOverdraftId(overdraftContract.getId());
-                                                newOverdraftSessionModel.setPrincipal(overdraftSession.getPrincipal());
-                                                newOverdraftSessionModel
-                                                        .setAccruedInterest(overdraftSession.getAccruedInterest());
-                                                newOverdraftSessionModel.setPenalty(overdraftSession.getPenalty());
-                                                newOverdraftSessionModel
-                                                        .setTaxesAndCharges(overdraftSession.getTaxesAndCharges());
-                                                BigDecimal dayDiff = CommonUtil.getTotalNumberOfDays(
-                                                        overdraftContract.getDueDateDurationValue(),
-                                                        overdraftContract.getDueDateDuration());
-                                                newOverdraftSessionModel
-                                                        .setDueDate(LocalDateTime.now().plusDays(dayDiff.longValue()));
-                                                newOverdraftSessionModel.setStatus("ACTIVE");
-                                                newOverdraftSessionModel
-                                                        .setDateCreated(new Timestamp(System.currentTimeMillis()));
-                                                newOverdraftSessionModel.setLastEodDate(LocalDateTime.now());
-
-                                                overdraftSession = overdraftSessionRepository.save(newOverdraftSessionModel);
-
-                                                log.info("Overdraft Session | Overdraft contract has expired");
-                                                continue;
-                                        } else if (overdraftContract.getOverdraftRolloverSpecification()
-                                                .equals(OverdraftRolloverSpecificationEnum.MANUAL)) {
-                                                // checking if overdraft has any outstanding balance
-                                                if (overdraftContract.getTotalPrincipal().compareTo(BigDecimal.ZERO) > 0) {
-                                                        overdraftSession.setStatus("INACTIVE");
-                                                        overdraftSessionRepository.save(overdraftSession);
-                                                        log.info("Overdraft Session | Overdraft session tenor has ended");
-                                                } else {
-
-                                                        try {
-
-                                                                // Leave session active but prevent customer from making further
-                                                                // withdrawals
-                                                                AccountUpdateRequestDto accountUpdateRequestDto = new AccountUpdateRequestDto();
-                                                                accountUpdateRequestDto.setAccountUuid(
-                                                                        overdraftContract.getAccountUUID().toString());
-                                                                accountUpdateRequestDto.setOverdraftLimit(
-                                                                        overdraftSession.getPrincipal());
-
-                                                                // token = CommonUtil.prependBearerToAccessToken(token);
-                                                                log.info("Overdraft Create | Account Update Request: {}",
-                                                                        objectMapper.writeValueAsString(
-                                                                                accountUpdateRequestDto));
-                                                                ResponseEntity<AccountUpdateResponseDto> response = accountManagementClient
-                                                                        .updateAccount(accountUpdateRequestDto,
-                                                                                CommonUtil.getCurrentUserToken());
-
-                                                        } catch (Exception e) {
-                                                                log.error("Overdraft Session | Error updating account overdraft limit:"
-                                                                        + e);
-                                                        }
-                                                }
-
-                                        } else if (overdraftContract.getOverdraftRolloverSpecification()
-                                                .equals(OverdraftRolloverSpecificationEnum.CREDIT_SWING)) {
-                                                overdraftSession.setStatus("INACTIVE");
-                                                overdraftSessionRepository.save(overdraftSession);
-                                                log.info("Overdraft Session | Overdraft session tenor has ended");
-                                        }
-
-                                }
-                        } catch (Exception ex) {
-                                log.error("EODOverdraftService | processOverdraftEODAccrualActivities | error updating overdraft status based on tenor expiry: " + CommonUtil.getStackTraceAsString(ex, 4));
-
-                        }
+                        overdraftSession = updateOverdraftTenorExpiryStateBasedOnRolloverSpecification(overdraftSession, overdraftContract);
 
                         try {
                                 log.info("EodOverdraftService | processOverdraftEODAccrualActivities | started overdraft accrual processing for overdraft contract {}", overdraftSession.getOverdraftId());
@@ -349,12 +259,12 @@ public class EODOverdraftService {
                                         throw new NotFoundException(String.format("Overdraft Contract not found: %s", overdraftSession.getOverdraftId()));
                                 }
 
-                                Triple<AccrualTransactionProcessingResult, BigDecimal, Integer> result = overdraftInterestAccrual(
-                                                overdraftSession);
+                                OverdraftAccrualTransactionProcessingResult result = overdraftInterestAccrual(
+                                                overdraftSession, overdraftContract);
 
-                                AccrualTransactionProcessingResult txnResult = result.getLeft();
-                                BigDecimal calculatedInterest = result.getMiddle();
-                                Integer interestPeriod = result.getRight();
+                                AccrualTransactionProcessingResult txnResult = result.getTransactionProcessingResult();
+                                BigDecimal calculatedInterest = result.getInterestAccrued();
+                                Integer interestPeriod = result.getNoOfDaysAccrued();
 
                                 eodLogObjectDto = EODOverdraftLogObjectDto.builder()
                                                 .accountNumber(overdraftContract.getAccountNumber())
@@ -375,7 +285,19 @@ public class EODOverdraftService {
                                                 overdraftSession.getPrincipal(), calculatedInterest, interestPeriod));
                                 eodLogDataDtoAccrual.setTotalSuccessful(1);
                                 eodLogDataDtoAccrual.setActivityStatus(EODStatusEnum.Successful.name());
+
+                                EODOverdraftRecordModel eodOverdraftRecordmodel = new EODOverdraftRecordModel();
+                                eodOverdraftRecordmodel.setOverdraftContractId(overdraftContract.getId());
+                                eodOverdraftRecordmodel.setAccrualDate(LocalDate.now());
+                                eodOverdraftRecordmodel.setAmount(calculatedInterest);
+                                eodOverdraftRecordmodel.setStatus(EODStatusEnum.Successful);
+                                eodOverdraftRecordmodel.setDescription("Overdraft Interest Accrual");
+
+                                eodOverdraftRecordRepository.save(eodOverdraftRecordmodel);
+
                         } catch (Exception e) {
+
+                                log.error("EODOverdraftService | processOverdraftEODAccrualActivities | processing overdraft accrual: " + CommonUtil.getStackTraceAsString(e, 200));
 
                                 eodLogObjectDto = EODOverdraftLogObjectDto.builder()
                                                 .accountNumber(overdraftContract != null
@@ -391,23 +313,31 @@ public class EODOverdraftService {
                                 eodLogDataDtoAccrual.setTotalFailed(1);
                                 eodLogDataDtoAccrual.setActivityStatus(EODStatusEnum.Failed.name());
 
-                                log.error("EODOverdraftService | processOverdraftEODAccrualActivities | processing overdraft accrual: " + CommonUtil.getStackTraceAsString(e, 4));
+                                EODOverdraftRecordModel eodOverdraftRecordmodel = new EODOverdraftRecordModel();
+                                eodOverdraftRecordmodel.setOverdraftContractId(overdraftSession.getOverdraftId());
+                                eodOverdraftRecordmodel.setAccrualDate(LocalDate.now());
+                                eodOverdraftRecordmodel.setAmount(BigDecimal.ZERO);
+                                eodOverdraftRecordmodel.setStatus(EODStatusEnum.Failed);
+                                eodOverdraftRecordmodel.setDescription(e.getLocalizedMessage());
 
-
+                                eodOverdraftRecordRepository.save(eodOverdraftRecordmodel);
                         } finally {
                                 count[0] += 1;
+
+                                eodLogDataDtoAccrual.setHasActivityRunEnded(executorIsLast);
+                                eodLogDataDtoAccrual.setActivityName(EOD_OVERDRAFT_ACCRUALS);
+                                eodLogDataDtoAccrual.setTimeStamp(LocalDateTime.now());
+                                eodLogDataDtoAccrual.setLogObjects(List.of(eodLogObjectDto));
+
+                                logEODActivity(eodLogDataDtoAccrual, executorIsLast);
                         }
 
-                        eodLogDataDtoAccrual.setHasActivityRunEnded(executorIsLast);
-                        eodLogDataDtoAccrual.setActivityName(EOD_OVERDRAFT_ACCRUALS);
-                        eodLogDataDtoAccrual.setTimeStamp(LocalDateTime.now());
-                        eodLogDataDtoAccrual.setLogObjects(List.of(eodLogObjectDto));
 
-                        logEODActivity(eodLogDataDtoAccrual, executorIsLast);
 
                         // Run notification if Activity has ended
                         if (executorIsLast) {
-                                EODEndNotificationDto eodEndNotificationDto = EODEndNotificationDto.builder()
+                                try {
+                                        EODEndNotificationDto eodEndNotificationDto = EODEndNotificationDto.builder()
                                                 .ActivityRunId(eodRunTriggerDtoAccrual.getEocRunId())
                                                 .Status(true)
                                                 .CurrentlyRunningEoCId(eodRunTriggerDtoAccrual.getEocRunId())
@@ -415,159 +345,166 @@ public class EODOverdraftService {
                                                 .BranchCode(eodRunTriggerDtoAccrual.getBranchCode())
                                                 .BranchName(eodRunTriggerDtoAccrual.getBranchName())
                                                 .build();
-                                eoDActivityEndNotificationClient.logEODEndActivityNotification(eodEndNotificationDto);
-                        }
-
-                        try {
-
-                                log.info("EodOverdraftService | processOverdraftEODAccrualActivities | started rollover execution for overdraft contract {}", overdraftSession.getOverdraftId());
-
-                                //Overdraft contract not found by overdraft id
-                                if(overdraftContract == null) {
-                                        throw new NotFoundException(String.format("Overdraft Contract not found: %s", overdraftSession.getOverdraftId()));
-                                }
-
-                                // check for overdraft tenor expiry and deal based on the rollover specification
-                                if (overdraftSession.getDueDate().isBefore(LocalDateTime.now())) {
-                                        // OverdraftContractModel overdraftContract = overdraftContractRepository
-                                        // .getReferenceById(overdraftSession.getOverdraftId());
-                                        overdraftSession.setStatus("INACTIVE");
-                                        overdraftSessionRepository.save(overdraftSession);
-
-                                        if (overdraftContract.getOverdraftRolloverSpecification()
-                                                        .equals(OverdraftRolloverSpecificationEnum.AUTOMATIC)) {
-                                                OverdraftSessionModel newOverdraftSessionModel = new OverdraftSessionModel();
-                                                newOverdraftSessionModel.setOverdraftId(overdraftContract.getId());
-                                                newOverdraftSessionModel.setPrincipal(overdraftSession.getPrincipal());
-                                                newOverdraftSessionModel
-                                                                .setAccruedInterest(
-                                                                                overdraftSession.getAccruedInterest());
-                                                newOverdraftSessionModel.setPenalty(overdraftSession.getPenalty());
-                                                newOverdraftSessionModel
-                                                                .setTaxesAndCharges(
-                                                                                overdraftSession.getTaxesAndCharges());
-                                                BigDecimal dayDiff = CommonUtil.getTotalNumberOfDays(
-                                                                overdraftContract.getDueDateDurationValue(),
-                                                                overdraftContract.getDueDateDuration());
-                                                newOverdraftSessionModel
-                                                                .setDueDate(LocalDateTime.now()
-                                                                                .plusDays(dayDiff.longValue()));
-                                                newOverdraftSessionModel.setStatus("ACTIVE");
-                                                newOverdraftSessionModel
-                                                                .setDateCreated(new Timestamp(
-                                                                                System.currentTimeMillis()));
-                                                newOverdraftSessionModel.setLastEodDate(LocalDateTime.now());
-                                                overdraftSessionRepository
-                                                                .save(newOverdraftSessionModel);
-
-                                                log.info("Overdraft Session | Overdraft contract has expired");
-
-                                        } else if (overdraftContract.getOverdraftRolloverSpecification()
-                                                        .equals(OverdraftRolloverSpecificationEnum.MANUAL)) {
-                                                // checking if overdraft has any outstanding balance
-                                                if (overdraftContract.getTotalPrincipal()
-                                                                .compareTo(BigDecimal.ZERO) > 0) {
-                                                        overdraftSession.setStatus("INACTIVE");
-                                                        overdraftSessionRepository.save(overdraftSession);
-                                                        log.info("Overdraft Session | Overdraft session tenor has ended");
-                                                } else {
-
-                                                        try {
-
-                                                                // Leave session active but prevent customer from making
-                                                                // further
-                                                                // withdrawals
-                                                                AccountUpdateRequestDto accountUpdateRequestDto = new AccountUpdateRequestDto();
-                                                                accountUpdateRequestDto.setAccountUuid(
-                                                                                overdraftContract.getAccountUUID()
-                                                                                                .toString());
-                                                                accountUpdateRequestDto.setOverdraftLimit(
-                                                                                overdraftSession.getPrincipal());
-
-                                                                // token = CommonUtil.prependBearerToAccessToken(token);
-                                                                log.info("Overdraft Create | Account Update Request: {}",
-                                                                                objectMapper.writeValueAsString(
-                                                                                                accountUpdateRequestDto));
-                                                                ResponseEntity<AccountUpdateResponseDto> response = accountManagementClient
-                                                                                .updateAccount(accountUpdateRequestDto,
-                                                                                                CommonUtil.getCurrentUserToken());
-
-                                                        } catch (Exception e) {
-                                                                log.error("Overdraft Session | Error updating account overdraft limit:"
-                                                                                + e);
-                                                        }
-                                                }
-
-                                        } else if (overdraftContract.getOverdraftRolloverSpecification()
-                                                        .equals(OverdraftRolloverSpecificationEnum.CREDIT_SWING)) {
-                                                overdraftSession.setStatus("INACTIVE");
-                                                overdraftSessionRepository.save(overdraftSession);
-                                                log.info("Overdraft Session | Overdraft session tenor has ended");
-
-                                                ResponseEntity<TransactionResponseBodyDto> response = transactionsByAccountRetrieverClient
-                                                                .fetchAllTransactionsByAccountIdAndTransactionType(
-                                                                                overdraftSession.getDateCreated()
-                                                                                                .toString(),
-                                                                                overdraftSession.getDueDate()
-                                                                                                .toString(),
-                                                                                overdraftContract.getAccountNumber(),
-                                                                                "Credit");
-
-                                                final Boolean[] hasPostiveBalance = { false };
-                                                if (response.getStatusCode().is2xxSuccessful()) {
-                                                        if (!response.getBody().getTransactions().isEmpty()) {
-                                                                for (TransactionResponseBodyDto.Transaction transaction : response
-                                                                                .getBody()
-                                                                                .getTransactions()) {
-                                                                        if (transaction.getTransactionAmount()
-                                                                                        .compareTo(BigDecimal.ZERO) > 0) {
-                                                                                hasPostiveBalance[0] = true;
-                                                                                break;
-                                                                        }
-                                                                }
-
-                                                        }
-                                                }
-
-                                                if (hasPostiveBalance[0]) {
-                                                        OverdraftSessionModel newOverdraftSessionModel = new OverdraftSessionModel();
-                                                        newOverdraftSessionModel
-                                                                        .setOverdraftId(overdraftContract.getId());
-                                                        newOverdraftSessionModel
-                                                                        .setPrincipal(overdraftSession.getPrincipal());
-                                                        newOverdraftSessionModel
-                                                                        .setAccruedInterest(
-                                                                                        overdraftSession.getAccruedInterest());
-                                                        newOverdraftSessionModel
-                                                                        .setPenalty(overdraftSession.getPenalty());
-                                                        newOverdraftSessionModel
-                                                                        .setTaxesAndCharges(
-                                                                                        overdraftSession.getTaxesAndCharges());
-                                                        BigDecimal dayDiff = CommonUtil.getTotalNumberOfDays(
-                                                                        overdraftContract.getDueDateDurationValue(),
-                                                                        overdraftContract.getDueDateDuration());
-                                                        newOverdraftSessionModel
-                                                                        .setDueDate(LocalDateTime.now()
-                                                                                        .plusDays(dayDiff.longValue()));
-                                                        newOverdraftSessionModel.setStatus("ACTIVE");
-                                                        newOverdraftSessionModel
-                                                                        .setDateCreated(new Timestamp(
-                                                                                        System.currentTimeMillis()));
-                                                        newOverdraftSessionModel.setLastEodDate(LocalDateTime.now());
-
-                                                        overdraftSessionRepository
-                                                                        .save(newOverdraftSessionModel);
-                                                }
-
-                                        }
+                                        eoDActivityEndNotificationClient.logEODEndActivityNotification(eodEndNotificationDto);
+                                } catch(Exception ex) {
+                                        log.error("EODOverdraftService | error logging EOD end Notification : " + CommonUtil.getStackTraceAsString(ex, 4));
 
                                 }
-                        } catch (Exception e) {
-                                log.error("EODOverdraftService | processOverdraftEODAccrualActivities | Error executing roll over specification: " + CommonUtil.getStackTraceAsString(e, 4));
-
                         }
                 }
 
+        }
+
+        private OverdraftSessionModel updateOverdraftTenorExpiryStateBasedOnRolloverSpecification(OverdraftSessionModel overdraftSession, OverdraftContractModel overdraftContract) {
+                try {
+
+
+                        log.info("EodOverdraftService | processOverdraftEODAccrualActivities | started rollover execution for overdraft contract {}", overdraftSession.getOverdraftId());
+
+                        //Overdraft contract not found by overdraft id
+                        if(overdraftContract == null) {
+                                throw new NotFoundException(String.format("Overdraft Contract not found: %s", overdraftSession.getOverdraftId()));
+                        }
+
+                        // check for overdraft tenor expiry and deal based on the rollover specification
+                        if (overdraftSession.getDueDate().isBefore(LocalDateTime.now())) {
+                                // OverdraftContractModel overdraftContract = overdraftContractRepository
+                                // .getReferenceById(overdraftSession.getOverdraftId());
+                                overdraftSession.setStatus("INACTIVE");
+                                overdraftSession = overdraftSessionRepository.save(overdraftSession);
+
+                                if (overdraftContract.getOverdraftRolloverSpecification()
+                                                .equals(OverdraftRolloverSpecificationEnum.AUTOMATIC)) {
+                                        OverdraftSessionModel newOverdraftSessionModel = new OverdraftSessionModel();
+                                        newOverdraftSessionModel.setOverdraftId(overdraftContract.getId());
+                                        newOverdraftSessionModel.setPrincipal(overdraftSession.getPrincipal());
+                                        newOverdraftSessionModel
+                                                .setAccruedInterest(
+                                                        overdraftSession.getAccruedInterest());
+                                        newOverdraftSessionModel.setPenalty(overdraftSession.getPenalty());
+                                        newOverdraftSessionModel
+                                                .setTaxesAndCharges(
+                                                        overdraftSession.getTaxesAndCharges());
+                                        BigDecimal dayDiff = CommonUtil.getTotalNumberOfDays(
+                                                overdraftContract.getDueDateDurationValue(),
+                                                overdraftContract.getDueDateDuration());
+                                        newOverdraftSessionModel
+                                                .setDueDate(LocalDateTime.now()
+                                                        .plusDays(dayDiff.longValue()));
+                                        newOverdraftSessionModel.setStatus("ACTIVE");
+                                        newOverdraftSessionModel
+                                                .setDateCreated(new Timestamp(
+                                                        System.currentTimeMillis()));
+                                        newOverdraftSessionModel.setLastEodDate(LocalDateTime.now());
+                                        overdraftSession = overdraftSessionRepository.save(newOverdraftSessionModel);
+
+                                        log.info("Overdraft Session | Overdraft contract has expired");
+
+                                } else if (overdraftContract.getOverdraftRolloverSpecification()
+                                                .equals(OverdraftRolloverSpecificationEnum.MANUAL)) {
+                                        // checking if overdraft has any outstanding balance
+                                        if (overdraftContract.getTotalPrincipal()
+                                                .compareTo(BigDecimal.ZERO) > 0) {
+                                                overdraftSession.setStatus("INACTIVE");
+                                                overdraftSession = overdraftSessionRepository.save(overdraftSession);
+                                                log.info("Overdraft Session | Overdraft session tenor has ended");
+                                        } else {
+
+                                                try {
+
+                                                        // Leave session active but prevent customer from making
+                                                        // further
+                                                        // withdrawals
+                                                        AccountUpdateRequestDto accountUpdateRequestDto = new AccountUpdateRequestDto();
+                                                        accountUpdateRequestDto.setAccountUuid(
+                                                                overdraftContract.getAccountUUID()
+                                                                        .toString());
+                                                        accountUpdateRequestDto.setOverdraftLimit(
+                                                                overdraftSession.getPrincipal());
+
+                                                        // token = CommonUtil.prependBearerToAccessToken(token);
+                                                        log.info("Overdraft Create | Account Update Request: {}",
+                                                                objectMapper.writeValueAsString(
+                                                                        accountUpdateRequestDto));
+                                                        ResponseEntity<AccountUpdateResponseDto> response = accountManagementClient
+                                                                .updateAccount(accountUpdateRequestDto,
+                                                                        CommonUtil.getCurrentUserToken());
+
+                                                } catch (Exception e) {
+                                                        log.error("Overdraft Session | Error updating account overdraft limit:"
+                                                                + e);
+                                                }
+                                        }
+
+                                } else if (overdraftContract.getOverdraftRolloverSpecification()
+                                                .equals(OverdraftRolloverSpecificationEnum.CREDIT_SWING)) {
+                                        overdraftSession.setStatus("INACTIVE");
+                                        overdraftSession = overdraftSessionRepository.save(overdraftSession);
+                                        log.info("Overdraft Session | Overdraft session tenor has ended");
+
+                                        ResponseEntity<TransactionResponseBodyDto> response = transactionsByAccountRetrieverClient
+                                                .fetchAllTransactionsByAccountIdAndTransactionType(
+                                                        overdraftSession.getDateCreated()
+                                                                .toString(),
+                                                        overdraftSession.getDueDate()
+                                                                .toString(),
+                                                        overdraftContract.getAccountNumber(),
+                                                        "Credit");
+
+                                        final Boolean[] hasPostiveBalance = { false };
+                                        if (response.getStatusCode().is2xxSuccessful()) {
+                                                if (!response.getBody().getTransactions().isEmpty()) {
+                                                        for (TransactionResponseBodyDto.Transaction transaction : response
+                                                                .getBody()
+                                                                .getTransactions()) {
+                                                                if (transaction.getTransactionAmount()
+                                                                        .compareTo(BigDecimal.ZERO) > 0) {
+                                                                        hasPostiveBalance[0] = true;
+                                                                        break;
+                                                                }
+                                                        }
+
+                                                }
+                                        }
+
+                                        if (hasPostiveBalance[0]) {
+                                                OverdraftSessionModel newOverdraftSessionModel = new OverdraftSessionModel();
+                                                newOverdraftSessionModel
+                                                        .setOverdraftId(overdraftContract.getId());
+                                                newOverdraftSessionModel
+                                                        .setPrincipal(overdraftSession.getPrincipal());
+                                                newOverdraftSessionModel
+                                                        .setAccruedInterest(
+                                                                overdraftSession.getAccruedInterest());
+                                                newOverdraftSessionModel
+                                                        .setPenalty(overdraftSession.getPenalty());
+                                                newOverdraftSessionModel
+                                                        .setTaxesAndCharges(
+                                                                overdraftSession.getTaxesAndCharges());
+                                                BigDecimal dayDiff = CommonUtil.getTotalNumberOfDays(
+                                                        overdraftContract.getDueDateDurationValue(),
+                                                        overdraftContract.getDueDateDuration());
+                                                newOverdraftSessionModel
+                                                        .setDueDate(LocalDateTime.now()
+                                                                .plusDays(dayDiff.longValue()));
+                                                newOverdraftSessionModel.setStatus("ACTIVE");
+                                                newOverdraftSessionModel
+                                                        .setDateCreated(new Timestamp(
+                                                                System.currentTimeMillis()));
+                                                newOverdraftSessionModel.setLastEodDate(LocalDateTime.now());
+
+                                                overdraftSession = overdraftSessionRepository.save(newOverdraftSessionModel);
+                                        }
+
+                                }
+
+                        }
+                } catch (Exception e) {
+                        log.error("EODOverdraftService | processOverdraftEODAccrualActivities | Error executing roll over specification: " + CommonUtil.getStackTraceAsString(e, 4));
+
+                }
+
+                return overdraftSession;
         }
 
         /////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -642,115 +579,112 @@ public class EODOverdraftService {
 
         }
 
-        public Triple<AccrualTransactionProcessingResult, BigDecimal, Integer> overdraftInterestAccrual(
-                        OverdraftSessionModel overdraftSession) {
+        public OverdraftAccrualTransactionProcessingResult overdraftInterestAccrual(
+                OverdraftSessionModel overdraftSession, OverdraftContractModel overdraftContract) {
 
                 AccrualTransactionProcessingResult txnJournalProcessingResult = null;
 
-                Optional<OverdraftContractModel> overdraftContractPromise = overdraftContractRepository
-                                .findById(overdraftSession.getOverdraftId());
-
                 BigDecimal overdraftInterest;
                 BigDecimal interestPeriod;
-                if (overdraftContractPromise.isPresent()) {
-                        OverdraftContractModel overdraftContract = overdraftContractPromise.get();
 
-                        // check if overdraft contract is inactive and has no outstanding balance then
-                        // make overdraft session inactive
-                        if ((overdraftContract.getStatus() != OverdraftContractStatus.ACTIVE)
-                                        && overdraftContract.getTotalPrincipal().equals(BigDecimal.ZERO)) {
-                                overdraftSession.setStatus("INACTIVE");
-                                overdraftSessionRepository.save(overdraftSession);
+                // check if overdraft contract is inactive and has no outstanding balance then
+                // make overdraft session inactive
+                if ((overdraftContract.getStatus() != OverdraftContractStatus.ACTIVE)
+                                && overdraftContract.getTotalPrincipal().equals(BigDecimal.ZERO)) {
+                        overdraftSession.setStatus("INACTIVE");
+                        overdraftSession = overdraftSessionRepository.save(overdraftSession);
 
-                                log.info("Overdraft Session | Overdraft contract is inactive and has no outstanding balance");
-                                throw new InternalErrorException(
-                                                "Overdraft Session | Overdraft contract is inactive and has no outstanding balance");
-                        }
+                        log.info("Overdraft Session | Overdraft contract is inactive and has no outstanding balance");
+                        throw new InternalErrorException(
+                                        "Overdraft Session | Overdraft contract is inactive and has no outstanding balance");
+                }
 
-                        LocalDateTime countStartDate = overdraftSession.getDateCreated().toLocalDateTime();
-                        if (overdraftSession.getLastEodDate() != null) {
-                                countStartDate = overdraftSession.getLastEodDate();
-                        }
+                LocalDateTime countStartDate = overdraftSession.getDateCreated().toLocalDateTime();
+                if (overdraftSession.getLastEodDate() != null) {
+                        countStartDate = overdraftSession.getLastEodDate();
+                }
 
-                        try {
-                                // Calculate penal interest if loan is overdue
-                                if (overdraftSession.getDueDate().isBefore(LocalDateTime.now())) {
-                                        BigDecimal daysPastDue = BigDecimal
-                                                        .valueOf(ChronoUnit.DAYS.between(
-                                                                        countStartDate, LocalDateTime.now()));
+                try {
+                        // Calculate penal interest if loan is overdue
+                        if (overdraftSession.getDueDate().isBefore(LocalDateTime.now())) {
+                                BigDecimal daysPastDue = BigDecimal
+                                                .valueOf(ChronoUnit.DAYS.between(
+                                                                countStartDate, LocalDateTime.now()));
 
-                                        BigDecimal penalInterest = ((overdraftContract.getPenalRate()
-                                                        .divide(BigDecimal.valueOf(100), DECIMAL_RESOLUTION,
-                                                                        RoundingMode.HALF_UP))
-                                                        .divide(BigDecimal.valueOf(365), DECIMAL_RESOLUTION,
-                                                                        RoundingMode.HALF_UP))
-                                                        .multiply(overdraftSession.getPrincipal())
-                                                        .multiply(daysPastDue);
-                                        overdraftSession.setPenalty(
-                                                        overdraftSession.getPenalty().add(penalInterest));
-
-                                        try {
-                                                postPenaltyAccrualJournal(overdraftContract, penalInterest, CommonUtil.getCurrentUserToken());
-
-                                        } catch (Exception e) {
-                                                log.error("Overdraft Session | Error posting journal for overdraft contract : "
-                                                                + e.getLocalizedMessage());
-
-                                        }
-                                }
-
-
-                        } catch (Exception e) {
-                                log.error("Overdraft Session | Error calculating overdraft penal interest: ",
-                                                e);
-                                throw new InternalErrorException(" Error posting journal for overdraft contract : "
-                                                + e.getLocalizedMessage());
-                        }
-
-                        try {
-
-                                interestPeriod = BigDecimal.valueOf(ChronoUnit.DAYS
-                                                .between(overdraftSession.getDateCreated().toLocalDateTime(),
-                                                                LocalDateTime.now()));
-
-                                if (overdraftSession.getLastEodDate() != null) {
-                                        interestPeriod = BigDecimal.valueOf(ChronoUnit.DAYS
-                                                        .between(overdraftSession.getLastEodDate(),
-                                                                        LocalDateTime.now()));
-
-                                }
-
-                                overdraftInterest = ((overdraftContract.getInterestRate()
+                                BigDecimal penalInterest = ((overdraftContract.getPenalRate()
                                                 .divide(BigDecimal.valueOf(100), DECIMAL_RESOLUTION,
                                                                 RoundingMode.HALF_UP))
                                                 .divide(BigDecimal.valueOf(365), DECIMAL_RESOLUTION,
                                                                 RoundingMode.HALF_UP))
                                                 .multiply(overdraftSession.getPrincipal())
-                                                .multiply(interestPeriod);
+                                                .multiply(daysPastDue);
+                                overdraftSession.setPenalty(
+                                                overdraftSession.getPenalty().add(penalInterest));
 
-                                overdraftSession.setAccruedInterest(
-                                                overdraftSession.getAccruedInterest().add(overdraftInterest));
-                                overdraftSession.setDateUpdated(new Timestamp(System.currentTimeMillis()));
-                                overdraftSession.setLastEodDate(LocalDateTime.now());
+                                try {
+                                        postPenaltyAccrualJournal(overdraftContract, penalInterest, CommonUtil.getCurrentUserToken());
 
-                                if (overdraftInterest.compareTo(BigDecimal.ZERO) > 0) {
-                                        txnJournalProcessingResult = postJournalInterestAccrual(overdraftContract,
-                                                        overdraftInterest);
+                                } catch (Exception e) {
+                                        log.error("Overdraft Session | Error posting journal for overdraft contract : "
+                                                        + e.getLocalizedMessage());
+
                                 }
-
-                        } catch (Exception e) {
-                                log.error("Overdraft Session | Exception: ", e);
-                                throw new InternalErrorException(" Error posting journal for overdraft contract : "
-                                                + e.getLocalizedMessage());
                         }
 
-                        overdraftSessionRepository.save(overdraftSession);
 
-                } else {
-                        log.error("Overdraft contract not found: {} ", overdraftSession.getOverdraftId());
-                        throw new InternalErrorException("Overdraft contract not found");
+                } catch (Exception e) {
+                        log.error("Overdraft Session | Error calculating overdraft penal interest: ",
+                                        e);
+                        throw new InternalErrorException(" Error posting journal for overdraft contract : "
+                                        + e.getLocalizedMessage());
                 }
-                return new ImmutableTriple<>(txnJournalProcessingResult, overdraftInterest, interestPeriod.intValue());
+
+                try {
+
+                        interestPeriod = BigDecimal.valueOf(ChronoUnit.DAYS
+                                        .between(overdraftSession.getDateCreated().toLocalDateTime(),
+                                                        LocalDateTime.now()));
+
+                        if (overdraftSession.getLastEodDate() != null) {
+                                interestPeriod = BigDecimal.valueOf(ChronoUnit.DAYS
+                                                .between(overdraftSession.getLastEodDate(),
+                                                                LocalDateTime.now()));
+
+                        }
+
+                        overdraftInterest = ((overdraftContract.getInterestRate()
+                                        .divide(BigDecimal.valueOf(100), DECIMAL_RESOLUTION,
+                                                        RoundingMode.HALF_UP))
+                                        .divide(BigDecimal.valueOf(365), DECIMAL_RESOLUTION,
+                                                        RoundingMode.HALF_UP))
+                                        .multiply(overdraftSession.getPrincipal())
+                                        .multiply(interestPeriod);
+
+                        overdraftSession.setAccruedInterest(
+                                        overdraftSession.getAccruedInterest().add(overdraftInterest));
+                        overdraftSession.setDateUpdated(new Timestamp(System.currentTimeMillis()));
+                        overdraftSession.setLastEodDate(LocalDateTime.now());
+
+                        if (overdraftInterest.compareTo(BigDecimal.ZERO) > 0) {
+                                txnJournalProcessingResult = postJournalInterestAccrual(overdraftContract,
+                                                overdraftInterest);
+                        }
+
+                } catch (Exception e) {
+                        log.error("Overdraft Session | Exception: ", e);
+                        throw new InternalErrorException(" Error posting journal for overdraft contract : "
+                                        + e.getLocalizedMessage());
+                }
+
+                overdraftSessionRepository.save(overdraftSession);
+
+
+                return OverdraftAccrualTransactionProcessingResult.builder()
+                        .interestAccrued(overdraftInterest)
+                        .noOfDaysAccrued(interestPeriod.intValue())
+                        .transactionProcessingResult(txnJournalProcessingResult)
+                        .build();
+
         }
 
         public EODLogDataDto initializeEODActivityLogging(EODRunTriggerDto eodRunTriggerDto,

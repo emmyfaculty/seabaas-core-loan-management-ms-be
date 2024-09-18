@@ -1332,7 +1332,7 @@ public class CommonUtil {
 
     public static int getLoanTenorInDays(LoanTenorPeriod loanTenorPeriod) {
         return switch (loanTenorPeriod) {
-            case HOURS -> CommonUtil.DAY_VALUE;
+            case HOURS -> CommonUtil.HOURS_IN_DAY;
             case DAYS -> CommonUtil.DAY_VALUE;
             case WEEKS -> CommonUtil.DAYS_IN_WEEK;
             case MONTHS -> CommonUtil.DAYS_IN_MONTH;

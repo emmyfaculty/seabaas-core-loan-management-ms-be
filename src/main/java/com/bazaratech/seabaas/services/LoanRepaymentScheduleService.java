@@ -134,7 +134,7 @@ public class LoanRepaymentScheduleService {
             LoanRequestModel loanRequest = reqOptional.get();
 
             BeanUtils.copyProperties(loanRequest, loanDetails);
-            loanDetails.setLoanId(loanRequest.getRequestId());
+            loanDetails.setRequestId(loanRequest.getRequestId());
 
             if (loanDetails.getRepaymentPattern() == null || loanDetails.getRepaymentFrequency() == null
                     || loanDetails.getTenorValue() == 0 || loanDetails.getTenorPeriod() == null) {
