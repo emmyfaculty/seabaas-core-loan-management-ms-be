@@ -301,7 +301,7 @@ public class EODOverdraftService {
 
                         } catch (Exception e) {
 
-                                log.error("EODOverdraftService | processOverdraftEODAccrualActivities | processing overdraft accrual: " + CommonUtil.getStackTraceAsString(e, 4));
+                                log.error("EODOverdraftService | processOverdraftEODAccrualActivities | processing overdraft accrual: " + CommonUtil.getStackTraceAsString(e, 200));
 
                                 eodLogObjectDto = EODOverdraftLogObjectDto.builder()
                                                 .accountNumber(overdraftContract != null
