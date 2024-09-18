@@ -852,6 +852,8 @@ public class CommonUtil {
             ProductResponseDto product = productDetails.retrieveProductDetails(loanModel.getProductId());
 
             if (product != null && product.getResponseData() != null) {
+                accountOpeningRequestDto.setProductCode(product.getResponseData().getCode());
+
                 List<AccountingEntryDto> accountingEntries = product.getResponseData().getAccountingEntry();
 
                 if (accountingEntries != null) {
