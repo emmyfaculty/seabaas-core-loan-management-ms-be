@@ -45,6 +45,7 @@ import java.math.RoundingMode;
 import java.sql.Timestamp;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.ZoneId;
 import java.util.*;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
@@ -338,7 +339,7 @@ public class LoanDisbursementService {
                 auditMetaInfoDto.setLoanAmount(loanModel.getPrincipal().toString());
                 auditMetaInfoDto.setLoanProductName(loanModel.getProductName());
                 auditMetaInfoDto.setLoanEntryInformation(loanModel.getLoanId().toString());
-                auditMetaInfoDto.setDisbursementDate(loanModel.getDisburseDate());
+                auditMetaInfoDto.setDisbursementDate(getLocalDate(loanModel.getDisburseDate()));
             }
 
             if (loanDisbursements != null && !loanDisbursements.isEmpty()) {
@@ -1195,5 +1196,9 @@ public class LoanDisbursementService {
             }
         }
         return journalResponse;
+    }
+    private static LocalDate getLocalDate(Timestamp timestamp){
+
+        return timestamp.toInstant().atZone(ZoneId.systemDefault()).toLocalDate();
     }
 }

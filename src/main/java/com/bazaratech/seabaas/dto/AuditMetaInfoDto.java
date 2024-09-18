@@ -24,5 +24,5 @@ public class AuditMetaInfoDto {
   private BigDecimal interestRate;
   private Integer tenorValue;
   private LoanTenorPeriod tenorPeriod;
-  private Timestamp DisbursementDate;
+  private LocalDate DisbursementDate;
 }
