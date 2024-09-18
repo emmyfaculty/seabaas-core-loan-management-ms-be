@@ -27,6 +27,7 @@ import com.bazaratech.seabaas.repository.EODOverdraftRecordRepository;
 import com.bazaratech.seabaas.repository.OverdraftContractRepository;
 import com.bazaratech.seabaas.repository.OverdraftSessionRepository;
 import com.bazaratech.seabaas.services.model.AccrualTransactionProcessingResult;
+import com.bazaratech.seabaas.services.model.OverdraftAccrualTransactionProcessingResult;
 import com.bazaratech.seabaas.util.CommonUtil;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -261,12 +262,12 @@ public class EODOverdraftService {
                                         throw new NotFoundException(String.format("Overdraft Contract not found: %s", overdraftSession.getOverdraftId()));
                                 }
 
-                                Triple<AccrualTransactionProcessingResult, BigDecimal, Integer> result = overdraftInterestAccrual(
-                                                overdraftSession);
+                                OverdraftAccrualTransactionProcessingResult result = overdraftInterestAccrual(
+                                                overdraftSession, overdraftContract);
 
-                                AccrualTransactionProcessingResult txnResult = result.getLeft();
-                                BigDecimal calculatedInterest = result.getMiddle();
-                                Integer interestPeriod = result.getRight();
+                                AccrualTransactionProcessingResult txnResult = result.getTransactionProcessingResult();
+                                BigDecimal calculatedInterest = result.getInterestAccrued();
+                                Integer interestPeriod = result.getNoOfDaysAccrued();
 
                                 eodLogObjectDto = EODOverdraftLogObjectDto.builder()
                                                 .accountNumber(overdraftContract.getAccountNumber())
@@ -584,115 +585,112 @@ public class EODOverdraftService {
 
         }
 
-        public Triple<AccrualTransactionProcessingResult, BigDecimal, Integer> overdraftInterestAccrual(
-                        OverdraftSessionModel overdraftSession) {
+        public OverdraftAccrualTransactionProcessingResult overdraftInterestAccrual(
+                OverdraftSessionModel overdraftSession, OverdraftContractModel overdraftContract) {
 
                 AccrualTransactionProcessingResult txnJournalProcessingResult = null;
 
-                Optional<OverdraftContractModel> overdraftContractPromise = overdraftContractRepository
-                                .findById(overdraftSession.getOverdraftId());
-
                 BigDecimal overdraftInterest;
                 BigDecimal interestPeriod;
-                if (overdraftContractPromise.isPresent()) {
-                        OverdraftContractModel overdraftContract = overdraftContractPromise.get();
 
-                        // check if overdraft contract is inactive and has no outstanding balance then
-                        // make overdraft session inactive
-                        if ((overdraftContract.getStatus() != OverdraftContractStatus.ACTIVE)
-                                        && overdraftContract.getTotalPrincipal().equals(BigDecimal.ZERO)) {
-                                overdraftSession.setStatus("INACTIVE");
-                                overdraftSession = overdraftSessionRepository.save(overdraftSession);
+                // check if overdraft contract is inactive and has no outstanding balance then
+                // make overdraft session inactive
+                if ((overdraftContract.getStatus() != OverdraftContractStatus.ACTIVE)
+                                && overdraftContract.getTotalPrincipal().equals(BigDecimal.ZERO)) {
+                        overdraftSession.setStatus("INACTIVE");
+                        overdraftSession = overdraftSessionRepository.save(overdraftSession);
 
-                                log.info("Overdraft Session | Overdraft contract is inactive and has no outstanding balance");
-                                throw new InternalErrorException(
-                                                "Overdraft Session | Overdraft contract is inactive and has no outstanding balance");
-                        }
+                        log.info("Overdraft Session | Overdraft contract is inactive and has no outstanding balance");
+                        throw new InternalErrorException(
+                                        "Overdraft Session | Overdraft contract is inactive and has no outstanding balance");
+                }
 
-                        LocalDateTime countStartDate = overdraftSession.getDateCreated().toLocalDateTime();
-                        if (overdraftSession.getLastEodDate() != null) {
-                                countStartDate = overdraftSession.getLastEodDate();
-                        }
+                LocalDateTime countStartDate = overdraftSession.getDateCreated().toLocalDateTime();
+                if (overdraftSession.getLastEodDate() != null) {
+                        countStartDate = overdraftSession.getLastEodDate();
+                }
 
-                        try {
-                                // Calculate penal interest if loan is overdue
-                                if (overdraftSession.getDueDate().isBefore(LocalDateTime.now())) {
-                                        BigDecimal daysPastDue = BigDecimal
-                                                        .valueOf(ChronoUnit.DAYS.between(
-                                                                        countStartDate, LocalDateTime.now()));
+                try {
+                        // Calculate penal interest if loan is overdue
+                        if (overdraftSession.getDueDate().isBefore(LocalDateTime.now())) {
+                                BigDecimal daysPastDue = BigDecimal
+                                                .valueOf(ChronoUnit.DAYS.between(
+                                                                countStartDate, LocalDateTime.now()));
 
-                                        BigDecimal penalInterest = ((overdraftContract.getPenalRate()
-                                                        .divide(BigDecimal.valueOf(100), DECIMAL_RESOLUTION,
-                                                                        RoundingMode.HALF_UP))
-                                                        .divide(BigDecimal.valueOf(365), DECIMAL_RESOLUTION,
-                                                                        RoundingMode.HALF_UP))
-                                                        .multiply(overdraftSession.getPrincipal())
-                                                        .multiply(daysPastDue);
-                                        overdraftSession.setPenalty(
-                                                        overdraftSession.getPenalty().add(penalInterest));
-
-                                        try {
-                                                postPenaltyAccrualJournal(overdraftContract, penalInterest, CommonUtil.getCurrentUserToken());
-
-                                        } catch (Exception e) {
-                                                log.error("Overdraft Session | Error posting journal for overdraft contract : "
-                                                                + e.getLocalizedMessage());
-
-                                        }
-                                }
-
-
-                        } catch (Exception e) {
-                                log.error("Overdraft Session | Error calculating overdraft penal interest: ",
-                                                e);
-                                throw new InternalErrorException(" Error posting journal for overdraft contract : "
-                                                + e.getLocalizedMessage());
-                        }
-
-                        try {
-
-                                interestPeriod = BigDecimal.valueOf(ChronoUnit.DAYS
-                                                .between(overdraftSession.getDateCreated().toLocalDateTime(),
-                                                                LocalDateTime.now()));
-
-                                if (overdraftSession.getLastEodDate() != null) {
-                                        interestPeriod = BigDecimal.valueOf(ChronoUnit.DAYS
-                                                        .between(overdraftSession.getLastEodDate(),
-                                                                        LocalDateTime.now()));
-
-                                }
-
-                                overdraftInterest = ((overdraftContract.getInterestRate()
+                                BigDecimal penalInterest = ((overdraftContract.getPenalRate()
                                                 .divide(BigDecimal.valueOf(100), DECIMAL_RESOLUTION,
                                                                 RoundingMode.HALF_UP))
                                                 .divide(BigDecimal.valueOf(365), DECIMAL_RESOLUTION,
                                                                 RoundingMode.HALF_UP))
                                                 .multiply(overdraftSession.getPrincipal())
-                                                .multiply(interestPeriod);
+                                                .multiply(daysPastDue);
+                                overdraftSession.setPenalty(
+                                                overdraftSession.getPenalty().add(penalInterest));
 
-                                overdraftSession.setAccruedInterest(
-                                                overdraftSession.getAccruedInterest().add(overdraftInterest));
-                                overdraftSession.setDateUpdated(new Timestamp(System.currentTimeMillis()));
-                                overdraftSession.setLastEodDate(LocalDateTime.now());
+                                try {
+                                        postPenaltyAccrualJournal(overdraftContract, penalInterest, CommonUtil.getCurrentUserToken());
 
-                                if (overdraftInterest.compareTo(BigDecimal.ZERO) > 0) {
-                                        txnJournalProcessingResult = postJournalInterestAccrual(overdraftContract,
-                                                        overdraftInterest);
+                                } catch (Exception e) {
+                                        log.error("Overdraft Session | Error posting journal for overdraft contract : "
+                                                        + e.getLocalizedMessage());
+
                                 }
-
-                        } catch (Exception e) {
-                                log.error("Overdraft Session | Exception: ", e);
-                                throw new InternalErrorException(" Error posting journal for overdraft contract : "
-                                                + e.getLocalizedMessage());
                         }
 
-                        overdraftSessionRepository.save(overdraftSession);
 
-                } else {
-                        log.error("Overdraft contract not found: {} ", overdraftSession.getOverdraftId());
-                        throw new InternalErrorException("Overdraft contract not found");
+                } catch (Exception e) {
+                        log.error("Overdraft Session | Error calculating overdraft penal interest: ",
+                                        e);
+                        throw new InternalErrorException(" Error posting journal for overdraft contract : "
+                                        + e.getLocalizedMessage());
                 }
-                return new ImmutableTriple<>(txnJournalProcessingResult, overdraftInterest, interestPeriod.intValue());
+
+                try {
+
+                        interestPeriod = BigDecimal.valueOf(ChronoUnit.DAYS
+                                        .between(overdraftSession.getDateCreated().toLocalDateTime(),
+                                                        LocalDateTime.now()));
+
+                        if (overdraftSession.getLastEodDate() != null) {
+                                interestPeriod = BigDecimal.valueOf(ChronoUnit.DAYS
+                                                .between(overdraftSession.getLastEodDate(),
+                                                                LocalDateTime.now()));
+
+                        }
+
+                        overdraftInterest = ((overdraftContract.getInterestRate()
+                                        .divide(BigDecimal.valueOf(100), DECIMAL_RESOLUTION,
+                                                        RoundingMode.HALF_UP))
+                                        .divide(BigDecimal.valueOf(365), DECIMAL_RESOLUTION,
+                                                        RoundingMode.HALF_UP))
+                                        .multiply(overdraftSession.getPrincipal())
+                                        .multiply(interestPeriod);
+
+                        overdraftSession.setAccruedInterest(
+                                        overdraftSession.getAccruedInterest().add(overdraftInterest));
+                        overdraftSession.setDateUpdated(new Timestamp(System.currentTimeMillis()));
+                        overdraftSession.setLastEodDate(LocalDateTime.now());
+
+                        if (overdraftInterest.compareTo(BigDecimal.ZERO) > 0) {
+                                txnJournalProcessingResult = postJournalInterestAccrual(overdraftContract,
+                                                overdraftInterest);
+                        }
+
+                } catch (Exception e) {
+                        log.error("Overdraft Session | Exception: ", e);
+                        throw new InternalErrorException(" Error posting journal for overdraft contract : "
+                                        + e.getLocalizedMessage());
+                }
+
+                overdraftSessionRepository.save(overdraftSession);
+
+
+                return OverdraftAccrualTransactionProcessingResult.builder()
+                        .interestAccrued(overdraftInterest)
+                        .noOfDaysAccrued(interestPeriod.intValue())
+                        .transactionProcessingResult(txnJournalProcessingResult)
+                        .build();
+
         }
 
         public EODLogDataDto initializeEODActivityLogging(EODRunTriggerDto eodRunTriggerDto,
