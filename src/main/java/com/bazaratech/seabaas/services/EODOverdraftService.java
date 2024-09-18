@@ -295,7 +295,6 @@ public class EODOverdraftService {
 
                                 eodOverdraftRecordRepository.save(eodOverdraftRecordmodel);
 
-
                         } catch (Exception e) {
 
                                 log.error("EODOverdraftService | processOverdraftEODAccrualActivities | processing overdraft accrual: " + CommonUtil.getStackTraceAsString(e, 200));
