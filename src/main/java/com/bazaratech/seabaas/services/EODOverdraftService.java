@@ -253,7 +253,7 @@ public class EODOverdraftService {
                         boolean executorIsLast = activeOverdraftSessions.size() - 1 == count[0];
                         EODOverdraftLogObjectDto eodLogObjectDto = new EODOverdraftLogObjectDto();
 
-                        OverdraftContractModel overdraftContract = null;
+                        OverdraftContractModel overdraftContract = overdraftContractRepository.getReferenceById(overdraftSession.getOverdraftId());;
 
                         try {
 
@@ -261,8 +261,6 @@ public class EODOverdraftService {
 
                                 // check for overdraft tenor expiry and deal based on the rollover specification
                                 if (overdraftSession.getDueDate().isBefore(LocalDateTime.now())) {
-                                        overdraftContract = overdraftContractRepository
-                                                .getReferenceById(overdraftSession.getOverdraftId());
 
                                         //Overdraft contract not found by overdraft id
                                         if(overdraftContract == null) {
