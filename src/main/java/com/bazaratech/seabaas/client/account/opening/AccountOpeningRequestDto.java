@@ -112,6 +112,9 @@ public class AccountOpeningRequestDto {
 
     @JsonProperty("branchCodeOfApprover")
     private String branchCodeOfApprover;
+
+    @JsonProperty("productCode")
+    private String productCode;
 /*
     @JsonProperty("isProductLedger")
     private boolean isProductLedger;
