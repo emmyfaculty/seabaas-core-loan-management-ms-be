@@ -251,8 +251,6 @@ public class EODOverdraftService {
 
                         overdraftSession = updateOverdraftTenorExpiryStateBasedOnRolloverSpecification(overdraftSession, overdraftContract);
 
-                        if (overdraftSession == null) continue;
-
                         try {
                                 log.info("EodOverdraftService | processOverdraftEODAccrualActivities | started overdraft accrual processing for overdraft contract {}", overdraftSession.getOverdraftId());
 
@@ -287,6 +285,18 @@ public class EODOverdraftService {
                                                 overdraftSession.getPrincipal(), calculatedInterest, interestPeriod));
                                 eodLogDataDtoAccrual.setTotalSuccessful(1);
                                 eodLogDataDtoAccrual.setActivityStatus(EODStatusEnum.Successful.name());
+
+
+                                EODOverdraftRecordModel eodOverdraftRecordmodel = new EODOverdraftRecordModel();
+                                eodOverdraftRecordmodel.setOverdraftContractId(overdraftContract.getId());
+                                eodOverdraftRecordmodel.setAccrualDate(LocalDate.now());
+                                eodOverdraftRecordmodel.setAmount(calculatedInterest);
+                                eodOverdraftRecordmodel.setStatus(EODStatusEnum.Successful);
+                                eodOverdraftRecordmodel.setDescription("Overdraft Interest Accrual");
+
+                                eodOverdraftRecordRepository.save(eodOverdraftRecordmodel);
+
+
                         } catch (Exception e) {
 
                                 eodLogObjectDto = EODOverdraftLogObjectDto.builder()
@@ -305,7 +315,14 @@ public class EODOverdraftService {
 
                                 log.error("EODOverdraftService | processOverdraftEODAccrualActivities | processing overdraft accrual: " + CommonUtil.getStackTraceAsString(e, 4));
 
+                                EODOverdraftRecordModel eodOverdraftRecordmodel = new EODOverdraftRecordModel();
+                                eodOverdraftRecordmodel.setOverdraftContractId(overdraftSession.getOverdraftId());
+                                eodOverdraftRecordmodel.setAccrualDate(LocalDate.now());
+                                eodOverdraftRecordmodel.setAmount(BigDecimal.ZERO);
+                                eodOverdraftRecordmodel.setStatus(EODStatusEnum.Failed);
+                                eodOverdraftRecordmodel.setDescription(e.getLocalizedMessage());
 
+                                eodOverdraftRecordRepository.save(eodOverdraftRecordmodel);
                         } finally {
                                 count[0] += 1;
                         }
@@ -319,7 +336,8 @@ public class EODOverdraftService {
 
                         // Run notification if Activity has ended
                         if (executorIsLast) {
-                                EODEndNotificationDto eodEndNotificationDto = EODEndNotificationDto.builder()
+                                try {
+                                        EODEndNotificationDto eodEndNotificationDto = EODEndNotificationDto.builder()
                                                 .ActivityRunId(eodRunTriggerDtoAccrual.getEocRunId())
                                                 .Status(true)
                                                 .CurrentlyRunningEoCId(eodRunTriggerDtoAccrual.getEocRunId())
@@ -327,7 +345,11 @@ public class EODOverdraftService {
                                                 .BranchCode(eodRunTriggerDtoAccrual.getBranchCode())
                                                 .BranchName(eodRunTriggerDtoAccrual.getBranchName())
                                                 .build();
-                                eoDActivityEndNotificationClient.logEODEndActivityNotification(eodEndNotificationDto);
+                                        eoDActivityEndNotificationClient.logEODEndActivityNotification(eodEndNotificationDto);
+                                } catch(Exception ex) {
+                                        log.error("EODOverdraftService | error logging EOD end Notification : " + CommonUtil.getStackTraceAsString(ex, 4));
+
+                                }
                         }
                 }
 
