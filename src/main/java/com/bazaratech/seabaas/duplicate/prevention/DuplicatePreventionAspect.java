@@ -106,7 +106,7 @@ public class DuplicatePreventionAspect {
                     duplicatePreventionCache.putIfAbsent(requestId, hashCode);
 
 
-                } catch(DataAccessResourceFailureException e) {
+                } catch(Exception e) {
 
                     log.warn("Unable to access redis cache: {}", duplicatePrevention.cacheKey(), e);
 
