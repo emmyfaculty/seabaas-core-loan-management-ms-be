@@ -286,7 +286,6 @@ public class EODOverdraftService {
                                 eodLogDataDtoAccrual.setTotalSuccessful(1);
                                 eodLogDataDtoAccrual.setActivityStatus(EODStatusEnum.Successful.name());
 
-
                                 EODOverdraftRecordModel eodOverdraftRecordmodel = new EODOverdraftRecordModel();
                                 eodOverdraftRecordmodel.setOverdraftContractId(overdraftContract.getId());
                                 eodOverdraftRecordmodel.setAccrualDate(LocalDate.now());
