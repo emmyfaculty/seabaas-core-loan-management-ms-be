@@ -20,6 +20,7 @@ import com.bazaratech.seabaas.dto.response.TransactionResponseBodyDto;
 import com.bazaratech.seabaas.enums.*;
 import com.bazaratech.seabaas.exceptions.InternalErrorException;
 import com.bazaratech.seabaas.exceptions.NotFoundException;
+import com.bazaratech.seabaas.model.EODOverdraftRecordModel;
 import com.bazaratech.seabaas.model.OverdraftContractModel;
 import com.bazaratech.seabaas.model.OverdraftSessionModel;
 import com.bazaratech.seabaas.repository.EODOverdraftRecordRepository;
@@ -31,9 +32,6 @@ import com.bazaratech.seabaas.util.CommonUtil;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
-import org.apache.commons.lang3.tuple.ImmutableTriple;
-import org.apache.commons.lang3.tuple.Triple;
-import org.jetbrains.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.BeanUtils;
@@ -43,6 +41,7 @@ import org.springframework.stereotype.Service;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.sql.Timestamp;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
@@ -287,7 +286,6 @@ public class EODOverdraftService {
                                 eodLogDataDtoAccrual.setTotalSuccessful(1);
                                 eodLogDataDtoAccrual.setActivityStatus(EODStatusEnum.Successful.name());
 
-
                                 EODOverdraftRecordModel eodOverdraftRecordmodel = new EODOverdraftRecordModel();
                                 eodOverdraftRecordmodel.setOverdraftContractId(overdraftContract.getId());
                                 eodOverdraftRecordmodel.setAccrualDate(LocalDate.now());
@@ -296,7 +294,6 @@ public class EODOverdraftService {
                                 eodOverdraftRecordmodel.setDescription("Overdraft Interest Accrual");
 
                                 eodOverdraftRecordRepository.save(eodOverdraftRecordmodel);
-
 
                         } catch (Exception e) {
 
@@ -358,7 +355,6 @@ public class EODOverdraftService {
 
         }
 
-        @Nullable
         private OverdraftSessionModel updateOverdraftTenorExpiryStateBasedOnRolloverSpecification(OverdraftSessionModel overdraftSession, OverdraftContractModel overdraftContract) {
                 try {
 
