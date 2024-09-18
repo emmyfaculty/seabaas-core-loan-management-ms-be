@@ -301,6 +301,8 @@ public class EODOverdraftService {
 
                         } catch (Exception e) {
 
+                                log.error("EODOverdraftService | processOverdraftEODAccrualActivities | processing overdraft accrual: " + CommonUtil.getStackTraceAsString(e, 4));
+
                                 eodLogObjectDto = EODOverdraftLogObjectDto.builder()
                                                 .accountNumber(overdraftContract != null
                                                                 ? overdraftContract.getAccountNumber()
@@ -314,8 +316,6 @@ public class EODOverdraftService {
                                                 CommonUtil.getStackTraceAsString(e, 4)));
                                 eodLogDataDtoAccrual.setTotalFailed(1);
                                 eodLogDataDtoAccrual.setActivityStatus(EODStatusEnum.Failed.name());
-
-                                log.error("EODOverdraftService | processOverdraftEODAccrualActivities | processing overdraft accrual: " + CommonUtil.getStackTraceAsString(e, 4));
 
                                 EODOverdraftRecordModel eodOverdraftRecordmodel = new EODOverdraftRecordModel();
                                 eodOverdraftRecordmodel.setOverdraftContractId(overdraftSession.getOverdraftId());
