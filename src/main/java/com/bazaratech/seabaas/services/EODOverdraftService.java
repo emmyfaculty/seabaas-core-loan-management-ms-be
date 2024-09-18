@@ -327,14 +327,16 @@ public class EODOverdraftService {
                                 eodOverdraftRecordRepository.save(eodOverdraftRecordmodel);
                         } finally {
                                 count[0] += 1;
+
+                                eodLogDataDtoAccrual.setHasActivityRunEnded(executorIsLast);
+                                eodLogDataDtoAccrual.setActivityName(EOD_OVERDRAFT_ACCRUALS);
+                                eodLogDataDtoAccrual.setTimeStamp(LocalDateTime.now());
+                                eodLogDataDtoAccrual.setLogObjects(List.of(eodLogObjectDto));
+
+                                logEODActivity(eodLogDataDtoAccrual, executorIsLast);
                         }
 
-                        eodLogDataDtoAccrual.setHasActivityRunEnded(executorIsLast);
-                        eodLogDataDtoAccrual.setActivityName(EOD_OVERDRAFT_ACCRUALS);
-                        eodLogDataDtoAccrual.setTimeStamp(LocalDateTime.now());
-                        eodLogDataDtoAccrual.setLogObjects(List.of(eodLogObjectDto));
 
-                        logEODActivity(eodLogDataDtoAccrual, executorIsLast);
 
                         // Run notification if Activity has ended
                         if (executorIsLast) {
