@@ -127,7 +127,7 @@ public class EODOverdraftService {
                 }
 
                 if (eodRunTriggerDtoCap != null) {
-                        processOverdraftEODCapitalizationActivities(eodRunTriggerDtoCap, activeOverdraftContracts);
+                        processOverdraftEODCapitalizationActivities(eodRunTriggerDtoCap);
 
                 }
 
@@ -135,21 +135,29 @@ public class EODOverdraftService {
 
         /////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-        public void processOverdraftEODCapitalizationActivities(EODRunTriggerDto eodRunTriggerDtoCap,
-                        List<OverdraftContractModel> activeOverdraftContracts) {
+        public void processOverdraftEODCapitalizationActivities(EODRunTriggerDto eodRunTriggerDtoCap) {
+
+                List<OverdraftSessionModel> activeOverdraftSessions = overdraftSessionRepository
+                        .findAllByStatus("ACTIVE");
 
                 EODLogDataDto eodLogDataDtoTemplateCap = initializeEODActivityLogging(eodRunTriggerDtoCap,
-                                activeOverdraftContracts.size(), EOD_OVERDRAFT_CAPITALIZATION);
+                        activeOverdraftSessions.size(), EOD_OVERDRAFT_CAPITALIZATION);
 
                 EODLogDataDto eodLogDataDtoCapitalization = new EODLogDataDto();
                 BeanUtils.copyProperties(eodLogDataDtoTemplateCap, eodLogDataDtoCapitalization);
                 final int[] countCap = { 0 };
 
-                for (OverdraftContractModel overdraftContract : activeOverdraftContracts) {
-                        boolean executorIsLast = activeOverdraftContracts.size() - 1 == countCap[0];
+                for (OverdraftSessionModel overdraftSession : activeOverdraftSessions) {
+                        boolean executorIsLast = activeOverdraftSessions.size() - 1 == countCap[0];
                         EODOverdraftLogObjectDto eodLogObjectDtoCap = new EODOverdraftLogObjectDto();
 
+                        OverdraftContractModel overdraftContract = overdraftContractRepository.getReferenceById(overdraftSession.getOverdraftId());
+
                         try {
+                                if(overdraftContract == null) {
+                                        throw new NotFoundException(String.format("Overdraft Contract not found: %s", overdraftSession.getOverdraftId()));
+                                }
+
                                 if (overdraftContract.getLastCapitalizationDate() != null
                                                 && LocalDateTime.now().getMonth() == overdraftContract
                                                                 .getLastCapitalizationDate().getMonth()) {
@@ -247,9 +255,10 @@ public class EODOverdraftService {
                         boolean executorIsLast = activeOverdraftSessions.size() - 1 == count[0];
                         EODOverdraftLogObjectDto eodLogObjectDto = new EODOverdraftLogObjectDto();
 
-                        OverdraftContractModel overdraftContract = overdraftContractRepository.getReferenceById(overdraftSession.getOverdraftId());;
+                        overdraftSession = updateOverdraftTenorExpiryStateBasedOnRolloverSpecification(overdraftSession);
 
-                        overdraftSession = updateOverdraftTenorExpiryStateBasedOnRolloverSpecification(overdraftSession, overdraftContract);
+                        OverdraftContractModel overdraftContract = overdraftContractRepository.getReferenceById(overdraftSession.getOverdraftId());
+
 
                         try {
                                 log.info("EodOverdraftService | processOverdraftEODAccrualActivities | started overdraft accrual processing for overdraft contract {}", overdraftSession.getOverdraftId());
@@ -355,11 +364,14 @@ public class EODOverdraftService {
 
         }
 
-        private OverdraftSessionModel updateOverdraftTenorExpiryStateBasedOnRolloverSpecification(OverdraftSessionModel overdraftSession, OverdraftContractModel overdraftContract) {
+        private OverdraftSessionModel updateOverdraftTenorExpiryStateBasedOnRolloverSpecification(OverdraftSessionModel overdraftSession) {
+
                 try {
 
 
                         log.info("EodOverdraftService | processOverdraftEODAccrualActivities | started rollover execution for overdraft contract {}", overdraftSession.getOverdraftId());
+
+                        OverdraftContractModel overdraftContract = overdraftContractRepository.getReferenceById(overdraftSession.getOverdraftId());;
 
                         //Overdraft contract not found by overdraft id
                         if(overdraftContract == null) {
