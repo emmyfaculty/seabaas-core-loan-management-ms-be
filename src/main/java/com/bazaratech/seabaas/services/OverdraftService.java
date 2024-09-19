@@ -207,7 +207,7 @@ public class OverdraftService {
             overdraftContractModel.setCrms(overdraftContractDto.getCRMS());
 
 
-            if (overdraftContractDto.getCharges() == null) {
+            if (overdraftContractDto.getCharges() != null) {
                 overdraftContractDto.getCharges().getCharges().forEach(charge -> {
 
                     if(charge.getAccountingEventType().equals(AccountEventEnum.OverdraftMapping)){
