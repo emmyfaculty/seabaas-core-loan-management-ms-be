@@ -89,4 +89,6 @@ public class LoanResponseDto {
     private BigDecimal baseInterestRate;
     private BigDecimal interestRateSpread;
     private String changedColumns;
+    private UUID performanceCategoryId;
+    private String performanceCategoryName;
 }

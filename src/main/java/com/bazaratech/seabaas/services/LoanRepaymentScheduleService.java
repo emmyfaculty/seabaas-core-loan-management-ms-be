@@ -375,7 +375,7 @@ public class LoanRepaymentScheduleService {
                 if (i == 0) {
                     if(firstRepaymentInterest.doubleValue() > 0) {
                         nextLoanSchedule.setInterest(roundBigDecimalAmount(firstRepaymentInterest));
-                        nextLoanSchedule.setTotalAmount(roundBigDecimalAmount(periodicRepaymentAmount.add(firstRepaymentInterest)));
+                        nextLoanSchedule.setTotalAmount(roundBigDecimalAmount(installmentPrincipal.add(firstRepaymentInterest)));
                     } else {
                         nextLoanSchedule.setInterest(roundBigDecimalAmount(installmentInterest));
                         nextLoanSchedule.setTotalAmount(roundBigDecimalAmount(periodicRepaymentAmount));
@@ -474,7 +474,7 @@ public class LoanRepaymentScheduleService {
 
                     if(firstRepaymentInterest.doubleValue() > 0) {
                         nextLoanSchedule.setInterest(roundBigDecimalAmount(firstRepaymentInterest));
-                        nextLoanSchedule.setTotalAmount(roundBigDecimalAmount(periodicRepaymentAmount.add(firstRepaymentInterest)));
+                        nextLoanSchedule.setTotalAmount(roundBigDecimalAmount(installmentPrincipal.add(firstRepaymentInterest)));
                     } else {
                         nextLoanSchedule.setInterest(roundBigDecimalAmount(installmentInterest));
                         nextLoanSchedule.setTotalAmount(roundBigDecimalAmount(periodicRepaymentAmount));
