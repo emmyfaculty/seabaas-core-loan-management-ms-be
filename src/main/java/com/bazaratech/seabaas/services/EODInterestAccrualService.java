@@ -431,6 +431,7 @@ public class EODInterestAccrualService {
                         loanRepository.save(loan);
 
                         dueRepayment.setInterestAccrued(dueRepayment.getInterestAccrued() != null ? dueRepayment.getInterestAccrued().add(interestAccruedToBePosted) : interestAccruedToBePosted);
+
                         loanRepaymentScheduleRepository.save(dueRepayment);
 
                         }
