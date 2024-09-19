@@ -198,8 +198,6 @@ public class EODInterestAccrualService {
                 StringBuilder eodMessage = new StringBuilder();
                 String eodStatus = null;
 
-                BigDecimal accrueInterest = BigDecimal.ZERO;
-
                 LoanRepaymentScheduleModel dueRepayment = null;
 
                 AccrualTransactionProcessingResult txnJournalProcessingResult = null;
@@ -393,7 +391,7 @@ public class EODInterestAccrualService {
                                 inMemoryProductCache.put(loan.getProductId(), productResponseDto);
                         }
 
-                        if (accrueInterest.compareTo(BigDecimal.valueOf(ACCRUAL_FLOOR_THRESHOLD)) > 0) {
+                        if (interestAccruedToBePosted.compareTo(BigDecimal.valueOf(ACCRUAL_FLOOR_THRESHOLD)) > 0) {
                                 txnJournalProcessingResult = postInterestAccrual(loan, interestAccruedToBePosted, productResponseDto);
                         }
 
@@ -431,7 +429,7 @@ public class EODInterestAccrualService {
                         loan.setLastEodDate(LocalDate.now());
                         loanRepository.save(loan);
 
-                        dueRepayment.setInterestAccrued(accrueInterest);
+                        dueRepayment.setInterestAccrued(dueRepayment.getInterestAccrued() != null ? dueRepayment.getInterestAccrued().add(interestAccruedToBePosted) : accrueInterest);
                         loanRepaymentScheduleRepository.save(dueRepayment);
 
                         }
