@@ -15,4 +15,5 @@ public class OverdraftAccrualTransactionProcessingResult {
     private BigDecimal interestAccrued;
     private int noOfDaysAccrued;
     private AccrualTransactionProcessingResult transactionProcessingResult;
+    private boolean eodAlreadyRun;
 }
