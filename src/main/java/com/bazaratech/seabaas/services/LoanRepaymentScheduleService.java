@@ -906,11 +906,11 @@ public class LoanRepaymentScheduleService {
             case BI_ANNUALLY -> loanDetails.getTenorValue() * CommonUtil.DAYS_IN_MONTH * CommonUtil.MONTHS_IN_HALF_YEAR;
             case ANNUALLY -> loanDetails.getTenorValue() * CommonUtil.DAYS_IN_YEAR;
             case CUSTOM -> switch (loanDetails.getCustomTenorDuration()) {
-                case DAYS -> loanDetails.getTenorValue() * DAY_VALUE;
-                case WEEKS -> loanDetails.getTenorValue() * DAYS_IN_WEEK;
-                case MONTHS -> loanDetails.getTenorValue() * DAYS_IN_MONTH;
-                case QUARTERS -> loanDetails.getTenorValue() * DAYS_IN_MONTH * MONTHS_IN_QUARTER;
-                case YEARS -> loanDetails.getTenorValue() * DAYS_IN_YEAR;
+                case DAYS -> loanDetails.getCustomTenor() * DAY_VALUE;
+                case WEEKS -> loanDetails.getCustomTenor() * DAYS_IN_WEEK;
+                case MONTHS -> loanDetails.getCustomTenor() * DAYS_IN_MONTH;
+                case QUARTERS -> loanDetails.getCustomTenor() * DAYS_IN_MONTH * MONTHS_IN_QUARTER;
+                case YEARS -> loanDetails.getCustomTenor() * DAYS_IN_YEAR;
             };
         };
     }
