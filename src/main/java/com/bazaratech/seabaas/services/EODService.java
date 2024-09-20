@@ -113,9 +113,9 @@ public class EODService {
                                                                 + "]"
                                                                 + " | SCHEDULE ID [" + schedule.getId() + "]");
 
-                                        } else if (schedule.getGracePeriod() != null) {
+                                        } else {
 
-                                                if (schedule.getGracePeriod().isBefore(LocalDate.now())) {
+                                                if (schedule.getDueDate().isBefore(LocalDate.now())) {
                                                         schedule.setPaymentStatus(LoanRepaymentStatus.DUE);
                                                         loanRepaymentScheduleRepository.save(schedule);
 
@@ -125,7 +125,7 @@ public class EODService {
                                                                         + " | SCHEDULE ID [" + schedule.getId() + "]");
 
                                                 } else if (schedule.getGracePeriod()
-                                                                .isBefore(LocalDate.now().minusDays(1))) {
+                                                                .isBefore(LocalDate.now())) {
                                                         schedule.setPaymentStatus(LoanRepaymentStatus.LATE);
                                                         processPenalties(schedule);
 
