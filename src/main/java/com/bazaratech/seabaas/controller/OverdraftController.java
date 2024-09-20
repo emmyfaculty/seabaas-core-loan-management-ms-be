@@ -81,7 +81,7 @@ public class OverdraftController {
 
 
     @DeleteMapping(value = "/cancel-contract/{accountUUID}", produces = MediaType.APPLICATION_JSON_VALUE)
-    public ResponseEntity<String> createContract(@PathVariable UUID accountUUID) {
+    public ResponseEntity<String> cancelContract(@PathVariable UUID accountUUID) {
 
         try {
            overdraftService.cancelOverdraftContract(accountUUID);
