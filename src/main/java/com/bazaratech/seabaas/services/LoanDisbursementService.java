@@ -125,6 +125,8 @@ public class LoanDisbursementService {
                         .createdById(loanRequest.getCreatedById())
                         .disbursementAcct(loanRequest.getDisburseAcct())
                         .loanProductName(loanRequest.getProductName())
+                        .isDisbursementToOtherAccount(isDisbursementToOtherCustomerAccount(loanRequest))
+                        .otherCustomerAccount(loanRequest.getOtherAcctNo())
                         .isRequest(true)
                         .isTranchEnabled(loanRequest.isTranchedDisbursementEnabled())
                         .initiatorBranch(loanRequest.getInitiatorBranch())
@@ -151,11 +153,7 @@ public class LoanDisbursementService {
                                 || (LoanStatus.APPROVED.equals(tranchRequest.getTranchStatus())))
                         .forEach(tranchRequest -> {
 
-                            String recipientAccountNumber = isDisbursementToOtherCustomerAccount(loanRequest) ? loanRequest.getOtherAcctNo() : loanRequest.getDisburseAcct();
-                            //sb
-                            if (loanRequest.isEquityContributionRequired()) {
-                                recipientAccountNumber = loanRequest.getDisburseAcct();
-                            }
+                            String recipientAccountNumber = loanDetailDto.getIsDisbursementToOtherAccount() ? loanRequest.getOtherAcctNo() : loanRequest.getDisburseAcct();
 
                             TransactionJournalDto.CreditEntries creditEntry = TransactionJournalDto.CreditEntries.builder()
                                     .creditAmount(roundBigDecimalAmount(tranchRequest.getAmount()))
@@ -580,7 +578,8 @@ public class LoanDisbursementService {
                                         String revenueLedger = ledger.getLedgerCode();
                                         TransactionJournalDto.CreditEntries chargeCreditEntry = TransactionJournalDto.CreditEntries.builder()
                                                 .creditAmount(roundBigDecimalAmount(totalPayableCharge))
-                                                .creditNarration(String.format("%s - %s - Loan Ref: %s ", disbursementType, charge.getName(), loanDetailDto.getLoanAccount()))                                              .creditAccountNumber(revenueLedger)
+                                                .creditNarration(String.format("%s - %s - Loan Ref: %s ", disbursementType, charge.getName(), loanDetailDto.getLoanAccount()))
+                                                .creditAccountNumber(revenueLedger)
                                                 .build();
 
                                         // create debit entry - that will later be posted to the journal
@@ -607,11 +606,14 @@ public class LoanDisbursementService {
                                                         if (taxResponseBodyDto != null) {
                                                             BigDecimal totalPayableTax = calculateTotalPayableTaxChargeOnLoan(taxResponseBodyDto.getData().getTax_values(), totalPayableCharge);
 
-                                                            if (totalPayableTax.compareTo(BigDecimal.ZERO) > 0) {
+                                                            Optional<TaxResponseBodyDto.TaxData.TaxImpactedLedger> taxLedger = CommonUtil
+                                                                    .getTaxLedgerCode(taxResponseBodyDto.getData().getTax_impacted_ledgers());
+
+                                                            if (taxLedger.isPresent() && totalPayableTax.compareTo(BigDecimal.ZERO) > 0) {
                                                                 TransactionJournalDto.CreditEntries taxCreditEntry = TransactionJournalDto.CreditEntries.builder()
                                                                         .creditAmount(roundBigDecimalAmount(totalPayableTax))
                                                                         .creditNarration(String.format("%s - %s applicable to - Loan Ref: %s ", disbursementType, applicableTax.getTaxName(), loanDetailDto.getLoanAccount()))
-                                                                        .creditAccountNumber(taxResponseBodyDto.getData().getTax_impacted_ledgers().get(0).getLedger_code())
+                                                                        .creditAccountNumber(taxLedger.get().getLedger_code())
                                                                         .build();
 
                                                                 TransactionJournalDto.DebitEntries taxDebitEntry = TransactionJournalDto.DebitEntries.builder()
@@ -660,12 +662,16 @@ public class LoanDisbursementService {
                             if (taxResponseBodyDto != null) {
                                 BigDecimal totalPayableTax = calculateTotalPayableTaxChargeOnLoan(taxResponseBodyDto.getData().getTax_values(), disbursementModel.getAmount());
 
+                                Optional<TaxResponseBodyDto.TaxData.TaxImpactedLedger> taxLedger = CommonUtil
+                                        .getTaxLedgerCode(taxResponseBodyDto.getData().getTax_impacted_ledgers());
+
                                 // If totalPayableTax is > 0 then create a journal for the charge
-                                if (totalPayableTax.compareTo(BigDecimal.ZERO) > 0) {
+                                if (taxLedger.isPresent() && totalPayableTax.compareTo(BigDecimal.ZERO) > 0) {
                                     String currency = taxResponseBodyDto.getData().getCurrency();
                                     TransactionJournalDto.CreditEntries taxCreditEntry = TransactionJournalDto.CreditEntries.builder()
                                             .creditAmount(roundBigDecimalAmount(totalPayableTax))
                                             .creditNarration(String.format("%s - %s - Loan: %s - Loan Ref: %s", disbursementType, tax.getChargeName(), loanDetailDto.getLoanProductName(), loanDetailDto.getLoanAccount()))
+                                            .creditAccountNumber(taxLedger.get().getLedger_code())
                                             .build();
 
                                     TransactionJournalDto.DebitEntries taxDebitEntry = TransactionJournalDto.DebitEntries.builder()

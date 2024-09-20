@@ -17,6 +17,8 @@ public class LoanDetailDto {
     private UUID createdById;
     private String reviewerBranch;
     private String initiatorBranch;
+    private Boolean isDisbursementToOtherAccount;
+    private String otherCustomerAccount;
     private String loanContractAccount;
     private String disbursementAcct;
     private boolean isTranchEnabled;
