@@ -25,7 +25,7 @@ public class TaxResponseBodyDto {
         @JsonProperty("tax_values")
         private Collection<TaxValue> tax_values;
         @JsonProperty("tax_impacted_ledgers")
-        private List<TaxImpactedLedgers> tax_impacted_ledgers;
+        private List<TaxImpactedLedger> tax_impacted_ledgers;
 
         @Getter
         @Setter
@@ -48,7 +48,7 @@ public class TaxResponseBodyDto {
         @Setter
         @Getter
         @JsonIgnoreProperties(ignoreUnknown = true)
-        public static class TaxImpactedLedgers {
+        public static class TaxImpactedLedger {
 
             private String tax_impacted_ledger_id;
             private String gl_class;

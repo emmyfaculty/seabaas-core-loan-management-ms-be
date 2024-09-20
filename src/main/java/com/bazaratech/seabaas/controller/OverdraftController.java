@@ -17,6 +17,7 @@ import com.bazaratech.seabaas.util.CommonUtil;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 
+import org.checkerframework.checker.units.qual.m;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.propertyeditors.UUIDEditor;
@@ -86,7 +87,7 @@ public class OverdraftController {
            overdraftService.cancelOverdraftContract(accountUUID);
         } catch (Exception e) {
             log.error("Error cancelling overdraft contract: ", e);
-            return ResponseEntity.badRequest().build();
+            return ResponseEntity.badRequest().body(e.getMessage());
         }
 
         return ResponseEntity.ok("Success");
@@ -99,7 +100,7 @@ public class OverdraftController {
             overdraftService.manualReactivation(overdraftId, reactivationReason);
         } catch (Exception e) {
             log.error("Error reactivating overdraft contract: ", e);
-            return ResponseEntity.badRequest().build();
+            return ResponseEntity.badRequest().body(e.getMessage());
         }
 
         return ResponseEntity.ok("Success");
@@ -114,7 +115,7 @@ public class OverdraftController {
             overdraftService.UpdateOverdraftContract(overdraftContractDto, overdraftId);   
         } catch (Exception e) {
             log.error("Error updating overdraft contract: ", e);
-            return ResponseEntity.badRequest().build();
+            return ResponseEntity.badRequest().body(e.getMessage());
         }
 
         return ResponseEntity.ok("Success");       
