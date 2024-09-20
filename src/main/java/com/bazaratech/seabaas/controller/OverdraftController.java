@@ -34,6 +34,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
@@ -176,8 +177,8 @@ public class OverdraftController {
             BigDecimal totalAmount = session.getPrincipal().add(session.getAccruedInterest()).add(session.getTaxesAndCharges()).add(session.getPenalty());
             BigDecimal totalPaid = session.getPrincipalPaid().add(session.getInterestPaid()).add(session.getTaxesAndChargesPaid()).add(session.getPenaltyPaid());
 
-            if(session.getDueDate().isBefore(LocalDateTime.now())){
-                 daysLate = ChronoUnit.DAYS.between(session.getDueDate(), LocalDateTime.now());
+            if(session.getDueDate().isBefore(LocalDate.now())){
+                 daysLate = ChronoUnit.DAYS.between(session.getDueDate(), LocalDate.now());
             }
             
             innerResponse.setTotalRepayment(totalAmount);

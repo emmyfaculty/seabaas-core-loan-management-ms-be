@@ -6,6 +6,7 @@ import static com.bazaratech.seabaas.util.DateTimeUtil.getUTCDateTimeStamp;
 
 import java.math.BigDecimal;
 import java.sql.Timestamp;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.*;
 
@@ -550,7 +551,7 @@ public class OverdraftService {
                     currentOverdraftSession.setDateUpdated(new Timestamp(System.currentTimeMillis()));
                     BigDecimal dayDiff = CommonUtil.getTotalNumberOfDays(overdraftContract.getDueDateDurationValue(),
                             overdraftContract.getDueDateDuration());
-                    currentOverdraftSession.setDueDate(LocalDateTime.now().plusDays(dayDiff.longValue()));
+                    currentOverdraftSession.setDueDate(LocalDate.now().plusDays(dayDiff.longValue()));
 
                     OverdraftTransactionModel overdraftTransactionModel = new OverdraftTransactionModel();
                     overdraftTransactionModel.setOverdraftSessionId(currentOverdraftSession.getId());
@@ -599,7 +600,7 @@ public class OverdraftService {
                     BigDecimal dayDiff = CommonUtil.getTotalNumberOfDays(overdraftContract.getDueDateDurationValue(),
                             overdraftContract.getDueDateDuration());
 
-                    overdraftSessionModel.setDueDate(LocalDateTime.now().plusDays(dayDiff.longValue()));
+                    overdraftSessionModel.setDueDate(LocalDate.now().plusDays(dayDiff.longValue()));
 
                     try {
                         // post journal entry for overdraft mapping

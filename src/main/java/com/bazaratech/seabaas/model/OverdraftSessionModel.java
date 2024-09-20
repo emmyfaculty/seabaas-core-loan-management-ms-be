@@ -13,6 +13,7 @@ import org.hibernate.annotations.GenericGenerator;
 
 import java.math.BigDecimal;
 import java.sql.Timestamp;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.UUID;
 
@@ -60,12 +61,10 @@ public class OverdraftSessionModel {
     private String status;
 
     @Column(name = "lm_due_date")
-    @Temporal(TemporalType.TIMESTAMP)
-    private LocalDateTime dueDate;
+    private LocalDate dueDate;
 
     @Column(name = "lm_last_eod_date")
-    @Temporal(TemporalType.TIMESTAMP)
-    private LocalDateTime lastEodDate;
+    private LocalDate lastEodDate;
 
     @Column(name = "lm_date_created")
     @Temporal(TemporalType.TIMESTAMP)
