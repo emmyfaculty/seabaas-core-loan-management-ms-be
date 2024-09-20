@@ -120,6 +120,7 @@ public class EODService {
                                                                 schedule.setPaymentStatus(LoanRepaymentStatus.DUE);
                                                                 loanRepaymentScheduleRepository.save(schedule);
 
+
                                                                 log.info("EodActivitiesService | SCHEDULE SET TO DUE | LOAN ID ["
                                                                         + schedule.getLoanId()
                                                                         + "]"
@@ -129,6 +130,7 @@ public class EODService {
                                                                 .isBefore(LocalDate.now())) {
                                                                 schedule.setPaymentStatus(LoanRepaymentStatus.LATE);
                                                                 processPenalties(schedule);
+
 
                                                                 log.info("EodActivitiesService | SCHEDULE SET TO LATE | LOAN ID ["
                                                                         + schedule.getLoanId()
