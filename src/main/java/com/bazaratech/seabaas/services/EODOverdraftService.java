@@ -384,7 +384,6 @@ public class EODOverdraftService {
 
                 try {
 
-
                         log.info("EodOverdraftService | processOverdraftEODAccrualActivities | started rollover execution for overdraft contract {}", overdraftSession.getOverdraftId());
 
                         OverdraftContractModel overdraftContract = overdraftContractRepository.findById(overdraftSession.getOverdraftId()).orElse(null);;
@@ -426,7 +425,7 @@ public class EODOverdraftService {
                                         newOverdraftSessionModel.setLastEodDate(LocalDate.now());
                                         overdraftSession = overdraftSessionRepository.save(newOverdraftSessionModel);
 
-                                        log.info("Overdraft Session | Overdraft contract has expired");
+                                        log.info("verdraft Tenure expiry | Overdraft contract has expired");
 
                                 } else if (overdraftContract.getOverdraftRolloverSpecification()
                                                 .equals(OverdraftRolloverSpecificationEnum.MANUAL)) {
@@ -435,7 +434,26 @@ public class EODOverdraftService {
                                                 .compareTo(BigDecimal.ZERO) > 0) {
                                                 overdraftSession.setStatus("INACTIVE");
                                                 overdraftSession = overdraftSessionRepository.save(overdraftSession);
-                                                log.info("Overdraft Session | Overdraft session tenor has ended");
+                                                log.info("Overdraft Tenure expiry | Overdraft session tenor has ended");
+
+                                                // update account overdraft limit to zero to prevent further withdrawals
+                                                AccountUpdateRequestDto accountUpdateRequestDto = new AccountUpdateRequestDto();
+                                                        accountUpdateRequestDto.setAccountUuid(
+                                                                overdraftContract.getAccountUUID()
+                                                                        .toString());
+                                                        accountUpdateRequestDto.setOverdraftLimit(BigDecimal.ZERO);
+
+                                                        // token = CommonUtil.prependBearerToAccessToken(token);
+                                                        log.info("Overdraft Tenure expiry | Account Update Request: {}",
+                                                                objectMapper.writeValueAsString(
+                                                                        accountUpdateRequestDto));
+                                                        ResponseEntity<AccountUpdateResponseDto> response = accountManagementClient
+                                                                .updateAccount(accountUpdateRequestDto,
+                                                                        CommonUtil.getCurrentUserToken());
+
+                                                        log.info("Overdraft Tenure expiry | Account Update Response: {}",
+                                                                        objectMapper.writeValueAsString(
+                                                                                response));
                                         } else {
 
                                                 try {
@@ -447,8 +465,7 @@ public class EODOverdraftService {
                                                         accountUpdateRequestDto.setAccountUuid(
                                                                 overdraftContract.getAccountUUID()
                                                                         .toString());
-                                                        accountUpdateRequestDto.setOverdraftLimit(
-                                                                overdraftSession.getPrincipal());
+                                                        accountUpdateRequestDto.setOverdraftLimit(BigDecimal.ZERO);
 
                                                         // token = CommonUtil.prependBearerToAccessToken(token);
                                                         log.info("Overdraft Create | Account Update Request: {}",
@@ -457,9 +474,13 @@ public class EODOverdraftService {
                                                         ResponseEntity<AccountUpdateResponseDto> response = accountManagementClient
                                                                 .updateAccount(accountUpdateRequestDto,
                                                                         CommonUtil.getCurrentUserToken());
+                                                        
+                                                        log.info("Overdraft Tenure expiry | Account Update Response: {}",
+                                                                        objectMapper.writeValueAsString(
+                                                                                response));
 
                                                 } catch (Exception e) {
-                                                        log.error("Overdraft Session | Error updating account overdraft limit:"
+                                                        log.error("Overdraft Tenure expiry  | Error updating account overdraft limit:"
                                                                 + e);
                                                 }
                                         }
@@ -468,7 +489,7 @@ public class EODOverdraftService {
                                                 .equals(OverdraftRolloverSpecificationEnum.CREDIT_SWING)) {
                                         overdraftSession.setStatus("INACTIVE");
                                         overdraftSession = overdraftSessionRepository.save(overdraftSession);
-                                        log.info("Overdraft Session | Overdraft session tenor has ended");
+                                        log.info("Overdraft Tenure expiry  | Overdraft session tenor has ended");
 
                                         ResponseEntity<TransactionResponseBodyDto> response = transactionsByAccountRetrieverClient
                                                 .fetchAllTransactionsByAccountIdAndTransactionType(
@@ -522,6 +543,27 @@ public class EODOverdraftService {
                                                 newOverdraftSessionModel.setLastEodDate(LocalDate.now());
 
                                                 overdraftSession = overdraftSessionRepository.save(newOverdraftSessionModel);
+                                        } else {
+
+                                                // update account overdraft limit to zero to prevent further withdrawals
+                                                AccountUpdateRequestDto accountUpdateRequestDto = new AccountUpdateRequestDto();
+                                                        accountUpdateRequestDto.setAccountUuid(
+                                                                overdraftContract.getAccountUUID()
+                                                                        .toString());
+                                                        accountUpdateRequestDto.setOverdraftLimit(BigDecimal.ZERO);
+
+                                                        // token = CommonUtil.prependBearerToAccessToken(token);
+                                                        log.info("Overdraft Tenure expiry | Account Update Request: {}",
+                                                                objectMapper.writeValueAsString(
+                                                                        accountUpdateRequestDto));
+                                                        ResponseEntity<AccountUpdateResponseDto> responseAccount = accountManagementClient
+                                                                .updateAccount(accountUpdateRequestDto,
+                                                                        CommonUtil.getCurrentUserToken());
+
+                                                        log.info("Overdraft Tenure expiry | Account Update Response: {}",
+                                                                        objectMapper.writeValueAsString(
+                                                                                responseAccount));
+
                                         }
 
                                 }
