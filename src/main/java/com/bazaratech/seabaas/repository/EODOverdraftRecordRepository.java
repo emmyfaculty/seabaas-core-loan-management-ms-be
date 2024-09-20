@@ -15,6 +15,6 @@ import java.util.UUID;
 
 @Repository
 public interface EODOverdraftRecordRepository extends JpaRepository<EODOverdraftRecordModel, UUID> {
-    @Query("from EODOverdraftRecordModel WHERE overdraftContractId = :overdraftContractId  AND status = 'Successful' ORDER BY overdraftContractId DESC LIMIT 1")
+    @Query("from EODOverdraftRecordModel WHERE overdraftContractId = :overdraftContractId  AND status = 'Successful' ORDER BY accrualDate DESC LIMIT 1")
     List<EODOverdraftRecordModel> findLastSuccessfulEODAccrual(UUID overdraftContractId);
 }
