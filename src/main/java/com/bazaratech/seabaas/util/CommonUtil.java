@@ -22,10 +22,7 @@ import com.bazaratech.seabaas.configs.PropConfigs;
 import com.bazaratech.seabaas.dto.*;
 import com.bazaratech.seabaas.dto.request.ImpactedLedgerDto;
 import com.bazaratech.seabaas.dto.request.RequestBodyWrapperDto;
-import com.bazaratech.seabaas.dto.response.ChargeResponseBodyDto;
-import com.bazaratech.seabaas.dto.response.DisbursementTrancheResponseDto;
-import com.bazaratech.seabaas.dto.response.LoanResponseBodyDto;
-import com.bazaratech.seabaas.dto.response.LoanResponseDto;
+import com.bazaratech.seabaas.dto.response.*;
 import com.bazaratech.seabaas.enums.*;
 import com.bazaratech.seabaas.exceptions.*;
 import com.bazaratech.seabaas.model.*;
@@ -41,6 +38,7 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonPrimitive;
 import com.google.gson.JsonSyntaxException;
+import io.netty.util.internal.StringUtil;
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -143,19 +141,15 @@ public class CommonUtil {
         return accountingEntryDto;
     }
 
-    public static ChargeResponseBodyDto.ResponseData.ChargeImpactedLedger findAccountLedgerByLedgerType(List<ChargeResponseBodyDto.ResponseData.ChargeImpactedLedger> impactedLedgers, final LedgerTypeEnum ledgerType) {
-        Optional<ChargeResponseBodyDto.ResponseData.ChargeImpactedLedger> impactedLedger = impactedLedgers.stream()
-                .filter(ledger ->
-                        ledger.getGl_class().equalsIgnoreCase(ledgerType.name()))
+    public static Optional<TaxResponseBodyDto.TaxData.TaxImpactedLedger> getTaxLedgerCode(List<TaxResponseBodyDto.TaxData.TaxImpactedLedger> impactedLedgers) {
+        Optional<TaxResponseBodyDto.TaxData.TaxImpactedLedger> impactedLedger = impactedLedgers.stream()
+                .filter(ledger -> !StringUtil.isNullOrEmpty(ledger.getLedger_code()))
                 .findFirst();
 
         if (impactedLedger.isEmpty()) {
-            throw new BadRequestException(ledgerType + " Ledger is missing " +
-                    " on list of impactedLedgers");
-        } else if (impactedLedger.get().getLedger_code() == null) {
-            throw new BadRequestException("Ledger code is missing");
+            log.info("CommonUtil | getTaxLedgerCode | Tax Ledger array is empty or does not have a valid ledger code");
         }
-        return impactedLedger.get();
+        return impactedLedger;
     }
 
     public static void validateCustomerKYC(CustomerProfileResponseDto.CustomerProfileDto customerProfileDto) {
