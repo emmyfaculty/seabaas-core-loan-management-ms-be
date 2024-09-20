@@ -103,38 +103,43 @@ public class EODService {
                 loansDueForRepayment
                                 .forEach(schedule -> {
 
-                                        if ((schedule.getPrincipal().add(schedule.getInterest()))
+                                        try {
+                                                if ((schedule.getPrincipal().add(schedule.getInterest()))
                                                         .compareTo(BigDecimal.ZERO) == 0) {
-                                                schedule.setPaymentStatus(LoanRepaymentStatus.PAID);
-                                                loanRepaymentScheduleRepository.save(schedule);
+                                                        schedule.setPaymentStatus(LoanRepaymentStatus.PAID);
+                                                        loanRepaymentScheduleRepository.save(schedule);
 
-                                                log.info("EodActivitiesService | SCHEDULE SET TO PAID FOR BULLET LOAN | LOAN ID ["
+                                                        log.info("EodActivitiesService | SCHEDULE SET TO PAID FOR BULLET LOAN | LOAN ID ["
                                                                 + schedule.getLoanId()
                                                                 + "]"
                                                                 + " | SCHEDULE ID [" + schedule.getId() + "]");
 
-                                        } else {
+                                                } else {
 
-                                                if (schedule.getDueDate().isBefore(LocalDate.now())) {
-                                                        schedule.setPaymentStatus(LoanRepaymentStatus.DUE);
-                                                        loanRepaymentScheduleRepository.save(schedule);
+                                                        if (schedule.getDueDate().isBefore(LocalDate.now())) {
+                                                                schedule.setPaymentStatus(LoanRepaymentStatus.DUE);
+                                                                loanRepaymentScheduleRepository.save(schedule);
 
-                                                        log.info("EodActivitiesService | SCHEDULE SET TO DUE | LOAN ID ["
+                                                                log.info("EodActivitiesService | SCHEDULE SET TO DUE | LOAN ID ["
                                                                         + schedule.getLoanId()
                                                                         + "]"
                                                                         + " | SCHEDULE ID [" + schedule.getId() + "]");
 
-                                                } else if (schedule.getGracePeriod()
+                                                        } else if (schedule.getGracePeriod()
                                                                 .isBefore(LocalDate.now())) {
-                                                        schedule.setPaymentStatus(LoanRepaymentStatus.LATE);
-                                                        processPenalties(schedule);
+                                                                schedule.setPaymentStatus(LoanRepaymentStatus.LATE);
+                                                                processPenalties(schedule);
 
-                                                        log.info("EodActivitiesService | SCHEDULE SET TO LATE | LOAN ID ["
+                                                                log.info("EodActivitiesService | SCHEDULE SET TO LATE | LOAN ID ["
                                                                         + schedule.getLoanId()
                                                                         + "]"
                                                                         + " | SCHEDULE ID [" + schedule.getId() + "]");
-                                                }
+                                                        }
 
+                                                }
+                                        } catch(Exception ex) {
+                                                log.error("EodService | Error updating loan schedule status EodService | repayment schedule | {} | {}",
+                                                        schedule.getId(), CommonUtil.getStackTraceAsString(ex, 4));
                                         }
                                 });
 
