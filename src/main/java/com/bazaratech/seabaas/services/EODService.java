@@ -105,7 +105,7 @@ public class EODService {
 
                                         try {
                                                 if ((schedule.getPrincipal().add(schedule.getInterest()))
-                                                        .compareTo(BigDecimal.ZERO) == 0) {
+                                                                .compareTo(BigDecimal.ZERO) == 0) {
                                                         schedule.setPaymentStatus(LoanRepaymentStatus.PAID);
                                                         loanRepaymentScheduleRepository.save(schedule);
 
@@ -116,7 +116,8 @@ public class EODService {
 
                                                 } else {
 
-                                                        if (schedule.getDueDate().isBefore(LocalDate.now())) {
+                                                        if (schedule.getDueDate().isBefore(LocalDate.now())
+                                                                        && schedule.getGracePeriod().isAfter(LocalDate.now())) {
                                                                 schedule.setPaymentStatus(LoanRepaymentStatus.DUE);
                                                                 loanRepaymentScheduleRepository.save(schedule);
 
@@ -126,8 +127,7 @@ public class EODService {
                                                                         + "]"
                                                                         + " | SCHEDULE ID [" + schedule.getId() + "]");
 
-                                                        } else if (schedule.getGracePeriod()
-                                                                .isBefore(LocalDate.now())) {
+                                                        } else if (schedule.getGracePeriod().isBefore(LocalDate.now())) {
                                                                 schedule.setPaymentStatus(LoanRepaymentStatus.LATE);
                                                                 processPenalties(schedule);
 
