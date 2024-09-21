@@ -1100,11 +1100,11 @@ public class LoanDisbursementService {
             BigDecimal equityAmount = BigDecimal.valueOf(loanRequest.getEquityContribution().doubleValue()).setScale(DECIMAL_RESOLUTION, RoundingMode.HALF_UP);//loanRequest.getPrincipal().multiply(new BigDecimal(loanRequest.getEquityContribution()).divide(new BigDecimal("100"), DECIMAL_RESOLUTION, RoundingMode.HALF_UP));
 
             if (accountdetails.getBody() == null || accountdetails.getBody().getValue() == null ||
-                    accountdetails.getBody().getValue().getClearedBalance() == null) {
+                    accountdetails.getBody().getValue().getAvailableBalance() == null) {
                 throw new UnProcessableEntityException("Exception occurred while processing the account balance. Account response is missing account balance attribute");
             }
             //validate if account has sufficient funds
-            if (accountdetails.getBody().getValue().getClearedBalance().compareTo(equityAmount) < 0) {
+            if (accountdetails.getBody().getValue().getAvailableBalance().compareTo(equityAmount) < 0) {
                 String msg = String.format("Insufficient balance. Equity contribution amount of %s. %s must be available in the customer primary account: %s to complete this transaction", loanRequest.getCurrency(), equityAmount, loanRequest.getAcctNo());
                 log.info("LoanDisbursementService | validateEquityContributionAmount | MSG: {}", msg);
                 throw new NotFoundException(msg);

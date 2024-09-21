@@ -717,11 +717,11 @@ public class CommonUtil {
 
             return Optional.ofNullable(accountDetails.getBody())
                     .map(body -> {
-                        if (body.getValue() == null || body.getValue().getClearedBalance() == null) {
+                        if (body.getValue() == null || body.getValue().getAvailableBalance() == null) {
                             throw new AccountOperationException(body.getErrorMessage(),
                                     HttpStatus.UNPROCESSABLE_ENTITY);
                         }
-                        return body.getValue().getClearedBalance();
+                        return body.getValue().getAvailableBalance();
                     })
                     .orElseThrow(() -> new AccountOperationException("Unable to fetch principal balance",
                             HttpStatus.UNPROCESSABLE_ENTITY));
