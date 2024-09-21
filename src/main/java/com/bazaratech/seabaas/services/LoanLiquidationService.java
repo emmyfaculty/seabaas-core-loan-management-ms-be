@@ -534,19 +534,19 @@ public class LoanLiquidationService {
                 .fetchAccountDetails(loan.getRepaymentAcct(), CommonUtil.prependBearerToAccessToken(getCurrentUserToken()));
 
 
-        BigDecimal clearedBalance = Optional.ofNullable(accountDetails.getBody())
+        BigDecimal availableBalance = Optional.ofNullable(accountDetails.getBody())
                 .map(body -> {
-                    if (body.getValue() == null || body.getValue().getClearedBalance() == null) {
+                    if (body.getValue() == null || body.getValue().getAvailableBalance() == null) {
                         throw new AccountOperationException(body.getErrorMessage(),
                                 HttpStatus.UNPROCESSABLE_ENTITY);
                     }
-                    return body.getValue().getClearedBalance();
+                    return body.getValue().getAvailableBalance();
                 })
                 .orElseThrow(() -> new AccountOperationException("Unable to fetch account balance",
                         HttpStatus.UNPROCESSABLE_ENTITY));
 
 
-        if (clearedBalance.compareTo(BigDecimal.ONE) < 0) {
+        if (availableBalance.compareTo(BigDecimal.ONE) < 0) {
             throw new LoanLiquidationException("Invalid account balance", HttpStatus.BAD_REQUEST);
         }
 
@@ -554,7 +554,7 @@ public class LoanLiquidationService {
                 .map(body -> body.getValue().getMinBalance())
                 .orElse(BigDecimal.ZERO);
 
-        BigDecimal availableBalance = clearedBalance.subtract(minBalance);
+        availableBalance = availableBalance.subtract(minBalance);
 
         if (availableBalance.compareTo(prepaymentAmount) < 0) {
             throw new LoanLiquidationException("Customer has insufficient balance to liquidate loan", HttpStatus.BAD_REQUEST);
