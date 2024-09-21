@@ -47,6 +47,10 @@ public class AccountRetrieverDecoder implements Decoder {
                     .multiply(BigDecimal.ZERO
                     .subtract(BigDecimal.ONE)));
 
+            account.setAvailableBalance(account.getAvailableBalance()
+                    .multiply(BigDecimal.ZERO
+                    .subtract(BigDecimal.ONE)));
+
         }
 
         // Create a new response with the modified body

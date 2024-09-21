@@ -332,7 +332,7 @@ public class EODLoanRepaymentService {
 
                         AccountRetrieverResponseDto.AccountValue account = accountDetails.getBody().getValue();
 
-                        customerAvailableBalance = account.getClearedBalance()
+                        customerAvailableBalance = account.getAvailableBalance()
                                         .subtract(account.getMinBalance());
 
                         if (customerAvailableBalance.compareTo(BigDecimal.ZERO) <= 0.0) {
@@ -343,7 +343,7 @@ public class EODLoanRepaymentService {
                                 repaymentResult.setStatus(EODStatusEnum.Successful);
                                 repaymentResult.appendMessage(String.format(
                                                 "Insufficient balance in customer account %s | balance %.2f",
-                                                loan.getRepaymentAcct(), account.getClearedBalance()));
+                                                loan.getRepaymentAcct(), account.getAvailableBalance()));
 
                         } else {
 
