@@ -93,7 +93,7 @@ public class EODController {
         binder.registerCustomEditor(UUID.class, new UUIDEditor());
     }
 
-    @PreAuthorize("hasAuthority('SUPER_ADMIN')")
+    //@PreAuthorize("hasAuthority('SUPER_ADMIN')")
     @PostMapping(value = "/run", consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<EODResponseDto> runEodService(@RequestHeader("Authorization") String authorizationHeader, @RequestBody @Valid List<EODRunTriggerDto> eodRequestDto) {
 

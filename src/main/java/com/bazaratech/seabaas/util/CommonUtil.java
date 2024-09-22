@@ -342,9 +342,10 @@ public class CommonUtil {
         boolean isTenorPeriodChanged = !request.getTenorPeriod().equals(LoanTenorPeriod.DAYS);
         boolean isPrincipalChanged = request.getPrincipal().compareTo(loanOutstandingBalanceDto.getTotalPrincipalOwed()) != 0;
         boolean isInterestRateChanged = request.getInterestRate().compareTo(loan.getInterestRate()) != 0;
+        boolean repaymentStartDateChanged = request.getRepaymentStartDate() != null;
 
         // Determine the updated loan terms
-        if (isTenorValueChanged || isTenorPeriodChanged || isPrincipalChanged || isInterestRateChanged) {
+        if (isTenorValueChanged || isTenorPeriodChanged || isPrincipalChanged || isInterestRateChanged || repaymentStartDateChanged) {
             tenorValue = isTenorValueChanged ? request.getTenorValue() : loan.getTenorValue();
             tenorPeriod = isTenorPeriodChanged ? request.getTenorPeriod() : loan.getTenorPeriod();
             principal = request.getPrincipal();
@@ -357,7 +358,7 @@ public class CommonUtil {
             interestRate = loan.getInterestRate();
         }
 
-        return new LoanTermsDto(tenorValue, tenorPeriod, principal, interestRate, isAtLeastOneLoanTermModified);
+        return new LoanTermsDto(tenorValue, tenorPeriod, principal, interestRate,isAtLeastOneLoanTermModified,request.getRepaymentStartDate());
     }
 
     public static UserProfileDto getCurrentUserProfile(){

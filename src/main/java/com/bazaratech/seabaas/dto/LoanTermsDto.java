@@ -7,6 +7,7 @@ import lombok.NoArgsConstructor;
 import lombok.Setter;
 
 import java.math.BigDecimal;
+import java.time.LocalDate;
 
 @Getter
 @Setter
@@ -18,4 +19,5 @@ public class LoanTermsDto {
     private BigDecimal principal;
     private BigDecimal interestRate;
     private Boolean isAtLeastOneLoanTermModified;
+    private LocalDate repaymentStartDate;
 }
