@@ -165,10 +165,10 @@ public class EODInterestAccrualService {
                         logEODActivity(eodLogDataDto, executorIsLast[0]);
 
 
+                    } finally {
+                        totalRepaymentProcessedCount += 1;
+                        count[0] += 1;
                     }
-
-                    totalRepaymentProcessedCount += 1;
-                    count[0] += 1;
                 });
                 futures.add(future);
             }
