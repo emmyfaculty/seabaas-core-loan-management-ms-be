@@ -10,19 +10,14 @@ import com.bazaratech.seabaas.client.product.RetrieveProductCreditFactoryDetails
 import com.bazaratech.seabaas.dto.AccountingEntryDto;
 import com.bazaratech.seabaas.dto.AuditMetaInfoDto;
 import com.bazaratech.seabaas.dto.ProductResponseDto;
+import com.bazaratech.seabaas.dto.request.EODRunTriggerDto;
 import com.bazaratech.seabaas.dto.request.TransactionJournalDto;
 import com.bazaratech.seabaas.dto.request.TransactionJournalDto.CreditEntries;
 import com.bazaratech.seabaas.dto.request.TransactionJournalDto.DebitEntries;
 import com.bazaratech.seabaas.dto.response.JournalResponseStatus;
-import com.bazaratech.seabaas.enums.AccountEventEnum;
-import com.bazaratech.seabaas.enums.LoanRepaymentStatus;
-import com.bazaratech.seabaas.enums.LoanStatus;
-import com.bazaratech.seabaas.enums.LoanTypesEnum;
+import com.bazaratech.seabaas.enums.*;
 import com.bazaratech.seabaas.exceptions.NotFoundException;
-import com.bazaratech.seabaas.model.LoanTranchModel;
-import com.bazaratech.seabaas.model.LoanModel;
-import com.bazaratech.seabaas.model.LoanRepaymentScheduleModel;
-import com.bazaratech.seabaas.model.PerformanceConfigurationModel;
+import com.bazaratech.seabaas.model.*;
 import com.bazaratech.seabaas.repository.*;
 import com.bazaratech.seabaas.util.CommonUtil;
 import com.bazaratech.seabaas.util.SystemsAuditUtil;
@@ -31,7 +26,11 @@ import jakarta.servlet.http.HttpServletRequest;
 import lombok.RequiredArgsConstructor;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.core.task.AsyncTaskExecutor;
 import org.springframework.http.ResponseEntity;
+import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Service;
 
 import java.math.BigDecimal;
@@ -39,6 +38,7 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
 import java.util.*;
+import java.util.concurrent.CompletableFuture;
 
 import static com.bazaratech.seabaas.util.CommonUtil.roundBigDecimalAmount;
 import static com.bazaratech.seabaas.util.Constants.*;
@@ -60,21 +60,34 @@ public class EODService {
         private final LoanRequestRepository loanRequestRepository;
         private final OverdraftService overdraftService;
         private final PerfomanceConfigurationRepository performanceConfigurationRepository;
+        private final OverdraftContractRepository overdraftContractRepository;
         private final EODInterestAccrualService eodInterestAccrualService;
         private final EODLoanRepaymentService eodLoanRepaymentService;
+        private final EODOverdraftService eodOverdraftService;
 
         private final LoanTranchRepository loanTranchRepository;
 
         private JournalResponseStatus journalResponseStatus;
         Map<String, String> changedFields = new HashMap<>();
 
+        @Autowired
+        @Qualifier("alternateAsyncExecutor")
+        private AsyncTaskExecutor alternateAsyncExecutor;
+
+
+        @Async
         public void runEODService(HttpServletRequest httpServletRequest,
-                        List<LoanModel> disbursedLoans,
-                        List<LoanRepaymentScheduleModel> loansDueForRepayment, Map<String, String> loanMap) {
+                                  Map<String, String> loanMap, List<EODRunTriggerDto> eodRequestDto) {
                 LocalDateTime startTime = LocalDateTime.now();
                 log.info("EodActivitiesService | STARTED");
 
                 try {
+                        //Return disbursed loans
+                        List<LoanModel> disbursedLoans = loanRepository.findAllByStatus(LoanStatus.DISBURSED);
+                        List<LoanRepaymentScheduleModel> loansDueForRepayment = loanRepaymentScheduleRepository
+                                .findAllUnpaidSchedules();
+                        List<OverdraftContractModel> activeOverdraftContracts = overdraftContractRepository
+                                .findAllByStatus(OverdraftContractStatus.ACTIVE);
 
                         AuditMetaInfoDto auditMetaInfoDto = new AuditMetaInfoDto();
 
@@ -82,6 +95,61 @@ public class EODService {
 
                         updateLoanRepaymentStatus(loansDueForRepayment);
                         processScheduledDisbursement(loanMap, httpServletRequest, auditMetaInfoDto);
+
+                        Map<UUID, ProductResponseDto> inMemoryProductCache = new HashMap<>();
+
+                        EODRunTriggerDto eodRunTriggerLoanRepayment = eodRequestDto.stream()
+                                .filter(eodTrigger ->
+                                        eodTrigger.getActivityName().equalsIgnoreCase(EOD_LOAN_REPAYMENTS))
+                                .findFirst().orElse(null);
+
+                        EODRunTriggerDto eodRunTriggerLoanAccrual = eodRequestDto.stream()
+                                .filter(eodTrigger ->
+                                        eodTrigger.getActivityName().equalsIgnoreCase(EOD_CUSTOMER_LOAN_ACCRUALS))
+                                .findFirst().orElse(null);
+
+                        EODRunTriggerDto eodRunTriggerOverdraftAccrual = eodRequestDto.stream()
+                                .filter(eodTrigger ->
+                                        eodTrigger.getActivityName().equalsIgnoreCase(EOD_OVERDRAFT_ACCRUALS))
+                                .findFirst().orElse(null);
+
+                        EODRunTriggerDto eodRunTriggerOverdraftCapitalization = eodRequestDto.stream()
+                                .filter(eodTrigger ->
+                                        eodTrigger.getActivityName().equalsIgnoreCase(EOD_OVERDRAFT_CAPITALIZATION))
+                                .findFirst().orElse(null);
+
+                        CompletableFuture<Void> loanInterestAccrual = null;
+                        CompletableFuture<Void> overdraftInterestAccrual = null;
+
+
+                        if (eodRunTriggerLoanAccrual != null) {
+                                loanInterestAccrual = CompletableFuture.runAsync(() -> {
+                                        eodInterestAccrualService.processInterestAccrualForDisbursedLoans(disbursedLoans, eodRunTriggerLoanAccrual, inMemoryProductCache);
+                                }, alternateAsyncExecutor)
+                                .exceptionally(ex -> {return null; });
+                        }
+
+                        if (eodRunTriggerOverdraftAccrual != null) {
+                                overdraftInterestAccrual = CompletableFuture.runAsync(() -> {
+                                        eodOverdraftService.overdraftEODAccrualActivities(activeOverdraftContracts, eodRunTriggerOverdraftAccrual);
+                                }, alternateAsyncExecutor)
+                                .exceptionally(ex -> {return null; });
+
+                        }
+
+                        if(eodRunTriggerLoanRepayment != null) {
+                                if(loanInterestAccrual != null) {
+                                        loanInterestAccrual.join();
+                                }
+                                eodLoanRepaymentService.processEODForDueRepayments(loansDueForRepayment, eodRunTriggerLoanRepayment, inMemoryProductCache);
+                        }
+
+                        if (eodRunTriggerOverdraftCapitalization != null) {
+                                if(overdraftInterestAccrual != null) {
+                                        overdraftInterestAccrual.join();
+                                }
+                                eodOverdraftService.overdraftEODCapitalizationActivities(activeOverdraftContracts, eodRunTriggerOverdraftAccrual);
+                        }
 
                         systemsAuditUtil.populateSuccessCall(auditLogPublisherService,
                                         "",

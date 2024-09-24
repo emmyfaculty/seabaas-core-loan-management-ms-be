@@ -1,18 +1,12 @@
 package com.bazaratech.seabaas.controller;
 
-import static com.bazaratech.seabaas.util.Constants.*;
-
 import com.bazaratech.seabaas.client.user.RetrieveUserDetailsService;
-import com.bazaratech.seabaas.dto.ProductResponseDto;
 import com.bazaratech.seabaas.dto.request.EODRunTriggerDto;
 import com.bazaratech.seabaas.dto.response.EODResponseDto;
 import com.bazaratech.seabaas.enums.LoanStatus;
 import com.bazaratech.seabaas.enums.OverdraftContractStatus;
 import com.bazaratech.seabaas.model.EODAccrualRecordModel;
 import com.bazaratech.seabaas.model.EODRepaymentRecordModel;
-import com.bazaratech.seabaas.model.LoanModel;
-import com.bazaratech.seabaas.model.LoanRepaymentScheduleModel;
-import com.bazaratech.seabaas.model.OverdraftContractModel;
 import com.bazaratech.seabaas.repository.EODAccrualRecordRepository;
 import com.bazaratech.seabaas.repository.EODRepaymentRecordRepository;
 import com.bazaratech.seabaas.repository.LoanRepaymentScheduleRepository;
@@ -35,7 +29,6 @@ import org.springframework.beans.propertyeditors.UUIDEditor;
 import org.springframework.core.task.AsyncTaskExecutor;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
-import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.WebDataBinder;
 import org.springframework.web.bind.annotation.CrossOrigin;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -47,7 +40,6 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.util.*;
-import java.util.concurrent.*;
 
 @Tag(name = "EOD", description = "End of day services API")
 @CrossOrigin
@@ -66,15 +58,15 @@ public class EODController {
     private final OverdraftContractRepository overdraftContractRepository;
     private final EODOverdraftService eodOverdraftService;
 
-    @Qualifier("eodAsyncForkJoinExecutor")
-    private final AsyncTaskExecutor eodAsyncForkJoinExecutor;
+    @Qualifier("eodAsyncExecutor")
+    private final AsyncTaskExecutor eodAsyncExecutor;
 
     
 
     public EODController(EODService eodService, RetrieveUserDetailsService retrieveUserDetailsService, LoanRepository loanRepository,
                          LoanRepaymentScheduleRepository loanRepaymentScheduleRepository,
                          EODLoanRepaymentService eodLoanRepaymentService, EODInterestAccrualService eodInterestAccrualService, EODAccrualRecordRepository eodAccrualRecordRepository, EODRepaymentRecordRepository eodRepaymentRecordRepository,
-                         AsyncTaskExecutor eodAsyncForkJoinExecutor, OverdraftContractRepository overdraftContractRepository, EODOverdraftService eodOverdraftService) {
+                         AsyncTaskExecutor eodAsyncExecutor, OverdraftContractRepository overdraftContractRepository, EODOverdraftService eodOverdraftService) {
         this.eodService = eodService;
         this.retrieveUserDetailsService = retrieveUserDetailsService;
         this.loanRepository = loanRepository;
@@ -84,7 +76,7 @@ public class EODController {
         this.eodAccrualRecordRepository = eodAccrualRecordRepository;
         this.eodRepaymentRecordRepository = eodRepaymentRecordRepository;
         this.eodOverdraftService = eodOverdraftService;
-        this.eodAsyncForkJoinExecutor = eodAsyncForkJoinExecutor;
+        this.eodAsyncExecutor = eodAsyncExecutor;
         this.overdraftContractRepository = overdraftContractRepository;
     }
 
@@ -99,58 +91,16 @@ public class EODController {
 
        HttpServletRequest httpServletRequest = CommonUtil.getCurrentHttpServletRequest();
 
-
         Map<String, String> loanMap = new HashMap<>();
 
-        EODRunTriggerDto eodRunTriggerLoanRepayment = eodRequestDto.stream()
-                .filter(eodTrigger ->
-                        eodTrigger.getActivityName().equalsIgnoreCase(EOD_LOAN_REPAYMENTS))
-                .findFirst().orElse(null);
-
-        EODRunTriggerDto eodRunTriggerLoanAccrual = eodRequestDto.stream()
-                .filter(eodTrigger ->
-                        eodTrigger.getActivityName().equalsIgnoreCase(EOD_CUSTOMER_LOAN_ACCRUALS))
-                .findFirst().orElse(null);
-
-        EODRunTriggerDto eodRunTriggerOverdraftAccrual = eodRequestDto.stream()
-                .filter(eodTrigger ->
-                        eodTrigger.getActivityName().equalsIgnoreCase(EOD_OVERDRAFT_ACCRUALS))
-                .findFirst().orElse(null);
-
-        EODRunTriggerDto eodRunTriggerOverdraftCapitalization = eodRequestDto.stream()
-                .filter(eodTrigger ->
-                        eodTrigger.getActivityName().equalsIgnoreCase(EOD_OVERDRAFT_CAPITALIZATION))
-                .findFirst().orElse(null);
 
         long disbursedLoansCount = loanRepository.countLoansByStatus(LoanStatus.DISBURSED);
         long loansDueForRepaymentCount = loanRepaymentScheduleRepository.countAllUnpaidSchedules();
         long activeOverdraftContractsCount = overdraftContractRepository.countAllByStatus(OverdraftContractStatus.ACTIVE);
 
-        CompletableFuture.runAsync(() -> {
-            //Return disbursed loans
-            List<LoanModel> disbursedLoans = loanRepository.findAllByStatus(LoanStatus.DISBURSED);
-            List<LoanRepaymentScheduleModel> loansDueForRepayment = loanRepaymentScheduleRepository
-                    .findAllUnpaidSchedules();
-            List<OverdraftContractModel> activeOverdraftContracts = overdraftContractRepository
-                                .findAllByStatus(OverdraftContractStatus.ACTIVE);
 
-            Map<UUID, ProductResponseDto> inMemoryProductCache = new HashMap<>();
+        eodService.runEODService(httpServletRequest, loanMap, eodRequestDto);
 
-            eodService.runEODService(httpServletRequest, disbursedLoans, loansDueForRepayment, loanMap);
-
-            if (eodRunTriggerLoanAccrual != null) {
-                    eodInterestAccrualService.processInterestAccrualForDisbursedLoans(disbursedLoans, eodRunTriggerLoanAccrual, inMemoryProductCache);
-            }
-
-            if(eodRunTriggerLoanRepayment != null) {
-                eodLoanRepaymentService.processEODForDueRepayments(loansDueForRepayment, eodRunTriggerLoanRepayment, inMemoryProductCache);
-            }
-
-            if (eodRunTriggerOverdraftCapitalization != null || eodRunTriggerOverdraftAccrual != null) {
-                eodOverdraftService.overDraftEODActivites(activeOverdraftContracts, eodRunTriggerOverdraftAccrual, eodRunTriggerOverdraftCapitalization);
-            }
-
-        }, eodAsyncForkJoinExecutor);
 
         EODResponseDto eodResponseDto = new EODResponseDto();
         eodResponseDto.setAccrualCount(disbursedLoansCount);

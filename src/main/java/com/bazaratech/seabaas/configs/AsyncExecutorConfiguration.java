@@ -48,14 +48,30 @@ public class AsyncExecutorConfiguration {
         return new DelegatingSecurityContextAsyncTaskExecutor(executor);
     }
 
+    @Bean(name = "eodAsyncExecutor")
+    public DelegatingSecurityContextAsyncTaskExecutor eodAsyncExecutor() {
+        SecurityContextHolder.setStrategyName(SecurityContextHolder.MODE_INHERITABLETHREADLOCAL);
 
-    @Bean(name = "eodAsyncForkJoinExecutor")
-    public AsyncTaskExecutor customEODExecutor() {
-        ForkJoinPool forkJoinPool = new ForkJoinPool(Runtime.getRuntime().availableProcessors());
+        ThreadPoolTaskExecutor executor = new ThreadPoolTaskExecutor();
+        executor.setCorePoolSize(Runtime.getRuntime().availableProcessors() * 2);
+        executor.setMaxPoolSize(Runtime.getRuntime().availableProcessors() * Integer.parseInt(propConfigs.getNumberOfThreads()));
+        executor.setThreadNamePrefix("EOD-Thread-Executor-");
+        executor.initialize();
+        return new DelegatingSecurityContextAsyncTaskExecutor(executor);
+    }
 
-        ForkJoinAsyncTaskExecutor forkJoinAsyncTaskExecutor = new ForkJoinAsyncTaskExecutor(forkJoinPool);
 
-        return new DelegatingSecurityContextAsyncTaskExecutor(forkJoinAsyncTaskExecutor);
+
+    @Bean(name = "alternateAsyncExecutor")
+    public DelegatingSecurityContextAsyncTaskExecutor alternateAsyncExecutor() {
+        SecurityContextHolder.setStrategyName(SecurityContextHolder.MODE_INHERITABLETHREADLOCAL);
+
+        ThreadPoolTaskExecutor executor = new ThreadPoolTaskExecutor();
+        executor.setCorePoolSize(Runtime.getRuntime().availableProcessors());
+        executor.setMaxPoolSize(Runtime.getRuntime().availableProcessors() * Integer.parseInt(propConfigs.getNumberOfThreads()));
+        executor.setThreadNamePrefix("Alternate-Executor-");
+        executor.initialize();
+        return new DelegatingSecurityContextAsyncTaskExecutor(executor);
     }
 
     @Bean(name = "notificationTaskExecutor")
