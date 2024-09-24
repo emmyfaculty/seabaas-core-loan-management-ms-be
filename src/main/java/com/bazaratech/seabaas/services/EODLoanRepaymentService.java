@@ -21,8 +21,6 @@ import com.bazaratech.seabaas.exceptions.InternalErrorException;
 import com.bazaratech.seabaas.exceptions.LoanRepaymentException;
 import com.bazaratech.seabaas.services.model.RepaymentProcessingResult;
 import com.bazaratech.seabaas.services.model.RepaymentTransactionProcessingResult;
-import lombok.AllArgsConstructor;
-import lombok.RequiredArgsConstructor;
 import org.apache.commons.lang.StringUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -31,7 +29,6 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.core.task.AsyncTaskExecutor;
 import org.springframework.http.ResponseEntity;
-import org.springframework.security.task.DelegatingSecurityContextAsyncTaskExecutor;
 import org.springframework.stereotype.Service;
 
 import com.bazaratech.seabaas.client.account.management.AccountManagementClient;
@@ -44,7 +41,6 @@ import com.bazaratech.seabaas.client.eod.EndofCycleNotification.EODActivityEndNo
 import com.bazaratech.seabaas.client.eod.ActivityLogging.EODActivityLoggingClient;
 import com.bazaratech.seabaas.client.product.RetrieveProductCreditFactoryDetails;
 import com.bazaratech.seabaas.client.tax.TaxDetailRetriever;
-import com.bazaratech.seabaas.configs.KafkaProducerConfig;
 import com.bazaratech.seabaas.dto.AccountingEntryDto;
 import com.bazaratech.seabaas.dto.ProductResponseDto;
 import com.bazaratech.seabaas.dto.request.TransactionJournalDto;
@@ -96,8 +92,8 @@ public class EODLoanRepaymentService {
 
 
         @Autowired
-        @Qualifier("eodAsyncForkJoinExecutor")
-        private AsyncTaskExecutor eodAsyncForkJoinExecutor;
+        @Qualifier("eodAsyncExecutor")
+        private AsyncTaskExecutor eodAsyncExecutor;
 
         public EODLoanRepaymentService(EODRepaymentRecordRepository eodRecordRepository,
                                        LoanRepository loanRepository, LoanDisbursementService loanDisbursementService,
@@ -148,7 +144,7 @@ public class EODLoanRepaymentService {
                         // Process by loan id to prevent concurrent modification on the same loan
                         for (Map.Entry<UUID, List<LoanRepaymentScheduleModel>> entry : dueLoanRepaymeentsByLoanId
                                         .entrySet()) {
-                                CompletableFuture<Void> future = eodAsyncForkJoinExecutor.submitCompletable(() -> {
+                                CompletableFuture<Void> future = eodAsyncExecutor.submitCompletable(() -> {
 
                                         UUID loanId = entry.getKey();
 
