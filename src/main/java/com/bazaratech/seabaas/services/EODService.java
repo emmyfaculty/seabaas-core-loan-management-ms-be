@@ -203,6 +203,7 @@ public class EODService {
                                                                 processPenalties(schedule);
 
 
+
                                                                 log.info("EodActivitiesService | SCHEDULE SET TO LATE | LOAN ID ["
                                                                         + schedule.getLoanId()
                                                                         + "]"
