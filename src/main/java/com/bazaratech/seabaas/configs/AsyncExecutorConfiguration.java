@@ -39,7 +39,7 @@ public class AsyncExecutorConfiguration {
 
         ThreadPoolTaskExecutor executor = new ThreadPoolTaskExecutor();
         executor.setCorePoolSize(Runtime.getRuntime().availableProcessors());
-        //executor.setMaxPoolSize(Runtime.getRuntime().availableProcessors() * Integer.parseInt(propConfigs.getNumberOfThreads()));
+        executor.setMaxPoolSize(Runtime.getRuntime().availableProcessors() * Integer.parseInt(propConfigs.getNumberOfThreads()));
 
         executor.setThreadNamePrefix("LoanManagement-Default-Executor-");
 
@@ -49,7 +49,7 @@ public class AsyncExecutorConfiguration {
     }
 
     @Bean(name = "eodAsyncExecutor")
-    public DelegatingSecurityContextAsyncTaskExecutor eodAsyncExecutor() {
+    public AsyncTaskExecutor eodAsyncExecutor() {
         SecurityContextHolder.setStrategyName(SecurityContextHolder.MODE_INHERITABLETHREADLOCAL);
 
         ThreadPoolTaskExecutor executor = new ThreadPoolTaskExecutor();
@@ -63,7 +63,7 @@ public class AsyncExecutorConfiguration {
 
 
     @Bean(name = "alternateAsyncExecutor")
-    public DelegatingSecurityContextAsyncTaskExecutor alternateAsyncExecutor() {
+    public AsyncTaskExecutor alternateAsyncExecutor() {
         SecurityContextHolder.setStrategyName(SecurityContextHolder.MODE_INHERITABLETHREADLOCAL);
 
         ThreadPoolTaskExecutor executor = new ThreadPoolTaskExecutor();
