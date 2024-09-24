@@ -3,11 +3,13 @@ package com.bazaratech.seabaas.configs;
 import com.bazaratech.seabaas.util.ForkJoinAsyncTaskExecutor;
 import jakarta.annotation.PreDestroy;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.aop.interceptor.AsyncUncaughtExceptionHandler;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Primary;
 import org.springframework.core.task.AsyncTaskExecutor;
 import org.springframework.core.task.TaskExecutor;
+import org.springframework.scheduling.annotation.AsyncConfigurer;
 import org.springframework.scheduling.annotation.EnableAsync;
 import org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor;
 import org.springframework.security.concurrent.DelegatingSecurityContextExecutor;
@@ -21,7 +23,7 @@ import java.util.concurrent.ForkJoinPool;
 @Configuration
 @Slf4j
 @EnableAsync
-public class AsyncExecutorConfiguration {
+public class AsyncExecutorConfiguration  implements AsyncConfigurer {
     private final PropConfigs propConfigs;
 
     public AsyncExecutorConfiguration(PropConfigs propConfigs) {
@@ -88,5 +90,15 @@ public class AsyncExecutorConfiguration {
         executor.initialize();
 
         return new DelegatingSecurityContextAsyncTaskExecutor(executor);
+    }
+
+    public Executor getAsyncExecutor() {
+        return asyncTaskExecutor();
+    }
+
+
+    @Override
+    public AsyncUncaughtExceptionHandler getAsyncUncaughtExceptionHandler() {
+        return new LoanAsyncExceptionHandler();
     }
 }
