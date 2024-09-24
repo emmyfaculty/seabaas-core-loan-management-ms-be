@@ -1,5 +1,7 @@
 package com.bazaratech.seabaas.services;
 
+import com.bazaratech.seabaas.client.account.balances.OpeningAndCloseingBalanceClient;
+import com.bazaratech.seabaas.client.account.balances.OpeningAndClosingBalanceDto;
 import com.bazaratech.seabaas.client.account.management.AccountManagementClient;
 import com.bazaratech.seabaas.client.account.management.AccountUpdateRequestDto;
 import com.bazaratech.seabaas.client.account.management.AccountUpdateResponseDto;
@@ -40,6 +42,8 @@ import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.core.task.AsyncTaskExecutor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Service;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.RequestHeader;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
@@ -77,6 +81,7 @@ public class EODOverdraftService {
         private final TransactionsByAccountRetrieverClient transactionsByAccountRetrieverClient;
         private final KafkaProducerService kafkaProducer;
         private final EODOverdraftRecordRepository eodOverdraftRecordRepository;
+        private final OpeningAndCloseingBalanceClient openingAndCloseingBalanceClient;
 
         @Autowired
         @Qualifier("eodAsyncExecutor")
@@ -99,6 +104,7 @@ public class EODOverdraftService {
                         AccountManagementClient accountManagementClient,
                         EODActivityEndNotificationClient eoDActivityEndNotificationClient,
                         TransactionsByAccountRetrieverClient transactionsByAccountRetrieverClient,
+                        OpeningAndCloseingBalanceClient openingAndCloseingBalanceClient,
                         AccountRetrieverClient accountRetrieverClient, ObjectMapper objectMapper, KafkaProducerService kafkaProducer, EODOverdraftRecordRepository eodOverdraftRecordRepository) {
                 this.productDetails = productDetails;
                 this.overdraftContractRepository = overdraftContractRepository;
@@ -113,6 +119,7 @@ public class EODOverdraftService {
                 this.eoDActivityEndNotificationClient = eoDActivityEndNotificationClient;
                 this.kafkaProducer = kafkaProducer;
                 this.eodOverdraftRecordRepository = eodOverdraftRecordRepository;
+                this.openingAndCloseingBalanceClient = openingAndCloseingBalanceClient;
         }
 
         public void overdraftEODAccrualActivities(List<OverdraftContractModel> activeOverdraftContracts,
@@ -725,6 +732,25 @@ public class EODOverdraftService {
                 LocalDate accrualStartDate = overdraftSession.getLastEodDate() != null ? overdraftSession.getLastEodDate() :
                         accrualRecordModel != null ? accrualRecordModel.getAccrualDate() : overdraftSession.getDateCreated().toLocalDateTime().toLocalDate();
 
+                BigDecimal overdraftPrincipal = overdraftSession.getPrincipal();
+
+                // retreive principal balance from cams account balance
+                try {
+                        ResponseEntity<OpeningAndClosingBalanceDto> accountdetails = openingAndCloseingBalanceClient
+                                .fetchAccountDetails(overdraftContract.getAccountNumber(), LocalDateTime.now().toString(), LocalDateTime.now().toString() , CommonUtil.prependBearerToAccessToken(CommonUtil.getCurrentUserToken()));
+
+                        if (accountdetails.getBody() != null) {
+                                if (accountdetails.getBody().getValue().getBalances().getOpeningBalance().compareTo(BigDecimal.ZERO) < 0) {
+                                        overdraftPrincipal = accountdetails.getBody().getValue().getBalances().getOpeningBalance().abs();
+                                }
+                        }
+
+                } catch (Exception e) {
+                        log.error("Overdraft Session | Error fetching account details: ", e);
+                        throw new InternalErrorException(" Error fetching account details: " + e.getLocalizedMessage());
+                }
+
+
 
 
                 // EOD accrual already successfully processed no need to run again...
@@ -754,7 +780,7 @@ public class EODOverdraftService {
                                                                 RoundingMode.HALF_UP))
                                                 .divide(BigDecimal.valueOf(365), DECIMAL_RESOLUTION,
                                                                 RoundingMode.HALF_UP))
-                                                .multiply(overdraftSession.getPrincipal())
+                                                .multiply(overdraftPrincipal)
                                                 .multiply(daysPastDue);
                                 overdraftSession.setPenalty(
                                                 overdraftSession.getPenalty().add(penalInterest));
@@ -787,7 +813,7 @@ public class EODOverdraftService {
                                                         RoundingMode.HALF_UP))
                                         .divide(BigDecimal.valueOf(365), DECIMAL_RESOLUTION,
                                                         RoundingMode.HALF_UP))
-                                        .multiply(overdraftSession.getPrincipal())
+                                        .multiply(overdraftPrincipal)
                                         .multiply(interestPeriod);
 
                         overdraftSession.setAccruedInterest(
