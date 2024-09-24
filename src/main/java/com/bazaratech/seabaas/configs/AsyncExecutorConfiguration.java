@@ -50,6 +50,7 @@ public class AsyncExecutorConfiguration {
 
     @Bean(name = "eodAsyncExecutor")
     public AsyncTaskExecutor eodAsyncExecutor() {
+
         SecurityContextHolder.setStrategyName(SecurityContextHolder.MODE_INHERITABLETHREADLOCAL);
 
         ThreadPoolTaskExecutor executor = new ThreadPoolTaskExecutor();
@@ -64,6 +65,7 @@ public class AsyncExecutorConfiguration {
 
     @Bean(name = "alternateAsyncExecutor")
     public AsyncTaskExecutor alternateAsyncExecutor() {
+
         SecurityContextHolder.setStrategyName(SecurityContextHolder.MODE_INHERITABLETHREADLOCAL);
 
         ThreadPoolTaskExecutor executor = new ThreadPoolTaskExecutor();
