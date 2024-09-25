@@ -202,7 +202,6 @@ public class LoanService {
             if (isLoanTenorWithinProductMinAndMax(request.getLoan(), product.getResponseData())) {
                 LoanRequestModel loanRequestModel = modelMapper.map(request.getLoan(), LoanRequestModel.class);
                 loanRequestModel.setTenorPeriod(LoanTenorPeriod.valueOf(String.valueOf(request.getLoan().getTenorPeriod())));
-                loanRequestModel.setSuperUser(userProfile.getIs_superuser());
                 loanRequestModel.setLoanAccount(null);
                 loanRequestModel.setIsLoanDraft(false);
                 loanRequestModel.setStatus(LoanStatus.PENDING_APPROVAL);

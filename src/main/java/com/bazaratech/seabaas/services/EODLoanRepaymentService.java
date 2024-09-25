@@ -230,7 +230,7 @@ public class EODLoanRepaymentService {
 
                                                 } catch (Exception e) {
 
-                                                        String eodErrorMessage = CommonUtil.getStackTraceAsString(e, 4);
+                                                        String eodErrorMessage = CommonUtil.getStackTraceAsString(e, 10);
 
                                                         EODLogDataDto eodLogDataDto = new EODLogDataDto();
 
@@ -246,9 +246,7 @@ public class EODLoanRepaymentService {
                                                         eodRepaymentRecord.setRepaymentScheduleId(dueLoanRepayment.getId());
                                                         eodRepaymentRecord.setAmount(dueLoanRepayment.getTotalAmount());
                                                         eodRepaymentRecord.setStatus(EODStatusEnum.Failed.name());
-                                                        eodRepaymentRecord.setDescription(
-                                                                StringUtils.isNotBlank(e.getMessage()) ? e.getMessage()
-                                                                        : eodErrorMessage);
+                                                        eodRepaymentRecord.setDescription(eodErrorMessage);
                                                         eodRecordRepository.save(eodRepaymentRecord);
 
                                                         EODRepaymentLogObjectDto eodLogObjectDto = EODRepaymentLogObjectDto
@@ -266,9 +264,7 @@ public class EODLoanRepaymentService {
                                                         eodLogDataDto.setLogMessage(String.format(
                                                                 "Error processing Repayment for %s: %s",
                                                                 loan != null ? loan.getLoanAccount()
-                                                                        : dueLoanRepayment.getLoanId(),
-                                                                StringUtils.isNotBlank(e.getMessage()) ? e.getMessage()
-                                                                        : eodErrorMessage));
+                                                                        : dueLoanRepayment.getLoanId(), eodErrorMessage));
 
                                                         eodLogDataDto.setHasActivityRunEnded(executorIsLast);
 
