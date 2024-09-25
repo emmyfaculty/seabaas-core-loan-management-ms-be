@@ -174,6 +174,8 @@ public class OverdraftController {
         innerResponse.setTenorDueDate(overdraftContract.getTenorDate());
         innerResponse.setTenorPeriod(overdraftContract.getDueDateDuration());
         innerResponse.setTenorValue(overdraftContract.getDueDateDurationValue());
+        innerResponse.setOverdraftRolloverSpecification(overdraftContract.getOverdraftRolloverSpecification());
+
 
         if (activeOverdraft.isPresent()) {
             OverdraftSessionModel session = activeOverdraft.get();
