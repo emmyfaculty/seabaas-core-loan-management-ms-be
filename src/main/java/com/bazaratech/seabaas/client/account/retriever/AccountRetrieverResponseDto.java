@@ -33,6 +33,7 @@ public class AccountRetrieverResponseDto {
         private BigDecimal unClearedBalance;
         private BigDecimal clearedBalance;
         private BigDecimal availableBalance;
+        private BigDecimal overDraftLimit;
         private BigDecimal lienAmount;
         private BigDecimal minBalance;
         private BigDecimal maxBalance;

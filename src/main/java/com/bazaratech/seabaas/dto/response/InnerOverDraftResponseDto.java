@@ -8,7 +8,10 @@ import java.sql.Timestamp;
 import java.time.LocalDateTime;
 import java.util.UUID;
 
+import com.bazaratech.seabaas.enums.LoanTenorPeriod;
 import com.bazaratech.seabaas.enums.OverdraftContractStatus;
+
+import jakarta.persistence.Column;
 
     @Setter
     @Getter
@@ -30,6 +33,8 @@ import com.bazaratech.seabaas.enums.OverdraftContractStatus;
         private BigDecimal penaltyDue;
         private String currency;
         private LocalDateTime tenorDueDate;
+        private LoanTenorPeriod tenorPeriod;
+        private Integer tenorValue;
 
         private String accountName;
         private BigDecimal interestRate;

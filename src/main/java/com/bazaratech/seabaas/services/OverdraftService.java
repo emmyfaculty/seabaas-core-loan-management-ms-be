@@ -337,6 +337,8 @@ public class OverdraftService {
             overdraftContract.setInitiatedByName(overdraftContractDto.getInitiatedByName());
             overdraftContract.setApprovedById(overdraftContractDto.getApprovedById());
             overdraftContract.setApprovedByName(overdraftContractDto.getApprovedByName());
+            overdraftContract.setDueDateDuration(overdraftContractDto.getTenorPeriod());
+            overdraftContract.setDueDateDurationValue(overdraftContractDto.getTenor());
             overdraftContract.setOverdraftRolloverSpecification(overdraftContractDto.getRolloverSpecification());
 
             overdraftContractRepository.save(overdraftContract);
@@ -1063,7 +1065,6 @@ public class OverdraftService {
             throw e;
         }
     }
-
 
     private void postJournalInterestRepayment(OverdraftContractModel overdraft, BigDecimal amount) throws Exception {
 
