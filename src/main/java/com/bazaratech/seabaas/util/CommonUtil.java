@@ -1314,7 +1314,7 @@ public class CommonUtil {
     public List<String> getCustomerNotificationEmailAddresses(RequestBodyWrapperDto request) {
         List<String> notificationEmails = null;
         try {
-            if (request.getLoan().isDisburseNotificationReq()) {
+            if (Boolean.TRUE.equals(request.getLoan().getIsDisburseNotificationReq())) {
                 if (request.getLoan().getEmails() == null) {
                     ResponseEntity<CustomerProfileResponseDto> response = customerManagementClient.fetchCustomerProfile(
                             request.getLoan().getCustomerId(), "Bearer " + CommonUtil.getCurrentUserToken());
