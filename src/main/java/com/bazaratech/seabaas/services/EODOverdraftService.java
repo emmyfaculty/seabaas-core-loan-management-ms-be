@@ -786,9 +786,9 @@ public class EODOverdraftService {
                                                                                 CommonUtil.getCurrentUserToken()));
         
                                 if (accountdetails.getBody() != null) {
-                                        if (accountdetails.getBody().getValue().getBalances().getOpeningBalance()
+                                        if (accountdetails.getBody().getValue().getBalances().get(0).getOpeningBalance()
                                                         .compareTo(BigDecimal.ZERO) < 0) {
-                                                overdraftPrincipal = accountdetails.getBody().getValue().getBalances()
+                                                overdraftPrincipal = accountdetails.getBody().getValue().getBalances().get(0)
                                                                 .getOpeningBalance().abs();
                                         }
                                 }
