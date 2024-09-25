@@ -28,6 +28,7 @@ import com.bazaratech.seabaas.client.account.retriever.AccountRetrieverResponseD
 import com.bazaratech.seabaas.client.casa.CasaProductRetrieverClient;
 import com.bazaratech.seabaas.client.product.RetrieveProductCreditFactoryDetails;
 import com.bazaratech.seabaas.client.tax.TaxDetailRetriever;
+import com.bazaratech.seabaas.client.account.balances.OpeningAndCloseingBalanceClient;
 import com.bazaratech.seabaas.client.account.management.AccountManagementClient;
 import com.bazaratech.seabaas.dto.AccountingEntryDto;
 import com.bazaratech.seabaas.dto.ChargesTaxesPenaltyDto;
@@ -78,6 +79,7 @@ public class OverdraftService {
             LoanDisbursementService loanDisbursementService, OverdraftContractRepository overdraftContractRepository,
             AccountManagementClient accountManagementClient,
             OverdraftTransactionRepository overdraftTransactionRepository,
+            OpeningAndCloseingBalanceClient openingAndCloseingBalanceClient,
             OverdraftSessionRepository overdraftSessionRepository, AccountRetrieverClient accountRetrieverClient,
             ChargeDetailRetriever chargeDetailRetriever, TaxDetailRetriever taxDetailRetriever,
             CasaProductRetrieverClient casaProductRetrieverClient) {

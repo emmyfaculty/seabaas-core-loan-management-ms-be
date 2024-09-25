@@ -5,11 +5,11 @@ import java.math.BigDecimal;
 import java.math.BigInteger;
 import java.sql.Timestamp;
 import java.time.LocalDate;
-import java.time.LocalDateTime;
 import java.util.Collection;
 import java.util.UUID;
 import com.bazaratech.seabaas.enums.*;
 import com.bazaratech.seabaas.interfaces.LoanModelInterface;
+import com.bazaratech.seabaas.util.converters.*;
 import com.fasterxml.jackson.annotation.JsonManagedReference;
 import jakarta.persistence.*;
 import jakarta.validation.constraints.NotNull;
@@ -85,6 +85,7 @@ public class LoanModel implements LoanModelInterface, Serializable {
     @Column(name = "lm_tenor_value")
     private Integer tenorValue;
 
+    @Convert(converter = LoanTenorPeriodConverter.class)
     @Enumerated(EnumType.STRING)
     @Column(name = "lm_tenor_period")
     private LoanTenorPeriod tenorPeriod;
@@ -98,6 +99,7 @@ public class LoanModel implements LoanModelInterface, Serializable {
     @Column(name = "lm_moratorium_period")
     private String moratoriumPeriod;
 
+    @Convert(converter = MoratoriumDurationConverter.class)
     @Enumerated(EnumType.STRING)
     @Column(name = "lm_moratorium_duration")
     private MoratoriumDuration moratoriumDuration;
@@ -108,10 +110,12 @@ public class LoanModel implements LoanModelInterface, Serializable {
     @Column(name = "lm_grace_value")
     private Integer graceValue;
 
+    @Convert(converter = LoanTenorPeriodConverter.class)
     @Enumerated(EnumType.STRING)
     @Column(name = "lm_grace_period")
     private LoanTenorPeriod gracePeriod;
 
+    @Convert(converter = DisbursementMethodConverter.class)
     @Enumerated(EnumType.STRING)
     @Basic(optional = false)
     @Column(name = "lm_disburse_method")
@@ -142,6 +146,7 @@ public class LoanModel implements LoanModelInterface, Serializable {
     @Column(name = "lm_repayment_channel")
     private String repaymentChannel;
 
+    @Convert(converter = RepaymentAccountSourceConverter.class)
     @Enumerated(EnumType.STRING)
     @Column(name = "lm_repayment_source")
     private RepaymentAccountSourceEnum repaymentSource;
@@ -149,6 +154,7 @@ public class LoanModel implements LoanModelInterface, Serializable {
     @Column(name = "lm_repayment_acct")
     private String repaymentAcct;
 
+    @Convert(converter = LoanStatusConverter.class)
     @Enumerated(EnumType.STRING)
     @Column(name = "lm_status")
     @NotNull
@@ -203,14 +209,18 @@ public class LoanModel implements LoanModelInterface, Serializable {
     @Column(name = "lm_delete_by")
     private String deleteBy;
 
+    @Convert(converter = RequestStatusConverter.class)
     @Enumerated(EnumType.STRING)
     @Column(name = "lm_request_status")
     private RequestStatusEnum requestStatus;
 
+
+    @Convert(converter = LoanRequestConverter.class)
     @Enumerated(EnumType.STRING)
     @Column(name = "lm_loan_request_type")
     private LoanRequestType loanRequestType;
 
+    @Convert(converter = TranchMethodConverter.class)
     @Column(name = "lm_applicable_tranch_method")
     @Enumerated(EnumType.STRING)
     private TranchMethodEnum applicableTranchMethod;
@@ -221,10 +231,12 @@ public class LoanModel implements LoanModelInterface, Serializable {
     @Column(name = "lm_is_equity_req")
     private boolean isEquityContributionRequired;
 
+    @Convert(converter = LoanRepaymentFrequencyConverter.class)
     @Enumerated(EnumType.STRING)
     @Column(name = "lm_repayment_frequency")
     private LoanRepaymentFrequency repaymentFrequency;
 
+    @Convert(converter = LoanRepaymentPatternConverter.class)
     @Enumerated(EnumType.STRING)
     @Column(name = "lm_repayment_pattern")
     private LoanRepaymentPattern repaymentPattern;
@@ -255,14 +267,17 @@ public class LoanModel implements LoanModelInterface, Serializable {
     @Column(name = "lm_channel")
     private String channel;
 
+    @Convert(converter = LoanActivityStateConverter.class)
     @Enumerated(EnumType.STRING)
     @Column(name = "lm_application_stage")
     private LoanActivityState applicationStage;
 
+    @Convert(converter = DisbursementAccountSourceConverter.class)
     @Enumerated(EnumType.STRING)
     @Column(name = "lm_disbursement_account_source")
     private DisbursementAccountSourceEnum disbursementAccountSource;
 
+    @Convert(converter = InterestAccrualOptionConverter.class)
     @Enumerated(EnumType.STRING)
     @Column(name = "lm_interest_accrual_option")
     private InterestAccrualOptionEnum interestAccrualOption;
@@ -315,6 +330,7 @@ public class LoanModel implements LoanModelInterface, Serializable {
     @Column(name = "lm_custom_tenor")
     private Integer customTenor;
 
+    @Convert(converter = LoanCustomTenorPeriodConverter.class)
     @Enumerated(value = EnumType.STRING)
     @Column(name = "lm_custom_tenor_duration")
     private LoanCustomTenorPeriod customTenorDuration;
@@ -328,6 +344,7 @@ public class LoanModel implements LoanModelInterface, Serializable {
     @Column(name = "lm_is_tranches_enabled")
     private boolean isTranchedDisbursementEnabled;
 
+    @Convert(converter = InterestValueEffectiveDateConverter.class)
     @Column(name = "lm_interest_value_effective_date")
     @Enumerated(value = EnumType.STRING)
     private InterestValueEffectiveDateEnum interestValueEffectiveDate;
@@ -367,6 +384,7 @@ public class LoanModel implements LoanModelInterface, Serializable {
     @Column(name = "lm_last_eod_run")
     LocalDate lastEodDate;
 
+    @Convert(converter = BulletTypeConverter.class)
     @Column(name = "lm_bullet_type")
     @Enumerated(value = EnumType.STRING)
     private BulletType bulletType;
@@ -374,6 +392,7 @@ public class LoanModel implements LoanModelInterface, Serializable {
     @Column(name = "lm_relationship_officer_branch")
     private String relationshipOfficerBranch;
 
+    @Convert(converter = InterestRateTypeConverter.class)
     @Enumerated(value = EnumType.STRING)
     @Column(name = "lm_interest_rate_type")
     private InterestRateTypeEnum interestRateType;

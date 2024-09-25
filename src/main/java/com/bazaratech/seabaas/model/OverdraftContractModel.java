@@ -4,21 +4,14 @@ import com.bazaratech.seabaas.enums.LoanTenorPeriod;
 import com.bazaratech.seabaas.enums.OverdraftContractStatus;
 import com.bazaratech.seabaas.enums.OverdraftRolloverSpecificationEnum;
 
+import com.bazaratech.seabaas.util.converters.OverdraftContractStatusConverter;
 import io.micrometer.common.lang.Nullable;
-import jakarta.persistence.Column;
-import jakarta.persistence.Entity;
-import jakarta.persistence.EnumType;
-import jakarta.persistence.Enumerated;
-import jakarta.persistence.GeneratedValue;
-import jakarta.persistence.Id;
-import jakarta.persistence.Table;
-import jakarta.persistence.Temporal;
-import jakarta.persistence.TemporalType;
-import jakarta.validation.constraints.Null;
+import jakarta.persistence.*;
+import com.bazaratech.seabaas.util.converters.LoanTenorPeriodConverter;
+import com.bazaratech.seabaas.util.converters.OverdraftRolloverSpecificationConverter;
 import lombok.Getter;
 import lombok.Setter;
 
-import org.checkerframework.checker.units.qual.C;
 import org.hibernate.annotations.GenericGenerator;
 
 import java.math.BigDecimal;
@@ -71,13 +64,15 @@ public class OverdraftContractModel {
     @Column(name = "lm_penal_rate")
     private BigDecimal penalRate;
 
+    @Convert(converter = OverdraftContractStatusConverter.class)
     @Enumerated(EnumType.STRING)
     @Column(name = "lm_status")
     private OverdraftContractStatus status;
 
     @Column(name = "lm_currency")
     private String currency;
-    
+
+    @Convert(converter = LoanTenorPeriodConverter.class)
     @Enumerated(EnumType.STRING)
     @Column(name = "lm_due_date_duration")
     private LoanTenorPeriod dueDateDuration;
@@ -109,6 +104,7 @@ public class OverdraftContractModel {
     @Column(name = "lm_approved_by_name")
     private String approvedByName;
 
+    @Convert(converter = OverdraftRolloverSpecificationConverter.class)
     @Enumerated(EnumType.STRING)
     @Column(name = "lm_overdraft_rollover_specification")
     private OverdraftRolloverSpecificationEnum overdraftRolloverSpecification;

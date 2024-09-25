@@ -17,7 +17,7 @@ import static com.bazaratech.seabaas.util.CommonUtil.prependBearerToAccessToken;
 @RequiredArgsConstructor
 public class EmailNotificationSender {
 
-    private ObjectMapper objectMapper;
+    private final ObjectMapper objectMapper;
     private final EmailNotificationSenderFeignClient emailNotificationSenderFeignClient;
 
     public ResponseEntity<JsonNode> sendEmailNotification(EmailNotificationRequestDto emailRequestDto) {
