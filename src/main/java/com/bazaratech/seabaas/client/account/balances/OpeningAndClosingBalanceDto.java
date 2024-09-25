@@ -1,5 +1,7 @@
 package com.bazaratech.seabaas.client.account.balances;
 import java.math.BigDecimal;
+import java.util.List;
+
 
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import lombok.Getter;
@@ -20,7 +22,7 @@ public class OpeningAndClosingBalanceDto {
         private String accountNo;
         private String accountName;
         private BigDecimal availableBalance;
-        private AccountBalances balances;
+        private List<AccountBalances> balances;
         private String requestId;
         private String errorMessage;
         private String message;

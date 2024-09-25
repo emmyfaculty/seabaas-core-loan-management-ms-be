@@ -84,8 +84,7 @@ public class EODService {
                 try {
                         //Return disbursed loans
                         List<LoanModel> disbursedLoans = loanRepository.findAllByStatus(LoanStatus.DISBURSED);
-                        List<LoanRepaymentScheduleModel> loansDueForRepayment = loanRepaymentScheduleRepository
-                                .findAllUnpaidSchedules();
+
                         List<OverdraftContractModel> activeOverdraftContracts = overdraftContractRepository
                                 .findAllByStatus(OverdraftContractStatus.ACTIVE);
 
@@ -93,7 +92,11 @@ public class EODService {
 
                         disbursedLoans.forEach(this::loanPerformance);
 
-                        updateLoanRepaymentStatus(loansDueForRepayment);
+                        updateLoanRepaymentStatus();
+
+                        List<LoanRepaymentScheduleModel> loansDueForRepayment = loanRepaymentScheduleRepository
+                                .findAllUnpaidSchedules();
+
                         processScheduledDisbursement(loanMap, httpServletRequest, auditMetaInfoDto);
 
                         Map<UUID, ProductResponseDto> inMemoryProductCache = new HashMap<>();
@@ -167,8 +170,11 @@ public class EODService {
 
         }
 
-        private void updateLoanRepaymentStatus(List<LoanRepaymentScheduleModel> loansDueForRepayment) {
-                loansDueForRepayment
+        private void updateLoanRepaymentStatus() {
+
+                List<LoanRepaymentScheduleModel> loansSchedules = loanRepaymentScheduleRepository.findAll();
+
+                loansSchedules
                                 .forEach(schedule -> {
 
                                         try {
