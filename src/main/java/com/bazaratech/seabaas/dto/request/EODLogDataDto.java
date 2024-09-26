@@ -1,5 +1,6 @@
 package com.bazaratech.seabaas.dto.request;
 
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.io.Serializable;
@@ -33,6 +34,7 @@ public class EODLogDataDto implements Serializable {
     private List<Object> logObjects;
     private String activityStatus;
     private LocalDateTime timeStamp;
+    private LocalDate coreBankingDate;
     private boolean hasActivityRunEnded;
     private boolean hasStageRunEnded;
     private boolean hasEocRunEnded;

@@ -216,14 +216,20 @@ public class EODInterestAccrualService {
             LocalDate accrualStartDate = loan.getLastEodDate() != null ? loan.getLastEodDate() :
                     accrualRecordModel != null ? accrualRecordModel.getAccrualDate() : loan.getDisburseDate().toLocalDateTime().toLocalDate();
 
-            LocalDate accrualDate = LocalDate.now();
+            //We should trigger from core-banking start date
+            LocalDate accrualDate = eodLogDataDto.getCoreBankingDate();
+
+            //If the accrual start date passed in is in the past... return
 
             Long daysToAccrue = Math.max(ChronoUnit.DAYS.between(accrualStartDate,
                     accrualDate), 1);
 
 
-            // EOD accrual already successfully processed no need to run again...
-            if (accrualRecordModel != null && accrualDate.equals(accrualRecordModel.getAccrualDate())) {
+            /*
+                EOD accrual already successfully processed no need to run again...
+                If the accrual start date passed in is in the past... return
+             */
+            if ((accrualDate.isBefore(accrualStartDate) || accrualDate.equals(accrualStartDate))) {
                 eodStatus = EODStatusEnum.Successful.name();
                 eodMessage.append(String.format(
                         "\nEodActivitiesService | Skipping | Interest accrual for loan :%s already Successfully processed", loan.getLoanAccount()));
@@ -395,7 +401,7 @@ public class EODInterestAccrualService {
                 EODAccrualRecordModel eodAccrualRecord = new EODAccrualRecordModel();
                 eodAccrualRecord.setLoanId(loan.getLoanId());
                 eodAccrualRecord.setRepaymentScheduleId(dueRepayment.getId());
-                eodAccrualRecord.setAccrualDate(LocalDate.now());
+                eodAccrualRecord.setAccrualDate(accrualDate);
                 eodAccrualRecord.setAmount(interestAccruedToBePosted);
                 eodAccrualRecord.setStatus(EODStatusEnum.Successful);
                 eodAccrualRecord.setDescription(successMessageLog);
@@ -420,7 +426,7 @@ public class EODInterestAccrualService {
                 eodLogDataDto.setLogObjects(List.of(eodLogObjectDto));
 
                 //Capture last successful accrual run date
-                loan.setLastEodDate(LocalDate.now());
+                loan.setLastEodDate(accrualDate);
                 loanRepository.save(loan);
 
                 dueRepayment.setInterestAccrued(dueRepayment.getInterestAccrued() != null ? dueRepayment.getInterestAccrued().add(interestAccruedToBePosted) : interestAccruedToBePosted);
@@ -441,7 +447,7 @@ public class EODInterestAccrualService {
             if (dueRepayment != null) {
                 eodAccrualRecord.setRepaymentScheduleId(dueRepayment.getId());
             }
-            eodAccrualRecord.setAccrualDate(LocalDate.now());
+            eodAccrualRecord.setAccrualDate(eodLogDataDto.getCoreBankingDate());
             eodAccrualRecord.setAmount(interestAccruedToBePosted);
             eodAccrualRecord.setStatus(EODStatusEnum.Failed);
             eodAccrualRecord.setDescription(
@@ -504,6 +510,7 @@ public class EODInterestAccrualService {
         eodLogDataDtoTemplate.setLogLevel("Info");
         eodLogDataDtoTemplate.setTotalCount(totalCount);
         eodLogDataDtoTemplate.setSortCode(eodRunTriggerDto.getSortCode());
+        eodLogDataDtoTemplate.setCoreBankingDate(eodRunTriggerDto.getCoreBankingDate());
         eodLogDataDtoTemplate.setRetry(eodRunTriggerDto.isRetry());
 
         eodLogDataDtoTemplate.setActivityId(eodRunTriggerDto.getActivityId());

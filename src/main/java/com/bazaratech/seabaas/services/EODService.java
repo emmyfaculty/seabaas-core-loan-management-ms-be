@@ -82,22 +82,7 @@ public class EODService {
                 log.info("EodActivitiesService | STARTED");
 
                 try {
-                        //Return disbursed loans
-                        List<LoanModel> disbursedLoans = loanRepository.findAllByStatus(LoanStatus.DISBURSED);
 
-                        List<OverdraftContractModel> activeOverdraftContracts = overdraftContractRepository
-                                .findAllByStatus(OverdraftContractStatus.ACTIVE);
-
-                        AuditMetaInfoDto auditMetaInfoDto = new AuditMetaInfoDto();
-
-                        disbursedLoans.forEach(this::loanPerformance);
-
-                        updateLoanRepaymentStatus();
-
-                        List<LoanRepaymentScheduleModel> loansDueForRepayment = loanRepaymentScheduleRepository
-                                .findAllUnpaidSchedules();
-
-                        processScheduledDisbursement(loanMap, httpServletRequest, auditMetaInfoDto);
 
                         Map<UUID, ProductResponseDto> inMemoryProductCache = new HashMap<>();
 
@@ -120,6 +105,23 @@ public class EODService {
                                 .filter(eodTrigger ->
                                         eodTrigger.getActivityName().equalsIgnoreCase(EOD_OVERDRAFT_CAPITALIZATION))
                                 .findFirst().orElse(null);
+
+                        //Return disbursed loans
+                        List<LoanModel> disbursedLoans = loanRepository.findAllByStatus(LoanStatus.DISBURSED);
+
+                        List<OverdraftContractModel> activeOverdraftContracts = overdraftContractRepository
+                                .findAllByStatus(OverdraftContractStatus.ACTIVE);
+
+                        AuditMetaInfoDto auditMetaInfoDto = new AuditMetaInfoDto();
+
+                        disbursedLoans.forEach(loan -> loanPerformance(loan, eodRequestDto.get(0).getCoreBankingDate()));
+
+                        updateLoanRepaymentStatus(eodRequestDto.get(0).getCoreBankingDate());
+
+                        List<LoanRepaymentScheduleModel> loansDueForRepayment = loanRepaymentScheduleRepository
+                                .findAllUnpaidSchedules();
+
+                        processScheduledDisbursement(loanMap, httpServletRequest, auditMetaInfoDto);
 
                         CompletableFuture<Void> loanInterestAccrual = null;
                         CompletableFuture<Void> overdraftInterestAccrual = null;
@@ -170,7 +172,9 @@ public class EODService {
 
         }
 
-        private void updateLoanRepaymentStatus() {
+        private void updateLoanRepaymentStatus(LocalDate coreBankingDate) {
+
+
 
                 List<LoanRepaymentScheduleModel> loansSchedules = loanRepaymentScheduleRepository.findAll();
 
@@ -191,8 +195,8 @@ public class EODService {
 
                                                 } else {
 
-                                                        if (schedule.getDueDate().isBefore(LocalDate.now())
-                                                                        && schedule.getGracePeriod().isAfter(LocalDate.now())) {
+                                                        if ((schedule.getDueDate().isBefore(coreBankingDate) || schedule.getDueDate().equals(coreBankingDate))
+                                                                        && schedule.getGracePeriod().isAfter(coreBankingDate)) {
 
                                                                 schedule.setPaymentStatus(LoanRepaymentStatus.DUE);
                                                                 loanRepaymentScheduleRepository.save(schedule);
@@ -203,9 +207,10 @@ public class EODService {
                                                                         + "]"
                                                                         + " | SCHEDULE ID [" + schedule.getId() + "]");
 
-                                                        } else if (schedule.getGracePeriod().isBefore(LocalDate.now())) {
+                                                        } else if (schedule.getGracePeriod().isBefore(coreBankingDate)) {
 
                                                                 schedule.setPaymentStatus(LoanRepaymentStatus.LATE);
+                                                                loanRepaymentScheduleRepository.save(schedule);
                                                                 processPenalties(schedule);
 
 
@@ -482,7 +487,7 @@ public class EODService {
                 });
         }
 
-        private void loanPerformance(LoanModel loan) {
+        private void loanPerformance(LoanModel loan, LocalDate coreBankingDate) {
 
                 LoanRepaymentScheduleModel oldestLoanSchedule = loanRepaymentScheduleRepository
                                 .findOldestUnpaidSchedule(loan.getLoanId());
@@ -496,8 +501,8 @@ public class EODService {
                                         ? oldestLoanSchedule.getGracePeriod()
                                         : oldestLoanSchedule.getDueDate();
 
-                        if (performanceClassificationDate.isBefore(LocalDate.now())) {
-                                dpd = (int) ChronoUnit.DAYS.between(performanceClassificationDate, LocalDateTime.now());
+                        if (performanceClassificationDate.isBefore(coreBankingDate)) {
+                                dpd = (int) ChronoUnit.DAYS.between(performanceClassificationDate, coreBankingDate);
                         }
 
                         PerformanceConfigurationModel performanceConfiguration = performanceConfigurationRepository

@@ -25,5 +25,7 @@ public class Configurations {
 
     @Value("${proc.disbursedStatus}")
     private String disbursedStatus;
+    @Value("${spring.redis.lock-expiration-in-seconds}")
+    private String lockExpirationInSeconds;
 
 }

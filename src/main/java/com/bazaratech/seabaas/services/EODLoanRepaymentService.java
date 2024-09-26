@@ -915,6 +915,7 @@ public class EODLoanRepaymentService {
 
                 eodLogDataDtoTemplate.setActivityId(eodRunTriggerDto.getActivityId());
                 eodLogDataDtoTemplate.setActivityName(activityName);
+                eodLogDataDtoTemplate.setCoreBankingDate(eodRunTriggerDto.getCoreBankingDate());
                 eodLogDataDtoTemplate.setRetry(eodRunTriggerDto.isRetry());
 
                 // Log EOD session start
@@ -937,7 +938,6 @@ public class EODLoanRepaymentService {
 
                 try {
                         EODLogDto eodLogDto = new EODLogDto();
-
                         eodLogDataDto.setTimeStamp(LocalDateTime.now());
                         eodLogDto.setLogData(List.of(eodLogDataDto));
 
