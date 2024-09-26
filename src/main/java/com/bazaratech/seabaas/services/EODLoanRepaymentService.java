@@ -1177,34 +1177,19 @@ public class EODLoanRepaymentService {
 
                 try {
 
-                        Optional<AccountingEntryDto> accountingEntry = CommonUtil.findAccountingEntryByEventName(
-                                        productResponseDto.getResponseData().getAccountingEntry(),
-                                        AccountEventEnum.PrincipalRepayment);
-
                         BigDecimal totalPaymentAmount = principalAmount.add(interestAmount);
 
-                        accountingEntry.get().getAccountingEntryLedgers().forEach(ledger -> {
 
-                                if (ledger.getType().equalsIgnoreCase("Credit")) {
-                                        if (StringUtils.isBlank(ledger.getAccountNumber())) {
-                                                throw new InternalErrorException(String.format(
-                                                                "Principal Repayment Ledger for loan :%s on loan product: %s is missing",
-                                                                loan.getLoanAccount(),
-                                                                productResponseDto.getResponseData().getName()));
-                                        }
+                        CreditEntries creditEntry = CreditEntries.builder()
+                                        .creditAccountNumber(loan.getLoanAccount())
+                                        .creditNarration("Principal Payment - Loan "
+                                                        + loan.getProductName() + " - Loan Ref "
+                                                        + loan.getLoanAccount())
+                                        .creditAmount(principalAmount)
+                                        .build();
 
-                                        CreditEntries creditEntry = CreditEntries.builder()
-                                                        .creditAccountNumber(ledger.getAccountNumber())
-                                                        .creditNarration("Principal Payment - Loan "
-                                                                        + loan.getProductName() + " - Loan Ref "
-                                                                        + loan.getLoanAccount())
-                                                        .creditAmount(principalAmount)
-                                                        .build();
+                        creditEntries.add(creditEntry);
 
-                                        creditEntries.add(creditEntry);
-                                }
-
-                        });
 
                         Optional<AccountingEntryDto> interestAccountingEntry = CommonUtil
                                         .findAccountingEntryByEventName(
@@ -1220,15 +1205,17 @@ public class EODLoanRepaymentService {
                                                                 productResponseDto.getResponseData().getName()));
                                         }
 
-                                        CreditEntries creditEntry = CreditEntries.builder()
+                                        if(interestAmount.compareTo(BigDecimal.ZERO) > 0) {
+                                                CreditEntries interestCreditEntry = CreditEntries.builder()
                                                         .creditAccountNumber(ledger.getAccountNumber())
                                                         .creditNarration("Interest Payment - Loan "
-                                                                        + loan.getProductName() + " - Loan Ref "
-                                                                        + loan.getLoanAccount())
+                                                                + loan.getProductName() + " - Loan Ref "
+                                                                + loan.getLoanAccount())
                                                         .creditAmount(interestAmount)
                                                         .build();
 
-                                        creditEntries.add(creditEntry);
+                                                creditEntries.add(interestCreditEntry);
+                                        }
                                 }
 
                         });
