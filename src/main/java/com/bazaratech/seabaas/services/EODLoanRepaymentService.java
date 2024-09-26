@@ -937,7 +937,6 @@ public class EODLoanRepaymentService {
 
                 try {
                         EODLogDto eodLogDto = new EODLogDto();
-
                         eodLogDataDto.setTimeStamp(LocalDateTime.now());
                         eodLogDto.setLogData(List.of(eodLogDataDto));
 

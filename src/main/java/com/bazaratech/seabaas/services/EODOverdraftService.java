@@ -1,7 +1,6 @@
 package com.bazaratech.seabaas.services;
 
 import com.bazaratech.seabaas.client.account.balances.OpeningAndCloseingBalanceClient;
-import com.bazaratech.seabaas.client.account.balances.OpeningAndClosingBalanceDto;
 import com.bazaratech.seabaas.client.account.management.AccountManagementClient;
 import com.bazaratech.seabaas.client.account.management.AccountUpdateRequestDto;
 import com.bazaratech.seabaas.client.account.management.AccountUpdateResponseDto;
@@ -42,8 +41,6 @@ import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.core.task.AsyncTaskExecutor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Service;
-import org.springframework.web.bind.annotation.PathVariable;
-import org.springframework.web.bind.annotation.RequestHeader;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
@@ -297,7 +294,7 @@ public class EODOverdraftService {
                                 boolean executorIsLast = activeOverdraftSessions.size() - 1 == count[0];
                                 EODOverdraftLogObjectDto eodLogObjectDto = new EODOverdraftLogObjectDto();
 
-                                overdraftSessionModel = updateOverdraftTenorExpiryStateBasedOnRolloverSpecification(overdraftSessionModel);
+                                overdraftSessionModel = updateOverdraftTenorExpiryStateBasedOnRolloverSpecification(overdraftSessionModel, eodLogDataDtoAccrual.getCoreBankingDate());
 
                                 OverdraftContractModel overdraftContract = overdraftContractRepository.findById(overdraftSessionModel.getOverdraftId()).orElse(null);
 
@@ -311,7 +308,7 @@ public class EODOverdraftService {
                                         }
 
                                         OverdraftAccrualTransactionProcessingResult result = overdraftInterestAccrual(
-                                                overdraftSessionModel, overdraftContract);
+                                                overdraftSessionModel, overdraftContract, eodLogDataDtoAccrual.getCoreBankingDate());
 
                                         AccrualTransactionProcessingResult txnResult = result.getTransactionProcessingResult();
                                         BigDecimal calculatedInterest = result.getInterestAccrued();
@@ -340,7 +337,7 @@ public class EODOverdraftService {
 
                                                 EODOverdraftRecordModel eodOverdraftRecordmodel = new EODOverdraftRecordModel();
                                                 eodOverdraftRecordmodel.setOverdraftContractId(overdraftContract.getId());
-                                                eodOverdraftRecordmodel.setAccrualDate(LocalDate.now());
+                                                eodOverdraftRecordmodel.setAccrualDate(eodLogDataDtoAccrual.getCoreBankingDate());
                                                 eodOverdraftRecordmodel.setAmount(calculatedInterest);
                                                 eodOverdraftRecordmodel.setStatus(EODStatusEnum.Successful);
                                                 eodOverdraftRecordmodel.setDescription(successMessageLog);
@@ -381,7 +378,7 @@ public class EODOverdraftService {
 
                                         EODOverdraftRecordModel eodOverdraftRecordmodel = new EODOverdraftRecordModel();
                                         eodOverdraftRecordmodel.setOverdraftContractId(overdraftSessionModel.getOverdraftId());
-                                        eodOverdraftRecordmodel.setAccrualDate(LocalDate.now());
+                                        eodOverdraftRecordmodel.setAccrualDate(eodLogDataDtoAccrual.getCoreBankingDate());
                                         eodOverdraftRecordmodel.setAmount(BigDecimal.ZERO);
                                         eodOverdraftRecordmodel.setStatus(EODStatusEnum.Failed);
                                         eodOverdraftRecordmodel.setDescription(e.getLocalizedMessage());
@@ -430,7 +427,7 @@ public class EODOverdraftService {
 
         }
 
-        private OverdraftSessionModel updateOverdraftTenorExpiryStateBasedOnRolloverSpecification(OverdraftSessionModel overdraftSession) {
+        private OverdraftSessionModel updateOverdraftTenorExpiryStateBasedOnRolloverSpecification(OverdraftSessionModel overdraftSession, LocalDate coreBankingDate) {
 
                 try {
 
@@ -444,7 +441,7 @@ public class EODOverdraftService {
                         }
 
                         // check for overdraft tenor expiry and deal based on the rollover specification
-                        if (overdraftSession.getDueDate().isBefore(LocalDate.now())) {
+                        if (overdraftSession.getDueDate().isBefore(coreBankingDate)) {
                                 // OverdraftContractModel overdraftContract = overdraftContractRepository
                                 // .getReferenceById(overdraftSession.getOverdraftId());
                                 overdraftSession.setStatus("INACTIVE");
@@ -466,13 +463,13 @@ public class EODOverdraftService {
                                                 overdraftContract.getDueDateDurationValue(),
                                                 overdraftContract.getDueDateDuration());
                                         newOverdraftSessionModel
-                                                .setDueDate(LocalDate.now()
+                                                .setDueDate(coreBankingDate
                                                         .plusDays(dayDiff.longValue()));
                                         newOverdraftSessionModel.setStatus("ACTIVE");
                                         newOverdraftSessionModel
                                                 .setDateCreated(new Timestamp(
                                                         System.currentTimeMillis()));
-                                        newOverdraftSessionModel.setLastEodDate(LocalDate.now());
+                                        newOverdraftSessionModel.setLastEodDate(coreBankingDate);
                                         overdraftSession = overdraftSessionRepository.save(newOverdraftSessionModel);
 
                                         log.info("verdraft Tenure expiry | Overdraft contract has expired");
@@ -524,7 +521,7 @@ public class EODOverdraftService {
                                                         ResponseEntity<AccountUpdateResponseDto> response = accountManagementClient
                                                                 .updateAccount(accountUpdateRequestDto,
                                                                         CommonUtil.getCurrentUserToken());
-                                                        
+
                                                         log.info("Overdraft Tenure expiry | Account Update Response: {}",
                                                                         objectMapper.writeValueAsString(
                                                                                 response));
@@ -584,13 +581,13 @@ public class EODOverdraftService {
                                                         overdraftContract.getDueDateDurationValue(),
                                                         overdraftContract.getDueDateDuration());
                                                 newOverdraftSessionModel
-                                                        .setDueDate(LocalDate.now()
+                                                        .setDueDate(coreBankingDate
                                                                 .plusDays(dayDiff.longValue()));
                                                 newOverdraftSessionModel.setStatus("ACTIVE");
                                                 newOverdraftSessionModel
                                                         .setDateCreated(new Timestamp(
                                                                 System.currentTimeMillis()));
-                                                newOverdraftSessionModel.setLastEodDate(LocalDate.now());
+                                                newOverdraftSessionModel.setLastEodDate(coreBankingDate);
 
                                                 overdraftSession = overdraftSessionRepository.save(newOverdraftSessionModel);
                                         } else {
@@ -700,7 +697,7 @@ public class EODOverdraftService {
         }
 
         public OverdraftAccrualTransactionProcessingResult overdraftInterestAccrual(
-                OverdraftSessionModel overdraftSession, OverdraftContractModel overdraftContract) {
+                OverdraftSessionModel overdraftSession, OverdraftContractModel overdraftContract, LocalDate coreBankingDate) {
 
                 AccrualTransactionProcessingResult txnJournalProcessingResult = null;
 
@@ -753,9 +750,8 @@ public class EODOverdraftService {
 
 
 
-
                 // EOD accrual already successfully processed no need to run again...
-                if(accrualRecordModel != null && accrualStartDate.equals(LocalDate.now())) {
+                if((accrualStartDate.equals(coreBankingDate) || coreBankingDate.isBefore(accrualStartDate))) {
 
 
                         return OverdraftAccrualTransactionProcessingResult.builder()
@@ -766,7 +762,7 @@ public class EODOverdraftService {
 
                 try {
                         // Calculate penal interest if loan is overdue
-                        if (overdraftSession.getDueDate().isBefore(LocalDate.now())) {
+                        if (overdraftSession.getDueDate().isBefore(coreBankingDate)) {
                                 LocalDate penalRateCountStartDate = overdraftSession.getDueDate();
                                 if (overdraftSession.getLastEodDate() != null && overdraftSession.getLastEodDate().isAfter(overdraftSession.getDueDate())) {
                                         penalRateCountStartDate = overdraftSession.getLastEodDate();
@@ -774,7 +770,7 @@ public class EODOverdraftService {
 
                                 BigDecimal daysPastDue = BigDecimal
                                                 .valueOf(ChronoUnit.DAYS.between(
-                                                                penalRateCountStartDate, LocalDate.now()));
+                                                                penalRateCountStartDate, coreBankingDate));
 
                                 BigDecimal penalInterest = ((overdraftContract.getPenalRate()
                                                 .divide(BigDecimal.valueOf(100), DECIMAL_RESOLUTION,
@@ -807,7 +803,7 @@ public class EODOverdraftService {
                 try {
                         interestPeriod = BigDecimal.valueOf(ChronoUnit.DAYS
                                         .between(accrualStartDate,
-                                                        LocalDate.now()));
+                                                coreBankingDate));
 
                         overdraftInterest = ((overdraftContract.getInterestRate()
                                         .divide(BigDecimal.valueOf(100), DECIMAL_RESOLUTION,
@@ -820,7 +816,7 @@ public class EODOverdraftService {
                         overdraftSession.setAccruedInterest(
                                         overdraftSession.getAccruedInterest().add(overdraftInterest));
                         overdraftSession.setDateUpdated(new Timestamp(System.currentTimeMillis()));
-                        overdraftSession.setLastEodDate(LocalDate.now());
+                        overdraftSession.setLastEodDate(coreBankingDate);
 
                         if (overdraftInterest.compareTo(BigDecimal.ZERO) > 0) {
                                 txnJournalProcessingResult = postJournalInterestAccrual(overdraftContract,
@@ -864,6 +860,7 @@ public class EODOverdraftService {
                 eodLogDataDtoTemplate.setTotalCount(totalCount);
                 eodLogDataDtoTemplate.setSortCode(eodRunTriggerDto.getSortCode());
                 eodLogDataDtoTemplate.setRetry(eodRunTriggerDto.isRetry());
+                eodLogDataDtoTemplate.setCoreBankingDate(eodRunTriggerDto.getCoreBankingDate());
 
                 eodLogDataDtoTemplate.setActivityId(eodRunTriggerDto.getActivityId());
                 eodLogDataDtoTemplate.setActivityName(activityName);
