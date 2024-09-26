@@ -767,6 +767,7 @@ public class EODOverdraftService {
                                 if (overdraftSession.getLastEodDate() != null && overdraftSession.getLastEodDate().isAfter(overdraftSession.getDueDate())) {
                                         penalRateCountStartDate = overdraftSession.getLastEodDate();
 
+
                                 }
 
                                 BigDecimal daysPastDue = BigDecimal
