@@ -129,6 +129,7 @@ spring:
     redis:
         host: ${REDIS_CACHE_URL:localhost}
         port: ${REDIS_CACHE_PORT:6379}
+        lock-expiration-in-seconds: ${REDIS_CACHE_LOCK_EXPIRATION_IN_SECONDS:300}
     kafka:
         consumer:
             bootstrap-servers: localhost:9092

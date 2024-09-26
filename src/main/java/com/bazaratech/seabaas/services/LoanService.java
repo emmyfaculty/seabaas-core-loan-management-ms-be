@@ -47,10 +47,12 @@ import org.springframework.beans.BeanWrapperImpl;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.redis.core.RedisTemplate;
 import org.springframework.http.HttpStatus;
 import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+
 import java.lang.reflect.Field;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
@@ -60,6 +62,7 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.*;
+import java.util.concurrent.TimeUnit;
 import java.util.stream.Collectors;
 
 import static com.bazaratech.seabaas.util.CommonUtil.*;
@@ -109,6 +112,7 @@ public class LoanService {
     ObligorLimitResponseDto obligorLimitResponseDto = new ObligorLimitResponseDto();
     private final CommonUtil commonUtil;
     private CustomerManagementClient customerManagementClient;
+    private final RedisTemplate<String, String> redisTemplate;
 
     @Autowired
     public LoanService(LoanRepository loanRepository, LoanRequestRepository loanRequestRepository, OverdraftContractRepository overdraftContractRepository,
@@ -121,7 +125,7 @@ public class LoanService {
                        LoanRepaymentScheduleService loanRepaymentScheduleService, PropConfigs propConfigs, CustomerProfileRetrieverService customerProfileRetrieverService,
                        LoanOutstandingBalanceCalculator loanOutstandingBalanceCalculator, WaiverRequestRepository waiverRequestRepository, InvestmentCashLockClient investmentCashLockClient,
                        CustomerObligorLimitRepository customerObligorLimitRepository, CustomerGroupObligorLimitRepository customerGroupObligorLimitRepository, CollateralDocumentsClient collateralDocumentsClient, AdditionalFacilityDetailsRepo additionalFacilityDetailsRepo, AccountRetrieverClient accountRetrieverClient,
-                       final CommonUtil commonUtil, CustomerManagementClient customerManagementClient) {
+                       final CommonUtil commonUtil, CustomerManagementClient customerManagementClient, RedisTemplate<String, String> redisTemplate) {
         this.loanRepository = loanRepository;
         this.supportingDocumentRepository = supportingDocumentRepository;
         this.overdraftContractRepository = overdraftContractRepository;
@@ -151,6 +155,7 @@ public class LoanService {
         this.accountRetrieverClient = accountRetrieverClient;
         this.commonUtil = commonUtil;
         this.customerManagementClient = customerManagementClient;
+        this.redisTemplate = redisTemplate;
     }
 
     @SneakyThrows
@@ -626,7 +631,7 @@ public class LoanService {
                 systemsAuditUtil.populateUnsuccessfulCall(auditLogPublisherService, changedFieldsNode == null ? "" : mapper.writeValueAsString(changedFieldsNode.get("newData")),
                         changedFieldsNode == null ? "" : mapper.writeValueAsString(changedFieldsNode.get("oldData")), startTime, "Loan Modification Request", "",
                         "", "", loan == null ? "" : loan.getLoanAccount(), request.getLoan().getPrincipal().toString(),
-                        loan == null ? "" :loan.getProductName(), loan == null ? "" : loan.getCustomerNumber(), loan == null ? "" : loan.getAcctNo(), httpServletRequest);
+                        loan == null ? "" : loan.getProductName(), loan == null ? "" : loan.getCustomerNumber(), loan == null ? "" : loan.getAcctNo(), httpServletRequest);
             } catch (Exception ex) {
                 log.info("LoanService | modifyLoan | Exception: {}", ex.getLocalizedMessage());
             }
@@ -910,7 +915,6 @@ public class LoanService {
                 emailNotificationService.sendEmailNotificationOnLoanRejectionAction(loanRequestModel);
 
 
-
                 commonUtil.logLoanActivities(loanId, "REJECTED", "Loan modification request rejected by " + userProfile.getFirstname(), userProfile, "CLOSED-REQUEST", loanActivityRepository);
 
                 systemsAuditUtil.populateSuccessCall(auditLogPublisherService, mapper.writeValueAsString(changedColumnNode.get("newData")), mapper.writeValueAsString(changedColumnNode.get("oldData")), startTime, "Rejection of a loan modification request", "",
@@ -1048,7 +1052,7 @@ public class LoanService {
             product = retrieveProductDetails.retrieveProductDetails(updatedLoan.getProductId());
             BigDecimal obligorLimit = retrieveProductDetails.retrieveGlobalObligorLimit(CUSTOMER_CATEGORY, "Bearer " + token);
 
-            commonUtil.customerWithinAllowedObligorLimit( request.getLoan(), obligorLimit, true);
+            commonUtil.customerWithinAllowedObligorLimit(request.getLoan(), obligorLimit, true);
 
             LoanResponseBodyDto loanResponse;
             LoanDto originalLoanDto;
@@ -1091,7 +1095,7 @@ public class LoanService {
                         throw new BadRequestException("The currency of the selected product does not match the provided currency.");
                     }
                     if (request.getLoan().getIsMoratoriumReq() && request.getLoan().getMoratoriumValue() <= 0) {
-                       log.error("LoanService | updateLoan | The moratorium value must be greater than 0.");
+                        log.error("LoanService | updateLoan | The moratorium value must be greater than 0.");
                         throw new BadRequestException("The moratorium value must be greater than 0.");
                     }
 
@@ -1119,12 +1123,12 @@ public class LoanService {
                         }
                         ObjectNode changedValuesNode = commonUtil.getChangedFieldsV2(originalLoanDto, updatedLoan);
                         String changedValues = mapper.writeValueAsString(changedValuesNode);
-    //                    if (!loanMap.isEmpty()) {
-    //                        existingLoanRequest.setChangedColumns(loanMap.toString());
-    //                        log.info("LoanService | updateLoan | Changed fields: {}", loanMap);
-    //                    }
-                            existingLoanRequest.setChangedColumns(changedValues);
-                            log.info("LoanService | updateLoan | Changed fields: {}", changedValues);
+                        //                    if (!loanMap.isEmpty()) {
+                        //                        existingLoanRequest.setChangedColumns(loanMap.toString());
+                        //                        log.info("LoanService | updateLoan | Changed fields: {}", loanMap);
+                        //                    }
+                        existingLoanRequest.setChangedColumns(changedValues);
+                        log.info("LoanService | updateLoan | Changed fields: {}", changedValues);
 
                         loanResponse = commonUtil.getLoanResponseBodyDto(loanRequestRepository.save(existingLoanRequest));
 
@@ -1193,64 +1197,83 @@ public class LoanService {
 
     @SneakyThrows
     public ResponseBodyWrapperDto<LoanResponseBodyDto> confirmLoanAction(LoanCheckerRequestDto request) {
+        LoanResponseBodyDto loanResponse = new LoanResponseBodyDto();
         mapper.registerModule(new JavaTimeModule());
         UserProfileDto userProfile = CommonUtil.getCurrentUserProfile();
         String token = CommonUtil.getCurrentUserToken();
         HttpServletRequest httpServletRequest = CommonUtil.getCurrentHttpServletRequest();
+        String lockKey = "transactionLock:" + request.getRequestId();
+        String lockValue = String.format("%s %s", userProfile.getFirstname(), userProfile.getLastname()); // Could also be a unique ID to identify the authorizer/thread
+        long expireTime = Long.parseLong(propConfigs.getLockExpirationInSeconds()); // lock expiration time (seconds)
 
-        LoanRequestModel existingLoanRequest = loanRequestRepository.findByRequestIdAndApplicationStageAndRequestStatusAndIsLoanRequestOrderByDateCreatedDesc(request.getRequestId(), LoanActivityState.IN_REVIEW, RequestStatusEnum.ACTIVE, true)
-                .orElseThrow(() -> new NotFoundException("Loan request with Application State[IN_REVIEW] and request Id:" + request.getRequestId() + " not found"));
+        boolean isLocked = acquireLock(lockKey, lockValue, expireTime, TimeUnit.SECONDS, redisTemplate);
 
-        if (!existingLoanRequest.getLoanRequestType().equals(LoanRequestType.BOOKING)) {
-            throw new BadRequestException("Loan Request Type is not Booking");
+        if (isLocked) {
+            try {
+                log.info(lockValue + " is reviewing this loan request: " + request.getRequestId());
+
+                LoanRequestModel existingLoanRequest = loanRequestRepository.findByRequestIdAndApplicationStageAndRequestStatusAndIsLoanRequestOrderByDateCreatedDesc(request.getRequestId(), LoanActivityState.IN_REVIEW, RequestStatusEnum.ACTIVE, true)
+                        .orElseThrow(() -> new NotFoundException("Loan request with Application State[IN_REVIEW] and request Id:" + request.getRequestId() + " not found"));
+
+                if (!existingLoanRequest.getLoanRequestType().equals(LoanRequestType.BOOKING)) {
+                    throw new BadRequestException("Loan Request Type is not Booking");
+                }
+
+                String branchCode = "HQ";
+                if (userProfile != null && userProfile.getBranch_code().size() > 0) {
+                    branchCode = extractBranchCode(userProfile.getBranch_code().get(0));
+                }
+                assert userProfile != null;
+                existingLoanRequest.setReviewedBy(String.format("%s %s", userProfile.getFirstname(), userProfile.getLastname()));
+                existingLoanRequest.setReviewedById(userProfile.getId());
+                existingLoanRequest.setReviewedDate(getCurrentTimestamp());
+                existingLoanRequest.setReviewer(String.format("%s %s", userProfile.getFirstname(), userProfile.getLastname()));
+                existingLoanRequest.setReviewerBranch(branchCode);
+
+                //Set up audit meta info for audit logging
+                AuditMetaInfoDto auditMetaInfoDto = new AuditMetaInfoDto();
+                auditMetaInfoDto.setCustomerName(existingLoanRequest.getCustomerName());
+                auditMetaInfoDto.setAccountNumber(existingLoanRequest.getAcctNo());
+                auditMetaInfoDto.setLoanAmount(existingLoanRequest.getPrincipal().toString());
+                auditMetaInfoDto.setLoanProductName(existingLoanRequest.getProductName());
+                auditMetaInfoDto.setInterestRate(existingLoanRequest.getInterestRate());
+                auditMetaInfoDto.setTenorValue(existingLoanRequest.getTenorValue());
+                auditMetaInfoDto.setTenorPeriod(existingLoanRequest.getTenorPeriod());
+
+                if (request.getApprovalStatus().equals(LoanActivityState.IN_ISSUE)) {
+                    existingLoanRequest.setApplicationStage(LoanActivityState.IN_ISSUE);
+                    existingLoanRequest.setStatus(LoanStatus.CLOSED_REJECTED);
+                    existingLoanRequest.setLastModifiedBy(String.format("%s %s", userProfile.getFirstname(), userProfile.getLastname()));
+                    existingLoanRequest.setLastModifiedById(userProfile.getId());
+                    existingLoanRequest.setLastModifiedDate(getCurrentTimestamp());
+                    LoanRequestModel updatedLoanRequest = loanRequestRepository.save(existingLoanRequest);
+
+                    // Generate & persist in-app notification event and send email notifications to borrower and initiator
+                    inAppNotificationService.generateInAppNotificationEvent(NotificationEventType.LOAN_APPROVAL_REJECTION_EVENT,
+                            false, existingLoanRequest.getRequestId());
+                    emailNotificationService.sendEmailNotificationOnLoanRejectionAction(existingLoanRequest);
+
+                    systemsAuditUtil.populateSuccessCall(auditLogPublisherService, mapper.writeValueAsString(auditMetaInfoDto), "", startTime, "Rejection of loan Booking", "",
+                            auditMetaInfoDto.getDebitAccountLedgers(), auditMetaInfoDto.getCreditAccountLedgers(), "", updatedLoanRequest.getPrincipal().toString(),
+                            updatedLoanRequest.getProductName(), updatedLoanRequest.getCustomerNumber(), updatedLoanRequest.getAcctNo(), httpServletRequest);
+                    return new ResponseBodyWrapperDto<>(createResponseStatusDto(), commonUtil.getLoanResponseBodyDto(updatedLoanRequest));
+                }
+
+
+                loanResponse = initiateDisbursementAndApproval(existingLoanRequest, request, auditMetaInfoDto);
+                systemsAuditUtil.populateSuccessCall(auditLogPublisherService, mapper.writeValueAsString(auditMetaInfoDto), "", startTime, "New Booking", "",
+                        auditMetaInfoDto.getDebitAccountLedgers(), auditMetaInfoDto.getCreditAccountLedgers(), loanResponse.getLoanAccount(), existingLoanRequest.getPrincipal().toString(),
+                        existingLoanRequest.getProductName(), existingLoanRequest.getCustomerNumber(), existingLoanRequest.getAcctNo(), httpServletRequest);
+
+            } finally {
+                // Release the lock after processing
+                releaseLock(lockKey, lockValue, redisTemplate);
+            }
+        } else {
+            log.info(lockValue + " could not acquire the lock for loan request: " + request.getRequestId());
+            throw new NotFoundException(lockValue + " could not acquire the lock for loan request: " + request.getRequestId());
         }
 
-        String branchCode = "HQ";
-        if (userProfile != null && userProfile.getBranch_code().size() > 0) {
-            branchCode = extractBranchCode(userProfile.getBranch_code().get(0));
-        }
-        assert userProfile != null;
-        existingLoanRequest.setReviewedBy(String.format("%s %s", userProfile.getFirstname(), userProfile.getLastname()));
-        existingLoanRequest.setReviewedById(userProfile.getId());
-        existingLoanRequest.setReviewedDate(getCurrentTimestamp());
-        existingLoanRequest.setReviewer(String.format("%s %s", userProfile.getFirstname(), userProfile.getLastname()));
-        existingLoanRequest.setReviewerBranch(branchCode);
-
-        //Set up audit meta info for audit logging
-        AuditMetaInfoDto auditMetaInfoDto = new AuditMetaInfoDto();
-        auditMetaInfoDto.setCustomerName(existingLoanRequest.getCustomerName());
-        auditMetaInfoDto.setAccountNumber(existingLoanRequest.getAcctNo());
-        auditMetaInfoDto.setLoanAmount(existingLoanRequest.getPrincipal().toString());
-        auditMetaInfoDto.setLoanProductName(existingLoanRequest.getProductName());
-        auditMetaInfoDto.setInterestRate(existingLoanRequest.getInterestRate());
-        auditMetaInfoDto.setTenorValue(existingLoanRequest.getTenorValue());
-        auditMetaInfoDto.setTenorPeriod(existingLoanRequest.getTenorPeriod());
-
-        if (request.getApprovalStatus().equals(LoanActivityState.IN_ISSUE)) {
-            existingLoanRequest.setApplicationStage(LoanActivityState.IN_ISSUE);
-            existingLoanRequest.setStatus(LoanStatus.CLOSED_REJECTED);
-            existingLoanRequest.setLastModifiedBy(String.format("%s %s", userProfile.getFirstname(), userProfile.getLastname()));
-            existingLoanRequest.setLastModifiedById(userProfile.getId());
-            existingLoanRequest.setLastModifiedDate(getCurrentTimestamp());
-            LoanRequestModel updatedLoanRequest = loanRequestRepository.save(existingLoanRequest);
-
-            // Generate & persist in-app notification event and send email notifications to borrower and initiator
-            inAppNotificationService.generateInAppNotificationEvent(NotificationEventType.LOAN_APPROVAL_REJECTION_EVENT,
-                    false, existingLoanRequest.getRequestId());
-            emailNotificationService.sendEmailNotificationOnLoanRejectionAction(existingLoanRequest);
-
-            systemsAuditUtil.populateSuccessCall(auditLogPublisherService, mapper.writeValueAsString(auditMetaInfoDto), "", startTime, "Rejection of loan Booking", "",
-                    auditMetaInfoDto.getDebitAccountLedgers(), auditMetaInfoDto.getCreditAccountLedgers(), "", updatedLoanRequest.getPrincipal().toString(),
-                    updatedLoanRequest.getProductName(), updatedLoanRequest.getCustomerNumber(), updatedLoanRequest.getAcctNo(), httpServletRequest);
-            return new ResponseBodyWrapperDto<>(createResponseStatusDto(), commonUtil.getLoanResponseBodyDto(updatedLoanRequest));
-        }
-
-
-        LoanResponseBodyDto loanResponse = initiateDisbursementAndApproval(existingLoanRequest, request, auditMetaInfoDto);
-
-        systemsAuditUtil.populateSuccessCall(auditLogPublisherService, mapper.writeValueAsString(auditMetaInfoDto), "", startTime, "New Booking", "",
-                auditMetaInfoDto.getDebitAccountLedgers(), auditMetaInfoDto.getCreditAccountLedgers(), loanResponse.getLoanAccount(), existingLoanRequest.getPrincipal().toString(),
-                existingLoanRequest.getProductName(), existingLoanRequest.getCustomerNumber(), existingLoanRequest.getAcctNo(), httpServletRequest);
         return new ResponseBodyWrapperDto<>(createResponseStatusDto(), loanResponse);
 
     }
@@ -1319,7 +1342,7 @@ public class LoanService {
 
                 loanResponse = commonUtil.getLoanResponseBodyDto(updatedLoanRequest);
 
-                loanResponse.setLoanMaturityDate(Timestamp.valueOf(loanMap.getOrDefault("MaturityDate",null)));
+                loanResponse.setLoanMaturityDate(Timestamp.valueOf(loanMap.getOrDefault("MaturityDate", null)));
                 commonUtil.logLoanActivities(requestId, "DISBURSED", "Individual loan approved and disbursed by " + userProfile.getFirstname(), userProfile, "PERFORMING", loanActivityRepository);
             }
 
@@ -1336,7 +1359,7 @@ public class LoanService {
         }
     }
 
-    private void updateSupportingDocument(List<SupportingDocument> supportingDocuments, DocumentStatus status,  String reviewerFullName, UserProfileDto userProfile) {
+    private void updateSupportingDocument(List<SupportingDocument> supportingDocuments, DocumentStatus status, String reviewerFullName, UserProfileDto userProfile) {
 
         //Update supporting document status
         supportingDocuments.forEach(sd -> {
@@ -1348,6 +1371,7 @@ public class LoanService {
 
         supportingDocumentRepository.saveAll(supportingDocuments);
     }
+
     private void disburseTopUpForLoanModification(LoanRequestModel existingLoanRequest,
                                                   RequestReviewDto request,
                                                   AuditMetaInfoDto auditMetaInfoDto) {
@@ -1423,12 +1447,12 @@ public class LoanService {
                     .filter(LoanAssetModel::getIsCashCollateral)
                     .forEach(cashAsset -> lockInvestmentFunds(cashAsset, accessToken));
 
-                existingLoanRequest.setStatus(LoanStatus.APPROVED);
-                existingLoanRequest.setReviewedBy(userFullname);
-                existingLoanRequest.setReviewedById(user.getId());
-                existingLoanRequest.setReviewedDate(getCurrentTimestamp());
-                existingLoanRequest.setReviewerBranch(branchCode);
-                existingLoanRequest.setReviewerComment(comment);
+            existingLoanRequest.setStatus(LoanStatus.APPROVED);
+            existingLoanRequest.setReviewedBy(userFullname);
+            existingLoanRequest.setReviewedById(user.getId());
+            existingLoanRequest.setReviewedDate(getCurrentTimestamp());
+            existingLoanRequest.setReviewerBranch(branchCode);
+            existingLoanRequest.setReviewerComment(comment);
 
             if (!existingLoanRequest.isPlacement()) {
                 existingLoanRequest.setLoanAccount(loanAccountNumber);
@@ -1692,7 +1716,7 @@ public class LoanService {
             commonUtil.logLoanActivities(draft.getRequestId(), "MODIFIED", "Individual loan draft updated by " + userProfile.getFirstname(), userProfile, "REVIEW", loanActivityRepository);
 
             systemsAuditUtil.populateSuccessCall(auditLogPublisherService, mapper.writeValueAsString(changedValuesNode.get("newData")), mapper.writeValueAsString(changedValuesNode.get("oldData")), startTime, "update-loan-draft", "",
-                    "", "", "", request.getLoan().getPrincipal().toString(),loanResponse.getProductName(), "", request.getLoan().getAcctNo(), httpServletRequest);
+                    "", "", "", request.getLoan().getPrincipal().toString(), loanResponse.getProductName(), "", request.getLoan().getAcctNo(), httpServletRequest);
             return new ResponseBodyWrapperDto<>(createResponseStatusDto(), loanResponse);
 
         } catch (Exception e) {
@@ -1713,8 +1737,8 @@ public class LoanService {
         List<LoanResponseBodyDto> existingLoanDraft = loanRepository.findByIsLoanDraftAndRequestStatus(true, RequestStatusEnum.ACTIVE).stream()
                 .map(loanDraft -> {
                     LoanResponseBodyDto loanResponse = commonUtil.getLoanResponseBodyDto(loanDraft);
-                        systemsAuditUtil.populateSuccessCall(auditLogPublisherService, "", "", startTime, "View-drafts", loanMap.toString(),
-                                "", "", loanResponse.getLoanAccount(), loanDraft.getPrincipal().toString(), loanDraft.getProductName(), "", loanDraft.getAcctNo(), httpServletRequest);
+                    systemsAuditUtil.populateSuccessCall(auditLogPublisherService, "", "", startTime, "View-drafts", loanMap.toString(),
+                            "", "", loanResponse.getLoanAccount(), loanDraft.getPrincipal().toString(), loanDraft.getProductName(), "", loanDraft.getAcctNo(), httpServletRequest);
 
                     return loanResponse;
                 }).collect(Collectors.toList());
@@ -1761,7 +1785,7 @@ public class LoanService {
                     .map(loan -> commonUtil.getLoanResponseBodyDto(loan));
         else
             loanBody = loanRequestRepository.findAllByRequestStatus(pageable, RequestStatusEnum.ACTIVE)
-                    .map(loan -> commonUtil.getLoanResponseBodyDto(mapper.convertValue(loan,LoanModel.class)));
+                    .map(loan -> commonUtil.getLoanResponseBodyDto(mapper.convertValue(loan, LoanModel.class)));
 
         systemsAuditUtil.populateSuccessCall(auditLogPublisherService, "", "", startTime, "View all loans", loanMap.toString(),
                 "", "", "", "", "", "", "", httpServletRequest);
@@ -2135,19 +2159,19 @@ public class LoanService {
     }
 
     private void insertLoanAccountForPlacementType(LoanRequestModel loanRequestModel, ProductResponseDto product) {
-            if (product != null && product.getResponseData() != null) {
-                List<AccountingEntryDto> accountingEntries = product.getResponseData().getAccountingEntry();
+        if (product != null && product.getResponseData() != null) {
+            List<AccountingEntryDto> accountingEntries = product.getResponseData().getAccountingEntry();
 
-                if (accountingEntries != null) {
-                    Optional<String> accountNumber = accountingEntries.stream()
-                            .filter(entry -> entry.getAccountEvent() == AccountEventEnum.Disbursement)
-                            .flatMap(entry -> entry.getAccountingEntryLedgers().stream())
-                            .map(AccountingEntryDto.Ledger::getAccountNumber)
-                            .findFirst();
+            if (accountingEntries != null) {
+                Optional<String> accountNumber = accountingEntries.stream()
+                        .filter(entry -> entry.getAccountEvent() == AccountEventEnum.Disbursement)
+                        .flatMap(entry -> entry.getAccountingEntryLedgers().stream())
+                        .map(AccountingEntryDto.Ledger::getAccountNumber)
+                        .findFirst();
 
-                    accountNumber.ifPresent(loanRequestModel::setLoanAccount);
-                }
+                accountNumber.ifPresent(loanRequestModel::setLoanAccount);
             }
+        }
 
     }
 
