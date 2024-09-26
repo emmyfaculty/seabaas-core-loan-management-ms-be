@@ -82,6 +82,7 @@ public class EODService {
                 log.info("EodActivitiesService | STARTED");
 
                 try {
+
                         Map<UUID, ProductResponseDto> inMemoryProductCache = new HashMap<>();
 
                         EODRunTriggerDto eodRunTriggerLoanRepayment = eodRequestDto.stream()
@@ -171,6 +172,7 @@ public class EODService {
         }
 
         private void updateLoanRepaymentStatus(LocalDate coreBankingDate) {
+
 
                 List<LoanRepaymentScheduleModel> loansSchedules = loanRepaymentScheduleRepository.findAll();
 
