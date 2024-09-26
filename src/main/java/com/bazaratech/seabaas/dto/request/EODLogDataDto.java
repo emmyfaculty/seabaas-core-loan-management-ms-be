@@ -5,6 +5,7 @@ import java.time.LocalDateTime;
 import java.util.List;
 import java.io.Serializable;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
@@ -34,6 +35,7 @@ public class EODLogDataDto implements Serializable {
     private List<Object> logObjects;
     private String activityStatus;
     private LocalDateTime timeStamp;
+    @JsonIgnore
     private LocalDate coreBankingDate;
     private boolean hasActivityRunEnded;
     private boolean hasStageRunEnded;
