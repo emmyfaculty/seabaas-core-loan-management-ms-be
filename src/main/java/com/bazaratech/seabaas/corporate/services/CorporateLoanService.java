@@ -40,6 +40,7 @@ import org.springframework.beans.BeanWrapper;
 import org.springframework.beans.BeanWrapperImpl;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.redis.core.RedisTemplate;
 import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -53,6 +54,7 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.*;
+import java.util.concurrent.TimeUnit;
 import java.util.stream.Collectors;
 
 import static com.bazaratech.seabaas.util.CommonUtil.*;
@@ -101,6 +103,7 @@ public class CorporateLoanService {
     private final AdditionalFacilityDetailsRepo additionalFacilityDetailsRepo;
     private final CustomerProfileRetrieverService customerProfileRetrieverService;
     private final LoanTranchRepository loanTranchRepository;
+    private final RedisTemplate<String, String> redisTemplate;
 
     public ResponseBodyWrapperDto<LoanResponseBodyDto> createLoanRequest(RequestBodyWrapperDto request) {
         mapper.registerModule(new JavaTimeModule());
@@ -917,13 +920,23 @@ public class CorporateLoanService {
 
     @SneakyThrows
     public ResponseBodyWrapperDto<LoanResponseBodyDto> confirmLoanAction(LoanCheckerRequestDto request) {
+        LoanResponseBodyDto loanResponse = new LoanResponseBodyDto();
         mapper.registerModule(new JavaTimeModule());
-        LoanRequestModel existingLoanRequest = loanRequestRepository.findByRequestIdAndApplicationStageAndRequestStatusAndIsLoanRequestOrderByDateCreatedDesc(request.getRequestId(), LoanActivityState.IN_REVIEW, RequestStatusEnum.ACTIVE, true)
-                .orElseThrow(() -> new NotFoundException("Loan request with Application State[IN_REVIEW] and request Id:" + request.getRequestId() + " not found"));
-
-        UserProfileDto userProfile = getCurrentUserProfile();
+        UserProfileDto userProfile = CommonUtil.getCurrentUserProfile();
         String token = CommonUtil.getCurrentUserToken();
         HttpServletRequest httpServletRequest = CommonUtil.getCurrentHttpServletRequest();
+        String lockKey = "transactionLock:" + request.getRequestId();
+        String lockValue = String.format("%s %s", userProfile.getFirstname(), userProfile.getLastname()); // Could also be a unique ID to identify the authorizer/thread
+        long expireTime = Long.parseLong(propConfigs.getLockExpirationInSeconds()); // lock expiration time (seconds)
+
+        boolean isLocked = acquireLock(lockKey, lockValue, expireTime, TimeUnit.SECONDS, redisTemplate);
+
+        if (isLocked) {
+            try {
+                log.info(lockValue + " is reviewing this loan request: " + request.getRequestId());
+
+        LoanRequestModel existingLoanRequest = loanRequestRepository.findByRequestIdAndApplicationStageAndRequestStatusAndIsLoanRequestOrderByDateCreatedDesc(request.getRequestId(), LoanActivityState.IN_REVIEW, RequestStatusEnum.ACTIVE, true)
+                .orElseThrow(() -> new NotFoundException("Loan request with Application State[IN_REVIEW] and request Id:" + request.getRequestId() + " not found"));
 
         String branchCode = "HQ";
         if (userProfile != null && userProfile.getBranch_code().size() > 0) {
@@ -935,7 +948,6 @@ public class CorporateLoanService {
         existingLoanRequest.setReviewedDate(getCurrentTimestamp());
         existingLoanRequest.setReviewer(String.format("%s %s", userProfile.getFirstname(), userProfile.getLastname()));
         existingLoanRequest.setReviewerBranch(branchCode);
-
 
         //Set up audit meta info for audit logging
         AuditMetaInfoDto auditMetaInfoDto = new AuditMetaInfoDto();
@@ -968,13 +980,20 @@ public class CorporateLoanService {
             return new ResponseBodyWrapperDto<>(createResponseStatusDto(), responseBodyDto);
         }
 
-        LoanResponseBodyDto loanResponse = initiateDisbursementAndApproval(existingLoanRequest, request, propConfigs, auditMetaInfoDto);
+        loanResponse = initiateDisbursementAndApproval(existingLoanRequest, request, propConfigs, auditMetaInfoDto);
 
         systemsAuditUtil.populateSuccessCall(auditLogPublisherService, mapper.writeValueAsString(auditMetaInfoDto), "",
                 startTime, "New Booking", "", auditMetaInfoDto.getDebitAccountLedgers(),
                 auditMetaInfoDto.getCreditAccountLedgers(), loanResponse.getLoanAccount(), existingLoanRequest.getPrincipal().toString(),
                 existingLoanRequest.getProductName(), existingLoanRequest.getCustomerNumber(), existingLoanRequest.getAcctNo(), httpServletRequest);
-
+            } finally {
+                // Release the lock after processing
+                releaseLock(lockKey, lockValue, redisTemplate);
+            }
+        } else {
+            log.info(lockValue + " could not acquire the lock for loan request: " + request.getRequestId());
+            throw new NotFoundException(lockValue + " could not acquire the lock for loan request: " + request.getRequestId());
+        }
         return new ResponseBodyWrapperDto<>(createResponseStatusDto(), loanResponse);
 
     }

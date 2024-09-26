@@ -52,4 +52,7 @@ public class PropConfigs {
     @Value("${proc.threads}")
     String numberOfThreads;
 
+    @Value("${spring.redis.lock-expiration-in-seconds}")
+    private String lockExpirationInSeconds;
+
 }

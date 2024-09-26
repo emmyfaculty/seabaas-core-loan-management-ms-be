@@ -1,9 +1,5 @@
 package com.bazaratech.seabaas.util;
 
-import static com.bazaratech.seabaas.services.LoanService.ACTIVE;
-import static com.bazaratech.seabaas.services.LoanService.APPROVED;
-import static com.bazaratech.seabaas.util.DateTimeUtil.getCurrentTimestamp;
-
 import com.bazaratech.seabaas.client.account.opening.AccountOpeningRequestDto;
 import com.bazaratech.seabaas.client.account.retriever.AccountRetrieverClient;
 import com.bazaratech.seabaas.client.account.retriever.AccountRetrieverResponseDto;
@@ -19,14 +15,55 @@ import com.bazaratech.seabaas.client.user.RetrieveAllUsersByPermissionService;
 import com.bazaratech.seabaas.client.user.RetrieveUserDetailsService;
 import com.bazaratech.seabaas.client.user.UserProfileDto;
 import com.bazaratech.seabaas.configs.PropConfigs;
-import com.bazaratech.seabaas.dto.*;
+import com.bazaratech.seabaas.dto.AccountingEntryDto;
+import com.bazaratech.seabaas.dto.LoanDto;
+import com.bazaratech.seabaas.dto.LoanOutstandingBalanceDto;
+import com.bazaratech.seabaas.dto.LoanTermsDto;
+import com.bazaratech.seabaas.dto.ProductResponseDto;
+import com.bazaratech.seabaas.dto.SupportingDocumentDto;
 import com.bazaratech.seabaas.dto.request.ImpactedLedgerDto;
 import com.bazaratech.seabaas.dto.request.RequestBodyWrapperDto;
-import com.bazaratech.seabaas.dto.response.*;
-import com.bazaratech.seabaas.enums.*;
-import com.bazaratech.seabaas.exceptions.*;
-import com.bazaratech.seabaas.model.*;
-import com.bazaratech.seabaas.repository.*;
+import com.bazaratech.seabaas.dto.response.ChargeResponseBodyDto;
+import com.bazaratech.seabaas.dto.response.DisbursementTrancheResponseDto;
+import com.bazaratech.seabaas.dto.response.LoanResponseBodyDto;
+import com.bazaratech.seabaas.dto.response.LoanResponseDto;
+import com.bazaratech.seabaas.dto.response.TaxResponseBodyDto;
+import com.bazaratech.seabaas.enums.AccountEventEnum;
+import com.bazaratech.seabaas.enums.DisbursementMethodEnum;
+import com.bazaratech.seabaas.enums.DisbursementStatusEnum;
+import com.bazaratech.seabaas.enums.LoanCustomTenorPeriod;
+import com.bazaratech.seabaas.enums.LoanRepaymentFrequency;
+import com.bazaratech.seabaas.enums.LoanRepaymentStatus;
+import com.bazaratech.seabaas.enums.LoanRequestType;
+import com.bazaratech.seabaas.enums.LoanStatus;
+import com.bazaratech.seabaas.enums.LoanTenorPeriod;
+import com.bazaratech.seabaas.enums.LoanTypesEnum;
+import com.bazaratech.seabaas.enums.RequestStatusEnum;
+import com.bazaratech.seabaas.enums.TranchMethodEnum;
+import com.bazaratech.seabaas.exceptions.AccountOperationException;
+import com.bazaratech.seabaas.exceptions.BadRequestException;
+import com.bazaratech.seabaas.exceptions.CustomerKYCException;
+import com.bazaratech.seabaas.exceptions.InsufficientFundsException;
+import com.bazaratech.seabaas.model.AdditionalFacilityDetailsModel;
+import com.bazaratech.seabaas.model.CustomerObligorLimitModel;
+import com.bazaratech.seabaas.model.LoanActivityModel;
+import com.bazaratech.seabaas.model.LoanAssetModel;
+import com.bazaratech.seabaas.model.LoanModel;
+import com.bazaratech.seabaas.model.LoanRepaymentScheduleModel;
+import com.bazaratech.seabaas.model.LoanRequestModel;
+import com.bazaratech.seabaas.model.LoanTranchModel;
+import com.bazaratech.seabaas.model.OverdraftContractModel;
+import com.bazaratech.seabaas.model.SupportingDocument;
+import com.bazaratech.seabaas.repository.AdditionalFacilityDetailsRepo;
+import com.bazaratech.seabaas.repository.CustomerObligorLimitRepository;
+import com.bazaratech.seabaas.repository.LoanActivityRepository;
+import com.bazaratech.seabaas.repository.LoanAssetRepository;
+import com.bazaratech.seabaas.repository.LoanRepaymentScheduleRepository;
+import com.bazaratech.seabaas.repository.LoanRepository;
+import com.bazaratech.seabaas.repository.LoanRequestRepository;
+import com.bazaratech.seabaas.repository.LoanTranchRepository;
+import com.bazaratech.seabaas.repository.OverdraftContractRepository;
+import com.bazaratech.seabaas.repository.SupportingDocumentRepository;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -45,9 +82,17 @@ import lombok.extern.slf4j.Slf4j;
 import org.jetbrains.annotations.Nullable;
 import org.modelmapper.ModelMapper;
 import org.springframework.beans.BeanUtils;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.dao.DataAccessException;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
+import org.springframework.data.redis.RedisConnectionFailureException;
+import org.springframework.data.redis.connection.ReturnType;
+import org.springframework.data.redis.core.RedisCallback;
+import org.springframework.data.redis.core.RedisTemplate;
+import org.springframework.data.redis.core.ValueOperations;
+import org.springframework.data.redis.core.script.DefaultRedisScript;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.scheduling.annotation.Async;
@@ -59,6 +104,7 @@ import org.springframework.stereotype.Component;
 import org.springframework.web.client.HttpClientErrorException;
 import org.springframework.web.client.HttpServerErrorException;
 import org.springframework.web.client.ResourceAccessException;
+import org.springframework.web.client.RestTemplate;
 import org.springframework.web.context.request.RequestContextHolder;
 import org.springframework.web.context.request.ServletRequestAttributes;
 
@@ -72,10 +118,29 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.time.temporal.ChronoUnit;
-import java.util.*;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collection;
+import java.util.Collections;
+import java.util.Comparator;
+import java.util.Date;
+import java.util.EnumSet;
+import java.util.Iterator;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Optional;
+import java.util.Set;
+import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.stream.Collectors;
+
+import static com.bazaratech.seabaas.services.LoanService.ACTIVE;
+import static com.bazaratech.seabaas.services.LoanService.APPROVED;
+import static com.bazaratech.seabaas.util.DateTimeUtil.getCurrentTimestamp;
 
 @Slf4j
 @Component
@@ -1465,6 +1530,42 @@ public class CommonUtil {
         log.info("fetchAllUsersByPermission | token: {}", token);
         UserProfileDto[] users = retrieveAllUsersByPermissionService.fetchAllUsersByPermission(userPermission, token);
         return users;
+    }
+
+    public static boolean acquireLock(String lockKey, String lockValue, long expireTime, TimeUnit timeUnit, RedisTemplate<String, String> redisTemplate) {
+        try {
+            Boolean success = redisTemplate.opsForValue().setIfAbsent(lockKey, lockValue, expireTime, timeUnit);
+            if (Boolean.TRUE.equals(success)) {
+                return true;
+            }
+        } catch (RedisConnectionFailureException ex) {
+            log.warn("Unable to connect to Redis, proceeding without lock. Reason: {}", ex.getMessage());
+            return true;
+        } catch (DataAccessException ex) {
+            log.error("Redis operation failed: {}", ex.getMessage());
+            return false;
+        }
+        return false;
+    }
+
+    public static void releaseLock(String lockKey, String lockValue, RedisTemplate<String, String> redisTemplate) {
+        String luaScript = "if redis.call('get', KEYS[1]) == ARGV[1] then " +
+                "return redis.call('del', KEYS[1]) " +
+                "else return 0 end";
+
+        try {
+            redisTemplate.execute((RedisCallback<Long>) connection -> connection.eval(
+                    luaScript.getBytes(),
+                    ReturnType.INTEGER,
+                    1,
+                    lockKey.getBytes(),
+                    lockValue.getBytes()
+            ));
+        } catch (RedisConnectionFailureException ex) {
+            log.warn("Unable to connect to Redis, skipping lock release. Reason: {}", ex.getMessage());
+        } catch (DataAccessException ex) {
+            log.error("Redis operation failed: {}", ex.getMessage());
+        }
     }
 
     public static List<LocalDate> getDatesBetween(
