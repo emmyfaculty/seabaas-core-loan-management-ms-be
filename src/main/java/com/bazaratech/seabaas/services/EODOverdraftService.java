@@ -734,6 +734,7 @@ public class EODOverdraftService {
                 BigDecimal overdraftPrincipal = BigDecimal.ZERO;
 
 
+
                 // retreive principal balance from cams account balance
                 try {
                         ResponseEntity<AccountRetrieverResponseDto> accountDetails = accountRetrieverClient
@@ -767,6 +768,7 @@ public class EODOverdraftService {
                                 LocalDate penalRateCountStartDate = overdraftSession.getDueDate();
                                 if (overdraftSession.getLastEodDate() != null && overdraftSession.getLastEodDate().isAfter(overdraftSession.getDueDate())) {
                                         penalRateCountStartDate = overdraftSession.getLastEodDate();
+
 
                                 }
 

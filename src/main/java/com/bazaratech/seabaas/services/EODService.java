@@ -175,6 +175,7 @@ public class EODService {
         private void updateLoanRepaymentStatus(LocalDate coreBankingDate) {
 
 
+
                 List<LoanRepaymentScheduleModel> loansSchedules = loanRepaymentScheduleRepository.findAll();
 
                 loansSchedules
