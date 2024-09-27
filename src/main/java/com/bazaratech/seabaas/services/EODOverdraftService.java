@@ -862,6 +862,7 @@ public class EODOverdraftService {
                                                 postPenaltyAccrualJournal(overdraftContract, penalInterest,
                                                                 CommonUtil.getCurrentUserToken());
 
+
                                         } catch (Exception e) {
                                                 log.error("Overdraft Session | Error posting journal for overdraft contract : "
                                                                 + e.getLocalizedMessage());
