@@ -61,7 +61,6 @@ public class LoanRestructuringService {
     private final LoanActivityRepository loanActivityRepository;
     private final RetrieveProductCreditFactoryDetails productDetails;
     private final LoanAssetRepository loanAssetRepository;
-    private final ChargeService chargeService;
     private final PropConfigs propConfigs;
     ObjectMapper mapper = new ObjectMapper().registerModule(new JavaTimeModule());
     public static final String POSTED_TAX_AMOUNT = "tax";
@@ -115,12 +114,6 @@ public class LoanRestructuringService {
                 loanCreationResp = corporateLoanService.createLoanRequest(requestWrapper);
             } else {
                 loanCreationResp = loanService.createLoan(requestWrapper);
-            }
-
-            //Create restructuring fee
-            if (request.getCharges() != null && !request.getCharges().isEmpty()) {
-                chargeService.createChargesInBulkByLoanId(request.getCharges(), userProfileDto,
-                        loanCreationResp.getData().getRequestId(), true, AccountEventEnum.Restructuring);
             }
 
             LoanRestructuring loanRestructuring = buildLoanRestructuringModel(request,

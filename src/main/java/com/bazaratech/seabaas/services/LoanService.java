@@ -112,6 +112,7 @@ public class LoanService {
     ObligorLimitResponseDto obligorLimitResponseDto = new ObligorLimitResponseDto();
     private final CommonUtil commonUtil;
     private CustomerManagementClient customerManagementClient;
+    private final ChargeService chargeService;
     private final RedisTemplate<String, String> redisTemplate;
 
     @Autowired
@@ -121,7 +122,7 @@ public class LoanService {
                        InAppNotificationService inAppNotificationService, EmailNotificationService emailNotificationService,
                        RetrieveProductCreditFactoryDetails retrieveProductDetails, LoanDisbursementService loanDisbursementProcessor,
                        LoanAssetRepository loanAssetRepository, AuditLogPublisherService auditLogPublisherService,
-                       SystemsAuditUtil systemsAuditUtil, AccountOpeningClient accountOpeningClient,
+                       SystemsAuditUtil systemsAuditUtil, AccountOpeningClient accountOpeningClient, ChargeService chargeService,
                        LoanRepaymentScheduleService loanRepaymentScheduleService, PropConfigs propConfigs, CustomerProfileRetrieverService customerProfileRetrieverService,
                        LoanOutstandingBalanceCalculator loanOutstandingBalanceCalculator, WaiverRequestRepository waiverRequestRepository, InvestmentCashLockClient investmentCashLockClient,
                        CustomerObligorLimitRepository customerObligorLimitRepository, CustomerGroupObligorLimitRepository customerGroupObligorLimitRepository, CollateralDocumentsClient collateralDocumentsClient, AdditionalFacilityDetailsRepo additionalFacilityDetailsRepo, AccountRetrieverClient accountRetrieverClient,
@@ -155,6 +156,7 @@ public class LoanService {
         this.accountRetrieverClient = accountRetrieverClient;
         this.commonUtil = commonUtil;
         this.customerManagementClient = customerManagementClient;
+        this.chargeService = chargeService;
         this.redisTemplate = redisTemplate;
     }
 
@@ -223,6 +225,11 @@ public class LoanService {
                 loanRequestModel.setInterestRateType(request.getLoan().getInterestRateType() == null ? InterestRateTypeEnum.FIXED : request.getLoan().getInterestRateType());
                 if (request.getLoan().getInterestRate().compareTo(BigDecimal.ZERO) <= 0)
                     loanRequestModel.setInterestRate(computeLoanInterestRate(request.getLoan()));
+
+                // if this field has a value then that means the fees have been modified on the front-end,
+                // so we should apply the new fees provided and not the ones defined on the product.
+                if (request.getCharges() == null)
+                    loanRequestModel.setApplyDefaultProductFees(true);
 
                 loanRequestModel.setApplicationStage(LoanActivityState.INITIATED);
                 loanRequestModel.setDisbursementAccountSource(request.getLoan().getDisbursementAccountSource());
@@ -294,6 +301,12 @@ public class LoanService {
 
                 try {
                     loanRequest = loanRequestRepository.save(loanRequestModel);
+
+                    if (request.getCharges() != null && !request.getCharges().isEmpty()) {
+                        chargeService.createChargesInBulkByLoanId(request.getCharges(),
+                                loanRequest.getRequestId(), true,
+                                LoanRequestType.RESTRUCTURING.equals(request.getLoan().getLoanRequestType()) ? AccountEventEnum.Restructuring : AccountEventEnum.Disbursement);
+                    }
                     loanResponseBody = commonUtil.getLoanResponseBodyDto(loanRequest);
 
                     if (request.getCollaterals() != null && !request.getCollaterals().isEmpty()) {
@@ -1130,7 +1143,14 @@ public class LoanService {
                         existingLoanRequest.setChangedColumns(changedValues);
                         log.info("LoanService | updateLoan | Changed fields: {}", changedValues);
 
-                        loanResponse = commonUtil.getLoanResponseBodyDto(loanRequestRepository.save(existingLoanRequest));
+
+                        LoanRequestModel updatedRequest = loanRequestRepository.save(existingLoanRequest);
+                        if (request.getCharges() != null && !request.getCharges().isEmpty()) {
+                            chargeService.createChargesInBulkByLoanId(request.getCharges(),
+                                    existingLoanRequest.getRequestId(), true,
+                                    LoanRequestType.RESTRUCTURING.equals(request.getLoan().getLoanRequestType()) ? AccountEventEnum.Restructuring : AccountEventEnum.Disbursement);
+                        }
+                        loanResponse = commonUtil.getLoanResponseBodyDto(updatedRequest);
 
                         if (request.getCollaterals() != null && !request.getCollaterals().isEmpty()) {
                             //remove old records

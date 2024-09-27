@@ -64,6 +64,7 @@ import com.bazaratech.seabaas.repository.LoanRequestRepository;
 import com.bazaratech.seabaas.repository.LoanTranchRepository;
 import com.bazaratech.seabaas.repository.OverdraftContractRepository;
 import com.bazaratech.seabaas.repository.SupportingDocumentRepository;
+import com.bazaratech.seabaas.services.ChargeService;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -189,6 +190,7 @@ public class CommonUtil {
     private final CustomerObligorLimitRepository customerObligorLimitRepository;
     private final AccountRetrieverClient accountRetrieverClient;
     private final CustomerManagementClient customerManagementClient;
+    private final ChargeService chargeService;
 
     public static Double formatValueToDecimalPrecision(BigDecimal value, String decimalPattern) {
         DecimalFormat decimalFormat = new DecimalFormat(decimalPattern);
@@ -590,6 +592,7 @@ public class CommonUtil {
         loanResponse.setCreatedOn(existingLoan.getDateCreated());
         loanResponse.setDisbursedDate(existingLoan.getDisburseDate());
         loanResponse.setLoanRequestType(existingLoan.getLoanRequestType());
+        loanResponse.setCharges(chargeService.getAllChargesByLoanIdOrRequestId(existingLoan.getLoanId(), false));
         loanResponse
                 .setDisbursementTranches(formulateDisbursementTrancheResponse(existingLoan.getLoanId(), Boolean.FALSE));
 
@@ -659,7 +662,7 @@ public class CommonUtil {
         loanResponse.setReviewedOn(existingLoanRequest.getReviewedDate());
         loanResponse.setBookedDate(existingLoanRequest.getDateCreated());
         loanResponse.setSupportingDocuments(retrieveUploadedSupportingDoc(existingLoanRequest, token));
-
+        loanResponse.setCharges(chargeService.getAllChargesByLoanIdOrRequestId(existingLoanRequest.getRequestId(), true));
         try {
 
             // Retrieve the loan asset list by request ID

@@ -6,6 +6,7 @@ import com.bazaratech.seabaas.dto.request.ChargeRequestDto;
 import com.bazaratech.seabaas.dto.request.ChargeRequestDtoWrapper;
 import com.bazaratech.seabaas.dto.response.ChargeResponseDto;
 import com.bazaratech.seabaas.dto.response.ResponseBodyWrapperDto;
+import com.bazaratech.seabaas.dto.response.ResponseStatusDto;
 import com.bazaratech.seabaas.enums.AccountEventEnum;
 import com.bazaratech.seabaas.services.ChargeService;
 import com.bazaratech.seabaas.util.CommonUtil;
@@ -18,6 +19,7 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
@@ -52,13 +54,12 @@ public class ChargeController {
             @ApiResponse(responseCode = "400", content = {@Content(schema = @Schema())}),
             @ApiResponse(responseCode = "401", description = "Unauthorized", content = {@Content(schema = @Schema())})
     })
+    @Deprecated
     @PostMapping(value = "/{loanId}", consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<List<ChargeResponseDto>> createChargesInBulkByLoanId(@PathVariable(value = "loanId", required = true) UUID loanId,
-                                                                 @RequestParam(value = "isRequest", required = true) Boolean isRequest,
-                                                                 @RequestBody ChargeRequestDtoWrapper chargeRequestDtoWrapper) {
-        userProfile = CommonUtil.getCurrentUserProfile();
-        return ResponseEntity.ok(chargeService.createChargesInBulkByLoanId(chargeRequestDtoWrapper.getCharges(),
-                userProfile, loanId, isRequest, AccountEventEnum.Disbursement));
+                                                                               @RequestParam(value = "isRequest", required = true) Boolean isRequest,
+                                                                               @RequestBody ChargeRequestDtoWrapper chargeRequestDtoWrapper) {
+        return ResponseEntity.ok(chargeService.createChargesInBulkByLoanId(chargeRequestDtoWrapper.getCharges(), loanId, isRequest, AccountEventEnum.Disbursement));
     }
 
     @Operation(summary = "Get Charge by chargeId")
@@ -85,8 +86,14 @@ public class ChargeController {
     @GetMapping(value = "/{loanId}/all", produces = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<ResponseBodyWrapperDto<List<ChargeResponseDto>>> getAllChargesByLoanIdOrRequestId(@PathVariable(value = "loanId", required = true) UUID loanId,
                                                                                                             @RequestParam(value = "isRequest", required = true) Boolean isRequest) {
-        userProfile = CommonUtil.getCurrentUserProfile();
-        return ResponseEntity.ok(chargeService.getAllChargesByLoanIdOrRequestId(loanId, isRequest));
+        ResponseBodyWrapperDto<List<ChargeResponseDto>> responseBodyWrapperDto = new ResponseBodyWrapperDto<>(
+                ResponseStatusDto.builder()
+                        .statusCode(String.valueOf(HttpStatus.OK.value()))
+                        .statusDesc("Charges fetched successfully")
+                        .build(),
+                chargeService.getAllChargesByLoanIdOrRequestId(loanId, isRequest)
+        );
+        return ResponseEntity.ok(responseBodyWrapperDto);
     }
 
     @Operation(summary = "Update charge by chargeId")
@@ -101,8 +108,7 @@ public class ChargeController {
     public ResponseEntity<ResponseBodyWrapperDto<ChargeResponseDto>> updateCharge(@PathVariable(value = "chargeId", required = true) UUID chargeId,
                                                                                   @RequestBody @Valid ChargeRequestDto chargeRequestDto) {
 
-        userProfile = CommonUtil.getCurrentUserProfile();
-        return ResponseEntity.ok(chargeService.updateChargeByChargeId(chargeId, chargeRequestDto, userProfile, AccountEventEnum.Disbursement));
+        return ResponseEntity.ok(chargeService.updateChargeByChargeId(chargeId, chargeRequestDto, chargeRequestDto.getAccountingEventType()));
     }
 
     @Operation(summary = "Update charges in bulk by loanId")
@@ -118,8 +124,7 @@ public class ChargeController {
                                                                        @RequestParam(value = "isRequest", required = true) Boolean isRequest,
                                                                        @RequestBody @Valid ChargeRequestDtoWrapper chargeRequestDtoWrapper) {
 
-        userProfile = CommonUtil.getCurrentUserProfile();
-        return ResponseEntity.ok(chargeService.updateChargesInBulkByLoanId(chargeRequestDtoWrapper.getCharges(), userProfile, loanId, isRequest));
+        return ResponseEntity.ok(chargeService.updateChargesInBulkByLoanId(chargeRequestDtoWrapper.getCharges(), loanId, isRequest));
     }
 
     @Operation(summary = "Delete charge by chargeId")
