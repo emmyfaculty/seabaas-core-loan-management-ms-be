@@ -667,30 +667,37 @@ public class EODOverdraftService {
         /////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
         public void overdraftCapitalisation(OverdraftContractModel overdraftContractModel)
-                        throws JsonProcessingException {
+                throws JsonProcessingException {
                 String token = CommonUtil.getCurrentUserToken();
 
                 ResponseEntity<AccountRetrieverResponseDto> accountdetails = accountRetrieverClient
-                                .fetchAccountDetails(overdraftContractModel.getAccountNumber(),
-                                                CommonUtil.prependBearerToAccessToken(token));
+                        .fetchAccountDetails(overdraftContractModel.getAccountNumber(),
+                                CommonUtil.prependBearerToAccessToken(token));
 
                 log.info("Overdraft Create | Account Details: {}",
-                                objectMapper.writeValueAsString(accountdetails));
+                        objectMapper.writeValueAsString(accountdetails));
 
                 if (accountdetails.getBody().getValue() == null) {
                         throw new NotFoundException("Account not found");
                 }
+                AccountRetrieverResponseDto.AccountValue accountValue  = new AccountRetrieverResponseDto.AccountValue();
+                if (accountdetails.getBody() != null && accountdetails.getBody().getValue() != null){
+                        accountValue = accountdetails.getBody().getValue();
+                }
 
                 // get active overdraft session
                 Optional<OverdraftSessionModel> activeOverdfraftSession = overdraftSessionRepository
-                                .findByOverdraftIdAndStatus(overdraftContractModel.getId(),
-                                                OverdraftContractStatus.ACTIVE.name());
+                        .findByOverdraftIdAndStatus(overdraftContractModel.getId(),
+                                OverdraftContractStatus.ACTIVE.name());
 
                 if (activeOverdfraftSession.isPresent()) {
                         OverdraftSessionModel thisActiveSession = activeOverdfraftSession.get();
                         BigDecimal totalOutstanding = thisActiveSession.getAccruedInterest()
-                                        .add(thisActiveSession.getPenalty()).add(thisActiveSession.getTaxesAndCharges())
-                                        .add(thisActiveSession.getPrincipal());
+                                .add(thisActiveSession.getPenalty()).add(thisActiveSession.getTaxesAndCharges())
+                                .add(overdraftContractModel.getMaxPrincipalLimit().subtract(accountValue.getOverDraftLimit()));
+
+                        BigDecimal capitalizedInterestAmount = thisActiveSession.getAccruedInterest().add(thisActiveSession.getPenalty())
+                                .add(thisActiveSession.getTaxesAndCharges());
 
                         OverdraftTransactionDto newOverdraftTransaction = new OverdraftTransactionDto();
                         newOverdraftTransaction.setAccountNumber(overdraftContractModel.getAccountNumber());
@@ -699,6 +706,8 @@ public class EODOverdraftService {
                         newOverdraftTransaction.setNarration("End of Month Capitalization");
                         newOverdraftTransaction.setTransactionType(OverdraftTransactionTypeEnum.Withdrawal);
                         newOverdraftTransaction.setTransactionId(java.util.UUID.randomUUID().toString());
+
+                        BigDecimal amountToPost;
 
                         if (totalOutstanding.compareTo(overdraftContractModel.getMinPrincipalLimit()) > 0) {
                                 // update overdraft contract limit to allow for successful capitalization
@@ -709,43 +718,25 @@ public class EODOverdraftService {
                                         // Leave session active but prevent customer from making further withdrawals
                                         AccountUpdateRequestDto accountUpdateRequestDto = new AccountUpdateRequestDto();
                                         accountUpdateRequestDto.setAccountUuid(
-                                                        overdraftContractModel.getAccountUUID().toString());
-                                        accountUpdateRequestDto.setOverdraftLimit(totalOutstanding);
+                                                overdraftContractModel.getAccountUUID().toString());
+
+                                        //amountToPost(Capitalized Interest Amount (CIT)) = OP + OI
+                                        if (accountValue.getOverDraftLimit().compareTo(capitalizedInterestAmount) > 0)
+                                                amountToPost = capitalizedInterestAmount;
+                                        else // amountToPost(New Available Overdraft Limit (NAOL)) =  AOL + CIT
+                                                amountToPost = (overdraftContractModel.getMaxPrincipalLimit().subtract(accountValue.getOverDraftLimit())).add(capitalizedInterestAmount);
+
+                                        accountUpdateRequestDto.setOverdraftLimit(amountToPost);
 
                                         log.info("Overdraft Capitalisation | Account Update Request: {}",
-                                                        objectMapper.writeValueAsString(
-                                                                        accountUpdateRequestDto));
+                                                objectMapper.writeValueAsString(
+                                                        accountUpdateRequestDto));
                                         ResponseEntity<AccountUpdateResponseDto> response = accountManagementClient
-                                                        .updateAccount(accountUpdateRequestDto,
-                                                                        CommonUtil.getCurrentUserToken());
-
-                                        EODOverdraftCapitalizationRecordModel eodOverdraftCapitalizationRecordModel = new EODOverdraftCapitalizationRecordModel();
-                                        eodOverdraftCapitalizationRecordModel
-                                                        .setOverdraftContractId(overdraftContractModel.getId());
-                                        eodOverdraftCapitalizationRecordModel.setCapitalizationDate(LocalDate.now());
-                                        eodOverdraftCapitalizationRecordModel.setStatus(EODStatusEnum.Successful);
-                                        eodOverdraftCapitalizationRecordModel.setAmount(totalOutstanding);
-                                        eodOverdraftCapitalizationRecordModel
-                                                        .setDescription("Overdraft Capitalization Successful");
-
-                                        eodOverdraftCapitalizationRecordRepository
-                                                        .save(eodOverdraftCapitalizationRecordModel);
-
+                                                .updateAccount(accountUpdateRequestDto,
+                                                        CommonUtil.getCurrentUserToken());
                                 } catch (Exception e) {
-
-                                        EODOverdraftCapitalizationRecordModel eodOverdraftCapitalizationRecordModel = new EODOverdraftCapitalizationRecordModel();
-                                        eodOverdraftCapitalizationRecordModel
-                                                        .setOverdraftContractId(overdraftContractModel.getId());
-                                        eodOverdraftCapitalizationRecordModel.setCapitalizationDate(LocalDate.now());
-                                        eodOverdraftCapitalizationRecordModel.setStatus(EODStatusEnum.Failed);
-                                        eodOverdraftCapitalizationRecordModel.setAmount(BigDecimal.ZERO);
-                                        eodOverdraftCapitalizationRecordModel.setDescription(e.getLocalizedMessage());
-
-                                        eodOverdraftCapitalizationRecordRepository
-                                                        .save(eodOverdraftCapitalizationRecordModel);
-
                                         log.error("Overdraft Capitalisation | Error updating account overdraft limit:"
-                                                        + e);
+                                                + e);
                                 }
 
                         }
