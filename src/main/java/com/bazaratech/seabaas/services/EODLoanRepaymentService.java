@@ -677,6 +677,7 @@ public class EODLoanRepaymentService {
                                                         schedule = loanRepaymentScheduleRepository.save(schedule);
                                                 }
 
+
                                                 if(totalPrincipalOwed.compareTo(BigDecimal.ZERO) > 0) {
                                                         RepaymentTransactionProcessingResult result = postPrincipalPaymentJournal(
                                                                 loan, roundBigDecimalAmount(totalPrincipalOwed), productResponseDto);
@@ -755,6 +756,7 @@ public class EODLoanRepaymentService {
                                                                         roundBigDecimalAmount(totalInterestOwed),
                                                                         productResponseDto);
 
+
                                                                 if (interestRepaymentResult.getJournalResponseStatus() != null &&
                                                                         !interestRepaymentResult.getJournalResponseStatus().is_posting_success()) {
                                                                         throw new LoanRepaymentException(interestRepaymentResult.getEodMessage() + " | request: " + objectMapper.writeValueAsString(interestRepaymentResult.getTransactionJournal()) +
@@ -772,6 +774,7 @@ public class EODLoanRepaymentService {
 
                                                                 RepaymentTransactionProcessingResult result = postPrincipalPaymentJournal(
                                                                         loan, roundBigDecimalAmount(partialPrincipalPayment), productResponseDto);
+
 
                                                                 if (result.getJournalResponseStatus() != null &&
                                                                         !result.getJournalResponseStatus().is_posting_success()) {
