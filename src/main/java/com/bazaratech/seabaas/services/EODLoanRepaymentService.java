@@ -677,7 +677,6 @@ public class EODLoanRepaymentService {
                                                         schedule = loanRepaymentScheduleRepository.save(schedule);
                                                 }
 
-
                                                 if(totalPrincipalOwed.compareTo(BigDecimal.ZERO) > 0) {
                                                         RepaymentTransactionProcessingResult result = postPrincipalPaymentJournal(
                                                                 loan, roundBigDecimalAmount(totalPrincipalOwed), productResponseDto);
@@ -756,7 +755,6 @@ public class EODLoanRepaymentService {
                                                                         roundBigDecimalAmount(totalInterestOwed),
                                                                         productResponseDto);
 
-
                                                                 if (interestRepaymentResult.getJournalResponseStatus() != null &&
                                                                         !interestRepaymentResult.getJournalResponseStatus().is_posting_success()) {
                                                                         throw new LoanRepaymentException(interestRepaymentResult.getEodMessage() + " | request: " + objectMapper.writeValueAsString(interestRepaymentResult.getTransactionJournal()) +
@@ -774,7 +772,6 @@ public class EODLoanRepaymentService {
 
                                                                 RepaymentTransactionProcessingResult result = postPrincipalPaymentJournal(
                                                                         loan, roundBigDecimalAmount(partialPrincipalPayment), productResponseDto);
-
 
                                                                 if (result.getJournalResponseStatus() != null &&
                                                                         !result.getJournalResponseStatus().is_posting_success()) {
@@ -1253,15 +1250,15 @@ public class EODLoanRepaymentService {
                                         .postJournalEntry(transactionJournalDto);
 
                         eodStatus = EODStatusEnum.Successful;
-                        eodMessage = "\nPrincipal and Interest Repayment success for [" + loan.getLoanAccount() + "]";
+                        eodMessage = "\nPrincipal Repayment success for [" + loan.getLoanAccount() + "]";
 
-                        log.info("EodActivitiesService | Principal and Interest payment journal posted | {}",
+                        log.info("EodActivitiesService | Principal payment journal posted | {}",
                                         journalResponseStatus.getJournal_response_body());
                 } catch (Exception e) {
-                        log.error("EodActivitiesService | Error processing principal and interest payment | "
+                        log.error("EodActivitiesService | Error processing principal payment | "
                                         + principalAmount + " on loan product: " + productResponseDto.getResponseData().getName(), e);
 
-                        eodMessage = "Principal and Interest repayment failed for [" + loan.getLoanAccount() + "] on loan product: " + productResponseDto.getResponseData().getName() +  ", "
+                        eodMessage = "Principal repayment failed for [" + loan.getLoanAccount() + "] on loan product: " + productResponseDto.getResponseData().getName() +  ", "
                                         + CommonUtil.getStackTraceAsString(e, 4);
 
                         throw new LoanRepaymentException(eodMessage);
