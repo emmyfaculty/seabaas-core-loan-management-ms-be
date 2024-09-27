@@ -35,7 +35,7 @@ public class EODLogDataDto implements Serializable {
     private List<Object> logObjects;
     private String activityStatus;
     private LocalDateTime timeStamp;
-    @JsonIgnore
+    @JsonIgnore //Do not remove it will break EOC...
     private LocalDate coreBankingDate;
     private boolean hasActivityRunEnded;
     private boolean hasStageRunEnded;
