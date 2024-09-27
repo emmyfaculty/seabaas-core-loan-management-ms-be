@@ -13,14 +13,14 @@ import java.util.*;
 
 import com.bazaratech.seabaas.client.user.UserProfileDto;
 import com.bazaratech.seabaas.enums.*;
-import com.bazaratech.seabaas.exceptions.InsufficientFundsException;
-import com.bazaratech.seabaas.exceptions.OutstandingBalanceException;
+import com.bazaratech.seabaas.exceptions.*;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang.StringUtils;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.domain.Specification;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Service;
 import com.bazaratech.seabaas.client.account.management.AccountUpdateRequestDto;
@@ -45,8 +45,6 @@ import com.bazaratech.seabaas.dto.response.JournalResponseStatus;
 import com.bazaratech.seabaas.dto.response.OverDraftTransactionResponseDto;
 import com.bazaratech.seabaas.dto.response.RecordDashboardSummaryDto;
 import com.bazaratech.seabaas.dto.response.TaxResponseBodyDto;
-import com.bazaratech.seabaas.exceptions.InternalErrorException;
-import com.bazaratech.seabaas.exceptions.NotFoundException;
 import com.bazaratech.seabaas.model.OverdraftContractModel;
 import com.bazaratech.seabaas.model.OverdraftSessionModel;
 import com.bazaratech.seabaas.model.OverdraftTransactionModel;
@@ -58,6 +56,9 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.bazaratech.seabaas.client.charge.ChargeDetailRetriever;
 
 import jakarta.validation.Valid;
+import org.springframework.web.client.HttpClientErrorException;
+import org.springframework.web.client.HttpServerErrorException;
+import org.springframework.web.client.ResourceAccessException;
 
 @Service
 @Slf4j
@@ -223,7 +224,7 @@ public class OverdraftService {
                         }else if (!charge.getChargeValue().isEmpty() && charge.getChargeValue().get(0).getCharge_amount_type().equals(ChargeType.FIXED)){
                             chargeAmount = charge.getChargeValue().get(0).getCharge_amount();
                         }
-
+    
                         try {
                             if(!charge.getImpactedLedgers().isEmpty()) {
                                 postJournalUsageCharges(overdraftContractModel, chargeAmount, charge.getImpactedLedgers().get(0).getLedgerCode());
@@ -331,11 +332,20 @@ public class OverdraftService {
         Optional<OverdraftContractModel> overdraftContractModel = overdraftContractRepository.findById(overdraftId);
 
         if (overdraftContractModel.isPresent()) {
+
+            //Fetch account details from CAMS
+
+            updateCamsOverDraftLimit (overdraftContractDto,overdraftContractModel.get());
+
             OverdraftContractModel overdraftContract = overdraftContractModel.get();
 
             overdraftContract.setInterestRate(overdraftContractDto.getInterestRate());
             overdraftContract.setDueDateDuration(overdraftContractDto.getTenorPeriod());
-            overdraftContract.setMaxPrincipalLimit(overdraftContractDto.getOverdraftLimit());
+
+            if (overdraftContractDto.getOverdraftLimit() != null) {
+                overdraftContract.setMaxPrincipalLimit(overdraftContractDto.getOverdraftLimit());
+            }
+
             overdraftContract.setDueDateDurationValue(overdraftContractDto.getTenor());
             overdraftContract.setDateUpdated(new Timestamp(System.currentTimeMillis()));
             overdraftContract.setInitiatedById(overdraftContractDto.getInitiatedById());
@@ -1441,6 +1451,104 @@ public class OverdraftService {
         } catch (Exception e) {
             log.error("Overdraft Tax | Overdraft tax journal  | ", e);
             // throw e;
+        }
+
+    }
+
+
+    private AccountRetrieverResponseDto fetchAccountDetails(OverdraftContractDto overdraftContractDto) {
+
+        try {
+
+            log.info("OverDraftService | OverDraft Modification | Fetching account details for : {}",
+                    overdraftContractDto.getAccountNumber());
+
+            // get account details
+            ResponseEntity<AccountRetrieverResponseDto> accountDetails = accountRetrieverClient
+                    .fetchAccountDetails(overdraftContractDto.getAccountNumber(),
+                            CommonUtil.prependBearerToAccessToken(CommonUtil.getCurrentUserToken()));
+
+            log.info("OverDraftService | OverDraft Modification | Successfully fetched account details for : {}",
+                    overdraftContractDto.getAccountNumber());
+
+            return Optional.ofNullable(accountDetails.getBody())
+                    .map(body -> {
+                        if (body.getValue() == null || body.getValue().getAvailableBalance() == null) {
+                            throw new AccountOperationException(body.getErrorMessage(),
+                                    HttpStatus.UNPROCESSABLE_ENTITY);
+                        }
+                        return body;
+                    })
+                    .orElseThrow(() -> new AccountOperationException("Unable to fetch account details",
+                            HttpStatus.UNPROCESSABLE_ENTITY));
+
+        } catch (HttpClientErrorException e) {
+            throw new AccountOperationException("Client error when fetching account details: " + e.getMessage(),
+                    HttpStatus.BAD_REQUEST);
+        } catch (HttpServerErrorException e) {
+            throw new AccountOperationException("Server error when fetching account details: " + e.getMessage(),
+                    HttpStatus.INTERNAL_SERVER_ERROR);
+        } catch (ResourceAccessException e) {
+            throw new AccountOperationException("Network error when fetching account details: " + e.getMessage(),
+                    HttpStatus.SERVICE_UNAVAILABLE);
+        } catch (Exception e) {
+            throw new AccountOperationException("An unexpected error occurred: " + e.getMessage(),
+                    HttpStatus.INTERNAL_SERVER_ERROR);
+        }
+    }
+
+    private void updateCamsOverDraftLimit (OverdraftContractDto overdraftContractDto, OverdraftContractModel overdraftContractModel) {
+
+        //Fetch account details from CAMS
+        BigDecimal newOverDratLimit = overdraftContractDto.getOverdraftLimit();
+
+        if (newOverDratLimit != null) {
+
+            AccountRetrieverResponseDto accountRetrieverResponseDto = fetchAccountDetails(overdraftContractDto);
+
+            BigDecimal oldOverDraftLimit = overdraftContractModel.getMaxPrincipalLimit() == null ? BigDecimal.ZERO :
+                    overdraftContractModel.getMaxPrincipalLimit();
+
+
+            BigDecimal overDraftLimitDiff = newOverDratLimit.subtract(oldOverDraftLimit);
+            BigDecimal camNewAvailableOverDraftLimit = accountRetrieverResponseDto.getValue().getOverDraftLimit()
+                    .add(overDraftLimitDiff);
+
+            if (camNewAvailableOverDraftLimit.compareTo(BigDecimal.ZERO) < 0) {
+                // Throw an exception if the value is negative
+                throw new BadRequestException("The new overdraft limit you provided is too low.");
+            }
+
+            try {
+                UserProfileDto userProfileDto = CommonUtil.getCurrentUserProfile();
+                // Update Account, to include overdraft
+                AccountUpdateRequestDto accountUpdateRequestDto = new AccountUpdateRequestDto();
+                accountUpdateRequestDto.setAccountUuid(accountRetrieverResponseDto.getValue().getAccountUUID().toString());
+                accountUpdateRequestDto.setLedgerDescription("Overdraft Contract Modification");
+                accountUpdateRequestDto.setApprovedBy(userProfileDto.getFirstname() + " " + userProfileDto.getLastname());
+                accountUpdateRequestDto.setOverdraftLimit(camNewAvailableOverDraftLimit);
+
+                // token = CommonUtil.prependBearerToAccessToken(token);
+                log.info("Overdraft Modification | Account Update Request: {}",
+                        objectMapper.writeValueAsString(accountUpdateRequestDto));
+                ResponseEntity<AccountUpdateResponseDto> response = accountManagementClient
+                        .updateAccount(accountUpdateRequestDto, CommonUtil.getCurrentUserToken());
+
+                log.info("Overdraft Modification | Account Update Response: {}", response);
+
+            } catch (HttpClientErrorException e) {
+                throw new AccountOperationException("Client error when updating account details: " + e.getMessage(),
+                        HttpStatus.BAD_REQUEST);
+            } catch (HttpServerErrorException e) {
+                throw new AccountOperationException("Server error when updating account details: " + e.getMessage(),
+                        HttpStatus.INTERNAL_SERVER_ERROR);
+            } catch (ResourceAccessException e) {
+                throw new AccountOperationException("Network error when updating account details " + e.getMessage(),
+                        HttpStatus.SERVICE_UNAVAILABLE);
+            } catch (Exception e) {
+                throw new AccountOperationException("An unexpected error occurred: " + e.getMessage(),
+                        HttpStatus.INTERNAL_SERVER_ERROR);
+            }
         }
 
     }
