@@ -128,6 +128,7 @@ public class LoanDisbursementService {
                         .isDisbursementToOtherAccount(isDisbursementToOtherCustomerAccount(loanRequest))
                         .otherCustomerAccount(loanRequest.getOtherAcctNo())
                         .isRequest(true)
+                        .primaryAccount(loanRequest.getAcctNo())
                         .isTranchEnabled(loanRequest.isTranchedDisbursementEnabled())
                         .initiatorBranch(loanRequest.getInitiatorBranch())
                         .reviewedBy(loanRequest.getReviewedBy())
@@ -586,7 +587,7 @@ public class LoanDisbursementService {
                                         TransactionJournalDto.DebitEntries chargeDebitEntry = TransactionJournalDto.DebitEntries.builder()
                                                 .debitAmount(roundBigDecimalAmount(totalPayableCharge))
                                                 .debitNarration(String.format("%s - %s deduction for Loan Ref: %s ", disbursementType, charge.getName(), loanDetailDto.getLoanAccount()))
-                                                .debitAccountNumber(loanDetailDto.getDisbursementAcct())
+                                                .debitAccountNumber(loanDetailDto.getPrimaryAccount())
                                                 .build();
 
                                         chargeAndTaxCreditEntries.add(chargeCreditEntry);
@@ -619,7 +620,7 @@ public class LoanDisbursementService {
                                                                 TransactionJournalDto.DebitEntries taxDebitEntry = TransactionJournalDto.DebitEntries.builder()
                                                                         .debitAmount(roundBigDecimalAmount(totalPayableTax))
                                                                         .debitNarration(String.format("%s - %s applicable to  - Loan Ref: %s ", disbursementType, applicableTax.getTaxName(), loanDetailDto.getLoanAccount()))
-                                                                        .debitAccountNumber(loanDetailDto.getDisbursementAcct())
+                                                                        .debitAccountNumber(loanDetailDto.getPrimaryAccount())
                                                                         .build();
 
                                                                 chargeAndTaxCreditEntries.add(taxCreditEntry);
@@ -677,7 +678,7 @@ public class LoanDisbursementService {
                                     TransactionJournalDto.DebitEntries taxDebitEntry = TransactionJournalDto.DebitEntries.builder()
                                             .debitAmount(roundBigDecimalAmount(totalPayableTax))
                                             .debitNarration(String.format("%s - %s deduction on - Loan: %s - Loan Ref: %s", disbursementType, tax.getChargeName(), loanDetailDto.getLoanProductName(), loanDetailDto.getLoanAccount()))
-                                            .debitAccountNumber(loanDetailDto.getDisbursementAcct())
+                                            .debitAccountNumber(loanDetailDto.getPrimaryAccount())
                                             .build();
 
                                     chargeAndTaxCreditEntries.add(taxCreditEntry);
