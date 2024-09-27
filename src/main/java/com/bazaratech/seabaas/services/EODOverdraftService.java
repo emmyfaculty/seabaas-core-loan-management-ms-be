@@ -52,6 +52,7 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -582,7 +583,7 @@ public class EODOverdraftService {
                                                                         overdraftSession.getDueDate()
                                                                                         .toString(),
                                                                         overdraftContract.getAccountNumber(),
-                                                                        "Credit");
+                                                                        "CR");
 
                                         final Boolean[] hasPostiveBalance = { false };
                                         if (response.getStatusCode().is2xxSuccessful()) {
@@ -805,6 +806,15 @@ public class EODOverdraftService {
                 // Getting list of all days for which accrual should be run
                 List<LocalDate> eodDates = CommonUtil.getDatesBetween(accrualStartDate, LocalDate.now());
 
+                ResponseEntity<AccountRetrieverResponseDto> accountDetails = accountRetrieverClient
+                                .fetchAccountDetails(overdraftContract.getAccountNumber(),
+                                                CommonUtil.prependBearerToAccessToken(
+                                                                CommonUtil.getCurrentUserToken()));
+
+                if (accountDetails.getBody().getValue() == null) {
+                        throw new NotFoundException("Account not found");
+                }
+
                 if (eodDates.isEmpty()) {
                         return OverdraftAccrualTransactionProcessingResult.builder()
                                         .eodAlreadyRun(true)
@@ -814,15 +824,6 @@ public class EODOverdraftService {
                         try {
                                 // retreive account details to get current overdraft balance for interest
                                 // calculations
-
-                                ResponseEntity<AccountRetrieverResponseDto> accountDetails = accountRetrieverClient
-                                                .fetchAccountDetails(overdraftContract.getAccountNumber(),
-                                                                CommonUtil.prependBearerToAccessToken(
-                                                                                CommonUtil.getCurrentUserToken()));
-
-                                if (accountDetails.getBody().getValue() == null) {
-                                        throw new NotFoundException("Account not found");
-                                }
 
                                 BigDecimal overdraftPrincipal = overdraftContract.getMaxPrincipalLimit()
                                                 .subtract(accountDetails.getBody().getValue().getOverDraftLimit());
@@ -876,34 +877,18 @@ public class EODOverdraftService {
 
                 } else {
                         // implementations for multiple day accural
+                        Collections.reverse(eodDates);
+                        BigDecimal closeOverdraftPrincial = overdraftContract.getMaxPrincipalLimit()
+                                        .subtract(accountDetails.getBody().getValue().getOverDraftLimit());
                         for (LocalDate eodDate : eodDates) {
                                 try {
-                                        BigDecimal overdraftPrincipal = BigDecimal.ZERO;
-
-                                        // retreive daily principal balance from cams account balance
-                                        ResponseEntity<OpeningAndClosingBalanceDto> accountdetails = openingAndCloseingBalanceClient
-                                                        .fetchAccountDetails(overdraftContract.getAccountNumber(),
-                                                                        eodDate.toString(), eodDate.toString(),
-                                                                        CommonUtil.prependBearerToAccessToken(
-                                                                                        CommonUtil.getCurrentUserToken()));
-
-                                        if (accountdetails.getBody() != null) {
-                                                if (accountdetails.getBody().getValue().getBalances().get(0)
-                                                                .getOpeningBalance()
-                                                                .compareTo(BigDecimal.ZERO) < 0) {
-                                                        overdraftPrincipal = accountdetails.getBody().getValue()
-                                                                        .getBalances()
-                                                                        .get(0).getOpeningBalance().abs();
-                                                }
-                                        }
-
                                         // calculate interest
                                         overdraftInterest = ((overdraftContract.getInterestRate()
                                                         .divide(BigDecimal.valueOf(100), DECIMAL_RESOLUTION,
                                                                         RoundingMode.HALF_UP))
                                                         .divide(BigDecimal.valueOf(365), DECIMAL_RESOLUTION,
                                                                         RoundingMode.HALF_UP))
-                                                        .multiply(overdraftPrincipal);
+                                                        .multiply(closeOverdraftPrincial);
 
                                         overdraftAccumulatedInterest = overdraftAccumulatedInterest
                                                         .add(overdraftInterest);
@@ -927,7 +912,7 @@ public class EODOverdraftService {
                                                                                 RoundingMode.HALF_UP))
                                                                 .divide(BigDecimal.valueOf(365), DECIMAL_RESOLUTION,
                                                                                 RoundingMode.HALF_UP))
-                                                                .multiply(overdraftPrincipal);
+                                                                .multiply(closeOverdraftPrincial);
 
                                                 overdraftAccumulatedPenalty = overdraftAccumulatedPenalty
                                                                 .add(penalInterest);
@@ -943,6 +928,32 @@ public class EODOverdraftService {
                                                                         + e.getLocalizedMessage());
 
                                                 }
+                                        }
+
+                                        // retreive daily principal balance from cams account balance
+
+                                        ResponseEntity<TransactionResponseBodyDto> dailyCrdResponse = transactionsByAccountRetrieverClient
+                                                        .fetchAllTransactionsByAccountIdAndTransactionType(
+                                                                        overdraftSession.getDateCreated()
+                                                                                        .toString(),
+                                                                        overdraftSession.getDueDate()
+                                                                                        .toString(),
+                                                                        overdraftContract.getAccountNumber(),
+                                                                        "CR");
+
+                                        ResponseEntity<TransactionResponseBodyDto> dailyDbtResponse = transactionsByAccountRetrieverClient
+                                                        .fetchAllTransactionsByAccountIdAndTransactionType(
+                                                                        overdraftSession.getDateCreated().toString(),
+                                                                        overdraftSession.getDueDate().toString(),
+                                                                        overdraftContract.getAccountNumber(),
+                                                                        "DR");
+
+                                        if(dailyCrdResponse.getStatusCode().is2xxSuccessful() && dailyDbtResponse.getStatusCode().is2xxSuccessful()) {
+                                                BigDecimal dailyCredit = dailyCrdResponse.getBody().getTransactions().stream().map(TransactionResponseBodyDto.Transaction::getTransactionAmount).reduce(BigDecimal.ZERO, BigDecimal::add);
+                                                BigDecimal dailyDebit = dailyDbtResponse.getBody().getTransactions().stream().map(TransactionResponseBodyDto.Transaction::getTransactionAmount).reduce(BigDecimal.ZERO, BigDecimal::add);
+
+                                                closeOverdraftPrincial = closeOverdraftPrincial.add(dailyCredit).subtract(dailyDebit);
+
                                         }
 
                                 } catch (Exception e) {
