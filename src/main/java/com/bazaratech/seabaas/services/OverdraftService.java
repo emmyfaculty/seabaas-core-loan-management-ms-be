@@ -215,14 +215,16 @@ public class OverdraftService {
 
                     if(charge.getAccountingEventType().equals(AccountEventEnum.OverdraftMapping)){
                         BigDecimal chargeAmount = BigDecimal.ZERO;
-                        if(charge.getChargeValue().get(0).getCharge_amount_type().equals(ChargeType.PERCENTAGE)){
+                        if(!charge.getChargeValue().isEmpty() && charge.getChargeValue().get(0).getCharge_amount_type().equals(ChargeType.PERCENTAGE)){
                             chargeAmount = overdraftContractModel.getMaxPrincipalLimit().multiply(charge.getChargeValue().get(0).getCharge_amount());
-                        }else if (charge.getChargeValue().get(0).getCharge_amount_type().equals(ChargeType.FIXED)){
+                        }else if (!charge.getChargeValue().isEmpty() && charge.getChargeValue().get(0).getCharge_amount_type().equals(ChargeType.FIXED)){
                             chargeAmount = charge.getChargeValue().get(0).getCharge_amount();
                         }
     
                         try {
-                            postJournalUsageCharges(overdraftContractModel, chargeAmount, charge.getImpactedLedgers().get(0).getLedgerCode());
+                            if(!charge.getImpactedLedgers().isEmpty()) {
+                                postJournalUsageCharges(overdraftContractModel, chargeAmount, charge.getImpactedLedgers().get(0).getLedgerCode());
+                            }
                         } catch (Exception e) {
                             log.error("Overdraft Create | Exception: ", e);
                             throw new InternalErrorException(" Error posting journal for overdraft contract mapping: " + e.getLocalizedMessage());
