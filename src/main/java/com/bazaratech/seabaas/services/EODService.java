@@ -391,7 +391,7 @@ public class EODService {
                                         .valueDate(getUTCDateTimeStamp())
                                         .loanContractId(loan.getLoanAccount())
                                         .isFuture(false)
-                                        .isCrossCurrency(true)
+                                        .isCrossCurrency(false)
                                         .creditEntries(creditEntries)
                                         .debitEntries(debitEntries)
                                         .build();
@@ -470,7 +470,7 @@ public class EODService {
                                                 .valueDate(getUTCDateTimeStamp())
                                                 .loanContractId(loan.getLoanAccount())
                                                 .isFuture(false)
-                                                .isCrossCurrency(true)
+                                                .isCrossCurrency(false)
                                                 .creditEntries(creditEntries)
                                                 .debitEntries(debitEntries)
                                                 .build();

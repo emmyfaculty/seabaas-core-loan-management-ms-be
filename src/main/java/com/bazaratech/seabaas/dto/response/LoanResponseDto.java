@@ -1,7 +1,9 @@
 package com.bazaratech.seabaas.dto.response;
 
+import com.bazaratech.seabaas.dto.request.ChargeRequestDto;
 import com.bazaratech.seabaas.enums.*;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+import jakarta.validation.Valid;
 import lombok.Getter;
 import lombok.Setter;
 
@@ -92,4 +94,5 @@ public class LoanResponseDto {
     private String changedColumns;
     private UUID performanceCategoryId;
     private String performanceCategoryName;
+    private boolean isApplyDefaultProductFees;
 }

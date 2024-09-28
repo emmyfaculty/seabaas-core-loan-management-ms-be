@@ -33,6 +33,8 @@ import java.time.LocalDateTime;
 import java.util.*;
 import java.util.stream.Collectors;
 
+import static com.bazaratech.seabaas.util.CommonUtil.getCurrentUserProfile;
+
 @Service
 @Slf4j
 public class ChargeService {
@@ -56,9 +58,10 @@ public class ChargeService {
     }
 
     @Transactional
-    public List<ChargeResponseDto> createChargesInBulkByLoanId(List<ChargeRequestDto> chargeRequestList, UserProfileDto userProfileDto,
+    public List<ChargeResponseDto> createChargesInBulkByLoanId(List<ChargeRequestDto> chargeRequestList,
                                                                UUID loanRequestId, Boolean isRequest, AccountEventEnum accountEventEnum) {
         List<ChargeResponseDto> chargeResponseDtoList = new ArrayList<>();
+        UserProfileDto userProfile = getCurrentUserProfile();
         for (ChargeRequestDto chargeRequestDto : chargeRequestList) {
             try {
                 log.info("ChargeService | createCharge  | request to create a charge | payload {}", objectMapper.writeValueAsString(chargeRequestDto));
@@ -70,8 +73,8 @@ public class ChargeService {
                         .currency(chargeRequestDto.getCurrency())
                         .currencyId(chargeRequestDto.getCurrencyId())
                         .description(chargeRequestDto.getDescription())
-                        .createdBy(userProfileDto.getUsername())
-                        .createdById(userProfileDto.getId())
+                        .createdBy(userProfile.getUsername())
+                        .createdById(userProfile.getId())
                         .dateCreated(Timestamp.valueOf(LocalDateTime.now()))
                         .loanRequestId(isRequest ? loanRequestId : null)
                         .loanId(loanId)
@@ -79,9 +82,9 @@ public class ChargeService {
 
                 ChargeModel savedChargeModel = chargeModelRepository.save(chargeModel);
                 UUID chargeId = savedChargeModel.getChargeId();
-                Collection<ChargeValueModel> savedChargeValues = createChargeValue(chargeId, chargeRequestDto, userProfileDto);
-                List<ChargeApplicableTaxModel> savedChargeApplicableTaxes = createTax(savedChargeModel, chargeRequestDto.getChargeApplicableTaxArray(), userProfileDto);
-                List<ChargeImpactedLedgerModel> savedImpactedLedgers = createImpactedLedgers(savedChargeModel, chargeRequestDto.getImpactedLedgers(), userProfileDto);
+                Collection<ChargeValueModel> savedChargeValues = createChargeValue(chargeId, chargeRequestDto);
+                List<ChargeApplicableTaxModel> savedChargeApplicableTaxes = createTax(savedChargeModel, chargeRequestDto.getChargeApplicableTaxArray());
+                List<ChargeImpactedLedgerModel> savedImpactedLedgers = createImpactedLedgers(savedChargeModel, chargeRequestDto.getImpactedLedgers());
 
                 ChargeResponseDto chargeResponseDto = getChargeResponseDto(savedChargeModel, savedChargeValues, chargeId,
                         savedChargeApplicableTaxes, savedImpactedLedgers);
@@ -91,7 +94,7 @@ public class ChargeService {
                 throw new InternalErrorException("Error occurred creating a charge: " + exception.getLocalizedMessage());
             }
         }
-        if (chargeResponseDtoList.size() > 0) {
+        if (!chargeResponseDtoList.isEmpty()) {
             log.info("ChargeService | createChargeValue  | Charge created successfully");
         }
         return chargeResponseDtoList;
@@ -127,7 +130,7 @@ public class ChargeService {
         }
     }
 
-    public ResponseBodyWrapperDto<List<ChargeResponseDto>> getAllChargesByLoanIdOrRequestId(UUID loanId, Boolean isRequest) {
+    public List<ChargeResponseDto> getAllChargesByLoanIdOrRequestId(UUID loanId, Boolean isRequest) {
 
         List<ChargeModel> chargeModelList;
         List<ChargeResponseDto> loanChargesList = new ArrayList<>();
@@ -155,13 +158,7 @@ public class ChargeService {
             }
 
             log.info("ChargeService | getAllChargesByLoanIdOrRequestId  | Charges fetched successfully");
-            return new ResponseBodyWrapperDto<>(
-                    ResponseStatusDto.builder()
-                            .statusCode(String.valueOf(HttpStatus.OK.value()))
-                            .statusDesc("Charges fetched successfully")
-                            .build(),
-                    loanChargesList
-            );
+            return loanChargesList;
         } catch (Exception exception) {
             log.error("ChargeService | getAllChargesByLoanIdOrRequestId  | error fetching charges for : {} Id : {} : Error {}", recordType, loanId, exception.getLocalizedMessage());
             throw new InternalErrorException(String.format("Error occurred fetching charges for : %s Id : %s : Error %s ", recordType, loanId, exception.getLocalizedMessage()));
@@ -170,9 +167,10 @@ public class ChargeService {
 
     @Transactional(Transactional.TxType.REQUIRED)
     @SneakyThrows
-    public Collection<ChargeValueModel> createChargeValue(UUID chargeId, ChargeRequestDto chargeRequestDto,
-                                                          UserProfileDto userProfileDto) {
+    public Collection<ChargeValueModel> createChargeValue(UUID chargeId, ChargeRequestDto chargeRequestDto) {
         Optional<ChargeModel> chargeOptional = chargeModelRepository.findById(chargeId);
+        UserProfileDto userProfile = getCurrentUserProfile();
+
         if (chargeOptional.isPresent()) {
 
             log.info("ChargeService | createChargeValue  | request to create a charge value | payload {}", objectMapper.writeValueAsString(chargeRequestDto));
@@ -191,14 +189,14 @@ public class ChargeService {
                             .compare_charge_percentage_value(chargeValue.getCompare_charge_percentage_value())
                             .compare_charge_currency_value(chargeValue.getCompare_charge_currency_value())
                             .chargeId(chargeId)
-                            .createdBy(userProfileDto.getUsername())
-                            .createdById(userProfileDto.getId())
+                            .createdBy(userProfile.getUsername())
+                            .createdById(userProfile.getId())
                             .dateCreated(Timestamp.valueOf(LocalDateTime.now()))
                             .build();
 
                     chargeValueModels.add(chargeValueModel);
                 }
-                if (chargeValueModels.size() > 0) {
+                if (!chargeValueModels.isEmpty()) {
                     log.info("ChargeService | createChargeValue  | Charge value created successfully");
                     return chargeValueRepository.saveAll(chargeValueModels);
                 }
@@ -213,10 +211,10 @@ public class ChargeService {
     }
 
     @Transactional(Transactional.TxType.REQUIRED)
-    public List<ChargeApplicableTaxModel> createTax(ChargeModel savedChargeModel, List<ChargeApplicableTaxDto> applicableTaxList,
-                                                    UserProfileDto userProfileDto) {
+    public List<ChargeApplicableTaxModel> createTax(ChargeModel savedChargeModel, List<ChargeApplicableTaxDto> applicableTaxList) {
         UUID chargeId = savedChargeModel.getChargeId();
         List<ChargeApplicableTaxModel> chargeApplicableTaxModels = null;
+        UserProfileDto userProfile = getCurrentUserProfile();
         if (chargeId != null && applicableTaxList != null) {
             try {
                 log.info("ChargeService | createTax  | request to create tax | payload {}", applicableTaxList);
@@ -226,8 +224,8 @@ public class ChargeService {
                     ChargeApplicableTaxModel chargeApplicableTaxModel = ChargeApplicableTaxModel.builder()
                             .taxId(chargeApplicableTax.getTaxId())
                             .taxName(chargeApplicableTax.getTaxName())
-                            .createdBy(userProfileDto.getUsername())
-                            .createdById(userProfileDto.getId())
+                            .createdBy(userProfile.getUsername())
+                            .createdById(userProfile.getId())
                             .dateCreated(Timestamp.valueOf(LocalDateTime.now()))
                             .chargeId(savedChargeModel.getChargeId())
                             .build();
@@ -245,9 +243,9 @@ public class ChargeService {
     }
 
     @Transactional(Transactional.TxType.REQUIRED)
-    public List<ChargeImpactedLedgerModel> createImpactedLedgers(ChargeModel chargeModel, List<ImpactedLedgerDto> impactedLedgerList,
-                                                                 UserProfileDto userProfileDto) {
+    public List<ChargeImpactedLedgerModel> createImpactedLedgers(ChargeModel chargeModel, List<ImpactedLedgerDto> impactedLedgerList) {
         List<ChargeImpactedLedgerModel> chargeImpactedLedgerModels = null;
+        UserProfileDto userProfile = getCurrentUserProfile();
         if (chargeModel != null && impactedLedgerList != null) {
             try {
                 log.info("ChargeService | createImpactedLedgers  | request to create impacted ledgers | payload {}", objectMapper.writeValueAsString(impactedLedgerList));
@@ -261,8 +259,8 @@ public class ChargeService {
                             .balanceImpact(impactedLedger.getBalanceImpact())
                             .allocation(impactedLedger.getAllocation())
                             .glClass(impactedLedger.getGlClass())
-                            .createdBy(userProfileDto.getUsername())
-                            .createdById(userProfileDto.getId())
+                            .createdBy(userProfile.getUsername())
+                            .createdById(userProfile.getId())
                             .dateCreated(Timestamp.valueOf(LocalDateTime.now()))
                             .chargeId(chargeModel.getChargeId())
                             .build();
@@ -282,10 +280,10 @@ public class ChargeService {
     }
 
     @Transactional
-    public ResponseBodyWrapperDto updateChargeByChargeId(UUID chargeId, ChargeRequestDto chargeRequestDto,
-                                                         UserProfileDto userProfileDto, AccountEventEnum accountEventEnum) {
+    public ResponseBodyWrapperDto updateChargeByChargeId(UUID chargeId, ChargeRequestDto chargeRequestDto, AccountEventEnum accountEventEnum) {
 
         Optional<ChargeModel> chargeModelOptional = chargeModelRepository.findByChargeId(chargeId);
+        UserProfileDto userProfile = getCurrentUserProfile();
         if (chargeModelOptional.isPresent()) {
             try {
                 log.info("ChargeService | updateChargeByChargeId  | request to update charge | payload {}", objectMapper.writeValueAsString(chargeRequestDto));
@@ -297,15 +295,15 @@ public class ChargeService {
                 existingChargeModel.setAccountingEvent(accountEventEnum);
                 existingChargeModel.setCurrencyId(chargeRequestDto.getCurrencyId());
                 existingChargeModel.setDescription(chargeRequestDto.getDescription());
-                existingChargeModel.setLastModifiedBy(userProfileDto.getUsername());
-                existingChargeModel.setLastModifiedById(userProfileDto.getId());
+                existingChargeModel.setLastModifiedBy(userProfile.getUsername());
+                existingChargeModel.setLastModifiedById(userProfile.getId());
                 existingChargeModel.setLastModifiedDate(Timestamp.valueOf(LocalDateTime.now()));
                 ChargeModel updatedChargeModel = chargeModelRepository.save(existingChargeModel);
 
 
-                Collection<ChargeValueModel> updatedChargeValues = updateChargeValueByChargeId(chargeId, chargeRequestDto, userProfileDto);
-                List<ChargeApplicableTaxModel> updatedChargeApplicableTaxes = updateTaxByChargeId(chargeId, chargeRequestDto.getChargeApplicableTaxArray(), userProfileDto);
-                List<ChargeImpactedLedgerModel> updatedImpactedLedgers = updateImpactedLedgersByChargeId(chargeId, chargeRequestDto.getImpactedLedgers(), userProfileDto);
+                Collection<ChargeValueModel> updatedChargeValues = updateChargeValueByChargeId(chargeId, chargeRequestDto);
+                List<ChargeApplicableTaxModel> updatedChargeApplicableTaxes = updateTaxByChargeId(chargeId, chargeRequestDto.getChargeApplicableTaxArray());
+                List<ChargeImpactedLedgerModel> updatedImpactedLedgers = updateImpactedLedgersByChargeId(chargeId, chargeRequestDto.getImpactedLedgers());
 
                 ChargeResponseDto chargeResponseDto = getChargeResponseDto(updatedChargeModel, updatedChargeValues, chargeId,
                         updatedChargeApplicableTaxes, updatedImpactedLedgers);
@@ -328,13 +326,13 @@ public class ChargeService {
     }
 
     @Transactional
-    public List<ChargeResponseDto> updateChargesInBulkByLoanId(List<ChargeRequestDto> chargeRequestList, UserProfileDto userProfileDto,
+    public List<ChargeResponseDto> updateChargesInBulkByLoanId(List<ChargeRequestDto> chargeRequestList,
                                                                UUID loanRequestId, Boolean isRequest) {
 
         List<ChargeModel> existingCharges = isRequest ? chargeModelRepository.findAllByLoanRequestId(loanRequestId) : chargeModelRepository.findAllByLoanId(loanRequestId);
         String recordType = isRequest ? "loan request" : "loan";
         List<ChargeResponseDto> chargeResponseDtoList;
-        if (existingCharges != null && existingCharges.size() > 0) {
+        if (existingCharges != null && !existingCharges.isEmpty()) {
             for (ChargeModel existingChargeModel : existingCharges) {
                 chargeApplicableTaxRepository.deleteAllByChargeId(existingChargeModel.getChargeId());
                 chargeImpactedLedgerRepository.deleteAllByChargeId(existingChargeModel.getChargeId());
@@ -343,16 +341,16 @@ public class ChargeService {
             }
         }
 
-        chargeResponseDtoList = createChargesInBulkByLoanId(chargeRequestList, userProfileDto, loanRequestId, isRequest, AccountEventEnum.Disbursement);
+        chargeResponseDtoList = createChargesInBulkByLoanId(chargeRequestList, loanRequestId, isRequest, AccountEventEnum.Disbursement);
         log.info("ChargeService | updateChargesInBulkByLoanId | charges update for {} Id {} executed successfully", recordType, loanRequestId);
         return chargeResponseDtoList;
     }
 
     @Transactional
-    public Collection<ChargeValueModel> updateChargeValueByChargeId(UUID chargeId, ChargeRequestDto chargeRequestDto,
-                                                                    UserProfileDto userProfileDto) {
+    public Collection<ChargeValueModel> updateChargeValueByChargeId(UUID chargeId, ChargeRequestDto chargeRequestDto) {
 
         List<ChargeValueModel> existingChargeValueModels = chargeValueRepository.findAllByChargeId(chargeId);
+        UserProfileDto userProfile = getCurrentUserProfile();
 
         try {
             log.info("ChargeService | updateChargeValueByChargeId  | request to update charge value | payload {}", objectMapper.writeValueAsString(chargeRequestDto));
@@ -377,13 +375,13 @@ public class ChargeService {
                             .compare_charge_percentage_value(chargeValue.getCompare_charge_percentage_value())
                             .compare_charge_currency_value(chargeValue.getCompare_charge_currency_value())
                             .chargeId(chargeId)
-                            .createdBy(userProfileDto.getUsername())
-                            .createdById(userProfileDto.getId())
+                            .createdBy(userProfile.getUsername())
+                            .createdById(userProfile.getId())
                             .dateCreated(Timestamp.valueOf(LocalDateTime.now()))
                             .build();
                     chargeValueModels.add(chargeValueModel);
                 }
-                if (chargeValueModels.size() > 0) {
+                if (!chargeValueModels.isEmpty()) {
                     chargeValueRepository.saveAll(chargeValueModels);
                 }
             }
@@ -396,9 +394,10 @@ public class ChargeService {
     }
 
     @Transactional
-    public List<ChargeApplicableTaxModel> updateTaxByChargeId(UUID chargeId, List<ChargeApplicableTaxDto> chargeApplicableTaxDtoList, UserProfileDto userProfileDto) {
+    public List<ChargeApplicableTaxModel> updateTaxByChargeId(UUID chargeId, List<ChargeApplicableTaxDto> chargeApplicableTaxDtoList) {
 
         List<ChargeApplicableTaxModel> chargeApplicableTaxList = chargeApplicableTaxRepository.findAllByChargeId(chargeId);
+        UserProfileDto userProfile = getCurrentUserProfile();
 
         try {
             log.info("ChargeService | updateTaxByChargeId  | request to update tax | payload {}", objectMapper.writeValueAsString(chargeApplicableTaxDtoList));
@@ -410,7 +409,7 @@ public class ChargeService {
                     droppedTaxIds = chargeApplicableTaxList.stream()
                             .map(ChargeApplicableTaxModel::getTaxId)
                             .collect(Collectors.toList());
-                    if (droppedTaxIds.size() > 0) {
+                    if (!droppedTaxIds.isEmpty()) {
                         for (UUID taxId : droppedTaxIds) {
                             chargeApplicableTaxRepository.deleteByTaxIdAndChargeId(taxId, chargeId);
                         }
@@ -423,8 +422,8 @@ public class ChargeService {
                         ChargeApplicableTaxModel chargeApplicableTaxModel = ChargeApplicableTaxModel.builder()
                                 .taxId(chargeApplicableTax.getTaxId())
                                 .taxName(chargeApplicableTax.getTaxName())
-                                .createdBy(userProfileDto.getUsername())
-                                .createdById(userProfileDto.getId())
+                                .createdBy(userProfile.getUsername())
+                                .createdById(userProfile.getId())
                                 .dateCreated(Timestamp.valueOf(LocalDateTime.now()))
                                 .chargeId(chargeId)
                                 .build();
@@ -444,7 +443,7 @@ public class ChargeService {
                     // newTaxIds retains a list of newly added tax Ids.
                     newTaxIds.removeAll(existingTaxIds);
 
-                    if (newTaxIds.size() > 0) {
+                    if (!newTaxIds.isEmpty()) {
                         List<ChargeApplicableTaxDto> newTaxes = chargeApplicableTaxDtoList.stream()
                                 .filter(tax -> newTaxIds.contains(tax.getTaxId()))
                                 .toList();
@@ -453,8 +452,8 @@ public class ChargeService {
                             ChargeApplicableTaxModel chargeApplicableTaxModel = ChargeApplicableTaxModel.builder()
                                     .taxId(chargeApplicableTax.getTaxId())
                                     .taxName(chargeApplicableTax.getTaxName())
-                                    .createdBy(userProfileDto.getUsername())
-                                    .createdById(userProfileDto.getId())
+                                    .createdBy(userProfile.getUsername())
+                                    .createdById(userProfile.getId())
                                     .dateCreated(Timestamp.valueOf(LocalDateTime.now()))
                                     .chargeId(chargeId)
                                     .build();
@@ -466,7 +465,7 @@ public class ChargeService {
                     droppedTaxIds = new ArrayList<>(existingTaxIds);
                     // droppedTaxIds retains a list of tax Ids that have been removed from the charge.
                     droppedTaxIds.removeAll(taxIdsRequest);
-                    if (droppedTaxIds.size() > 0) {
+                    if (!droppedTaxIds.isEmpty()) {
                         for (UUID taxId : droppedTaxIds) {
                             chargeApplicableTaxRepository.deleteByTaxIdAndChargeId(taxId, chargeId);
                         }
@@ -483,10 +482,11 @@ public class ChargeService {
     }
 
     @Transactional
-    public List<ChargeImpactedLedgerModel> updateImpactedLedgersByChargeId(UUID chargeId, List<ImpactedLedgerDto> impactedLedgerDtoList,
-                                                                           UserProfileDto userProfileDto) {
+    public List<ChargeImpactedLedgerModel> updateImpactedLedgersByChargeId(UUID chargeId, List<ImpactedLedgerDto> impactedLedgerDtoList) {
 
         List<ChargeImpactedLedgerModel> chargeImpactedLedgerList = chargeImpactedLedgerRepository.findAllByChargeId(chargeId);
+        UserProfileDto userProfile = getCurrentUserProfile();
+
         try {
             log.info("ChargeService | updateImpactedLedgersByChargeId  | request to update impacted ledgers | payload {}", objectMapper.writeValueAsString(impactedLedgerDtoList));
             List<UUID> impactedLedgerRequest;
@@ -497,7 +497,7 @@ public class ChargeService {
                     droppedLedgerIds = chargeImpactedLedgerList.stream()
                             .map(ChargeImpactedLedgerModel::getLedgerId)
                             .collect(Collectors.toList());
-                    if (droppedLedgerIds.size() > 0) {
+                    if (!droppedLedgerIds.isEmpty()) {
                         for (UUID ledgerId : droppedLedgerIds) {
                             chargeImpactedLedgerRepository.deleteByLedgerIdAndChargeId(ledgerId, chargeId);
                         }
@@ -513,8 +513,8 @@ public class ChargeService {
                                 .balanceImpact(impactedLedger.getBalanceImpact())
                                 .allocation(impactedLedger.getAllocation())
                                 .glClass(impactedLedger.getGlClass())
-                                .createdBy(userProfileDto.getUsername())
-                                .createdById(userProfileDto.getId())
+                                .createdBy(userProfile.getUsername())
+                                .createdById(userProfile.getId())
                                 .dateCreated(Timestamp.valueOf(LocalDateTime.now()))
                                 .chargeId(chargeId)
                                 .build();
@@ -533,7 +533,7 @@ public class ChargeService {
                     // newAddedImpactedLedgerIds retains a list of newly added ledger Ids.
                     newAddedImpactedLedgerIds.removeAll(existingLedgerIds);
 
-                    if (newAddedImpactedLedgerIds.size() > 0) {
+                    if (!newAddedImpactedLedgerIds.isEmpty()) {
                         List<ImpactedLedgerDto> newImpactedLedger = impactedLedgerDtoList.stream()
                                 .filter(ledger -> newAddedImpactedLedgerIds.contains(ledger.getLedgerId()))
                                 .toList();
@@ -545,8 +545,8 @@ public class ChargeService {
                                     .balanceImpact(impactedLedger.getBalanceImpact())
                                     .allocation(impactedLedger.getAllocation())
                                     .glClass(impactedLedger.getGlClass())
-                                    .createdBy(userProfileDto.getUsername())
-                                    .createdById(userProfileDto.getId())
+                                    .createdBy(userProfile.getUsername())
+                                    .createdById(userProfile.getId())
                                     .dateCreated(Timestamp.valueOf(LocalDateTime.now()))
                                     .chargeId(chargeId)
                                     .build();
@@ -558,7 +558,7 @@ public class ChargeService {
                     droppedLedgerIds = new ArrayList<>(existingLedgerIds);
                     // droppedLedgerIds retains a list of ledger Ids that have been removed from the charge.
                     droppedLedgerIds.removeAll(impactedLedgerRequest);
-                    if (droppedLedgerIds.size() > 0) {
+                    if (!droppedLedgerIds.isEmpty()) {
                         for (UUID ledgerId : droppedLedgerIds) {
                             chargeImpactedLedgerRepository.deleteByLedgerIdAndChargeId(ledgerId, chargeId);
                         }

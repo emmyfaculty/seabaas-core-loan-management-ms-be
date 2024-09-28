@@ -103,6 +103,7 @@ public class CorporateLoanService {
     private final AdditionalFacilityDetailsRepo additionalFacilityDetailsRepo;
     private final CustomerProfileRetrieverService customerProfileRetrieverService;
     private final LoanTranchRepository loanTranchRepository;
+    private final ChargeService chargeService;
     private final RedisTemplate<String, String> redisTemplate;
 
     public ResponseBodyWrapperDto<LoanResponseBodyDto> createLoanRequest(RequestBodyWrapperDto request) {
@@ -175,6 +176,11 @@ public class CorporateLoanService {
                     loanRequestModel.setDisbursementAccountSource(request.getLoan().getDisbursementAccountSource());
                     commonUtil.updateGateKeeperFields(userProfile, loanRequestModel);
 
+                    // if this field has a value then that means the fees have been modified on the front-end,
+                    // so we should apply the new fees provided and not the ones defined on the product.
+                    if (request.getCharges() == null)
+                        loanRequestModel.setApplyDefaultProductFees(true);
+
                     // validate turnover and earnings requirement for loan booking
                     //TODO: We are disabling earning and turnover functionality for the time being
                  /* if (product.getResponseData().getProductEligibilityCriteria().isRequireEarning()) {
@@ -238,7 +244,14 @@ public class CorporateLoanService {
                         loanRequest = loanRequestRepository.save(loanRequestModel);
 
                         formulateAndPersistTranches(request, loanRequest);
+
+                        if (request.getCharges() != null && !request.getCharges().isEmpty()) {
+                            chargeService.createChargesInBulkByLoanId(request.getCharges(),
+                                    loanRequest.getRequestId(), true,
+                                    LoanRequestType.RESTRUCTURING.equals(request.getLoan().getLoanRequestType()) ? AccountEventEnum.Restructuring : AccountEventEnum.Disbursement);
+                        }
                         loanResponse = commonUtil.getLoanResponseBodyDto(loanRequest);
+
                         if (request.getCollaterals() != null && !request.getCollaterals().isEmpty()) {
                             List<LoanAssetModel> collaterals = associateCollateralsWithLoan(request.getCollaterals(), loanRequest.getRequestId());
                             loanResponse.setCollaterals(collaterals);
@@ -827,7 +840,13 @@ public class CorporateLoanService {
                         existingLoanRequest.setChangedColumns(changedValues);
                         log.info("LoanService | updateLoan | Changed fields: {}", changedValues);
 
-                        loanResponse = commonUtil.getLoanResponseBodyDto(loanRequestRepository.save(existingLoanRequest));
+                        LoanRequestModel updateLoanRequest = loanRequestRepository.save(existingLoanRequest);
+                        if (request.getCharges() != null && !request.getCharges().isEmpty()) {
+                            chargeService.createChargesInBulkByLoanId(request.getCharges(),
+                                    updateLoanRequest.getRequestId(), true,
+                                    LoanRequestType.RESTRUCTURING.equals(request.getLoan().getLoanRequestType()) ? AccountEventEnum.Restructuring : AccountEventEnum.Disbursement);
+                        }
+                        loanResponse = commonUtil.getLoanResponseBodyDto(updateLoanRequest);
 
                         if (request.getCollaterals() != null && !request.getCollaterals().isEmpty()) {
 

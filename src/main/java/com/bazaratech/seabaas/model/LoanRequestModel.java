@@ -71,6 +71,11 @@ public class LoanRequestModel implements LoanModelInterface, Serializable {
     @Column(name = "lm_bvn")
     private String bvn;
 
+    // if value is set to 'true' then the fees will be fetched from locally-from DB.
+    // otherwise default fees configured on product will apply
+    @Column(name = "lm_is_apply_default_product_fees")
+    private boolean isApplyDefaultProductFees;
+
     @Column(name = "lm_turnover_earn_period")
     private String turnOverEarnPeriod;
 
