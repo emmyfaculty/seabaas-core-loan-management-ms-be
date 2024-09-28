@@ -15,6 +15,7 @@ import com.bazaratech.seabaas.client.tax.TaxDetailRetriever;
 import com.bazaratech.seabaas.client.user.RetrieveUserDetailsService;
 import com.bazaratech.seabaas.client.user.UserProfileDto;
 import com.bazaratech.seabaas.dto.*;
+import com.bazaratech.seabaas.dto.request.ChargeApplicableTaxDto;
 import com.bazaratech.seabaas.dto.request.TransactionJournalDto;
 import com.bazaratech.seabaas.dto.request.ImpactedLedgerDto;
 import com.bazaratech.seabaas.dto.request.JournalTransactionReversalDto;
@@ -128,6 +129,8 @@ public class LoanDisbursementService {
                         .isDisbursementToOtherAccount(isDisbursementToOtherCustomerAccount(loanRequest))
                         .otherCustomerAccount(loanRequest.getOtherAcctNo())
                         .isRequest(true)
+                        .isApplyDefaultProductFees(loanRequest.isApplyDefaultProductFees())
+
                         .primaryAccount(loanRequest.getAcctNo())
                         .isTranchEnabled(loanRequest.isTranchedDisbursementEnabled())
                         .initiatorBranch(loanRequest.getInitiatorBranch())
@@ -202,7 +205,7 @@ public class LoanDisbursementService {
                             .valueDate(getUTCDateTimeStamp())
                             .loanContractId(loanRequest.getLoanAccount())
                             .isFuture(false)
-                            .isCrossCurrency(true)
+                            .isCrossCurrency(false)
                             .creditEntries(principleDisbursementCreditEntries)
                             .debitEntries(principleDisbursementDebitEntries)
                             .build();
@@ -227,7 +230,7 @@ public class LoanDisbursementService {
                                     .valueDate(getUTCDateTimeStamp())
                                     .loanContractId(loanRequest.getLoanAccount())
                                     .isFuture(false)
-                                    .isCrossCurrency(true)
+                                    .isCrossCurrency(false)
                                     .creditEntries(chargeAndTaxCreditEntries)
                                     .debitEntries(chargeAndTaxDebitEntries)
                                     .build();
@@ -553,17 +556,20 @@ public class LoanDisbursementService {
     }
 
     public void applyUpfrontChargeDeductionsOnLoanDisbursed(final LoanDetailDto loanDetailDto, final LoanTranchModel loanDisbursement,
-                                                            final ProductResponseDto productResponseDtos,
+                                                            ProductResponseDto productResponseDto,
                                                             AccountEventEnum eventName, List<TransactionJournalDto.CreditEntries> chargeAndTaxCreditEntries,
                                                             List<TransactionJournalDto.DebitEntries> chargeAndTaxDebitEntries, Collection<ChargeAndTaxModel> chargeAndTaxModels) {
 
-        ResponseBodyWrapperDto<List<ChargeResponseDto>> chargesResponseWrapperDto = chargeService.getAllChargesByLoanIdOrRequestId(loanDetailDto.getId(), loanDetailDto.isRequest());
-
+        List<ChargeResponseDto> listOfChargesAndTaxes;
+        log.info("loanDetailDto.isApplyDefaultProductFees(): " + loanDetailDto.isApplyDefaultProductFees());
         try {
-            if (chargesResponseWrapperDto != null && chargesResponseWrapperDto.getData() != null) {
-                List<ChargeResponseDto> listOfChargesAndTaxes = chargesResponseWrapperDto.getData();
-                if (listOfChargesAndTaxes != null && listOfChargesAndTaxes.size() > 0) {
-                    log.info("LoanDisbursementService | applyUpfrontChargeDeductionsOnLoanDisbursed | chargeAndTaxResponseDto | object: {}", objectMapper.writeValueAsString(chargesResponseWrapperDto));
+            if (loanDetailDto.isApplyDefaultProductFees()) {
+                listOfChargesAndTaxes = formulateChargeResponseDto(productResponseDto, eventName);
+            } else {
+                listOfChargesAndTaxes = chargeService.getAllChargesByLoanIdOrRequestId(loanDetailDto.getId(), loanDetailDto.isRequest());
+            }
+            if (listOfChargesAndTaxes != null && !listOfChargesAndTaxes.isEmpty()) {
+                    log.info("LoanDisbursementService | applyUpfrontChargeDeductionsOnLoanDisbursed | chargeAndTaxResponseDto | object: {}", objectMapper.writeValueAsString(listOfChargesAndTaxes));
                     listOfChargesAndTaxes.stream()
                             .filter((charge) -> charge.getAccountingEventType().equals(eventName) && charge.getCharge_value() != null)
                             .forEach((charge) -> {
@@ -573,7 +579,6 @@ public class LoanDisbursementService {
 
                                 // If charge is > 0 then create a journal for the charge
                                 if (totalPayableCharge.compareTo(BigDecimal.ZERO) > 0) {
-                                    String currency = charge.getCurrency();
                                     ImpactedLedgerDto ledger = extractAccountLedger(charge.getImpactedLedgers());
                                     if (ledger != null && ledger.getLedgerCode() != null) {
                                         String revenueLedger = ledger.getLedgerCode();
@@ -636,11 +641,81 @@ public class LoanDisbursementService {
                                     }
                                 }
                             });
-                }
             }
         } catch (Exception exception) {
             log.error("LoanDisbursementService | applyUpfrontChargeDeductionsOnLoanDisbursed | Exception occurred calculating disbursement charges {}", exception.getLocalizedMessage());
         }
+    }
+
+    public List<ChargeResponseDto> formulateChargeResponseDto(ProductResponseDto productResponseDto, AccountEventEnum eventName) {
+        List<ChargeResponseDto> listOfChargesAndTaxes = new ArrayList<>();
+        if (productResponseDto.getResponseData().getChargeAndTaxResponse() != null) {
+            ProductChargeAndTaxResponseBodyDto chargeAndTaxResponseDto = productResponseDto.getResponseData().getChargeAndTaxResponse();
+            if (!chargeAndTaxResponseDto.getChargesTaxesPenalties().isEmpty()) {
+                chargeAndTaxResponseDto.getChargesTaxesPenalties().stream()
+                        .filter((entry) -> entry.getApplicableType().equals(ChargeAndTaxApplicableType.Charges)
+                                && entry.getEvent().equalsIgnoreCase(eventName.name()))
+                        .forEach(charge -> {
+                            ChargeResponseBodyDto chargeResponseBodyDto = chargeDetailsRetriever.retrieveChargeDetails(charge.getEventId(), prependBearerToAccessToken(CommonUtil.getCurrentUserToken()));
+
+                            List<ChargeValue> chargeValues = new ArrayList<>();
+                            List<ChargeApplicableTaxDto> taxes = new ArrayList<>();
+                            List<ImpactedLedgerDto> impactedLedgers = new ArrayList<>();
+
+                            if (chargeResponseBodyDto.getData().getCharge_value() != null) {
+                                chargeResponseBodyDto.getData().getCharge_value()
+                                        .forEach(chargeValue -> {
+                                            ChargeValue chargeValueDto = new ChargeValue();
+                                            chargeValueDto.setCharge_amount(chargeValue.getCharge_amount());
+                                            chargeValueDto.setCharge_interval(chargeValue.isCharge_interval());
+                                            chargeValueDto.setCharge_amount_type(chargeValue.getCharge_amount_type());
+                                            chargeValueDto.setCharge_type(chargeValue.getCharge_type());
+                                            chargeValueDto.setCharge_interval_value(chargeValue.getCharge_interval_value());
+                                            chargeValueDto.setCompare_charge_parameter(chargeValue.getCompare_charge_parameter());
+                                            chargeValueDto.setCompare_charge_currency_value(chargeValue.getCompare_charge_currency_value());
+                                            chargeValueDto.setCompare_charge_percentage_value(chargeValue.getCompare_charge_percentage_value());
+                                            chargeValueDto.setMaximum_transaction_value(chargeValue.getMaximum_transaction_value());
+                                            chargeValueDto.setMinimum_transaction_value(chargeValue.getMinimum_transaction_value());
+                                            chargeValues.add(chargeValueDto);
+                                        });
+                            }
+
+                            if (chargeResponseBodyDto.getData().getCharge_applicable_taxes() != null) {
+                                chargeResponseBodyDto.getData().getCharge_applicable_taxes()
+                                        .forEach(applicableTax -> {
+                                            ChargeApplicableTaxDto applicableTaxDto = new ChargeApplicableTaxDto();
+                                            applicableTaxDto.setTaxId(UUID.fromString(applicableTax.getTax_id()));
+                                            applicableTaxDto.setTaxName(applicableTax.getTax_name());
+                                            taxes.add(applicableTaxDto);
+                                        });
+                            }
+
+                            if (chargeResponseBodyDto.getData().getCharge_impacted_ledgers() != null) {
+                                chargeResponseBodyDto.getData().getCharge_impacted_ledgers()
+                                        .forEach(impactedLedger -> {
+                                            ImpactedLedgerDto impactedLedgerDto = new ImpactedLedgerDto();
+                                            impactedLedgerDto.setLedgerId(UUID.fromString(impactedLedger.getLedger_id()));
+                                            impactedLedgerDto.setLedgerName(impactedLedger.getLedger_name());
+                                            impactedLedgerDto.setLedgerCode(impactedLedger.getLedger_code());
+                                            impactedLedgers.add(impactedLedgerDto);
+                                        });
+                            }
+
+                            ChargeResponseDto chargeResponseDto = ChargeResponseDto.builder()
+                                    .name(chargeResponseBodyDto.getData().getName())
+                                    .currency(chargeResponseBodyDto.getData().getCurrency())
+                                    .currencyId(chargeResponseBodyDto.getData().getCurrency_id())
+                                    .charge_value(chargeValues)
+                                    .impactedLedgers(impactedLedgers)
+                                    .chargeApplicableTaxArray(taxes)
+                                    .accountingEventType(eventName)
+                                    .build();
+
+                            listOfChargesAndTaxes.add(chargeResponseDto);
+                        });
+            }
+        }
+        return listOfChargesAndTaxes;
     }
 
     @Transactional
@@ -668,7 +743,6 @@ public class LoanDisbursementService {
 
                                 // If totalPayableTax is > 0 then create a journal for the charge
                                 if (taxLedger.isPresent() && totalPayableTax.compareTo(BigDecimal.ZERO) > 0) {
-                                    String currency = taxResponseBodyDto.getData().getCurrency();
                                     TransactionJournalDto.CreditEntries taxCreditEntry = TransactionJournalDto.CreditEntries.builder()
                                             .creditAmount(roundBigDecimalAmount(totalPayableTax))
                                             .creditNarration(String.format("%s - %s - Loan: %s - Loan Ref: %s", disbursementType, tax.getChargeName(), loanDetailDto.getLoanProductName(), loanDetailDto.getLoanAccount()))
@@ -1174,7 +1248,7 @@ public class LoanDisbursementService {
                         .valueDate(getUTCDateTimeStamp())
                         .loanContractId(loanRequest.getLoanAccount())
                         .isFuture(false)
-                        .isCrossCurrency(true)
+                        .isCrossCurrency(false)
                         .creditEntries(primaryCreditEntries)
                         .debitEntries(primaryDebitEntries)
                         .build();

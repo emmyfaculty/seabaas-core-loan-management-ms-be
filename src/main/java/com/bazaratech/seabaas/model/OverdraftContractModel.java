@@ -11,6 +11,7 @@ import com.bazaratech.seabaas.util.converters.LoanTenorPeriodConverter;
 import com.bazaratech.seabaas.util.converters.OverdraftRolloverSpecificationConverter;
 import lombok.Getter;
 import lombok.Setter;
+import java.time.LocalDate;
 
 import org.hibernate.annotations.GenericGenerator;
 
@@ -116,7 +117,7 @@ public class OverdraftContractModel {
     private String lastRolloverReason;
 
     @Column(name = "lm_last_capitalization_date")
-    private LocalDateTime lastCapitalizationDate;
+    private LocalDate lastCapitalizationDate;
 
     @Column(name = "lm_crms")
     private String crms;

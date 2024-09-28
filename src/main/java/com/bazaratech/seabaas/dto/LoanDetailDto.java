@@ -24,5 +24,6 @@ public class LoanDetailDto {
     private boolean isTranchEnabled;
     private String loanProductName;
     private String loanAccount;
+    private boolean isApplyDefaultProductFees;
     private String primaryAccount;
 }

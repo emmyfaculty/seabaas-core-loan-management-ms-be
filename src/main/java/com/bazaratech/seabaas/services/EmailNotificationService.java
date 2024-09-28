@@ -96,6 +96,7 @@ public class EmailNotificationService {
         this.inAppNotificationService = inAppNotificationService;
         this.commonUtil = commonUtil;
         this.notificationTaskExecutor = notificationTaskExecutor;
+
         this.loanOutstandingBalanceCalculator = loanOutstandingBalanceCalculator;
         this.loanRepository = loanRepository;
     }
@@ -220,6 +221,7 @@ public class EmailNotificationService {
     public void sendEmailNotificationUponLoanModification(LoanModel oldLoan, LoanModel newLoan,
                                                           BigDecimal totalRepaymentAmountForOldLoan,
                                                           BigDecimal totalRepaymentAmountForNewLoan) {
+
         if (!Boolean.TRUE.equals(newLoan.getIsDisburseNotificationReq())) {
             log.info("EmailNotificationService | sendEmailNotificationUponLoanModification | Email notification not enabled for this loan: [loanId={}]. " +
                     "Skipping the sending of email notification", newLoan.getLoanId());
@@ -414,6 +416,7 @@ public class EmailNotificationService {
 
     @Async("asyncTaskExecutor")
     public void sendEmailNotificationOnLoanRejectionAction(LoanRequestModel loanRequest) {
+
         if (!Boolean.TRUE.equals(loanRequest.getIsDisburseNotificationReq())) {
             log.info("EmailNotificationService | sendEmailNotificationOnLoanRejectionAction | Email notification not enabled for this loan: [loanId={}]. " +
                     "Skipping the sending of email notification", loanRequest.getRequestId());
@@ -514,6 +517,7 @@ public class EmailNotificationService {
 
     @Async("asyncTaskExecutor")
     public void sendLoanDisbursementEmailNotification(LoanModel loan, Double disbursedAmount) {
+
         if (!Boolean.TRUE.equals(loan.getIsDisburseNotificationReq())) {
             log.info("EmailNotificationService | sendLoanDisbursementEmailNotification | Email notification not enabled for this loan: [loanId={}]. " +
                     "Skipping the sending of email notification", loan.getLoanId());
@@ -595,8 +599,8 @@ public class EmailNotificationService {
     public void sendNewLoanRequestsEmailNotification(LoanRequestModel loanRequest) {
         log.info("EmailNotificationService | sendNewLoanRequestsEmailNotification |  sending notifications for new loan requests...");
         try {
-            if (!Boolean.TRUE.equals(loanRequest.getIsDisburseNotificationReq())) {
 
+            if (!Boolean.TRUE.equals(loanRequest.getIsDisburseNotificationReq())) {
                 log.info("EmailNotificationService | sendNewLoanRequestsEmailNotification | Email notification not enabled for this loan: [loanId={}]. " +
                         "Skipping the sending of email notification", loanRequest.getRequestId());
                 return;

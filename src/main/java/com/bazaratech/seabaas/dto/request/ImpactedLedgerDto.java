@@ -16,7 +16,8 @@ public class ImpactedLedgerDto {
 
     @NotNull(message = "GL class cannot be null")
     @JsonProperty("gl_class")
-    private LedgerTypeEnum glClass;
+    @Builder.Default
+    private LedgerTypeEnum glClass = LedgerTypeEnum.Revenue;
 
     @NotNull(message = "Ledger Id cannot be null")
     @JsonProperty("ledger_id")

@@ -22,6 +22,7 @@ import com.bazaratech.seabaas.dto.LoanTermsDto;
 import com.bazaratech.seabaas.dto.ProductResponseDto;
 import com.bazaratech.seabaas.dto.SupportingDocumentDto;
 import com.bazaratech.seabaas.dto.request.ImpactedLedgerDto;
+import com.bazaratech.seabaas.dto.request.OverdraftContractDto;
 import com.bazaratech.seabaas.dto.request.RequestBodyWrapperDto;
 import com.bazaratech.seabaas.dto.response.ChargeResponseBodyDto;
 import com.bazaratech.seabaas.dto.response.DisbursementTrancheResponseDto;
@@ -64,6 +65,7 @@ import com.bazaratech.seabaas.repository.LoanRequestRepository;
 import com.bazaratech.seabaas.repository.LoanTranchRepository;
 import com.bazaratech.seabaas.repository.OverdraftContractRepository;
 import com.bazaratech.seabaas.repository.SupportingDocumentRepository;
+import com.bazaratech.seabaas.services.ChargeService;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -82,7 +84,6 @@ import lombok.extern.slf4j.Slf4j;
 import org.jetbrains.annotations.Nullable;
 import org.modelmapper.ModelMapper;
 import org.springframework.beans.BeanUtils;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.dao.DataAccessException;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
@@ -91,8 +92,6 @@ import org.springframework.data.redis.RedisConnectionFailureException;
 import org.springframework.data.redis.connection.ReturnType;
 import org.springframework.data.redis.core.RedisCallback;
 import org.springframework.data.redis.core.RedisTemplate;
-import org.springframework.data.redis.core.ValueOperations;
-import org.springframework.data.redis.core.script.DefaultRedisScript;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.scheduling.annotation.Async;
@@ -104,7 +103,6 @@ import org.springframework.stereotype.Component;
 import org.springframework.web.client.HttpClientErrorException;
 import org.springframework.web.client.HttpServerErrorException;
 import org.springframework.web.client.ResourceAccessException;
-import org.springframework.web.client.RestTemplate;
 import org.springframework.web.context.request.RequestContextHolder;
 import org.springframework.web.context.request.ServletRequestAttributes;
 
@@ -121,7 +119,6 @@ import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
-import java.util.Collections;
 import java.util.Comparator;
 import java.util.Date;
 import java.util.EnumSet;
@@ -189,6 +186,7 @@ public class CommonUtil {
     private final CustomerObligorLimitRepository customerObligorLimitRepository;
     private final AccountRetrieverClient accountRetrieverClient;
     private final CustomerManagementClient customerManagementClient;
+    private final ChargeService chargeService;
 
     public static Double formatValueToDecimalPrecision(BigDecimal value, String decimalPattern) {
         DecimalFormat decimalFormat = new DecimalFormat(decimalPattern);
@@ -590,6 +588,7 @@ public class CommonUtil {
         loanResponse.setCreatedOn(existingLoan.getDateCreated());
         loanResponse.setDisbursedDate(existingLoan.getDisburseDate());
         loanResponse.setLoanRequestType(existingLoan.getLoanRequestType());
+        loanResponse.setCharges(chargeService.getAllChargesByLoanIdOrRequestId(existingLoan.getLoanId(), false));
         loanResponse
                 .setDisbursementTranches(formulateDisbursementTrancheResponse(existingLoan.getLoanId(), Boolean.FALSE));
 
@@ -659,7 +658,7 @@ public class CommonUtil {
         loanResponse.setReviewedOn(existingLoanRequest.getReviewedDate());
         loanResponse.setBookedDate(existingLoanRequest.getDateCreated());
         loanResponse.setSupportingDocuments(retrieveUploadedSupportingDoc(existingLoanRequest, token));
-
+        loanResponse.setCharges(chargeService.getAllChargesByLoanIdOrRequestId(existingLoanRequest.getRequestId(), true));
         try {
 
             // Retrieve the loan asset list by request ID
@@ -1565,6 +1564,45 @@ public class CommonUtil {
             log.warn("Unable to connect to Redis, skipping lock release. Reason: {}", ex.getMessage());
         } catch (DataAccessException ex) {
             log.error("Redis operation failed: {}", ex.getMessage());
+        }
+    }
+
+    public AccountRetrieverResponseDto fetchAccountDetails(String accountNumber) {
+
+        try {
+
+            log.info("Fetching account details for : {}", accountNumber);
+
+            // get account details
+            ResponseEntity<AccountRetrieverResponseDto> accountDetails = accountRetrieverClient
+                    .fetchAccountDetails(accountNumber,
+                            CommonUtil.prependBearerToAccessToken(CommonUtil.getCurrentUserToken()));
+
+            log.info("Successfully fetched account details for : {}", accountNumber);
+
+            return Optional.ofNullable(accountDetails.getBody())
+                    .map(body -> {
+                        if (body.getValue() == null || body.getValue().getAvailableBalance() == null) {
+                            throw new AccountOperationException(body.getErrorMessage(),
+                                    HttpStatus.UNPROCESSABLE_ENTITY);
+                        }
+                        return body;
+                    })
+                    .orElseThrow(() -> new AccountOperationException("Unable to fetch account details",
+                            HttpStatus.UNPROCESSABLE_ENTITY));
+
+        } catch (HttpClientErrorException e) {
+            throw new AccountOperationException("Client error when fetching account details: " + e.getMessage(),
+                    HttpStatus.BAD_REQUEST);
+        } catch (HttpServerErrorException e) {
+            throw new AccountOperationException("Server error when fetching account details: " + e.getMessage(),
+                    HttpStatus.INTERNAL_SERVER_ERROR);
+        } catch (ResourceAccessException e) {
+            throw new AccountOperationException("Network error when fetching account details: " + e.getMessage(),
+                    HttpStatus.SERVICE_UNAVAILABLE);
+        } catch (Exception e) {
+            throw new AccountOperationException("An unexpected error occurred: " + e.getMessage(),
+                    HttpStatus.INTERNAL_SERVER_ERROR);
         }
     }
 

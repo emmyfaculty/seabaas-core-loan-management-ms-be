@@ -1,13 +1,13 @@
 package com.bazaratech.seabaas.dto.response;
 
 import com.bazaratech.seabaas.dto.ChargeValue;
-import com.bazaratech.seabaas.enums.ChargeType;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import lombok.Getter;
 import lombok.Setter;
 import java.util.Collection;
 import java.util.List;
+import java.util.UUID;
 
 @Setter
 @Getter
@@ -21,7 +21,9 @@ public class ChargeResponseBodyDto {
     @Getter
     @JsonIgnoreProperties(ignoreUnknown = true)
     public static class ResponseData {
+        private String charge_id;
         private String name;
+        private UUID currency_id;
         private String currency;
         @JsonProperty("charge_value")
         private Collection<ChargeValue> charge_value;

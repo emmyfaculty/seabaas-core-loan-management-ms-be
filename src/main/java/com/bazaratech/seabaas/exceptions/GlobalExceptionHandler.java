@@ -40,6 +40,17 @@ public class GlobalExceptionHandler {
         return new ResponseEntity<>(new ErrorResponse(HttpStatus.BAD_REQUEST,errorMessage),HttpStatus.BAD_REQUEST);
     }
 
+    @ExceptionHandler(OutstandingBalanceException.class)
+    public ResponseEntity<ErrorResponse> handleOutstandingBalanceException(OutstandingBalanceException ex) {
+        log.error("An exception occurred -- {}", ex.getLocalizedMessage(), ex);
+
+        HttpStatus status = HttpStatus.BAD_REQUEST; // 500
+        StringWriter stringWriter = new StringWriter();
+        PrintWriter printWriter = new PrintWriter(stringWriter);
+        ex.printStackTrace(printWriter);
+        return new ResponseEntity<>(new ErrorResponse(status,ex.getMessage()),status);
+    }
+
     @ExceptionHandler(InsufficientFundsException.class)
     public ResponseEntity<ErrorResponse> handleInsufficientFundsExceptions(InsufficientFundsException exception) {
 

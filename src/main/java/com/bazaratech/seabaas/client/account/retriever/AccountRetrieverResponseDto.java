@@ -24,7 +24,7 @@ public class AccountRetrieverResponseDto {
     @Getter
     @Setter
     @JsonIgnoreProperties(ignoreUnknown = true)
-    public class AccountValue {
+    public static class AccountValue {
         private int accountId;
         private UUID accountUUID;
         private String accountName;
