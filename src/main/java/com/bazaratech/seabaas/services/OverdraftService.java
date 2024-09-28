@@ -389,7 +389,9 @@ public class OverdraftService {
                 throw new NotFoundException(String.format("Overdraft cancellation failed. Account number %s not be found", accountUUID));
             }
             AccountRetrieverResponseDto.AccountValue accountValue = accountRetrieverResponseDtoResponse.getBody().getValue();
-            if (overdraftContractModel.getMaxPrincipalLimit().compareTo(accountValue.getOverDraftLimit()) != 0) {
+
+            if (overdraftContractModel.getMaxPrincipalLimit().compareTo(accountValue.getOverDraftLimit()) >= 0) {
+
                 log.error("cancelOverdraftContract | Overdraft cancellation failed. Overdraft contract {} has outstanding balance", accountUUID);
                 throw new OutstandingBalanceException("Overdraft contract has outstanding balance");
             }
@@ -967,7 +969,7 @@ public class OverdraftService {
 
                 if (ledger.getType().equalsIgnoreCase("Debit")) {
                     DebitEntries debitEntry = DebitEntries.builder()
-                            .debitAccountNumber(ledger.getAccountNumber())
+                            .debitAccountNumber(overdraft.getAccountNumber())
                             .debitNarration(String.format("Overdraft Principal Repayment - Loan: %s - Loan Ref: %s",
                                     overdraft.getProductName(), overdraft.getAccountNumber()))
                             .debitAmount(roundBigDecimalAmount(amount))
@@ -1094,7 +1096,7 @@ public class OverdraftService {
             accountingEntry.get().getAccountingEntryLedgers().forEach(ledger -> {
                 if (ledger.getType().equalsIgnoreCase("Debit")) {
                     DebitEntries debitEntry = DebitEntries.builder()
-                            .debitAccountNumber(ledger.getAccountNumber())
+                            .debitAccountNumber(overdraft.getAccountNumber())
                             .debitNarration(String.format("Overdraft Interest Repayment - Loan: %s - Loan Ref: %s",
                                     overdraft.getProductName(), overdraft.getAccountNumber()))
                             .debitAmount(roundBigDecimalAmount(amount))
@@ -1164,7 +1166,7 @@ public class OverdraftService {
             accountingEntry.get().getAccountingEntryLedgers().forEach(ledger -> {
                 if (ledger.getType().equalsIgnoreCase("Debit")) {
                     DebitEntries debitEntry = DebitEntries.builder()
-                            .debitAccountNumber(ledger.getAccountNumber())
+                            .debitAccountNumber(overdraft.getAccountNumber())
                             .debitNarration(String.format("Overdraft Charges - Product: %s - Account number: %s",
                                     overdraft.getProductName(), overdraft.getAccountNumber()))
                             .debitAmount(roundBigDecimalAmount(amount))
