@@ -1,7 +1,6 @@
 package com.bazaratech.seabaas.services;
 
 import com.bazaratech.seabaas.client.account.balances.OpeningAndCloseingBalanceClient;
-import com.bazaratech.seabaas.client.account.balances.OpeningAndClosingBalanceDto;
 import com.bazaratech.seabaas.client.account.management.AccountManagementClient;
 import com.bazaratech.seabaas.client.account.management.AccountUpdateRequestDto;
 import com.bazaratech.seabaas.client.account.management.AccountUpdateResponseDto;
@@ -22,7 +21,6 @@ import com.bazaratech.seabaas.dto.response.TransactionResponseBodyDto;
 import com.bazaratech.seabaas.enums.*;
 import com.bazaratech.seabaas.exceptions.InternalErrorException;
 import com.bazaratech.seabaas.exceptions.NotFoundException;
-import com.bazaratech.seabaas.model.EODOverdraftCapitalizationRecordModel;
 import com.bazaratech.seabaas.model.EODOverdraftRecordModel;
 import com.bazaratech.seabaas.model.OverdraftContractModel;
 import com.bazaratech.seabaas.model.OverdraftSessionModel;
@@ -85,6 +83,8 @@ public class EODOverdraftService {
         private final EODOverdraftCapitalizationRecordRepository eodOverdraftCapitalizationRecordRepository;
         private final CommonUtil commonUtil;
 
+
+        private final CommonUtil commonUtil;
 
         @Autowired
         @Qualifier("eodAsyncExecutor")
@@ -704,6 +704,7 @@ public class EODOverdraftService {
 
                                         BigDecimal additionalLimit = interestToCapitalize.subtract(accountDetails.getValue().getOverDraftLimit());
 
+
                                         accountUpdateRequestDto.setOverdraftLimit(accountDetails.getValue().getOverDraftLimit().add(additionalLimit));
 
                                         log.info("Overdraft Capitalisation | Account Update Request: {}",
@@ -712,20 +713,7 @@ public class EODOverdraftService {
                                         ResponseEntity<AccountUpdateResponseDto> response = accountManagementClient
                                                 .updateAccount(accountUpdateRequestDto,
                                                         CommonUtil.getCurrentUserToken());
-
                                 } catch (Exception e) {
-
-                                        EODOverdraftCapitalizationRecordModel eodOverdraftCapitalizationRecordModel = new EODOverdraftCapitalizationRecordModel();
-                                        eodOverdraftCapitalizationRecordModel
-                                                        .setOverdraftContractId(overdraftContractModel.getId());
-                                        eodOverdraftCapitalizationRecordModel.setCapitalizationDate(LocalDate.now());
-                                        eodOverdraftCapitalizationRecordModel.setStatus(EODStatusEnum.Failed);
-                                        eodOverdraftCapitalizationRecordModel.setAmount(BigDecimal.ZERO);
-                                        eodOverdraftCapitalizationRecordModel.setDescription(e.getLocalizedMessage());
-
-                                        eodOverdraftCapitalizationRecordRepository
-                                                        .save(eodOverdraftCapitalizationRecordModel);
-
                                         log.error("Overdraft Capitalisation | Error updating account overdraft limit:"
                                                 + e);
                                 }
@@ -734,7 +722,7 @@ public class EODOverdraftService {
 
                         //:TODO There is no capitalization happening here. For capitalization we should be debitting the
                         //customer's account for interest and penalty...
-                        //overdraftService.registerOverdraftTransaction(newOverdraftTransaction);
+                        overdraftService.registerOverdraftTransaction(newOverdraftTransaction);
 
                         overdraftContractModel.setLastCapitalizationDate(coreBankingDate);
                         overdraftContractRepository.save(overdraftContractModel);
@@ -762,7 +750,7 @@ public class EODOverdraftService {
                 // check if overdraft contract is inactive and has no outstanding balance then
                 // make overdraft session inactive
                 if ((overdraftContract.getStatus() != OverdraftContractStatus.ACTIVE)
-                                && overdraftContract.getMaxPrincipalLimit().compareTo(accountRetrieverResponseDto.getValue().getOverDraftLimit()) == 0) {
+                                && overdraftContract.getMaxPrincipalLimit().compareTo(accountRetrieverResponseDto.getValue().getOverDraftLimit()) <= 0) {
                         overdraftSession.setStatus("INACTIVE");
                         overdraftSession = overdraftSessionRepository.save(overdraftSession);
 
@@ -794,7 +782,7 @@ public class EODOverdraftService {
 
                 // Getting list of all days for which accrual should be run
                 // Add one to the core banking date so the list fetched is exclusive
-                List<LocalDate> eodDates = CommonUtil.getDatesBetween(accrualStartDate, coreBankingDate.plusDays(1));
+                List<LocalDate> eodDates = CommonUtil.getDatesBetween(accrualStartDate.plusDays(1), coreBankingDate.plusDays(1));
 
                 if (eodDates.isEmpty()) {
                         return OverdraftAccrualTransactionProcessingResult.builder()
@@ -852,7 +840,6 @@ public class EODOverdraftService {
                                                 eodMessage.append(String.format(
                                                         "\nEod Overdraft Service | Accruing Penalty for %s - %s | overdraft utilization .%2f | penal rate: .%2f | overdraft penalty .%2f | day accrued for %s",
                                                         overdraftContract.getProductName(), overdraftContract.getAccountNumber(), overdraftPrincipal, overdraftContract.getPenalRate(), penalInterest, eodDates.get(0)));
-
 
 
                                         } catch (Exception e) {
