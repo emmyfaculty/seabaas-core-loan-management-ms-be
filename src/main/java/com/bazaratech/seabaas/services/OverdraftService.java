@@ -376,6 +376,7 @@ public class OverdraftService {
                     .findByAccountUUIDAndStatusIn(accountUUID,
                             List.of(OverdraftContractStatus.ACTIVE, OverdraftContractStatus.INACTIVE));
 
+
             overdraftContractModel = !results.isEmpty() ? results.get(0) : null;
 
             if (overdraftContractModel == null) {
