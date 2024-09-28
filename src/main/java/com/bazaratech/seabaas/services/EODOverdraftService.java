@@ -722,7 +722,7 @@ public class EODOverdraftService {
 
                         //:TODO There is no capitalization happening here. For capitalization we should be debitting the
                         //customer's account for interest and penalty...
-                        //overdraftService.registerOverdraftTransaction(newOverdraftTransaction);
+                        overdraftService.registerOverdraftTransaction(newOverdraftTransaction);
 
                         overdraftContractModel.setLastCapitalizationDate(coreBankingDate);
                         overdraftContractRepository.save(overdraftContractModel);
@@ -750,7 +750,7 @@ public class EODOverdraftService {
                 // check if overdraft contract is inactive and has no outstanding balance then
                 // make overdraft session inactive
                 if ((overdraftContract.getStatus() != OverdraftContractStatus.ACTIVE)
-                                && overdraftContract.getMaxPrincipalLimit().compareTo(accountRetrieverResponseDto.getValue().getOverDraftLimit()) == 0) {
+                                && overdraftContract.getMaxPrincipalLimit().compareTo(accountRetrieverResponseDto.getValue().getOverDraftLimit()) <= 0) {
                         overdraftSession.setStatus("INACTIVE");
                         overdraftSession = overdraftSessionRepository.save(overdraftSession);
 
@@ -782,7 +782,7 @@ public class EODOverdraftService {
 
                 // Getting list of all days for which accrual should be run
                 // Add one to the core banking date so the list fetched is exclusive
-                List<LocalDate> eodDates = CommonUtil.getDatesBetween(accrualStartDate, coreBankingDate.plusDays(1));
+                List<LocalDate> eodDates = CommonUtil.getDatesBetween(accrualStartDate.plusDays(1), coreBankingDate.plusDays(1));
 
                 if (eodDates.isEmpty()) {
                         return OverdraftAccrualTransactionProcessingResult.builder()
