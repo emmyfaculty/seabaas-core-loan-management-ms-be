@@ -1065,7 +1065,7 @@ public class EODLoanRepaymentService {
                                         .valueDate(getUTCDateTimeStamp())
                                         .loanContractId(loan.getLoanAccount())
                                         .isFuture(false)
-                                        .isCrossCurrency(true)
+                                        .isCrossCurrency(false)
                                         .creditEntries(creditEntries)
                                         .debitEntries(List.of(debitEntries))
                                         .build();
@@ -1161,7 +1161,7 @@ public class EODLoanRepaymentService {
                                         .valueDate(getUTCDateTimeStamp())
                                         .loanContractId(loan.getLoanAccount())
                                         .isFuture(false)
-                                        .isCrossCurrency(true)
+                                        .isCrossCurrency(false)
                                         .creditEntries(creditEntries)
                                         .debitEntries(List.of(debitEntries))
                                         .build();
@@ -1241,7 +1241,7 @@ public class EODLoanRepaymentService {
                                         .valueDate(getUTCDateTimeStamp())
                                         .loanContractId(loan.getLoanAccount())
                                         .isFuture(false)
-                                        .isCrossCurrency(true)
+                                        .isCrossCurrency(false)
                                         .creditEntries(creditEntries)
                                         .debitEntries(List.of(debitEntries))
                                         .build();
@@ -1542,7 +1542,7 @@ public class EODLoanRepaymentService {
                                                                                 .valueDate(getUTCDateTimeStamp())
                                                                                 .loanContractId(loan.getLoanAccount())
                                                                                 .isFuture(false)
-                                                                                .isCrossCurrency(true)
+                                                                                .isCrossCurrency(false)
                                                                                 .creditEntries(List.of(taxCreditEntry))
                                                                                 .debitEntries(List.of(taxDebitEntry))
                                                                                 .build();

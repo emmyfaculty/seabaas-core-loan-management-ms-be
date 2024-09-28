@@ -204,7 +204,7 @@ public class LoanDisbursementService {
                             .valueDate(getUTCDateTimeStamp())
                             .loanContractId(loanRequest.getLoanAccount())
                             .isFuture(false)
-                            .isCrossCurrency(true)
+                            .isCrossCurrency(false)
                             .creditEntries(principleDisbursementCreditEntries)
                             .debitEntries(principleDisbursementDebitEntries)
                             .build();
@@ -229,7 +229,7 @@ public class LoanDisbursementService {
                                     .valueDate(getUTCDateTimeStamp())
                                     .loanContractId(loanRequest.getLoanAccount())
                                     .isFuture(false)
-                                    .isCrossCurrency(true)
+                                    .isCrossCurrency(false)
                                     .creditEntries(chargeAndTaxCreditEntries)
                                     .debitEntries(chargeAndTaxDebitEntries)
                                     .build();
@@ -1247,7 +1247,7 @@ public class LoanDisbursementService {
                         .valueDate(getUTCDateTimeStamp())
                         .loanContractId(loanRequest.getLoanAccount())
                         .isFuture(false)
-                        .isCrossCurrency(true)
+                        .isCrossCurrency(false)
                         .creditEntries(primaryCreditEntries)
                         .debitEntries(primaryDebitEntries)
                         .build();

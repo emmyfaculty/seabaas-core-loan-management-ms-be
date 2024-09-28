@@ -1097,7 +1097,7 @@ public class EODOverdraftService {
                                         .initiatedDate(getUTCDateTimeStamp())
                                         .valueDate(getUTCDateTimeStamp())
                                         .isFuture(false)
-                                        .isCrossCurrency(true)
+                                        .isCrossCurrency(false)
                                         .creditEntries(creditEntries)
                                         .debitEntries(debitEntries)
                                         .build();
@@ -1171,7 +1171,7 @@ public class EODOverdraftService {
                                         .initiatedDate(getUTCDateTimeStamp())
                                         .valueDate(getUTCDateTimeStamp())
                                         .isFuture(false)
-                                        .isCrossCurrency(true)
+                                        .isCrossCurrency(false)
                                         .creditEntries(creditEntries)
                                         .debitEntries(debitEntries)
                                         .build();
