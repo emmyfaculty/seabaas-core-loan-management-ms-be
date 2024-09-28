@@ -81,6 +81,8 @@ public class EODOverdraftService {
         private final EODOverdraftRecordRepository eodOverdraftRecordRepository;
         private final OpeningAndCloseingBalanceClient openingAndCloseingBalanceClient;
         private final EODOverdraftCapitalizationRecordRepository eodOverdraftCapitalizationRecordRepository;
+        private final CommonUtil commonUtil;
+
 
         private final CommonUtil commonUtil;
 
@@ -125,6 +127,7 @@ public class EODOverdraftService {
                 this.openingAndCloseingBalanceClient = openingAndCloseingBalanceClient;
                 this.eodOverdraftCapitalizationRecordRepository = eodOverdraftCapitalizationRecordRepository;
                 this.commonUtil = commonUtil;
+
         }
 
         public void overdraftEODAccrualActivities(List<OverdraftContractModel> activeOverdraftContracts,
@@ -701,6 +704,7 @@ public class EODOverdraftService {
 
                                         BigDecimal additionalLimit = interestToCapitalize.subtract(accountDetails.getValue().getOverDraftLimit());
 
+
                                         accountUpdateRequestDto.setOverdraftLimit(accountDetails.getValue().getOverDraftLimit().add(additionalLimit));
 
                                         log.info("Overdraft Capitalisation | Account Update Request: {}",
@@ -1146,6 +1150,7 @@ public class EODOverdraftService {
                                                                         + overdraft.getProductName()
                                                                         + " - Overdraft contract "
                                                                         + overdraft.getId() + "date accrued for - " + dayToAccrueFor)
+
                                                         .creditAmount(roundBigDecimalAmount(penalty))
                                                         .build();
 

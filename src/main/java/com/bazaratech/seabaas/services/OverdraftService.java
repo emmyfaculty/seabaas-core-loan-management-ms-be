@@ -390,6 +390,7 @@ public class OverdraftService {
             }
             AccountRetrieverResponseDto.AccountValue accountValue = accountRetrieverResponseDtoResponse.getBody().getValue();
             if (overdraftContractModel.getMaxPrincipalLimit().compareTo(accountValue.getOverDraftLimit()) > 0) {
+
                 log.error("cancelOverdraftContract | Overdraft cancellation failed. Overdraft contract {} has outstanding balance", accountUUID);
                 throw new OutstandingBalanceException("Overdraft contract has outstanding balance");
             }

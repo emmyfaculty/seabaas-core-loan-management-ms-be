@@ -130,6 +130,7 @@ public class LoanDisbursementService {
                         .otherCustomerAccount(loanRequest.getOtherAcctNo())
                         .isRequest(true)
                         .isApplyDefaultProductFees(loanRequest.isApplyDefaultProductFees())
+
                         .primaryAccount(loanRequest.getAcctNo())
                         .isTranchEnabled(loanRequest.isTranchedDisbursementEnabled())
                         .initiatorBranch(loanRequest.getInitiatorBranch())
