@@ -78,6 +78,9 @@ public class OverdraftService {
     private final String branchCode = "HQ";
     private final String SYSTEM_NAME = "loan management service";
 
+    private final CommonUtil commonUtil;
+
+
     @Autowired
     public OverdraftService(RetrieveProductCreditFactoryDetails productDetails, ObjectMapper objectMapper,
                             LoanDisbursementService loanDisbursementService, OverdraftContractRepository overdraftContractRepository,
@@ -86,7 +89,7 @@ public class OverdraftService {
                             OpeningAndCloseingBalanceClient openingAndCloseingBalanceClient,
                             OverdraftSessionRepository overdraftSessionRepository, AccountRetrieverClient accountRetrieverClient,
                             ChargeDetailRetriever chargeDetailRetriever, TaxDetailRetriever taxDetailRetriever,
-                            CasaProductRetrieverClient casaProductRetrieverClient) {
+                            CasaProductRetrieverClient casaProductRetrieverClient, CommonUtil commonUtil) {
         this.productDetails = productDetails;
         this.overdraftContractRepository = overdraftContractRepository;
         this.accountManagementClient = accountManagementClient;
@@ -98,6 +101,7 @@ public class OverdraftService {
         this.chargeDetailRetriever = chargeDetailRetriever;
         this.taxDetailRetriever = taxDetailRetriever;
         this.casaProductRetrieverClient = casaProductRetrieverClient;
+        this.commonUtil = commonUtil;
     }
 
     public OverdraftContractModel createOverdraftContract(OverdraftContractDto overdraftContractDto) {
@@ -368,10 +372,11 @@ public class OverdraftService {
         OverdraftContractModel overdraftContractModel;
 
         try {
-            overdraftContractModel = overdraftContractRepository
+            List<OverdraftContractModel> results = overdraftContractRepository
                     .findByAccountUUIDAndStatusIn(accountUUID,
-                            List.of(OverdraftContractStatus.ACTIVE, OverdraftContractStatus.INACTIVE))
-                    .get(0);
+                            List.of(OverdraftContractStatus.ACTIVE, OverdraftContractStatus.INACTIVE));
+
+            overdraftContractModel = !results.isEmpty() ? results.get(0) : null;
 
             if (overdraftContractModel == null) {
                 throw new NotFoundException("Overdraft contract not found");
@@ -383,7 +388,7 @@ public class OverdraftService {
                 throw new NotFoundException(String.format("Overdraft cancellation failed. Account number %s not be found", accountUUID));
             }
             AccountRetrieverResponseDto.AccountValue accountValue = accountRetrieverResponseDtoResponse.getBody().getValue();
-            if (overdraftContractModel.getMaxPrincipalLimit().compareTo(accountValue.getOverDraftLimit()) == BigDecimal.ZERO.intValue()) {
+            if (overdraftContractModel.getMaxPrincipalLimit().compareTo(accountValue.getOverDraftLimit()) != 0) {
                 log.error("cancelOverdraftContract | Overdraft cancellation failed. Overdraft contract {} has outstanding balance", accountUUID);
                 throw new OutstandingBalanceException("Overdraft contract has outstanding balance");
             }
@@ -394,12 +399,14 @@ public class OverdraftService {
 
         overdraftContractModel.setStatus(OverdraftContractStatus.CLOSED);
 
-        UserProfileDto userProfileDto = CommonUtil.getCurrentUserProfile();
+        //UserProfileDto userProfileDto = CommonUtil.getCurrentUserProfile();
 
+        //This call is no longer required
+        /*
         // Update Account number, to include overdraft
         AccountUpdateRequestDto accountUpdateRequestDto = new AccountUpdateRequestDto();
         accountUpdateRequestDto.setAccountUuid(accountUUID.toString());
-        accountUpdateRequestDto.setLedgerDescription("Overdraft Contract creation");
+        accountUpdateRequestDto.setLedgerDescription("Overdraft Contract cancellation");
         accountUpdateRequestDto.setIsProductLedger(true);
         accountUpdateRequestDto.setIsSystemEntry(true);
         accountUpdateRequestDto.setPnd(false);
@@ -427,7 +434,7 @@ public class OverdraftService {
         } catch (Exception e) {
             log.error("Overdraft Cancel | Exception: ", e);
             throw new InternalErrorException(" Error cancelling overdraft contract : " + e.getLocalizedMessage());
-        }
+        } */
     }
 
     @SuppressWarnings("unchecked")
@@ -560,9 +567,10 @@ public class OverdraftService {
                             .setPrincipal(
                                     currentOverdraftSession.getPrincipal().add(newOverdraftTransaction.getAmount()));
                     currentOverdraftSession.setDateUpdated(new Timestamp(System.currentTimeMillis()));
-                    BigDecimal dayDiff = CommonUtil.getTotalNumberOfDays(overdraftContract.getDueDateDurationValue(),
-                            overdraftContract.getDueDateDuration());
-                    currentOverdraftSession.setDueDate(LocalDate.now().plusDays(dayDiff.longValue()));
+                    //Why are we extending the due date after every withdrawal trasaction?
+                    //BigDecimal dayDiff = CommonUtil.getTotalNumberOfDays(overdraftContract.getDueDateDurationValue(),
+                    //        overdraftContract.getDueDateDuration());
+                    //currentOverdraftSession.setDueDate(LocalDate.now().plusDays(dayDiff.longValue()));
 
                     OverdraftTransactionModel overdraftTransactionModel = new OverdraftTransactionModel();
                     overdraftTransactionModel.setOverdraftSessionId(currentOverdraftSession.getId());
@@ -1456,46 +1464,7 @@ public class OverdraftService {
     }
 
 
-    private AccountRetrieverResponseDto fetchAccountDetails(OverdraftContractDto overdraftContractDto) {
 
-        try {
-
-            log.info("OverDraftService | OverDraft Modification | Fetching account details for : {}",
-                    overdraftContractDto.getAccountNumber());
-
-            // get account details
-            ResponseEntity<AccountRetrieverResponseDto> accountDetails = accountRetrieverClient
-                    .fetchAccountDetails(overdraftContractDto.getAccountNumber(),
-                            CommonUtil.prependBearerToAccessToken(CommonUtil.getCurrentUserToken()));
-
-            log.info("OverDraftService | OverDraft Modification | Successfully fetched account details for : {}",
-                    overdraftContractDto.getAccountNumber());
-
-            return Optional.ofNullable(accountDetails.getBody())
-                    .map(body -> {
-                        if (body.getValue() == null || body.getValue().getAvailableBalance() == null) {
-                            throw new AccountOperationException(body.getErrorMessage(),
-                                    HttpStatus.UNPROCESSABLE_ENTITY);
-                        }
-                        return body;
-                    })
-                    .orElseThrow(() -> new AccountOperationException("Unable to fetch account details",
-                            HttpStatus.UNPROCESSABLE_ENTITY));
-
-        } catch (HttpClientErrorException e) {
-            throw new AccountOperationException("Client error when fetching account details: " + e.getMessage(),
-                    HttpStatus.BAD_REQUEST);
-        } catch (HttpServerErrorException e) {
-            throw new AccountOperationException("Server error when fetching account details: " + e.getMessage(),
-                    HttpStatus.INTERNAL_SERVER_ERROR);
-        } catch (ResourceAccessException e) {
-            throw new AccountOperationException("Network error when fetching account details: " + e.getMessage(),
-                    HttpStatus.SERVICE_UNAVAILABLE);
-        } catch (Exception e) {
-            throw new AccountOperationException("An unexpected error occurred: " + e.getMessage(),
-                    HttpStatus.INTERNAL_SERVER_ERROR);
-        }
-    }
 
     private void updateCamsOverDraftLimit (OverdraftContractDto overdraftContractDto, OverdraftContractModel overdraftContractModel) {
 
@@ -1504,7 +1473,7 @@ public class OverdraftService {
 
         if (newOverDratLimit != null) {
 
-            AccountRetrieverResponseDto accountRetrieverResponseDto = fetchAccountDetails(overdraftContractDto);
+            AccountRetrieverResponseDto accountRetrieverResponseDto = commonUtil.fetchAccountDetails(overdraftContractDto.getAccountNumber());
 
             BigDecimal oldOverDraftLimit = overdraftContractModel.getMaxPrincipalLimit() == null ? BigDecimal.ZERO :
                     overdraftContractModel.getMaxPrincipalLimit();

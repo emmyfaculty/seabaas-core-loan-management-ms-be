@@ -116,7 +116,7 @@ public class OverdraftCapitalisationTest {
         when(overdraftSessionRepository.findByOverdraftIdAndStatus(any(UUID.class), anyString()))
                 .thenReturn(Optional.of(overdraftSessionModel));
 
-        eodOverdraftService.overdraftCapitalisation(overdraftContractModel);
+        eodOverdraftService.overdraftCapitalisation(overdraftContractModel, );
 
         verify(overdraftContractRepository, times(1)).save(any(OverdraftContractModel.class));
 
@@ -131,7 +131,7 @@ public class OverdraftCapitalisationTest {
         when(accountRetrieverClient.fetchAccountDetails(anyString(), anyString()))
                 .thenReturn(mockResponseEntity);
 
-        assertThrows(NotFoundException.class, () -> eodOverdraftService.overdraftCapitalisation(overdraftContractModel));
+        assertThrows(NotFoundException.class, () -> eodOverdraftService.overdraftCapitalisation(overdraftContractModel, ));
     }
 
     @Test
@@ -142,6 +142,6 @@ public class OverdraftCapitalisationTest {
         when(accountRetrieverClient.fetchAccountDetails(anyString(), anyString()))
                 .thenReturn(mockResponseEntity);
 
-        assertThrows(NotFoundException.class, () -> eodOverdraftService.overdraftCapitalisation(overdraftContractModel));
+        assertThrows(NotFoundException.class, () -> eodOverdraftService.overdraftCapitalisation(overdraftContractModel, ));
     }
 }
