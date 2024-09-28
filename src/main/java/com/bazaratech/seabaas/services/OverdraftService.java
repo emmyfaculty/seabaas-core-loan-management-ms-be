@@ -969,7 +969,7 @@ public class OverdraftService {
 
                 if (ledger.getType().equalsIgnoreCase("Debit")) {
                     DebitEntries debitEntry = DebitEntries.builder()
-                            .debitAccountNumber(ledger.getAccountNumber())
+                            .debitAccountNumber(overdraft.getAccountNumber())
                             .debitNarration(String.format("Overdraft Principal Repayment - Loan: %s - Loan Ref: %s",
                                     overdraft.getProductName(), overdraft.getAccountNumber()))
                             .debitAmount(roundBigDecimalAmount(amount))
@@ -1096,7 +1096,7 @@ public class OverdraftService {
             accountingEntry.get().getAccountingEntryLedgers().forEach(ledger -> {
                 if (ledger.getType().equalsIgnoreCase("Debit")) {
                     DebitEntries debitEntry = DebitEntries.builder()
-                            .debitAccountNumber(ledger.getAccountNumber())
+                            .debitAccountNumber(overdraft.getAccountNumber())
                             .debitNarration(String.format("Overdraft Interest Repayment - Loan: %s - Loan Ref: %s",
                                     overdraft.getProductName(), overdraft.getAccountNumber()))
                             .debitAmount(roundBigDecimalAmount(amount))
@@ -1166,7 +1166,7 @@ public class OverdraftService {
             accountingEntry.get().getAccountingEntryLedgers().forEach(ledger -> {
                 if (ledger.getType().equalsIgnoreCase("Debit")) {
                     DebitEntries debitEntry = DebitEntries.builder()
-                            .debitAccountNumber(ledger.getAccountNumber())
+                            .debitAccountNumber(overdraft.getAccountNumber())
                             .debitNarration(String.format("Overdraft Charges - Product: %s - Account number: %s",
                                     overdraft.getProductName(), overdraft.getAccountNumber()))
                             .debitAmount(roundBigDecimalAmount(amount))
