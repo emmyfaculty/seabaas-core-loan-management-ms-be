@@ -84,8 +84,6 @@ public class EODOverdraftService {
         private final CommonUtil commonUtil;
 
 
-        private final CommonUtil commonUtil;
-
         @Autowired
         @Qualifier("eodAsyncExecutor")
         private AsyncTaskExecutor eodAsyncExecutor;
