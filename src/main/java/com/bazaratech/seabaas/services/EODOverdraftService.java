@@ -83,7 +83,6 @@ public class EODOverdraftService {
         private final EODOverdraftCapitalizationRecordRepository eodOverdraftCapitalizationRecordRepository;
         private final CommonUtil commonUtil;
 
-
         @Autowired
         @Qualifier("eodAsyncExecutor")
         private AsyncTaskExecutor eodAsyncExecutor;
@@ -749,6 +748,7 @@ public class EODOverdraftService {
                 // make overdraft session inactive
                 if ((overdraftContract.getStatus() != OverdraftContractStatus.ACTIVE)
                                 && overdraftContract.getMaxPrincipalLimit().compareTo(accountRetrieverResponseDto.getValue().getOverDraftLimit()) <= 0) {
+
                         overdraftSession.setStatus("INACTIVE");
                         overdraftSession = overdraftSessionRepository.save(overdraftSession);
 
