@@ -1,6 +1,7 @@
 package com.bazaratech.seabaas.services;
 
 import com.bazaratech.seabaas.client.account.balances.OpeningAndCloseingBalanceClient;
+import com.bazaratech.seabaas.client.account.balances.OpeningAndClosingBalanceDto;
 import com.bazaratech.seabaas.client.account.management.AccountManagementClient;
 import com.bazaratech.seabaas.client.account.management.AccountUpdateRequestDto;
 import com.bazaratech.seabaas.client.account.management.AccountUpdateResponseDto;
@@ -21,6 +22,7 @@ import com.bazaratech.seabaas.dto.response.TransactionResponseBodyDto;
 import com.bazaratech.seabaas.enums.*;
 import com.bazaratech.seabaas.exceptions.InternalErrorException;
 import com.bazaratech.seabaas.exceptions.NotFoundException;
+import com.bazaratech.seabaas.model.EODOverdraftCapitalizationRecordModel;
 import com.bazaratech.seabaas.model.EODOverdraftRecordModel;
 import com.bazaratech.seabaas.model.OverdraftContractModel;
 import com.bazaratech.seabaas.model.OverdraftSessionModel;
@@ -81,8 +83,8 @@ public class EODOverdraftService {
         private final EODOverdraftRecordRepository eodOverdraftRecordRepository;
         private final OpeningAndCloseingBalanceClient openingAndCloseingBalanceClient;
         private final EODOverdraftCapitalizationRecordRepository eodOverdraftCapitalizationRecordRepository;
-
         private final CommonUtil commonUtil;
+
 
         @Autowired
         @Qualifier("eodAsyncExecutor")
@@ -125,6 +127,7 @@ public class EODOverdraftService {
                 this.openingAndCloseingBalanceClient = openingAndCloseingBalanceClient;
                 this.eodOverdraftCapitalizationRecordRepository = eodOverdraftCapitalizationRecordRepository;
                 this.commonUtil = commonUtil;
+
         }
 
         public void overdraftEODAccrualActivities(List<OverdraftContractModel> activeOverdraftContracts,
@@ -709,7 +712,20 @@ public class EODOverdraftService {
                                         ResponseEntity<AccountUpdateResponseDto> response = accountManagementClient
                                                 .updateAccount(accountUpdateRequestDto,
                                                         CommonUtil.getCurrentUserToken());
+
                                 } catch (Exception e) {
+
+                                        EODOverdraftCapitalizationRecordModel eodOverdraftCapitalizationRecordModel = new EODOverdraftCapitalizationRecordModel();
+                                        eodOverdraftCapitalizationRecordModel
+                                                        .setOverdraftContractId(overdraftContractModel.getId());
+                                        eodOverdraftCapitalizationRecordModel.setCapitalizationDate(LocalDate.now());
+                                        eodOverdraftCapitalizationRecordModel.setStatus(EODStatusEnum.Failed);
+                                        eodOverdraftCapitalizationRecordModel.setAmount(BigDecimal.ZERO);
+                                        eodOverdraftCapitalizationRecordModel.setDescription(e.getLocalizedMessage());
+
+                                        eodOverdraftCapitalizationRecordRepository
+                                                        .save(eodOverdraftCapitalizationRecordModel);
+
                                         log.error("Overdraft Capitalisation | Error updating account overdraft limit:"
                                                 + e);
                                 }
@@ -1147,6 +1163,7 @@ public class EODOverdraftService {
                                                                         + overdraft.getProductName()
                                                                         + " - Overdraft contract "
                                                                         + overdraft.getId() + "date accrued for - " + dayToAccrueFor)
+
                                                         .creditAmount(roundBigDecimalAmount(penalty))
                                                         .build();
 
