@@ -191,17 +191,15 @@ public class EODOverdraftService {
                                         }
 
                                         if (overdraftContract.getLastCapitalizationDate() != null
-                                                        && LocalDateTime.now().getMonth() == overdraftContract
+                                                        && eodRunTriggerDtoCap.getCoreBankingDate().getMonth() == overdraftContract
                                                                         .getLastCapitalizationDate().getMonth()) {
                                                 // skipping
                                                 eodLogDataDtoCapitalization.setLogMessage(String.format(
-                                                                "EodActivitiesService | Overdraft Capitalization | Skipping for id:%s",
-                                                                overdraftContract.getId()));
+                                                                "EodActivitiesService | Overdraft Capitalization | Skipping for id:%s already procssed for %s",
+                                                                overdraftContract.getAccountNumber(), eodRunTriggerDtoCap.getCoreBankingDate().getMonth()));
                                         } else {
-                                                overdraftCapitalisation(overdraftContract, eodRunTriggerDtoCap.getCoreBankingDate());
-                                                eodLogDataDtoCapitalization.setLogMessage(String.format(
-                                                                "EodActivitiesService | Overdraft Capitalization | Successful Contract id:%s",
-                                                                overdraftContract.getId()));
+                                                String message = overdraftCapitalisation(overdraftContract, eodRunTriggerDtoCap.getCoreBankingDate());
+                                                eodLogDataDtoCapitalization.setLogMessage(message);
                                         }
 
                                         eodLogObjectDtoCap = EODOverdraftLogObjectDto.builder()
@@ -660,9 +658,11 @@ public class EODOverdraftService {
 
         /////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-        public void overdraftCapitalisation(OverdraftContractModel overdraftContractModel, LocalDate coreBankingDate)
+        public String overdraftCapitalisation(OverdraftContractModel overdraftContractModel, LocalDate coreBankingDate)
                 throws JsonProcessingException {
                 String token = CommonUtil.getCurrentUserToken();
+
+                String eodMessage = "";
 
                 AccountRetrieverResponseDto accountDetails = commonUtil.fetchAccountDetails(overdraftContractModel.getAccountNumber());
 
@@ -675,8 +675,8 @@ public class EODOverdraftService {
                         OverdraftSessionModel thisActiveSession = activeOverdfraftSession.get();
                         BigDecimal overdraftAvailable = accountDetails.getValue().getOverDraftLimit();
 
-                        BigDecimal interestToCapitalize = thisActiveSession.getAccruedInterest().add(thisActiveSession.getPenalty())
-                                .add(thisActiveSession.getTaxesAndCharges());
+                        BigDecimal interestToCapitalize = thisActiveSession.getAccruedInterest().add(thisActiveSession.getPenalty());
+                                //.add(thisActiveSession.getTaxesAndCharges());
 
                         OverdraftTransactionDto newOverdraftTransaction = new OverdraftTransactionDto();
                         newOverdraftTransaction.setAccountNumber(overdraftContractModel.getAccountNumber());
@@ -717,12 +717,17 @@ public class EODOverdraftService {
 
                         }
 
-                        //:TODO There is no capitalization happening here. For capitalization we should be debitting the
-                        //customer's account for interest and penalty...
                         overdraftService.registerOverdraftTransaction(newOverdraftTransaction);
+
+                        //customer's account for interest and penalty...
+                        overdraftService.collectOverdraftCapitalization(overdraftContractModel, thisActiveSession);
+
 
                         overdraftContractModel.setLastCapitalizationDate(coreBankingDate);
                         overdraftContractRepository.save(overdraftContractModel);
+
+                        return String.format("Overdraft Capitialization for - %s - contract on - %s: Capitalized interest .%2f - Month: %s", overdraftContractModel.getProductName(),
+                                overdraftContractModel.getAccountNumber(), interestToCapitalize, coreBankingDate.getMonth());
 
                 } else {
                         throw new NotFoundException("No active overdraft session found for this contract");
@@ -938,7 +943,7 @@ public class EODOverdraftService {
                                                 BigDecimal dailyDebit = dailyDbtResponse.getBody().getTransactions().stream().map(TransactionResponseBodyDto.Transaction::getTransactionAmount).reduce(BigDecimal.ZERO, BigDecimal::add);
 
                                                 //We're walking in reverse so need to subtract debits and add credits
-                                                closeOverdraftPrincipal = closeOverdraftPrincipal.subtract(dailyCredit).add(dailyDebit);
+                                                closeOverdraftPrincipal = closeOverdraftPrincipal.add(dailyCredit).subtract(dailyDebit);
 
                                         }
 
