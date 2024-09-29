@@ -693,22 +693,22 @@ public class EODInterestAccrualService {
                 log.warn("Close paid off loan | error | loan account {} not found for closure", loanAccount);
             }
 
-            if ("000".equals(account.getFreezeCode())) {
+            //if (!"000".equals(account.getFreezeCode())) {
 
-                UUID accountUUID = accountDetails.getBody().getValue().getAccountUUID();
+            UUID accountUUID = accountDetails.getBody().getValue().getAccountUUID();
 
-                // set account to post no debit
-                AccountUpdateRequestDto accountUpdateRequestDto = new AccountUpdateRequestDto();
-                accountUpdateRequestDto.setAccountUuid(accountUUID.toString());
-                accountUpdateRequestDto.setPnd(true);
-                accountUpdateRequestDto.setPnc(true);
-                accountUpdateRequestDto.setAccountStatus("CLOSED");
+            // set account to post no debit
+            AccountUpdateRequestDto accountUpdateRequestDto = new AccountUpdateRequestDto();
+            accountUpdateRequestDto.setAccountUuid(accountUUID.toString());
+            accountUpdateRequestDto.setPnd(true);
+            accountUpdateRequestDto.setPnc(true);
+            accountUpdateRequestDto.setAccountStatus("CLOSED");
 
-                log.info("EodActivitiesService | Set account to close paid off loan account: {}",
-                        objectMapper.writeValueAsString(accountUpdateRequestDto));
-                ResponseEntity<AccountUpdateResponseDto> response = accountManagementClient
-                        .updateAccount(accountUpdateRequestDto, accessToken);
-            }
+            log.info("EodActivitiesService | Set account to close paid off loan account: {}",
+                    objectMapper.writeValueAsString(accountUpdateRequestDto));
+            ResponseEntity<AccountUpdateResponseDto> response = accountManagementClient
+                    .updateAccount(accountUpdateRequestDto, accessToken);
+            //}
 
 
         } catch (Exception e) {
