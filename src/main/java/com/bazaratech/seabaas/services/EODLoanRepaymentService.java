@@ -342,14 +342,16 @@ public class EODLoanRepaymentService {
                                 //Removing PND status 
                                 //TODO: check first if account is in PND
                                 try {
-                                        AccountUpdateRequestDto accountUpdateRequestDto = new AccountUpdateRequestDto();
-                                        accountUpdateRequestDto.setAccountUuid(accountDetails.getBody().getValue().getAccountUUID().toString());
-                                        accountUpdateRequestDto.setPnd(false);
-                                        log.info("EodActivitiesService | turn off post no debit on account: {}",
-                                                        objectMapper.writeValueAsString(accountUpdateRequestDto));
-                                        ResponseEntity<AccountUpdateResponseDto> response = accountManagementClient
-                                                        .updateAccount(accountUpdateRequestDto, accessToken);
+                                        if(accountDetails.getBody().getValue().getFreezeCode().equals("000")) {
 
+                                                AccountUpdateRequestDto accountUpdateRequestDto = new AccountUpdateRequestDto();
+                                                accountUpdateRequestDto.setAccountUuid(accountDetails.getBody().getValue().getAccountUUID().toString());
+                                                accountUpdateRequestDto.setPnd(false);
+                                                log.info("EodActivitiesService | turn off post no debit on account: {}",
+                                                        objectMapper.writeValueAsString(accountUpdateRequestDto));
+                                                ResponseEntity<AccountUpdateResponseDto> response = accountManagementClient
+                                                        .updateAccount(accountUpdateRequestDto, accessToken);
+                                        }
                                 } catch (Exception e) {
                                         log.error("EodActivitiesService | Error removing PND status for account: " + loan.getRepaymentAcct(), e);
                                 }

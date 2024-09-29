@@ -722,7 +722,6 @@ public class EODOverdraftService {
                         //customer's account for interest and penalty...
                         overdraftService.collectOverdraftCapitalization(overdraftContractModel, thisActiveSession);
 
-
                         overdraftContractModel.setLastCapitalizationDate(coreBankingDate);
                         overdraftContractRepository.save(overdraftContractModel);
 
