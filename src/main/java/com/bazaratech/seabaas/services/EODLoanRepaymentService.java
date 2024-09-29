@@ -342,7 +342,8 @@ public class EODLoanRepaymentService {
                                 //Removing PND status 
                                 //TODO: check first if account is in PND
                                 try {
-                                        if(accountDetails.getBody().getValue().getFreezeCode().equals("000")) {
+                                        //Only remove if account has debit freeze
+                                        if(accountDetails.getBody().getValue().getFreezeCode().equals("002")) {
 
                                                 AccountUpdateRequestDto accountUpdateRequestDto = new AccountUpdateRequestDto();
                                                 accountUpdateRequestDto.setAccountUuid(accountDetails.getBody().getValue().getAccountUUID().toString());
