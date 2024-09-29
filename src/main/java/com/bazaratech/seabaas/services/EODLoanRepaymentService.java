@@ -658,7 +658,7 @@ public class EODLoanRepaymentService {
                                                         repaymentResult.appendMessage(penaltyPaymentResult.getEodMessage());
                                                         repaymentResult.setPenaltyRepaymentAmount(totalPenalty);
 
-                                                        schedule.setPenaltyPaid(schedule.getPenaltyPaid().add(totalPenalty));
+                                                        schedule.setPenaltyPaid(schedule.getPenaltyPaid() != null ? schedule.getPenaltyPaid().add(totalPenalty) : totalPenalty);
                                                         schedule = loanRepaymentScheduleRepository.save(schedule);
 
                                                 }
@@ -676,7 +676,7 @@ public class EODLoanRepaymentService {
 
                                                         repaymentResult.appendMessage(interestRepaymentResult.getEodMessage());
 
-                                                        schedule.setInterestPaid(schedule.getInterestPaid().add(totalInterestOwed));
+                                                        schedule.setInterestPaid(schedule.getInterestPaid() != null ? schedule.getInterestPaid().add(totalInterestOwed) : totalInterestOwed);
                                                         schedule = loanRepaymentScheduleRepository.save(schedule);
                                                 }
 
@@ -696,8 +696,8 @@ public class EODLoanRepaymentService {
                                                         repaymentResult.setPrincipalRepaymentAmount(totalPrincipalOwed);
                                                         repaymentResult.setInterestRepaymentAmount(totalInterestOwed);
 
-                                                        schedule.setTotalAmountPaid(schedule.getTotalAmountPaid().add(totalOwed));
-                                                        schedule.setPrincipalPaid(schedule.getPrincipalPaid().add(totalPrincipalOwed));
+                                                        schedule.setTotalAmountPaid(schedule.getTotalAmountPaid() != null ? schedule.getTotalAmountPaid().add(totalOwed) : totalOwed);
+                                                        schedule.setPrincipalPaid(schedule.getPrincipalPaid() != null ? schedule.getPrincipalPaid().add(totalPrincipalOwed) : totalPrincipalOwed);
                                                         schedule.setPaymentStatus(LoanRepaymentStatus.PAID);
 
                                                         loanRepaymentScheduleRepository.save(schedule);
@@ -744,7 +744,9 @@ public class EODLoanRepaymentService {
                                                                 repaymentResult.appendMessage(penaltyPaymentResult.getEodMessage());
                                                                 repaymentResult.setPenaltyRepaymentAmount(totalPenalty);
 
-                                                                schedule.setPenaltyPaid(schedule.getPenaltyPaid().add(totalPenalty));
+                                                                schedule.setPenaltyPaid(schedule.getPenaltyPaid() != null ? schedule.getPenaltyPaid().add(totalPenalty) : totalPenalty);
+                                                                loanRepaymentScheduleRepository.save(schedule);
+
 
                                                         }
 
@@ -767,7 +769,7 @@ public class EODLoanRepaymentService {
                                                                 repaymentResult.appendMessage(interestRepaymentResult.getEodMessage());
                                                                 repaymentResult.setPenaltyRepaymentAmount(totalInterestOwed);
 
-                                                                schedule.setInterestPaid(schedule.getInterestPaid().add(totalInterestOwed));
+                                                                schedule.setInterestPaid(schedule.getInterestPaid() != null ? schedule.getInterestPaid().add(totalInterestOwed) : totalInterestOwed);
                                                                 schedule = loanRepaymentScheduleRepository.save(schedule);
                                                         }
 
@@ -788,8 +790,8 @@ public class EODLoanRepaymentService {
                                                                 repaymentResult.setPrincipalRepaymentAmount(partialPrincipalPayment);
                                                                 repaymentResult.setInterestRepaymentAmount(totalInterestOwed);
 
-                                                                schedule.setTotalAmountPaid(schedule.getTotalAmountPaid().add(customerAvailableBalance));
-                                                                schedule.setPrincipalPaid(schedule.getPrincipalPaid().add(partialPrincipalPayment));
+                                                                schedule.setTotalAmountPaid(schedule.getTotalAmountPaid() != null ? schedule.getTotalAmountPaid().add(customerAvailableBalance) : customerAvailableBalance);
+                                                                schedule.setPrincipalPaid(schedule.getPrincipalPaid() != null ?  schedule.getPrincipalPaid().add(partialPrincipalPayment) : partialPrincipalPayment);
                                                                 schedule.setPaymentStatus(LoanRepaymentStatus.PARTIALLY_PAID);
 
                                                                 loanRepaymentScheduleRepository.save(schedule);
@@ -825,8 +827,7 @@ public class EODLoanRepaymentService {
                                                         repaymentResult.appendMessage(penaltyPaymentResult.getEodMessage());
                                                         repaymentResult.setPenaltyRepaymentAmount(totalPenalty);
 
-                                                        schedule.setPenaltyPaid(
-                                                                        schedule.getPenaltyPaid().add(totalPenalty));
+                                                        schedule.setPenaltyPaid(schedule.getPenaltyPaid().add(totalPenalty));
 
                                                         BigDecimal partialInterestPayment = customerAvailableBalance
                                                                         .subtract(totalPenalty);
@@ -846,11 +847,9 @@ public class EODLoanRepaymentService {
                                                         repaymentResult.setTotalRepaymentAmount(customerAvailableBalance);
                                                         repaymentResult.setInterestRepaymentAmount(partialInterestPayment);
 
-                                                        schedule.setTotalAmountPaid(schedule.getTotalAmountPaid()
-                                                                        .add(customerAvailableBalance));
-                                                        schedule.setInterestPaid(schedule.getInterestPaid()
-                                                                        .add(partialInterestPayment));
-                                                        schedule.setPenaltyPaid(schedule.getPenaltyPaid().add(totalPenalty));
+                                                        schedule.setTotalAmountPaid(schedule.getTotalAmountPaid() != null ? schedule.getTotalAmountPaid().add(customerAvailableBalance) : customerAvailableBalance);
+                                                        schedule.setInterestPaid(schedule.getInterestPaid() != null ? schedule.getInterestPaid().add(partialInterestPayment) : partialInterestPayment);
+                                                        schedule.setPenaltyPaid(schedule.getPenaltyPaid() != null ? schedule.getPenaltyPaid().add(totalPenalty) : totalPenalty);
                                                         schedule.setPaymentStatus(LoanRepaymentStatus.PARTIALLY_PAID);
 
                                                         loanRepaymentScheduleRepository.save(schedule);
@@ -887,8 +886,8 @@ public class EODLoanRepaymentService {
                                                         repaymentResult.setPenaltyRepaymentAmount(
                                                                         customerAvailableBalance);
 
-                                                        schedule.setTotalAmountPaid(schedule.getTotalAmountPaid().add(customerAvailableBalance));
-                                                        schedule.setPenaltyPaid(schedule.getPenaltyPaid().add(customerAvailableBalance));
+                                                        schedule.setTotalAmountPaid(schedule.getTotalAmountPaid() != null ? schedule.getTotalAmountPaid().add(customerAvailableBalance) : customerAvailableBalance);
+                                                        schedule.setPenaltyPaid(schedule.getPenaltyPaid() != null ? schedule.getPenaltyPaid().add(customerAvailableBalance): customerAvailableBalance);
                                                         schedule.setPaymentStatus(LoanRepaymentStatus.PARTIALLY_PAID);
                                                         loanRepaymentScheduleRepository.save(schedule);
 
