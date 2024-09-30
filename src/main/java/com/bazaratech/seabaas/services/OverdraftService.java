@@ -282,7 +282,6 @@ public class OverdraftService {
             accountUpdateRequestDto.setIsSystemEntry(true);
             accountUpdateRequestDto.setPnd(false);
             accountUpdateRequestDto.setPnc(false);
-            accountUpdateRequestDto.setAccountStatus(ACTIVE);
             accountUpdateRequestDto.setApprovedBy(userProfileDto.getFirstname() + " " + userProfileDto.getLastname());
             accountUpdateRequestDto.setIsLocked(false);
             accountUpdateRequestDto.setAccountType("OVERDRAFT");
