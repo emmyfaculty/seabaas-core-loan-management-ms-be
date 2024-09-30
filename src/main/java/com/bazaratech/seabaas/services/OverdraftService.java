@@ -230,7 +230,7 @@ public class OverdraftService {
                         }
     
                         try {
-                            if(!charge.getImpactedLedgers().isEmpty() && chargeAmount.compareTo(BigDecimal.ZERO) > 0) {
+                            if(charge.getImpactedLedgers() != null && !charge.getImpactedLedgers().isEmpty() && chargeAmount.compareTo(BigDecimal.ZERO) > 0) {
                                 postJournalUsageCharges(overdraftContractModel, chargeAmount, charge.getImpactedLedgers().get(0).getLedgerCode());
                             }
                         } catch (Exception e) {
@@ -282,7 +282,6 @@ public class OverdraftService {
             accountUpdateRequestDto.setIsSystemEntry(true);
             accountUpdateRequestDto.setPnd(false);
             accountUpdateRequestDto.setPnc(false);
-            accountUpdateRequestDto.setAccountStatus(ACTIVE);
             accountUpdateRequestDto.setApprovedBy(userProfileDto.getFirstname() + " " + userProfileDto.getLastname());
             accountUpdateRequestDto.setIsLocked(false);
             accountUpdateRequestDto.setAccountType("OVERDRAFT");
