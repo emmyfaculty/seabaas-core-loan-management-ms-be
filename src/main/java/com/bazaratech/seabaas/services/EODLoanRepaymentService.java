@@ -470,6 +470,7 @@ public class EODLoanRepaymentService {
                                         // totalTaxesOwed = schedule.getTaxes().subtract(schedule.getTaxesPaid());
                                 } else if (schedule.getPaymentStatus() == LoanRepaymentStatus.LATE) {
                                         if (schedule.getPenaltyPaid() != null) {
+
                                                 totalPenalty = schedule.getPenalty()
                                                                 .subtract(schedule.getPenaltyPaid());
                                         }
