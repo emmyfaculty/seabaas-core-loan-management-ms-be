@@ -1126,6 +1126,7 @@ public class OverdraftService {
                     DebitEntries debitEntry = DebitEntries.builder()
                             .debitAccountNumber(overdraft.getAccountNumber())
                             .debitNarration(String.format("Overdraft Penal Charges - Product: %s - Account number: %s",
+
                                     overdraft.getProductName(), overdraft.getAccountNumber()))
                             .debitAmount(roundBigDecimalAmount(amount))
                             .build();

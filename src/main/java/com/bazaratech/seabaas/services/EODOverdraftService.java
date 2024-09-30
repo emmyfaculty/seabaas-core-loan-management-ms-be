@@ -21,6 +21,7 @@ import com.bazaratech.seabaas.dto.response.TransactionResponseBodyDto;
 import com.bazaratech.seabaas.enums.*;
 import com.bazaratech.seabaas.exceptions.InternalErrorException;
 import com.bazaratech.seabaas.exceptions.NotFoundException;
+import com.bazaratech.seabaas.model.EODOverdraftCapitalizationRecordModel;
 import com.bazaratech.seabaas.model.EODOverdraftRecordModel;
 import com.bazaratech.seabaas.model.OverdraftContractModel;
 import com.bazaratech.seabaas.model.OverdraftSessionModel;
@@ -710,7 +711,32 @@ public class EODOverdraftService {
                                         ResponseEntity<AccountUpdateResponseDto> response = accountManagementClient
                                                 .updateAccount(accountUpdateRequestDto,
                                                         CommonUtil.getCurrentUserToken());
+
+                                        EODOverdraftCapitalizationRecordModel eodOverdraftCapitalizationRecordModel = new EODOverdraftCapitalizationRecordModel();
+                                        eodOverdraftCapitalizationRecordModel
+                                                        .setOverdraftContractId(overdraftContractModel.getId());
+                                        eodOverdraftCapitalizationRecordModel.setCapitalizationDate(LocalDate.now());
+                                        eodOverdraftCapitalizationRecordModel.setStatus(EODStatusEnum.Successful);
+                                        eodOverdraftCapitalizationRecordModel.setAmount(interestToCapitalize);
+                                        eodOverdraftCapitalizationRecordModel
+                                                        .setDescription("Overdraft Capitalization Successful");
+
+                                        eodOverdraftCapitalizationRecordRepository
+                                                        .save(eodOverdraftCapitalizationRecordModel);
+
                                 } catch (Exception e) {
+
+                                        EODOverdraftCapitalizationRecordModel eodOverdraftCapitalizationRecordModel = new EODOverdraftCapitalizationRecordModel();
+                                        eodOverdraftCapitalizationRecordModel
+                                                        .setOverdraftContractId(overdraftContractModel.getId());
+                                        eodOverdraftCapitalizationRecordModel.setCapitalizationDate(LocalDate.now());
+                                        eodOverdraftCapitalizationRecordModel.setStatus(EODStatusEnum.Failed);
+                                        eodOverdraftCapitalizationRecordModel.setAmount(BigDecimal.ZERO);
+                                        eodOverdraftCapitalizationRecordModel.setDescription(e.getLocalizedMessage());
+
+                                        eodOverdraftCapitalizationRecordRepository
+                                                        .save(eodOverdraftCapitalizationRecordModel);
+
                                         log.error("Overdraft Capitalisation | Error updating account overdraft limit:"
                                                 + e);
                                 }
@@ -891,7 +917,7 @@ public class EODOverdraftService {
                                         }
 
                                         // Calculate penal interest if loan is overdue
-                                        if (overdraftSession.getDueDate().isBefore(eodDate)) {
+                                        if (overdraftContract.getExpiryDate().toLocalDate().isBefore(eodDate)) {
 
                                                 BigDecimal penalInterest = ((overdraftContract.getPenalRate()
                                                                 .divide(BigDecimal.valueOf(100), DECIMAL_RESOLUTION,
