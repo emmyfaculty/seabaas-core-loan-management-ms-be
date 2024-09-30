@@ -218,14 +218,14 @@ public class OverdraftService {
             overdraftContractModel.setCrms(overdraftContractDto.getCRMS());
 
 
-            if (overdraftContractDto.getCharges() != null) {
+            if (overdraftContractDto.getCharges() != null && overdraftContractDto.getCharges().getCharges() != null) {
                 overdraftContractDto.getCharges().getCharges().forEach(charge -> {
 
                     if (charge.getAccountingEventType().equals(AccountEventEnum.OverdraftMapping)) {
                         BigDecimal chargeAmount = BigDecimal.ZERO;
-                        if(!charge.getChargeValue().isEmpty() && charge.getChargeValue().get(0).getCharge_amount_type().equals(ChargeType.PERCENTAGE)){
+                        if(charge.getChargeValue() != null && !charge.getChargeValue().isEmpty() && charge.getChargeValue().get(0).getCharge_amount_type().equals(ChargeType.PERCENTAGE)){
                             chargeAmount = overdraftContractModel.getMaxPrincipalLimit().multiply(charge.getChargeValue().get(0).getCharge_amount());
-                        }else if (!charge.getChargeValue().isEmpty() && charge.getChargeValue().get(0).getCharge_amount_type().equals(ChargeType.FIXED)){
+                        }else if (charge.getChargeValue() != null && !charge.getChargeValue().isEmpty() && charge.getChargeValue().get(0).getCharge_amount_type().equals(ChargeType.FIXED)){
                             chargeAmount = charge.getChargeValue().get(0).getCharge_amount();
                         }
     
