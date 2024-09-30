@@ -230,7 +230,7 @@ public class OverdraftService {
                         }
     
                         try {
-                            if(!charge.getImpactedLedgers().isEmpty()) {
+                            if(!charge.getImpactedLedgers().isEmpty() && chargeAmount.compareTo(BigDecimal.ZERO) > 0) {
                                 postJournalUsageCharges(overdraftContractModel, chargeAmount, charge.getImpactedLedgers().get(0).getLedgerCode());
                             }
                         } catch (Exception e) {
