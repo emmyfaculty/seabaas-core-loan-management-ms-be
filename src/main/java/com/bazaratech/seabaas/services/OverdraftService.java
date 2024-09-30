@@ -218,19 +218,19 @@ public class OverdraftService {
             overdraftContractModel.setCrms(overdraftContractDto.getCRMS());
 
 
-            if (overdraftContractDto.getCharges() != null) {
+            if (overdraftContractDto.getCharges() != null && overdraftContractDto.getCharges().getCharges() != null) {
                 overdraftContractDto.getCharges().getCharges().forEach(charge -> {
 
                     if (charge.getAccountingEventType().equals(AccountEventEnum.OverdraftMapping)) {
                         BigDecimal chargeAmount = BigDecimal.ZERO;
-                        if(!charge.getChargeValue().isEmpty() && charge.getChargeValue().get(0).getCharge_amount_type().equals(ChargeType.PERCENTAGE)){
+                        if(charge.getChargeValue() != null && !charge.getChargeValue().isEmpty() && charge.getChargeValue().get(0).getCharge_amount_type().equals(ChargeType.PERCENTAGE)){
                             chargeAmount = overdraftContractModel.getMaxPrincipalLimit().multiply(charge.getChargeValue().get(0).getCharge_amount());
-                        }else if (!charge.getChargeValue().isEmpty() && charge.getChargeValue().get(0).getCharge_amount_type().equals(ChargeType.FIXED)){
+                        }else if (charge.getChargeValue() != null && !charge.getChargeValue().isEmpty() && charge.getChargeValue().get(0).getCharge_amount_type().equals(ChargeType.FIXED)){
                             chargeAmount = charge.getChargeValue().get(0).getCharge_amount();
                         }
     
                         try {
-                            if(!charge.getImpactedLedgers().isEmpty()) {
+                            if(!charge.getImpactedLedgers().isEmpty() && chargeAmount.compareTo(BigDecimal.ZERO) > 0) {
                                 postJournalUsageCharges(overdraftContractModel, chargeAmount, charge.getImpactedLedgers().get(0).getLedgerCode());
                             }
                         } catch (Exception e) {
@@ -1126,6 +1126,7 @@ public class OverdraftService {
                     DebitEntries debitEntry = DebitEntries.builder()
                             .debitAccountNumber(overdraft.getAccountNumber())
                             .debitNarration(String.format("Overdraft Penal Charges - Product: %s - Account number: %s",
+
                                     overdraft.getProductName(), overdraft.getAccountNumber()))
                             .debitAmount(roundBigDecimalAmount(amount))
                             .build();
