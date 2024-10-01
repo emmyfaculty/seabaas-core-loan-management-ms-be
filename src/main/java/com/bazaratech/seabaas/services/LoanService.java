@@ -71,7 +71,7 @@ import static com.bazaratech.seabaas.util.CommonUtil.*;
 @Slf4j
 public class LoanService {
     public static final String APPROVED = "Approved";
-    public static final String ACTIVE = "Active";
+    public static final String ACTIVE = "ACTIVE";
     public static final String WAIVER_REQUEST_AUTHORITY = "INITIATE_LOAN_WAIVER_REQUESTS";
     public static final String AUTHORIZE_WAIVER_REQUEST_AUTHORITY = "AUTHORIZE_LOAN_WAIVER_REQUESTS";
     public static final String LOAN_MODIFICATION_BOOKING_WRITE_OFF_LIQUIDATION_REQUEST_AUTHORITY = "BOOK_LOAN_OR_LIQUIDATE_LOAN_OR_WRITE_OFF_LOAN";
