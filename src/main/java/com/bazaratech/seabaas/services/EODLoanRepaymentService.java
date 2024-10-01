@@ -364,6 +364,7 @@ public class EODLoanRepaymentService {
                                 BigDecimal totalInterestOwed = schedule.getInterestPaid() != null
                                                 ? schedule.getInterest().subtract(schedule.getInterestPaid())
                                                 : schedule.getInterest();
+
                                 BigDecimal totalPrincipalOwed = schedule.getPrincipalPaid() != null
                                                 ? schedule.getPrincipal().subtract(schedule.getPrincipalPaid())
                                                 : schedule.getPrincipal();
