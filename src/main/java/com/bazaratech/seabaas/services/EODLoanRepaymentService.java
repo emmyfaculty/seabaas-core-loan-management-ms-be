@@ -676,6 +676,13 @@ public class EODLoanRepaymentService {
                                                         repaymentResult.appendMessage(interestRepaymentResult.getEodMessage());
 
                                                         schedule.setInterestPaid(schedule.getInterestPaid() != null ? schedule.getInterestPaid().add(totalInterestOwed) : totalInterestOwed);
+
+                                                        if(schedule.getInterestAccrued().compareTo(totalInterestOwed) < 0) {
+                                                                schedule.setInterestAccrued(BigDecimal.ZERO);
+                                                        } else {
+                                                               schedule.setInterestAccrued(schedule.getInterestAccrued().subtract(totalInterestOwed));
+                                                        }
+
                                                         schedule = loanRepaymentScheduleRepository.save(schedule);
                                                 }
 
@@ -769,6 +776,13 @@ public class EODLoanRepaymentService {
                                                                 repaymentResult.setPenaltyRepaymentAmount(totalInterestOwed);
 
                                                                 schedule.setInterestPaid(schedule.getInterestPaid() != null ? schedule.getInterestPaid().add(totalInterestOwed) : totalInterestOwed);
+
+                                                                if(schedule.getInterestAccrued().compareTo(totalInterestOwed) < 0) {
+                                                                        schedule.setInterestAccrued(BigDecimal.ZERO);
+                                                                } else {
+                                                                        schedule.setInterestAccrued(schedule.getInterestAccrued().subtract(totalInterestOwed));
+                                                                }
+
                                                                 schedule = loanRepaymentScheduleRepository.save(schedule);
                                                         }
 
@@ -845,6 +859,8 @@ public class EODLoanRepaymentService {
                                                         repaymentResult.appendMessage(result.getEodMessage());
                                                         repaymentResult.setTotalRepaymentAmount(customerAvailableBalance);
                                                         repaymentResult.setInterestRepaymentAmount(partialInterestPayment);
+
+                                                        schedule.setInterestAccrued(schedule.getInterestAccrued().subtract(partialInterestPayment));
 
                                                         schedule.setTotalAmountPaid(schedule.getTotalAmountPaid() != null ? schedule.getTotalAmountPaid().add(customerAvailableBalance) : customerAvailableBalance);
                                                         schedule.setInterestPaid(schedule.getInterestPaid() != null ? schedule.getInterestPaid().add(partialInterestPayment) : partialInterestPayment);
