@@ -470,11 +470,8 @@ public class EODLoanRepaymentService {
                                         // totalChargesOwed = schedule.getFees().subtract(schedule.getFeesPaid());
                                         // totalTaxesOwed = schedule.getTaxes().subtract(schedule.getTaxesPaid());
                                 } else if (schedule.getPaymentStatus() == LoanRepaymentStatus.LATE) {
-                                        if (schedule.getPenaltyPaid() != null) {
 
-                                                totalPenalty = schedule.getPenalty()
-                                                                .subtract(schedule.getPenaltyPaid());
-                                        }
+                                        totalPenalty = schedule.getPenaltyPaid() != null ? schedule.getPenalty().subtract(schedule.getPenaltyPaid()) : schedule.getPenalty();
                                 }
 
                                 log.info("EodActivitiesService | Loan ID [{}] | Interest [{}] | Principal [{}]",
