@@ -40,7 +40,7 @@ import java.time.temporal.ChronoUnit;
 import java.util.*;
 import java.util.concurrent.CompletableFuture;
 
-import static com.bazaratech.seabaas.util.CommonUtil.roundBigDecimalAmount;
+import static com.bazaratech.seabaas.util.CommonUtil.*;
 import static com.bazaratech.seabaas.util.Constants.*;
 import static com.bazaratech.seabaas.util.DateTimeUtil.getUTCDateTimeStamp;
 
@@ -529,7 +529,17 @@ public class EODService {
                         int index = 0;
                         for (LoanRepaymentScheduleModel schedule : loanRepaymentSchedule) {
                                 if (index == 0) {
-                                        schedule.setScheduleStartDate(loanDetail.getDisburseDate().toLocalDateTime().toLocalDate());
+                                        if (loanDetail.getRepaymentStartDate() != null) {
+                                                schedule.setScheduleStartDate(loanDetail.getRepaymentStartDate());
+                                        } else {
+                                                int daysCount = 0;
+                                                if (loanDetail.getRepaymentFrequency().equals("CUSTOM")) {
+                                                        daysCount =  loanDetail.getCustomTenor() * CommonUtil.getCustomPeriodInDays(loanDetail.getCustomTenorDuration());
+                                                } else {
+                                                        daysCount = CommonUtil.getLoanTenorInDays(loanDetail.getTenorPeriod());
+                                                }
+                                                schedule.setScheduleStartDate(schedule.getDueDate().minusDays(daysCount));
+                                        }
                                         loanRepaymentScheduleRepository.save(schedule);
                                 } else {
                                         schedule.setScheduleStartDate(loanRepaymentSchedule.get(index - 1).getDueDate());

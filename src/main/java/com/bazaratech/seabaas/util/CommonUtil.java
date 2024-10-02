@@ -1460,7 +1460,7 @@ public class CommonUtil {
         };
     }
 
-    private static int getCustomPeriodInDays(LoanCustomTenorPeriod customTenorDuration) {
+    public static int getCustomPeriodInDays(LoanCustomTenorPeriod customTenorDuration) {
         return switch (customTenorDuration) {
             case DAYS -> CommonUtil.DAY_VALUE;
             case WEEKS -> CommonUtil.DAYS_IN_WEEK;
