@@ -174,11 +174,15 @@ public class EODService {
 
         private void updateLoanRepaymentStatus(LocalDate coreBankingDate) {
 
-
                 List<LoanRepaymentScheduleModel> loansSchedules = loanRepaymentScheduleRepository.findAll();
 
                 loansSchedules
                                 .forEach(schedule -> {
+                                        
+                                        // initaiate the creation of repayment start date
+                                        if(schedule.getScheduleStartDate() == null) {
+                                                updateLoanSchduleStartDate(schedule.getLoanId());
+                                        }
 
                                         try {
                                                 if ((schedule.getPrincipal().add(schedule.getInterest()))
@@ -225,6 +229,7 @@ public class EODService {
                                                 log.error("EodService | Error updating loan schedule status EodService | repayment schedule | {} | {}",
                                                         schedule.getId(), CommonUtil.getStackTraceAsString(ex, 4));
                                         }
+
                                 });
 
         }
@@ -253,20 +258,22 @@ public class EODService {
 
                 UUID accountUUID = accountdetails.getBody().getValue().getAccountUUID();
 
-                try {
-                        // set account to post no debit
-                        AccountUpdateRequestDto accountUpdateRequestDto = new AccountUpdateRequestDto();
-                        accountUpdateRequestDto.setAccountUuid(accountUUID.toString());
-                        accountUpdateRequestDto.setPnd(true);
+                //taking out the PND for now
 
-                        log.info("EodActivitiesService | Set account to POD: {}",
-                                        objectMapper.writeValueAsString(accountUpdateRequestDto));
-                        ResponseEntity<AccountUpdateResponseDto> response = accountManagementClient
-                                        .updateAccount(accountUpdateRequestDto, accessToken);
+                // try {
+                //         // set account to post no debit
+                //         AccountUpdateRequestDto accountUpdateRequestDto = new AccountUpdateRequestDto();
+                //         accountUpdateRequestDto.setAccountUuid(accountUUID.toString());
+                //         accountUpdateRequestDto.setPnd(true);
 
-                } catch (Exception e) {
-                        log.error("EodActivitiesService | Error setting account to POD: {}", e.getMessage());
-                }
+                //         log.info("EodActivitiesService | Set account to POD: {}",
+                //                         objectMapper.writeValueAsString(accountUpdateRequestDto));
+                //         ResponseEntity<AccountUpdateResponseDto> response = accountManagementClient
+                //                         .updateAccount(accountUpdateRequestDto, accessToken);
+
+                // } catch (Exception e) {
+                //         log.error("EodActivitiesService | Error setting account to POD: {}", e.getMessage());
+                // }
 
                 if (productResponseDto.getResponseData().isHasPenalty()) {
                         log.info("EodActivitiesService | CALCULATING LATE PENALTIES | LOAN ID [" + schedule.getLoanId()
@@ -277,15 +284,9 @@ public class EODService {
                         // get number days between grace period and now
                         // TODO: Penalty calculation should be based on loan product configuration, this has been hardcoded for now till implementation is done on Credit factory
 
-                        BigDecimal daysPastDue = BigDecimal.ZERO;
-
-                        if(true){
-                                daysPastDue = BigDecimal.valueOf(
-                                        ChronoUnit.DAYS.between(schedule.getDueDate(), LocalDateTime.now()));
-                        } else {
-                                daysPastDue = BigDecimal.valueOf(
+                        BigDecimal daysPastDue = BigDecimal.valueOf(
                                         ChronoUnit.DAYS.between(schedule.getGracePeriod() != null ? schedule.getGracePeriod() : schedule.getDueDate(), LocalDateTime.now()));
-                        }
+                        
 
 
                         BigDecimal oldPenalty = schedule.getPenalty() != null ? schedule.getPenalty() : BigDecimal.ZERO;
@@ -518,4 +519,27 @@ public class EODService {
                 }
 
         }
+
+        public void updateLoanSchduleStartDate(UUID loanId) {
+
+                try {
+                        LoanModel loanDetail = loanRepository.findById(loanId).get();
+                        List<LoanRepaymentScheduleModel> loanRepaymentSchedule = loanRepaymentScheduleRepository.findByLoanId(loanId);
+
+                        int index = 0;
+                        for (LoanRepaymentScheduleModel schedule : loanRepaymentSchedule) {
+                                if (index == 0) {
+                                        schedule.setScheduleStartDate(loanDetail.getDisburseDate().toLocalDateTime().toLocalDate());
+                                        loanRepaymentScheduleRepository.save(schedule);
+                                } else {
+                                        schedule.setScheduleStartDate(loanRepaymentSchedule.get(index - 1).getDueDate());
+                                        loanRepaymentScheduleRepository.save(schedule);
+                                }
+                                index++;
+                        }
+                } catch (Exception e) {
+                        log.error("Error updating loan schedule start date", e);
+                }
+                
+           }
 }

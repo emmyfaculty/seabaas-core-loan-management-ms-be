@@ -42,6 +42,10 @@ public class LoanRepaymentScheduleModel implements Serializable {
     @Column(name = "lm_due_date")
     private LocalDate dueDate;
 
+    @Basic(optional = true)
+    @Column(name = "lm_schedule_start_date")
+    private LocalDate scheduleStartDate;
+
     @Basic(optional = false)
     @Column(name = "lm_date_fully_paid")
     private LocalDate dateFullyPaid;
