@@ -27,7 +27,6 @@ import java.util.ArrayList;
 
 import jakarta.servlet.http.HttpServletRequest;
 
-import org.apache.el.lang.ELArithmetic.BigDecimalDelegate;
 import org.modelmapper.ModelMapper;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -857,9 +856,10 @@ public class LoanRepaymentScheduleService {
         log.info("remainTenure: {}", remainTenure);
         log.info("final start date: {}", startDate);
 
-        if (loanDetails.getCustomTenor() != null && loanDetails.getCustomTenor() > 0) {
-            remainTenure = remainTenure / loanDetails.getCustomTenor();
-        }
+        //Remove this after fixing custom repayment frequency issues
+//        if (loanDetails.getCustomTenor() != null && loanDetails.getCustomTenor() > 0) {
+//            remainTenure = remainTenure / loanDetails.getCustomTenor();
+//        }
 
         repaymentDateDto.setStartDate(startDate);
         repaymentDateDto.setRemainTenure(remainTenure);
