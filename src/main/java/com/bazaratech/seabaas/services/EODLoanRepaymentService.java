@@ -767,8 +767,7 @@ public class EODLoanRepaymentService {
                                                                 if(totalInterestOwed.compareTo(BigDecimal.ZERO) > 0) {
                                                                         result = postPrincipalAndInterestPaymentJournal(
                                                                                 loan, roundBigDecimalAmount(partialPrincipalPayment), roundBigDecimalAmount(totalInterestOwed), productResponseDto, false);
-
-                                                                } else {
+                                                    } else {
                                                                         result = postPrincipalPaymentJournal(
                                                                                 loan, roundBigDecimalAmount(totalPrincipalOwed), productResponseDto);
 
