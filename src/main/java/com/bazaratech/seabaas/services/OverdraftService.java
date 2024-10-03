@@ -657,8 +657,6 @@ public class OverdraftService {
                 BigDecimal outstandingPaidAmount = newOverdraftTransaction.getAmount();
                 OverdraftTransactionModel overdraftTransactionModel = new OverdraftTransactionModel();
 
-                //outstandingPaidAmount = collectOverdraftCapitalization(overdraftSession, outstandingPaidAmount, overdraftContract, overdraftTransactionModel);
-
                 // collect principal
                 if (overdraftSession.getPrincipal().compareTo(BigDecimal.ZERO) > 0
                         && outstandingPaidAmount.compareTo(BigDecimal.ZERO) > 0) {
@@ -666,7 +664,7 @@ public class OverdraftService {
 
                         try {
                             // post journal entry for overdraft mapping
-                            postJournalPrincipalRepayment(overdraftContract, outstandingPaidAmount);
+                            postPrincipalRepaymentEventJournal(overdraftContract, outstandingPaidAmount);
                         } catch (Exception e) {
                             log.error("Overdraft Session | Exception: ", e);
                             throw new InternalErrorException(
@@ -682,7 +680,7 @@ public class OverdraftService {
                     } else {
                         try {
                             // post journal entry for overdraft mapping
-                            postJournalPrincipalRepayment(overdraftContract, overdraftSession.getPrincipal());
+                            postPrincipalRepaymentEventJournal(overdraftContract, overdraftSession.getPrincipal());
                         } catch (Exception e) {
                             log.error("Overdraft Session | Exception: ", e);
                             throw new InternalErrorException(
@@ -905,7 +903,7 @@ public class OverdraftService {
         }
     }
 
-    private void postJournalPrincipalRepayment(OverdraftContractModel overdraft, BigDecimal amount) throws Exception {
+    private void postPrincipalRepaymentEventJournal(OverdraftContractModel overdraft, BigDecimal amount) throws Exception {
 
         List<TransactionJournalDto.CreditEntries> creditEntries = new ArrayList<>();
         List<TransactionJournalDto.DebitEntries> debitEntries = new ArrayList<>();
@@ -926,7 +924,7 @@ public class OverdraftService {
 
                 if (ledger.getType().equalsIgnoreCase("Debit")) {
                     DebitEntries debitEntry = DebitEntries.builder()
-                            .debitAccountNumber(overdraft.getAccountNumber())
+                            .debitAccountNumber(ledger.getAccountNumber())
                             .debitNarration(String.format("Overdraft Principal Repayment - Loan: %s - Loan Ref: %s",
                                     overdraft.getProductName(), overdraft.getAccountNumber()))
                             .debitAmount(roundBigDecimalAmount(amount))
@@ -944,6 +942,11 @@ public class OverdraftService {
                     creditEntries.add(creditEntry);
                 }
             });
+
+            if(debitEntries.isEmpty() || creditEntries.isEmpty() || debitEntries.size() != creditEntries.size()) {
+                log.error("Overdraft Repayment | Principal Repayment Accounting event not properly configured");
+                return;
+            }
 
             TransactionJournalDto transactionJournalDto = TransactionJournalDto.builder()
                     .requestId(UUID.randomUUID().toString())
