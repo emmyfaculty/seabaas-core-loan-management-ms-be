@@ -475,13 +475,17 @@ public class EODLoanRepaymentService {
                                 } else if (schedule.getPaymentStatus() == LoanRepaymentStatus.LATE) {
 
                                         totalPenalty = schedule.getPenaltyPaid() != null ? schedule.getPenalty().subtract(schedule.getPenaltyPaid()) : schedule.getPenalty();
+
+                                        if(totalPenalty == null) {
+                                                totalPenalty = BigDecimal.ZERO;
+                                        }
                                 }
 
                                 log.info("EodActivitiesService | Loan ID [{}] | Interest [{}] | Principal [{}]",
                                                 loan.getLoanId(), totalInterestOwed,
                                                 totalPrincipalOwed);
 
-                                if (totalPenalty.compareTo(BigDecimal.ZERO) > 0) {
+                                if (totalPenalty != null && totalPenalty.compareTo(BigDecimal.ZERO) > 0) {
                                         totalOwed = totalOwed.add(totalPenalty);
                                 }
 
@@ -773,7 +777,6 @@ public class EODLoanRepaymentService {
                                                                 if(balanceAfterPenalty.compareTo(BigDecimal.ZERO) > 0 && totalInterestOwed.compareTo(BigDecimal.ZERO) > 0) {
                                                                         result = postPrincipalAndInterestPaymentJournal(
                                                                                 loan, roundBigDecimalAmount(partialPrincipalPayment), roundBigDecimalAmount(totalInterestOwed), productResponseDto, false);
-
 
                                                                 } else if(totalInterestOwed.compareTo(BigDecimal.ZERO) > 0) {
                                                                         result = postInterestPaymentJournal(
