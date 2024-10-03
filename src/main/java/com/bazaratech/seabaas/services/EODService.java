@@ -243,6 +243,8 @@ public class EODService {
                                         String.format("EodActivitiesService | processPenalties | Loan Id %s not found",
                                                         schedule.getLoanId()));
                 }
+                loan = loanModelOptional.get();
+
                 ProductResponseDto productResponseDto = productDetails.retrieveProductDetails(loan.getProductId());
 
                 String accessToken = CommonUtil.getCurrentUserToken();

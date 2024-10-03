@@ -666,8 +666,22 @@ public class EODLoanRepaymentService {
                                                 }
 
                                                 if(totalRepaymentAmount.compareTo(BigDecimal.ZERO) > 0) {
-                                                        RepaymentTransactionProcessingResult result = postPrincipalAndInterestPaymentJournal(
-                                                                loan, roundBigDecimalAmount(totalPrincipalOwed), roundBigDecimalAmount(totalInterestOwed), productResponseDto, false);
+
+                                                        RepaymentTransactionProcessingResult result = null;
+
+                                                        if(totalPrincipalOwed.compareTo(BigDecimal.ZERO) > 0 && totalInterestOwed.compareTo(BigDecimal.ZERO) > 0) {
+                                                                result = postPrincipalAndInterestPaymentJournal(
+                                                                        loan, roundBigDecimalAmount(totalPrincipalOwed), roundBigDecimalAmount(totalInterestOwed), productResponseDto, false);
+
+                                                        } else if(totalPrincipalOwed.compareTo(BigDecimal.ZERO) > 0) {
+                                                                result = postPrincipalPaymentJournal(
+                                                                        loan, roundBigDecimalAmount(totalPrincipalOwed), productResponseDto);
+
+                                                        } else if(totalInterestOwed.compareTo(BigDecimal.ZERO) > 0) {
+                                                                result = postInterestPaymentJournal(
+                                                                        loan, roundBigDecimalAmount(totalInterestOwed), productResponseDto);
+                                                        }
+
 
                                                         if (result.getJournalResponseStatus() != null &&
                                                                 !result.getJournalResponseStatus().is_posting_success()) {
@@ -744,8 +758,27 @@ public class EODLoanRepaymentService {
 
                                                         if(balanceAfterPenalty.compareTo(BigDecimal.ZERO) > 0) {
 
-                                                                RepaymentTransactionProcessingResult result = postPrincipalAndInterestPaymentJournal(
-                                                                        loan, roundBigDecimalAmount(partialPrincipalPayment), roundBigDecimalAmount(totalInterestOwed), productResponseDto, true);
+                                                                RepaymentTransactionProcessingResult result;
+
+                                                                if(totalInterestOwed.compareTo(BigDecimal.ZERO) > 0) {
+                                                                        result = postPrincipalAndInterestPaymentJournal(
+                                                                                loan, roundBigDecimalAmount(partialPrincipalPayment), roundBigDecimalAmount(totalInterestOwed), productResponseDto, false);
+
+                                                                } else {
+                                                                        result = postPrincipalPaymentJournal(
+                                                                                loan, roundBigDecimalAmount(totalPrincipalOwed), productResponseDto);
+
+                                                                }
+
+                                                                if(balanceAfterPenalty.compareTo(BigDecimal.ZERO) > 0 && totalInterestOwed.compareTo(BigDecimal.ZERO) > 0) {
+                                                                        result = postPrincipalAndInterestPaymentJournal(
+                                                                                loan, roundBigDecimalAmount(partialPrincipalPayment), roundBigDecimalAmount(totalInterestOwed), productResponseDto, false);
+
+                                                                } else if(totalInterestOwed.compareTo(BigDecimal.ZERO) > 0) {
+                                                                        result = postInterestPaymentJournal(
+                                                                                loan, roundBigDecimalAmount(totalInterestOwed), productResponseDto);
+                                                                }
+
 
                                                                 if (result.getJournalResponseStatus() != null &&
                                                                         !result.getJournalResponseStatus().is_posting_success()) {
