@@ -524,7 +524,7 @@ public class EODService {
 
                 try {
                         LoanModel loanDetail = loanRepository.findById(loanId).get();
-                        List<LoanRepaymentScheduleModel> loanRepaymentSchedule = loanRepaymentScheduleRepository.findByLoanId(loanId);
+                        List<LoanRepaymentScheduleModel> loanRepaymentSchedule = loanRepaymentScheduleRepository.findByLoanIdOrderByDueDateAsc(loanId);
 
                         int index = 0;
                         for (LoanRepaymentScheduleModel schedule : loanRepaymentSchedule) {
