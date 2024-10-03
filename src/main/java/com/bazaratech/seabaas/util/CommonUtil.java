@@ -1338,6 +1338,7 @@ public class CommonUtil {
 //                                    * loanDetails.getCustomTenor());
                     }
                 }
+                
                 case WEEKS -> {
                     switch (loanDetails.getRepaymentFrequency()) {
                         case DAILY ->

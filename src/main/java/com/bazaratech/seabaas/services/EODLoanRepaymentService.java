@@ -774,6 +774,7 @@ public class EODLoanRepaymentService {
                                                                         result = postPrincipalAndInterestPaymentJournal(
                                                                                 loan, roundBigDecimalAmount(partialPrincipalPayment), roundBigDecimalAmount(totalInterestOwed), productResponseDto, false);
 
+
                                                                 } else if(totalInterestOwed.compareTo(BigDecimal.ZERO) > 0) {
                                                                         result = postInterestPaymentJournal(
                                                                                 loan, roundBigDecimalAmount(totalInterestOwed), productResponseDto);
@@ -850,6 +851,8 @@ public class EODLoanRepaymentService {
                                                         repaymentResult.appendMessage(result.getEodMessage());
                                                         repaymentResult.setTotalRepaymentAmount(customerAvailableBalance);
                                                         repaymentResult.setInterestRepaymentAmount(partialInterestPayment);
+
+                                                        schedule.setInterestAccrued(schedule.getInterestAccrued().subtract(partialInterestPayment));
 
                                                         schedule.setTotalAmountPaid(schedule.getTotalAmountPaid() != null ? schedule.getTotalAmountPaid().add(customerAvailableBalance) : customerAvailableBalance);
                                                         schedule.setInterestPaid(schedule.getInterestPaid() != null ? schedule.getInterestPaid().add(partialInterestPayment) : partialInterestPayment);
