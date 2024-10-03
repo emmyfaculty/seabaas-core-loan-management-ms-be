@@ -17,6 +17,7 @@ import com.bazaratech.seabaas.dto.request.TransactionJournalDto.DebitEntries;
 import com.bazaratech.seabaas.dto.response.JournalResponseStatus;
 import com.bazaratech.seabaas.enums.*;
 import com.bazaratech.seabaas.exceptions.LoanAccrualException;
+import com.bazaratech.seabaas.exceptions.LoanRepaymentException;
 import com.bazaratech.seabaas.model.*;
 import com.bazaratech.seabaas.repository.*;
 import com.bazaratech.seabaas.services.model.AccrualTransactionProcessingResult;
@@ -56,7 +57,6 @@ public class EODInterestAccrualService {
         private final LoanRepaymentScheduleRepository loanRepaymentScheduleRepository;
         private final RetrieveProductCreditFactoryDetails productDetails;
         private final ObjectMapper objectMapper;
-        private JournalResponseStatus journalResponseStatus;
         private final LoanDisbursementService loanDisbursementService;
         private final AccountRetrieverClient accountRetrieverClient;
         private final AccountManagementClient accountManagementClient;
@@ -683,7 +683,12 @@ public class EODInterestAccrualService {
                                         loan.getProductName(), loan.getLoanAccount()));
                 }
 
-                TransactionJournalDto transactionJournalDto = TransactionJournalDto.builder()
+                TransactionJournalDto transactionJournalDto = null;
+                JournalResponseStatus journalResponseStatus = null;
+
+
+                try {
+                        transactionJournalDto = TransactionJournalDto.builder()
                                 .requestId(UUID.randomUUID().toString())
                                 .initiatedBy(loan.getCreatedBy())
                                 .approvedBy(loan.getReviewedBy())
@@ -705,10 +710,24 @@ public class EODInterestAccrualService {
                                 .debitEntries(debitEntries)
                                 .build();
 
-                // Post Journal accrued to customer account
-                journalResponseStatus = loanDisbursementService.postJournalEntry(transactionJournalDto);
-                log.info("EodActivitiesService | Interest accured journal posted | {}",
+                        // Post Journal accrued to customer account
+                        journalResponseStatus = loanDisbursementService.postJournalEntry(transactionJournalDto);
+                        log.info("EodActivitiesService | Interest accured journal posted | {}",
                                 journalResponseStatus.getJournal_response_body());
+
+                } catch (Exception e) {
+                        log.error("EODInterestAccrualService | Error processing accrual | "
+                                + interestAccrued + " on loan " + ", loan product: " + productResponseDto.getResponseData().getName(), e);
+
+                        String eodMessage = String.format("Interest accrual  journal posting failed for loan account: Error details: request: %s, response: %s, stack-trace: %s",
+                                loan.getLoanAccount(),
+                                productResponseDto.getResponseData().getName(),
+                                transactionJournalDto != null ? objectMapper.writeValueAsString(transactionJournalDto): "",
+                                journalResponseStatus != null ? objectMapper.writeValueAsString(journalResponseStatus): "",
+                                CommonUtil.getStackTraceAsString(e, 4));
+
+                        throw new LoanAccrualException(eodMessage);
+                }
 
                 return new AccrualTransactionProcessingResult(transactionJournalDto, journalResponseStatus,
                                 debitEntries,
