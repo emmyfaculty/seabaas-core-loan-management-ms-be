@@ -529,8 +529,8 @@ public class EODService {
                         int index = 0;
                         for (LoanRepaymentScheduleModel schedule : loanRepaymentSchedule) {
                                 if (index == 0) {
-                                        if (loanDetail.getRepaymentStartDate() != null) {
-                                                schedule.setScheduleStartDate(loanDetail.getRepaymentStartDate());
+                                        if (loanDetail.getDisburseDate() != null) {
+                                                schedule.setScheduleStartDate(loanDetail.getDisburseDate().toLocalDateTime().toLocalDate());
                                         } else {
                                                 int daysCount = 0;
                                                 if (loanDetail.getRepaymentFrequency().equals("CUSTOM")) {
