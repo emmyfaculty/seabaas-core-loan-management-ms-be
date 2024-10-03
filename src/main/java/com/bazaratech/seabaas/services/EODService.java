@@ -553,5 +553,5 @@ public class EODService {
                         log.error("Error updating loan schedule start date", e);
                 }
                 
-           }
+        }
 }

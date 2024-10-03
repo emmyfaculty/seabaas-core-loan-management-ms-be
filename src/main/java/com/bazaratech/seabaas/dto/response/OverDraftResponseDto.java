@@ -10,6 +10,8 @@ import lombok.Setter;
 @Setter
 @Getter
 public class OverDraftResponseDto {
+    private String status;
+    private String message;
     private InnerOverDraftResponseDto overdraftData;
     private List<OverdraftSessionModel> overdraftSessions;
 }
