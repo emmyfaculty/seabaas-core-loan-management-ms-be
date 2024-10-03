@@ -684,7 +684,7 @@ public class CorporateLoanService {
 
         HttpServletRequest httpServletRequest = CommonUtil.getCurrentHttpServletRequest();
 
-        LoanRequestModel loanRequestModel = loanRequestRepository.findById(loanId)
+        LoanRequestModel loanRequestModel = loanRequestRepository.findByRequestIdAndStatus(loanId, LoanStatus.PENDING_APPROVAL).stream().findFirst()
                 .orElseThrow(() -> new NotFoundException("No loan request with loan id: " + loanId + " found"));
 
         LoanResponseBodyDto loanResponseBody = new LoanResponseBodyDto();
