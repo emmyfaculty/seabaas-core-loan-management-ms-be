@@ -390,8 +390,9 @@ public class LoanService {
     @SneakyThrows
     public ResponseBodyWrapperDto<LoanResponseBodyDto> requestLoanReview(UUID loanId) {
 //        mapper.registerModule(new JavaTimeModule());
-        LoanRequestModel loanRequestModel = loanRequestRepository.findById(loanId)
-                .orElseThrow(() -> new NotFoundException("No loan request with loan id: " + loanId + " found"));
+        //Prevent double disbursements
+        LoanRequestModel loanRequestModel = loanRequestRepository.findByRequestIdAndStatus(loanId, LoanStatus.PENDING_APPROVAL).stream().findFirst()
+                .orElseThrow(() -> new NotFoundException("No pending loan request with loan id: " + loanId + " found"));
         LoanRequestModel original = loanRequestModel;
         LoanResponseBodyDto loanResponse;
         startTime = LocalDateTime.now();

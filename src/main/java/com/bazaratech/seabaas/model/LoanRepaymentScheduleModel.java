@@ -1,18 +1,9 @@
 package com.bazaratech.seabaas.model;
 
 import com.bazaratech.seabaas.enums.LoanRepaymentStatus;
-import jakarta.persistence.Basic;
-import jakarta.persistence.Column;
-import jakarta.persistence.Entity;
-import jakarta.persistence.EnumType;
-import jakarta.persistence.Enumerated;
-import jakarta.persistence.GeneratedValue;
-import jakarta.persistence.Id;
-import jakarta.persistence.Lob;
-import jakarta.persistence.Table;
-import jakarta.persistence.Temporal;
-import jakarta.persistence.TemporalType;
-import jakarta.persistence.Transient;
+import com.bazaratech.seabaas.util.converters.LoanRepaymentStatusConverter;
+import com.bazaratech.seabaas.util.converters.LoanTenorPeriodConverter;
+import jakarta.persistence.*;
 import lombok.Getter;
 import lombok.Setter;
 import org.hibernate.annotations.GenericGenerator;
@@ -41,6 +32,10 @@ public class LoanRepaymentScheduleModel implements Serializable {
     @Basic(optional = false)
     @Column(name = "lm_due_date")
     private LocalDate dueDate;
+
+    @Basic(optional = true)
+    @Column(name = "lm_schedule_start_date")
+    private LocalDate scheduleStartDate;
 
     @Basic(optional = false)
     @Column(name = "lm_date_fully_paid")
@@ -101,6 +96,7 @@ public class LoanRepaymentScheduleModel implements Serializable {
     @Column(name = "lm_opening_principal_balance")
     private BigDecimal openingPrincipalBalance;
 
+    @Convert(converter = LoanRepaymentStatusConverter.class)
     @Basic(optional = false)
     @Enumerated(EnumType.STRING)
     @Column(name = "lm_payment_status")

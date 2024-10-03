@@ -1,6 +1,7 @@
 package com.bazaratech.seabaas.repository;
 
 import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.UUID;
@@ -22,6 +23,9 @@ public interface LoanRepaymentScheduleRepository extends JpaRepository<LoanRepay
     List<LoanRepaymentScheduleModel> findByLoanId(UUID loanId);
 
     List<LoanRepaymentScheduleModel> findByLoanIdOrderByDueDateAsc(UUID loanId);
+
+    @Query("from LoanRepaymentScheduleModel where paymentStatus in ('NOT_DUE','DUE', 'LATE', 'PARTIALLY_PAID') and loanId = ?1 and scheduleStartDate <= ?2")
+    List<LoanRepaymentScheduleModel> findByLoanIdAndScheduleStartDateAndPaymentStatus(UUID loanId, LocalDate scheduleStartDate);
 
     @Query("from LoanRepaymentScheduleModel where paymentStatus in ('DUE', 'LATE', 'PARTIALLY_PAID')")
     List<LoanRepaymentScheduleModel> findAllUnpaidSchedules();

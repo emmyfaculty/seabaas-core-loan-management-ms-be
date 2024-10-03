@@ -1284,10 +1284,16 @@ public class CommonUtil {
             int customTenorInDays = convertCustomTenorInDays(customTenorValue, customTenorDuration);
 
             // Calculate the total repayment periods
-            if (loanTenorInDays % customTenorInDays != 0) {
+            tenorInRepaymentFrequencyPeriod = loanTenorInDays / customTenorInDays;
+            int leftOverValue = loanTenorInDays % customTenorInDays;
+
+            if (tenorInRepaymentFrequencyPeriod == 0 && leftOverValue <= 5) {
                 throw new BadRequestException("Invalid custom repayment configuration: The loan tenor is shorter than the repayment frequency.");
             }
-            tenorInRepaymentFrequencyPeriod = loanTenorInDays / customTenorInDays;
+
+            if (leftOverValue > 5) {
+                tenorInRepaymentFrequencyPeriod = tenorInRepaymentFrequencyPeriod + 1;
+            }
 
             log.info("Custom repayment frequency calculated total periods: {}", tenorInRepaymentFrequencyPeriod);
 
@@ -1332,6 +1338,7 @@ public class CommonUtil {
 //                                    * loanDetails.getCustomTenor());
                     }
                 }
+                
                 case WEEKS -> {
                     switch (loanDetails.getRepaymentFrequency()) {
                         case DAILY ->
@@ -1454,7 +1461,7 @@ public class CommonUtil {
         };
     }
 
-    private static int getCustomPeriodInDays(LoanCustomTenorPeriod customTenorDuration) {
+    public static int getCustomPeriodInDays(LoanCustomTenorPeriod customTenorDuration) {
         return switch (customTenorDuration) {
             case DAYS -> CommonUtil.DAY_VALUE;
             case WEEKS -> CommonUtil.DAYS_IN_WEEK;
