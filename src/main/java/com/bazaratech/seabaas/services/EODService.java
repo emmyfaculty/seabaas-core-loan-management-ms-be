@@ -533,7 +533,7 @@ public class EODService {
                                                 schedule.setScheduleStartDate(loanDetail.getDisburseDate().toLocalDateTime().toLocalDate());
                                         } else {
                                                 int daysCount = 0;
-                                                if (loanDetail.getRepaymentFrequency().equals("CUSTOM")) {
+                                                if (loanDetail.getRepaymentFrequency().equals(LoanRepaymentFrequency.CUSTOM)) {
                                                         daysCount =  loanDetail.getCustomTenor() * CommonUtil.getCustomPeriodInDays(loanDetail.getCustomTenorDuration());
                                                 } else {
                                                         daysCount = CommonUtil.getLoanTenorInDays(loanDetail.getTenorPeriod());
