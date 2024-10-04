@@ -16,6 +16,6 @@ public interface EODAccrualRecordRepository extends JpaRepository<EODAccrualReco
 
     //Optional<EODAccrualRecordModel> findByLoanIdAndRunDateAndStatus(UUID loanId, LocalDate localDate, EODStatusEnum status);
 
-    @Query("from EODAccrualRecordModel WHERE loanId = :loanId  AND status = 'Successful' ORDER BY accrualDate DESC LIMIT 1")
+    @Query("from EODAccrualRecordModel WHERE loanId = :loanId  AND status = 'Successful' AND amount > 0 ORDER BY accrualDate DESC LIMIT 1")
     List<EODAccrualRecordModel> findLastSuccessfulEODAccrual(UUID loanId);
 }
