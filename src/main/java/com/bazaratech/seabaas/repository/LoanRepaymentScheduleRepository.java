@@ -42,7 +42,7 @@ public interface LoanRepaymentScheduleRepository extends JpaRepository<LoanRepay
 
     Iterable<LoanModel> findAllByPaymentStatus(LoanRepaymentStatus status);
 
-    @Query("from LoanRepaymentScheduleModel where paymentStatus != 'PAID' and loanId = ?1 order by dueDate asc limit 1")
+    @Query("from LoanRepaymentScheduleModel where paymentStatus != 'PAID' and loanId = ?1 order by dueDate desc limit 1")
     LoanRepaymentScheduleModel findOldestUnpaidSchedule(UUID loanId);
 
     @Query("from LoanRepaymentScheduleModel where loanId = ?1 order by dueDate desc limit 1")

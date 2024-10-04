@@ -395,7 +395,6 @@ public class OverdraftService {
             }
 
             ResponseEntity<AccountRetrieverResponseDto> accountRetrieverResponseDtoResponse = accountRetrieverClient.fetchAccountDetails(String.valueOf(overdraftContractModel.getAccountNumber()), CommonUtil.prependBearerToAccessToken(CommonUtil.getCurrentUserToken()));
-
             if (accountRetrieverResponseDtoResponse.getBody() == null
                     || accountRetrieverResponseDtoResponse.getBody().getValue() == null) {
 
@@ -454,52 +453,43 @@ public class OverdraftService {
 
         overdraftContractModel.setStatus(OverdraftContractStatus.CLOSED);
         overdraftContractModel.setDateUpdated(new Timestamp(System.currentTimeMillis()));
-        overdraftContractRepository.save(overdraftContractModel);
+        //overdraftContractRepository.save(overdraftContractModel);
 
-        // UserProfileDto userProfileDto = CommonUtil.getCurrentUserProfile();
+        UserProfileDto userProfileDto = CommonUtil.getCurrentUserProfile();
+        // Update Account number, zero overdraft limit
+            AccountUpdateRequestDto accountUpdateRequestDto = new AccountUpdateRequestDto();
+            accountUpdateRequestDto.setAccountUuid(accountUUID.toString());
+            accountUpdateRequestDto.setLedgerDescription("Overdraft Contract cancellation");
+            accountUpdateRequestDto.setIsProductLedger(true);
+            accountUpdateRequestDto.setIsSystemEntry(true);
+            accountUpdateRequestDto.setPnd(false);
+            accountUpdateRequestDto.setPnc(false);
+            accountUpdateRequestDto.setApprovedBy(userProfileDto.getFirstname() + " " + userProfileDto.getLastname());
+            accountUpdateRequestDto.setIsLocked(false);
+            accountUpdateRequestDto.setAccountType("OVERDRAFT");
+            accountUpdateRequestDto.setOverdraftLimit(BigDecimal.ZERO);
 
-        // This call is no longer required
-        /*
-         * // Update Account number, to include overdraft
-         * AccountUpdateRequestDto accountUpdateRequestDto = new
-         * AccountUpdateRequestDto();
-         * accountUpdateRequestDto.setAccountUuid(accountUUID.toString());
-         * accountUpdateRequestDto.
-         * setLedgerDescription("Overdraft Contract cancellation");
-         * accountUpdateRequestDto.setIsProductLedger(true);
-         * accountUpdateRequestDto.setIsSystemEntry(true);
-         * accountUpdateRequestDto.setPnd(false);
-         * accountUpdateRequestDto.setPnc(false);
-         * accountUpdateRequestDto.setAccountStatus(ACTIVE);
-         * accountUpdateRequestDto.setApprovedBy(userProfileDto.getFirstname() + " " +
-         * userProfileDto.getLastname());
-         * accountUpdateRequestDto.setIsLocked(false);
-         * accountUpdateRequestDto.setAccountType("OVERDRAFT");
-         * accountUpdateRequestDto.setOverdraftLimit(BigDecimal.ZERO);
-         * 
-         * try {
-         * 
-         * String token = CommonUtil.getCurrentUserToken();
-         * ResponseEntity<AccountUpdateResponseDto> response = accountManagementClient
-         * .updateAccount(accountUpdateRequestDto,
-         * CommonUtil.prependBearerToAccessToken(token));
-         * 
-         * if (response.getStatusCode().is2xxSuccessful()) { // cancel overdraft
-         * contract if account update is
-         * // successful
-         * overdraftContractRepository.save(overdraftContractModel);
-         * } else {
-         * throw new InternalErrorException(
-         * "An error occurred while updating account. Kindly contact systems administrator"
-         * );
-         * }
-         * 
-         * } catch (Exception e) {
-         * log.error("Overdraft Cancel | Exception: ", e);
-         * throw new InternalErrorException(" Error cancelling overdraft contract : " +
-         * e.getLocalizedMessage());
-         * }
-         */
+        try {
+
+            String token = CommonUtil.getCurrentUserToken();
+            ResponseEntity<AccountUpdateResponseDto> response = accountManagementClient
+                    .updateAccount(accountUpdateRequestDto, CommonUtil.prependBearerToAccessToken(token));
+
+            if (response.getStatusCode().is2xxSuccessful()) { // cancel overdraft contract if account update is
+                // successful
+                overdraftContractRepository.save(overdraftContractModel);
+            } else {
+                throw new InternalErrorException(
+                        "An error occurred while updating account. Kindly contact systems administrator");
+            }
+
+        } catch (Exception e) {
+            log.error("Overdraft Cancel | Exception: ", e);
+            throw new InternalErrorException(" Error cancelling overdraft contract : " +
+                    e.getLocalizedMessage());
+        }
+
+
     }
 
     @SuppressWarnings("unchecked")

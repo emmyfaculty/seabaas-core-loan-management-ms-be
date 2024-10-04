@@ -25,6 +25,7 @@ import com.bazaratech.seabaas.util.CommonUtil;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
 import org.apache.commons.lang.StringUtils;
+import org.jetbrains.annotations.NotNull;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.BeanUtils;
@@ -237,24 +238,7 @@ public class EODInterestAccrualService {
                          * If the accrual start date passed in is in the past... return
                          */
                         if ((accrualDate.isBefore(accrualStartDate) || accrualDate.equals(accrualStartDate))) {
-                                eodStatus = EODStatusEnum.Successful.name();
-                                eodMessage.append(String.format(
-                                                "\nEodActivitiesService | Skipping | Interest accrual for loan :%s already Successfully processed",
-                                                loan.getLoanAccount()));
-
-                                EODAccrualLogObjectDto eodLogObjectDto = EODAccrualLogObjectDto.builder()
-                                                .loanAccountNumber(loan.getLoanAccount())
-                                                .loanId(loan.getLoanId().toString())
-                                                .build();
-                                eodLogDataDto.setLogObjects(List.of(eodLogObjectDto));
-                                eodLogDataDto.setLogMessage(String.format(
-                                                "EodActivitiesService | Skipping |  Interest accrual for loan :%s already Successfully processed",
-                                                loan.getLoanAccount()));
-                                eodLogDataDto.setTotalSuccessful(1);
-                                eodLogDataDto.setActivityStatus(eodStatus);
-                                eodLogDataDto.setLogMessage(eodMessage.toString());
-
-                                return eodLogDataDto;
+                            return skipEODAccrualAlreadySuccessful(loan, eodLogDataDto, eodMessage);
 
                         }
 
@@ -263,9 +247,7 @@ public class EODInterestAccrualService {
                                         .findByLoanIdAndScheduleStartDateAndPaymentStatus(loan.getLoanId(),
                                                         eodLogDataDto.getCoreBankingDate());
 
-                        LoanRepaymentScheduleModel lastSchedule = !loanRepaymentSchedules.isEmpty()
-                                        ? loanRepaymentSchedules.get(loanRepaymentSchedules.size() - 1)
-                                        : null;
+                        LoanRepaymentScheduleModel lastSchedule = loanRepaymentScheduleRepository.findOldestUnpaidSchedule(loan.getLoanId());
                         // Map<Long, LoanRepaymentScheduleModel> repaymentSchedulesForAccrual = new
                         // HashMap<>();
                         boolean accrueOnLastScheule = false;
@@ -318,7 +300,7 @@ public class EODInterestAccrualService {
                         LocalDate minEnd = accrualDate.isBefore(dueRepayment.getDueDate()) ? accrualDate : dueRepayment.getDueDate();
 
                         if (maxStart.isAfter(minEnd)) {
-                            daysToAccrue = (long) 0;
+                            return skipEODAccrualAlreadySuccessful(loan, eodLogDataDto, eodMessage);
                         } else {
                             daysToAccrue = ChronoUnit.DAYS.between(maxStart, minEnd) + 1;
                         }
@@ -513,7 +495,30 @@ public class EODInterestAccrualService {
 
         }
 
-        /////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+    @NotNull
+    private static EODLogDataDto skipEODAccrualAlreadySuccessful(LoanModel loan, EODLogDataDto eodLogDataDto, StringBuilder eodMessage) {
+        String eodStatus;
+        eodStatus = EODStatusEnum.Successful.name();
+        eodMessage.append(String.format(
+                        "\nEodActivitiesService | Skipping | Interest accrual for loan :%s already Successfully processed",
+                        loan.getLoanAccount()));
+
+        EODAccrualLogObjectDto eodLogObjectDto = EODAccrualLogObjectDto.builder()
+                        .loanAccountNumber(loan.getLoanAccount())
+                        .loanId(loan.getLoanId().toString())
+                        .build();
+        eodLogDataDto.setLogObjects(List.of(eodLogObjectDto));
+        eodLogDataDto.setLogMessage(String.format(
+                        "EodActivitiesService | Skipping |  Interest accrual for loan :%s already Successfully processed",
+                        loan.getLoanAccount()));
+        eodLogDataDto.setTotalSuccessful(1);
+        eodLogDataDto.setActivityStatus(eodStatus);
+        eodLogDataDto.setLogMessage(eodMessage.toString());
+
+        return eodLogDataDto;
+    }
+
+    /////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
         public EODLogDataDto initializeEODActivityLogging(EODRunTriggerDto eodRunTriggerDto,
                         int totalCount, String activityName) {
