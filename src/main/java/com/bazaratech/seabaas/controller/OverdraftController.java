@@ -1,5 +1,6 @@
 package com.bazaratech.seabaas.controller;
 
+import com.bazaratech.seabaas.client.account.retriever.AccountRetrieverResponseDto;
 import com.bazaratech.seabaas.client.user.RetrieveUserDetailsService;
 import com.bazaratech.seabaas.dto.request.OverdraftContractDto;
 import com.bazaratech.seabaas.dto.request.OverdraftTransactionDto;
@@ -47,7 +48,6 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 
-
 @Tag(name = "Overdraft", description = "Overdraft services API")
 @CrossOrigin
 @RestController
@@ -57,10 +57,13 @@ public class OverdraftController {
     private final OverdraftService overdraftService;
     private final RetrieveUserDetailsService retrieveUserDetailsService;
     private final Logger log = LoggerFactory.getLogger(this.getClass());
+    private final CommonUtil commonUtil;
 
-    public OverdraftController(OverdraftService overdraftService, RetrieveUserDetailsService retrieveUserDetailsService) {
+    public OverdraftController(OverdraftService overdraftService, RetrieveUserDetailsService retrieveUserDetailsService,
+            CommonUtil commonUtil) {
         this.overdraftService = overdraftService;
         this.retrieveUserDetailsService = retrieveUserDetailsService;
+        this.commonUtil = commonUtil;
     }
 
     @InitBinder
@@ -68,23 +71,22 @@ public class OverdraftController {
         binder.registerCustomEditor(UUID.class, new UUIDEditor());
     }
 
-
-    @PreAuthorize("hasAuthority('SUPER_ADMIN') or hasAuthority('AUTHORIZE_BOOKING_OR_RESTRUCTURING_REQUEST_OR_LIQUIDATION_OR_WRITE_OFF_REQUESTS') or " +
+    @PreAuthorize("hasAuthority('SUPER_ADMIN') or hasAuthority('AUTHORIZE_BOOKING_OR_RESTRUCTURING_REQUEST_OR_LIQUIDATION_OR_WRITE_OFF_REQUESTS') or "
+            +
             "hasAuthority('AUTORIZE_BOOKING_OR_RESTRUCTURING_REQUEST_OR_LIQUIDATION_OR_WRITE_OFF_REQUESTS')")
     @PostMapping(value = "/create-contract", consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<OverdraftContractModel> createOverdraftContract(
             @RequestBody @Valid OverdraftContractDto overdraftContractDto) {
 
         return ResponseEntity.ok(overdraftService.createOverdraftContract(overdraftContractDto));
-                   
-    }
 
+    }
 
     @DeleteMapping(value = "/cancel-contract/{accountUUID}", produces = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<String> cancelContract(@PathVariable UUID accountUUID) {
 
         try {
-           overdraftService.cancelOverdraftContract(accountUUID);
+            overdraftService.cancelOverdraftContract(accountUUID);
         } catch (Exception e) {
             log.error("Error cancelling overdraft contract: ", e);
             return ResponseEntity.badRequest().body(e.getMessage());
@@ -94,7 +96,8 @@ public class OverdraftController {
     }
 
     @PutMapping(value = "/manual-reactivation/{overdraftId}", produces = MediaType.APPLICATION_JSON_VALUE)
-    public ResponseEntity<String> manualReactivation(@PathVariable UUID overdraftId, @RequestParam(name = "reactivationReason") String reactivationReason) {
+    public ResponseEntity<String> manualReactivation(@PathVariable UUID overdraftId,
+            @RequestParam(name = "reactivationReason") String reactivationReason) {
 
         try {
             overdraftService.manualReactivation(overdraftId, reactivationReason);
@@ -112,13 +115,13 @@ public class OverdraftController {
             @RequestBody @Valid OverdraftContractDto overdraftContractDto) {
 
         try {
-            overdraftService.UpdateOverdraftContract(overdraftContractDto, overdraftId);   
+            overdraftService.UpdateOverdraftContract(overdraftContractDto, overdraftId);
         } catch (Exception e) {
             log.error("Error updating overdraft contract: ", e);
             return ResponseEntity.badRequest().body(e.getMessage());
         }
 
-        return ResponseEntity.ok("Success");       
+        return ResponseEntity.ok("Success");
     }
 
     @GetMapping(value = "/get-all-overdrafts", produces = MediaType.APPLICATION_JSON_VALUE)
@@ -128,7 +131,8 @@ public class OverdraftController {
             @RequestParam(name = "search") String accountNumber,
             @RequestParam(name = "page", defaultValue = "0") int page,
             @RequestParam(name = "size", defaultValue = "50") int size) {
-        return ResponseEntity.ok(overdraftService.getOverdraftContracts(CommonUtil.pageable(page,size), accountNumber, approvedBy, createdBy));
+        return ResponseEntity.ok(overdraftService.getOverdraftContracts(CommonUtil.pageable(page, size), accountNumber,
+                approvedBy, createdBy));
     }
 
     @GetMapping(value = "dashboard", produces = MediaType.APPLICATION_JSON_VALUE)
@@ -140,14 +144,15 @@ public class OverdraftController {
     public ResponseEntity<OverDraftResponseDto> getOverDraftByAccountUUID(@RequestParam UUID accountUUID) {
         long daysLate = 0;
 
-        OverdraftContractModel overdraftContract = overdraftService.getOverdraftContractWithStatusIn(accountUUID, List.of(OverdraftContractStatus.ACTIVE, OverdraftContractStatus.INACTIVE));
+        OverdraftContractModel overdraftContract = overdraftService.getOverdraftContractWithStatusIn(accountUUID,
+                List.of(OverdraftContractStatus.ACTIVE, OverdraftContractStatus.INACTIVE));
 
         OverDraftResponseDto response = new OverDraftResponseDto();
 
-        if (overdraftContract == null || overdraftContract.getId() == null){
+        if (overdraftContract == null || overdraftContract.getId() == null) {
             log.info("Overdraft contract not found: ", accountUUID);
             return ResponseEntity.ok(response);
-        } 
+        }
 
         Optional<OverdraftSessionModel> activeOverdraft = overdraftService.getActiveOverdraftSession(accountUUID);
 
@@ -157,9 +162,7 @@ public class OverdraftController {
         innerResponse.setStatus(overdraftContract.getStatus());
         innerResponse.setAccountNumber(overdraftContract.getAccountNumber());
         innerResponse.setOverdraftLimit(overdraftContract.getMaxPrincipalLimit());
-        innerResponse.setAmountOverdrown(overdraftContract.getTotalPrincipal());
         innerResponse.setInterest(overdraftContract.getInterestRate());
-        innerResponse.setPrincipalBalance(overdraftContract.getMaxPrincipalLimit().subtract(overdraftContract.getTotalPrincipal()));
         innerResponse.setCurrency(overdraftContract.getCurrency());
         innerResponse.setAccountName(overdraftContract.getAccountName());
         innerResponse.setInterestRate(overdraftContract.getInterestRate());
@@ -176,16 +179,32 @@ public class OverdraftController {
         innerResponse.setTenorValue(overdraftContract.getDueDateDurationValue());
         innerResponse.setOverdraftRolloverSpecification(overdraftContract.getOverdraftRolloverSpecification());
 
+        try {
+
+            AccountRetrieverResponseDto accountRetrieverResponseDto = commonUtil
+                    .fetchAccountDetails(overdraftContract.getAccountNumber());
+            innerResponse.setPrincipalBalance(accountRetrieverResponseDto.getValue().getOverDraftLimit());
+            innerResponse.setAmountOverdrown(overdraftContract.getMaxPrincipalLimit()
+                    .subtract(accountRetrieverResponseDto.getValue().getOverDraftLimit()));
+
+        } catch (Exception e) {
+            log.error("Error getting customer name: ", e);
+            response.setStatus("Failed");
+            response.setMessage("Error getting account details " + e.getLocalizedMessage());
+            return ResponseEntity.badRequest().body(response);
+        }
 
         if (activeOverdraft.isPresent()) {
             OverdraftSessionModel session = activeOverdraft.get();
-            BigDecimal totalAmount = session.getPrincipal().add(session.getAccruedInterest()).add(session.getTaxesAndCharges()).add(session.getPenalty());
-            BigDecimal totalPaid = session.getPrincipalPaid().add(session.getInterestPaid()).add(session.getTaxesAndChargesPaid()).add(session.getPenaltyPaid());
+            BigDecimal totalAmount = session.getPrincipal().add(session.getAccruedInterest())
+                    .add(session.getTaxesAndCharges()).add(session.getPenalty());
+            BigDecimal totalPaid = session.getPrincipalPaid().add(session.getInterestPaid())
+                    .add(session.getTaxesAndChargesPaid()).add(session.getPenaltyPaid());
 
-            if(session.getDueDate().isBefore(LocalDate.now())){
-                 daysLate = ChronoUnit.DAYS.between(session.getDueDate(), LocalDate.now());
+            if (session.getDueDate().isBefore(LocalDate.now())) {
+                daysLate = ChronoUnit.DAYS.between(session.getDueDate(), LocalDate.now());
             }
-            
+
             innerResponse.setTotalRepayment(totalAmount);
             innerResponse.setAmountPaid(totalPaid);
             innerResponse.setOutstandingBalance(totalAmount.subtract(totalPaid));
@@ -200,48 +219,53 @@ public class OverdraftController {
             innerResponse.setDaysLate(daysLate);
             innerResponse.setInterestBalance(BigDecimal.ZERO);
         }
-        
+
+        response.setStatus("Success");
+        response.setMessage("Overdraft contract found");
         response.setOverdraftData(innerResponse);
         response.setOverdraftSessions(overdraftService.getOverdraftSessionPreOverdraft(overdraftContract.getId()));
 
-
-        return ResponseEntity.ok(response); 
+        return ResponseEntity.ok(response);
     }
 
     @GetMapping(value = "/get-overdraft-by-customer-uuid", produces = MediaType.APPLICATION_JSON_VALUE)
-    public ResponseEntity<List<OverdraftContractModel>> getOverDraftByCustomerUUID(@RequestParam UUID customerUUID, 
-        @RequestParam(name = "page", defaultValue = "0") int page,
-        @RequestParam(name = "size", defaultValue = "50") int size) {
+    public ResponseEntity<List<OverdraftContractModel>> getOverDraftByCustomerUUID(@RequestParam UUID customerUUID,
+            @RequestParam(name = "page", defaultValue = "0") int page,
+            @RequestParam(name = "size", defaultValue = "50") int size) {
 
-        return ResponseEntity.ok(overdraftService.getOverdraftContractsPerCustomer(customerUUID, CommonUtil.pageable(page,size)));
+        return ResponseEntity
+                .ok(overdraftService.getOverdraftContractsPerCustomer(customerUUID, CommonUtil.pageable(page, size)));
 
     }
 
     @GetMapping(value = "/get-overdraft-session-by-overdraft-id", produces = MediaType.APPLICATION_JSON_VALUE)
-    public ResponseEntity<List<OverdraftSessionModel>> getOverdraftSessionByOverdraftId(@RequestParam UUID overdraftId) {
+    public ResponseEntity<List<OverdraftSessionModel>> getOverdraftSessionByOverdraftId(
+            @RequestParam UUID overdraftId) {
 
-        return ResponseEntity.ok(overdraftService.getOverdraftSessionPreOverdraft(overdraftId)); 
+        return ResponseEntity.ok(overdraftService.getOverdraftSessionPreOverdraft(overdraftId));
     }
 
-    @PostMapping(value = "/overdraft-transaction-notification",consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
-    public ResponseEntity<OverdraftSessionModel> postOverdraftWithdrawal(@RequestBody OverdraftTransactionDto overdraftSession) {
-        return  ResponseEntity.ok(overdraftService.registerOverdraftTransaction(overdraftSession));
+    @PostMapping(value = "/overdraft-transaction-notification", consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
+    public ResponseEntity<OverdraftSessionModel> postOverdraftWithdrawal(
+            @RequestBody OverdraftTransactionDto overdraftSession) {
+        return ResponseEntity.ok(overdraftService.registerOverdraftTransaction(overdraftSession));
     }
 
-    @GetMapping(value = "/get-transaction-history-by-session-id", produces = MediaType.APPLICATION_JSON_VALUE) 
+    @GetMapping(value = "/get-transaction-history-by-session-id", produces = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<List<OverdraftTransactionModel>> getTransactions(@RequestParam UUID overdraftSessionId) {
 
         return ResponseEntity.ok(overdraftService.getOverdraftTransactions((overdraftSessionId)));
     }
 
-    @GetMapping(value = "/get-transaction-history-by-contract-id", produces = MediaType.APPLICATION_JSON_VALUE) 
-    public ResponseEntity<OverDraftTransactionResponseDto> getTransactionsByContract(@RequestParam UUID overdraftContractId,
+    @GetMapping(value = "/get-transaction-history-by-contract-id", produces = MediaType.APPLICATION_JSON_VALUE)
+    public ResponseEntity<OverDraftTransactionResponseDto> getTransactionsByContract(
+            @RequestParam UUID overdraftContractId,
 
             @RequestParam(value = "startDate", required = false) LocalDateTime startDate,
             @RequestParam(value = "endDate", required = false) LocalDateTime endDate) {
 
-        return ResponseEntity.ok(overdraftService.getOverdraftTransactionsByContract(overdraftContractId, startDate, endDate));
+        return ResponseEntity
+                .ok(overdraftService.getOverdraftTransactionsByContract(overdraftContractId, startDate, endDate));
     }
 
-    
 }

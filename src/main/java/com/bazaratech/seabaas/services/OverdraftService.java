@@ -382,7 +382,7 @@ public class OverdraftService {
                 throw new NotFoundException("Overdraft contract not found");
             }
 
-            ResponseEntity<AccountRetrieverResponseDto> accountRetrieverResponseDtoResponse = accountRetrieverClient.fetchAccountDetails(String.valueOf(accountUUID), CommonUtil.prependBearerToAccessToken(CommonUtil.getCurrentUserToken()));
+            ResponseEntity<AccountRetrieverResponseDto> accountRetrieverResponseDtoResponse = accountRetrieverClient.fetchAccountDetails(String.valueOf(overdraftContractModel.getAccountNumber()), CommonUtil.prependBearerToAccessToken(CommonUtil.getCurrentUserToken()));
             if (accountRetrieverResponseDtoResponse.getBody() == null || accountRetrieverResponseDtoResponse.getBody().getValue() == null) {
                 log.error("cancelOverdraftContract | Account number {} not found!", accountUUID);
                 throw new NotFoundException(String.format("Overdraft cancellation failed. Account number %s not be found", accountUUID));
