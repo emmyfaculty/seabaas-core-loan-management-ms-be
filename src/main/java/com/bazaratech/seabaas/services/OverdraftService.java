@@ -395,6 +395,7 @@ public class OverdraftService {
             }
 
             ResponseEntity<AccountRetrieverResponseDto> accountRetrieverResponseDtoResponse = accountRetrieverClient.fetchAccountDetails(String.valueOf(overdraftContractModel.getAccountNumber()), CommonUtil.prependBearerToAccessToken(CommonUtil.getCurrentUserToken()));
+
             if (accountRetrieverResponseDtoResponse.getBody() == null
                     || accountRetrieverResponseDtoResponse.getBody().getValue() == null) {
                 log.error("cancelOverdraftContract | Account number {} not found!", accountUUID);
@@ -1007,7 +1008,10 @@ public class OverdraftService {
                 }
             });
 
+          
+          
             if (debitEntries.isEmpty() || creditEntries.isEmpty() || debitEntries.size() != creditEntries.size()) {
+
                 log.error("Overdraft Repayment | Principal Repayment Accounting event not properly configured");
                 return;
             }
