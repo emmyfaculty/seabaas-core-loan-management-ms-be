@@ -398,6 +398,7 @@ public class OverdraftService {
 
             if (accountRetrieverResponseDtoResponse.getBody() == null
                     || accountRetrieverResponseDtoResponse.getBody().getValue() == null) {
+
                 log.error("cancelOverdraftContract | Account number {} not found!", accountUUID);
                 throw new NotFoundException(
                         String.format("Overdraft cancellation failed. Account number %s not be found", accountUUID));
@@ -1008,7 +1009,6 @@ public class OverdraftService {
                 }
             });
 
-          
           
             if (debitEntries.isEmpty() || creditEntries.isEmpty() || debitEntries.size() != creditEntries.size()) {
 
