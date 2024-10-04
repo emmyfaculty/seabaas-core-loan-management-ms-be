@@ -1,22 +1,20 @@
 package com.bazaratech.seabaas.dto.response;
 
-import com.bazaratech.seabaas.dto.request.ChargeRequestDto;
 import com.bazaratech.seabaas.enums.*;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
-import jakarta.validation.Valid;
 import lombok.Getter;
 import lombok.Setter;
+import lombok.extern.slf4j.Slf4j;
 
 import java.math.BigDecimal;
 import java.math.BigInteger;
 import java.sql.Timestamp;
-import java.util.Collection;
-import java.util.List;
-import java.util.UUID;
+import java.util.*;
 
 @Getter
 @Setter
 @JsonIgnoreProperties(ignoreUnknown = true)
+@Slf4j
 public class LoanResponseDto {
     private String customerName;
     private String customerId;
@@ -61,7 +59,7 @@ public class LoanResponseDto {
     private String supportingDocument;
     private String currency;
     private String channel;
-    private String emails;
+    private List<String> emails;
     private DisbursementAccountSourceEnum disbursementAccountSource;
     private InterestAccrualOptionEnum interestAccrualOption;
     private UUID productId;
