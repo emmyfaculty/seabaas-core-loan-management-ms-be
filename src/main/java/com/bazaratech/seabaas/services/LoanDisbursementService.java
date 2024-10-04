@@ -1078,7 +1078,7 @@ public class LoanDisbursementService {
             } else {
                 errors = journalResponseNode.get(errors).asText() + " | " + journalResponseNode.get(errorMessage).asText();
                 log.error("An error occurred while trying to post journal transaction: Exception details: {}", errors);
-                throw new InternalErrorException("An error occurred while trying to post journal transaction: Exception details: " + objectMapper.writeValueAsString(transactionJournalDto) + " | " + errors);
+                throw new InternalErrorException("An error occurred while trying to post journal transaction: Exception details: " + objectMapper.writeValueAsString(transactionJournalDto) + " | " + journalResponseNode.asText());
             }
             journalResponseStatus = JournalResponseStatus.builder()
                     .transactionId(journalTransactionId)
