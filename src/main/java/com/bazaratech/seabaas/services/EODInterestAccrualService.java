@@ -221,8 +221,8 @@ public class EODInterestAccrualService {
                          * - Last successful accrual date
                          * - If not available use the loan disbursement
                          */
-                        LocalDate accrualStartDate = loan.getLastEodDate() != null ? loan.getLastEodDate()
-                                        : accrualRecordModel != null ? accrualRecordModel.getAccrualDate()
+                        LocalDate accrualStartDate = accrualRecordModel != null ? accrualRecordModel.getAccrualDate() :
+                                                        loan.getLastEodDate() != null ? loan.getLastEodDate()
                                                         : loan.getDisburseDate().toLocalDateTime().toLocalDate();
 
                         // We should trigger from core-banking start date
