@@ -212,7 +212,7 @@ public class EODLoanRepaymentService {
                                                         eodRepaymentRecord.setRepaymentScheduleId(dueLoanRepayment.getId());
                                                         eodRepaymentRecord.setAmount(dueLoanRepayment.getTotalAmount());
                                                         eodRepaymentRecord.setStatus(repaymentResult.getStatus().name());
-                                                        eodRepaymentRecord.setDescription(repaymentResult.getMessage());
+                                                        eodRepaymentRecord.setDescription(objectMapper.writeValueAsString(repaymentResult));
                                                         eodRecordRepository.save(eodRepaymentRecord);
 
                                                         eodLogDataDto.setActivityStatus(repaymentResult.getStatus().name());
@@ -326,6 +326,8 @@ public class EODLoanRepaymentService {
 
                         customerAvailableBalance = account.getAvailableBalance()
                                         .subtract(account.getMinBalance());
+
+                        repaymentResult.setRepaymentAccountBalance(customerAvailableBalance);
 
                         if (customerAvailableBalance.compareTo(BigDecimal.ZERO) <= 0.0) {
 
@@ -479,6 +481,7 @@ public class EODLoanRepaymentService {
                                         }
                                 }
 
+
                                 log.info("EodActivitiesService | Loan ID [{}] | Interest [{}] | Principal [{}]",
                                                 loan.getLoanId(), totalInterestOwed,
                                                 totalPrincipalOwed);
@@ -486,6 +489,10 @@ public class EODLoanRepaymentService {
                                 if (totalPenalty.compareTo(BigDecimal.ZERO) > 0) {
                                         totalOwed = totalOwed.add(totalPenalty);
                                 }
+
+                                repaymentResult.setTotalRepaymentAmount(totalOwed);
+                                repaymentResult.setPrincipalRepaymentAmount(totalPrincipalOwed);
+                                repaymentResult.setInterestRepaymentAmount(totalInterestOwed);
 
                                 // If there are taxes and charges owed... charge them first...
                                 // NOTE: Comment out for now let's simplify things first
@@ -763,6 +770,7 @@ public class EODLoanRepaymentService {
                                                 BigDecimal principalPaid = BigDecimal.ZERO;
 
 
+
                                                 if (balanceAfterPenalty.compareTo(BigDecimal.ZERO) > 0) {
                                                         //Only take principal and interest only where there is value owed > 0 for both otherwise only interest is required
                                                         if(balanceAfterPenalty.compareTo(totalInterestOwed) > 0
@@ -776,19 +784,20 @@ public class EODLoanRepaymentService {
                                                                 result = postPrincipalAndInterestPaymentJournal(loan, roundBigDecimalAmount(partialPrincipalPayment),
                                                                         roundBigDecimalAmount(totalInterestOwed), productResponseDto, true);
                                                         //If no interest due to be paid take principal portion that is available
-                                                        } else if (totalInterestOwed.compareTo(BigDecimal.ZERO) == 0 &&
-                                                                totalPrincipalOwed.compareTo(BigDecimal.ZERO) > 0 &&
-                                                                partialPrincipalPayment.compareTo(BigDecimal.ZERO) > 0) {
+                                                        } else if (totalInterestOwed.compareTo(BigDecimal.ZERO) > 0) {
 
-                                                                principalPaid = balanceAfterPenalty;
-
-                                                                result = postPrincipalPaymentJournal(
-                                                                        loan, roundBigDecimalAmount(balanceAfterPenalty), productResponseDto);
-                                                         //Let's take what we can from interest
-                                                        } else {
                                                                 interestPaid = balanceAfterPenalty;
 
                                                                 result = postInterestPaymentJournal(
+                                                                        loan, roundBigDecimalAmount(balanceAfterPenalty), productResponseDto);
+
+
+                                                         //Let's take what we can from interest
+                                                        } else if(totalPrincipalOwed.compareTo(BigDecimal.ZERO) > 0 &&
+                                                                        partialPrincipalPayment.compareTo(BigDecimal.ZERO) > 0) {
+                                                                principalPaid = balanceAfterPenalty;
+
+                                                                result = postPrincipalPaymentJournal(
                                                                         loan, roundBigDecimalAmount(balanceAfterPenalty), productResponseDto);
                                                         }
                                                 }
