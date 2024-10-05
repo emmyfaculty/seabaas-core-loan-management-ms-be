@@ -190,7 +190,8 @@ public class EODService {
                         List<LoanRepaymentScheduleModel> loanRepaymentSchedules = entry.getValue();
 
                         if(!loanRepaymentSchedules.isEmpty() && loanRepaymentSchedules.get(0).getScheduleStartDate() == null) {
-                                updateLoanScheduleStartDates(loanModel, loanRepaymentSchedules);
+                                updateLoanScheduleStartDates(loanId, loanRepaymentSchedules);
+
                         }
                 }
                 //Refresh to get updated schedules
@@ -550,10 +551,13 @@ public class EODService {
 
         }
 
-        public void updateLoanScheduleStartDates(LoanModel loanDetail, List<LoanRepaymentScheduleModel> loanRepaymentSchedules) {
+        public void updateLoanScheduleStartDates(UUID loanId, List<LoanRepaymentScheduleModel> loanRepaymentSchedules) {
 
                 try {
                         int index = 0;
+
+                        LoanModel loanDetail = loanRepository.findById(loanId).get();
+
                         for (LoanRepaymentScheduleModel schedule : loanRepaymentSchedules) {
                                 if (index == 0) {
                                         if (loanDetail.getDisburseDate() != null) {
