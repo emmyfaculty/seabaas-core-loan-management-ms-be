@@ -738,10 +738,10 @@ public class EODLoanRepaymentService {
 
 
                                         try {
+                                                BigDecimal penaltyPaid = BigDecimal.ZERO;
+
                                                 if (totalPenalty.compareTo(BigDecimal.ZERO) > 0) {
                                                         RepaymentTransactionProcessingResult penaltyPaymentResult = null;
-
-                                                        BigDecimal penaltyPaid = BigDecimal.ZERO;
 
                                                         if(customerAvailableBalance.compareTo(totalPenalty) > 0) {
                                                                penaltyPaymentResult = postPenaltyPaymentJournal(
