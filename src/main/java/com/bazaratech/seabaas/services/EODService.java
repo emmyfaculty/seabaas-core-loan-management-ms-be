@@ -1,8 +1,6 @@
 package com.bazaratech.seabaas.services;
 
 import com.bazaratech.seabaas.client.account.management.AccountManagementClient;
-import com.bazaratech.seabaas.client.account.management.AccountUpdateRequestDto;
-import com.bazaratech.seabaas.client.account.management.AccountUpdateResponseDto;
 import com.bazaratech.seabaas.client.account.retriever.AccountRetrieverClient;
 import com.bazaratech.seabaas.client.account.retriever.AccountRetrieverResponseDto;
 import com.bazaratech.seabaas.client.audit.AuditLogPublisherService;
@@ -107,19 +105,23 @@ public class EODService {
                                 .findFirst().orElse(null);
 
                         //Return disbursed loans
-                        List<LoanModel> disbursedLoans = loanRepository.findAllByStatus(LoanStatus.DISBURSED);
+                        List<LoanModel> disbursedLoans = eodRunTriggerLoanAccrual != null ? loanRepository.findAllByStatus(LoanStatus.DISBURSED) : null;
 
-                        List<OverdraftContractModel> activeOverdraftContracts = overdraftContractRepository
-                                .findAllByStatus(OverdraftContractStatus.ACTIVE);
+                        List<OverdraftContractModel> activeOverdraftContracts = eodRunTriggerOverdraftCapitalization != null || eodRunTriggerOverdraftAccrual != null ?
+                                overdraftContractRepository.findAllByStatus(OverdraftContractStatus.ACTIVE) : null;
+
+                        if(eodRunTriggerLoanRepayment != null || eodRunTriggerLoanAccrual != null) {
+                                updateLoanRepaymentStatus(eodRequestDto.get(0).getCoreBankingDate(), inMemoryProductCache);
+                        }
+
+                        final List<LoanRepaymentScheduleModel> loansDueForRepayment = eodRunTriggerLoanRepayment != null ?
+                                loanRepaymentScheduleRepository.findAllUnpaidSchedules() : null;
 
                         AuditMetaInfoDto auditMetaInfoDto = new AuditMetaInfoDto();
 
-                        disbursedLoans.forEach(loan -> loanPerformance(loan, eodRequestDto.get(0).getCoreBankingDate()));
-
-                        updateLoanRepaymentStatus(eodRequestDto.get(0).getCoreBankingDate());
-
-                        List<LoanRepaymentScheduleModel> loansDueForRepayment = loanRepaymentScheduleRepository
-                                .findAllUnpaidSchedules();
+                        if(eodRunTriggerLoanAccrual != null) {
+                                disbursedLoans.forEach(loan -> loanPerformance(loan, eodRequestDto.get(0).getCoreBankingDate()));
+                        }
 
                         processScheduledDisbursement(loanMap, httpServletRequest, auditMetaInfoDto);
 
@@ -172,7 +174,7 @@ public class EODService {
 
         }
 
-        private void updateLoanRepaymentStatus(LocalDate coreBankingDate) {
+        private void updateLoanRepaymentStatus(LocalDate coreBankingDate, Map<UUID, ProductResponseDto> inMemoryProductCache) {
 
                 List<LoanRepaymentScheduleModel> loansSchedules = loanRepaymentScheduleRepository.findAll();
 
@@ -214,7 +216,13 @@ public class EODService {
 
                                                                 schedule.setPaymentStatus(LoanRepaymentStatus.LATE);
                                                                 loanRepaymentScheduleRepository.save(schedule);
-                                                                processPenalties(schedule);
+
+                                                                LoanRepaymentScheduleModel lastSchedule = loanRepaymentScheduleRepository.findLastRepaymentSchedule(schedule.getLoanId());
+                                                                //Only compute on the current schedule unless it is the last
+                                                                if((coreBankingDate.isAfter(schedule.getScheduleStartDate()) && coreBankingDate.isBefore(schedule.getDueDate())) ||
+                                                                                schedule.getId().equals(lastSchedule.getLoanId())) {
+                                                                        calculatePenalties(schedule, inMemoryProductCache);
+                                                                }
 
 
 
@@ -234,18 +242,25 @@ public class EODService {
 
         }
 
-        private void processPenalties(LoanRepaymentScheduleModel schedule) {
+        private void calculatePenalties(LoanRepaymentScheduleModel schedule, Map<UUID, ProductResponseDto> inMemoryProductCache) {
 
                 Optional<LoanModel> loanModelOptional = loanRepository.findById(schedule.getLoanId());
                 LoanModel loan = null;
                 if (!loanModelOptional.isPresent()) {
-                        throw new NotFoundException(
-                                        String.format("EodActivitiesService | processPenalties | Loan Id %s not found",
+                        throw new NotFoundException(String.format("EodActivitiesService | processPenalties | Loan Id %s not found",
                                                         schedule.getLoanId()));
                 }
                 loan = loanModelOptional.get();
 
-                ProductResponseDto productResponseDto = productDetails.retrieveProductDetails(loan.getProductId());
+                ProductResponseDto productResponseDto = null;
+
+                if(inMemoryProductCache.containsKey(loan.getProductId())) {
+                        productResponseDto = inMemoryProductCache.get(loan.getProductId());
+                } else {
+                        productResponseDto = productDetails.retrieveProductDetails(loan.getProductId());
+
+                        inMemoryProductCache.put(loan.getProductId(), productResponseDto);
+                }
 
                 String accessToken = CommonUtil.getCurrentUserToken();
 
@@ -257,6 +272,8 @@ public class EODService {
                 if (accountdetails.getBody().getValue() == null) {
                         throw new NotFoundException("Account not found");
                 }
+
+
 
                 UUID accountUUID = accountdetails.getBody().getValue().getAccountUUID();
 
@@ -310,8 +327,6 @@ public class EODService {
 
                         postPenaltyAccrualJournal(loan, penalty.subtract(oldPenalty), accessToken, accountingEntry.get());
 
-                } else {
-                        loanRepaymentScheduleRepository.save(schedule);
                 }
 
         }
