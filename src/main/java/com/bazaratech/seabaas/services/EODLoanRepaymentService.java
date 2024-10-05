@@ -759,7 +759,6 @@ public class EODLoanRepaymentService {
                                                                         ", response: " + penaltyPaymentResult.getJournalResponseStatus().getJournal_response_body());
                                                         }
 
-
                                                         repaymentResult.appendMessage(penaltyPaymentResult.getEodMessage());
                                                         repaymentResult.setPenaltyRepaymentAmount(penaltyPaid);
 
