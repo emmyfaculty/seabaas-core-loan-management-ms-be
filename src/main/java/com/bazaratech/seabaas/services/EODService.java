@@ -37,6 +37,7 @@ import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
 import java.util.*;
 import java.util.concurrent.CompletableFuture;
+import java.util.stream.Collectors;
 
 import static com.bazaratech.seabaas.util.CommonUtil.*;
 import static com.bazaratech.seabaas.util.Constants.*;
@@ -178,13 +179,25 @@ public class EODService {
 
                 List<LoanRepaymentScheduleModel> loansSchedules = loanRepaymentScheduleRepository.findAll();
 
+                Map<UUID, List<LoanRepaymentScheduleModel>> groupedRepaymentSchedulesByLoanId = loansSchedules
+                        .stream()
+                        .collect(Collectors.groupingBy(LoanRepaymentScheduleModel::getLoanId));
+
+                for (Map.Entry<UUID, List<LoanRepaymentScheduleModel>> entry : groupedRepaymentSchedulesByLoanId.entrySet()) {
+
+                        UUID loanId = entry.getKey();
+
+                        List<LoanRepaymentScheduleModel> loanRepaymentSchedules = entry.getValue();
+
+                        if(!loanRepaymentSchedules.isEmpty() && loanRepaymentSchedules.get(0).getScheduleStartDate() == null) {
+                                updateLoanScheduleStartDates(loanModel, loanRepaymentSchedules);
+                        }
+                }
+                //Refresh to get updated schedules
+                loansSchedules = loanRepaymentScheduleRepository.findAll();
+
                 loansSchedules
                                 .forEach(schedule -> {
-                                        
-                                        // initaiate the creation of repayment start date
-                                        if(schedule.getScheduleStartDate() == null) {
-                                                updateLoanSchduleStartDate(schedule.getLoanId());
-                                        }
 
                                         try {
                                                 if ((schedule.getPrincipal().add(schedule.getInterest()))
@@ -537,14 +550,11 @@ public class EODService {
 
         }
 
-        public void updateLoanSchduleStartDate(UUID loanId) {
+        public void updateLoanScheduleStartDates(LoanModel loanDetail, List<LoanRepaymentScheduleModel> loanRepaymentSchedules) {
 
                 try {
-                        LoanModel loanDetail = loanRepository.findById(loanId).get();
-                        List<LoanRepaymentScheduleModel> loanRepaymentSchedule = loanRepaymentScheduleRepository.findByLoanIdOrderByDueDateAsc(loanId);
-
                         int index = 0;
-                        for (LoanRepaymentScheduleModel schedule : loanRepaymentSchedule) {
+                        for (LoanRepaymentScheduleModel schedule : loanRepaymentSchedules) {
                                 if (index == 0) {
                                         if (loanDetail.getDisburseDate() != null) {
                                                 schedule.setScheduleStartDate(loanDetail.getDisburseDate().toLocalDateTime().toLocalDate());
@@ -559,7 +569,7 @@ public class EODService {
                                         }
                                         loanRepaymentScheduleRepository.save(schedule);
                                 } else {
-                                        schedule.setScheduleStartDate(loanRepaymentSchedule.get(index - 1).getDueDate());
+                                        schedule.setScheduleStartDate(loanRepaymentSchedules.get(index - 1).getDueDate());
                                         loanRepaymentScheduleRepository.save(schedule);
                                 }
                                 index++;
