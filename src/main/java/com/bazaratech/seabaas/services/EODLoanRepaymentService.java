@@ -641,10 +641,10 @@ public class EODLoanRepaymentService {
                                 // Start processing repayments
 
                                 // Scenario 1. If total owed is less than customer's available balance
-                                if (totalOwed.compareTo(customerAvailableBalance) <= 0) {
+                                if (totalOwed.compareTo(BigDecimal.ZERO) > 0 && totalOwed.compareTo(customerAvailableBalance) <= 0) {
 
                                         log.info("EodActivitiesService | Attempting Full Repayment Total owed ["
-                                                        + totalOwed + "] Payable amount + ["
+                                                        + totalOwed + "] Customer Available Balance + ["
                                                         + customerAvailableBalance
                                                         + "] for loan ID ["
                                                         + loan.getLoanId() + "]");
