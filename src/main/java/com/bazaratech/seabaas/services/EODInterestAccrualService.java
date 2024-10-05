@@ -247,7 +247,9 @@ public class EODInterestAccrualService {
                                         .findByLoanIdAndScheduleStartDateAndPaymentStatus(loan.getLoanId(),
                                                         eodLogDataDto.getCoreBankingDate());
 
-                        LoanRepaymentScheduleModel lastSchedule = loanRepaymentScheduleRepository.findOldestUnpaidSchedule(loan.getLoanId());
+                        LoanRepaymentScheduleModel lastSchedule = loanRepaymentScheduleRepository.findLastRepaymentSchedule(loan.getLoanId());
+
+
                         // Map<Long, LoanRepaymentScheduleModel> repaymentSchedulesForAccrual = new
                         // HashMap<>();
                         boolean accrueOnLastScheule = false;
