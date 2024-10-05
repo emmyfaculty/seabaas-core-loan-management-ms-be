@@ -822,7 +822,6 @@ public class EODLoanRepaymentService {
                                                         schedule.setPaymentStatus(LoanRepaymentStatus.PAID);
                                                 } else {
                                                         schedule.setPaymentStatus(LoanRepaymentStatus.PARTIALLY_PAID);
-
                                                 }
 
                                                 loanRepaymentScheduleRepository.save(schedule);
