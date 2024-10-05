@@ -728,7 +728,6 @@ public class EODLoanRepaymentService {
                                 // Attempt partial payments
                                 } else if(totalOwed.compareTo(BigDecimal.ZERO) > 0 ) {
 
-
                                         log.info("EodActivitiesService | Attempting partial payment Total owed ["
                                                         + totalOwed + "] Payable amount + ["
                                                         + customerAvailableBalance
@@ -739,9 +738,20 @@ public class EODLoanRepaymentService {
 
 
                                         try {
+                                                BigDecimal penaltyPaid = BigDecimal.ZERO;
+
                                                 if (totalPenalty.compareTo(BigDecimal.ZERO) > 0) {
-                                                        RepaymentTransactionProcessingResult penaltyPaymentResult = postPenaltyPaymentJournal(
-                                                                loan, totalPenalty, productResponseDto);
+                                                        RepaymentTransactionProcessingResult penaltyPaymentResult = null;
+
+                                                        if(customerAvailableBalance.compareTo(totalPenalty) > 0) {
+                                                               penaltyPaymentResult = postPenaltyPaymentJournal(
+                                                                        loan, totalPenalty, productResponseDto);
+                                                               penaltyPaid = totalPenalty;
+                                                        } else {
+                                                                penaltyPaymentResult = postPenaltyPaymentJournal(
+                                                                        loan, customerAvailableBalance, productResponseDto);
+                                                                penaltyPaid = customerAvailableBalance;
+                                                        }
 
                                                         if (penaltyPaymentResult.getJournalResponseStatus() != null &&
                                                                 !penaltyPaymentResult.getJournalResponseStatus().is_posting_success()) {
@@ -750,16 +760,16 @@ public class EODLoanRepaymentService {
                                                         }
 
                                                         repaymentResult.appendMessage(penaltyPaymentResult.getEodMessage());
-                                                        repaymentResult.setPenaltyRepaymentAmount(totalPenalty);
+                                                        repaymentResult.setPenaltyRepaymentAmount(penaltyPaid);
 
-                                                        schedule.setPenaltyPaid(schedule.getPenaltyPaid() != null ? schedule.getPenaltyPaid().add(totalPenalty) : totalPenalty);
+                                                        schedule.setPenaltyPaid(schedule.getPenaltyPaid() != null ? schedule.getPenaltyPaid().add(penaltyPaid) : penaltyPaid);
                                                         loanRepaymentScheduleRepository.save(schedule);
 
 
                                                 }
 
                                                 BigDecimal balanceAfterPenalty = customerAvailableBalance
-                                                        .subtract(totalPenalty);
+                                                        .subtract(penaltyPaid);
 
                                                 BigDecimal partialPrincipalPayment = balanceAfterPenalty
                                                         .subtract(totalInterestOwed);
@@ -826,6 +836,8 @@ public class EODLoanRepaymentService {
 
                                                 loanRepaymentScheduleRepository.save(schedule);
 
+
+                                                loanRepaymentScheduleRepository.save(schedule);
 
                                         } catch (Exception e) {
                                                 log.error("EodActivitiesService | Error paying paying partial principal and full interest for loan ID ["
