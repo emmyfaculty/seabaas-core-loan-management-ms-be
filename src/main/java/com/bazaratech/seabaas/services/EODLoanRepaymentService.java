@@ -827,6 +827,8 @@ public class EODLoanRepaymentService {
                                                 loanRepaymentScheduleRepository.save(schedule);
 
 
+                                                loanRepaymentScheduleRepository.save(schedule);
+
                                         } catch (Exception e) {
                                                 log.error("EodActivitiesService | Error paying paying partial principal and full interest for loan ID ["
                                                         + loan.getLoanAccount() + "]", e);
