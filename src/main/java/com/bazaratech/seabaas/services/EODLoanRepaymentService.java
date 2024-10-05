@@ -728,6 +728,7 @@ public class EODLoanRepaymentService {
                                 // Attempt partial payments
                                 } else if(totalOwed.compareTo(BigDecimal.ZERO) > 0 ) {
 
+
                                         log.info("EodActivitiesService | Attempting partial payment Total owed ["
                                                         + totalOwed + "] Payable amount + ["
                                                         + customerAvailableBalance
@@ -747,7 +748,6 @@ public class EODLoanRepaymentService {
                                                                 throw new LoanRepaymentException(penaltyPaymentResult.getEodMessage() + " | request: " + objectMapper.writeValueAsString(penaltyPaymentResult.getTransactionJournal()) +
                                                                         ", response: " + penaltyPaymentResult.getJournalResponseStatus().getJournal_response_body());
                                                         }
-
 
                                                         repaymentResult.appendMessage(penaltyPaymentResult.getEodMessage());
                                                         repaymentResult.setPenaltyRepaymentAmount(totalPenalty);
@@ -826,8 +826,6 @@ public class EODLoanRepaymentService {
 
                                                 loanRepaymentScheduleRepository.save(schedule);
 
-
-                                                loanRepaymentScheduleRepository.save(schedule);
 
                                         } catch (Exception e) {
                                                 log.error("EodActivitiesService | Error paying paying partial principal and full interest for loan ID ["
