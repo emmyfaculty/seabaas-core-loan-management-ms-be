@@ -235,11 +235,10 @@ public class EODService {
                                                                 loanRepaymentScheduleRepository.save(schedule);
 
                                                                 LoanRepaymentScheduleModel lastSchedule = loanRepaymentScheduleRepository.findLastRepaymentSchedule(schedule.getLoanId());
-                                                                //Only compute on the current schedule unless it is the last
-                                                                if((coreBankingDate.isAfter(schedule.getScheduleStartDate()) && coreBankingDate.isBefore(schedule.getDueDate())) ||
-                                                                                schedule.getId().equals(lastSchedule.getLoanId())) {
-                                                                        calculatePenalties(schedule, inMemoryProductCache);
-                                                                }
+
+                                                                calculatePenalties(schedule, inMemoryProductCache);
+
+
 
 
 
