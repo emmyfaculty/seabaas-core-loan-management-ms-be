@@ -184,14 +184,17 @@ public class EODService {
                         .collect(Collectors.groupingBy(LoanRepaymentScheduleModel::getLoanId));
 
                 for (Map.Entry<UUID, List<LoanRepaymentScheduleModel>> entry : groupedRepaymentSchedulesByLoanId.entrySet()) {
+                        try {
+                                UUID loanId = entry.getKey();
 
-                        UUID loanId = entry.getKey();
+                                List<LoanRepaymentScheduleModel> loanRepaymentSchedules = entry.getValue();
 
-                        List<LoanRepaymentScheduleModel> loanRepaymentSchedules = entry.getValue();
-
-                        if(!loanRepaymentSchedules.isEmpty() && loanRepaymentSchedules.get(0).getScheduleStartDate() == null) {
-                                updateLoanScheduleStartDates(loanId, loanRepaymentSchedules);
-
+                                if (!loanRepaymentSchedules.isEmpty() && loanRepaymentSchedules.stream().anyMatch(schedule -> schedule.getScheduleStartDate() == null )) {
+                                        updateLoanScheduleStartDates(loanId, loanRepaymentSchedules);
+                                }
+                        } catch(Exception ex) {
+                                log.error("EodService | Error updating loan schedule start date | repayment schedule | {} | {}",
+                                        groupedRepaymentSchedulesByLoanId, CommonUtil.getStackTraceAsString(ex, 4));
                         }
                 }
                 //Refresh to get updated schedules
