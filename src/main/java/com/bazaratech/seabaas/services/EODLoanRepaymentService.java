@@ -726,7 +726,7 @@ public class EODLoanRepaymentService {
                                                 throw new InternalErrorException(eodErrorMessage.toString());
                                         }
                                 // Attempt partial payments
-                                } else {
+                                } else if(totalOwed.compareTo(BigDecimal.ZERO) > 0 ) {
 
                                         log.info("EodActivitiesService | Attempting partial payment Total owed ["
                                                         + totalOwed + "] Payable amount + ["
@@ -817,7 +817,13 @@ public class EODLoanRepaymentService {
                                                 schedule.setInterestPaid(schedule.getInterestPaid() != null ? schedule.getInterestPaid().add(interestPaid) : interestPaid);
                                                 schedule.setTotalAmountPaid(schedule.getTotalAmountPaid() != null ? schedule.getTotalAmountPaid().add(customerAvailableBalance) : customerAvailableBalance);
                                                 schedule.setPrincipalPaid(schedule.getPrincipalPaid() != null ? schedule.getPrincipalPaid().add(principalPaid) : principalPaid);
-                                                schedule.setPaymentStatus(LoanRepaymentStatus.PARTIALLY_PAID);
+
+                                                if(schedule.getTotalAmountPaid().equals(totalOwed)) {
+                                                        schedule.setPaymentStatus(LoanRepaymentStatus.PAID);
+                                                } else {
+                                                        schedule.setPaymentStatus(LoanRepaymentStatus.PARTIALLY_PAID);
+
+                                                }
 
                                                 loanRepaymentScheduleRepository.save(schedule);
 
@@ -835,8 +841,11 @@ public class EODLoanRepaymentService {
                                                 throw new InternalErrorException(eodErrorMessage.toString());
                                         }
 
-                                }
+                                } else { //If nothing owed, set schedule to paid
+                                        schedule.setPaymentStatus(LoanRepaymentStatus.PAID);
 
+                                        loanRepaymentScheduleRepository.save(schedule);
+                                }
                         }
                 }
 
