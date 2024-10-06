@@ -419,7 +419,7 @@ public class OverdraftService {
                 log.error(
                         "cancelOverdraftContract | Overdraft cancellation failed. Overdraft contract {} has outstanding balance",
                         accountUUID);
-                throw new OutstandingBalanceException("Overdraft contract has outstanding balance");
+                throw new OutstandingBalanceException(String.format("Overdraft contract has outstanding balance: %.2f", overdraftContractModel.getMaxPrincipalLimit().subtract(accountValue.getOverDraftLimit())));
             }
 
             // get active overdraft session and post interest + penalty repayment
