@@ -6,6 +6,7 @@ import static com.bazaratech.seabaas.util.Constants.*;
 import static com.bazaratech.seabaas.util.DateTimeUtil.getUTCDateTimeStamp;
 
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.sql.Timestamp;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -226,8 +227,16 @@ public class OverdraftService {
                         BigDecimal chargeAmount = BigDecimal.ZERO;
                         if (charge.getChargeValue() != null && !charge.getChargeValue().isEmpty() && charge
                                 .getChargeValue().get(0).getCharge_amount_type().equals(ChargeType.PERCENTAGE)) {
+
+                            //Validate percentage charge is between 0.1 - 100
+                            BigDecimal chargeRate = charge.getChargeValue().get(0).getCharge_amount();
+
+                            if(chargeRate.compareTo(BigDecimal.valueOf(0.1)) < 0 && chargeRate.compareTo(BigDecimal.valueOf(100)) > 0) {
+                                throw new InternalErrorException(String.format("Invalid overdraft percentage charge rate %.2f provided", chargeRate));
+                            }
+
                             chargeAmount = overdraftContractModel.getMaxPrincipalLimit().multiply(
-                                    charge.getChargeValue().get(0).getCharge_amount().divide(new BigDecimal(100)));
+                                    chargeRate.divide(new BigDecimal(100), 2, RoundingMode.HALF_DOWN));
                         } else if (charge.getChargeValue() != null && !charge.getChargeValue().isEmpty()
                                 && charge.getChargeValue().get(0).getCharge_amount_type().equals(ChargeType.FIXED)) {
                             chargeAmount = charge.getChargeValue().get(0).getCharge_amount();
@@ -405,7 +414,7 @@ public class OverdraftService {
             AccountRetrieverResponseDto.AccountValue accountValue = accountRetrieverResponseDtoResponse.getBody()
                     .getValue();
 
-            if (overdraftContractModel.getMaxPrincipalLimit().compareTo(accountValue.getOverDraftLimit()) > 0) {
+            if (overdraftContractModel.getMaxPrincipalLimit().compareTo(accountValue.getOverDraftLimit()) <= 0) {
 
                 log.error(
                         "cancelOverdraftContract | Overdraft cancellation failed. Overdraft contract {} has outstanding balance",
