@@ -867,6 +867,12 @@ public class OverdraftService {
                 }
             });
 
+            if (debitEntries.isEmpty() || creditEntries.isEmpty() || debitEntries.size() != creditEntries.size()) {
+
+                log.error("Overdraft Mapping | Overdraft mapping Accounting event missing or not properly configured");
+                return;
+            }
+
             TransactionJournalDto transactionJournalDto = TransactionJournalDto.builder()
                     .requestId(UUID.randomUUID().toString())
                     .initiatedBy(SYSTEM_NAME)
@@ -936,6 +942,12 @@ public class OverdraftService {
                     creditEntries.add(creditEntry);
                 }
             });
+
+            if (debitEntries.isEmpty() || creditEntries.isEmpty() || debitEntries.size() != creditEntries.size()) {
+
+                log.error("Overdraft Usage | Overdraft usage event not properly configured or missing");
+                return;
+            }
 
             TransactionJournalDto transactionJournalDto = TransactionJournalDto.builder()
                     .requestId(UUID.randomUUID().toString())
