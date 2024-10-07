@@ -1,6 +1,5 @@
 package com.bazaratech.seabaas.repository;
 
-import com.bazaratech.seabaas.enums.OverdraftContractStatus;
 import com.bazaratech.seabaas.model.OverdraftSessionModel;
 
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -18,5 +17,6 @@ public interface OverdraftSessionRepository extends JpaRepository<OverdraftSessi
 
     List<OverdraftSessionModel> findAllByStatus(String status);
 
-    Optional<OverdraftSessionModel> findByOverdraftIdAndStatus(UUID id, String status);
+    //It should only be possible to have one overdraft session at any point in time
+    Optional<OverdraftSessionModel> findTop1ByOverdraftIdAndStatusOrderByDateCreatedDesc(UUID id, String status);
 }

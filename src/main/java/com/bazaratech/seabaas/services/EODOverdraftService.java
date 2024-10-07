@@ -669,7 +669,7 @@ public class EODOverdraftService {
 
                 // get active overdraft session
                 Optional<OverdraftSessionModel> activeOverdfraftSession = overdraftSessionRepository
-                        .findByOverdraftIdAndStatus(overdraftContractModel.getId(),
+                        .findTop1ByOverdraftIdAndStatusOrderByDateCreatedDesc(overdraftContractModel.getId(),
                                 OverdraftContractStatus.ACTIVE.name());
 
                 if (activeOverdfraftSession.isPresent()) {
