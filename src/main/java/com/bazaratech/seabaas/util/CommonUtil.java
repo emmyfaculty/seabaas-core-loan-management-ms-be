@@ -1696,4 +1696,21 @@ public class CommonUtil {
         return startDate.datesUntil(endDate)
                 .collect(Collectors.toList());
     }
+
+    public static int bigDecimalFuzzyCompare(BigDecimal value1, BigDecimal value2, BigDecimal epsilon) {
+        if (value1 == null || value2 == null || epsilon == null) {
+            throw new IllegalArgumentException("Values and epsilon cannot be null");
+        }
+
+        // Calculate the absolute difference
+        BigDecimal difference = value1.subtract(value2).abs();
+
+        // If the difference is within the epsilon, treat the values as equal
+        if (difference.compareTo(epsilon) <= 0) {
+            return 0;
+        }
+
+        // If not approximately equal, do a regular compare
+        return value1.compareTo(value2);
+    }
 }
