@@ -1027,6 +1027,7 @@ public class LoanRepaymentScheduleService {
             if (loanRepaymentScheduleModel.getPaymentStatus().equals(LoanRepaymentStatus.LATE)) {
                 daysInLatePayments += ChronoUnit.DAYS.between(loanRepaymentScheduleModel.getGracePeriod() != null ? loanRepaymentScheduleModel.getGracePeriod() : loanRepaymentScheduleModel.getDueDate(),
                         LocalDateTime.now());
+                daysInArrears += ChronoUnit.DAYS.between(loanRepaymentScheduleModel.getDueDate(), LocalDateTime.now());
                 totalPastDueObligationAmount = getTotalAmountOfPastDueObligation(loanRepaymentScheduleModel)
                         .add(totalPastDueObligationAmount);
             } else if (loanRepaymentScheduleModel.getPaymentStatus().equals(LoanRepaymentStatus.PAID) &&
