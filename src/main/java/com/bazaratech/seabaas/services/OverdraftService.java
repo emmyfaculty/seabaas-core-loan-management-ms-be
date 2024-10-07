@@ -414,12 +414,12 @@ public class OverdraftService {
             AccountRetrieverResponseDto.AccountValue accountValue = accountRetrieverResponseDtoResponse.getBody()
                     .getValue();
 
-            if (overdraftContractModel.getMaxPrincipalLimit().compareTo(accountValue.getOverDraftLimit()) <= 0) {
+            if (CommonUtil.bigDecimalFuzzyCompare(overdraftContractModel.getMaxPrincipalLimit(),accountValue.getOverDraftLimit(), BigDecimal.valueOf(0.01)) <= 0) {
 
                 log.error(
                         "cancelOverdraftContract | Overdraft cancellation failed. Overdraft contract {} has outstanding balance",
                         accountUUID);
-                throw new OutstandingBalanceException(String.format("Overdraft contract has outstanding balance: %.2f", overdraftContractModel.getMaxPrincipalLimit().subtract(accountValue.getOverDraftLimit())));
+                throw new OutstandingBalanceException(String.format("Overdraft contract has outstanding balance: %.10f", overdraftContractModel.getMaxPrincipalLimit().subtract(accountValue.getOverDraftLimit())));
             }
 
             // get active overdraft session and post interest + penalty repayment
