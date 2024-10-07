@@ -873,29 +873,30 @@ public class OverdraftService {
                 return;
             }
 
-            TransactionJournalDto transactionJournalDto = TransactionJournalDto.builder()
-                    .requestId(UUID.randomUUID().toString())
-                    .initiatedBy(SYSTEM_NAME)
-                    .approvedBy(SYSTEM_NAME)
-                    .transactionCategory(TRANSACTION_CATEGORY)
-                    .loanContractId(overdraft.getAccountNumber())
-                    .transactionSource(TRANSACTION_SOURCE)
-                    .transactionSubSource(TRANSACTION_SUBSOURCE)
-                    .initiatedByBranchCode(branchCode)
-                    .approvedByBranchCode(branchCode)
-                    .thirdPartySource(SYSTEM_NAME)
-                    .currencyCode(overdraft.getCurrency())
-                    .approvedDate(getUTCDateTimeStamp())
-                    .initiatedDate(getUTCDateTimeStamp())
-                    .valueDate(getUTCDateTimeStamp())
-                    .isFuture(false)
-                    .isCrossCurrency(false)
-                    .creditEntries(creditEntries)
-                    .debitEntries(debitEntries)
-                    .build();
-
-            JournalResponseStatus response = loanDisbursementService.postJournalEntry(transactionJournalDto);
-            log.info("Overdraft Creation | Overdraft mapping journal posted | ", response);
+            //Disabling for now, the bank does not want the off balance sheet ledger entries
+//            TransactionJournalDto transactionJournalDto = TransactionJournalDto.builder()
+//                    .requestId(UUID.randomUUID().toString())
+//                    .initiatedBy(SYSTEM_NAME)
+//                    .approvedBy(SYSTEM_NAME)
+//                    .transactionCategory(TRANSACTION_CATEGORY)
+//                    .loanContractId(overdraft.getAccountNumber())
+//                    .transactionSource(TRANSACTION_SOURCE)
+//                    .transactionSubSource(TRANSACTION_SUBSOURCE)
+//                    .initiatedByBranchCode(branchCode)
+//                    .approvedByBranchCode(branchCode)
+//                    .thirdPartySource(SYSTEM_NAME)
+//                    .currencyCode(overdraft.getCurrency())
+//                    .approvedDate(getUTCDateTimeStamp())
+//                    .initiatedDate(getUTCDateTimeStamp())
+//                    .valueDate(getUTCDateTimeStamp())
+//                    .isFuture(false)
+//                    .isCrossCurrency(false)
+//                    .creditEntries(creditEntries)
+//                    .debitEntries(debitEntries)
+//                    .build();
+//
+//            JournalResponseStatus response = loanDisbursementService.postJournalEntry(transactionJournalDto);
+//            log.info("Overdraft Creation | Overdraft mapping journal posted | ", response);
 
         } catch (Exception e) {
             log.error("Overdraft Creation | Overdraft mapping journal  | " + overdraft.getMaxPrincipalLimit() + " ", e);
@@ -948,30 +949,30 @@ public class OverdraftService {
                 log.error("Overdraft Usage | Overdraft usage event not properly configured or missing");
                 return;
             }
-
-            TransactionJournalDto transactionJournalDto = TransactionJournalDto.builder()
-                    .requestId(UUID.randomUUID().toString())
-                    .initiatedBy(SYSTEM_NAME)
-                    .approvedBy(SYSTEM_NAME)
-                    .transactionCategory(TRANSACTION_CATEGORY)
-                    .loanContractId(overdraft.getAccountNumber())
-                    .transactionSource(TRANSACTION_SOURCE)
-                    .transactionSubSource(TRANSACTION_SUBSOURCE)
-                    .initiatedByBranchCode(branchCode)
-                    .approvedByBranchCode(branchCode)
-                    .thirdPartySource(SYSTEM_NAME)
-                    .currencyCode(overdraft.getCurrency())
-                    .approvedDate(getUTCDateTimeStamp())
-                    .initiatedDate(getUTCDateTimeStamp())
-                    .valueDate(getUTCDateTimeStamp())
-                    .isFuture(false)
-                    .isCrossCurrency(false)
-                    .creditEntries(creditEntries)
-                    .debitEntries(debitEntries)
-                    .build();
-
-            JournalResponseStatus response = loanDisbursementService.postJournalEntry(transactionJournalDto);
-            log.info("Overdraft Creation | Overdraft withdrawal journal posted | ", response);
+            //Disabling for now, the bank does not want the off balance sheet ledger entries
+//            TransactionJournalDto transactionJournalDto = TransactionJournalDto.builder()
+//                    .requestId(UUID.randomUUID().toString())
+//                    .initiatedBy(SYSTEM_NAME)
+//                    .approvedBy(SYSTEM_NAME)
+//                    .transactionCategory(TRANSACTION_CATEGORY)
+//                    .loanContractId(overdraft.getAccountNumber())
+//                    .transactionSource(TRANSACTION_SOURCE)
+//                    .transactionSubSource(TRANSACTION_SUBSOURCE)
+//                    .initiatedByBranchCode(branchCode)
+//                    .approvedByBranchCode(branchCode)
+//                    .thirdPartySource(SYSTEM_NAME)
+//                    .currencyCode(overdraft.getCurrency())
+//                    .approvedDate(getUTCDateTimeStamp())
+//                    .initiatedDate(getUTCDateTimeStamp())
+//                    .valueDate(getUTCDateTimeStamp())
+//                    .isFuture(false)
+//                    .isCrossCurrency(false)
+//                    .creditEntries(creditEntries)
+//                    .debitEntries(debitEntries)
+//                    .build();
+//
+//            JournalResponseStatus response = loanDisbursementService.postJournalEntry(transactionJournalDto);
+     //       log.info("Overdraft Creation | Overdraft withdrawal journal posted | ", response);
         } catch (Exception e) {
             log.error("Overdraft Creation | Overdraft withdrawal journal  | " + amount + " ", e);
             throw e;
@@ -1025,30 +1026,30 @@ public class OverdraftService {
                 log.error("Overdraft Repayment | Principal Repayment Accounting event not properly configured");
                 return;
             }
-
-            TransactionJournalDto transactionJournalDto = TransactionJournalDto.builder()
-                    .requestId(UUID.randomUUID().toString())
-                    .initiatedBy(SYSTEM_NAME)
-                    .approvedBy(SYSTEM_NAME)
-                    .transactionCategory(TRANSACTION_CATEGORY)
-                    .loanContractId(overdraft.getAccountNumber())
-                    .transactionSource(TRANSACTION_SOURCE)
-                    .transactionSubSource(TRANSACTION_SUBSOURCE)
-                    .initiatedByBranchCode(branchCode)
-                    .approvedByBranchCode(branchCode)
-                    .thirdPartySource(SYSTEM_NAME)
-                    .currencyCode(overdraft.getCurrency())
-                    .approvedDate(getUTCDateTimeStamp())
-                    .initiatedDate(getUTCDateTimeStamp())
-                    .valueDate(getUTCDateTimeStamp())
-                    .isFuture(false)
-                    .isCrossCurrency(false)
-                    .creditEntries(creditEntries)
-                    .debitEntries(debitEntries)
-                    .build();
-
-            JournalResponseStatus response = loanDisbursementService.postJournalEntry(transactionJournalDto);
-            log.info("Overdraft Principal Repayment | Overdraft repayment journal posted | ", response);
+            //Disabling for now, the bank does not want the off balance sheet ledger entries
+//            TransactionJournalDto transactionJournalDto = TransactionJournalDto.builder()
+//                    .requestId(UUID.randomUUID().toString())
+//                    .initiatedBy(SYSTEM_NAME)
+//                    .approvedBy(SYSTEM_NAME)
+//                    .transactionCategory(TRANSACTION_CATEGORY)
+//                    .loanContractId(overdraft.getAccountNumber())
+//                    .transactionSource(TRANSACTION_SOURCE)
+//                    .transactionSubSource(TRANSACTION_SUBSOURCE)
+//                    .initiatedByBranchCode(branchCode)
+//                    .approvedByBranchCode(branchCode)
+//                    .thirdPartySource(SYSTEM_NAME)
+//                    .currencyCode(overdraft.getCurrency())
+//                    .approvedDate(getUTCDateTimeStamp())
+//                    .initiatedDate(getUTCDateTimeStamp())
+//                    .valueDate(getUTCDateTimeStamp())
+//                    .isFuture(false)
+//                    .isCrossCurrency(false)
+//                    .creditEntries(creditEntries)
+//                    .debitEntries(debitEntries)
+//                    .build();
+//
+//            JournalResponseStatus response = loanDisbursementService.postJournalEntry(transactionJournalDto);
+//            log.info("Overdraft Principal Repayment | Overdraft repayment journal posted | ", response);
 
         } catch (Exception e) {
             log.error("Overdraft Principal Repayment | Overdraft repayment journal  | " + amount + " ", e);
