@@ -424,7 +424,7 @@ public class OverdraftService {
 
             // get active overdraft session and post interest + penalty repayment
             OverdraftSessionModel overdraftSessionModel = overdraftSessionRepository
-                    .findByOverdraftIdAndStatus(overdraftContractModel.getId(), ACTIVE).orElse(null);
+                    .findTop1ByOverdraftIdAndStatusOrderByDateCreatedDesc(overdraftContractModel.getId(), ACTIVE).orElse(null);
 
             if (overdraftSessionModel != null) {
                 BigDecimal interest = overdraftSessionModel.getAccruedInterest();
@@ -613,7 +613,7 @@ public class OverdraftService {
             }
 
             Optional<OverdraftSessionModel> overdraftSessionPromise = overdraftSessionRepository
-                    .findByOverdraftIdAndStatus(overdraftContract.getId(), ACTIVE);
+                    .findTop1ByOverdraftIdAndStatusOrderByDateCreatedDesc(overdraftContract.getId(), ACTIVE);
 
             if (newOverdraftTransaction.getTransactionType().toString().equals("Withdrawal")) {
 
@@ -824,7 +824,7 @@ public class OverdraftService {
     }
 
     public Optional<OverdraftSessionModel> getActiveOverdraftSession(UUID accountUUID) {
-        return overdraftSessionRepository.findByOverdraftIdAndStatus(accountUUID, ACTIVE);
+        return overdraftSessionRepository.findTop1ByOverdraftIdAndStatusOrderByDateCreatedDesc(accountUUID, ACTIVE);
     }
 
     ///////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
