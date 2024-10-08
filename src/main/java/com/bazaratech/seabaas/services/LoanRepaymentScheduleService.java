@@ -1016,6 +1016,7 @@ public class LoanRepaymentScheduleService {
 
             if (List.of(LoanRepaymentStatus.PARTIALLY_PAID, LoanRepaymentStatus.LATE, LoanRepaymentStatus.DUE).contains(loanRepaymentScheduleModel.getPaymentStatus())) {
                 totalPastDueObligationAmount = totalPastDueObligationAmount.add(getTotalAmountOfPastDueObligation(loanRepaymentScheduleModel));
+
             }
 
             LoanRepaymentScheduleDto loanRepaymentScheduleDto = new LoanRepaymentScheduleDto();

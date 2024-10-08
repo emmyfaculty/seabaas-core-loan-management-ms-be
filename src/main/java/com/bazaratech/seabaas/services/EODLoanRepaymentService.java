@@ -852,6 +852,7 @@ public class EODLoanRepaymentService {
                                                 } else if(penaltyPaid.compareTo(BigDecimal.ZERO) > 0 ||
                                                                 interestPaid.compareTo(BigDecimal.ZERO) > 0 ||
                                                                 principalPaid.compareTo(BigDecimal.ZERO) > 0) {
+
                                                         schedule.setPaymentStatus(LoanRepaymentStatus.PARTIALLY_PAID);
                                                 }
 
