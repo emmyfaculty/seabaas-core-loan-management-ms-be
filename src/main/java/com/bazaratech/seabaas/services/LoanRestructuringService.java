@@ -402,7 +402,15 @@ public class LoanRestructuringService {
         loanDto.setPrincipal(request.getNewPrincipal());
         loanDto.setRepaymentPattern(request.getRepaymentPattern());
         loanDto.setRepaymentFrequency(request.getRepaymentFrequency());
-        loanDto.setRepaymentStartDate(request.getRepaymentStartDate());
+        if (request.getCustomStartDate() != null) {
+            loanDto.setRepaymentStartDate(request.getCustomStartDate().toLocalDateTime().toLocalDate());
+        } else {
+            loanDto.setRepaymentStartDate(request.getRepaymentStartDate());
+        }
+
+        loanDto.setCustomStartDate(request.getCustomStartDate());
+        loanDto.setCustomTenor(request.getCustomTenor());
+        loanDto.setCustomTenorDuration(request.getCustomTenorDuration());
         loanDto.setLoanRequestType(LoanRequestType.RESTRUCTURING);
 
         // Difference between total outstanding balance and the new principal value

@@ -770,7 +770,6 @@ public class EODInterestAccrualService {
                         accountUpdateRequestDto.setAccountUuid(accountUUID.toString());
                         accountUpdateRequestDto.setPnd(true);
                         accountUpdateRequestDto.setPnc(true);
-                        accountUpdateRequestDto.setAccountStatus("CLOSED");
 
                         log.info("EodActivitiesService | Set account to close paid off loan account: {}",
                                         objectMapper.writeValueAsString(accountUpdateRequestDto));

@@ -1,5 +1,6 @@
 package com.bazaratech.seabaas.dto.request;
 
+import com.bazaratech.seabaas.enums.LoanCustomTenorPeriod;
 import com.bazaratech.seabaas.enums.LoanRepaymentFrequency;
 import com.bazaratech.seabaas.enums.LoanRepaymentPattern;
 import com.bazaratech.seabaas.enums.LoanTenorPeriod;
@@ -12,6 +13,7 @@ import lombok.Setter;
 
 import java.io.Serializable;
 import java.math.BigDecimal;
+import java.sql.Timestamp;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.UUID;
@@ -39,6 +41,9 @@ public class LoanRestructureRequestDto implements Serializable {
     @NotNull(message = "repayment pattern cannot be null")
     private LoanRepaymentPattern repaymentPattern;
     private LocalDate repaymentStartDate;
+    private Timestamp customStartDate;
+    private String customTenor;
+    private LoanCustomTenorPeriod customTenorDuration;
 
     @Valid
     private List<ChargeRequestDto> charges;

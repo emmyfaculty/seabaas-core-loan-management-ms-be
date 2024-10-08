@@ -104,6 +104,7 @@ public class LoanDisbursementService {
 
         List<String> successfulJournalTransactionIds = new LinkedList<>();
         boolean isEquityContributionSufficientlyFunded = false;
+        BigDecimal approvedPrincipleAmount = loanRequest.getPrincipal();
         String disbursementType = (loanRequest.isTranchedDisbursementEnabled() ? "Tranch Disbursement" : "Principal Disbursement");
         try {
 
@@ -130,7 +131,6 @@ public class LoanDisbursementService {
                         .otherCustomerAccount(loanRequest.getOtherAcctNo())
                         .isRequest(true)
                         .isApplyDefaultProductFees(loanRequest.isApplyDefaultProductFees())
-
                         .primaryAccount(loanRequest.getAcctNo())
                         .isTranchEnabled(loanRequest.isTranchedDisbursementEnabled())
                         .initiatorBranch(loanRequest.getInitiatorBranch())
@@ -139,16 +139,19 @@ public class LoanDisbursementService {
                         .id(loanRequest.getRequestId())
                         .build();
 
-                //sb - equityContribution
-                log.info("EquityContributionEnabled?: {}", loanRequest.isEquityContributionRequired());
-                if (loanRequest.getStatus() != null && loanRequest.getStatus().equals(LoanStatus.APPROVED) && productResponseDto != null && productResponseDto.getResponseData() != null && productResponseDto.getResponseData().getProductEligibilityCriteria() != null
-                        && productResponseDto.getResponseData().getProductEligibilityCriteria().isRequireEquityContrib()
-                ) {
-                    loanRequest.setEquityContributionRequired(true);
-                    isEquityContributionSufficientlyFunded = isEquityContributionFunded(loanRequest);
-
+                if ((LoanRequestType.RESTRUCTURING.equals(loanRequest.getLoanRequestType()) ||
+                        LoanRequestType.MODIFICATION.equals(loanRequest.getLoanRequestType()))
+                        && loanRequest.getDisburseAmount() != null) {
+                    approvedPrincipleAmount = loanRequest.getDisburseAmount();
                 }
 
+                if (loanRequest.getStatus() != null && loanRequest.getStatus().equals(LoanStatus.APPROVED) && productResponseDto != null && productResponseDto.getResponseData() != null && productResponseDto.getResponseData().getProductEligibilityCriteria() != null
+                        && productResponseDto.getResponseData().getProductEligibilityCriteria().isRequireEquityContrib()) {
+                    loanRequest.setEquityContributionRequired(true);
+                    isEquityContributionSufficientlyFunded = isEquityContributionFunded(loanRequest);
+                }
+
+                BigDecimal finalApprovedPrincipleAmount = approvedPrincipleAmount;
                 tranches.stream()
                         .filter(tranchRequest -> (loanRequest.getStatus().equals(LoanStatus.APPROVED) || loanRequest.getStatus().equals(LoanStatus.DISBURSED) || LoanStatus.APPROVED.equals(tranchRequest.getTranchStatus())) && DisbursementStatusEnum.PENDING.equals(tranchRequest.getDisbursementStatus()))
                         .filter(tranchRequest -> (loanRequest.getDisburseMethod().equals(DisbursementMethodEnum.ON_APPROVAL) && tranchRequest.getTranchId() == 1) ||
@@ -182,10 +185,13 @@ public class LoanDisbursementService {
                             tranchRequest.setDateCreated(LocalDateTime.now());
                             updatedTranchModels.add(tranchRequest);
 
-                            // calculate and apply upfront charge deductions on loanRequest
-                            applyUpfrontChargeDeductionsOnLoanDisbursed(loanDetailDto, tranchRequest, productResponseDto, eventName, chargeAndTaxCreditEntries, chargeAndTaxDebitEntries, chargeAndTaxModels);
-                            // calculate and apply upfront tax deductions on loanRequest
-                            applyUpfrontTaxDeductionsOnLoanDisbursed(loanDetailDto, tranchRequest, productResponseDto, eventName, chargeAndTaxCreditEntries, chargeAndTaxDebitEntries, chargeAndTaxModels);
+                            // Ensures that fees & taxes that apply at loan disbursement stage, are only applied once - during the initial disbursement of funds into customer's account.
+                            if (tranchRequest.getTranchId() == 1) {
+                                // calculate and apply upfront charge deductions on loanRequest
+                                applyUpfrontChargeDeductionsOnLoanDisbursed(loanDetailDto, tranchRequest, finalApprovedPrincipleAmount, productResponseDto, eventName, chargeAndTaxCreditEntries, chargeAndTaxDebitEntries, chargeAndTaxModels);
+                                // calculate and apply upfront tax deductions on loanRequest
+                                applyUpfrontTaxDeductionsOnLoanDisbursed(loanDetailDto, tranchRequest, finalApprovedPrincipleAmount, productResponseDto, eventName, chargeAndTaxCreditEntries, chargeAndTaxDebitEntries, chargeAndTaxModels);
+                            }
                         });
 
                 if (!updatedTranchModels.isEmpty()) {
@@ -556,12 +562,13 @@ public class LoanDisbursementService {
     }
 
     public void applyUpfrontChargeDeductionsOnLoanDisbursed(final LoanDetailDto loanDetailDto, final LoanTranchModel loanDisbursement,
-                                                            ProductResponseDto productResponseDto,
+                                                            BigDecimal approvedPrincipleAmount, ProductResponseDto productResponseDto,
                                                             AccountEventEnum eventName, List<TransactionJournalDto.CreditEntries> chargeAndTaxCreditEntries,
                                                             List<TransactionJournalDto.DebitEntries> chargeAndTaxDebitEntries, Collection<ChargeAndTaxModel> chargeAndTaxModels) {
 
         List<ChargeResponseDto> listOfChargesAndTaxes;
         log.info("loanDetailDto.isApplyDefaultProductFees(): " + loanDetailDto.isApplyDefaultProductFees());
+
         try {
             if (loanDetailDto.isApplyDefaultProductFees()) {
                 listOfChargesAndTaxes = formulateChargeResponseDto(productResponseDto, eventName);
@@ -574,7 +581,7 @@ public class LoanDisbursementService {
                             .filter((charge) -> charge.getAccountingEventType().equals(eventName) && charge.getCharge_value() != null)
                             .forEach((charge) -> {
 
-                                BigDecimal totalPayableCharge = calculateTotalPayableChargesOnLoan(charge.getCharge_value(), loanDisbursement.getAmount());
+                                BigDecimal totalPayableCharge = calculateTotalPayableChargesOnLoan(charge.getCharge_value(), approvedPrincipleAmount);
                                 String disbursementType = (loanDetailDto.isTranchEnabled() ? "Tranch Disbursement" : "Principal Disbursement");
 
                                 // If charge is > 0 then create a journal for the charge
@@ -719,7 +726,8 @@ public class LoanDisbursementService {
     }
 
     @Transactional
-    public void applyUpfrontTaxDeductionsOnLoanDisbursed(final LoanDetailDto loanDetailDto, final LoanTranchModel disbursementModel, final ProductResponseDto productResponseDto,
+    public void applyUpfrontTaxDeductionsOnLoanDisbursed(final LoanDetailDto loanDetailDto, final LoanTranchModel disbursementModel,
+                                                         BigDecimal approvedPrincipleAmount, final ProductResponseDto productResponseDto,
                                                          AccountEventEnum eventName, List<TransactionJournalDto.CreditEntries> chargeAndTaxCreditEntries,
                                                          List<TransactionJournalDto.DebitEntries> chargeAndTaxDebitEntries, Collection<ChargeAndTaxModel> chargeAndTaxModels) {
 
@@ -736,7 +744,7 @@ public class LoanDisbursementService {
                         .forEach((tax) -> {
                             TaxResponseBodyDto taxResponseBodyDto = taxDetailRetriever.retrieveTaxDetails(tax.getEventId(), CommonUtil.prependBearerToAccessToken(accessToken));
                             if (taxResponseBodyDto != null) {
-                                BigDecimal totalPayableTax = calculateTotalPayableTaxChargeOnLoan(taxResponseBodyDto.getData().getTax_values(), disbursementModel.getAmount());
+                                BigDecimal totalPayableTax = calculateTotalPayableTaxChargeOnLoan(taxResponseBodyDto.getData().getTax_values(), approvedPrincipleAmount);
 
                                 Optional<TaxResponseBodyDto.TaxData.TaxImpactedLedger> taxLedger = CommonUtil
                                         .getTaxLedgerCode(taxResponseBodyDto.getData().getTax_impacted_ledgers());
