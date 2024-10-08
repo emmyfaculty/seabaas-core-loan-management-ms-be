@@ -6,6 +6,7 @@ import static com.bazaratech.seabaas.util.Constants.*;
 import static com.bazaratech.seabaas.util.DateTimeUtil.getUTCDateTimeStamp;
 
 import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -828,6 +829,7 @@ public class EODLoanRepaymentService {
 
                                                 if(schedule.getTotalAmountPaid().equals(totalOwed)) {
                                                         schedule.setPaymentStatus(LoanRepaymentStatus.PAID);
+                                                        schedule.setDateFullyPaid(LocalDate.now());
                                                 } else {
                                                         schedule.setPaymentStatus(LoanRepaymentStatus.PARTIALLY_PAID);
                                                 }

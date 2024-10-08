@@ -982,7 +982,6 @@ public class LoanRepaymentScheduleService {
 
         int daysInArrears = calculateDaysInArrears(loan);
         
-        int daysInLatePayments = 0;
         boolean seenTheOldestLateSchedule = false;
 
         for (LoanRepaymentScheduleModel loanRepaymentScheduleModel : rawLoanSchedule) {
@@ -1015,27 +1014,8 @@ public class LoanRepaymentScheduleService {
                     ? loanRepaymentScheduleModel.getTotalAmount().add(totalLoanRepaymentAmount)
                     : totalLoanRepaymentAmount;
 
-            if (loanRepaymentScheduleModel.getPaymentStatus().equals(LoanRepaymentStatus.PARTIALLY_PAID)) {
-                totalPastDueObligationAmount = getTotalAmountOfPastDueObligation(loanRepaymentScheduleModel)
-                        .add(totalPastDueObligationAmount);
-            } else if (loanRepaymentScheduleModel.getPaymentStatus().equals(LoanRepaymentStatus.PAID) &&
-                    loanRepaymentScheduleModel.getDueDate()
-                            .compareTo(loanRepaymentScheduleModel.getDateFullyPaid()) < 0) {
-            }
-
-            if (loanRepaymentScheduleModel.getPaymentStatus().equals(LoanRepaymentStatus.LATE)) {
-                daysInLatePayments += ChronoUnit.DAYS.between(loanRepaymentScheduleModel.getGracePeriod() != null ? loanRepaymentScheduleModel.getGracePeriod() : loanRepaymentScheduleModel.getDueDate(),
-                        LocalDateTime.now());
-
-
-                totalPastDueObligationAmount = getTotalAmountOfPastDueObligation(loanRepaymentScheduleModel)
-                        .add(totalPastDueObligationAmount);
-            } else if (loanRepaymentScheduleModel.getPaymentStatus().equals(LoanRepaymentStatus.PAID) &&
-                    loanRepaymentScheduleModel.getGracePeriod() != null &&
-                    loanRepaymentScheduleModel.getGracePeriod()
-                            .compareTo(loanRepaymentScheduleModel.getDateFullyPaid()) < 0) {
-                daysInLatePayments += ChronoUnit.DAYS.between(loanRepaymentScheduleModel.getGracePeriod() != null ? loanRepaymentScheduleModel.getGracePeriod() : loanRepaymentScheduleModel.getDueDate(),
-                        loanRepaymentScheduleModel.getDateFullyPaid());
+            if (List.of(LoanRepaymentStatus.PARTIALLY_PAID, LoanRepaymentStatus.LATE, LoanRepaymentStatus.DUE).contains(loanRepaymentScheduleModel.getPaymentStatus())) {
+                totalPastDueObligationAmount = totalPastDueObligationAmount.add(getTotalAmountOfPastDueObligation(loanRepaymentScheduleModel));
             }
 
             LoanRepaymentScheduleDto loanRepaymentScheduleDto = new LoanRepaymentScheduleDto();
@@ -1078,7 +1058,6 @@ public class LoanRepaymentScheduleService {
         loanRepaymentScheduleResponseDto.setTotalAccuredPenalty(roundBigDecimalAmount(totalAccuredPenalty));
         loanRepaymentScheduleResponseDto.setTotalLoanRepaymentAmount(roundBigDecimalAmount(totalLoanRepaymentAmount));
         loanRepaymentScheduleResponseDto.setDaysInArrears(daysInArrears);
-        loanRepaymentScheduleResponseDto.setDaysInLatePayments(daysInLatePayments);
         loanRepaymentScheduleResponseDto.setPastDueObligationAmount(totalPastDueObligationAmount);
         loanRepaymentScheduleResponseDto.setSchedule(loanRepaymentScheduleDtoList);
         loanRepaymentScheduleResponseDto.setGracePeriod(
@@ -1149,10 +1128,8 @@ public class LoanRepaymentScheduleService {
         Optional<LoanRepaymentScheduleModel> optionalOldestDueUnpaidSchedule = loanRepaymentScheduleRepository
                 .findOldestDueUnpaidSchedule(loan.getLoanId(), LocalDate.now());
 
-        if (optionalOldestDueUnpaidSchedule.isPresent()){
-            return (int) ChronoUnit.DAYS.between(optionalOldestDueUnpaidSchedule.get().getDueDate(), LocalDateTime.now());
-        }
-        return 0;
+
+        return optionalOldestDueUnpaidSchedule.map(loanRepaymentScheduleModel -> (int) ChronoUnit.DAYS.between(loanRepaymentScheduleModel.getDueDate(), LocalDateTime.now())).orElse(0);
     }
 
     private LocalDate getRepayemntDueDate(LoanModel loanDetails, int i, LocalDate repaymentDate) {
