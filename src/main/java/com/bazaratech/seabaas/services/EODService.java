@@ -234,8 +234,6 @@ public class EODService {
                                                                 schedule.setPaymentStatus(LoanRepaymentStatus.LATE);
                                                                 loanRepaymentScheduleRepository.save(schedule);
 
-                                                                LoanRepaymentScheduleModel lastSchedule = loanRepaymentScheduleRepository.findLastRepaymentSchedule(schedule.getLoanId());
-
                                                                 calculatePenalties(schedule, inMemoryProductCache);
 
 
