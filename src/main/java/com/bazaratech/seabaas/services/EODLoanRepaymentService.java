@@ -6,6 +6,7 @@ import static com.bazaratech.seabaas.util.Constants.*;
 import static com.bazaratech.seabaas.util.DateTimeUtil.getUTCDateTimeStamp;
 
 import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -309,7 +310,6 @@ public class EODLoanRepaymentService {
 
                 RepaymentProcessingResult repaymentResult = RepaymentProcessingResult.builder()
                                 .status(EODStatusEnum.Failed) // Failed until proven otherwise
-                                .message("Not Processed")
                                 .build();
 
                 if (schedule.getPaymentStatus() != LoanRepaymentStatus.PAID) {
@@ -343,21 +343,21 @@ public class EODLoanRepaymentService {
 
                                 //Removing PND status 
                                 //TODO: check first if account is in PND
-                                try {
-                                        //Only remove if account has debit freeze
-                                        if(accountDetails.getBody().getValue().getFreezeCode().equals("002")) {
-
-                                                AccountUpdateRequestDto accountUpdateRequestDto = new AccountUpdateRequestDto();
-                                                accountUpdateRequestDto.setAccountUuid(accountDetails.getBody().getValue().getAccountUUID().toString());
-                                                accountUpdateRequestDto.setPnd(false);
-                                                log.info("EodActivitiesService | turn off post no debit on account: {}",
-                                                        objectMapper.writeValueAsString(accountUpdateRequestDto));
-                                                ResponseEntity<AccountUpdateResponseDto> response = accountManagementClient
-                                                        .updateAccount(accountUpdateRequestDto, accessToken);
-                                        }
-                                } catch (Exception e) {
-                                        log.error("EodActivitiesService | Error removing PND status for account: " + loan.getRepaymentAcct(), e);
-                                }
+        //                                try {
+        //                                        //Only remove if account has debit freeze
+        //                                        if(accountDetails.getBody().getValue().getFreezeCode().equals("002")) {
+        //
+        //                                                AccountUpdateRequestDto accountUpdateRequestDto = new AccountUpdateRequestDto();
+        //                                                accountUpdateRequestDto.setAccountUuid(accountDetails.getBody().getValue().getAccountUUID().toString());
+        //                                                accountUpdateRequestDto.setPnd(false);
+        //                                                log.info("EodActivitiesService | turn off post no debit on account: {}",
+        //                                                        objectMapper.writeValueAsString(accountUpdateRequestDto));
+        //                                                ResponseEntity<AccountUpdateResponseDto> response = accountManagementClient
+        //                                                        .updateAccount(accountUpdateRequestDto, accessToken);
+        //                                        }
+        //                                } catch (Exception e) {
+        //                                        log.error("EodActivitiesService | Error removing PND status for account: " + loan.getRepaymentAcct(), e);
+        //                                }
 
 
                                 BigDecimal totalOwed = schedule.getTotalAmountPaid() != null
@@ -774,11 +774,10 @@ public class EODLoanRepaymentService {
                                                 BigDecimal partialPrincipalPayment = balanceAfterPenalty
                                                         .subtract(totalInterestOwed);
 
-                                                RepaymentTransactionProcessingResult result = null;
+                                                RepaymentTransactionProcessingResult result = new RepaymentTransactionProcessingResult();
 
                                                 BigDecimal interestPaid = BigDecimal.ZERO;
                                                 BigDecimal principalPaid = BigDecimal.ZERO;
-
 
 
                                                 if (balanceAfterPenalty.compareTo(BigDecimal.ZERO) > 0) {
@@ -810,32 +809,30 @@ public class EODLoanRepaymentService {
                                                                 result = postPrincipalPaymentJournal(
                                                                         loan, roundBigDecimalAmount(balanceAfterPenalty), productResponseDto);
                                                         }
+
+                                                        repaymentResult.setStatus(result.getEodStatus());
+                                                        repaymentResult.appendMessage(result.getEodMessage());
+
+                                                        repaymentResult.setTotalRepaymentAmount(customerAvailableBalance);
+                                                        repaymentResult.setPrincipalRepaymentAmount(principalPaid);
+                                                        repaymentResult.setInterestRepaymentAmount(interestPaid);
+
+                                                        schedule.setInterestPaid(schedule.getInterestPaid() != null ? schedule.getInterestPaid().add(interestPaid) : interestPaid);
+                                                        schedule.setTotalAmountPaid(schedule.getTotalAmountPaid() != null ? schedule.getTotalAmountPaid().add(customerAvailableBalance) : customerAvailableBalance);
+                                                        schedule.setPrincipalPaid(schedule.getPrincipalPaid() != null ? schedule.getPrincipalPaid().add(principalPaid) : principalPaid);
+
+                                                 //This means only penalty was taken
+                                                } else {
+                                                        schedule.setTotalAmountPaid(schedule.getTotalAmountPaid() != null ? schedule.getTotalAmountPaid().add(schedule.getPenaltyPaid()) : schedule.getPenaltyPaid());
+
                                                 }
-
-                                                if (result != null && result.getJournalResponseStatus() != null &&
-                                                        !result.getJournalResponseStatus().is_posting_success()) {
-                                                        throw new LoanRepaymentException(result.getEodMessage() + " | request: " + objectMapper.writeValueAsString(result.getTransactionJournal()) +
-                                                                ", response: " + result.getJournalResponseStatus().getJournal_response_body());
-                                                }
-
-                                                repaymentResult.setStatus(result.getEodStatus());
-                                                repaymentResult.appendMessage(result.getEodMessage());
-                                                repaymentResult.setTotalRepaymentAmount(customerAvailableBalance);
-                                                repaymentResult.setPrincipalRepaymentAmount(principalPaid);
-                                                repaymentResult.setInterestRepaymentAmount(interestPaid);
-
-                                                schedule.setInterestPaid(schedule.getInterestPaid() != null ? schedule.getInterestPaid().add(interestPaid) : interestPaid);
-                                                schedule.setTotalAmountPaid(schedule.getTotalAmountPaid() != null ? schedule.getTotalAmountPaid().add(customerAvailableBalance) : customerAvailableBalance);
-                                                schedule.setPrincipalPaid(schedule.getPrincipalPaid() != null ? schedule.getPrincipalPaid().add(principalPaid) : principalPaid);
 
                                                 if(schedule.getTotalAmountPaid().equals(totalOwed)) {
                                                         schedule.setPaymentStatus(LoanRepaymentStatus.PAID);
+                                                        schedule.setDateFullyPaid(LocalDate.now());
                                                 } else {
                                                         schedule.setPaymentStatus(LoanRepaymentStatus.PARTIALLY_PAID);
                                                 }
-
-                                                loanRepaymentScheduleRepository.save(schedule);
-
 
                                                 loanRepaymentScheduleRepository.save(schedule);
 
