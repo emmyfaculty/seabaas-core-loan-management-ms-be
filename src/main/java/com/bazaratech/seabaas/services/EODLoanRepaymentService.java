@@ -307,7 +307,7 @@ public class EODLoanRepaymentService {
                 BigDecimal customerAvailableBalance = BigDecimal.ZERO;
 
                 RepaymentProcessingResult repaymentResult = RepaymentProcessingResult.builder()
-                                .status(EODStatusEnum.Failed) // Failed until proven otherwise
+                                .status(EODStatusEnum.Not_Processed) // Not processed by default
                                 .build();
 
                 if (schedule.getPaymentStatus() != LoanRepaymentStatus.PAID) {
@@ -332,7 +332,7 @@ public class EODLoanRepaymentService {
                                 log.info("EodActivitiesService | skipped : {} | Insufficient balance in customer account",
                                                 loan.getRepaymentAcct());
 
-                                repaymentResult.setStatus(EODStatusEnum.Successful);
+                                repaymentResult.setStatus(EODStatusEnum.Not_Processed);
                                 repaymentResult.appendMessage(String.format(
                                                 "Insufficient balance in customer account %s | balance %.2f",
                                                 loan.getRepaymentAcct(), account.getAvailableBalance()));
