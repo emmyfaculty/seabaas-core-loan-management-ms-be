@@ -100,3 +100,5 @@ BEGIN
 END;
 $$;
 
+
+CREATE INDEX IF NOT EXISTS idx_lm_loan_interest_rate_history_loan_id ON lm_loan_interest_rate_history (lm_loan_id);
