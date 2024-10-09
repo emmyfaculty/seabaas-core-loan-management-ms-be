@@ -1705,6 +1705,9 @@ public class CommonUtil {
         // Calculate the absolute difference
         BigDecimal difference = value1.subtract(value2).abs();
 
+        //Difference should be an absolute value
+        difference = difference.abs();
+
         // If the difference is within the epsilon, treat the values as equal
         if (difference.compareTo(epsilon) <= 0) {
             return 0;
