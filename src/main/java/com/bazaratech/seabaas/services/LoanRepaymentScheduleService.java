@@ -227,7 +227,13 @@ public class LoanRepaymentScheduleService {
         oldLoanRequest.setBulletType(request.getBulletType());
         oldLoanRequest.setGraceValue(request.getGraceValue());
         oldLoanRequest.setProductId(request.getProductId());
-        oldLoanRequest.setRepaymentStartDate(request.getRepaymentStartDate());
+        if (request.getCustomStartDate() != null) {
+            oldLoanRequest.setRepaymentStartDate(request.getCustomStartDate().toLocalDateTime().toLocalDate());
+        } else {
+            oldLoanRequest.setRepaymentStartDate(request.getRepaymentStartDate());
+        }
+        oldLoanRequest.setCustomTenor(request.getCustomTenor());
+        oldLoanRequest.setCustomTenorDuration(request.getCustomTenorDuration());
 
         return generateLoanRepaymentSchedule(oldLoanRequest, isLoanRequest,
                 isLoanModification, isPartialLiquidation, request.getPrincipal());

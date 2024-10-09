@@ -9,6 +9,7 @@ import lombok.ToString;
 
 import java.math.BigDecimal;
 import java.math.BigInteger;
+import java.sql.Timestamp;
 import java.time.LocalDate;
 import java.util.UUID;
 
@@ -52,5 +53,8 @@ public class RepaymentScheduleRequestDto {
     @NotNull(message = "product id cannot be null")
     private UUID productId;
     private LocalDate repaymentStartDate;
+    private Timestamp customStartDate;
+    private Integer customTenor;
+    private LoanCustomTenorPeriod customTenorDuration;
 
 }
