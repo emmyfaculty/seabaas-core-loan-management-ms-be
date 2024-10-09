@@ -39,6 +39,7 @@ import com.bazaratech.seabaas.dto.ProductResponseDto;
 import com.bazaratech.seabaas.dto.request.TransactionJournalDto;
 import com.bazaratech.seabaas.dto.request.TransactionJournalDto.CreditEntries;
 import com.bazaratech.seabaas.dto.request.TransactionJournalDto.DebitEntries;
+import com.bazaratech.seabaas.dto.request.ChargeApplicableTaxDto;
 import com.bazaratech.seabaas.dto.request.OverdraftContractDto;
 import com.bazaratech.seabaas.dto.request.OverdraftTransactionDto;
 import com.bazaratech.seabaas.dto.response.ChargeResponseBodyDto;
@@ -225,6 +226,7 @@ public class OverdraftService {
 
                     if (charge.getAccountingEventType().equals(AccountEventEnum.OverdraftMapping)) {
                         BigDecimal chargeAmount = BigDecimal.ZERO;
+
                         if (charge.getChargeValue() != null && !charge.getChargeValue().isEmpty() && charge
                                 .getChargeValue().get(0).getCharge_amount_type().equals(ChargeType.PERCENTAGE)) {
 
@@ -245,14 +247,37 @@ public class OverdraftService {
                         try {
                             if (charge.getImpactedLedgers() != null && !charge.getImpactedLedgers().isEmpty()
                                     && chargeAmount.compareTo(BigDecimal.ZERO) > 0) {
-                                postJournalUsageCharges(overdraftContractModel, chargeAmount,
+                                postJournalMappingCharges(overdraftContractModel, chargeAmount,
                                         charge.getImpactedLedgers().get(0).getLedgerCode());
                             }
                         } catch (Exception e) {
                             log.error("Overdraft Create | Exception: ", e);
-                            throw new InternalErrorException(" Error posting journal for overdraft contract mapping: "
-                                    + e.getLocalizedMessage());
+                            throw new InternalErrorException(
+                                    " Error posting journal for overdraft contract mapping (Charges): "
+                                            + e.getLocalizedMessage());
                         }
+
+                        // get charge for tax
+                        try {
+                            if (charge.getChargeApplicableTaxArray() != null
+                                    && !charge.getChargeApplicableTaxArray().isEmpty()) {
+                                for (ChargeApplicableTaxDto tax : charge.getChargeApplicableTaxArray()) {
+                                    TaxResponseBodyDto taxResponseBodyDto = taxDetailRetriever.retrieveTaxDetails(
+                                            tax.getTaxId().toString(),
+                                            CommonUtil.prependBearerToAccessToken(token));
+
+                                    postJournalMappingTaxes(overdraftContractModel, taxResponseBodyDto,
+                                            CommonUtil.prependBearerToAccessToken(token));
+
+                                }
+                            }
+                        } catch (Exception e) {
+                            log.error("Overdraft Create | Exception: ", e);
+                            throw new InternalErrorException(
+                                    " Error posting journal for overdraft contract mapping (Taxes): "
+                                            + e.getLocalizedMessage());
+                        }
+
                     }
 
                 });
@@ -403,7 +428,9 @@ public class OverdraftService {
                 throw new NotFoundException("Overdraft contract not found");
             }
 
-            ResponseEntity<AccountRetrieverResponseDto> accountRetrieverResponseDtoResponse = accountRetrieverClient.fetchAccountDetails(String.valueOf(overdraftContractModel.getAccountNumber()), CommonUtil.prependBearerToAccessToken(CommonUtil.getCurrentUserToken()));
+            ResponseEntity<AccountRetrieverResponseDto> accountRetrieverResponseDtoResponse = accountRetrieverClient
+                    .fetchAccountDetails(String.valueOf(overdraftContractModel.getAccountNumber()),
+                            CommonUtil.prependBearerToAccessToken(CommonUtil.getCurrentUserToken()));
             if (accountRetrieverResponseDtoResponse.getBody() == null
                     || accountRetrieverResponseDtoResponse.getBody().getValue() == null) {
 
@@ -462,21 +489,21 @@ public class OverdraftService {
 
         overdraftContractModel.setStatus(OverdraftContractStatus.CLOSED);
         overdraftContractModel.setDateUpdated(new Timestamp(System.currentTimeMillis()));
-        //overdraftContractRepository.save(overdraftContractModel);
+        // overdraftContractRepository.save(overdraftContractModel);
 
         UserProfileDto userProfileDto = CommonUtil.getCurrentUserProfile();
         // Update Account number, zero overdraft limit
-            AccountUpdateRequestDto accountUpdateRequestDto = new AccountUpdateRequestDto();
-            accountUpdateRequestDto.setAccountUuid(accountUUID.toString());
-            accountUpdateRequestDto.setLedgerDescription("Overdraft Contract cancellation");
-            accountUpdateRequestDto.setIsProductLedger(true);
-            accountUpdateRequestDto.setIsSystemEntry(true);
-            accountUpdateRequestDto.setPnd(false);
-            accountUpdateRequestDto.setPnc(false);
-            accountUpdateRequestDto.setApprovedBy(userProfileDto.getFirstname() + " " + userProfileDto.getLastname());
-            accountUpdateRequestDto.setIsLocked(false);
-            accountUpdateRequestDto.setAccountType("OVERDRAFT");
-            accountUpdateRequestDto.setOverdraftLimit(BigDecimal.ZERO);
+        AccountUpdateRequestDto accountUpdateRequestDto = new AccountUpdateRequestDto();
+        accountUpdateRequestDto.setAccountUuid(accountUUID.toString());
+        accountUpdateRequestDto.setLedgerDescription("Overdraft Contract cancellation");
+        accountUpdateRequestDto.setIsProductLedger(true);
+        accountUpdateRequestDto.setIsSystemEntry(true);
+        accountUpdateRequestDto.setPnd(false);
+        accountUpdateRequestDto.setPnc(false);
+        accountUpdateRequestDto.setApprovedBy(userProfileDto.getFirstname() + " " + userProfileDto.getLastname());
+        accountUpdateRequestDto.setIsLocked(false);
+        accountUpdateRequestDto.setAccountType("OVERDRAFT");
+        accountUpdateRequestDto.setOverdraftLimit(BigDecimal.ZERO);
 
         try {
 
@@ -1020,7 +1047,6 @@ public class OverdraftService {
                 }
             });
 
-          
             if (debitEntries.isEmpty() || creditEntries.isEmpty() || debitEntries.size() != creditEntries.size()) {
 
                 log.error("Overdraft Repayment | Principal Repayment Accounting event not properly configured");
@@ -1057,7 +1083,7 @@ public class OverdraftService {
         }
     }
 
-    private void postJournalUsageCharges(OverdraftContractModel overdraft, BigDecimal amount, String creditlegder)
+    private void postJournalMappingCharges(OverdraftContractModel overdraft, BigDecimal amount, String creditlegder)
             throws Exception {
 
         List<TransactionJournalDto.CreditEntries> creditEntries = new ArrayList<>();
@@ -1114,6 +1140,76 @@ public class OverdraftService {
             log.error("Overdraft Creation | Overdraft Mapping Charges Journal posting  | " + amount + " ", e);
             throw e;
         }
+    }
+
+    private void postJournalMappingTaxes(OverdraftContractModel overdraft, TaxResponseBodyDto taxResponseBodyDto,
+            String accessToken) {
+
+        List<TransactionJournalDto.CreditEntries> creditEntries = new ArrayList<>();
+        List<TransactionJournalDto.DebitEntries> debitEntries = new ArrayList<>();
+
+        try {
+
+            if (taxResponseBodyDto != null) {
+                BigDecimal totalPayableTax = loanDisbursementService.calculateTotalPayableTaxChargeOnLoan(
+                        taxResponseBodyDto.getData().getTax_values(), overdraft.getMaxPrincipalLimit());
+
+                if (totalPayableTax.compareTo(BigDecimal.ZERO) > 0) {
+                    TransactionJournalDto.CreditEntries chargeCreditEntry = TransactionJournalDto.CreditEntries
+                            .builder()
+                            .creditAmount(roundBigDecimalAmount(totalPayableTax))
+                            .creditNarration(String.format(
+                                    "Overdraft Tax - %s - Product: %s - Account number: %s",
+                                    taxResponseBodyDto.getData().getName(), overdraft.getProductName(),
+                                    overdraft.getAccountNumber()))
+                            .creditAccountNumber(taxResponseBodyDto.getData()
+                                    .getTax_impacted_ledgers().get(0).getLedger_code())
+                            .build();
+
+                    creditEntries.add(chargeCreditEntry);
+
+                    TransactionJournalDto.DebitEntries chargeDebitEntry = TransactionJournalDto.DebitEntries
+                            .builder()
+                            .debitAmount(roundBigDecimalAmount(totalPayableTax))
+                            .debitNarration(String.format(
+                                    "Overdraft Tax - %s - Product: %s - Account number: %s",
+                                    taxResponseBodyDto.getData().getName(), overdraft.getProductName(),
+                                    overdraft.getAccountNumber()))
+                            .debitAccountNumber(overdraft.getAccountNumber())
+                            .build();
+
+                    debitEntries.add(chargeDebitEntry);
+                }
+            }
+
+            TransactionJournalDto transactionJournalDto = TransactionJournalDto.builder()
+                    .requestId(UUID.randomUUID().toString())
+                    .initiatedBy(SYSTEM_NAME)
+                    .approvedBy(SYSTEM_NAME)
+                    .transactionCategory(TRANSACTION_CATEGORY)
+                    .loanContractId(overdraft.getAccountNumber())
+                    .transactionSource(TRANSACTION_SOURCE)
+                    .transactionSubSource(TRANSACTION_SUBSOURCE)
+                    .initiatedByBranchCode(branchCode)
+                    .approvedByBranchCode(branchCode)
+                    .thirdPartySource(SYSTEM_NAME)
+                    .currencyCode(overdraft.getCurrency())
+                    .approvedDate(getUTCDateTimeStamp())
+                    .initiatedDate(getUTCDateTimeStamp())
+                    .valueDate(getUTCDateTimeStamp())
+                    .isFuture(false)
+                    .isCrossCurrency(false)
+                    .creditEntries(creditEntries)
+                    .debitEntries(debitEntries)
+                    .build();
+
+            JournalResponseStatus response = loanDisbursementService.postJournalEntry(transactionJournalDto);
+            log.info("Overdraft Tax | Overdraft tax journal posted | ", response);
+        } catch (Exception e) {
+            log.error("Overdraft Tax | Overdraft tax journal  | ", e);
+            // throw e;
+        }
+
     }
 
     private void postJournalInterestRepayment(OverdraftContractModel overdraft, BigDecimal amount) throws Exception {

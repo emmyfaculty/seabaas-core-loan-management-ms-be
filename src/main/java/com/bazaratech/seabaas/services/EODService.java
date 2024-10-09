@@ -63,6 +63,7 @@ public class EODService {
         private final EODInterestAccrualService eodInterestAccrualService;
         private final EODLoanRepaymentService eodLoanRepaymentService;
         private final EODOverdraftService eodOverdraftService;
+        private final EODAccrualRecordRepository eodAccrualRecordRepository;
 
         private final LoanTranchRepository loanTranchRepository;
 
@@ -314,10 +315,18 @@ public class EODService {
 
                         // calculate penalty
                         // get number days between grace period and now
-                        // TODO: Penalty calculation should be based on loan product configuration, this has been hardcoded for now till implementation is done on Credit factory
+                        // TODO: Penalty calculation (i.e. grace period) should be based on loan product configuration, this has been hardcoded for now till implementation is done on Credit factory
+                        
+                        EODAccrualRecordModel accrualRecordModel = eodAccrualRecordRepository
+                                        .findLastSuccessfulEODAccrual(loan.getLoanId())
+                                        .stream().findFirst().orElse(null);
+
+                        LocalDate accrualStartDate = accrualRecordModel != null ? accrualRecordModel.getAccrualDate() :
+                                                        loan.getLastEodDate() != null ? loan.getLastEodDate()
+                                                        : loan.getDisburseDate().toLocalDateTime().toLocalDate();
 
                         BigDecimal daysPastDue = BigDecimal.valueOf(
-                                        ChronoUnit.DAYS.between(schedule.getGracePeriod() != null ? schedule.getGracePeriod() : schedule.getDueDate(), LocalDateTime.now()));
+                                        ChronoUnit.DAYS.between(schedule.getGracePeriod() != null ? schedule.getGracePeriod() : schedule.getDueDate(), accrualStartDate));
                         
 
 
@@ -329,7 +338,7 @@ public class EODService {
                                 .multiply(schedule.getPrincipal().add(schedule.getInterestAccrued())
                                         .subtract(schedule.getPrincipalPaid()))
                                 .multiply(daysPastDue);
-                        schedule.setPenalty(penalty);
+                        schedule.setPenalty(penalty.add(oldPenalty));
                         loanRepaymentScheduleRepository.save(schedule);
 
                         Optional<AccountingEntryDto> accountingEntry = CommonUtil
@@ -338,7 +347,7 @@ public class EODService {
                                                                         .getAccountingEntry(),
                                                         AccountEventEnum.PenaltyAccrual);
 
-                        postPenaltyAccrualJournal(loan, penalty.subtract(oldPenalty), accessToken, accountingEntry.get());
+                        postPenaltyAccrualJournal(loan, penalty, accessToken, accountingEntry.get());
 
                 }
 
