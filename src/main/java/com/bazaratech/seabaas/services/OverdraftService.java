@@ -441,7 +441,7 @@ public class OverdraftService {
             AccountRetrieverResponseDto.AccountValue accountValue = accountRetrieverResponseDtoResponse.getBody()
                     .getValue();
 
-            if (CommonUtil.bigDecimalFuzzyCompare(overdraftContractModel.getMaxPrincipalLimit(),accountValue.getOverDraftLimit(), BigDecimal.valueOf(0.01)) <= 0) {
+            if (CommonUtil.bigDecimalFuzzyCompare(overdraftContractModel.getMaxPrincipalLimit(),accountValue.getOverDraftLimit(), BigDecimal.valueOf(0.01)) < 0) {
 
                 log.error(
                         "cancelOverdraftContract | Overdraft cancellation failed. Overdraft contract {} has outstanding balance",
