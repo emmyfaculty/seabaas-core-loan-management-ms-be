@@ -719,7 +719,7 @@ public class EODInterestAccrualService {
                         log.error("EODInterestAccrualService | Error processing accrual | "
                                 + interestAccrued + " on loan " + ", loan product: " + productResponseDto.getResponseData().getName(), e);
 
-                        String eodMessage = String.format("Interest accrual  journal posting failed for loan account: Error details: request: %s, response: %s, stack-trace: %s",
+                        String eodMessage = String.format("Interest accrual  journal posting failed for loan account %s: on product: %s, Error details: request: %s, response: %s, stack-trace: %s",
                                 loan.getLoanAccount(),
                                 productResponseDto.getResponseData().getName(),
                                 transactionJournalDto != null ? objectMapper.writeValueAsString(transactionJournalDto): "",
