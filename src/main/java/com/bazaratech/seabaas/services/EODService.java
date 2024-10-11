@@ -178,9 +178,9 @@ public class EODService {
 
         private void updateLoanRepaymentStatus(LocalDate coreBankingDate, Map<UUID, ProductResponseDto> inMemoryProductCache) {
 
-                List<LoanRepaymentScheduleModel> loansSchedules = loanRepaymentScheduleRepository.findAll();
+                List<LoanRepaymentScheduleModel> unpaidLoanSchedules = loanRepaymentScheduleRepository.findAllUnpaidSchedulesIncludeNotDue();
 
-                Map<UUID, List<LoanRepaymentScheduleModel>> groupedRepaymentSchedulesByLoanId = loansSchedules
+                Map<UUID, List<LoanRepaymentScheduleModel>> groupedRepaymentSchedulesByLoanId = unpaidLoanSchedules
                         .stream()
                         .collect(Collectors.groupingBy(LoanRepaymentScheduleModel::getLoanId));
 
@@ -199,9 +199,9 @@ public class EODService {
                         }
                 }
                 //Refresh to get updated schedules
-                loansSchedules = loanRepaymentScheduleRepository.findAll();
+                unpaidLoanSchedules = loanRepaymentScheduleRepository.findAllUnpaidSchedulesIncludeNotDue();
 
-                loansSchedules
+                unpaidLoanSchedules
                                 .forEach(schedule -> {
 
                                         try {

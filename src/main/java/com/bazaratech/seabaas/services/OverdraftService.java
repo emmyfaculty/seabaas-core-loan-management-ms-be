@@ -267,7 +267,7 @@ public class OverdraftService {
                                             CommonUtil.prependBearerToAccessToken(token));
 
                                     postJournalMappingTaxes(overdraftContractModel, taxResponseBodyDto,
-                                            CommonUtil.prependBearerToAccessToken(token));
+                                            CommonUtil.prependBearerToAccessToken(token), chargeAmount);
 
                                 }
                             }
@@ -1143,7 +1143,8 @@ public class OverdraftService {
     }
 
     private void postJournalMappingTaxes(OverdraftContractModel overdraft, TaxResponseBodyDto taxResponseBodyDto,
-            String accessToken) {
+            String accessToken, BigDecimal chargeAmount) throws Exception {
+
 
         List<TransactionJournalDto.CreditEntries> creditEntries = new ArrayList<>();
         List<TransactionJournalDto.DebitEntries> debitEntries = new ArrayList<>();
@@ -1152,7 +1153,7 @@ public class OverdraftService {
 
             if (taxResponseBodyDto != null) {
                 BigDecimal totalPayableTax = loanDisbursementService.calculateTotalPayableTaxChargeOnLoan(
-                        taxResponseBodyDto.getData().getTax_values(), overdraft.getMaxPrincipalLimit());
+                        taxResponseBodyDto.getData().getTax_values(), chargeAmount);
 
                 if (totalPayableTax.compareTo(BigDecimal.ZERO) > 0) {
                     TransactionJournalDto.CreditEntries chargeCreditEntry = TransactionJournalDto.CreditEntries
