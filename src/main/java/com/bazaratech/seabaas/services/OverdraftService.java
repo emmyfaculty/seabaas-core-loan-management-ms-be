@@ -1145,6 +1145,7 @@ public class OverdraftService {
     private void postJournalMappingTaxes(OverdraftContractModel overdraft, TaxResponseBodyDto taxResponseBodyDto,
             String accessToken, BigDecimal chargeAmount) throws Exception {
 
+
         List<TransactionJournalDto.CreditEntries> creditEntries = new ArrayList<>();
         List<TransactionJournalDto.DebitEntries> debitEntries = new ArrayList<>();
 
