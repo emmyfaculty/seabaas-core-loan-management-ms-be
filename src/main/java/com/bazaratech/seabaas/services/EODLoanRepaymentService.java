@@ -8,12 +8,7 @@ import static com.bazaratech.seabaas.util.DateTimeUtil.getUTCDateTimeStamp;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
-import java.util.ArrayList;
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.Optional;
-import java.util.UUID;
+import java.util.*;
 import java.util.concurrent.CompletableFuture;
 import java.util.stream.Collectors;
 
@@ -137,8 +132,12 @@ public class EODLoanRepaymentService {
                         List<CompletableFuture<Void>> futures = new ArrayList<>();
 
                         Map<UUID, List<LoanRepaymentScheduleModel>> dueLoanRepaymentsByLoanId = dueLoanRepayments
-                                        .stream()
-                                        .collect(Collectors.groupingBy(LoanRepaymentScheduleModel::getLoanId));
+                                .stream()
+                                .collect(Collectors.groupingBy(LoanRepaymentScheduleModel::getLoanId,
+                                        Collectors.collectingAndThen(Collectors.toList(),
+                                                list -> list.stream()
+                                                        .sorted(Comparator.comparing(LoanRepaymentScheduleModel::getDueDate))
+                                                        .collect(Collectors.toList()))));
 
                         // Process by loan id to prevent concurrent modification on the same loan
                         for (Map.Entry<UUID, List<LoanRepaymentScheduleModel>> entry : dueLoanRepaymentsByLoanId
