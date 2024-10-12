@@ -1,5 +1,6 @@
 package com.bazaratech.seabaas.services;
 
+import com.bazaratech.seabaas.client.user.UserProfileDto;
 import com.bazaratech.seabaas.dto.request.EODEndNotificationDto;
 import static com.bazaratech.seabaas.util.CommonUtil.*;
 import static com.bazaratech.seabaas.util.Constants.*;
@@ -17,6 +18,7 @@ import com.bazaratech.seabaas.exceptions.InternalErrorException;
 import com.bazaratech.seabaas.exceptions.LoanRepaymentException;
 import com.bazaratech.seabaas.services.model.RepaymentProcessingResult;
 import com.bazaratech.seabaas.services.model.RepaymentTransactionProcessingResult;
+import org.apache.catalina.User;
 import org.apache.commons.lang.StringUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -130,6 +132,7 @@ public class EODLoanRepaymentService {
                         final int[] count = {0};
 
                         List<CompletableFuture<Void>> futures = new ArrayList<>();
+
 
                         Map<UUID, List<LoanRepaymentScheduleModel>> dueLoanRepaymentsByLoanId = dueLoanRepayments
                                 .stream()
@@ -1002,8 +1005,8 @@ public class EODLoanRepaymentService {
 
                         transactionJournalDto = TransactionJournalDto.builder()
                                         .requestId(UUID.randomUUID().toString())
-                                        .initiatedBy(loan.getCreatedBy())
-                                        .approvedBy(loan.getReviewedBy())
+                                        .initiatedBy(SYSTEM_NAME)
+                                        .approvedBy(SYSTEM_NAME)
                                         .transactionCategory(TRANSACTION_CATEGORY)
                                         .transactionSource(TRANSACTION_SOURCE)
                                         .transactionSubSource(TRANSACTION_SUBSOURCE)
@@ -1095,8 +1098,8 @@ public class EODLoanRepaymentService {
 
                         transactionJournalDto = TransactionJournalDto.builder()
                                         .requestId(UUID.randomUUID().toString())
-                                        .initiatedBy(loan.getCreatedBy())
-                                        .approvedBy(loan.getReviewedBy())
+                                        .initiatedBy(SYSTEM_NAME)
+                                        .approvedBy(SYSTEM_NAME)
                                         .transactionCategory(TRANSACTION_CATEGORY)
                                         .loanContractId(loan.getLoanId().toString())
                                         .transactionSource(TRANSACTION_SOURCE)
@@ -1173,8 +1176,8 @@ public class EODLoanRepaymentService {
 
                         transactionJournalDto = TransactionJournalDto.builder()
                                         .requestId(UUID.randomUUID().toString())
-                                        .initiatedBy(loan.getCreatedBy())
-                                        .approvedBy(loan.getReviewedBy())
+                                        .initiatedBy(SYSTEM_NAME)
+                                        .approvedBy(SYSTEM_NAME)
                                         .transactionCategory(TRANSACTION_CATEGORY)
                                         .transactionSource(TRANSACTION_SOURCE)
                                         .transactionSubSource(TRANSACTION_SUBSOURCE)
@@ -1279,8 +1282,8 @@ public class EODLoanRepaymentService {
 
                         transactionJournalDto = TransactionJournalDto.builder()
                                 .requestId(UUID.randomUUID().toString())
-                                .initiatedBy(loan.getCreatedBy())
-                                .approvedBy(loan.getReviewedBy())
+                                .initiatedBy(SYSTEM_NAME)
+                                .approvedBy(SYSTEM_NAME)
                                 .transactionCategory(TRANSACTION_CATEGORY)
                                 .transactionSource(TRANSACTION_SOURCE)
                                 .transactionSubSource(TRANSACTION_SUBSOURCE)

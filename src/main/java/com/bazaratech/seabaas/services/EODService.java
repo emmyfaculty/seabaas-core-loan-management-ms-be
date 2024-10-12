@@ -416,8 +416,8 @@ public class EODService {
 
                         TransactionJournalDto transactionJournalDto = TransactionJournalDto.builder()
                                         .requestId(UUID.randomUUID().toString())
-                                        .initiatedBy(loan.getCreatedBy())
-                                        .approvedBy(loan.getReviewedBy())
+                                        .initiatedBy(SYSTEM_NAME)
+                                        .approvedBy(SYSTEM_NAME)
                                         .transactionCategory(TRANSACTION_CATEGORY)
                                         .loanContractId(loan.getLoanId().toString())
                                         .transactionSource(TRANSACTION_SOURCE)
