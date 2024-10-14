@@ -1,24 +1,15 @@
 package com.bazaratech.seabaas.services;
 
-import static com.bazaratech.seabaas.util.DateTimeUtil.getUTCDateTimeStamp;
-
-import java.math.BigDecimal;
-import java.sql.Timestamp;
 import java.util.List;
-import java.util.Optional;
 import java.util.UUID;
 
-import com.bazaratech.seabaas.util.CommonUtil;
+
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.ResponseEntity;
-import org.springframework.security.access.annotation.Secured;
 import org.springframework.stereotype.Service;
 
-import com.bazaratech.seabaas.client.user.UserProfileDto;
-import com.bazaratech.seabaas.dto.PricingConfigurationDto;
-import com.bazaratech.seabaas.dto.request.OverdraftContractDto;
 import com.bazaratech.seabaas.dto.request.PerfomanceConfigurationDto;
 import com.bazaratech.seabaas.model.OverdraftContractModel;
 import com.bazaratech.seabaas.model.PerformanceConfigurationModel;

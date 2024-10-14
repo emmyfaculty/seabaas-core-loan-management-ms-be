@@ -863,25 +863,29 @@ public class EODOverdraftService {
                                                                         RoundingMode.HALF_UP))
                                                         .multiply(overdraftPrincipal);
 
+
                                         overdraftAccumulatedPenalty = overdraftAccumulatedPenalty.add(penalInterest);
                                         overdraftSession.setPenalty(
                                                         overdraftSession.getPenalty().add(penalInterest));
 
-                                        try {
-                                                postPenaltyAccrualJournal(overdraftContract, penalInterest,
+                                        if(penalInterest.compareTo(BigDecimal.ZERO) > 0) {
+
+                                                try {
+                                                        postPenaltyAccrualJournal(overdraftContract, penalInterest,
                                                                 eodDates.get(0));
 
-                                                eodMessage.append(String.format(
+                                                        eodMessage.append(String.format(
                                                                 "\nEod Overdraft Service | Accruing Penalty for %s - %s | overdraft utilization .%2f | penal rate: .%2f | overdraft penalty .%2f | day accrued for %s",
                                                                 overdraftContract.getProductName(),
                                                                 overdraftContract.getAccountNumber(),
                                                                 overdraftPrincipal, overdraftContract.getPenalRate(),
                                                                 penalInterest, eodDates.get(0)));
 
-                                        } catch (Exception e) {
-                                                log.error("Overdraft Session | Error posting journal for overdraft contract : "
+                                                } catch (Exception e) {
+                                                        log.error("Overdraft Session | Error posting journal for overdraft contract : "
                                                                 + e.getLocalizedMessage());
 
+                                                }
                                         }
                                 }
                         } catch (Exception e) {
