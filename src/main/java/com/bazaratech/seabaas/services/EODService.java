@@ -346,9 +346,9 @@ public class EODService {
                                                         productResponseDto.getResponseData()
                                                                         .getAccountingEntry(),
                                                         AccountEventEnum.PenaltyAccrual);
-
-                        postPenaltyAccrualJournal(loan, penalty, accessToken, accountingEntry.get());
-
+                        if(penalty.compareTo(BigDecimal.ZERO) > 0) {
+                                postPenaltyAccrualJournal(loan, penalty, accessToken, accountingEntry.get());
+                        }
                 }
 
         }

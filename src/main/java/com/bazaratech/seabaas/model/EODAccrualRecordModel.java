@@ -5,6 +5,7 @@ import java.time.LocalDate;
 import java.util.UUID;
 
 import com.bazaratech.seabaas.enums.EODStatusEnum;
+import com.bazaratech.seabaas.util.converters.EODStatusConverter;
 import jakarta.persistence.*;
 import org.hibernate.annotations.GenericGenerator;
 
@@ -38,6 +39,7 @@ public class EODAccrualRecordModel {
     @Column(name = "lm_amount")
     private BigDecimal amount;
 
+    @Convert(converter = EODStatusConverter.class)
     @Enumerated(EnumType.STRING)
     @Column(name = "lm_status")
     private EODStatusEnum status;
