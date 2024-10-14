@@ -840,7 +840,7 @@ public class OverdraftService {
     }
 
     public Optional<OverdraftSessionModel> getActiveOverdraftSession(UUID accountUUID) {
-        return overdraftSessionRepository.findTop1ByOverdraftIdAndStatusOrderByDateCreatedDesc(accountUUID, ACTIVE);
+        return overdraftSessionRepository.findTop1ByOverdraftIdOrderByDateCreatedDesc(accountUUID);
     }
 
     ///////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -1133,7 +1133,6 @@ public class OverdraftService {
 
     private void postJournalMappingTaxes(OverdraftContractModel overdraft, TaxResponseBodyDto taxResponseBodyDto,
             String accessToken, BigDecimal chargeAmount) throws Exception {
-
 
         List<TransactionJournalDto.CreditEntries> creditEntries = new ArrayList<>();
         List<TransactionJournalDto.DebitEntries> debitEntries = new ArrayList<>();

@@ -19,4 +19,6 @@ public interface OverdraftSessionRepository extends JpaRepository<OverdraftSessi
 
     //It should only be possible to have one overdraft session at any point in time
     Optional<OverdraftSessionModel> findTop1ByOverdraftIdAndStatusOrderByDateCreatedDesc(UUID id, String status);
+
+    Optional<OverdraftSessionModel> findTop1ByOverdraftIdOrderByDateCreatedDesc(UUID id);
 }

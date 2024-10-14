@@ -121,11 +121,12 @@ public class EODService {
 
                         AuditMetaInfoDto auditMetaInfoDto = new AuditMetaInfoDto();
 
-                        if(eodRunTriggerLoanAccrual != null) {
+                        processScheduledDisbursement(loanMap, httpServletRequest, auditMetaInfoDto);
+
+                        // run loan performance classification for all loans after all processes
+                        if(disbursedLoans!=null){
                                 disbursedLoans.forEach(loan -> loanPerformance(loan, eodRequestDto.get(0).getCoreBankingDate()));
                         }
-
-                        processScheduledDisbursement(loanMap, httpServletRequest, auditMetaInfoDto);
 
                         CompletableFuture<Void> loanInterestAccrual = null;
                         CompletableFuture<Void> overdraftInterestAccrual = null;
