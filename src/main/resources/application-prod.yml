@@ -27,6 +27,7 @@ client:
         token-validator-uri: ${TOKEN_VALIDATOR_URI:/api/v1/auth/token/verify/}
         transaction-enquiries-endpoint: ${CAMS_TRANSACTIONS_API_URL:https://peerless-seabaas-transactionenquiries.dev.bepeerless.co}
         update-account-management-uri: ${ACCOUNT_MANAGEMENT_URI:/accountManager/updateAccountDetails}
+        expire-overdraft-uri: ${EXPIRE_OVERDRAFT_URI:/accountManager/ExpireOverdraft}
         email-notification-service-endpoint: ${NOTIFICATION_SVC_API_URL:https://notification-service.dev.bepeerless.co}
         fetch-notification-template-uri: ${FETCH_TEMPLATE_CODES_URI:/api/v1/templates/codes}
         post-email-notification-uri: ${POST_EMAIL_NOTIFICATIONS_URI:/api/v1/notifications}

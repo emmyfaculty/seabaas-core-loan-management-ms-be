@@ -8,6 +8,7 @@ import com.bazaratech.seabaas.client.account.retriever.AccountRetrieverResponseD
 import com.bazaratech.seabaas.client.product.RetrieveProductCreditFactoryDetails;
 import com.bazaratech.seabaas.client.eod.EndofCycleNotification.EODActivityEndNotificationClient;
 import com.bazaratech.seabaas.client.eod.ActivityLogging.EODActivityLoggingClient;
+import com.bazaratech.seabaas.client.user.UserProfileDto;
 import com.bazaratech.seabaas.dto.AccountingEntryDto;
 import com.bazaratech.seabaas.dto.EffectiveLoanDetailsDto;
 import com.bazaratech.seabaas.dto.ProductResponseDto;
@@ -690,8 +691,8 @@ public class EODInterestAccrualService {
                 try {
                         transactionJournalDto = TransactionJournalDto.builder()
                                 .requestId(UUID.randomUUID().toString())
-                                .initiatedBy(loan.getCreatedBy())
-                                .approvedBy(loan.getReviewedBy())
+                                .initiatedBy(SYSTEM_NAME)
+                                .approvedBy(SYSTEM_NAME)
                                 .loanContractId(loan.getLoanId().toString())
                                 .transactionCategory(TRANSACTION_CATEGORY)
                                 .transactionSource(TRANSACTION_SOURCE)
