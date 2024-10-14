@@ -12,6 +12,7 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.*;
 
+import com.bazaratech.seabaas.client.account.management.*;
 import com.bazaratech.seabaas.client.user.UserProfileDto;
 import com.bazaratech.seabaas.enums.*;
 import com.bazaratech.seabaas.exceptions.*;
@@ -24,15 +25,12 @@ import org.springframework.data.jpa.domain.Specification;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Service;
-import com.bazaratech.seabaas.client.account.management.AccountUpdateRequestDto;
-import com.bazaratech.seabaas.client.account.management.AccountUpdateResponseDto;
 import com.bazaratech.seabaas.client.account.retriever.AccountRetrieverClient;
 import com.bazaratech.seabaas.client.account.retriever.AccountRetrieverResponseDto;
 import com.bazaratech.seabaas.client.casa.CasaProductRetrieverClient;
 import com.bazaratech.seabaas.client.product.RetrieveProductCreditFactoryDetails;
 import com.bazaratech.seabaas.client.tax.TaxDetailRetriever;
 import com.bazaratech.seabaas.client.account.balances.OpeningAndCloseingBalanceClient;
-import com.bazaratech.seabaas.client.account.management.AccountManagementClient;
 import com.bazaratech.seabaas.dto.AccountingEntryDto;
 import com.bazaratech.seabaas.dto.ChargesTaxesPenaltyDto;
 import com.bazaratech.seabaas.dto.ProductResponseDto;
@@ -491,25 +489,16 @@ public class OverdraftService {
         overdraftContractModel.setDateUpdated(new Timestamp(System.currentTimeMillis()));
         // overdraftContractRepository.save(overdraftContractModel);
 
-        UserProfileDto userProfileDto = CommonUtil.getCurrentUserProfile();
-        // Update Account number, zero overdraft limit
-        AccountUpdateRequestDto accountUpdateRequestDto = new AccountUpdateRequestDto();
-        accountUpdateRequestDto.setAccountUuid(accountUUID.toString());
-        accountUpdateRequestDto.setLedgerDescription("Overdraft Contract cancellation");
-        accountUpdateRequestDto.setIsProductLedger(true);
-        accountUpdateRequestDto.setIsSystemEntry(true);
-        accountUpdateRequestDto.setPnd(false);
-        accountUpdateRequestDto.setPnc(false);
-        accountUpdateRequestDto.setApprovedBy(userProfileDto.getFirstname() + " " + userProfileDto.getLastname());
-        accountUpdateRequestDto.setIsLocked(false);
-        accountUpdateRequestDto.setAccountType("OVERDRAFT");
-        accountUpdateRequestDto.setOverdraftLimit(BigDecimal.ZERO);
+        // update account overdraft limit to zero to prevent further withdrawals
+        ExpireOverdraftRequestDto expireOverdraftRequestDto = ExpireOverdraftRequestDto.builder()
+                .accountNo(overdraftContractModel.getAccountNumber())
+                .build();
 
         try {
 
-            String token = CommonUtil.getCurrentUserToken();
-            ResponseEntity<AccountUpdateResponseDto> response = accountManagementClient
-                    .updateAccount(accountUpdateRequestDto, CommonUtil.prependBearerToAccessToken(token));
+            ResponseEntity<ExpireOverdraftResponseDto> response = accountManagementClient
+                    .expireOverdraft(expireOverdraftRequestDto,
+                            CommonUtil.prependBearerToAccessToken(CommonUtil.getCurrentUserToken()));
 
             if (response.getStatusCode().is2xxSuccessful()) { // cancel overdraft contract if account update is
                 // successful
@@ -851,7 +840,7 @@ public class OverdraftService {
     }
 
     public Optional<OverdraftSessionModel> getActiveOverdraftSession(UUID accountUUID) {
-        return overdraftSessionRepository.findTop1ByOverdraftIdAndStatusOrderByDateCreatedDesc(accountUUID, ACTIVE);
+        return overdraftSessionRepository.findTop1ByOverdraftIdOrderByDateCreatedDesc(accountUUID);
     }
 
     ///////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -1144,7 +1133,6 @@ public class OverdraftService {
 
     private void postJournalMappingTaxes(OverdraftContractModel overdraft, TaxResponseBodyDto taxResponseBodyDto,
             String accessToken, BigDecimal chargeAmount) throws Exception {
-
 
         List<TransactionJournalDto.CreditEntries> creditEntries = new ArrayList<>();
         List<TransactionJournalDto.DebitEntries> debitEntries = new ArrayList<>();

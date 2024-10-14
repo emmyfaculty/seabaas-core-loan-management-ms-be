@@ -121,11 +121,12 @@ public class EODService {
 
                         AuditMetaInfoDto auditMetaInfoDto = new AuditMetaInfoDto();
 
-                        if(eodRunTriggerLoanAccrual != null) {
+                        processScheduledDisbursement(loanMap, httpServletRequest, auditMetaInfoDto);
+
+                        // run loan performance classification for all loans after all processes
+                        if(disbursedLoans!=null){
                                 disbursedLoans.forEach(loan -> loanPerformance(loan, eodRequestDto.get(0).getCoreBankingDate()));
                         }
-
-                        processScheduledDisbursement(loanMap, httpServletRequest, auditMetaInfoDto);
 
                         CompletableFuture<Void> loanInterestAccrual = null;
                         CompletableFuture<Void> overdraftInterestAccrual = null;
@@ -346,9 +347,9 @@ public class EODService {
                                                         productResponseDto.getResponseData()
                                                                         .getAccountingEntry(),
                                                         AccountEventEnum.PenaltyAccrual);
-
-                        postPenaltyAccrualJournal(loan, penalty, accessToken, accountingEntry.get());
-
+                        if(penalty.compareTo(BigDecimal.ZERO) > 0) {
+                                postPenaltyAccrualJournal(loan, penalty, accessToken, accountingEntry.get());
+                        }
                 }
 
         }
@@ -416,8 +417,8 @@ public class EODService {
 
                         TransactionJournalDto transactionJournalDto = TransactionJournalDto.builder()
                                         .requestId(UUID.randomUUID().toString())
-                                        .initiatedBy(loan.getCreatedBy())
-                                        .approvedBy(loan.getReviewedBy())
+                                        .initiatedBy(SYSTEM_NAME)
+                                        .approvedBy(SYSTEM_NAME)
                                         .transactionCategory(TRANSACTION_CATEGORY)
                                         .loanContractId(loan.getLoanId().toString())
                                         .transactionSource(TRANSACTION_SOURCE)

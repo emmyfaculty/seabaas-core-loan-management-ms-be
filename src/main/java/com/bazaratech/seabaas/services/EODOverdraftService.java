@@ -1,9 +1,7 @@
 package com.bazaratech.seabaas.services;
 
 import com.bazaratech.seabaas.client.account.balances.OpeningAndCloseingBalanceClient;
-import com.bazaratech.seabaas.client.account.management.AccountManagementClient;
-import com.bazaratech.seabaas.client.account.management.AccountUpdateRequestDto;
-import com.bazaratech.seabaas.client.account.management.AccountUpdateResponseDto;
+import com.bazaratech.seabaas.client.account.management.*;
 import com.bazaratech.seabaas.client.account.retriever.AccountRetrieverClient;
 import com.bazaratech.seabaas.client.account.retriever.AccountRetrieverResponseDto;
 import com.bazaratech.seabaas.client.eod.EndofCycleNotification.EODActivityEndNotificationClient;
@@ -95,7 +93,6 @@ public class EODOverdraftService {
         int totalRepaymentSkippedCount = 0;
 
         private final String branchCode = "HQ";
-        private final String SYSTEM_NAME = "loan management service";
 
         public EODOverdraftService(RetrieveProductCreditFactoryDetails productDetails,
                         OverdraftContractRepository overdraftContractRepository,
@@ -519,19 +516,18 @@ public class EODOverdraftService {
                                                 log.info("Overdraft Tenure expiry | Overdraft session tenor has ended");
 
                                                 // update account overdraft limit to zero to prevent further withdrawals
-                                                AccountUpdateRequestDto accountUpdateRequestDto = new AccountUpdateRequestDto();
-                                                accountUpdateRequestDto.setAccountUuid(
-                                                                overdraftContract.getAccountUUID()
-                                                                                .toString());
-                                                accountUpdateRequestDto.setOverdraftLimit(BigDecimal.ZERO);
+                                                ExpireOverdraftRequestDto expireOverdraftRequestDto = ExpireOverdraftRequestDto.builder()
+                                                        .accountNo(overdraftContract.getAccountNumber())
+                                                        .build();
 
                                                 // token = CommonUtil.prependBearerToAccessToken(token);
-                                                log.info("Overdraft Tenure expiry | Account Update Request: {}",
-                                                                objectMapper.writeValueAsString(
-                                                                                accountUpdateRequestDto));
-                                                ResponseEntity<AccountUpdateResponseDto> response = accountManagementClient
-                                                                .updateAccount(accountUpdateRequestDto,
-                                                                                CommonUtil.getCurrentUserToken());
+                                                log.info("Overdraft Tenure expiry | Expire Overdraft Request: {}",
+                                                        objectMapper.writeValueAsString(
+                                                                expireOverdraftRequestDto));
+
+                                                ResponseEntity<ExpireOverdraftResponseDto> response = accountManagementClient
+                                                        .expireOverdraft(expireOverdraftRequestDto,
+                                                                                CommonUtil.prependBearerToAccessToken(CommonUtil.getCurrentUserToken()));
 
                                                 log.info("Overdraft Tenure expiry | Account Update Response: {}",
                                                                 objectMapper.writeValueAsString(
@@ -543,19 +539,17 @@ public class EODOverdraftService {
                                                         // Leave session active but prevent customer from making
                                                         // further
                                                         // withdrawals
-                                                        AccountUpdateRequestDto accountUpdateRequestDto = new AccountUpdateRequestDto();
-                                                        accountUpdateRequestDto.setAccountUuid(
-                                                                        overdraftContract.getAccountUUID()
-                                                                                        .toString());
-                                                        accountUpdateRequestDto.setOverdraftLimit(BigDecimal.ZERO);
+                                                        ExpireOverdraftRequestDto expireOverdraftRequestDto = ExpireOverdraftRequestDto.builder()
+                                                                .accountNo(overdraftContract.getAccountNumber())
+                                                                .build();
 
                                                         // token = CommonUtil.prependBearerToAccessToken(token);
                                                         log.info("Overdraft Create | Account Update Request: {}",
                                                                         objectMapper.writeValueAsString(
-                                                                                        accountUpdateRequestDto));
-                                                        ResponseEntity<AccountUpdateResponseDto> response = accountManagementClient
-                                                                        .updateAccount(accountUpdateRequestDto,
-                                                                                        CommonUtil.getCurrentUserToken());
+                                                                                expireOverdraftRequestDto));
+                                                        ResponseEntity<ExpireOverdraftResponseDto> response = accountManagementClient
+                                                                .expireOverdraft(expireOverdraftRequestDto,
+                                                                        CommonUtil.prependBearerToAccessToken(CommonUtil.getCurrentUserToken()));
 
                                                         log.info("Overdraft Tenure expiry | Account Update Response: {}",
                                                                         objectMapper.writeValueAsString(
@@ -629,23 +623,21 @@ public class EODOverdraftService {
                                         } else {
 
                                                 // update account overdraft limit to zero to prevent further withdrawals
-                                                AccountUpdateRequestDto accountUpdateRequestDto = new AccountUpdateRequestDto();
-                                                accountUpdateRequestDto.setAccountUuid(
-                                                                overdraftContract.getAccountUUID()
-                                                                                .toString());
-                                                accountUpdateRequestDto.setOverdraftLimit(BigDecimal.ZERO);
+                                                ExpireOverdraftRequestDto expireOverdraftRequestDto = ExpireOverdraftRequestDto.builder()
+                                                        .accountNo(overdraftContract.getAccountNumber())
+                                                        .build();
 
                                                 // token = CommonUtil.prependBearerToAccessToken(token);
-                                                log.info("Overdraft Tenure expiry | Account Update Request: {}",
-                                                                objectMapper.writeValueAsString(
-                                                                                accountUpdateRequestDto));
-                                                ResponseEntity<AccountUpdateResponseDto> responseAccount = accountManagementClient
-                                                                .updateAccount(accountUpdateRequestDto,
-                                                                                CommonUtil.getCurrentUserToken());
+                                                log.info("Overdraft Create | Account Update Request: {}",
+                                                        objectMapper.writeValueAsString(
+                                                                expireOverdraftRequestDto));
+                                                ResponseEntity<ExpireOverdraftResponseDto> response2 = accountManagementClient
+                                                        .expireOverdraft(expireOverdraftRequestDto,
+                                                                CommonUtil.prependBearerToAccessToken(CommonUtil.getCurrentUserToken()));
 
                                                 log.info("Overdraft Tenure expiry | Account Update Response: {}",
-                                                                objectMapper.writeValueAsString(
-                                                                                responseAccount));
+                                                        objectMapper.writeValueAsString(
+                                                                response2));
 
                                         }
 
@@ -1238,8 +1230,8 @@ public class EODOverdraftService {
 
                         TransactionJournalDto transactionJournalDto = TransactionJournalDto.builder()
                                         .requestId(UUID.randomUUID().toString())
-                                        .initiatedBy(overdraft.getInitiatedByName())
-                                        .approvedBy(overdraft.getApprovedByName())
+                                        .initiatedBy(SYSTEM_NAME)
+                                        .approvedBy(SYSTEM_NAME)
                                         .transactionCategory(TRANSACTION_CATEGORY)
                                         .loanContractId(overdraft.getId().toString())
                                         .transactionSource(TRANSACTION_SOURCE)
