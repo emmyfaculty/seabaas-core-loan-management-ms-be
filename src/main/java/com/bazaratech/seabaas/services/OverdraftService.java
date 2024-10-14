@@ -404,6 +404,70 @@ public class OverdraftService {
                             : overdraftContract.getInterestRate());
             overdraftContract.setOverdraftRolloverSpecification(overdraftContractDto.getRolloverSpecification());
 
+            // calculating charges and taxes for overdraft modification
+            if (overdraftContractDto.getCharges() != null && overdraftContractDto.getCharges().getCharges() != null) {
+                overdraftContractDto.getCharges().getCharges().forEach(charge -> {
+
+                    if (charge.getAccountingEventType().equals(AccountEventEnum.OverdraftMapping)) {
+                        BigDecimal chargeAmount = BigDecimal.ZERO;
+
+                        if (charge.getChargeValue() != null && !charge.getChargeValue().isEmpty() && charge
+                                .getChargeValue().get(0).getCharge_amount_type().equals(ChargeType.PERCENTAGE)) {
+
+                            //Validate percentage charge is between 0.1 - 100
+                            BigDecimal chargeRate = charge.getChargeValue().get(0).getCharge_amount();
+
+                            if(chargeRate.compareTo(BigDecimal.valueOf(0.1)) < 0 && chargeRate.compareTo(BigDecimal.valueOf(100)) > 0) {
+                                throw new InternalErrorException(String.format("Invalid overdraft percentage charge rate %.2f provided", chargeRate));
+                            }
+
+                            chargeAmount = overdraftContract.getMaxPrincipalLimit().multiply(
+                                    chargeRate.divide(new BigDecimal(100), 2, RoundingMode.HALF_DOWN));
+                        } else if (charge.getChargeValue() != null && !charge.getChargeValue().isEmpty()
+                                && charge.getChargeValue().get(0).getCharge_amount_type().equals(ChargeType.FIXED)) {
+                            chargeAmount = charge.getChargeValue().get(0).getCharge_amount();
+                        }
+
+                        try {
+                            if (charge.getImpactedLedgers() != null && !charge.getImpactedLedgers().isEmpty()
+                                    && chargeAmount.compareTo(BigDecimal.ZERO) > 0) {
+                                postJournalMappingCharges(overdraftContract, chargeAmount,
+                                        charge.getImpactedLedgers().get(0).getLedgerCode());
+                            }
+                        } catch (Exception e) {
+                            log.error("Overdraft Create | Exception: ", e);
+                            throw new InternalErrorException(
+                                    " Error posting journal for overdraft contract mapping (Charges): "
+                                            + e.getLocalizedMessage());
+                        }
+
+                        // get charge for tax
+                        try {
+                            if (charge.getChargeApplicableTaxArray() != null
+                                    && !charge.getChargeApplicableTaxArray().isEmpty()) {
+                                for (ChargeApplicableTaxDto tax : charge.getChargeApplicableTaxArray()) {
+                                    TaxResponseBodyDto taxResponseBodyDto = taxDetailRetriever.retrieveTaxDetails(
+                                            tax.getTaxId().toString(),
+                                            CommonUtil.prependBearerToAccessToken(CommonUtil.getCurrentUserToken()));
+
+                                    postJournalMappingTaxes(overdraftContract, taxResponseBodyDto,
+                                            CommonUtil.prependBearerToAccessToken(CommonUtil.getCurrentUserToken()), chargeAmount);
+
+                                }
+                            }
+                        } catch (Exception e) {
+                            log.error("Overdraft Create | Exception: ", e);
+                            throw new InternalErrorException(
+                                    " Error posting journal for overdraft contract mapping (Taxes): "
+                                            + e.getLocalizedMessage());
+                        }
+
+                    }
+
+                });
+            }
+
+
             overdraftContractRepository.save(overdraftContract);
         } else {
             throw new InternalErrorException("Overdraft contract not found");
