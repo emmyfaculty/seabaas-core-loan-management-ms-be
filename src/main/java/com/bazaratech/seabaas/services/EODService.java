@@ -333,22 +333,24 @@ public class EODService {
 
                         BigDecimal oldPenalty = schedule.getPenalty() != null ? schedule.getPenalty() : BigDecimal.ZERO;
 
-                        BigDecimal penalty = BigDecimal.valueOf(productResponseDto.getResponseData()
-                                        .getChargeAndTaxResponse().getInterestRate()
-                                        / 100)
-                                .multiply(schedule.getPrincipal().add(schedule.getInterestAccrued())
-                                        .subtract(schedule.getPrincipalPaid()))
-                                .multiply(daysPastDue);
-                        schedule.setPenalty(penalty.add(oldPenalty));
-                        loanRepaymentScheduleRepository.save(schedule);
+                        //Turn off penalty accrual for now
+                        if(productResponseDto.getResponseData().isHasPenalty() && false) {
+                                BigDecimal penalty = BigDecimal.valueOf(productResponseDto.getResponseData()
+                                                .getChargeAndTaxResponse().getInterestRate()
+                                                / 100)
+                                        .multiply(schedule.getPrincipal().subtract(schedule.getPrincipalPaid()))
+                                        .multiply(daysPastDue);
+                                schedule.setPenalty(penalty.add(oldPenalty));
+                                loanRepaymentScheduleRepository.save(schedule);
 
-                        Optional<AccountingEntryDto> accountingEntry = CommonUtil
+                                Optional<AccountingEntryDto> accountingEntry = CommonUtil
                                         .findAccountingEntryByEventName(
-                                                        productResponseDto.getResponseData()
-                                                                        .getAccountingEntry(),
-                                                        AccountEventEnum.PenaltyAccrual);
-                        if(penalty.compareTo(BigDecimal.ZERO) > 0) {
-                                postPenaltyAccrualJournal(loan, penalty, accessToken, accountingEntry.get());
+                                                productResponseDto.getResponseData()
+                                                        .getAccountingEntry(),
+                                                AccountEventEnum.PenaltyAccrual);
+                                if(penalty.compareTo(BigDecimal.ZERO) > 0) {
+                                        postPenaltyAccrualJournal(loan, penalty, accessToken, accountingEntry.get());
+                                }
                         }
                 }
 
