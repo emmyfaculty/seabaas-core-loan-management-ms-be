@@ -693,7 +693,7 @@ public class OverdraftService {
             if (OverdraftContractStatus.CLOSED.equals(overdraftContract.getStatus())
                     || OverdraftContractStatus.EXPIRED.equals(overdraftContract.getStatus())) {
                 throw new InsufficientFundsException("Overdraft contract is invalid");
-            } else if (OverdraftContractStatus.INACTIVE.equals(overdraftContract.getStatus())) {
+            } else if (OverdraftContractStatus.INACTIVE.equals(overdraftContract.getStatus()) && newOverdraftTransaction.getTransactionType().toString().equals("Withdrawal")) {
                 overdraftContract.setStatus(OverdraftContractStatus.ACTIVE);
                 overdraftContractRepository.save(overdraftContract);
             }
