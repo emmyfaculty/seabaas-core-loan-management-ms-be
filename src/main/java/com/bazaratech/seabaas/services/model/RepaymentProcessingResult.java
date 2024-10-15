@@ -22,7 +22,9 @@ public class RepaymentProcessingResult {
     private String message;
 
     public void appendMessage(String newMessage) {
-
-        this.message = String.join(this.message, "\n", newMessage);
+        if(this.message == null) {
+            this.message = "";
+        }
+        this.message = String.join( "\n", this.message, newMessage);
     }
 }
