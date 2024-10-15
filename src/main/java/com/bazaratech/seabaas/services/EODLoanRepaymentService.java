@@ -855,7 +855,7 @@ public class EODLoanRepaymentService {
                                                 eodErrorMessage.append(String.format(
                                                         "\nEodActivitiesService | Error paying partial principal and full interest for loan ID [ %s ] | %s",
                                                         loan.getLoanAccount(),
-                                                        CommonUtil.getStackTraceAsString(e, 4)));
+                                                        CommonUtil.getStackTraceAsString(e, 100)));
 
                                                 throw new InternalErrorException(eodErrorMessage.toString());
                                         }
