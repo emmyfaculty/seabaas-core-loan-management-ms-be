@@ -1176,7 +1176,9 @@ public class CommonUtil {
                                           LoanDto loan) {
         // Initialize the total disbursed amounts
         boolean isValidationSuccess = true;
-        BigDecimal totalDisbursedAmounts;
+
+        //:TODO return validation success for now
+        /*BigDecimal totalDisbursedAmounts;
 
         try {
             // Get portfolio limit and product ID
@@ -1251,7 +1253,7 @@ public class CommonUtil {
             }
         } catch (Exception e) {
             log.error("CommonUtil | validatePortfolioLimit | Exception: {}", e.getLocalizedMessage(), e);
-        }
+        }*/
 
         return isValidationSuccess;
     }
