@@ -676,18 +676,18 @@ public class EODLoanRepaymentService {
                                                         + loan.getLoanId() + "]");
 
                                         try {
-                                                if (totalPenalty.compareTo(BigDecimal.ZERO) > 0) {
+                                                if (totalPenalty != null && totalPenalty.compareTo(BigDecimal.ZERO) > 0) {
                                                         RepaymentTransactionProcessingResult penaltyPaymentResult = postPenaltyPaymentJournal(
                                                                 loan, schedule, totalPenalty, productResponseDto);
 
 
-                                                        if (penaltyPaymentResult.getJournalResponseStatus() != null &&
+                                                        if (penaltyPaymentResult != null && penaltyPaymentResult.getJournalResponseStatus() != null &&
                                                                 !penaltyPaymentResult.getJournalResponseStatus().is_posting_success()) {
                                                                 throw new LoanRepaymentException(penaltyPaymentResult.getEodMessage() + " | request: " + objectMapper.writeValueAsString(penaltyPaymentResult.getTransactionJournal()) +
                                                                         ", response: " + penaltyPaymentResult.getJournalResponseStatus().getJournal_response_body());
                                                         }
 
-                                                        repaymentResult.appendMessage(penaltyPaymentResult.getEodMessage());
+                                                        repaymentResult.appendMessage(penaltyPaymentResult.getEodMessage() != null  ? penaltyPaymentResult.getEodMessage() : "");
                                                         repaymentResult.setPenaltyRepaymentAmount(totalPenalty);
 
                                                         schedule.setPenaltyPaid(schedule.getPenaltyPaid() != null ? schedule.getPenaltyPaid().add(totalPenalty) : totalPenalty);
@@ -695,7 +695,7 @@ public class EODLoanRepaymentService {
 
                                                 }
 
-                                                if (totalRepaymentAmount.compareTo(BigDecimal.ZERO) > 0) {
+                                                if (totalRepaymentAmount != null && totalRepaymentAmount.compareTo(BigDecimal.ZERO) > 0) {
 
                                                         RepaymentTransactionProcessingResult result = null;
 
@@ -756,7 +756,7 @@ public class EODLoanRepaymentService {
                                         try {
                                                 BigDecimal penaltyPaid = BigDecimal.ZERO;
 
-                                                if (totalPenalty.compareTo(BigDecimal.ZERO) > 0) {
+                                                if (totalPenalty != null && totalPenalty.compareTo(BigDecimal.ZERO) > 0) {
                                                         RepaymentTransactionProcessingResult penaltyPaymentResult = null;
 
                                                         if(customerAvailableBalance.compareTo(totalPenalty) > 0) {
@@ -769,7 +769,7 @@ public class EODLoanRepaymentService {
                                                                 penaltyPaid = customerAvailableBalance;
                                                         }
 
-                                                        repaymentResult.appendMessage(penaltyPaymentResult.getEodMessage());
+                                                        repaymentResult.appendMessage(penaltyPaymentResult.getEodMessage() != null ? penaltyPaymentResult.getEodMessage() : "");
                                                         repaymentResult.setPenaltyRepaymentAmount(penaltyPaid);
 
                                                         schedule.setPenaltyPaid(schedule.getPenaltyPaid() != null ? schedule.getPenaltyPaid().add(penaltyPaid) : penaltyPaid);
