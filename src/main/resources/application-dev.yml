@@ -22,6 +22,7 @@ client:
         internal-account-opening-uri: ${INTERNAL_ACCOUNT_OPENING_URI:/accountopening/openinternalAccount}
         journal-reversal-uri: ${JOURNAL_REVERSAL_URI:/postjournal/reversal}
         auth-service-endpoint: ${AUTH_SERVICE_API_URL:https://dev-retailcore-auth-api.sterling.ng}
+        auth-login-uri: ${AUTH_LOGIN_URI:/api/v1/auth/login/}
         token-decode-uri: ${TOKEN_DECODE_URI:/api/v1/auth/decode}
         token-validator-uri: ${TOKEN_VALIDATOR_URI:/api/v1/auth/token/verify/}
         transaction-enquiries-endpoint: ${CAMS_TRANSACTIONS_API_URL:https://peerless-seabaas-transactionenquiries.sterling.ng}
@@ -200,6 +201,15 @@ notifications:
             loan-disbursement-customer-template: ${LOAN_DISBURSEMENT_CUSTOMER_TEMPLATE:loan-disbursement}
             loan-modified-template: ${LOAN_MODIFIED_TEMPLATE:loan-modified-template}
             loan-restructure-template: ${LOAN_RESTRUCTURE_TEMPLATE:loan-restructure}
+            loan-repayment-reminder-due-in-three-days-template: ${LOAN_REPAYMENT_REMINDER_DUE_IN_3_DAYS_TEMPLATE:loan-repayment-reminder-due-in-three-days}
+            loan-repayment-reminder-due-in-five-days-template: ${LOAN_REPAYMENT_REMINDER_DUE_IN_5_DAYS_TEMPLATE:loan-repayment-reminder-due-in-five-days}
+            loan-repayment-reminder-due-in-seven-days-template: ${LOAN_REPAYMENT_REMINDER_DUE_IN_7_DAYS_TEMPLATE:loan-repayment-reminder-due-in-seven-days}
+            loan-repayment-penal-application-on-missed-repayment-template: ${LOAN_REPAYMENT_PENAL_INTEREST_ON_MISSED_REPAYMENT_REMINDER_TEMPLATE:loan-repayme}
     in-app:
         new-loans-req-msg-template: ${NEW_LOANS_REQ_MSG_TEMPLATE:Hello, you have %s new loan request assigned to you} # %s is placeholder for total number of requests assigned for review
         loans-pending-approval-msg-template: ${LOANS_PENDING_APPROVAL_MSG_TEMPLATE:Hello, %s loan request(s) have been approved.} # %s is placeholder for total number of requests assigned for approval
+
+credentials:
+    system-account:
+        username: ${SYSTEM_USER:loanmgt@seabaas.system}
+        password: ${SYSTEM_PASSWORD:Loanmgt@@5}

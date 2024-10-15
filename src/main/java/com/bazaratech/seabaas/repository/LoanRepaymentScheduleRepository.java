@@ -7,6 +7,8 @@ import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
+import com.bazaratech.seabaas.dto.DueLoanRepaymentDto;
+import com.bazaratech.seabaas.enums.LoanActivityState;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
@@ -43,6 +45,20 @@ public interface LoanRepaymentScheduleRepository extends JpaRepository<LoanRepay
     List<LoanRepaymentScheduleModel> findByLoanIdAndDueDateBefore(UUID loanId, LocalDateTime now);
 
     Iterable<LoanModel> findAllByPaymentStatus(LoanRepaymentStatus status);
+
+    @Query("SELECT new com.bazaratech.seabaas.dto.DueLoanRepaymentDto(loan.loanId, status, paymentStatus, lr.id, lr.gracePeriod, customerName, dueDate,  lr.principal, interest, fees, totalAmount, emails)" +
+            " from LoanRepaymentScheduleModel lr " +
+            "            inner join LoanModel loan on loan.loanId = lr.loanId" +
+            "            where paymentStatus = :status AND lr.dueDate = :dueDate " +
+            " AND loan.applicationStage = :application_stage")
+    List<DueLoanRepaymentDto> findAllByPaymentStatusAndDueDate(@Param("status") LoanRepaymentStatus status, @Param("dueDate") LocalDate dueDate, @Param("application_stage") LoanActivityState application_stage);
+
+    @Query("SELECT new com.bazaratech.seabaas.dto.DueLoanRepaymentDto(loan.loanId, status, paymentStatus, lr.id, lr.gracePeriod, customerName, dueDate,  lr.principal, interest, fees, totalAmount, emails) " +
+            " from LoanRepaymentScheduleModel lr " +
+            "            inner join LoanModel loan on loan.loanId = lr.loanId" +
+            "            where lr.gracePeriod = :threeDaysPastRepaymentDate AND lr.paymentStatus IN :status " +
+            " AND loan.applicationStage = :application_stage")
+    List<DueLoanRepaymentDto> findAllByPaymentStatusesAndDueDate(@Param("status") List<String> statuses, @Param("threeDaysPastRepaymentDate") LocalDate threeDaysPastRepaymentDate, @Param("application_stage") LoanActivityState application_stage);
 
     @Query("from LoanRepaymentScheduleModel where paymentStatus != 'PAID' and loanId = ?1 order by dueDate desc limit 1")
     LoanRepaymentScheduleModel findOldestUnpaidSchedule(UUID loanId);

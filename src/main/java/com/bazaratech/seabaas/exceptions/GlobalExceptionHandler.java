@@ -183,4 +183,13 @@ public class GlobalExceptionHandler {
         exception.printStackTrace(printWriter);
         return new ResponseEntity<>(new ErrorResponse(exception.getHttpStatus(),exception.getMessage()),exception.getHttpStatus());
     }
+
+    @ExceptionHandler(com.bazaratech.seabaas.exceptions.AuthenticationException.class)
+    public ResponseEntity<ErrorResponse> handleAuthenticationExceptions(com.bazaratech.seabaas.exceptions.AuthenticationException exception) {
+        log.error("An exception occurred -- {}", exception.getLocalizedMessage(), exception);
+        StringWriter stringWriter = new StringWriter();
+        PrintWriter printWriter = new PrintWriter(stringWriter);
+        exception.printStackTrace(printWriter);
+        return new ResponseEntity<>(new ErrorResponse(exception.getHttpStatus(),exception.getMessage()),exception.getHttpStatus());
+    }
 }

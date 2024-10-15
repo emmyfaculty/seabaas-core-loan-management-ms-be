@@ -9,7 +9,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestHeader;
 
 @FeignClient(name = "auth-api", url = "${client.integrations.auth-service-endpoint}", configuration = FeignClientConfig.class)
-public interface AuthTokenValidator {
+public interface AuthTokenValidatorClient {
     @PostMapping(value = "${client.integrations.token-validator-uri}", consumes = MediaType.APPLICATION_JSON_VALUE,
             produces = MediaType.APPLICATION_JSON_VALUE)
     ResponseEntity<TokenValidatorResponse> validateAuthToken(@RequestBody TokenValidatorRequest request, @RequestHeader("ServiceKey") String serviceKey);
