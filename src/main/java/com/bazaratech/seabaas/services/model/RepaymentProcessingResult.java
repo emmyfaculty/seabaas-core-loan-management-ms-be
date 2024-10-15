@@ -25,6 +25,6 @@ public class RepaymentProcessingResult {
         if(this.message == null) {
             this.message = "";
         }
-        this.message = String.join( "\n", message, newMessage);
+        this.message = String.join( "\n", this.message, newMessage);
     }
 }
