@@ -19,7 +19,7 @@ import java.util.List;
 @Repository
 public interface OverdraftContractRepository extends JpaRepository<OverdraftContractModel, UUID> {
 
-        Optional<OverdraftContractModel> findByAccountUUID(UUID accountUUID);
+        List<OverdraftContractModel> findByAccountUUIDOrderByDateUpdatedDesc(UUID accountUUID);
 
         Optional<OverdraftContractModel> findByAccountUUIDAndStatus(UUID accountUUID, OverdraftContractStatus status);
 

@@ -621,6 +621,12 @@ public class OverdraftService {
         return !results.isEmpty() ? results.get(0) : null;
     }
 
+    public OverdraftContractModel getLatestOverdraftContract(UUID accountUUID) {
+        List<OverdraftContractModel> results = overdraftContractRepository.findByAccountUUIDOrderByDateUpdatedDesc(accountUUID);
+
+        return !results.isEmpty() ? results.get(0) : null;
+    }
+
     public List<OverdraftTransactionModel> getOverdraftTransactions(UUID OverdraftSessionId) {
         return (List<OverdraftTransactionModel>) overdraftTransactionRepository
                 .findByOverdraftSessionId(OverdraftSessionId);
