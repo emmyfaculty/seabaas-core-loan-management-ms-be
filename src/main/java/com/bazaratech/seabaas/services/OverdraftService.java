@@ -236,7 +236,7 @@ public class OverdraftService {
                             }
 
                             chargeAmount = overdraftContractModel.getMaxPrincipalLimit().multiply(
-                                    chargeRate.divide(new BigDecimal(100), 2, RoundingMode.HALF_DOWN));
+                                    chargeRate).divide(new BigDecimal(100), 2, RoundingMode.HALF_DOWN);
                         } else if (charge.getChargeValue() != null && !charge.getChargeValue().isEmpty()
                                 && charge.getChargeValue().get(0).getCharge_amount_type().equals(ChargeType.FIXED)) {
                             chargeAmount = charge.getChargeValue().get(0).getCharge_amount();

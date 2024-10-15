@@ -351,7 +351,6 @@ public class EODService {
                                 if(penalty.compareTo(BigDecimal.ZERO) > 0) {
                                         postPenaltyAccrualJournal(loan, penalty, accessToken, accountingEntry.get());
                                 }
-
                         }
                 }
 
