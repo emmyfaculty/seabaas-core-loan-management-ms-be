@@ -228,10 +228,10 @@ public class OverdraftService {
                         if (charge.getChargeValue() != null && !charge.getChargeValue().isEmpty() && charge
                                 .getChargeValue().get(0).getCharge_amount_type().equals(ChargeType.PERCENTAGE)) {
 
-                            //Validate percentage charge is between 0.1 - 100
+                            //Validate percentage charge is between 0.01 - 100
                             BigDecimal chargeRate = charge.getChargeValue().get(0).getCharge_amount();
 
-                            if(chargeRate.compareTo(BigDecimal.valueOf(0.1)) < 0 && chargeRate.compareTo(BigDecimal.valueOf(100)) > 0) {
+                            if(chargeRate.compareTo(BigDecimal.valueOf(0.01)) < 0 && chargeRate.compareTo(BigDecimal.valueOf(100)) > 0) {
                                 throw new InternalErrorException(String.format("Invalid overdraft percentage charge rate %.2f provided", chargeRate));
                             }
 
