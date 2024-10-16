@@ -212,11 +212,11 @@ public class EODLoanRepaymentService {
                                                         eodRepaymentRecord.setRepaymentDate(LocalDateTime.now());
                                                         eodRepaymentRecord.setRepaymentScheduleId(dueLoanRepayment.getId());
                                                         eodRepaymentRecord.setAmount(dueLoanRepayment.getTotalAmount());
-                                                        eodRepaymentRecord.setStatus(repaymentResult.getStatus().name());
+                                                        eodRepaymentRecord.setStatus(repaymentResult.getStatus().getReturnedStatus());
                                                         eodRepaymentRecord.setDescription(objectMapper.writeValueAsString(repaymentResult));
                                                         eodRecordRepository.save(eodRepaymentRecord);
 
-                                                        eodLogDataDto.setActivityStatus(repaymentResult.getStatus().name());
+                                                        eodLogDataDto.setActivityStatus(repaymentResult.getStatus().getReturnedStatus());
                                                         eodLogDataDto.setTotalSuccessful(1);
                                                         eodLogDataDto.setLogMessage(String.format("Loan Repayment for %s: %s",
 
@@ -377,7 +377,7 @@ public class EODLoanRepaymentService {
                                         schedule.setTotalAmountPaid(totalAmountPaid);
                                 }
                                 if(schedule.getPenaltyPaid() != null) {
-                                        totalAmountPaid = totalAmountPaid.add(schedule.getPenalty());
+                                        totalAmountPaid = totalAmountPaid.add(schedule.getPenaltyPaid());
                                         schedule.setTotalAmountPaid(totalAmountPaid);
                                 }
 
@@ -703,7 +703,7 @@ public class EODLoanRepaymentService {
                                                                 result = postPrincipalAndInterestPaymentJournal(
                                                                         loan, schedule, roundBigDecimalAmount(totalPrincipalOwed), roundBigDecimalAmount(totalInterestOwed), productResponseDto, false);
 
-                                                        } else if (totalPrincipalOwed.compareTo(BigDecimal.ZERO) > 0) {
+                                                        } else if (CommonUtil.bigDecimalFuzzyCompare(totalPrincipalOwed, BigDecimal.ZERO, BigDecimal.valueOf(0.01)) > 0) {
                                                                 result = postPrincipalPaymentJournal(
                                                                         loan, schedule, roundBigDecimalAmount(totalPrincipalOwed), productResponseDto);
 
@@ -783,12 +783,12 @@ public class EODLoanRepaymentService {
                                                 BigDecimal partialPrincipalPayment = balanceAfterPenalty
                                                         .subtract(totalInterestOwed);
 
-                                                RepaymentTransactionProcessingResult result = new RepaymentTransactionProcessingResult();
+                                                RepaymentTransactionProcessingResult result = null;
 
                                                 BigDecimal interestPaid = BigDecimal.ZERO;
                                                 BigDecimal principalPaid = BigDecimal.ZERO;
 
-                                                if (balanceAfterPenalty.compareTo(BigDecimal.ZERO) > 0) {
+                                                if (CommonUtil.bigDecimalFuzzyCompare(balanceAfterPenalty, BigDecimal.ZERO, BigDecimal.valueOf(0.01)) > 0) {
                                                         //Only take principal and interest only where there is value owed > 0 for both otherwise only interest is required
                                                         if(balanceAfterPenalty.compareTo(totalInterestOwed) > 0
                                                                         && totalInterestOwed.compareTo(BigDecimal.ZERO) > 0
@@ -818,16 +818,18 @@ public class EODLoanRepaymentService {
                                                                         loan, schedule, roundBigDecimalAmount(balanceAfterPenalty), productResponseDto);
                                                         }
 
-                                                        repaymentResult.setStatus(result.getEodStatus());
-                                                        repaymentResult.appendMessage(result.getEodMessage());
+                                                        if(result != null && result.getJournalResponseStatus() != null) {
+                                                                repaymentResult.setStatus(result.getEodStatus());
+                                                                repaymentResult.appendMessage(result.getEodMessage());
 
-                                                        repaymentResult.setTotalRepaymentAmount(customerAvailableBalance);
-                                                        repaymentResult.setPrincipalRepaymentAmount(principalPaid);
-                                                        repaymentResult.setInterestRepaymentAmount(interestPaid);
+                                                                repaymentResult.setTotalRepaymentAmount(customerAvailableBalance);
+                                                                repaymentResult.setPrincipalRepaymentAmount(principalPaid);
+                                                                repaymentResult.setInterestRepaymentAmount(interestPaid);
 
-                                                        schedule.setInterestPaid(schedule.getInterestPaid() != null ? schedule.getInterestPaid().add(interestPaid) : interestPaid);
-                                                        schedule.setTotalAmountPaid(schedule.getTotalAmountPaid() != null ? schedule.getTotalAmountPaid().add(customerAvailableBalance) : customerAvailableBalance);
-                                                        schedule.setPrincipalPaid(schedule.getPrincipalPaid() != null ? schedule.getPrincipalPaid().add(principalPaid) : principalPaid);
+                                                                schedule.setInterestPaid(schedule.getInterestPaid() != null ? schedule.getInterestPaid().add(interestPaid) : interestPaid);
+                                                                schedule.setTotalAmountPaid(schedule.getTotalAmountPaid() != null ? schedule.getTotalAmountPaid().add(customerAvailableBalance) : customerAvailableBalance);
+                                                                schedule.setPrincipalPaid(schedule.getPrincipalPaid() != null ? schedule.getPrincipalPaid().add(principalPaid) : principalPaid);
+                                                        }
 
                                                  //This means only penalty was taken
                                                 } else  if(penaltyPaid.compareTo(BigDecimal.ZERO) > 0){
