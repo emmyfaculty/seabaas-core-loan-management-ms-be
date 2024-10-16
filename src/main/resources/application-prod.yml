@@ -67,12 +67,12 @@ logging:
     level:
         com:
             bazaratech:
-                seabaas: DEBUG
-                client: DEBUG
+                seabaas: INFO
+                client: INFO
         org:
             springframework:
-                web: DEBUG
-                security: DEBUG
+                web: INFO
+                security: INFO
 params:
     account-opening:
         account-category: ${ACCOUNT_CATEGORY:2}
