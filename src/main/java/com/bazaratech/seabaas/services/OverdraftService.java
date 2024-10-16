@@ -325,6 +325,7 @@ public class OverdraftService {
             accountUpdateRequestDto.setIsLocked(false);
             accountUpdateRequestDto.setAccountType("OVERDRAFT");
             accountUpdateRequestDto.setOverdraftLimit(overdraftLimit);
+            accountUpdateRequestDto.setHasOverdraft(true);
 
             // token = CommonUtil.prependBearerToAccessToken(token);
             log.info("Overdraft Create | Account Update Request: {}",

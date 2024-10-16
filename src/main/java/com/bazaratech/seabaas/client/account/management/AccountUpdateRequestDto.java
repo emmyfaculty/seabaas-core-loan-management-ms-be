@@ -51,4 +51,7 @@ public class AccountUpdateRequestDto {
     @JsonProperty("overdraftLimit")
     private BigDecimal overdraftLimit;
 
+    @JsonProperty("hasOverDraft")
+    private Boolean hasOverdraft;
+
 }
