@@ -21,7 +21,7 @@ public class OverdraftContractStatusConverter implements AttributeConverter<Over
         try {
             // Try to match the string value from the database with the enum
             return OverdraftContractStatus.valueOf(dbData);
-        } catch (IllegalArgumentException | NullPointerException e) {
+        } catch (Exception e) {
             // If invalid value, default to a safe fallback value
             return OverdraftContractStatus.INACTIVE;
         }
