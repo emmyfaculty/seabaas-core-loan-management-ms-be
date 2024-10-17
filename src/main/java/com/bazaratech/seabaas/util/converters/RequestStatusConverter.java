@@ -21,7 +21,7 @@ public class RequestStatusConverter implements AttributeConverter<RequestStatusE
         try {
             // Try to match the string value from the database with the enum
             return RequestStatusEnum.valueOf(dbData);
-        } catch (IllegalArgumentException | NullPointerException e) {
+        } catch (Exception e) {
             // If invalid value, default to a safe fallback value
             return RequestStatusEnum.INACTIVE;
         }

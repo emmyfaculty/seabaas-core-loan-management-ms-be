@@ -21,7 +21,7 @@ public class DisbursementAccountSourceConverter implements AttributeConverter<Di
         try {
             // Try to match the string value from the database with the enum
             return DisbursementAccountSourceEnum.valueOf(dbData);
-        } catch (IllegalArgumentException | NullPointerException e) {
+        } catch (Exception e) {
             // If invalid value, default to a safe fallback value
             return DisbursementAccountSourceEnum.CUSTOMER_REPAYMENT_ACCOUNT;
         }
