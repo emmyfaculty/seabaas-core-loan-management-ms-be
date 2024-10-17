@@ -19,6 +19,7 @@ import com.bazaratech.seabaas.dto.response.JournalResponseStatus;
 import com.bazaratech.seabaas.enums.*;
 import com.bazaratech.seabaas.exceptions.LoanAccrualException;
 import com.bazaratech.seabaas.exceptions.LoanRepaymentException;
+import com.bazaratech.seabaas.exceptions.NotFoundException;
 import com.bazaratech.seabaas.model.*;
 import com.bazaratech.seabaas.repository.*;
 import com.bazaratech.seabaas.services.model.AccrualTransactionProcessingResult;
@@ -46,6 +47,7 @@ import java.util.*;
 import java.util.concurrent.CompletableFuture;
 import java.util.stream.Collectors;
 
+import static com.bazaratech.seabaas.util.CommonUtil.*;
 import static com.bazaratech.seabaas.util.Constants.*;
 import static com.bazaratech.seabaas.util.DateTimeUtil.getUTCDateTimeStamp;
 
@@ -66,6 +68,8 @@ public class EODInterestAccrualService {
         private final EODActivityLoggingClient eodActivityLoggingClient;
         private final EODActivityEndNotificationClient eoDActivityEndNotificationClient;
         private final KafkaProducerService kafkaProducer;
+        private final EODPenaltyRecordRepository eodPenaltyRecordRepository;
+
         int totalRepaymentCount = 0;
         int totalRepaymentProcessedCount = 0;
         int totalRepaymentSuccessCount = 0;
@@ -82,6 +86,7 @@ public class EODInterestAccrualService {
                         ObjectMapper objectMapper, LoanDisbursementService loanDisbursementService,
                         AccountRetrieverClient accountRetrieverClient,
                         AccountManagementClient accountManagementClient,
+                        EODPenaltyRecordRepository eodPenaltyRecordRepository,
                         EODActivityEndNotificationClient eoDActivityEndNotificationClient,
                         EODActivityLoggingClient eodActivityLoggingClient, KafkaProducerService kafkaProducer) {
                 this.eodAccrualRecordRepository = eodAccrualRecordRepository;
@@ -95,10 +100,12 @@ public class EODInterestAccrualService {
                 this.eodActivityLoggingClient = eodActivityLoggingClient;
                 this.eoDActivityEndNotificationClient = eoDActivityEndNotificationClient;
                 this.kafkaProducer = kafkaProducer;
+                this.eodPenaltyRecordRepository = eodPenaltyRecordRepository;
         }
 
         public void processInterestAccrualForDisbursedLoans(List<LoanModel> disbursedLoans,
                         EODRunTriggerDto eodRunTriggerDto, Map<UUID, ProductResponseDto> inMemoryProductCache) {
+
 
                 try {
 
@@ -118,7 +125,68 @@ public class EODInterestAccrualService {
                         final boolean[] executorIsLast = { false };
 
                         for (LoanModel loan : disbursedLoans) {
+
                                 CompletableFuture<Void> future = eodAsyncExecutor.submitCompletable(() -> {
+
+                                // ********* start updates loan schedule classification before accurals *******///
+                                
+                                List<LoanRepaymentScheduleModel> loanRepaymentSchedules = loanRepaymentScheduleRepository.findAllUnpaidSchedulesIncludeNotDueAndPartiallyPaidByLoanId(loan.getLoanId());
+
+                                if (!loanRepaymentSchedules.isEmpty() && loanRepaymentSchedules.stream().anyMatch(schedule -> schedule.getScheduleStartDate() == null )) {
+                                        updateLoanScheduleStartDates(loan.getLoanId(), loanRepaymentSchedules);
+                                }
+
+                                loanRepaymentSchedules
+                                                .forEach(schedule -> {
+                
+                                                        try {
+                                                                if ((schedule.getPrincipal().add(schedule.getInterest()))
+                                                                                .compareTo(BigDecimal.ZERO) == 0) {
+                
+                                                                        schedule.setPaymentStatus(LoanRepaymentStatus.PAID);
+                                                                        loanRepaymentScheduleRepository.save(schedule);
+                
+                                                                        log.info("EodActivitiesService | SCHEDULE SET TO PAID FOR BULLET LOAN | LOAN ID ["
+                                                                                + schedule.getLoanId()
+                                                                                + "]"
+                                                                                + " | SCHEDULE ID [" + schedule.getId() + "]");
+                
+                                                                } else {
+                
+                                                                        if ((schedule.getDueDate().isBefore(eodLogDataDtoTemplate.getCoreBankingDate()) || schedule.getDueDate().equals(eodLogDataDtoTemplate.getCoreBankingDate()))
+                                                                                        && schedule.getGracePeriod().isAfter(eodLogDataDtoTemplate.getCoreBankingDate())) {
+                
+                                                                                schedule.setPaymentStatus(LoanRepaymentStatus.DUE);
+                                                                                loanRepaymentScheduleRepository.save(schedule);
+                
+                
+                                                                                log.info("EodActivitiesService | SCHEDULE SET TO DUE | LOAN ID ["
+                                                                                        + schedule.getLoanId()
+                                                                                        + "]"
+                                                                                        + " | SCHEDULE ID [" + schedule.getId() + "]");
+                
+                                                                        } else if (schedule.getGracePeriod().isBefore(eodLogDataDtoTemplate.getCoreBankingDate())) {
+                
+                                                                                schedule.setPaymentStatus(LoanRepaymentStatus.LATE);
+                                                                                loanRepaymentScheduleRepository.save(schedule);
+                
+                                                                                calculatePenalties(schedule, inMemoryProductCache);
+                        
+                                                                                log.info("EodActivitiesService | SCHEDULE SET TO LATE | LOAN ID ["
+                                                                                        + schedule.getLoanId()
+                                                                                        + "]"
+                                                                                        + " | SCHEDULE ID [" + schedule.getId() + "]");
+                                                                        }
+                
+                                                                }
+                                                        } catch(Exception ex) {
+                                                                log.error("EodService | Error updating loan schedule status EodService | repayment schedule | {} | {}",
+                                                                        schedule.getId(), CommonUtil.getStackTraceAsString(ex, 4));
+                                                        }
+                
+                                                });
+                
+                                        // ********* end updates loan schedule classification before accurals *******///
 
                                         EODLogDataDto eodLogDataDto = new EODLogDataDto();
 
@@ -240,7 +308,6 @@ public class EODInterestAccrualService {
                          */
                         if ((accrualDate.isBefore(accrualStartDate) || accrualDate.equals(accrualStartDate))) {
                             return skipEODAccrualAlreadySuccessful(loan, eodLogDataDto, eodMessage);
-
                         }
 
                         // Get all repayment schedules due for accural
@@ -787,5 +854,226 @@ public class EODInterestAccrualService {
 
         public List<EODAccrualRecordModel> getRecords() {
                 return eodAccrualRecordRepository.findAll();
+        }
+
+                private void calculatePenalties(LoanRepaymentScheduleModel schedule, Map<UUID, ProductResponseDto> inMemoryProductCache) {
+
+                Optional<LoanModel> loanModelOptional = loanRepository.findById(schedule.getLoanId());
+                LoanModel loan = null;
+                if (!loanModelOptional.isPresent()) {
+                        throw new NotFoundException(String.format("EodActivitiesService | processPenalties | Loan Id %s not found",
+                                                        schedule.getLoanId()));
+                }
+                loan = loanModelOptional.get();
+
+                ProductResponseDto productResponseDto = null;
+
+                if(inMemoryProductCache.containsKey(loan.getProductId())) {
+                        productResponseDto = inMemoryProductCache.get(loan.getProductId());
+                } else {
+                        productResponseDto = productDetails.retrieveProductDetails(loan.getProductId());
+
+                        inMemoryProductCache.put(loan.getProductId(), productResponseDto);
+                }
+
+                String accessToken = CommonUtil.getCurrentUserToken();
+
+                // get account details for the repayment account
+                ResponseEntity<AccountRetrieverResponseDto> accountdetails = accountRetrieverClient
+                                .fetchAccountDetails(loan.getRepaymentAcct(),
+                                                CommonUtil.prependBearerToAccessToken(accessToken));
+
+                if (accountdetails.getBody().getValue() == null) {
+                        throw new NotFoundException("Account not found");
+                }
+
+
+
+                UUID accountUUID = accountdetails.getBody().getValue().getAccountUUID();
+
+                //taking out the PND for now
+
+                // try {
+                //         // set account to post no debit
+                //         AccountUpdateRequestDto accountUpdateRequestDto = new AccountUpdateRequestDto();
+                //         accountUpdateRequestDto.setAccountUuid(accountUUID.toString());
+                //         accountUpdateRequestDto.setPnd(true);
+
+                //         log.info("EodActivitiesService | Set account to POD: {}",
+                //                         objectMapper.writeValueAsString(accountUpdateRequestDto));
+                //         ResponseEntity<AccountUpdateResponseDto> response = accountManagementClient
+                //                         .updateAccount(accountUpdateRequestDto, accessToken);
+
+                // } catch (Exception e) {
+                //         log.error("EodActivitiesService | Error setting account to POD: {}", e.getMessage());
+                // }
+
+                if (productResponseDto.getResponseData().isHasPenalty()) {
+                        log.info("EodActivitiesService | CALCULATING LATE PENALTIES | LOAN ID [" + schedule.getLoanId()
+                                        + "]"
+                                        + " | SCHEDULE ID [" + schedule.getId() + "]");
+
+                        // calculate penalty
+                        // get number days between grace period and now
+                        // TODO: Penalty calculation (i.e. grace period) should be based on loan product configuration, this has been hardcoded for now till implementation is done on Credit factory
+                        
+                        EODAccrualRecordModel accrualRecordModel = eodAccrualRecordRepository
+                                        .findLastSuccessfulEODAccrual(loan.getLoanId())
+                                        .stream().findFirst().orElse(null);
+
+                        LocalDate accrualStartDate = accrualRecordModel != null ? accrualRecordModel.getAccrualDate() :
+                                                        loan.getLastEodDate() != null ? loan.getLastEodDate()
+                                                        : loan.getDisburseDate().toLocalDateTime().toLocalDate();
+
+                        BigDecimal daysPastDue = BigDecimal.valueOf(
+                                        ChronoUnit.DAYS.between(schedule.getGracePeriod() != null ? schedule.getGracePeriod() : schedule.getDueDate(), accrualStartDate));
+                        
+
+
+                        BigDecimal oldPenalty = schedule.getPenalty() != null ? schedule.getPenalty() : BigDecimal.ZERO;
+
+
+
+                        //Turn off penalty accrual for now
+                        if(productResponseDto.getResponseData().isHasPenalty()) {
+                                BigDecimal penalty = BigDecimal.valueOf(productResponseDto.getResponseData()
+                                                .getChargeAndTaxResponse().getInterestRate()
+                                                / 100)
+                                        .multiply(schedule.getPrincipal().subtract(schedule.getPrincipalPaid()))
+                                        .multiply(daysPastDue);
+                                schedule.setPenalty(penalty.add(oldPenalty));
+                                loanRepaymentScheduleRepository.save(schedule);
+
+                                Optional<AccountingEntryDto> accountingEntry = CommonUtil
+                                        .findAccountingEntryByEventName(
+                                                productResponseDto.getResponseData()
+                                                        .getAccountingEntry(),
+                                                AccountEventEnum.PenaltyAccrual);
+
+
+                                EODPenaltyRecordModel penaltyRecord = new EODPenaltyRecordModel();
+                                penaltyRecord.setLoanId(loan.getLoanId());
+                                penaltyRecord.setRepaymentScheduleId(schedule.getId());
+                                penaltyRecord.setAccrualDate(accrualStartDate);
+                                penaltyRecord.setPenalty(penalty);
+                                penaltyRecord.setStatus(EODStatusEnum.Successful);
+                                penaltyRecord.setDescription("Penalty Accrual for loan ID [" + loan.getLoanId() + "]");
+                                penaltyRecord.setPenaltyPrincipal(schedule.getPrincipal().subtract(schedule.getPrincipalPaid()));
+                                penaltyRecord.setDpd(daysPastDue.intValue());
+                                penaltyRecord.setPenalRate(BigDecimal.valueOf(productResponseDto.getResponseData()
+                                .getChargeAndTaxResponse().getInterestRate()
+                                / 100));
+
+
+                                eodPenaltyRecordRepository.save(penaltyRecord);
+
+
+                                if(penalty.compareTo(BigDecimal.ZERO) > 0) {
+                                // commented out for now
+                                       // postPenaltyAccrualJournal(loan, penalty, accessToken, accountingEntry.get());
+                                }
+                        }
+                }
+
+        }
+
+                private void postPenaltyAccrualJournal(LoanModel loan, BigDecimal penalty, String accessToken,
+                        AccountingEntryDto accountingEntry) {
+
+                List<TransactionJournalDto.CreditEntries> creditEntries = new ArrayList<>();
+                List<TransactionJournalDto.DebitEntries> debitEntries = new ArrayList<>();
+
+                try {
+
+                        accountingEntry.getAccountingEntryLedgers().forEach(ledger -> {
+                                if (ledger.getType().equalsIgnoreCase("DEBIT")) {
+                                        DebitEntries debitEntry = DebitEntries.builder()
+                                                        .debitAccountNumber(ledger.getAccountNumber())
+                                                        .debitNarration("Penalty Accrual - Loan "
+                                                                        + loan.getProductName() + " - Loan Ref "
+                                                                        + loan.getLoanAccount())
+                                                        .debitAmount(roundBigDecimalAmount(penalty))
+                                                        .build();
+
+                                        debitEntries.add(debitEntry);
+                                } else {
+                                        CreditEntries creditEntry = CreditEntries.builder()
+                                                        .creditAccountNumber(ledger.getAccountNumber())
+                                                        .creditNarration("Penalty Accrual - Loan "
+                                                                        + loan.getProductName() + " - Loan Ref "
+                                                                        + loan.getLoanAccount())
+                                                        .creditAmount(roundBigDecimalAmount(penalty))
+                                                        .build();
+
+                                        creditEntries.add(creditEntry);
+                                }
+                        });
+
+                        TransactionJournalDto transactionJournalDto = TransactionJournalDto.builder()
+                                        .requestId(UUID.randomUUID().toString())
+                                        .initiatedBy(SYSTEM_NAME)
+                                        .approvedBy(SYSTEM_NAME)
+                                        .transactionCategory(TRANSACTION_CATEGORY)
+                                        .loanContractId(loan.getLoanId().toString())
+                                        .transactionSource(TRANSACTION_SOURCE)
+                                        .transactionSubSource(TRANSACTION_SUBSOURCE)
+                                        .initiatedByBranchCode(loan.getInitiatorBranch())
+                                        .approvedByBranchCode(loan.getReviewerBranch())
+                                        .thirdPartySource(SYSTEM_NAME)
+                                        .currencyCode(loan.getCurrency())
+                                        .approvedDate(getUTCDateTimeStamp())
+                                        .initiatedDate(getUTCDateTimeStamp())
+                                        .valueDate(getUTCDateTimeStamp())
+                                        .loanContractId(loan.getLoanAccount())
+                                        .isFuture(false)
+                                        .isCrossCurrency(false)
+                                        .creditEntries(creditEntries)
+                                        .debitEntries(debitEntries)
+                                        .build();
+
+                        JournalResponseStatus response = loanDisbursementService
+                                        .postJournalEntry(transactionJournalDto);
+                        log.info("EodActivitiesService | Penalty accrual journal posted | ", response);
+
+                } catch (Exception e) {
+                        log.error("EodActivitiesService | Error processing penalty accrual | " + penalty + " ", e);
+
+                        throw e;
+                }
+        }
+
+
+
+        public void updateLoanScheduleStartDates(UUID loanId, List<LoanRepaymentScheduleModel> loanRepaymentSchedules) {
+
+                try {
+                        int index = 0;
+
+                        LoanModel loanDetail = loanRepository.findById(loanId).get();
+
+                        for (LoanRepaymentScheduleModel schedule : loanRepaymentSchedules) {
+                                if (index == 0) {
+                                        if (loanDetail.getDisburseDate() != null) {
+                                                schedule.setScheduleStartDate(loanDetail.getDisburseDate().toLocalDateTime().toLocalDate());
+                                        } else {
+                                                int daysCount = 0;
+                                                if (loanDetail.getRepaymentFrequency().equals(LoanRepaymentFrequency.CUSTOM)) {
+                                                        daysCount =  loanDetail.getCustomTenor() * CommonUtil.getCustomPeriodInDays(loanDetail.getCustomTenorDuration());
+                                                } else {
+                                                        daysCount = CommonUtil.getLoanTenorInDays(loanDetail.getTenorPeriod());
+                                                }
+                                                schedule.setScheduleStartDate(schedule.getDueDate().minusDays(daysCount));
+                                        }
+                                        loanRepaymentScheduleRepository.save(schedule);
+                                } else {
+                                        schedule.setScheduleStartDate(loanRepaymentSchedules.get(index - 1).getDueDate());
+                                        loanRepaymentScheduleRepository.save(schedule);
+                                }
+                                index++;
+                        }
+                } catch (Exception e) {
+                        log.error("Error updating loan schedule start date", e);
+                }
+                
         }
 }

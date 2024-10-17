@@ -28,7 +28,7 @@ public interface LoanRepaymentScheduleRepository extends JpaRepository<LoanRepay
     @Query("from LoanRepaymentScheduleModel where loanId = ?1 and isDeleted = false order by dueDate asc")
     List<LoanRepaymentScheduleModel> findByLoanIdOrderByDueDateAsc(UUID loanId);
 
-    @Query("from LoanRepaymentScheduleModel where paymentStatus in ('NOT_DUE','DUE', 'LATE', 'PARTIALLY_PAID') and loanId = ?1 and scheduleStartDate <= ?2 and isDeleted = false")
+    @Query("from LoanRepaymentScheduleModel where paymentStatus in ('NOT_DUE','DUE', 'LATE', 'PARTIALLY_PAID') and loanId = ?1 and scheduleStartDate <= ?2 and isDeleted = false ORDER BY dueDate ASC")
     List<LoanRepaymentScheduleModel> findByLoanIdAndScheduleStartDateAndPaymentStatus(UUID loanId, LocalDate scheduleStartDate);
 
     @Query("from LoanRepaymentScheduleModel where paymentStatus in ('DUE', 'LATE', 'PARTIALLY_PAID') and isDeleted = false")
@@ -39,6 +39,9 @@ public interface LoanRepaymentScheduleRepository extends JpaRepository<LoanRepay
 
     @Query("from LoanRepaymentScheduleModel where paymentStatus !='PAID' and isDeleted = false")
     List<LoanRepaymentScheduleModel> findAllUnpaidSchedulesIncludeNotDue();
+
+    @Query("from LoanRepaymentScheduleModel where paymentStatus !='PAID' and loanId = ?1 and isDeleted = false order by dueDate ASC") //Sort in desc order
+    List<LoanRepaymentScheduleModel> findAllUnpaidSchedulesIncludeNotDueAndPartiallyPaidByLoanId(UUID loanId);
 
     @Transactional
     @Modifying
@@ -51,7 +54,7 @@ public interface LoanRepaymentScheduleRepository extends JpaRepository<LoanRepay
     @Query("from LoanRepaymentScheduleModel where paymentStatus = ?1 and isDeleted = false")
     Iterable<LoanModel> findAllByPaymentStatus(LoanRepaymentStatus status);
 
-    @Query("from LoanRepaymentScheduleModel where paymentStatus != 'PAID' and loanId = ?1 order by dueDate desc limit 1")
+    @Query("from LoanRepaymentScheduleModel where paymentStatus != 'PAID' and loanId = ?1 order by dueDate ASC limit 1")
     LoanRepaymentScheduleModel findOldestUnpaidSchedule(UUID loanId);
 
     @Query("SELECT lr FROM LoanRepaymentScheduleModel lr  WHERE lr.paymentStatus IN ('LATE', 'DUE', 'PARTIALLY_PAID') AND lr.loanId = :loanId AND isDeleted = false AND lr.dueDate < :todayDate order by lr.dueDate ASC limit 1")
