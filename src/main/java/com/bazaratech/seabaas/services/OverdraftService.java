@@ -317,13 +317,7 @@ public class OverdraftService {
             AccountUpdateRequestDto accountUpdateRequestDto = new AccountUpdateRequestDto();
             accountUpdateRequestDto.setAccountUuid(accountUUID.toString());
             accountUpdateRequestDto.setLedgerDescription("Overdraft Contract creation");
-            accountUpdateRequestDto.setIsProductLedger(true);
-            accountUpdateRequestDto.setIsSystemEntry(true);
-            accountUpdateRequestDto.setPnd(false);
-            accountUpdateRequestDto.setPnc(false);
             accountUpdateRequestDto.setApprovedBy(userProfileDto.getFirstname() + " " + userProfileDto.getLastname());
-            accountUpdateRequestDto.setIsLocked(false);
-            accountUpdateRequestDto.setAccountType("OVERDRAFT");
             accountUpdateRequestDto.setOverdraftLimit(overdraftLimit);
             accountUpdateRequestDto.setHasOverdraft(true);
 
