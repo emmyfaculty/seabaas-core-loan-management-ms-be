@@ -824,7 +824,7 @@ public class EODOverdraftService {
                         try {
                                 // retreive account details to get current overdraft balance for interest
                                 // calculations
-
+                                //TODO: What do we do when the overdraft limit is greater than overdraft principal
                                 BigDecimal overdraftPrincipal = overdraftContract.getMaxPrincipalLimit()
                                                 .subtract(accountRetrieverResponseDto.getValue().getOverDraftLimit());
                                 BigDecimal dailyOverdraftInterest = ((overdraftContract.getInterestRate()
