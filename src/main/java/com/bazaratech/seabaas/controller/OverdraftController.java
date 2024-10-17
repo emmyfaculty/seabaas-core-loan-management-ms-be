@@ -144,8 +144,7 @@ public class OverdraftController {
     public ResponseEntity<OverDraftResponseDto> getOverDraftByAccountUUID(@RequestParam UUID accountUUID) {
         long daysLate = 0;
 
-        OverdraftContractModel overdraftContract = overdraftService.getOverdraftContractWithStatusIn(accountUUID,
-                List.of(OverdraftContractStatus.ACTIVE, OverdraftContractStatus.INACTIVE));
+        OverdraftContractModel overdraftContract = overdraftService.getLatestOverdraftContract(accountUUID);
 
         OverDraftResponseDto response = new OverDraftResponseDto();
 

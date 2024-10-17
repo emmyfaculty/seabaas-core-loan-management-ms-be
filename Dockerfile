@@ -11,4 +11,14 @@ ARG PROFILE=${BUILDTIME_ARGS}
 # RUN mkdir /app
 COPY --from=build ${JAR_FILE} app.jar
 EXPOSE 80
-ENTRYPOINT ["java", "-XX:+UnlockExperimentalVMOptions", "-Dserver.port=80",  "-jar","/app.jar"]
+
+# Copy the entrypoint script
+COPY docker-entrypoint.sh /usr/local/bin/
+
+# Make the script executable
+RUN chmod +x /usr/local/bin/docker-entrypoint.sh
+
+# Set the entrypoint to the script
+ENTRYPOINT ["/usr/local/bin/docker-entrypoint.sh"]
+
+#ENTRYPOINT ["java", "-XX:+UnlockExperimentalVMOptions", "-Xms768M -Xmx1024M", "-XX:+UseG1GC",   "-Dserver.port=80",  "-jar","/app.jar"]

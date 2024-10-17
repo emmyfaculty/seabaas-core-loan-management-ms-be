@@ -39,9 +39,6 @@ public class AccountUpdateRequestDto {
     @JsonProperty("minimumAllowableBalance")
     private BigDecimal minimumAllowableBalance;
 
-    @JsonProperty("accountStatus")
-    private String accountStatus;
-
     @JsonProperty("approvedBy")
     private String approvedBy;
 
@@ -53,5 +50,8 @@ public class AccountUpdateRequestDto {
 
     @JsonProperty("overdraftLimit")
     private BigDecimal overdraftLimit;
+
+    @JsonProperty("hasOverDraft")
+    private Boolean hasOverdraft;
 
 }

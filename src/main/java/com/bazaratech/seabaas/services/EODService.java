@@ -58,6 +58,7 @@ public class EODService {
         private final EODInterestAccrualService eodInterestAccrualService;
         private final EODLoanRepaymentService eodLoanRepaymentService;
         private final EODOverdraftService eodOverdraftService;
+        private final EODAccrualRecordRepository eodAccrualRecordRepository;
 
         private final LoanTranchRepository loanTranchRepository;
 
@@ -119,11 +120,12 @@ public class EODService {
 
                         AuditMetaInfoDto auditMetaInfoDto = new AuditMetaInfoDto();
 
-                        if(eodRunTriggerLoanAccrual != null) {
+                        processScheduledDisbursement(loanMap, httpServletRequest, auditMetaInfoDto);
+
+                        // run loan performance classification for all loans after all processes
+                        if(disbursedLoans!=null){
                                 disbursedLoans.forEach(loan -> loanPerformance(loan, eodRequestDto.get(0).getCoreBankingDate()));
                         }
-
-                        processScheduledDisbursement(loanMap, httpServletRequest, auditMetaInfoDto);
 
                         CompletableFuture<Void> loanInterestAccrual = null;
                         CompletableFuture<Void> overdraftInterestAccrual = null;
@@ -176,9 +178,9 @@ public class EODService {
 
         private void updateLoanRepaymentStatus(LocalDate coreBankingDate, Map<UUID, ProductResponseDto> inMemoryProductCache) {
 
-                List<LoanRepaymentScheduleModel> loansSchedules = loanRepaymentScheduleRepository.findAll();
+                List<LoanRepaymentScheduleModel> unpaidLoanSchedules = loanRepaymentScheduleRepository.findAllUnpaidSchedulesIncludeNotDue();
 
-                Map<UUID, List<LoanRepaymentScheduleModel>> groupedRepaymentSchedulesByLoanId = loansSchedules
+                Map<UUID, List<LoanRepaymentScheduleModel>> groupedRepaymentSchedulesByLoanId = unpaidLoanSchedules
                         .stream()
                         .collect(Collectors.groupingBy(LoanRepaymentScheduleModel::getLoanId));
 
@@ -197,9 +199,9 @@ public class EODService {
                         }
                 }
                 //Refresh to get updated schedules
-                loansSchedules = loanRepaymentScheduleRepository.findAll();
+                unpaidLoanSchedules = loanRepaymentScheduleRepository.findAllUnpaidSchedulesIncludeNotDue();
 
-                loansSchedules
+                unpaidLoanSchedules
                                 .forEach(schedule -> {
 
                                         try {
@@ -313,32 +315,42 @@ public class EODService {
 
                         // calculate penalty
                         // get number days between grace period and now
-                        // TODO: Penalty calculation should be based on loan product configuration, this has been hardcoded for now till implementation is done on Credit factory
+                        // TODO: Penalty calculation (i.e. grace period) should be based on loan product configuration, this has been hardcoded for now till implementation is done on Credit factory
+                        
+                        EODAccrualRecordModel accrualRecordModel = eodAccrualRecordRepository
+                                        .findLastSuccessfulEODAccrual(loan.getLoanId())
+                                        .stream().findFirst().orElse(null);
+
+                        LocalDate accrualStartDate = accrualRecordModel != null ? accrualRecordModel.getAccrualDate() :
+                                                        loan.getLastEodDate() != null ? loan.getLastEodDate()
+                                                        : loan.getDisburseDate().toLocalDateTime().toLocalDate();
 
                         BigDecimal daysPastDue = BigDecimal.valueOf(
-                                        ChronoUnit.DAYS.between(schedule.getGracePeriod() != null ? schedule.getGracePeriod() : schedule.getDueDate(), LocalDateTime.now()));
+                                        ChronoUnit.DAYS.between(schedule.getGracePeriod() != null ? schedule.getGracePeriod() : schedule.getDueDate(), accrualStartDate));
                         
 
 
                         BigDecimal oldPenalty = schedule.getPenalty() != null ? schedule.getPenalty() : BigDecimal.ZERO;
 
-                        BigDecimal penalty = BigDecimal.valueOf(productResponseDto.getResponseData()
-                                        .getChargeAndTaxResponse().getInterestRate()
-                                        / 100)
-                                .multiply(schedule.getPrincipal().add(schedule.getInterestAccrued())
-                                        .subtract(schedule.getPrincipalPaid()))
-                                .multiply(daysPastDue);
-                        schedule.setPenalty(penalty);
-                        loanRepaymentScheduleRepository.save(schedule);
+                        //Turn off penalty accrual for now
+                        if(productResponseDto.getResponseData().isHasPenalty() && false) {
+                                BigDecimal penalty = BigDecimal.valueOf(productResponseDto.getResponseData()
+                                                .getChargeAndTaxResponse().getInterestRate()
+                                                / 100)
+                                        .multiply(schedule.getPrincipal().subtract(schedule.getPrincipalPaid()))
+                                        .multiply(daysPastDue);
+                                schedule.setPenalty(penalty.add(oldPenalty));
+                                loanRepaymentScheduleRepository.save(schedule);
 
-                        Optional<AccountingEntryDto> accountingEntry = CommonUtil
+                                Optional<AccountingEntryDto> accountingEntry = CommonUtil
                                         .findAccountingEntryByEventName(
-                                                        productResponseDto.getResponseData()
-                                                                        .getAccountingEntry(),
-                                                        AccountEventEnum.PenaltyAccrual);
-
-                        postPenaltyAccrualJournal(loan, penalty.subtract(oldPenalty), accessToken, accountingEntry.get());
-
+                                                productResponseDto.getResponseData()
+                                                        .getAccountingEntry(),
+                                                AccountEventEnum.PenaltyAccrual);
+                                if(penalty.compareTo(BigDecimal.ZERO) > 0) {
+                                        postPenaltyAccrualJournal(loan, penalty, accessToken, accountingEntry.get());
+                                }
+                        }
                 }
 
         }
@@ -406,8 +418,8 @@ public class EODService {
 
                         TransactionJournalDto transactionJournalDto = TransactionJournalDto.builder()
                                         .requestId(UUID.randomUUID().toString())
-                                        .initiatedBy(loan.getCreatedBy())
-                                        .approvedBy(loan.getReviewedBy())
+                                        .initiatedBy(SYSTEM_NAME)
+                                        .approvedBy(SYSTEM_NAME)
                                         .transactionCategory(TRANSACTION_CATEGORY)
                                         .loanContractId(loan.getLoanId().toString())
                                         .transactionSource(TRANSACTION_SOURCE)

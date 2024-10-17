@@ -28,6 +28,7 @@ client:
         token-validator-uri: ${TOKEN_VALIDATOR_URI:/api/v1/auth/token/verify/}
         transaction-enquiries-endpoint: ${CAMS_TRANSACTIONS_API_URL:https://peerless-seabaas-transactionenquiries.dev.bepeerless.co}
         update-account-management-uri: ${ACCOUNT_MANAGEMENT_URI:/accountManager/updateAccountDetails}
+        expire-overdraft-uri: ${EXPIRE_OVERDRAFT_URI:/accountManager/ExpireOverdraft}
         email-notification-service-endpoint: ${NOTIFICATION_SVC_API_URL:https://notification-service.dev.bepeerless.co}
         fetch-notification-template-uri: ${FETCH_TEMPLATE_CODES_URI:/api/v1/templates/codes}
         post-email-notification-uri: ${POST_EMAIL_NOTIFICATIONS_URI:/api/v1/notifications}
@@ -67,12 +68,12 @@ logging:
     level:
         com:
             bazaratech:
-                seabaas: DEBUG
-                client: DEBUG
+                seabaas: INFO
+                client: INFO
         org:
             springframework:
-                web: DEBUG
-                security: DEBUG
+                web: INFO
+                security: INFO
 params:
     account-opening:
         account-category: ${ACCOUNT_CATEGORY:2}
@@ -147,7 +148,7 @@ spring:
     datasource:
         driver-class-name: org.postgresql.Driver
         hikari:
-            connection-timeout: 30000
+            connection-timeout: 60000
             data-source-properties:
                 cachePrepStmts: true
                 prepStmtCacheSize: 250
@@ -155,7 +156,7 @@ spring:
                 useServerPrepStmts: true
             idle-timeout: 30000
             max-lifetime: 1800000
-            maximum-pool-size: 10
+            maximum-pool-size: 20
             minimum-idle: 5
         password: ${DB_PASSWORD:postgres}
         url: jdbc:postgresql://${DB_HOST:localhost}:${DB_PORT:5432}/${DB_NAME:seaDev}

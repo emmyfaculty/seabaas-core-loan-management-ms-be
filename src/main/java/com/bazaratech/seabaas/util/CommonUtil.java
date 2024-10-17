@@ -1171,7 +1171,9 @@ public class CommonUtil {
                                           LoanDto loan) {
         // Initialize the total disbursed amounts
         boolean isValidationSuccess = true;
-        BigDecimal totalDisbursedAmounts;
+
+        //:TODO return validation success for now
+        /*BigDecimal totalDisbursedAmounts;
 
         try {
             // Get portfolio limit and product ID
@@ -1246,7 +1248,7 @@ public class CommonUtil {
             }
         } catch (Exception e) {
             log.error("CommonUtil | validatePortfolioLimit | Exception: {}", e.getLocalizedMessage(), e);
-        }
+        }*/
 
         return isValidationSuccess;
     }
@@ -1291,6 +1293,7 @@ public class CommonUtil {
 
         if (loanDetails.getRepaymentFrequency().equals(LoanRepaymentFrequency.CUSTOM)) {
             int customTenorValue = loanDetails.getCustomTenor();
+
             LoanCustomTenorPeriod customTenorDuration = loanDetails.getCustomTenorDuration();
 
             // Convert the loan tenor to days for comparison
@@ -1299,15 +1302,19 @@ public class CommonUtil {
             // Convert custom tenor to days
             int customTenorInDays = convertCustomTenorInDays(customTenorValue, customTenorDuration);
 
+            if (customTenorInDays == 0) {
+                throw new BadRequestException("Custom tenor Value cannot be zero. Kindly review your configuration");
+            }
             // Calculate the total repayment periods
             tenorInRepaymentFrequencyPeriod = loanTenorInDays / customTenorInDays;
-            int leftOverValue = loanTenorInDays % customTenorInDays;
+            double fractionalPart = (double) loanTenorInDays / customTenorInDays;
+            double leftOverValue = fractionalPart - tenorInRepaymentFrequencyPeriod;
 
-            if (tenorInRepaymentFrequencyPeriod == 0 && leftOverValue <= 5) {
+            if (tenorInRepaymentFrequencyPeriod == 0 && leftOverValue < 0.4) {
                 throw new BadRequestException("Invalid custom repayment configuration: The loan tenor is shorter than the repayment frequency.");
             }
 
-            if (leftOverValue > 5) {
+            if (leftOverValue > 0.4) {
                 tenorInRepaymentFrequencyPeriod = tenorInRepaymentFrequencyPeriod + 1;
             }
 
@@ -1699,6 +1706,9 @@ public class CommonUtil {
 
         // Calculate the absolute difference
         BigDecimal difference = value1.subtract(value2).abs();
+
+        //Difference should be an absolute value
+        difference = difference.abs();
 
         // If the difference is within the epsilon, treat the values as equal
         if (difference.compareTo(epsilon) <= 0) {
