@@ -134,9 +134,6 @@ public class EODInterestAccrualService {
 
                                 loanRepaymentSchedules
                                                 .forEach(schedule -> {
-
-
-                
                                                         try {
                                                                 if ((schedule.getPrincipal().add(schedule.getInterest()))
                                                                                 .compareTo(BigDecimal.ZERO) == 0) {
@@ -1035,7 +1032,6 @@ public class EODInterestAccrualService {
                         throw e;
                 }
         }
-
 
 
         public void updateLoanScheduleStartDates(LoanModel loan, List<LoanRepaymentScheduleModel> loanRepaymentSchedules) {
