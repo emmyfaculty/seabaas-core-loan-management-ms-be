@@ -22,6 +22,7 @@ client:
         internal-account-opening-uri: ${INTERNAL_ACCOUNT_OPENING_URI:/accountopening/openinternalAccount}
         journal-reversal-uri: ${JOURNAL_REVERSAL_URI:/postjournal/reversal}
         auth-service-endpoint: ${AUTH_SERVICE_API_URL:https://dev-retailcore-auth-api.sterling.ng}
+        auth-login-uri: ${AUTH_LOGIN_URI:/api/v1/auth/login/}
         token-decode-uri: ${TOKEN_DECODE_URI:/api/v1/auth/decode}
         token-validator-uri: ${TOKEN_VALIDATOR_URI:/api/v1/auth/token/verify/}
         transaction-enquiries-endpoint: ${CAMS_TRANSACTIONS_API_URL:https://peerless-seabaas-transactionenquiries.sterling.ng}
@@ -59,6 +60,7 @@ feign:
 job:
     schedules:
         loan-disbursement-cron: '* */5 * * * *'
+        loan-repayment-email-notification-cron: '0 0 8 * * *' # Job will execute everyday at 8:00 AM
 lm:
     openapi:
         dev-url: http://localhost:8082
@@ -194,6 +196,9 @@ springdoc:
 notifications:
     email:
         request-review-deadline: ${REQUEST_REVIEW_DEADLINE:2 Hours} # deadline included in the new request email notifications send to reviewers/approvers of loan requests.
+        days-left-to-loan-repayment: ${DAYS_LEFT_TO_LOAN_REPAYMENT_DUE_DATE:3,7,15} # Days left to the due date for loan repayment. If providing more than one day, separate the days using commas e.g. 3,5,7,9,15
+        days-past-due-obligation-for-loan-repayment: ${DAYS_PAST_LOAN_OBLIGATION_DUE_DATE:3} # Days past loan due repayment date (i.e. past-due-obligation). If providing more than one day, separate the days using commas e.g. 3,5
+        number-of-days-to-penalty-application-on-past-due-obligation: ${NUMBER_OF_DAYS_TO_PENALTY_APPLICATION:7} # Number of days after which penalty will apply on past due obligation
         templateCodes:
             new-loan-request-template: ${NEW_LOAN_REQUEST_TEMPLATE:new-request-received-initiated}
             loan-request-approved-template: ${LOAN_REQUEST_APPROVED_TEMPLATE:loan-request-approval}
@@ -201,6 +206,13 @@ notifications:
             loan-disbursement-customer-template: ${LOAN_DISBURSEMENT_CUSTOMER_TEMPLATE:loan-disbursement}
             loan-modified-template: ${LOAN_MODIFIED_TEMPLATE:loan-modified-template}
             loan-restructure-template: ${LOAN_RESTRUCTURE_TEMPLATE:loan-restructure}
+            loan-repayment-reminder-penal-charges-on-past-due-obligations: ${LOAN_REPAYMENT_PENAL_CHARGES_ON_PAST_DUE_OBLIGATION_TEMPLATE:loan-repayment-reminder-due-in-three-days}
+            loan-repayment-reminder-imminent-obligation-template: ${LOAN_REPAYMENT_REMINDER_IMMINENT_OBLIGATION_TEMPLATE:loan-repayment-reminder-due-in-seven-days}
     in-app:
         new-loans-req-msg-template: ${NEW_LOANS_REQ_MSG_TEMPLATE:Hello, you have %s new loan request assigned to you} # %s is placeholder for total number of requests assigned for review
         loans-pending-approval-msg-template: ${LOANS_PENDING_APPROVAL_MSG_TEMPLATE:Hello, %s loan request(s) have been approved.} # %s is placeholder for total number of requests assigned for approval
+
+credentials:
+    system-account:
+        username: ${SYSTEM_USER:loanmgt@seabaas.system}
+        password: ${SYSTEM_PASSWORD:Loanmgt@@5}

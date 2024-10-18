@@ -3,6 +3,7 @@ package com.bazaratech.seabaas.util;
 import com.bazaratech.seabaas.client.account.opening.AccountOpeningRequestDto;
 import com.bazaratech.seabaas.client.account.retriever.AccountRetrieverClient;
 import com.bazaratech.seabaas.client.account.retriever.AccountRetrieverResponseDto;
+import com.bazaratech.seabaas.client.auth.*;
 import com.bazaratech.seabaas.client.customer.management.CustomerManagementClient;
 import com.bazaratech.seabaas.client.customer.management.CustomerProfileResponseDto;
 import com.bazaratech.seabaas.client.customer.management.CustomerProfileRetrieverService;
@@ -22,48 +23,14 @@ import com.bazaratech.seabaas.dto.LoanTermsDto;
 import com.bazaratech.seabaas.dto.ProductResponseDto;
 import com.bazaratech.seabaas.dto.SupportingDocumentDto;
 import com.bazaratech.seabaas.dto.request.ImpactedLedgerDto;
+import com.bazaratech.seabaas.dto.request.Personalization;
 import com.bazaratech.seabaas.dto.request.RequestBodyWrapperDto;
-import com.bazaratech.seabaas.dto.response.ChargeResponseBodyDto;
-import com.bazaratech.seabaas.dto.response.DisbursementTrancheResponseDto;
-import com.bazaratech.seabaas.dto.response.LoanResponseBodyDto;
-import com.bazaratech.seabaas.dto.response.LoanResponseDto;
-import com.bazaratech.seabaas.dto.response.TaxResponseBodyDto;
-import com.bazaratech.seabaas.enums.AccountEventEnum;
-import com.bazaratech.seabaas.enums.DisbursementMethodEnum;
-import com.bazaratech.seabaas.enums.DisbursementStatusEnum;
-import com.bazaratech.seabaas.enums.LoanCustomTenorPeriod;
-import com.bazaratech.seabaas.enums.LoanRepaymentFrequency;
-import com.bazaratech.seabaas.enums.LoanRepaymentStatus;
-import com.bazaratech.seabaas.enums.LoanRequestType;
-import com.bazaratech.seabaas.enums.LoanStatus;
-import com.bazaratech.seabaas.enums.LoanTenorPeriod;
-import com.bazaratech.seabaas.enums.LoanTypesEnum;
-import com.bazaratech.seabaas.enums.RequestStatusEnum;
-import com.bazaratech.seabaas.enums.TranchMethodEnum;
-import com.bazaratech.seabaas.exceptions.AccountOperationException;
-import com.bazaratech.seabaas.exceptions.BadRequestException;
-import com.bazaratech.seabaas.exceptions.CustomerKYCException;
-import com.bazaratech.seabaas.exceptions.InsufficientFundsException;
-import com.bazaratech.seabaas.model.AdditionalFacilityDetailsModel;
-import com.bazaratech.seabaas.model.CustomerObligorLimitModel;
-import com.bazaratech.seabaas.model.LoanActivityModel;
-import com.bazaratech.seabaas.model.LoanAssetModel;
-import com.bazaratech.seabaas.model.LoanModel;
-import com.bazaratech.seabaas.model.LoanRepaymentScheduleModel;
-import com.bazaratech.seabaas.model.LoanRequestModel;
-import com.bazaratech.seabaas.model.LoanTranchModel;
-import com.bazaratech.seabaas.model.OverdraftContractModel;
-import com.bazaratech.seabaas.model.SupportingDocument;
-import com.bazaratech.seabaas.repository.AdditionalFacilityDetailsRepo;
-import com.bazaratech.seabaas.repository.CustomerObligorLimitRepository;
-import com.bazaratech.seabaas.repository.LoanActivityRepository;
-import com.bazaratech.seabaas.repository.LoanAssetRepository;
-import com.bazaratech.seabaas.repository.LoanRepaymentScheduleRepository;
-import com.bazaratech.seabaas.repository.LoanRepository;
-import com.bazaratech.seabaas.repository.LoanRequestRepository;
-import com.bazaratech.seabaas.repository.LoanTranchRepository;
-import com.bazaratech.seabaas.repository.OverdraftContractRepository;
-import com.bazaratech.seabaas.repository.SupportingDocumentRepository;
+import com.bazaratech.seabaas.dto.response.*;
+import com.bazaratech.seabaas.enums.*;
+import com.bazaratech.seabaas.enums.NotificationEventType;
+import com.bazaratech.seabaas.exceptions.*;
+import com.bazaratech.seabaas.model.*;
+import com.bazaratech.seabaas.repository.*;
 import com.bazaratech.seabaas.services.ChargeService;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonNode;
@@ -80,7 +47,9 @@ import io.netty.util.internal.StringUtil;
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.apache.commons.lang.StringUtils;
 import org.jetbrains.annotations.Nullable;
+import org.json.JSONObject;
 import org.modelmapper.ModelMapper;
 import org.springframework.beans.BeanUtils;
 import org.springframework.dao.DataAccessException;
@@ -115,20 +84,7 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.time.temporal.ChronoUnit;
-import java.util.ArrayList;
-import java.util.Arrays;
-import java.util.Collection;
-import java.util.Comparator;
-import java.util.Date;
-import java.util.EnumSet;
-import java.util.Iterator;
-import java.util.List;
-import java.util.Locale;
-import java.util.Map;
-import java.util.Objects;
-import java.util.Optional;
-import java.util.Set;
-import java.util.UUID;
+import java.util.*;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
@@ -187,11 +143,50 @@ public class CommonUtil {
     private final AccountRetrieverClient accountRetrieverClient;
     private final CustomerManagementClient customerManagementClient;
     private final ChargeService chargeService;
+    private final AuthTokenValidatorClient authTokenValidatorClient;
+    private final AuthTokenValidatorService authTokenValidatorService;
+    private final UserAuthenticatorClient authenticateUser;
+    private final EmailNotificationsRepository emailNotificationsRepository;
 
     public static Double formatValueToDecimalPrecision(BigDecimal value, String decimalPattern) {
         DecimalFormat decimalFormat = new DecimalFormat(decimalPattern);
         decimalFormat.setRoundingMode(RoundingMode.HALF_DOWN);
         return Double.parseDouble(decimalFormat.format(value));
+    }
+
+    public static boolean containsValidEmail(String emails) {
+        return StringUtils.isNotBlank(emails) && StringUtils.contains(emails, "@");
+    }
+
+    public void persistEmailNotifications(UUID loanId, UUID requestId, LoanStatus status, List<Personalization> recipientEmails,
+                                           NotificationEventType notificationEventType, JSONObject requestData,
+                                           ResponseEntity<JsonNode> response, String errors) {
+        Collection<EmailNotification> emailNotificationSet = new HashSet<>();
+        try {
+            boolean isNotificationSentSuccessful = response.getStatusCode().is2xxSuccessful();
+            for (Personalization personalization : recipientEmails) {
+                EmailNotification emailNotification = EmailNotification.builder()
+                        .recipientEmail(personalization.getAddress())
+                        .data(requestData.toString())
+                        .errors(errors)
+                        .status(isNotificationSentSuccessful ? EmailNotificationStatus.SENT : EmailNotificationStatus.FAILED)
+                        .notificationEventType(notificationEventType)
+                        .loanStatus(status)
+                        .loanId(loanId)
+                        .requestId(requestId)
+                        .retryCount(0)
+                        .lastSentDate(LocalDateTime.now())
+                        .createdBy(Constants.SYSTEM_NAME)
+                        .dateCreated(LocalDateTime.now())
+                        .build();
+                emailNotificationSet.add(emailNotification);
+            }
+            if (!emailNotificationSet.isEmpty()) {
+                emailNotificationsRepository.saveAll(emailNotificationSet);
+            }
+        }catch (Exception exception) {
+            log.error("CommonUtil | persistEmailNotifications | Exception occurred while persisting email notification | Exception {}", exception.getLocalizedMessage());
+        }
     }
 
     public static Optional<AccountingEntryDto> findAccountingEntryByEventName(
@@ -1366,7 +1361,7 @@ public class CommonUtil {
 //                                    * loanDetails.getCustomTenor());
                     }
                 }
-                
+
                 case WEEKS -> {
                     switch (loanDetails.getRepaymentFrequency()) {
                         case DAILY ->

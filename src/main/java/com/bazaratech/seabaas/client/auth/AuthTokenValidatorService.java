@@ -3,16 +3,17 @@ package com.bazaratech.seabaas.client.auth;
 import com.bazaratech.seabaas.exceptions.UnAuthorizedAccess;
 import com.bazaratech.seabaas.util.Constants;
 
+import org.springframework.http.HttpStatusCode;
 import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Service;
 
 @Service
 public class AuthTokenValidatorService {
 
-    private final AuthTokenValidator authTokenValidator;
+    private final AuthTokenValidatorClient authTokenValidatorClient;
 
-    public AuthTokenValidatorService(AuthTokenValidator authTokenValidator) {
-        this.authTokenValidator = authTokenValidator;
+    public AuthTokenValidatorService(AuthTokenValidatorClient authTokenValidatorClient) {
+        this.authTokenValidatorClient = authTokenValidatorClient;
     }
 
     public TokenValidatorResponse validateAuthToken(String token){
@@ -20,7 +21,7 @@ public class AuthTokenValidatorService {
         request.setToken(token);
         ResponseEntity<TokenValidatorResponse> response;
         try {
-            response = authTokenValidator.validateAuthToken(request, Constants.MODULE_NAME);
+            response = authTokenValidatorClient.validateAuthToken(request, Constants.MODULE_NAME);
         }catch (Exception e){
             throw new UnAuthorizedAccess("Invalid or expired token");
         }
@@ -28,11 +29,7 @@ public class AuthTokenValidatorService {
         return response.getBody();
     }
 
-    public boolean isTokenInvalid(String token) {
-        //---- ENABLED PERMANENTLY -----
-
-        TokenValidatorResponse response = validateAuthToken(token);
-
-        return response != null && "token_not_valid".equalsIgnoreCase(response.getCode());
+    public boolean isTokenInvalid(ResponseEntity<TokenValidatorResponse> response) {
+        return response != null && response.getStatusCode().equals(HttpStatusCode.valueOf(200));
     }
 }

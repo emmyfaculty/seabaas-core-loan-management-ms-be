@@ -1,6 +1,5 @@
 package com.bazaratech.seabaas.services;
 
-import com.bazaratech.seabaas.client.account.management.AccountManagementClient;
 import com.bazaratech.seabaas.client.account.retriever.AccountRetrieverClient;
 import com.bazaratech.seabaas.client.account.retriever.AccountRetrieverResponseDto;
 import com.bazaratech.seabaas.client.audit.AuditLogPublisherService;
@@ -19,7 +18,6 @@ import com.bazaratech.seabaas.model.*;
 import com.bazaratech.seabaas.repository.*;
 import com.bazaratech.seabaas.util.CommonUtil;
 import com.bazaratech.seabaas.util.SystemsAuditUtil;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.RequiredArgsConstructor;
 import org.slf4j.Logger;
@@ -52,12 +50,9 @@ public class EODService {
         private final LoanDisbursementService loanDisbursementService;
         private final RetrieveProductCreditFactoryDetails productDetails;
         private final AccountRetrieverClient accountRetrieverClient;
-        private final AccountManagementClient accountManagementClient;
         private final SystemsAuditUtil systemsAuditUtil;
         private final AuditLogPublisherService auditLogPublisherService;
-        private final ObjectMapper objectMapper;
         private final LoanRequestRepository loanRequestRepository;
-        private final OverdraftService overdraftService;
         private final PerfomanceConfigurationRepository performanceConfigurationRepository;
         private final OverdraftContractRepository overdraftContractRepository;
         private final EODInterestAccrualService eodInterestAccrualService;
@@ -83,7 +78,6 @@ public class EODService {
 
                 try {
 
-
                         Map<UUID, ProductResponseDto> inMemoryProductCache = new HashMap<>();
 
                         EODRunTriggerDto eodRunTriggerLoanAccrual = eodRequestDto.stream()
@@ -104,6 +98,11 @@ public class EODService {
                         EODRunTriggerDto eodRunTriggerOverdraftCapitalization = eodRequestDto.stream()
                                 .filter(eodTrigger ->
                                         eodTrigger.getActivityName().equalsIgnoreCase(EOD_OVERDRAFT_CAPITALIZATION))
+                                .findFirst().orElse(null);
+
+                        EODRunTriggerDto eodRunTriggerLoanRepaymentReminders = eodRequestDto.stream()
+                                .filter(eodTrigger ->
+                                        eodTrigger.getActivityName().equalsIgnoreCase(EOD_LOAN_REPAYMENTS_REMINDERS))
                                 .findFirst().orElse(null);
 
                         //Return disbursed loans

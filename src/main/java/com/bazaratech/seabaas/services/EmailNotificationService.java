@@ -1,18 +1,18 @@
 package com.bazaratech.seabaas.services;
 
+import com.bazaratech.seabaas.client.audit.AuditLogPublisherService;
+import com.bazaratech.seabaas.client.eod.ActivityLogging.EODActivityLoggingClient;
 import com.bazaratech.seabaas.client.notificationTemplates.EmailNotificationSender;
-import com.bazaratech.seabaas.client.user.RetrieveAllUsersByPermissionService;
 import com.bazaratech.seabaas.client.user.RetrieveAllUsersByUserIdsService;
 import com.bazaratech.seabaas.client.user.UserProfileDto;
 import com.bazaratech.seabaas.dto.LoanOutstandingBalanceDto;
 import com.bazaratech.seabaas.dto.LoanRepaymentScheduleDto;
-import com.bazaratech.seabaas.dto.request.EmailNotificationRequestDto;
-import com.bazaratech.seabaas.dto.request.Personalization;
-import com.bazaratech.seabaas.enums.EmailNotificationStatus;
-import com.bazaratech.seabaas.enums.LoanTenorPeriod;
-import com.bazaratech.seabaas.enums.NotificationEventType;
+import com.bazaratech.seabaas.dto.request.*;
+import com.bazaratech.seabaas.dto.response.EmailNotificationResponseDto;
+import com.bazaratech.seabaas.dto.response.ResponseBodyWrapperDto;
+import com.bazaratech.seabaas.dto.response.ResponseStatusDto;
+import com.bazaratech.seabaas.enums.*;
 import com.bazaratech.seabaas.exceptions.BadRequestException;
-import com.bazaratech.seabaas.model.EmailNotification;
 import com.bazaratech.seabaas.model.LoanModel;
 import com.bazaratech.seabaas.model.LoanRequestModel;
 import com.bazaratech.seabaas.model.LoanRestructuring;
@@ -21,15 +21,19 @@ import com.bazaratech.seabaas.repository.LoanRepaymentScheduleRepository;
 import com.bazaratech.seabaas.repository.LoanRepository;
 import com.bazaratech.seabaas.util.CommonUtil;
 import com.bazaratech.seabaas.util.Constants;
+import com.bazaratech.seabaas.util.SystemsAuditUtil;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.extern.slf4j.Slf4j;
 import org.json.JSONObject;
+import org.springframework.beans.BeanUtils;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.task.AsyncTaskExecutor;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.http.ResponseEntity;
 import org.springframework.scheduling.annotation.Async;
 import org.springframework.security.core.context.SecurityContext;
@@ -48,16 +52,18 @@ public class EmailNotificationService {
     public static final String EMAIL_MEDIUM = "EMAIL";
     public static String LOAN_APPROVE_REJECT_PERMISSION = "AUTHORIZE_BOOKING_RESTRUCTURING_REQUESTS_LIQUIDATION_WRITE_OFF_REQUESTS";
     private final ObjectMapper objectMapper;
-    private EmailNotificationSender emailNotificationSender;
-    private EmailNotificationsRepository emailNotificationsRepository;
-    private RetrieveAllUsersByPermissionService retrieveAllUsersByPermissionService;
-    private RetrieveAllUsersByUserIdsService retrieveAllUsersByUserIdsService;
-    private LoanRepaymentScheduleRepository loanRepaymentScheduleRepository;
-    private LoanRepaymentScheduleService repaymentScheduleService;
-    private InAppNotificationService inAppNotificationService;
+    private final EmailNotificationSender emailNotificationSender;
+    private final RetrieveAllUsersByUserIdsService retrieveAllUsersByUserIdsService;
+    private final LoanRepaymentScheduleRepository loanRepaymentScheduleRepository;
+    private final LoanRepaymentScheduleService repaymentScheduleService;
+    private final InAppNotificationService inAppNotificationService;
     private final LoanRepository loanRepository;
     private final LoanOutstandingBalanceCalculator loanOutstandingBalanceCalculator;
     private final CommonUtil commonUtil;
+    private final EODActivityLoggingClient eodActivityLoggingClient;
+    private final AuditLogPublisherService auditLogPublisherService;
+    private final SystemsAuditUtil systemsAuditUtil;
+    private final EmailNotificationsRepository emailNotificationsRepository;
 
     @Value("${notifications.email.templateCodes.loan-request-approved-template}")
     private String loanRequestApprovedTemplate;
@@ -73,22 +79,23 @@ public class EmailNotificationService {
     private String loanModifiedTemplate;
     @Value("${notifications.email.templateCodes.loan-restructure-template}")
     private String loanRestructureTemplate;
-
     private final AsyncTaskExecutor notificationTaskExecutor;
 
     @Autowired
     public EmailNotificationService(final ObjectMapper objectMapper, final LoanRepaymentScheduleRepository loanRepaymentScheduleRepository,
-                                    final EmailNotificationsRepository emailNotificationsRepository,
                                     final EmailNotificationSender emailNotificationSender,
                                     final InAppNotificationService inAppNotificationService,
                                     final LoanRepaymentScheduleService repaymentScheduleService,
                                     final LoanRepository loanRepository,
                                     final RetrieveAllUsersByUserIdsService retrieveAllUsersByUserIdsService,
                                     final LoanOutstandingBalanceCalculator loanOutstandingBalanceCalculator,
+                                    final EODActivityLoggingClient eodActivityLoggingClient,
+                                    final AuditLogPublisherService auditLogPublisherService,
+                                    final SystemsAuditUtil systemsAuditUtil,
+                                    final EmailNotificationsRepository emailNotificationsRepository,
                                     CommonUtil commonUtil, AsyncTaskExecutor notificationTaskExecutor) {
 
         this.emailNotificationSender = emailNotificationSender;
-        this.emailNotificationsRepository = emailNotificationsRepository;
         this.objectMapper = objectMapper;
         this.retrieveAllUsersByUserIdsService = retrieveAllUsersByUserIdsService;
         this.loanRepaymentScheduleRepository = loanRepaymentScheduleRepository;
@@ -96,9 +103,12 @@ public class EmailNotificationService {
         this.inAppNotificationService = inAppNotificationService;
         this.commonUtil = commonUtil;
         this.notificationTaskExecutor = notificationTaskExecutor;
-
+        this.eodActivityLoggingClient = eodActivityLoggingClient;
         this.loanOutstandingBalanceCalculator = loanOutstandingBalanceCalculator;
         this.loanRepository = loanRepository;
+        this.systemsAuditUtil = systemsAuditUtil;
+        this.auditLogPublisherService = auditLogPublisherService;
+        this.emailNotificationsRepository = emailNotificationsRepository;
     }
 
     private static LocalDateTime getNextNotificationDate(LoanTenorPeriod period, Integer number) {
@@ -135,7 +145,7 @@ public class EmailNotificationService {
         }
         log.info("EmailNotificationService | sendEmailNotificationOnSuccessfulLoanApprovalAction |  sending loan approval notification emails for loan ID [{}]", loan.getLoanId());
         try {
-            //CompletableFuture.runAsync(() -> {
+            CompletableFuture.runAsync(() -> {
                 SecurityContext context = SecurityContextHolder.getContext();
                 SecurityContextHolder.setContext(context);
 
@@ -207,11 +217,11 @@ public class EmailNotificationService {
                                 errors = response.getBody().get(MESSAGE).asText();
                         }
 
-                        persistEmailNotifications(loan, null, recipientEmails, NotificationEventType.LOAN_APPROVAL_EVENT, requestData, response, errors);
+                        commonUtil.persistEmailNotifications(loan.getLoanId(), null, loan.getStatus(), recipientEmails, NotificationEventType.LOAN_APPROVAL_EVENT, requestData, response, errors);
 
                     }
                 }
-            //}, notificationTaskExecutor);
+            }, notificationTaskExecutor);
         } catch (Exception e) {
             log.error("EmailNotificationService | sendEmailNotificationOnSuccessfulLoanApprovalAction | An error occured: {}", e.getLocalizedMessage());
         }
@@ -254,7 +264,7 @@ public class EmailNotificationService {
                         recipientEmails.add(personalization);
                     }
 
-                    if (recipientEmails.size() > 0) {
+                    if (!recipientEmails.isEmpty()) {
 
                         JSONObject requestData = new JSONObject();
                         requestData.put("customerAccountNumber", newLoan.getDisburseAcct());
@@ -305,7 +315,7 @@ public class EmailNotificationService {
                                 errors = response.getBody().get(MESSAGE).asText();
                         }
 
-                        persistEmailNotifications(newLoan, null, recipientEmails, NotificationEventType.LOAN_MODIFICATION_EVENT, requestData, response, errors);
+                        commonUtil.persistEmailNotifications(newLoan.getLoanId(), null, newLoan.getStatus(), recipientEmails, NotificationEventType.LOAN_MODIFICATION_EVENT, requestData, response, errors);
                     }
                 }
             }, notificationTaskExecutor);
@@ -348,7 +358,7 @@ public class EmailNotificationService {
                         recipientEmails.add(personalization);
                     }
 
-                    if (recipientEmails.size() > 0) {
+                    if (!recipientEmails.isEmpty()) {
                         Optional<LoanModel> newLoanOptional = loanRepository.findByLoanId(newLoanId);
                         if (newLoanOptional.isEmpty()) {
                             log.info("Loan with loanId {} not found. Skipping sending of email notification for loan restructuring..", newLoanId);
@@ -405,7 +415,7 @@ public class EmailNotificationService {
                                 errors = response.getBody().get(MESSAGE).asText();
                         }
 
-                        persistEmailNotifications(oldLoan, null, recipientEmails, NotificationEventType.LOAN_RESTRUCTURING_EVENT, requestData, response, errors);
+                        commonUtil.persistEmailNotifications(oldLoan.getLoanId(), null, oldLoan.getStatus(), recipientEmails, NotificationEventType.LOAN_RESTRUCTURING_EVENT, requestData, response, errors);
                     }
                 }
             }, notificationTaskExecutor);
@@ -471,7 +481,7 @@ public class EmailNotificationService {
                     }
 
                     BigDecimal totalLoanRepaymentAmount = loanRequest.getPrincipal().add(fullTermInterest);
-                    if (recipientEmails.size() > 0 & !totalLoanRepaymentAmount.equals(BigDecimal.ZERO)) {
+                    if (!recipientEmails.isEmpty() & !totalLoanRepaymentAmount.equals(BigDecimal.ZERO)) {
                         JSONObject requestData = new JSONObject();
 
                         requestData.put("customerAccountNumber", loanRequest.getDisburseAcct());
@@ -505,7 +515,7 @@ public class EmailNotificationService {
                                 errors = response.getBody().get(MESSAGE).asText();
                         }
 
-                        persistEmailNotifications(null, loanRequest, recipientEmails, NotificationEventType.LOAN_APPROVAL_REJECTION_EVENT, requestData, response, errors);
+                        commonUtil.persistEmailNotifications(null, loanRequest.getRequestId(), loanRequest.getStatus(), recipientEmails, NotificationEventType.LOAN_APPROVAL_REJECTION_EVENT, requestData, response, errors);
 
                     }
                 }
@@ -563,10 +573,6 @@ public class EmailNotificationService {
                         requestData.put("loanPeriod", loan.getTenorValue() + " " + loan.getTenorPeriod());
                         requestData.put("rateByPercentage", String.valueOf(loan.getInterestRate()));
                         requestData.put("totalAmount", totalRepaymentAmount);
-                        //requestData.put("status", loan.getStatus().name());
-                        //requestData.put("initiatorName", loan.getCreatedBy());
-                        //requestData.put("repaymentDates", repaymentScheduleArray);
-
                         EmailNotificationRequestDto emailNotificationRequestDto = new EmailNotificationRequestDto();
                         emailNotificationRequestDto.setMedium(EMAIL_MEDIUM);
                         emailNotificationRequestDto.setService(Constants.SYSTEM_NAME);
@@ -586,10 +592,10 @@ public class EmailNotificationService {
                                 errors = response.getBody().get(MESSAGE).asText();
                         }
 
-                        persistEmailNotifications(loan, null, recipientEmails, NotificationEventType.LOAN_DISBURSEMENT_EVENT, requestData, response, errors);
+                        commonUtil.persistEmailNotifications(loan.getLoanId(), null, loan.getStatus(), recipientEmails, NotificationEventType.LOAN_DISBURSEMENT_EVENT, requestData, response, errors);
                     }
                 }
-           }, notificationTaskExecutor);
+            }, notificationTaskExecutor);
         } catch (Exception e) {
             log.error("EmailNotificationService | sendLoanDisbursementEmailNotification | An error occurred: {}", e.getLocalizedMessage());
         }
@@ -606,22 +612,22 @@ public class EmailNotificationService {
                 return;
             }
             CompletableFuture.runAsync(() -> {
-                        SecurityContext context = SecurityContextHolder.getContext();
-                        SecurityContextHolder.setContext(context);
-                        UserProfileDto[] users = commonUtil.fetchAllUsersByPermission(LOAN_APPROVE_REJECT_PERMISSION);
+                SecurityContext context = SecurityContextHolder.getContext();
+                SecurityContextHolder.setContext(context);
+                UserProfileDto[] users = commonUtil.fetchAllUsersByPermission(LOAN_APPROVE_REJECT_PERMISSION);
 
-                        if (users != null) {
-                        UserProfileDto userProfileDto = CommonUtil.getCurrentUserProfile();
-                        List<Personalization> recipientEmails = new LinkedList<>();
-                        for (UserProfileDto user : users) {
-                            Personalization personalization = Personalization.builder()
-                                    .name(commonUtil.getUserFullName(user))
-                                    .address(user.getEmail())
-                                    .build();
-                            recipientEmails.add(personalization);
-                        }
+                if (users != null) {
+                    UserProfileDto userProfileDto = CommonUtil.getCurrentUserProfile();
+                    List<Personalization> recipientEmails = new LinkedList<>();
+                    for (UserProfileDto user : users) {
+                        Personalization personalization = Personalization.builder()
+                                .name(commonUtil.getUserFullName(user))
+                                .address(user.getEmail())
+                                .build();
+                        recipientEmails.add(personalization);
+                    }
 
-                    if (recipientEmails != null) {
+                    if (!recipientEmails.isEmpty()) {
                         JSONObject requestData = new JSONObject();
                         requestData.put("nameOfUser", "");
                         requestData.put("deadlineResponse", responseDeadline);
@@ -647,7 +653,7 @@ public class EmailNotificationService {
                                 errors = response.getBody().get(MESSAGE).asText();
                         }
 
-                        persistEmailNotifications(null, loanRequest, recipientEmails, NotificationEventType.NEW_LOAN_REQUEST_EVENT, requestData, response, errors);
+                        commonUtil.persistEmailNotifications(null, loanRequest.getRequestId(), loanRequest.getStatus(), recipientEmails, NotificationEventType.NEW_LOAN_REQUEST_EVENT, requestData, response, errors);
                     }
                 }
             }, notificationTaskExecutor);
@@ -656,30 +662,34 @@ public class EmailNotificationService {
         }
     }
 
-    private void persistEmailNotifications(LoanModel newLoan, LoanRequestModel loanRequestModel, List<Personalization> recipientEmails,
-                                           NotificationEventType notificationEventType, JSONObject requestData,
-                                           ResponseEntity<JsonNode> response, String errors) {
-        Collection<EmailNotification> emailNotificationSet = new HashSet<>();
-        boolean isNotificationSentSuccessful = response.getStatusCode().is2xxSuccessful();
-        for (Personalization personalization : recipientEmails) {
-            EmailNotification emailNotification = EmailNotification.builder()
-                    .recipientEmail(personalization.getAddress())
-                    .data(requestData.toString())
-                    .errors(errors)
-                    .status(isNotificationSentSuccessful ? EmailNotificationStatus.SENT : EmailNotificationStatus.FAILED)
-                    .notificationEventType(notificationEventType)
-                    .loanStatus(newLoan.getStatus())
-                    .loanId(newLoan)
-                    .requestId(loanRequestModel)
-                    .retryCount(0)
-                    .lastSentDate(LocalDateTime.now())
-                    .createdBy(Constants.SYSTEM_NAME)
-                    .dateCreated(LocalDateTime.now())
-                    .build();
-            emailNotificationSet.add(emailNotification);
-        }
-        if (!emailNotificationSet.isEmpty()) {
-            emailNotificationsRepository.saveAll(emailNotificationSet);
-        }
+    public ResponseBodyWrapperDto<Page<EmailNotificationResponseDto>> retrieveAllEmailNotifications(Pageable pageable) {
+        log.info("EmailNotificationService | retrieveAllEmailNotifications | fetch all email notifications");
+        Page<EmailNotificationResponseDto> emailNotificationResponse =  emailNotificationsRepository.findAll(pageable)
+                .map(emailNotification -> {
+                    EmailNotificationResponseDto emailNotificationResponseDto = new EmailNotificationResponseDto();
+                    BeanUtils.copyProperties(emailNotification, emailNotificationResponseDto);
+                    return emailNotificationResponseDto;
+                });
+
+        return new ResponseBodyWrapperDto<>(createResponseStatusDto(), emailNotificationResponse);
+    }
+
+    public ResponseBodyWrapperDto<Page<EmailNotificationResponseDto>> fetchEmailNotificationsByNotificationEventType(NotificationEventType notificationEventType, Pageable pageable) {
+        log.info("EmailNotificationService | fetchEmailNotificationsByNotificationEventType | fetch email notifications pageNo: {} for notificationEventType [{}] ", pageable.getPageNumber(), notificationEventType);
+        Page<EmailNotificationResponseDto> emailNotificationResponse =  emailNotificationsRepository.findByNotificationEventType(notificationEventType, pageable)
+                .map(emailNotification -> {
+                    EmailNotificationResponseDto emailNotificationResponseDto = new EmailNotificationResponseDto();
+                    BeanUtils.copyProperties(emailNotification, emailNotificationResponseDto);
+                    return emailNotificationResponseDto;
+                });
+
+        return new ResponseBodyWrapperDto<>(createResponseStatusDto(), emailNotificationResponse);
+    }
+
+    public ResponseStatusDto createResponseStatusDto() {
+        ResponseStatusDto status = new ResponseStatusDto();
+        status.setStatusDesc("Success");
+        status.setStatusCode("0");
+        return status;
     }
 }
