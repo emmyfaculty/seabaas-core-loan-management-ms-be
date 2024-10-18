@@ -670,7 +670,7 @@ public class OverdraftService {
         recordDashboardSummaryDto.setApproved(overdraftContractRepository.count());
         recordDashboardSummaryDto
                 .setPerforming(overdraftContractRepository.countByStatus(OverdraftContractStatus.ACTIVE));
-        recordDashboardSummaryDto.setNonPerforming(0);
+        recordDashboardSummaryDto.setNonPerforming(overdraftContractRepository.countByStatus(OverdraftContractStatus.INACTIVE));
         recordDashboardSummaryDto.setClosed(overdraftContractRepository.countByStatus(OverdraftContractStatus.CLOSED));
         return recordDashboardSummaryDto;
     }
@@ -1283,17 +1283,9 @@ public class OverdraftService {
                 return;
             }
 
+            // no need to check for the debit ledger cos debit is from the customers account
             accountingEntry.get().getAccountingEntryLedgers().forEach(ledger -> {
-                if (ledger.getType().equalsIgnoreCase("Debit")) {
-                    DebitEntries debitEntry = DebitEntries.builder()
-                            .debitAccountNumber(overdraft.getAccountNumber())
-                            .debitNarration(String.format("Overdraft Interest Repayment - Loan: %s - Loan Ref: %s",
-                                    overdraft.getProductName(), overdraft.getAccountNumber()))
-                            .debitAmount(roundBigDecimalAmount(amount))
-                            .build();
-
-                    debitEntries.add(debitEntry);
-                } else {
+                if (ledger.getType().equalsIgnoreCase("Credit")) {
                     CreditEntries creditEntry = CreditEntries.builder()
                             .creditAccountNumber(ledger.getAccountNumber())
                             .creditNarration(String.format("Overdraft Interest Repayment - Loan: %s - Loan Ref: %s",
@@ -1302,6 +1294,15 @@ public class OverdraftService {
                             .build();
 
                     creditEntries.add(creditEntry);
+
+                    DebitEntries debitEntry = DebitEntries.builder()
+                            .debitAccountNumber(overdraft.getAccountNumber())
+                            .debitNarration(String.format("Overdraft Interest Repayment - Loan: %s - Loan Ref: %s",
+                                    overdraft.getProductName(), overdraft.getAccountNumber()))
+                            .debitAmount(roundBigDecimalAmount(amount))
+                            .build();
+
+                    debitEntries.add(debitEntry);
                 }
             });
 
@@ -1352,8 +1353,9 @@ public class OverdraftService {
                 return;
             }
 
+            // no need to check for the debit ledger cos debit is from the customers account
             accountingEntry.get().getAccountingEntryLedgers().forEach(ledger -> {
-                if (ledger.getType().equalsIgnoreCase("Debit")) {
+                if (ledger.getType().equalsIgnoreCase("Credit")) {
                     DebitEntries debitEntry = DebitEntries.builder()
                             .debitAccountNumber(overdraft.getAccountNumber())
                             .debitNarration(String.format("Overdraft Penal Charges - Product: %s - Account number: %s",
@@ -1364,7 +1366,6 @@ public class OverdraftService {
 
                     debitEntries.add(debitEntry);
 
-                } else {
                     CreditEntries creditEntry = CreditEntries.builder()
                             .creditAccountNumber(ledger.getAccountNumber())
                             .creditNarration(String.format("Overdraft Penal Charges - Product: %s - Account number: %s",
