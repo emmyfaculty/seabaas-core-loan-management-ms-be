@@ -473,7 +473,7 @@ public class EODOverdraftService {
                         }
 
                         // check for overdraft tenor expiry and deal based on the rollover specification
-                        if (overdraftSession.getDueDate().isBefore(coreBankingDate)) {
+                        if (overdraftSession.getDueDate() != null && overdraftSession.getDueDate().isBefore(coreBankingDate)) {
                                 // OverdraftContractModel overdraftContract = overdraftContractRepository
                                 // .getReferenceById(overdraftSession.getOverdraftId());
                                 overdraftSession.setStatus("INACTIVE");
@@ -643,6 +643,9 @@ public class EODOverdraftService {
 
                                 }
 
+                        } else {
+                                log.info("EodOverdraftService | processOverdraftEODAccrualActivities | unable to process overdraft accrual, overdraft session due date is not set... {}",
+                                        overdraftSession.getId().toString());
                         }
                 } catch (Exception e) {
                         log.error("EODOverdraftService | processOverdraftEODAccrualActivities | Error executing roll over specification: "
