@@ -495,10 +495,12 @@ public class EODLoanRepaymentService {
                                 } else */
                                 if (schedule.getPaymentStatus() == LoanRepaymentStatus.LATE) {
 
-                                        totalPenalty = schedule.getPenaltyPaid() != null ? schedule.getPenalty().subtract(schedule.getPenaltyPaid()) : schedule.getPenalty();
+                                        totalPenalty = BigDecimal.ZERO;
 
-                                        if(totalPenalty == null) {
-                                                totalPenalty = BigDecimal.ZERO;
+                                        if(schedule.getPenaltyPaid() != null && schedule.getPenalty() != null) {
+                                                totalPenalty = schedule.getPenalty().subtract(schedule.getPenaltyPaid());
+                                        } else if(schedule.getPenalty() != null) {
+                                                totalPenalty = schedule.getPenalty();
                                         }
                                 }
 
@@ -739,7 +741,7 @@ public class EODLoanRepaymentService {
                                                                 loan.getLoanAccount(),
                                                                 CommonUtil.getStackTraceAsString(e, 100 )));
 
-                                                throw new InternalErrorException(eodErrorMessage.toString());
+                                                throw new InternalErrorException(eodErrorMessage.toString(), e);
                                         }
                                 // Attempt partial payments
                                 } else if(CommonUtil.bigDecimalFuzzyCompare(totalOwed, BigDecimal.ZERO, BigDecimal.valueOf(0.01)) > 0) {
@@ -859,7 +861,7 @@ public class EODLoanRepaymentService {
                                                         loan.getLoanAccount(),
                                                         CommonUtil.getStackTraceAsString(e, 100)));
 
-                                                throw new InternalErrorException(eodErrorMessage.toString());
+                                                throw new InternalErrorException(eodErrorMessage.toString(), e);
                                         }
 
                                 } else { //If nothing owed, set schedule to paid

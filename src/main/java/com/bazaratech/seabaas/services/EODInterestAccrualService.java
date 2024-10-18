@@ -129,13 +129,13 @@ public class EODInterestAccrualService {
                                 List<LoanRepaymentScheduleModel> loanRepaymentSchedules = loanRepaymentScheduleRepository.findAllUnpaidSchedulesIncludeNotDueAndPartiallyPaidByLoanId(loan.getLoanId());
 
                                 if (!loanRepaymentSchedules.isEmpty() && loanRepaymentSchedules.stream().anyMatch(schedule -> schedule.getScheduleStartDate() == null )) {
-
                                         updateLoanScheduleStartDates(loan, loanRepaymentSchedules);
-
                                 }
 
                                 loanRepaymentSchedules
                                                 .forEach(schedule -> {
+
+
                 
                                                         try {
                                                                 if ((schedule.getPrincipal().add(schedule.getInterest()))
