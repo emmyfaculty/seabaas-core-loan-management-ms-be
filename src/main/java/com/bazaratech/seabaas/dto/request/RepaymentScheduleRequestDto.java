@@ -48,7 +48,6 @@ public class RepaymentScheduleRequestDto {
     private Boolean isGraceReq;
     private BulletType bulletType = BulletType.INTEREST_REPAYMENT;
     private Integer graceValue;
-    @NotNull(message = "loan id cannot be null")
     private UUID loanId;
     @NotNull(message = "product id cannot be null")
     private UUID productId;
@@ -56,5 +55,6 @@ public class RepaymentScheduleRequestDto {
     private Timestamp customStartDate;
     private Integer customTenor;
     private LoanCustomTenorPeriod customTenorDuration;
+    private boolean isTemporary;
 
 }
