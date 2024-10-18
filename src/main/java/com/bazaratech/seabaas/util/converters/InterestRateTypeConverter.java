@@ -21,7 +21,7 @@ public class InterestRateTypeConverter implements AttributeConverter<InterestRat
         try {
             // Try to match the string value from the database with the enum
             return InterestRateTypeEnum.valueOf(dbData);
-        } catch (IllegalArgumentException | NullPointerException e) {
+        } catch (Exception e) {
             // If invalid value, default to a safe fallback value
             return InterestRateTypeEnum.FIXED;
         }

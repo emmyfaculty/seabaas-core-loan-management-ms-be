@@ -1,7 +1,9 @@
 package com.bazaratech.seabaas.controller;
 
+import com.bazaratech.seabaas.batch.EmailNotificationScheduler;
 import com.bazaratech.seabaas.dto.response.EmailNotificationResponseDto;
 import com.bazaratech.seabaas.dto.response.ResponseBodyWrapperDto;
+import com.bazaratech.seabaas.dto.response.ResponseStatusDto;
 import com.bazaratech.seabaas.enums.NotificationEventType;
 import com.bazaratech.seabaas.services.EmailNotificationService;
 import com.bazaratech.seabaas.util.CommonUtil;
@@ -12,11 +14,13 @@ import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.Page;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
+@Slf4j
 @Tag(name = "Email Notifications", description = "Email Notification Service API")
 @CrossOrigin
 @RestController
@@ -25,6 +29,20 @@ import org.springframework.web.bind.annotation.*;
 public class EmailNotificationController {
 
     private final EmailNotificationService emailNotificationService;
+    private final EmailNotificationScheduler emailNotificationScheduler;
+
+    @PostMapping(value = "/run")
+    public ResponseEntity<ResponseStatusDto> triggerEmailNotificationJob() {
+        try {
+            emailNotificationScheduler.init();
+        } catch (Exception exception) {
+            log.error("EmailNotificationController | triggerEmailNotificationJob | Exception {}", exception.getLocalizedMessage());
+        }
+        ResponseStatusDto responseStatus = new ResponseStatusDto();
+        responseStatus.setStatusCode("200");
+        responseStatus.setStatusDesc("Email Notification job was triggered successfully.");
+        return ResponseEntity.ok(responseStatus);
+    }
 
     @Operation(summary = "Get all email notifications", description = "Retrieve a paginated list of all email notifications")
     @ApiResponses({

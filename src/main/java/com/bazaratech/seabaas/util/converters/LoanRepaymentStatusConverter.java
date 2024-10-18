@@ -21,7 +21,7 @@ public class LoanRepaymentStatusConverter implements AttributeConverter<LoanRepa
         try {
             // Try to match the string value from the database with the enum
             return LoanRepaymentStatus.valueOf(dbData);
-        } catch (IllegalArgumentException | NullPointerException e) {
+        } catch (Exception e) {
             // If invalid value, default to a safe fallback value
             return LoanRepaymentStatus.NOT_DUE;
         }

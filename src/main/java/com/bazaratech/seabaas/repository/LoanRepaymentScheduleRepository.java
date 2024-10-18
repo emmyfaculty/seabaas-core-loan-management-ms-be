@@ -30,8 +30,8 @@ public interface LoanRepaymentScheduleRepository extends JpaRepository<LoanRepay
     @Query("from LoanRepaymentScheduleModel where loanId = ?1 and isDeleted = false order by dueDate asc")
     List<LoanRepaymentScheduleModel> findByLoanIdOrderByDueDateAsc(UUID loanId);
 
-    @Query("from LoanRepaymentScheduleModel where paymentStatus in ('NOT_DUE','DUE', 'LATE', 'PARTIALLY_PAID') and loanId = ?1 and scheduleStartDate <= ?2 and isDeleted = false")
-    List<LoanRepaymentScheduleModel> findByLoanIdAndScheduleStartDateAndPaymentStatus(UUID loanId, LocalDate scheduleStartDate);
+    @Query("from LoanRepaymentScheduleModel where loanId = ?1 and scheduleStartDate <= ?2 AND paymentStatus = ?3 and isDeleted = false ORDER BY dueDate ASC")
+    List<LoanRepaymentScheduleModel> findByLoanIdAndScheduleStartDateAndPaymentStatus(UUID loanId, LocalDate scheduleStartDate, LoanRepaymentStatus paymentStatus);
 
     @Query("from LoanRepaymentScheduleModel where paymentStatus in ('DUE', 'LATE', 'PARTIALLY_PAID') and isDeleted = false")
     List<LoanRepaymentScheduleModel> findAllUnpaidSchedules();
@@ -41,6 +41,9 @@ public interface LoanRepaymentScheduleRepository extends JpaRepository<LoanRepay
 
     @Query("from LoanRepaymentScheduleModel where paymentStatus !='PAID' and isDeleted = false")
     List<LoanRepaymentScheduleModel> findAllUnpaidSchedulesIncludeNotDue();
+
+    @Query("from LoanRepaymentScheduleModel where paymentStatus !='PAID' and loanId = ?1 and isDeleted = false order by dueDate ASC") //Sort in desc order
+    List<LoanRepaymentScheduleModel> findAllUnpaidSchedulesIncludeNotDueAndPartiallyPaidByLoanId(UUID loanId);
 
     @Transactional
     @Modifying
@@ -53,21 +56,7 @@ public interface LoanRepaymentScheduleRepository extends JpaRepository<LoanRepay
     @Query("from LoanRepaymentScheduleModel where paymentStatus = ?1 and isDeleted = false")
     Iterable<LoanModel> findAllByPaymentStatus(LoanRepaymentStatus status);
 
-    @Query("SELECT new com.bazaratech.seabaas.dto.DueLoanRepaymentDto(loan.loanId, status, paymentStatus, lr.id, lr.gracePeriod, customerName, dueDate,  lr.principal, interest, fees, totalAmount, emails)" +
-            " from LoanRepaymentScheduleModel lr " +
-            "            inner join LoanModel loan on loan.loanId = lr.loanId" +
-            "            where paymentStatus = :status AND lr.dueDate = :dueDate " +
-            " AND loan.applicationStage = :application_stage")
-    List<DueLoanRepaymentDto> findAllByPaymentStatusAndDueDate(@Param("status") LoanRepaymentStatus status, @Param("dueDate") LocalDate dueDate, @Param("application_stage") LoanActivityState application_stage);
-
-    @Query("SELECT new com.bazaratech.seabaas.dto.DueLoanRepaymentDto(loan.loanId, status, paymentStatus, lr.id, lr.gracePeriod, customerName, dueDate,  lr.principal, interest, fees, totalAmount, emails) " +
-            " from LoanRepaymentScheduleModel lr " +
-            "            inner join LoanModel loan on loan.loanId = lr.loanId" +
-            "            where lr.gracePeriod = :threeDaysPastRepaymentDate AND lr.paymentStatus IN :status " +
-            " AND loan.applicationStage = :application_stage")
-    List<DueLoanRepaymentDto> findAllByPaymentStatusesAndDueDate(@Param("status") List<String> statuses, @Param("threeDaysPastRepaymentDate") LocalDate threeDaysPastRepaymentDate, @Param("application_stage") LoanActivityState application_stage);
-
-    @Query("from LoanRepaymentScheduleModel where paymentStatus != 'PAID' and loanId = ?1 order by dueDate desc limit 1")
+    @Query("from LoanRepaymentScheduleModel where paymentStatus != 'PAID' and loanId = ?1 order by dueDate ASC limit 1")
     LoanRepaymentScheduleModel findOldestUnpaidSchedule(UUID loanId);
 
     @Query("SELECT lr FROM LoanRepaymentScheduleModel lr  WHERE lr.paymentStatus IN ('LATE', 'DUE', 'PARTIALLY_PAID') AND lr.loanId = :loanId AND isDeleted = false AND lr.dueDate < :todayDate order by lr.dueDate ASC limit 1")
