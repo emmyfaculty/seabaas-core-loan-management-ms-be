@@ -50,7 +50,7 @@ dependencies {
 	implementation 'com.fasterxml.jackson.datatype:jackson-datatype-jsr310:2.13.5'
 	implementation 'org.springframework.boot:spring-boot-starter-security'
 	implementation 'org.springframework.kafka:spring-kafka:2.8.8'
-
+	implementation 'org.springframework.boot:spring-boot-starter-batch'
 	implementation("io.minio:minio:8.5.11")
 
 	testImplementation 'junit:junit:4.13.1'

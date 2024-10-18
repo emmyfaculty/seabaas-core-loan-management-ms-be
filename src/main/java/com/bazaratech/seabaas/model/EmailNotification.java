@@ -80,11 +80,9 @@ public class EmailNotification {
     @Column(name = "lm_errors")
     private String errors;
 
-    @ManyToOne
-    @JoinColumn(name = "lm_request_id", referencedColumnName = "lm_id")
-    private LoanRequestModel requestId;
+    @Column(name = "lm_request_id")
+    private UUID requestId;
 
-    @ManyToOne
-    @JoinColumn(name = "lm_loan_id", referencedColumnName = "lm_id")
-    private LoanModel loanId;
+    @Column(name = "lm_loan_id")
+    private UUID loanId;
 }
