@@ -134,6 +134,7 @@ public class EODInterestAccrualService {
 
                                 loanRepaymentSchedules
                                                 .forEach(schedule -> {
+
                                                         try {
                                                                 if ((schedule.getPrincipal().add(schedule.getInterest()))
                                                                                 .compareTo(BigDecimal.ZERO) == 0) {
