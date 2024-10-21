@@ -1295,6 +1295,8 @@ public class OverdraftService {
 
                     creditEntries.add(creditEntry);
 
+                } else {
+
                     DebitEntries debitEntry = DebitEntries.builder()
                             .debitAccountNumber(overdraft.getAccountNumber())
                             .debitNarration(String.format("Overdraft Interest Repayment - Loan: %s - Loan Ref: %s",
@@ -1356,6 +1358,15 @@ public class OverdraftService {
             // no need to check for the debit ledger cos debit is from the customers account
             accountingEntry.get().getAccountingEntryLedgers().forEach(ledger -> {
                 if (ledger.getType().equalsIgnoreCase("Credit")) {
+                    CreditEntries creditEntry = CreditEntries.builder()
+                            .creditAccountNumber(ledger.getAccountNumber())
+                            .creditNarration(String.format("Overdraft Penal Charges - Product: %s - Account number: %s",
+                                    overdraft.getProductName(), overdraft.getAccountNumber()))
+                            .creditAmount(roundBigDecimalAmount(amount))
+                            .build();
+
+                    creditEntries.add(creditEntry);
+                } else {
                     DebitEntries debitEntry = DebitEntries.builder()
                             .debitAccountNumber(overdraft.getAccountNumber())
                             .debitNarration(String.format("Overdraft Penal Charges - Product: %s - Account number: %s",
@@ -1365,15 +1376,6 @@ public class OverdraftService {
                             .build();
 
                     debitEntries.add(debitEntry);
-
-                    CreditEntries creditEntry = CreditEntries.builder()
-                            .creditAccountNumber(ledger.getAccountNumber())
-                            .creditNarration(String.format("Overdraft Penal Charges - Product: %s - Account number: %s",
-                                    overdraft.getProductName(), overdraft.getAccountNumber()))
-                            .creditAmount(roundBigDecimalAmount(amount))
-                            .build();
-
-                    creditEntries.add(creditEntry);
                 }
             });
 
