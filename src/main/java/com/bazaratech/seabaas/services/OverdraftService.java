@@ -1295,6 +1295,8 @@ public class OverdraftService {
 
                     creditEntries.add(creditEntry);
 
+                } else {
+
                     DebitEntries debitEntry = DebitEntries.builder()
                             .debitAccountNumber(overdraft.getAccountNumber())
                             .debitNarration(String.format("Overdraft Interest Repayment - Loan: %s - Loan Ref: %s",
