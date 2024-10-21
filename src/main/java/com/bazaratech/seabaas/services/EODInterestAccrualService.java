@@ -165,7 +165,7 @@ public class EODInterestAccrualService {
                                                                                 schedule.setPaymentStatus(LoanRepaymentStatus.LATE);
                                                                                 loanRepaymentScheduleRepository.save(schedule);
                 
-                                                                                calculatePenalties(loan, schedule, inMemoryProductCache);
+                                                                                calculatePenalties(loan, schedule, inMemoryProductCache, eodLogDataDtoTemplate.getCoreBankingDate());
                         
                                                                                 log.info("EodActivitiesService | SCHEDULE SET TO LATE | LOAN ID ["
                                                                                         + schedule.getLoanId()
@@ -855,11 +855,11 @@ public class EODInterestAccrualService {
                 return eodAccrualRecordRepository.findAll();
         }
 
-                private void calculatePenalties(LoanModel loan, LoanRepaymentScheduleModel schedule, Map<UUID, ProductResponseDto> inMemoryProductCache) {
+        private void calculatePenalties(LoanModel loan, LoanRepaymentScheduleModel schedule, Map<UUID, ProductResponseDto> inMemoryProductCache, LocalDate coreBankingDate) {
 
                 ProductResponseDto productResponseDto = null;
 
-                if(inMemoryProductCache.containsKey(loan.getProductId())) {
+                    if(inMemoryProductCache.containsKey(loan.getProductId())) {
                         productResponseDto = inMemoryProductCache.get(loan.getProductId());
                 } else {
                         productResponseDto = productDetails.retrieveProductDetails(loan.getProductId());
@@ -916,22 +916,28 @@ public class EODInterestAccrualService {
                                                         loan.getLastEodDate() != null ? loan.getLastEodDate()
                                                         : loan.getDisburseDate().toLocalDateTime().toLocalDate();
 
-                        BigDecimal daysPastDue = BigDecimal.valueOf(
-                                        ChronoUnit.DAYS.between(schedule.getGracePeriod() != null ? schedule.getGracePeriod() : schedule.getDueDate(), accrualStartDate));
+                    LocalDate penaltyStartDate = schedule.getGracePeriod() != null ? schedule.getGracePeriod() : schedule.getDueDate();
+
+                    if(accrualStartDate.isBefore(penaltyStartDate)) {
+                        accrualStartDate = penaltyStartDate;
+                    }
+
+                    BigDecimal daysPastDue = BigDecimal.valueOf(ChronoUnit.DAYS.between(accrualStartDate, coreBankingDate));
                         
 
 
-                        BigDecimal oldPenalty = schedule.getPenalty() != null ? schedule.getPenalty() : BigDecimal.ZERO;
+                    BigDecimal oldPenalty = schedule.getPenalty() != null ? schedule.getPenalty() : BigDecimal.ZERO;
 
 
 
                         //Turn off penalty accrual for now
                         if(productResponseDto.getResponseData().isHasPenalty()) {
                                 BigDecimal penalty = BigDecimal.valueOf(productResponseDto.getResponseData()
-                                                .getChargeAndTaxResponse().getInterestRate()
-                                                / 100)
+                                                .getChargeAndTaxResponse().getInterestRate())
                                         .multiply(schedule.getPrincipal().subtract(schedule.getPrincipalPaid()))
-                                        .multiply(daysPastDue);
+                                        .multiply(daysPastDue)
+                                        .divide(BigDecimal.valueOf(100), 2, RoundingMode.HALF_DOWN)
+                                        .divide(BigDecimal.valueOf(360), 2, RoundingMode.HALF_DOWN); //Convert to daily rate
                                 schedule.setPenalty(penalty.add(oldPenalty));
                                 loanRepaymentScheduleRepository.save(schedule);
 
@@ -953,8 +959,7 @@ public class EODInterestAccrualService {
                                 penaltyRecord.setDpd(daysPastDue.intValue());
                                 penaltyRecord.setPenalRate(BigDecimal.valueOf(productResponseDto.getResponseData()
                                 .getChargeAndTaxResponse().getInterestRate()
-                                / 100));
-
+                                / (100 * 360)));
 
                                 eodPenaltyRecordRepository.save(penaltyRecord);
 

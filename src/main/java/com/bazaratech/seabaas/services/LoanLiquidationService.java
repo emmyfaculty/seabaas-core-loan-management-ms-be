@@ -78,7 +78,7 @@ public class LoanLiquidationService {
     Map<String, String> changedFields = new HashMap<>();
     private final CommonUtil commonUtil;
 
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     @SneakyThrows
     public ResponseBodyWrapperDto<String> requestFullLoanLiquidation(LoanLiquidationRequestDto loanLiquidationRequestDto) {
         UserProfileDto userProfileDto = CommonUtil.getCurrentUserProfile();
@@ -140,7 +140,7 @@ public class LoanLiquidationService {
     }
 
 
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     @SneakyThrows
     public ResponseBodyWrapperDto<String> requestPartialLoanLiquidation(LoanLiquidationRequestDto loanLiquidationRequestDto) {
 
@@ -202,7 +202,7 @@ public class LoanLiquidationService {
     }
 
 
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     @SneakyThrows
     public ResponseBodyWrapperDto<String> reviewFullLoanLiquidation(RequestReviewDto requestReviewDto) {
 
@@ -292,7 +292,7 @@ public class LoanLiquidationService {
     }
 
 
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     @SneakyThrows
     public ResponseBodyWrapperDto<String> reviewPartialLoanLiquidation(RequestReviewDto requestReviewDto) {
 
@@ -595,6 +595,7 @@ public class LoanLiquidationService {
 
         String creatorFullName = String.format("%s %s", userProfileDto.getFirstname(), userProfileDto.getLastname());
         LoanRequestModel loanRequestModel = modelMapper.map(loanModel, LoanRequestModel.class);
+        loanRequestModel.setRequestId(null);
         loanRequestModel.setLoanRequestType(loanRequestType);
         loanRequestModel.setCreatedBy(creatorFullName);
         loanRequestModel.setCreatedById(userProfileDto.getId());

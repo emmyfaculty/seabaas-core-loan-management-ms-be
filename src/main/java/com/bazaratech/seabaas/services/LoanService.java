@@ -450,8 +450,8 @@ public class LoanService {
     }
 
 
+    @Transactional(rollbackFor = Exception.class)
     @SneakyThrows
-    @Transactional
     public ResponseBodyWrapperDto<LoanResponseBodyDto> requestPerformingLoanModification(UUID loanId, LoanModificationRequest request) {
         UserProfileDto userProfile = CommonUtil.getCurrentUserProfile();
         String token = CommonUtil.getCurrentUserToken();
@@ -655,7 +655,7 @@ public class LoanService {
 
     }
 
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public ResponseBodyWrapperDto<LoanResponseBodyDto> requestLoanWriteOff(UUID loanId, WriteOffLoanRequestDto request) {
 
         LoanModel loanModel = null;
@@ -737,7 +737,7 @@ public class LoanService {
     }
 
 
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public ResponseBodyWrapperDto<LoanResponseBodyDto> reviewLoanWriteOffRequest(RequestReviewDto requestReviewDto) {
 
         LoanModel loanModel = null;
@@ -855,7 +855,7 @@ public class LoanService {
     }
 
     @SneakyThrows
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public ResponseBodyWrapperDto<LoanResponseBodyDto> reviewLoanModificationRequest(RequestReviewDto requestReviewDto) {
 
 
