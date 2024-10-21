@@ -1,23 +1,18 @@
 package com.bazaratech.seabaas.services;
 
+import com.bazaratech.seabaas.client.account.retriever.AccountRetrieverResponseDto;
 import com.bazaratech.seabaas.client.audit.AuditLogPublisherService;
 import com.bazaratech.seabaas.client.dms.CollateralDocumentsClient;
 import com.bazaratech.seabaas.client.product.RetrieveProductCreditFactoryDetails;
+import com.bazaratech.seabaas.client.tax.TaxDetailRetriever;
 import com.bazaratech.seabaas.client.user.UserProfileDto;
 import com.bazaratech.seabaas.configs.PropConfigs;
 import com.bazaratech.seabaas.corporate.services.CorporateLoanService;
 import com.bazaratech.seabaas.dto.*;
-import com.bazaratech.seabaas.dto.request.TransactionJournalDto;
-import com.bazaratech.seabaas.dto.request.LoanCheckerRequestDto;
-import com.bazaratech.seabaas.dto.request.LoanRestructureRequestDto;
-import com.bazaratech.seabaas.dto.request.RequestBodyWrapperDto;
+import com.bazaratech.seabaas.dto.request.*;
 import com.bazaratech.seabaas.dto.response.*;
 import com.bazaratech.seabaas.enums.*;
-import com.bazaratech.seabaas.enums.NotificationEventType;
-import com.bazaratech.seabaas.exceptions.BadRequestException;
-import com.bazaratech.seabaas.exceptions.LoanLiquidationException;
-import com.bazaratech.seabaas.exceptions.LoanRestructuringException;
-import com.bazaratech.seabaas.exceptions.NotFoundException;
+import com.bazaratech.seabaas.exceptions.*;
 import com.bazaratech.seabaas.model.*;
 import com.bazaratech.seabaas.repository.*;
 import com.bazaratech.seabaas.util.CommonUtil;
@@ -62,6 +57,8 @@ public class LoanRestructuringService {
     private final RetrieveProductCreditFactoryDetails productDetails;
     private final LoanAssetRepository loanAssetRepository;
     private final PropConfigs propConfigs;
+    private final ChargeService chargeService;
+    private final TaxDetailRetriever taxDetailRetriever;
     ObjectMapper mapper = new ObjectMapper().registerModule(new JavaTimeModule());
     public static final String POSTED_TAX_AMOUNT = "tax";
     public static final String POSTED_CHARGE_AMOUNT = "charge";
@@ -76,8 +73,8 @@ public class LoanRestructuringService {
     private final CommonUtil commonUtil;
     private final EmailNotificationService emailNotificationService;
 
-    @Transactional
-    public ResponseBodyWrapperDto<LoanResponseBodyDto>requestLoanRestructuring(LoanRestructureRequestDto request)  {
+    @Transactional(rollbackFor = Exception.class)
+    public ResponseBodyWrapperDto<LoanResponseBodyDto> requestLoanRestructuring(LoanRestructureRequestDto request) {
 
         try {
             UserProfileDto userProfileDto = CommonUtil.getCurrentUserProfile();
@@ -122,7 +119,7 @@ public class LoanRestructuringService {
             loanRestructuringRepository.save(loanRestructuring);
 
             systemsAuditUtil.populateSuccessCall(auditLogPublisherService, ""
-                    ,"", LocalDateTime.now(),"Request loan restructure", "", "", "",  oldLoan.getLoanAccount(),
+                    , "", LocalDateTime.now(), "Request loan restructure", "", "", "", oldLoan.getLoanAccount(),
                     oldLoan.getPrincipal().toString(), oldLoan.getProductName(), oldLoan.getCustomerNumber(), oldLoan.getAcctNo(), httpServletRequest);
 
             return loanCreationResp;
@@ -172,15 +169,17 @@ public class LoanRestructuringService {
         RestructuringLoanResponseDto restructuringLoanResponseDto = buildRestructureLoanResponse(existingLoan, token);
 
         systemsAuditUtil.populateSuccessCall(auditLogPublisherService, ""
-                ,"", LocalDateTime.now(),"Retrieve loan for restructure", "", "", "",  existingLoan.getLoanAccount(),
+                , "", LocalDateTime.now(), "Retrieve loan for restructure", "", "", "", existingLoan.getLoanAccount(),
                 existingLoan.getPrincipal().toString(), existingLoan.getProductName(), existingLoan.getCustomerNumber(), existingLoan.getAcctNo(), httpServletRequest);
         return new ResponseBodyWrapperDto<>(createResponseStatusDto(), restructuringLoanResponseDto);
 
     }
 
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public ResponseBodyWrapperDto<LoanResponseBodyDto> reviewLoanRestructuring(LoanCheckerRequestDto request,
                                                                                boolean byASuperUser) {
+
+        List<String> successfulJournalTransactionIds = new LinkedList<>();
 
         try {
             UserProfileDto userProfileDto = CommonUtil.getCurrentUserProfile();
@@ -189,6 +188,7 @@ public class LoanRestructuringService {
 
             validateThatUserHasTheRightAuthority(userProfileDto, false);
             LoanRestructuring loanRestructuring = null;
+
             if (byASuperUser) {
                 loanRestructuring = loanRestructuringRepository
                         .findByLoanRequestIdAndStatus(request.getRequestId(), RestructuringStatus.INITIATED)
@@ -216,7 +216,9 @@ public class LoanRestructuringService {
             if (loanOutstandingBalanceDto.getLoanRepaymentSchedule().isEmpty()) {
                 throw new LoanRestructuringException("Loan has no repayment schedule", HttpStatus.NOT_ACCEPTABLE);
             }
+
             AuditMetaInfoDto auditMetaInfoDto = new AuditMetaInfoDto();
+
 
             LoanResponseBodyDto loanResponse = setupRequestAndReviewRequest(loanRequestModel, request,
                     auditMetaInfoDto);
@@ -239,8 +241,11 @@ public class LoanRestructuringService {
 
             if (request.getApprovalStatus().equals(LoanActivityState.APPROVED)) {
 
-                processPayment(loanRestructuring, oldLoan, loanRequestModel, loanResponse.getLoanAccount(),
-                        request, auditMetaInfoDto);
+                //Deduct restructuring fee from customer
+                processRestructuringFeePayments(loanRestructuring, oldLoan, loanRequestModel, successfulJournalTransactionIds);
+
+                processLoanAccountPayments(loanRestructuring, oldLoan, loanRequestModel, loanResponse.getLoanAccount(),
+                        request, auditMetaInfoDto, successfulJournalTransactionIds);
 
                 // close old newLoan
                 oldLoan.setStatus(LoanStatus.CLOSED_RESCHEDULED);
@@ -263,8 +268,8 @@ public class LoanRestructuringService {
 
 
             systemsAuditUtil.populateSuccessCall(auditLogPublisherService,
-                    "","",
-                    LocalDateTime.now(),"Review Loan restructuring",changedFields.toString(), auditMetaInfoDto.getDebitAccountLedgers(),
+                    "", "",
+                    LocalDateTime.now(), "Review Loan restructuring", changedFields.toString(), auditMetaInfoDto.getDebitAccountLedgers(),
                     auditMetaInfoDto.getCreditAccountLedgers(), loanResponse.getLoanAccount(), loanResponse.getLoan().getPrincipal().toString(),
                     loanResponse.getProductName(), oldLoan.getCustomerNumber(), loanRestructuring.getAcctNo(), httpServletRequest);
 
@@ -272,16 +277,18 @@ public class LoanRestructuringService {
             commonUtil.logLoanActivities(loanResponse.getLoanId(), loanActivityState, loanActivityComment + userProfileDto.getFirstname(), userProfileDto, loanActivityNextAction, loanActivityRepository);
             return new ResponseBodyWrapperDto<>(createResponseStatusDto(), loanResponse);
 
-        }catch (NotFoundException | LoanRestructuringException e) {
+        } catch (NotFoundException | LoanRestructuringException e) {
             log.error("An error occurred while reviewing loan restructuring: {}", e.getMessage(), e);
+            reverseJournal(successfulJournalTransactionIds);
             throw e; // Re-throw to ensure transaction rollback
         } catch (Exception e) {
             log.error("An unexpected error occurred while reviewing loan restructuring: {}", e.getMessage(), e);
+            reverseJournal(successfulJournalTransactionIds);
             throw new LoanRestructuringException("An unexpected error occurred while reviewing the loan restructuring request - " + e.getMessage(), HttpStatus.INTERNAL_SERVER_ERROR, e);
         }
     }
 
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public ResponseBodyWrapperDto<LoanResponseBodyDto> requestLoanRestructureReview(UUID loanRequestId) {
 
         UserProfileDto userProfile = CommonUtil.getCurrentUserProfile();
@@ -339,7 +346,7 @@ public class LoanRestructuringService {
             loanRequestModel.setLastModifiedById(userProfile.getId());
             loanRequestModel.setLastModifiedDate(getCurrentTimestamp());
             LoanRequestModel updatedLoanRequest = loanRequestRepository.save(loanRequestModel);
-            return  commonUtil.getLoanResponseBodyDto(updatedLoanRequest);
+            return commonUtil.getLoanResponseBodyDto(updatedLoanRequest);
         }
 
         if (isACorporateLoan(loanRequestModel.getLoanTypeName())) {
@@ -391,6 +398,18 @@ public class LoanRestructuringService {
         }
     }
 
+    private void reverseJournal(List<String> successfulJournalTransactionIds) {
+        log.info("Reversing loan restructuring transactions ");
+        int index = 0;
+        if (successfulJournalTransactionIds != null && !successfulJournalTransactionIds.isEmpty()) {
+            while (index < successfulJournalTransactionIds.size()) {
+                loanDisbursementService.journalReversal(successfulJournalTransactionIds.get(index));
+                index++;
+            }
+        }
+        log.info("Successfully Reversed loan restructuring transactions ");
+    }
+
     private RequestBodyWrapperDto buildLoanRequest(LoanRestructureRequestDto request, LoanModel loanModel) {
         RequestBodyWrapperDto requestWrapper = new RequestBodyWrapperDto();
 
@@ -427,6 +446,7 @@ public class LoanRestructuringService {
         requestWrapper.setLoan(loanDto);
         List<LoanAssetModel> loanAssetModels = loanAssetRepository.findAllByLoanIdAndIsRequestFalse(request.getLoanId());
         requestWrapper.setCollaterals(loanAssetModels);
+        requestWrapper.setCharges(request.getCharges());
         return requestWrapper;
     }
 
@@ -478,7 +498,7 @@ public class LoanRestructuringService {
     }
 
     private LoanRestructuring buildLoanRestructuringModel(LoanRestructureRequestDto request, UUID loanRequestId,
-            UUID initialLoanId, UserProfileDto userProfileDto, LoanOutstandingBalanceDto loanOutstandingBalanceDto) {
+                                                          UUID initialLoanId, UserProfileDto userProfileDto, LoanOutstandingBalanceDto loanOutstandingBalanceDto) {
         LoanRequestModel loanRequestModel = loanRequestRepository
                 .findByRequestIdAndStatus(loanRequestId, LoanStatus.PENDING_APPROVAL)
                 .stream().findFirst()
@@ -526,8 +546,8 @@ public class LoanRestructuringService {
         return status;
     }
 
-    private void processPayment(LoanRestructuring loanRestructuring, LoanModel oldLoan, LoanRequestModel newLoanRequest, String newLoanAccountNumber,
-                                LoanCheckerRequestDto request, AuditMetaInfoDto auditMetaInfoDto) {
+    private void processLoanAccountPayments(LoanRestructuring loanRestructuring, LoanModel oldLoan, LoanRequestModel newLoanRequest, String newLoanAccountNumber,
+                                LoanCheckerRequestDto request, AuditMetaInfoDto auditMetaInfoDto, List<String> successfulJournalTransactionIds) {
 
         BigDecimal totalPenalty = loanRestructuring.getTotalPenaltyAccrued();
         BigDecimal totalInterestAccrued = loanRestructuring.getTotalInterestAccrued();
@@ -538,13 +558,10 @@ public class LoanRestructuringService {
 
         try {
 
-            postPaymentJournal(totalPenalty, totalInterestAccrued, principalOwed, oldLoan, newLoanRequest,  productResponseDto,
-                    newLoanAccountNumber, auditMetaInfoDto);
+            postPaymentJournal(totalPenalty, totalInterestAccrued, principalOwed, oldLoan, newLoanRequest, productResponseDto,
+                    newLoanAccountNumber, auditMetaInfoDto, successfulJournalTransactionIds );
 
         } catch (Exception ex) {
-            UserProfileDto userProfile = CommonUtil.getCurrentUserProfile();
-            String token = CommonUtil.getCurrentUserToken();
-            HttpServletRequest httpServletRequest = CommonUtil.getCurrentHttpServletRequest();
 
             log.error("LoanRestructuringService | Error paying loan restructuring outstanding balance for loan ID ["
                     + oldLoan.getLoanId() + "]", ex);
@@ -557,19 +574,20 @@ public class LoanRestructuringService {
     }
 
 
-
-
-    private void postPaymentJournal( BigDecimal totalPenalty, BigDecimal interestAccrued, BigDecimal principalOwed,  LoanModel oldLoan, LoanRequestModel newLoanRequest,  ProductResponseDto productResponseDto,
-                                     String newLoanAccountNumber, AuditMetaInfoDto auditMetaInfoDto) {
+    private void postPaymentJournal(BigDecimal totalPenalty, BigDecimal interestAccrued, BigDecimal principalOwed, LoanModel oldLoan, LoanRequestModel newLoanRequest, ProductResponseDto productResponseDto,
+                                    String newLoanAccountNumber, AuditMetaInfoDto auditMetaInfoDto, List<String> successfulJournalTransactionIds) {
 
         try {
             TransactionJournalDto transactionJournalDto = buildCustomerJournalDto(totalPenalty, interestAccrued, principalOwed,
-                    newLoanAccountNumber, oldLoan, newLoanRequest,  auditMetaInfoDto, productResponseDto);
+                    newLoanAccountNumber, oldLoan, newLoanRequest, auditMetaInfoDto, productResponseDto);
             log.info("LoanRestructuringService | Processing loan restructuring outstanding payments for Approver branch [{}]",
                     oldLoan.getReviewerBranch());
 
             journalResponseStatus = loanDisbursementService.postJournalEntry(transactionJournalDto);
 
+            if (journalResponseStatus != null && journalResponseStatus.is_posting_success()) {
+                successfulJournalTransactionIds.add(journalResponseStatus.getTransactionId());
+            }
             log.info("LoanRestructuringService | processed loan restructuring journal posting successfully | {}", journalResponseStatus.getJournal_response_body());
         } catch (Exception e) {
             log.error("LoanRestructuringService | Error processing loan restructuring journal posting", e);
@@ -596,13 +614,6 @@ public class LoanRestructuringService {
 
             AccountingEntryDto accountingEntry = accountingEntryOptional.get();
 
-//            CustomerJournalDto.DebitEntries debitEntry = CustomerJournalDto.DebitEntries.builder()
-//                    .debitAccountNumber(newLoanAccountNumber)
-//                    .debitNarration(String.format("%s | Loan ID [%s]", AccountEventEnum.PenaltyRepayment, oldLoan.getLoanId()))
-//                    .debitAmount(totalPenalty.doubleValue())
-//                    .build();
-//
-//            debitEntries.add(debitEntry);
 
             //TODO: Verify from Bayo how this multiple credit thing works
             accountingEntry.getAccountingEntryLedgers().forEach(ledger -> {
@@ -617,7 +628,6 @@ public class LoanRestructuringService {
                 }
             });
 
-//            repaidAmountsDto.setRepaidPenalty(totalPenalty);
         }
 
         if (interestAccrued.compareTo(BigDecimal.ZERO) > 0) {
@@ -628,14 +638,6 @@ public class LoanRestructuringService {
                     AccountEventEnum.InterestRepayment);
 
             AccountingEntryDto accountingEntry = accountingEntryOptional.get();
-
-//            CustomerJournalDto.DebitEntries debitEntry = CustomerJournalDto.DebitEntries.builder()
-//                    .debitAccountNumber(newLoanAccountNumber)
-//                    .debitNarration(String.format("%s | Loan ID [%s]", AccountEventEnum.InterestRepayment, oldLoan.getLoanId()))
-//                    .debitAmount(interestAccrued.doubleValue())
-//                    .build();
-//
-//            debitEntries.add(debitEntry);
 
             //TODO: Verify from Bayo how this multiple credit thing works
             accountingEntry.getAccountingEntryLedgers().forEach(ledger -> {
@@ -656,13 +658,6 @@ public class LoanRestructuringService {
         if (principalOwed.compareTo(BigDecimal.ZERO) > 0) {
             totalDebitAmount = totalDebitAmount.add(principalOwed);
 
-//            CustomerJournalDto.DebitEntries debitEntry = CustomerJournalDto.DebitEntries.builder()
-//                    .debitAccountNumber(newLoanAccountNumber)
-//                    .debitNarration(String.format("%s | Loan ID [%s]", AccountEventEnum.PrincipalRepayment, oldLoan.getLoanId()))
-//                    .debitAmount(principalOwed.doubleValue())
-//                    .build();
-//
-//            debitEntries.add(debitEntry);
 
             TransactionJournalDto.CreditEntries creditEntry = TransactionJournalDto.CreditEntries.builder()
                     .creditAccountNumber(oldLoan.getLoanAccount())
@@ -710,5 +705,188 @@ public class LoanRestructuringService {
                 .build();
     }
 
+
+
+    private void processRestructuringFeePayments(LoanRestructuring loanRestructuring, LoanModel oldLoan, LoanRequestModel newLoanRequest, List<String> successfulJournalTransactionIds) {
+
+        List<TransactionJournalDto.CreditEntries> chargeAndTaxCreditEntries = new ArrayList<>();
+        List<TransactionJournalDto.DebitEntries> chargeAndTaxDebitEntries = new ArrayList<>();
+        Collection<ChargeAndTaxModel> chargeAndTaxModels = new HashSet<>();
+
+        LoanDetailDto loanDetailDto = LoanDetailDto.builder()
+                .createdById(loanRestructuring.getCreatedById())
+                .createdBy(loanRestructuring.getCreatedBy())
+                .primaryAccount(oldLoan.getRepaymentAcct())
+                //loan Request id goes in here
+                .id(newLoanRequest.getRequestId())
+                .isRequest(true)
+                .loanAccount(oldLoan.getLoanAccount())
+                .build();
+
+
+        applyUpfrontChargeDeductionsOnRestructuredLoan(loanDetailDto, newLoanRequest.getPrincipal(), chargeAndTaxCreditEntries,
+                chargeAndTaxDebitEntries, chargeAndTaxModels);
+
+        BigDecimal totalChargeToDeductFromCustomer = BigDecimal.ZERO;
+
+        for (TransactionJournalDto.DebitEntries debitEntries : chargeAndTaxDebitEntries) {
+            totalChargeToDeductFromCustomer = totalChargeToDeductFromCustomer.add(debitEntries.getDebitAmount());
+        }
+        log.info(String.format("######### For restructuring fee, we are charging customer with " +
+                "loanAccount %s this amount %s", oldLoan.getLoanAccount(), totalChargeToDeductFromCustomer));
+        //Check if customer has this fee in his account
+
+        validateThatCustomerCanPayFee(oldLoan, totalChargeToDeductFromCustomer);
+
+        if (!chargeAndTaxCreditEntries.isEmpty() && !chargeAndTaxDebitEntries.isEmpty()) {
+            TransactionJournalDto transactionJournalDto = TransactionJournalDto.builder()
+                    .requestId(UUID.randomUUID().toString())
+                    .initiatedBy(newLoanRequest.getCreatedBy())
+                    .approvedBy(loanRestructuring.getReviewedBy())
+                    .transactionCategory(TRANSACTION_CATEGORY)
+                    .transactionSource(TRANSACTION_SOURCE)
+                    .transactionSubSource(TRANSACTION_SUBSOURCE)
+                    .initiatedByBranchCode(newLoanRequest.getInitiatorBranch())
+                    .approvedByBranchCode(newLoanRequest.getReviewerBranch())
+                    .thirdPartySource(SYSTEM_NAME)
+                    .initiatedDate(getUTCDateTimeStamp())
+                    .currencyCode(newLoanRequest.getCurrency())
+                    .approvedDate(getUTCDateTimeStamp())
+                    .valueDate(getUTCDateTimeStamp())
+                    .loanContractId(oldLoan.getLoanAccount())
+                    .isFuture(false)
+                    .isCrossCurrency(false)
+                    .creditEntries(chargeAndTaxCreditEntries)
+                    .debitEntries(chargeAndTaxDebitEntries)
+                    .build();
+
+            JournalResponseStatus journalStatusResponse = loanDisbursementService.postJournalEntry(transactionJournalDto);
+            if (journalStatusResponse != null && journalStatusResponse.is_posting_success()) {
+                successfulJournalTransactionIds.add(journalStatusResponse.getTransactionId());
+            }
+        }
+
+    }
+
+
+    private void validateThatCustomerCanPayFee(LoanModel loan, BigDecimal restructuringFee) {
+
+        AccountRetrieverResponseDto accountDetails = commonUtil.fetchAccountDetails(loan.getRepaymentAcct());
+
+        if (accountDetails == null) {
+            throw new AccountOperationException("Unable to fetch account balance",
+                    HttpStatus.UNPROCESSABLE_ENTITY);
+        }
+
+        if (accountDetails.getValue() == null || accountDetails.getValue().getAvailableBalance() == null) {
+            throw new AccountOperationException(accountDetails.getErrorMessage(),
+                    HttpStatus.UNPROCESSABLE_ENTITY);
+        }
+
+        BigDecimal availableBalance = accountDetails.getValue().getAvailableBalance();
+        BigDecimal minBalance = accountDetails.getValue().getMinBalance().compareTo(BigDecimal.ZERO) < 0
+                ? BigDecimal.ZERO : accountDetails.getValue().getMinBalance();
+
+
+        if (availableBalance.compareTo(BigDecimal.ONE) < 0) {
+            throw new LoanLiquidationException("Invalid account balance", HttpStatus.BAD_REQUEST);
+        }
+
+        availableBalance = availableBalance.subtract(minBalance);
+
+        if (availableBalance.compareTo(restructuringFee) < 0) {
+            throw new LoanLiquidationException("Customer has insufficient balance to pay restructuring fee. " +
+                    "Kindly advise the customer to fund their account", HttpStatus.BAD_REQUEST);
+        }
+    }
+
+
+    public void applyUpfrontChargeDeductionsOnRestructuredLoan(final LoanDetailDto loanDetailDto,
+                                                            BigDecimal approvedPrincipleAmount, List<TransactionJournalDto.CreditEntries> chargeAndTaxCreditEntries,
+                                                            List<TransactionJournalDto.DebitEntries> chargeAndTaxDebitEntries, Collection<ChargeAndTaxModel> chargeAndTaxModels) {
+
+        List<ChargeResponseDto> listOfChargesAndTaxes;
+
+        try {
+
+            listOfChargesAndTaxes = chargeService.getAllChargesByLoanIdOrRequestId(loanDetailDto.getId(), loanDetailDto.isRequest());
+
+            if (listOfChargesAndTaxes != null && !listOfChargesAndTaxes.isEmpty()) {
+                log.info("LoanRestructuringService | applyUpfrontChargeDeductionsOnRestructuredLoan | chargeAndTaxResponseDto | object: {}", mapper.writeValueAsString(listOfChargesAndTaxes));
+                listOfChargesAndTaxes.stream()
+                        .filter((charge) -> charge.getAccountingEventType().equals(AccountEventEnum.Restructuring) && charge.getCharge_value() != null)
+                        .forEach((charge) -> {
+
+                            BigDecimal totalPayableCharge = loanDisbursementService.calculateTotalPayableChargesOnLoan(charge.getCharge_value(), approvedPrincipleAmount);
+
+                            // If charge is > 0 then create a journal for the charge
+                            if (totalPayableCharge.compareTo(BigDecimal.ZERO) > 0) {
+                                ImpactedLedgerDto ledger = extractAccountLedger(charge.getImpactedLedgers());
+                                if (ledger != null && ledger.getLedgerCode() != null) {
+                                    String revenueLedger = ledger.getLedgerCode();
+                                    TransactionJournalDto.CreditEntries chargeCreditEntry = TransactionJournalDto.CreditEntries.builder()
+                                            .creditAmount(roundBigDecimalAmount(totalPayableCharge))
+                                            .creditNarration(String.format("Restructuring fee - %s - Loan Ref: %s ", charge.getName(), loanDetailDto.getLoanAccount()))
+                                            .creditAccountNumber(revenueLedger)
+                                            .build();
+
+                                    // create debit entry - that will later be posted to the journal
+                                    TransactionJournalDto.DebitEntries chargeDebitEntry = TransactionJournalDto.DebitEntries.builder()
+                                            .debitAmount(roundBigDecimalAmount(totalPayableCharge))
+                                            .debitNarration(String.format("Restructuring fee - %s deduction for Loan Ref: %s ", charge.getName(), loanDetailDto.getLoanAccount()))
+                                            .debitAccountNumber(loanDetailDto.getPrimaryAccount())
+                                            .build();
+
+                                    chargeAndTaxCreditEntries.add(chargeCreditEntry);
+                                    chargeAndTaxDebitEntries.add(chargeDebitEntry);
+
+                                    // create a chargeAndTax object representing the transaction that will later be logged into the database
+                                    ChargeAndTaxModel chargeModel = loanDisbursementService.createChargeObjectAppendToCollections(loanDetailDto, null, charge, totalPayableCharge);
+                                    chargeAndTaxModels.add(chargeModel);
+
+                                    // if this charge is subject to tax, then calculate the tax amount and create a journal for each of the applicable tax.
+                                    if (charge.getChargeApplicableTaxArray() != null) {
+                                        charge.getChargeApplicableTaxArray().stream()
+                                                .forEach((applicableTax) -> {
+                                                    String accessToken = CommonUtil.getCurrentUserToken();
+
+                                                    TaxResponseBodyDto taxResponseBodyDto = taxDetailRetriever.retrieveTaxDetails(applicableTax.getTaxId().toString(), CommonUtil.prependBearerToAccessToken(accessToken));
+                                                    if (taxResponseBodyDto != null) {
+                                                        BigDecimal totalPayableTax = loanDisbursementService.calculateTotalPayableTaxChargeOnLoan(taxResponseBodyDto.getData().getTax_values(), totalPayableCharge);
+
+                                                        Optional<TaxResponseBodyDto.TaxData.TaxImpactedLedger> taxLedger = CommonUtil
+                                                                .getTaxLedgerCode(taxResponseBodyDto.getData().getTax_impacted_ledgers());
+
+                                                        if (taxLedger.isPresent() && totalPayableTax.compareTo(BigDecimal.ZERO) > 0) {
+                                                            TransactionJournalDto.CreditEntries taxCreditEntry = TransactionJournalDto.CreditEntries.builder()
+                                                                    .creditAmount(roundBigDecimalAmount(totalPayableTax))
+                                                                    .creditNarration(String.format("Restructuring fee - %s applicable to - Loan Ref: %s ", applicableTax.getTaxName(), loanDetailDto.getLoanAccount()))
+                                                                    .creditAccountNumber(taxLedger.get().getLedger_code())
+                                                                    .build();
+
+                                                            TransactionJournalDto.DebitEntries taxDebitEntry = TransactionJournalDto.DebitEntries.builder()
+                                                                    .debitAmount(roundBigDecimalAmount(totalPayableTax))
+                                                                    .debitNarration(String.format("Restructuring fee - %s applicable to  - Loan Ref: %s ", applicableTax.getTaxName(), loanDetailDto.getLoanAccount()))
+                                                                    .debitAccountNumber(loanDetailDto.getPrimaryAccount())
+                                                                    .build();
+
+                                                            chargeAndTaxCreditEntries.add(taxCreditEntry);
+                                                            chargeAndTaxDebitEntries.add(taxDebitEntry);
+
+                                                            // create a tax object representing the transaction that will later be logged into the database
+                                                            ChargeAndTaxModel taxModel = loanDisbursementService.createTaxObjectAppendToCollections(loanDetailDto, null, taxResponseBodyDto, totalPayableTax);
+                                                            chargeAndTaxModels.add(taxModel);
+                                                        }
+                                                    }
+                                                });
+                                    }
+                                }
+                            }
+                        });
+            }
+        } catch (Exception exception) {
+            log.error("LoanRestructuringService | applyUpfrontChargeDeductionsOnRestructuredLoan | Exception occurred calculating loan Restructuring charges {}", exception.getLocalizedMessage());
+        }
+    }
 
 }
