@@ -211,7 +211,7 @@ public class EODLoanRepaymentService {
                                                         eodRepaymentRecord.setLoanId(dueLoanRepayment.getLoanId());
                                                         eodRepaymentRecord.setRepaymentDate(LocalDateTime.now());
                                                         eodRepaymentRecord.setRepaymentScheduleId(dueLoanRepayment.getId());
-                                                        eodRepaymentRecord.setAmount(dueLoanRepayment.getTotalAmount());
+                                                        eodRepaymentRecord.setAmount(repaymentResult.isFullPayment() ? dueLoanRepayment.getTotalAmount() : repaymentResult.getRepaymentAccountBalance());
                                                         eodRepaymentRecord.setStatus(repaymentResult.getStatus().getReturnedStatus());
                                                         eodRepaymentRecord.setDescription(objectMapper.writeValueAsString(repaymentResult));
                                                         eodRecordRepository.save(eodRepaymentRecord);
@@ -721,6 +721,7 @@ public class EODLoanRepaymentService {
                                                                 repaymentResult.setTotalRepaymentAmount(totalOwed);
                                                                 repaymentResult.setPrincipalRepaymentAmount(totalPrincipalOwed);
                                                                 repaymentResult.setInterestRepaymentAmount(totalInterestOwed);
+                                                                repaymentResult.setFullPayment(true);
 
                                                                 schedule.setInterestPaid(schedule.getInterestPaid() != null ? schedule.getInterestPaid().add(totalInterestOwed) : totalInterestOwed);
                                                                 schedule.setTotalAmountPaid(schedule.getTotalAmountPaid() != null ? schedule.getTotalAmountPaid().add(totalOwed) : totalOwed);
