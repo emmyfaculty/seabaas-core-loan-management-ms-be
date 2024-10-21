@@ -959,8 +959,7 @@ public class EODInterestAccrualService {
                                 penaltyRecord.setDpd(daysPastDue.intValue());
                                 penaltyRecord.setPenalRate(BigDecimal.valueOf(productResponseDto.getResponseData()
                                 .getChargeAndTaxResponse().getInterestRate()
-                                / 100));
-
+                                / (100 * 360)));
 
                                 eodPenaltyRecordRepository.save(penaltyRecord);
 
