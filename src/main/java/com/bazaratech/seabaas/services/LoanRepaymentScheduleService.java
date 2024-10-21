@@ -1071,6 +1071,13 @@ public class LoanRepaymentScheduleService {
             loanRepaymentScheduleDto.setOpeningPrincialBalance(loanRepaymentScheduleModel.getOpeningPrincipalBalance());
             loanRepaymentScheduleDto
                     .setOutstandingPrincialBalance(loanRepaymentScheduleModel.getOutstandingPrincipalBalance());
+            BigDecimal outStandingFeesBalance = loanRepaymentScheduleModel.getFees() == null? BigDecimal.ZERO : loanRepaymentScheduleModel.getFees().subtract(loanRepaymentScheduleModel.getFeesPaid() == null ? BigDecimal.ZERO : loanRepaymentScheduleModel.getFeesPaid());
+            BigDecimal outStandingInterestBalance = loanRepaymentScheduleModel.getInterest() == null? BigDecimal.ZERO : loanRepaymentScheduleModel.getInterest().subtract(loanRepaymentScheduleModel.getInterestPaid() == null ? BigDecimal.ZERO : loanRepaymentScheduleModel.getInterestPaid());
+            BigDecimal outStandingPenaltyBalance = loanRepaymentScheduleModel.getPenalty() == null? BigDecimal.ZERO : loanRepaymentScheduleModel.getPenalty().subtract(loanRepaymentScheduleModel.getPenaltyPaid() == null ? BigDecimal.ZERO : loanRepaymentScheduleModel.getPenaltyPaid());
+            loanRepaymentScheduleDto.setOutstandingFeesBalance(outStandingFeesBalance);
+            loanRepaymentScheduleDto.setOutstandingInterestBalance(outStandingInterestBalance);
+            loanRepaymentScheduleDto.setOutstandingPenaltyBalance(outStandingPenaltyBalance);
+            loanRepaymentScheduleDto.setTotalOutstandingBalance(loanRepaymentScheduleModel.getOutstandingPrincipalBalance().add(outStandingFeesBalance).add(outStandingInterestBalance).add(outStandingPenaltyBalance));
 
             loanRepaymentScheduleDtoList.add(loanRepaymentScheduleDto);
         }
@@ -1106,7 +1113,6 @@ public class LoanRepaymentScheduleService {
         
         totalPastDueObligation = loanRepaymentScheduleModel.getPrincipal()!= null ? loanRepaymentScheduleModel.getPrincipal().subtract(loanRepaymentScheduleModel.getPrincipalPaid() == null ? BigDecimal.ZERO : loanRepaymentScheduleModel.getPrincipalPaid()).add(totalPastDueObligation) : totalPastDueObligation;
         totalPastDueObligation = loanRepaymentScheduleModel.getInterest()!= null ? loanRepaymentScheduleModel.getInterest().subtract(loanRepaymentScheduleModel.getInterestPaid() == null ? BigDecimal.ZERO : loanRepaymentScheduleModel.getInterestPaid()).add(totalPastDueObligation) : totalPastDueObligation;
-
         totalPastDueObligation = loanRepaymentScheduleModel.getFees()!= null ? loanRepaymentScheduleModel.getFees().subtract(loanRepaymentScheduleModel.getFeesPaid() == null ? BigDecimal.ZERO : loanRepaymentScheduleModel.getFeesPaid()).add(totalPastDueObligation): totalPastDueObligation;
         totalPastDueObligation = loanRepaymentScheduleModel.getPenalty()!= null ? loanRepaymentScheduleModel.getPenalty().subtract(loanRepaymentScheduleModel.getPenaltyPaid() == null ? BigDecimal.ZERO : loanRepaymentScheduleModel.getPenaltyPaid()).add(totalPastDueObligation): totalPastDueObligation;
         return totalPastDueObligation;

@@ -85,12 +85,7 @@ public class LoanDisbursementService {
                                        AuditMetaInfoDto auditMetaInfoDto) {
 
         UserProfileDto userProfile = CommonUtil.getCurrentUserProfile();
-        AccountEventEnum eventName;
-        if (loanRequest.getLoanRequestType().equals(LoanRequestType.RESTRUCTURING)) {
-             eventName = AccountEventEnum.Restructuring;
-        } else {
-             eventName = AccountEventEnum.Disbursement;
-        }
+        AccountEventEnum eventName = AccountEventEnum.Disbursement;
 
         UUID loanId = loanRequest.getLoanId();
         Collection<LoanTranchModel> updatedTranchModels = new HashSet<>();
@@ -776,7 +771,7 @@ public class LoanDisbursementService {
         }
     }
 
-    private ChargeAndTaxModel createChargeObjectAppendToCollections(LoanDetailDto loanDetailDto, LoanTranchModel disbursementModel,
+    public ChargeAndTaxModel createChargeObjectAppendToCollections(LoanDetailDto loanDetailDto, LoanTranchModel disbursementModel,
                                                                     ChargeResponseDto charge, BigDecimal totalPayableCharge) {
 
         ChargeValue chargeValue = charge.getCharge_value().stream().findFirst().get();
@@ -792,13 +787,13 @@ public class LoanDisbursementService {
         chargeModel.setCreatedBy(SYSTEM_NAME);
         chargeModel.setCreatedById(loanDetailDto.getCreatedById());
         chargeModel.setDateCreated(LocalDateTime.now());
-        if (disbursementModel.getLoanId() != null) {
+        if (disbursementModel != null && disbursementModel.getLoanId() != null) {
             chargeModel.setLoanId(disbursementModel.getLoanId());
         }
         return chargeModel;
     }
 
-    private ChargeAndTaxModel createTaxObjectAppendToCollections(LoanDetailDto loanDetailDto, LoanTranchModel disbursementModel,
+    public ChargeAndTaxModel createTaxObjectAppendToCollections(LoanDetailDto loanDetailDto, LoanTranchModel disbursementModel,
                                                                  TaxResponseBodyDto taxResponseBodyDto, BigDecimal totalTaxCharge) {
 
         ChargeAndTaxModel chargeModel = new ChargeAndTaxModel();
@@ -813,7 +808,7 @@ public class LoanDisbursementService {
         chargeModel.setCreatedBy(SYSTEM_NAME);
         chargeModel.setCreatedById(loanDetailDto.getCreatedById());
         chargeModel.setDateCreated(LocalDateTime.now());
-        if (disbursementModel.getLoanId() != null) {
+        if (disbursementModel != null && disbursementModel.getLoanId() != null) {
             chargeModel.setLoanId(disbursementModel.getLoanId());
         }
         return chargeModel;

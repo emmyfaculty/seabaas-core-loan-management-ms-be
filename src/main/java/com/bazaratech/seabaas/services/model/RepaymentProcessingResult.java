@@ -19,6 +19,7 @@ public class RepaymentProcessingResult {
     private BigDecimal penaltyRepaymentAmount;
     private BigDecimal repaymentAccountBalance;
     private EODStatusEnum status;
+    private boolean isFullPayment;
     private String message;
 
     public void appendMessage(String newMessage) {
