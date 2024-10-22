@@ -179,6 +179,7 @@ public class OverdraftController {
         innerResponse.setOverdraftRolloverSpecification(overdraftContract.getOverdraftRolloverSpecification());
         innerResponse.setInterestBalance(activeOverdraftSession.map(OverdraftSessionModel::getAccruedInterest).orElse(BigDecimal.ZERO));
 
+
         try {
 
             AccountRetrieverResponseDto accountRetrieverResponseDto = commonUtil
