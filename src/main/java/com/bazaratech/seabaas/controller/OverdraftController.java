@@ -153,7 +153,7 @@ public class OverdraftController {
             return ResponseEntity.ok(response);
         }
 
-        Optional<OverdraftSessionModel> activeOverdraft = overdraftService.getActiveOverdraftSession(accountUUID);
+        Optional<OverdraftSessionModel> activeOverdraftSession = overdraftService.getActiveOverdraftSession(accountUUID);
 
         InnerOverDraftResponseDto innerResponse = new InnerOverDraftResponseDto();
         innerResponse.setContractId(overdraftContract.getId());
@@ -177,7 +177,7 @@ public class OverdraftController {
         innerResponse.setTenorPeriod(overdraftContract.getDueDateDuration());
         innerResponse.setTenorValue(overdraftContract.getDueDateDurationValue());
         innerResponse.setOverdraftRolloverSpecification(overdraftContract.getOverdraftRolloverSpecification());
-        innerResponse.setInterestBalance(activeOverdraft.get().getAccruedInterest());
+        innerResponse.setInterestBalance(activeOverdraftSession.map(OverdraftSessionModel::getAccruedInterest).orElse(BigDecimal.ZERO));
 
         try {
 
@@ -194,8 +194,8 @@ public class OverdraftController {
             return ResponseEntity.badRequest().body(response);
         }
 
-        if (activeOverdraft.isPresent()) {
-            OverdraftSessionModel session = activeOverdraft.get();
+        if (activeOverdraftSession.isPresent()) {
+            OverdraftSessionModel session = activeOverdraftSession.get();
             BigDecimal totalAmount = session.getPrincipal().add(session.getAccruedInterest())
                     .add(session.getTaxesAndCharges()).add(session.getPenalty());
             BigDecimal totalPaid = session.getPrincipalPaid().add(session.getInterestPaid())
