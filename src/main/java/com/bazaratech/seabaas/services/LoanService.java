@@ -501,6 +501,7 @@ public class LoanService {
             loanTermRequest.setTenorValue(request.getLoan().getTenorValue());
             loanTermRequest.setTenorPeriod(request.getLoan().getTenorPeriod());
             loanTermRequest.setInterestRate(request.getLoan().getInterestRate());
+            loanTermRequest.setRepaymentStartDate(request.getLoan().getRepaymentStartDate());
 
             //This is to check if any loan term was modified
             LoanTermsDto determinedLoanTerms = commonUtil.determineLoanTerms(loanTermRequest, loan, loanOutstandingBalanceDto);
