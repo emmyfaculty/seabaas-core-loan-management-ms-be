@@ -1,9 +1,7 @@
 package com.bazaratech.seabaas.dto.request;
 
-import com.bazaratech.seabaas.enums.LoanCustomTenorPeriod;
-import com.bazaratech.seabaas.enums.LoanRepaymentFrequency;
-import com.bazaratech.seabaas.enums.LoanRepaymentPattern;
-import com.bazaratech.seabaas.enums.LoanTenorPeriod;
+import com.bazaratech.seabaas.enums.*;
+import com.bazaratech.seabaas.exceptions.BadRequestException;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.DecimalMin;
@@ -40,6 +38,7 @@ public class LoanRestructureRequestDto implements Serializable {
     private LoanRepaymentFrequency repaymentFrequency;
     @NotNull(message = "repayment pattern cannot be null")
     private LoanRepaymentPattern repaymentPattern;
+    private BulletType bulletType;
     private LocalDate repaymentStartDate;
     private Timestamp customStartDate;
     private String customTenor;
@@ -49,11 +48,18 @@ public class LoanRestructureRequestDto implements Serializable {
     private List<ChargeRequestDto> charges;
 
 
-    public Boolean isRepaymentStartDateValid() {
-        if (repaymentStartDate != null) {
-            return repaymentStartDate.isAfter(LocalDate.now());
+    public void validateRepaymentStartDate() {
+        if (repaymentStartDate != null && !repaymentStartDate.isAfter(LocalDate.now().minusDays(1))) {
+            throw new BadRequestException("Repayment start date cannot be before today");
         }
-        return true;
+    }
+
+    public void validateBulletType() {
+        if (LoanRepaymentPattern.BULLET.equals(repaymentPattern)) {
+            if (bulletType == null) {
+                throw new BadRequestException("bulletType cannot be null when a BULLET loan-repayment pattern is selected.");
+            }
+        }
     }
 
 }
