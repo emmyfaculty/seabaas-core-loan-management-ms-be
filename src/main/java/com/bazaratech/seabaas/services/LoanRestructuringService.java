@@ -83,9 +83,8 @@ public class LoanRestructuringService {
 
             validateThatUserHasTheRightAuthority(userProfileDto, true);
 
-            if (!request.isRepaymentStartDateValid()) {
-                throw new BadRequestException("Repayment start date cannot be before today");
-            }
+            request.validateRepaymentStartDate();
+            request.validateBulletType();
 
             Optional<LoanRestructuring> LoanRestructureHistory = loanRestructuringRepository
                     .findByOldLoanIdAndStatus(request.getLoanId(), RestructuringStatus.PENDING);
@@ -430,6 +429,7 @@ public class LoanRestructuringService {
         loanDto.setCustomStartDate(request.getCustomStartDate());
         loanDto.setCustomTenor(request.getCustomTenor());
         loanDto.setCustomTenorDuration(request.getCustomTenorDuration());
+        loanDto.setBulletType(request.getBulletType());
         loanDto.setLoanRequestType(LoanRequestType.RESTRUCTURING);
 
         // Difference between total outstanding balance and the new principal value
