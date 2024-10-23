@@ -39,6 +39,7 @@ import org.springframework.beans.BeanUtils;
 import org.springframework.beans.BeanWrapper;
 import org.springframework.beans.BeanWrapperImpl;
 import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.redis.core.RedisTemplate;
 import org.springframework.scheduling.annotation.Async;
@@ -1559,6 +1560,7 @@ public class CorporateLoanService {
         Page<LoanResponseBodyDto> loanDtoPage = loanModels.map(model -> {
 
             LoanRepaymentDto loanRepaymentDto = loanOutstandingBalanceCalculator.formulateLoanRepaymentsDto(model);
+
 
             LoanResponseBodyDto loanResponse = new LoanResponseBodyDto();
             loanResponse.setLoan(CommonUtil.convertModelToDto(model));

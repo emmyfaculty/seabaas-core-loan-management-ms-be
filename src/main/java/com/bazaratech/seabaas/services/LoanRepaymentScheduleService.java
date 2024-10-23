@@ -286,10 +286,10 @@ public class LoanRepaymentScheduleService {
         BigDecimal loanPrincipal; // loan principal declared here
 
 
-        EffectiveLoanDetailsDto effectiveInterestRatePerPeriod = getEffectiveLoanDetails(loanDetails, isPartialLiquidation);
+        EffectiveLoanDetailsDto effectiveInterestRatePerPeriod = getEffectiveLoanDetails(loanDetails, isPartialLiquidation, isLoanModification);
 
         RepaymentDateDto  repaymentDateDto = calculateFirstRepaymentDate(loanDetails,
-                effectiveInterestRatePerPeriod.getTenorInRepaymentPeriodTerms(), startDate, isPartialLiquidation);
+                effectiveInterestRatePerPeriod.getTenorInRepaymentPeriodTerms(), startDate, isPartialLiquidation, isLoanModification);
 
 
 
@@ -677,11 +677,11 @@ public class LoanRepaymentScheduleService {
     }
 
     private RepaymentDateDto calculateFirstRepaymentDate(LoanModel loanDetails, int effectiveTenor,
-                                                         LocalDate startDate, boolean isPartialLiquidation) {
+                                                         LocalDate startDate, boolean isPartialLiquidation, boolean isLoanModification) {
         // LocalDate starDate = LocalDate.now();
         RepaymentDateDto repaymentDateDto = new RepaymentDateDto();
 
-        if (isPartialLiquidation) {
+        if (isPartialLiquidation && !isLoanModification) {
             repaymentDateDto.setRemainTenure(loanDetails.getTenorValue());
             repaymentDateDto.setStartDate(loanDetails.getRepaymentStartDate());
 
@@ -877,10 +877,10 @@ public class LoanRepaymentScheduleService {
 
     /////////////////////////////////////////////////////////////
 
-    public static EffectiveLoanDetailsDto getEffectiveLoanDetails(LoanModel loanDetails, Boolean isPartialLiquidation) {
+    public static EffectiveLoanDetailsDto getEffectiveLoanDetails(LoanModel loanDetails, Boolean isPartialLiquidation, Boolean isLoanModification) {
         int tenorInRepaymentFrequencyTerms;
 
-        if (isPartialLiquidation) {
+        if (isPartialLiquidation && !isLoanModification) {
             //TenorInRepaymentPeriodTerms set here is the remaining repayment frequency on the schedule
             tenorInRepaymentFrequencyTerms = loanDetails.getTenorValue();
 
@@ -1077,7 +1077,8 @@ public class LoanRepaymentScheduleService {
             loanRepaymentScheduleDto.setOutstandingFeesBalance(outStandingFeesBalance);
             loanRepaymentScheduleDto.setOutstandingInterestBalance(outStandingInterestBalance);
             loanRepaymentScheduleDto.setOutstandingPenaltyBalance(outStandingPenaltyBalance);
-            loanRepaymentScheduleDto.setTotalOutstandingBalance(loanRepaymentScheduleModel.getOutstandingPrincipalBalance().add(outStandingFeesBalance).add(outStandingInterestBalance).add(outStandingPenaltyBalance));
+            loanRepaymentScheduleDto.setTotalOutstandingBalance(loanRepaymentScheduleModel.getOutstandingPrincipalBalance()  != null ? loanRepaymentScheduleModel.getOutstandingPrincipalBalance().add(outStandingFeesBalance).add(outStandingInterestBalance).add(outStandingPenaltyBalance) :
+                    outStandingFeesBalance.add(outStandingInterestBalance).add(outStandingPenaltyBalance));
 
             loanRepaymentScheduleDtoList.add(loanRepaymentScheduleDto);
         }
@@ -1165,11 +1166,11 @@ public class LoanRepaymentScheduleService {
     }
 
     private int calculateDaysInArrears(LoanModel loan) {
-        Optional<LoanRepaymentScheduleModel> optionalOldestDueUnpaidSchedule = loanRepaymentScheduleRepository
+        List<LoanRepaymentScheduleModel> oldestDueUnpaidSchedule = loanRepaymentScheduleRepository
                 .findOldestDueUnpaidSchedule(loan.getLoanId(), LocalDate.now());
 
-
-        return optionalOldestDueUnpaidSchedule.map(loanRepaymentScheduleModel -> (int) ChronoUnit.DAYS.between(loanRepaymentScheduleModel.getDueDate(), LocalDateTime.now())).orElse(0);
+        return !oldestDueUnpaidSchedule.isEmpty()  ? (int) ChronoUnit.DAYS.between(oldestDueUnpaidSchedule.get(0).getDueDate(), LocalDateTime.now()) : 0;
+        //return optionalOldestDueUnpaidSchedule.map(loanRepaymentScheduleModel -> (int) ChronoUnit.DAYS.between(loanRepaymentScheduleModel.getDueDate(), LocalDateTime.now())).orElse(0);
     }
 
     private LocalDate getRepayemntDueDate(LoanModel loanDetails, int i, LocalDate repaymentDate) {
