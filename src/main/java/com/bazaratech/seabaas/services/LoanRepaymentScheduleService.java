@@ -1166,11 +1166,11 @@ public class LoanRepaymentScheduleService {
     }
 
     private int calculateDaysInArrears(LoanModel loan) {
-        Optional<LoanRepaymentScheduleModel> optionalOldestDueUnpaidSchedule = loanRepaymentScheduleRepository
+        List<LoanRepaymentScheduleModel> oldestDueUnpaidSchedule = loanRepaymentScheduleRepository
                 .findOldestDueUnpaidSchedule(loan.getLoanId(), LocalDate.now());
 
-
-        return optionalOldestDueUnpaidSchedule.map(loanRepaymentScheduleModel -> (int) ChronoUnit.DAYS.between(loanRepaymentScheduleModel.getDueDate(), LocalDateTime.now())).orElse(0);
+        return !oldestDueUnpaidSchedule.isEmpty()  ? (int) ChronoUnit.DAYS.between(oldestDueUnpaidSchedule.get(0).getDueDate(), LocalDateTime.now()) : 0;
+        //return optionalOldestDueUnpaidSchedule.map(loanRepaymentScheduleModel -> (int) ChronoUnit.DAYS.between(loanRepaymentScheduleModel.getDueDate(), LocalDateTime.now())).orElse(0);
     }
 
     private LocalDate getRepayemntDueDate(LoanModel loanDetails, int i, LocalDate repaymentDate) {
