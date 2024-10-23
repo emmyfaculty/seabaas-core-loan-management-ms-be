@@ -286,10 +286,10 @@ public class LoanRepaymentScheduleService {
         BigDecimal loanPrincipal; // loan principal declared here
 
 
-        EffectiveLoanDetailsDto effectiveInterestRatePerPeriod = getEffectiveLoanDetails(loanDetails, isPartialLiquidation);
+        EffectiveLoanDetailsDto effectiveInterestRatePerPeriod = getEffectiveLoanDetails(loanDetails, isPartialLiquidation, isLoanModification);
 
         RepaymentDateDto  repaymentDateDto = calculateFirstRepaymentDate(loanDetails,
-                effectiveInterestRatePerPeriod.getTenorInRepaymentPeriodTerms(), startDate, isPartialLiquidation);
+                effectiveInterestRatePerPeriod.getTenorInRepaymentPeriodTerms(), startDate, isPartialLiquidation, isLoanModification);
 
 
 
@@ -677,11 +677,11 @@ public class LoanRepaymentScheduleService {
     }
 
     private RepaymentDateDto calculateFirstRepaymentDate(LoanModel loanDetails, int effectiveTenor,
-                                                         LocalDate startDate, boolean isPartialLiquidation) {
+                                                         LocalDate startDate, boolean isPartialLiquidation, boolean isLoanModification) {
         // LocalDate starDate = LocalDate.now();
         RepaymentDateDto repaymentDateDto = new RepaymentDateDto();
 
-        if (isPartialLiquidation) {
+        if (isPartialLiquidation && !isLoanModification) {
             repaymentDateDto.setRemainTenure(loanDetails.getTenorValue());
             repaymentDateDto.setStartDate(loanDetails.getRepaymentStartDate());
 
@@ -877,10 +877,10 @@ public class LoanRepaymentScheduleService {
 
     /////////////////////////////////////////////////////////////
 
-    public static EffectiveLoanDetailsDto getEffectiveLoanDetails(LoanModel loanDetails, Boolean isPartialLiquidation) {
+    public static EffectiveLoanDetailsDto getEffectiveLoanDetails(LoanModel loanDetails, Boolean isPartialLiquidation, Boolean isLoanModification) {
         int tenorInRepaymentFrequencyTerms;
 
-        if (isPartialLiquidation) {
+        if (isPartialLiquidation && !isLoanModification) {
             //TenorInRepaymentPeriodTerms set here is the remaining repayment frequency on the schedule
             tenorInRepaymentFrequencyTerms = loanDetails.getTenorValue();
 

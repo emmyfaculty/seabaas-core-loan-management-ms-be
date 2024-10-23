@@ -62,6 +62,7 @@ import java.time.Duration;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
+import java.time.temporal.ChronoUnit;
 import java.util.*;
 import java.util.concurrent.TimeUnit;
 import java.util.stream.Collectors;
@@ -957,26 +958,39 @@ public class LoanService {
             LoanOutstandingBalanceDto loanOutstandingBalanceDto = loanOutstandingBalanceCalculator.calculate(loanRecordToBeModified, true);
             totalRepaymentAmountForOldLoan = loanRecordToBeModified.getPrincipal()
                     .add(loanOutstandingBalanceDto.getTotalFullTermInterest());
-            if (atLeastOneLoanTermChanged(loanRequestModel, loanRecordToBeModified)) {
+
+            boolean isTenorPeriodChanged = isTenorPeriodChanged(loanRequestModel);
+            boolean isTenorValueChanged = isTenorValueChanged(loanRequestModel, loanOutstandingBalanceDto);
+            boolean isPrincipalChanged = isPrincipalChanged(loanRequestModel, loanOutstandingBalanceDto);
+
+            if (atLeastOneLoanTermChanged(loanRequestModel, loanRecordToBeModified, loanOutstandingBalanceDto)) {
                 //Get a copy of LoanModel for generating repayment schedule
                 LoanModel loanCopy = new LoanModel();
                 modelMapper.map(loanRequestModel, loanCopy);
                 loanCopy.setEquityContributionRequired(false);
                 loanCopy.setEquityContribution(null);
 
-                boolean tenorPeriodNotChanged = Objects.equals(loanRequestModel.getTenorPeriod(), loanRecordToBeModified.getTenorPeriod());
-                boolean tenorValueNotChanged = Objects.equals(loanRequestModel.getTenorValue(), loanRecordToBeModified.getTenorValue());
-                if (tenorPeriodNotChanged && tenorValueNotChanged) {
-                    loanCopy.setTenorValue(loanOutstandingBalanceDto.getRemainingRepaymentPeriods());
-                    loanCopy.setRepaymentStartDate(loanRequestModel.getRepaymentStartDate() == null ?
-                            loanOutstandingBalanceDto.getLastDueDate() : loanRequestModel.getRepaymentStartDate());
-                    loanRepaymentScheduleService.generateLoanRepaymentSchedule(loanCopy, false, true, true, BigDecimal.ZERO);
-                } else {
-                    //TODO:We need to rethink repayment schedule to accommodate interest that has accrued before modification occurred.
-                    loanRepaymentScheduleService.generateLoanRepaymentSchedule(loanCopy, false, true, false, BigDecimal.ZERO);
+                boolean usePartialLiquidationFeature = false;
+
+                if (!isTenorPeriodChanged && !isTenorValueChanged) {
+
+                    if (loanRequestModel.getRepaymentStartDate() == null) {
+                        loanCopy.setRepaymentStartDate(loanOutstandingBalanceDto.getLastDueDate());
+                        usePartialLiquidationFeature = true;
+                    } else {
+                        loanCopy.setRepaymentStartDate(loanRequestModel.getRepaymentStartDate());
+                    }
                 }
 
+                loanRepaymentScheduleService.generateLoanRepaymentSchedule(loanCopy, false, true, usePartialLiquidationFeature, BigDecimal.ZERO);
+
             }
+
+            //Cache original loan term values
+            LoanTermsDto originalLoanTermValues = new LoanTermsDto();
+            originalLoanTermValues.setTenorValue(loanRecordToBeModified.getTenorValue());
+            originalLoanTermValues.setTenorPeriod(loanRecordToBeModified.getTenorPeriod());
+            originalLoanTermValues.setPrincipal(loanRecordToBeModified.getPrincipal());
 
 
             if (loanRequestModel.getDisburseAmount() != null) {
@@ -987,6 +1001,15 @@ public class LoanService {
 
             BeanUtils.copyProperties(loanRequestModel, loanRecordToBeModified, getNullPropertyNames(loanRequestModel));
             loanRecordToBeModified.setStatus(LoanStatus.DISBURSED);
+
+            if (!isTenorPeriodChanged && !isTenorValueChanged) {
+                loanRecordToBeModified.setTenorValue(originalLoanTermValues.getTenorValue());
+                loanRecordToBeModified.setTenorPeriod(originalLoanTermValues.getTenorPeriod());
+            }
+
+            if (!isPrincipalChanged) {
+                loanRecordToBeModified.setPrincipal(originalLoanTermValues.getPrincipal());
+            }
 
             LoanModel updatedLoanModel = loanRepository.save(loanRecordToBeModified);
             loanRequestRepository.save(loanRequestModel);
@@ -2170,6 +2193,39 @@ public class LoanService {
         boolean repaymentStartDateChanged = loanRequestModel.getRepaymentStartDate() != null;
 
         return principalChanged || tenorPeriodChanged || tenorValueChanged || interestRateChanged || repaymentStartDateChanged;
+    }
+    
+    private boolean atLeastOneLoanTermChanged(LoanRequestModel loanRequestModel, LoanModel existingLoan, LoanOutstandingBalanceDto loanOutstandingBalanceDto) {
+        boolean principalChanged = isPrincipalChanged(loanRequestModel, loanOutstandingBalanceDto);
+
+        boolean tenorPeriodChanged = isTenorPeriodChanged(loanRequestModel);
+
+        boolean tenorValueChanged = isTenorValueChanged(loanRequestModel, loanOutstandingBalanceDto);
+
+        boolean interestRateChanged = loanRequestModel.getInterestRate() != null &&
+                existingLoan.getInterestRate() != null &&
+                loanRequestModel.getInterestRate().compareTo(existingLoan.getInterestRate()) != 0;
+        boolean repaymentStartDateChanged = loanRequestModel.getRepaymentStartDate() != null;
+
+        return principalChanged || tenorPeriodChanged || tenorValueChanged || interestRateChanged || repaymentStartDateChanged;
+    }
+
+    private boolean isTenorPeriodChanged(LoanRequestModel loanRequestModel) {
+        return !Objects.equals(loanRequestModel.getTenorPeriod(), LoanTenorPeriod.DAYS);
+    }
+
+    private boolean isTenorValueChanged(LoanRequestModel loanRequestModel, LoanOutstandingBalanceDto loanOutstandingBalanceDto) {
+        //In case it took days before the loan modification was approved.
+        int daysBetweenRequestDateAndNow = (int) ChronoUnit.DAYS.between(loanRequestModel.getDateCreated().toLocalDateTime().toLocalDate(), LocalDate.now());
+        int remainingTenorInDays = daysBetweenRequestDateAndNow + loanOutstandingBalanceDto.getRemainingTenorCountInDays();
+
+        return !Objects.equals(loanRequestModel.getTenorValue(), remainingTenorInDays);
+    }
+
+    private boolean isPrincipalChanged(LoanRequestModel loanRequestModel, LoanOutstandingBalanceDto loanOutstandingBalanceDto) {
+        return loanRequestModel.getPrincipal() != null &&
+                loanOutstandingBalanceDto.getTotalPrincipalOwed() != null &&
+                loanRequestModel.getPrincipal().compareTo(loanOutstandingBalanceDto.getTotalPrincipalOwed()) != 0;
     }
 
     private void buildAndStoreWaiverRequest(UUID loanId, UUID requestId, UserProfileDto userProfile, LoanModificationRequest request) {

@@ -418,8 +418,8 @@ public class CommonUtil {
         // Determine the updated loan terms
         if (isTenorValueChanged || isTenorPeriodChanged || isPrincipalChanged || isInterestRateChanged
                 || repaymentStartDateChanged) {
-            tenorValue = isTenorValueChanged ? request.getTenorValue() : loan.getTenorValue();
-            tenorPeriod = isTenorPeriodChanged ? request.getTenorPeriod() : loan.getTenorPeriod();
+            tenorValue = request.getTenorValue();
+            tenorPeriod = request.getTenorPeriod();
             principal = request.getPrincipal();
             interestRate = request.getInterestRate();
             isAtLeastOneLoanTermModified = true;
@@ -1459,7 +1459,7 @@ public class CommonUtil {
             LocalDate loanDueDate = result.get().getDueDate();
             LocalDate today = LocalDate.now();
 
-            return ChronoUnit.DAYS.between(today, loanDueDate);
+            return ChronoUnit.DAYS.between(today, loanDueDate) > 0 ? ChronoUnit.DAYS.between(today, loanDueDate) : 0;
         } else {
             // Handle the case where there's no repayment schedule
             return 0;
