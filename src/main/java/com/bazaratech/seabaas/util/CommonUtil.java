@@ -73,10 +73,12 @@ import java.io.PrintWriter;
 import java.io.StringWriter;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import java.sql.Timestamp;
 import java.text.DecimalFormat;
 import java.time.Duration;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.time.temporal.ChronoUnit;
 import java.util.*;
@@ -1711,5 +1713,12 @@ public class CommonUtil {
 
         // If not approximately equal, do a regular compare
         return value1.compareTo(value2);
+    }
+    public static LocalDate getLocalDate(Timestamp timestamp){
+        try {
+            return timestamp.toInstant().atZone(ZoneId.systemDefault()).toLocalDate();
+        }catch (Exception e) {
+            throw new BadRequestException("Invalid date provided for a scheduled interest value date.");
+        }
     }
 }
