@@ -810,13 +810,12 @@ public class CommonUtil {
                     HttpStatus.BAD_REQUEST);
         } catch (HttpServerErrorException e) {
             throw new AccountOperationException("Server error when fetching account details: " + e.getMessage(),
-                    HttpStatus.INTERNAL_SERVER_ERROR);
+                    HttpStatus.EXPECTATION_FAILED);
         } catch (ResourceAccessException e) {
             throw new AccountOperationException("Network error when fetching account details: " + e.getMessage(),
                     HttpStatus.SERVICE_UNAVAILABLE);
         } catch (Exception e) {
-            throw new AccountOperationException("An unexpected error occurred: " + e.getMessage(),
-                    HttpStatus.INTERNAL_SERVER_ERROR);
+            return BigDecimal.ZERO;
         }
     }
 

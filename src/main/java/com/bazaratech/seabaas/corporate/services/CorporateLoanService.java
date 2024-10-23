@@ -1557,19 +1557,14 @@ public class CorporateLoanService {
             loanModels = loanRepository.findAllByCustomerId(customerId, pageable);
         }
 
-        List<LoanResponseBodyDto> loanDtoList = loanModels.map(model -> {
+        Page<LoanResponseBodyDto> loanDtoPage = loanModels.map(model -> {
 
-            LoanRepaymentDto loanRepayment = null;
+            LoanRepaymentDto loanRepaymentDto = loanOutstandingBalanceCalculator.formulateLoanRepaymentsDto(model);
 
-            try {
-                loanRepayment = loanOutstandingBalanceCalculator.formulateLoanRepaymentsDto(model);
-            } catch(Exception ex) {
-                return null;
-            }
 
             LoanResponseBodyDto loanResponse = new LoanResponseBodyDto();
             loanResponse.setLoan(CommonUtil.convertModelToDto(model));
-            loanResponse.setLoanRepayments(loanRepayment);
+            loanResponse.setLoanRepayments(loanRepaymentDto);
             loanResponse.setLoanAccount(model.getLoanAccount());
             loanResponse.setLoanId(model.getLoanId());
             loanResponse.setLoanStatus(model.getApplicationStage());
@@ -1582,9 +1577,7 @@ public class CorporateLoanService {
                     "", "", model.getLoanAccount(), model.getPrincipal().toString(), model.getProductName(), model.getCustomerNumber(), model.getAccountId(), httpServletRequest);
 
             return loanResponse;
-        }).filter(Objects::nonNull).stream().toList();
-
-        Page<LoanResponseBodyDto> loanDtoPage = new PageImpl<>(loanDtoList, loanModels.getPageable(), loanDtoList.size());
+        });
 
         return new ResponseBodyWrapperDto<>(createResponseStatusDto(), loanDtoPage);
     }
