@@ -197,10 +197,6 @@ public class LoanService {
 
         validateDisbursementDate(request.getLoan());
 
-        if (!request.getLoan().isRepaymentStartDateValid()) {
-            throw new BadRequestException("Repayment start date cannot be before today");
-        }
-
         //TODO: Should be removed as soon as Kayode implement the email field on the frontend and begins to send email address(es) for email notifications
         // This fetches customer's email from customer-management.
         List<String> notificationEmails = commonUtil.getCustomerNotificationEmailAddresses(request);
