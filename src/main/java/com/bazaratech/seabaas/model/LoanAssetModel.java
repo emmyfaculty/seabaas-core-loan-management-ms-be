@@ -2,6 +2,8 @@ package com.bazaratech.seabaas.model;
 
 import java.io.Serializable;
 import java.math.BigDecimal;
+import java.sql.Timestamp;
+import java.time.LocalDate;
 import java.util.UUID;
 
 import jakarta.persistence.*;
@@ -70,5 +72,8 @@ public class LoanAssetModel implements Serializable {
 
     @Column(name = "lm_modification_request_data")
     private String modificationRequestData;
+
+    @Column(name = "lm_collateral_expiry_date")
+    private Timestamp collateralExpiryDate;
 }
 

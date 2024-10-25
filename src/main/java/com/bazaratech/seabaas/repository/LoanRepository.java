@@ -82,4 +82,6 @@ public interface LoanRepository extends JpaRepository<LoanModel, UUID> {
 
     List<LoanModel> findByInterestRateTypeAndRequestStatusOrderByInterestRateTypeDesc(InterestRateTypeEnum interestRateType, RequestStatusEnum requestStatus);
 
+    @Query("SELECT lm FROM LoanModel lm WHERE lm.requestStatus = 'ACTIVE'")
+    List<LoanModel> findAllActiveLoans();
 }

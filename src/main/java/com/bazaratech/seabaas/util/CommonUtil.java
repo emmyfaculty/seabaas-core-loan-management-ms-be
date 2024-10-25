@@ -76,6 +76,7 @@ import java.math.RoundingMode;
 import java.sql.Timestamp;
 import java.text.DecimalFormat;
 import java.time.Duration;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
@@ -144,6 +145,7 @@ public class CommonUtil {
     private final AuthTokenValidatorService authTokenValidatorService;
     private final UserAuthenticatorClient authenticateUser;
     private final EmailNotificationsRepository emailNotificationsRepository;
+    private final ConsumedPortfolioRepo consumedPortfolioRepo;
 
     public static Double formatValueToDecimalPrecision(BigDecimal value, String decimalPattern) {
         DecimalFormat decimalFormat = new DecimalFormat(decimalPattern);
@@ -156,8 +158,8 @@ public class CommonUtil {
     }
 
     public void persistEmailNotifications(UUID loanId, UUID requestId, LoanStatus status, List<Personalization> recipientEmails,
-                                           NotificationEventType notificationEventType, JSONObject requestData,
-                                           ResponseEntity<JsonNode> response, String errors) {
+                                          NotificationEventType notificationEventType, JSONObject requestData,
+                                          ResponseEntity<JsonNode> response, String errors) {
         Collection<EmailNotification> emailNotificationSet = new HashSet<>();
         try {
             boolean isNotificationSentSuccessful = response.getStatusCode().is2xxSuccessful();
@@ -181,7 +183,7 @@ public class CommonUtil {
             if (!emailNotificationSet.isEmpty()) {
                 emailNotificationsRepository.saveAll(emailNotificationSet);
             }
-        }catch (Exception exception) {
+        } catch (Exception exception) {
             log.error("CommonUtil | persistEmailNotifications | Exception occurred while persisting email notification | Exception {}", exception.getLocalizedMessage());
         }
     }
@@ -1163,91 +1165,41 @@ public class CommonUtil {
         };
     }
 
-    public boolean validatePortfolioLimit(ProductResponseDto product,
-                                          LoanDto loan) {
-        // Initialize the total disbursed amounts
+    public boolean validatePortfolioLimit(ProductResponseDto product, LoanDto loan) {
         boolean isValidationSuccess = true;
 
-        //:TODO return validation success for now
-        /*BigDecimal totalDisbursedAmounts;
+        Optional<ConsumedPortfolioModel> portfolioModelOptional = consumedPortfolioRepo.findByProductId(loan.getProductId());
 
-        try {
-            // Get portfolio limit and product ID
-            String portfolioLimitStr = Optional.ofNullable(product)
-                    .map(ProductResponseDto::getResponseData)
-                    .map(ProductResponseDto.ProductDataDto::getPortfolioLimit)
-                    .orElse("0");
-            UUID productId = Optional.ofNullable(product)
-                    .map(ProductResponseDto::getResponseData)
-                    .map(ProductResponseDto.ProductDataDto::getId)
-                    .orElse(null);
+        if (portfolioModelOptional.isPresent()) {
+            ConsumedPortfolioModel portfolioModel = portfolioModelOptional.get();
+            BigDecimal portfolioLimit = extractPortfolioLimit(product);
 
-            log.info("CommonUtil | validatePortfolioLimit | portfolioLimit: {}", portfolioLimitStr);
+            log.info("CommonUtil | validatePortfolioLimit | portfolioLimit: {}", portfolioLimit);
 
-            BigDecimal portfolioLimit = new BigDecimal(portfolioLimitStr);
+            BigDecimal newConsumedValue = portfolioModel.getConsumedValue().add(loan.getPrincipal());
+            log.info("CommonUtil | validatePortfolioLimit | Product ID: {} | Set portfolio Limit: {} | Consumed portfolio: {}",
+                    loan.getProductId(), portfolioLimit, portfolioModel.getConsumedValue());
 
-            if (portfolioLimit.compareTo(BigDecimal.ZERO) > 0 && productId != null) {
-                // Process active loans to calculate total disbursed amounts
-                List<LoanModel> activeLoans = loanRepository
-                        .findByProductIdAndRequestStatusAndStatusNotOrderByDateCreatedDesc(productId,
-                                RequestStatusEnum.ACTIVE, LoanStatus.CLOSED_REJECTED);
-
-                totalDisbursedAmounts = activeLoans.stream()
-                        .flatMap(loanRequest -> repaymentScheduleRepository.findByLoanId(loanRequest.getLoanId())
-                                .stream())
-                        .filter(repaymentSchedule -> repaymentSchedule.getPaymentStatus() != LoanRepaymentStatus.PAID)
-                        .map(repaymentSchedule -> {
-                            if (repaymentSchedule.getPaymentStatus().equals(LoanRepaymentStatus.PARTIALLY_PAID)) {
-                                return repaymentSchedule.getPrincipal().subtract(Optional
-                                        .ofNullable(repaymentSchedule.getPrincipalPaid()).orElse(BigDecimal.ZERO));
-                            } else {
-                                return repaymentSchedule.getPrincipal();
-                            }
-                        })
-                        .reduce(BigDecimal.ZERO, BigDecimal::add);
-
-                // Process pending review loans to calculate total principal amounts
-                List<LoanRequestModel> pendingReviews = loanRequestRepository
-                        .findByProductIdAndRequestStatusAndStatusNotOrderByDateCreatedDesc(productId,
-                                RequestStatusEnum.ACTIVE, LoanStatus.CLOSED_REJECTED);
-                BigDecimal totalPendingPrincipal = pendingReviews.stream()
-                        .filter(loanRequestModel -> loanRequestModel.getProductId().equals(productId))
-                        .map(LoanRequestModel::getPrincipal).reduce(BigDecimal.ZERO, BigDecimal::add);
-
-                // A list of special cases
-                Set<LoanRequestType> specialTypes = EnumSet.of(
-                        LoanRequestType.RESTRUCTURING,
-                        LoanRequestType.MODIFICATION,
-                        LoanRequestType.WAIVER_MODIFICATION);
-
-                if (specialTypes.contains(loan.getLoanRequestType())) {
-                    totalDisbursedAmounts = totalDisbursedAmounts.add(totalPendingPrincipal)
-                            .add(Optional.ofNullable(loan.getDisburseAmount()).orElse(BigDecimal.ZERO));
-                } else {
-                    totalDisbursedAmounts = totalDisbursedAmounts.add(totalPendingPrincipal)
-                            .add(Optional.ofNullable(loan.getPrincipal()).orElse(BigDecimal.ZERO));
-                }
-
-                // Log final results
-                log.info("CommonUtil | validatePortfolioLimit | portfolioLimit: {} | totalDisbursedAmounts: {}",
-                        portfolioLimit, totalDisbursedAmounts);
-
-                // Compare total disbursed amounts with portfolio limit
-                if (totalDisbursedAmounts.compareTo(portfolioLimit) > 0) {
-                    isValidationSuccess = false;
-                    log.error(
-                            "The booked loans exceed the portfolio limit. Please try with smaller principal amounts. Portfolio limit: {} | Total Loan Amounts: {}",
-                            portfolioLimit, totalDisbursedAmounts);
-                }
-            } else {
-                log.info("CommonUtil | validatePortfolioLimit | No portfolioLimit set for this product: {}", productId);
+            if (portfolioLimit.compareTo(BigDecimal.ZERO) > 0 && newConsumedValue.compareTo(portfolioLimit) > 0) {
+                isValidationSuccess = false; // Portfolio limit exceeded
             }
-        } catch (Exception e) {
-            log.error("CommonUtil | validatePortfolioLimit | Exception: {}", e.getLocalizedMessage(), e);
-        }*/
+            portfolioModel.setConsumedValue(newConsumedValue);
+            portfolioModel.setDateComputed(Timestamp.from(Instant.now()));
+            consumedPortfolioRepo.save(portfolioModel);
+        }
 
         return isValidationSuccess;
     }
+
+    private BigDecimal extractPortfolioLimit(ProductResponseDto product) {
+        String portfolioLimitStr = Optional.ofNullable(product)
+                .map(ProductResponseDto::getResponseData)
+                .map(ProductResponseDto.ProductDataDto::getPortfolioLimit)
+                .orElse("0");
+
+        return new BigDecimal(portfolioLimitStr);
+    }
+
 
     public AdditionalFacilityDetailsModel associateAdditionalDetailsToLoan(
             AdditionalFacilityDetailsModel additionalFacilityDetails, UUID requestId) {
