@@ -411,9 +411,7 @@ public class LoanLiquidationService {
 
     public ResponseBodyWrapperDto<LoanLiquidationModel> fetchLiquidationByRequestId(UUID requestId) {
 
-        LoanLiquidationModel response = loanLiquidationRepository.findByLoanRequestId(requestId).
-                orElseThrow(() -> new LoanLiquidationException("There is no loan liquidation request for this request.", HttpStatus.BAD_REQUEST));
-        return new ResponseBodyWrapperDto<>(createResponseStatusDto(), response);
+        return new ResponseBodyWrapperDto<>(createResponseStatusDto(), getLoanLiquidationModel(requestId));
     }
 
 

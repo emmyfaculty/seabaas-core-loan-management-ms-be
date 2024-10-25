@@ -1295,7 +1295,6 @@ public class OverdraftService {
 
                     creditEntries.add(creditEntry);
 
-                } else {
 
                     DebitEntries debitEntry = DebitEntries.builder()
                             .debitAccountNumber(overdraft.getAccountNumber())
@@ -1366,7 +1365,7 @@ public class OverdraftService {
                             .build();
 
                     creditEntries.add(creditEntry);
-                } else {
+
                     DebitEntries debitEntry = DebitEntries.builder()
                             .debitAccountNumber(overdraft.getAccountNumber())
                             .debitNarration(String.format("Overdraft Penal Charges - Product: %s - Account number: %s",

@@ -73,10 +73,12 @@ import java.io.PrintWriter;
 import java.io.StringWriter;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import java.sql.Timestamp;
 import java.text.DecimalFormat;
 import java.time.Duration;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.time.temporal.ChronoUnit;
 import java.util.*;
@@ -418,8 +420,8 @@ public class CommonUtil {
         // Determine the updated loan terms
         if (isTenorValueChanged || isTenorPeriodChanged || isPrincipalChanged || isInterestRateChanged
                 || repaymentStartDateChanged) {
-            tenorValue = isTenorValueChanged ? request.getTenorValue() : loan.getTenorValue();
-            tenorPeriod = isTenorPeriodChanged ? request.getTenorPeriod() : loan.getTenorPeriod();
+            tenorValue = request.getTenorValue();
+            tenorPeriod = request.getTenorPeriod();
             principal = request.getPrincipal();
             interestRate = request.getInterestRate();
             isAtLeastOneLoanTermModified = true;
@@ -810,13 +812,12 @@ public class CommonUtil {
                     HttpStatus.BAD_REQUEST);
         } catch (HttpServerErrorException e) {
             throw new AccountOperationException("Server error when fetching account details: " + e.getMessage(),
-                    HttpStatus.INTERNAL_SERVER_ERROR);
+                    HttpStatus.EXPECTATION_FAILED);
         } catch (ResourceAccessException e) {
             throw new AccountOperationException("Network error when fetching account details: " + e.getMessage(),
                     HttpStatus.SERVICE_UNAVAILABLE);
         } catch (Exception e) {
-            throw new AccountOperationException("An unexpected error occurred: " + e.getMessage(),
-                    HttpStatus.INTERNAL_SERVER_ERROR);
+            return BigDecimal.ZERO;
         }
     }
 
@@ -1459,7 +1460,7 @@ public class CommonUtil {
             LocalDate loanDueDate = result.get().getDueDate();
             LocalDate today = LocalDate.now();
 
-            return ChronoUnit.DAYS.between(today, loanDueDate);
+            return ChronoUnit.DAYS.between(today, loanDueDate) > 0 ? ChronoUnit.DAYS.between(today, loanDueDate) : 0;
         } else {
             // Handle the case where there's no repayment schedule
             return 0;
@@ -1712,5 +1713,12 @@ public class CommonUtil {
 
         // If not approximately equal, do a regular compare
         return value1.compareTo(value2);
+    }
+    public static LocalDate getLocalDate(Timestamp timestamp){
+        try {
+            return timestamp.toInstant().atZone(ZoneId.systemDefault()).toLocalDate();
+        }catch (Exception e) {
+            throw new BadRequestException("Invalid date provided for a scheduled interest value date.");
+        }
     }
 }
