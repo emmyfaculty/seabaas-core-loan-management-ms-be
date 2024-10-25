@@ -375,7 +375,7 @@ public class LoanRepaymentScheduleService {
                 LocalDate scheduleStartDate = startDate;
                 
 
-                if(loanDetails.getRepaymentStartDate() != null && !isPartialLiquidation) {
+                if((loanDetails.getRepaymentStartDate() != null && !isPartialLiquidation) || loanDetails.getInterestValueScheduledDate() != null) {
                     dueDate = getRepayemntDueDate(loanDetails, i, dueDate);
                     if(i>0){
                         scheduleStartDate = getRepayemntDueDate(loanDetails, i-1, dueDate);
@@ -472,7 +472,7 @@ public class LoanRepaymentScheduleService {
                 LocalDate scheduleStartDate = startDate;
                 LocalDate dueDate = repaymentDate;
 
-                if(loanDetails.getRepaymentStartDate() != null && !isPartialLiquidation) {
+                if((loanDetails.getRepaymentStartDate() != null && !isPartialLiquidation) || loanDetails.getInterestValueScheduledDate() != null) {
                     dueDate = getRepayemntDueDate(loanDetails, i, dueDate);
                     if(i>0){
                         scheduleStartDate = getRepayemntDueDate(loanDetails, i-1, dueDate);
@@ -548,7 +548,7 @@ public class LoanRepaymentScheduleService {
                 LocalDate scheduleStartDate = startDate;
                 LocalDate dueDate = repaymentDate;
 
-                if(loanDetails.getRepaymentStartDate() != null && !isPartialLiquidation) {
+                if((loanDetails.getRepaymentStartDate() != null && !isPartialLiquidation) || loanDetails.getInterestValueScheduledDate() != null) {
                     dueDate = getRepayemntDueDate(loanDetails, i, dueDate);
                     if(i>0){
                         scheduleStartDate = getRepayemntDueDate(loanDetails, i-1, dueDate);
