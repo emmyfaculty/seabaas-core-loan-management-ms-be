@@ -59,6 +59,7 @@ job:
     schedules:
         loan-disbursement-cron: '* */5 * * * *'
         loan-repayment-email-notification-cron: '0 0 8 * * *' # Job will execute everyday at 8:00 AM
+        consumed-portfolio-cron: ${CONSUMED_PORTFOLIO_JOB_RUN:0 0 2 * * *} # Job executes everyday at 2:00 AM
 lm:
     openapi:
         dev-url: http://localhost:8082
