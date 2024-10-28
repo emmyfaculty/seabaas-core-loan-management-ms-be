@@ -843,7 +843,7 @@ public class CorporateLoanService {
 
                         LoanRequestModel updateLoanRequest = loanRequestRepository.save(existingLoanRequest);
                         if (request.getCharges() != null && !request.getCharges().isEmpty()) {
-                            chargeService.createChargesInBulkByLoanId(request.getCharges(),
+                            chargeService.updateChargesInBulkByLoanId(request.getCharges(),
                                     updateLoanRequest.getRequestId(), true,
                                     LoanRequestType.RESTRUCTURING.equals(request.getLoan().getLoanRequestType()) ? AccountEventEnum.Restructuring : AccountEventEnum.Disbursement);
                         }

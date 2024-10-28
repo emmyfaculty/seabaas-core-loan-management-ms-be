@@ -464,8 +464,8 @@ public class LoanDisbursementService {
     private void updateChargesWithLoanId(UUID loanRequestId, UUID loanId) {
         try {
             if (loanId != null && loanRequestId != null) {
-                List<ChargeModel> charges = chargeModelRepository.findAllByLoanRequestId(loanRequestId);
-                if (charges.size() > 0) {
+                List<ChargeModel> charges = chargeModelRepository.findAllByLoanRequestIdAndIsDeleted(loanRequestId, false);
+                if (!charges.isEmpty()) {
                     List<ChargeModel> updatedCharges = charges.stream()
                             .filter(charge -> StringUtils.isNotEmpty(String.valueOf(charge.getLoanId())))
                             .map(charge -> {
