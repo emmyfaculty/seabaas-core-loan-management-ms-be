@@ -1,7 +1,18 @@
 #!/bin/sh
 
-# Read the memory limit from the cgroup file
-MEMORY_LIMIT_IN_BYTES=$(cat /sys/fs/cgroup/memory.max)
+# Initialize MEMORY_LIMIT_IN_BYTES
+MEMORY_LIMIT_IN_BYTES=""
+
+# Check for cgroup v2
+if [[ -f /sys/fs/cgroup/memory.max ]]; then
+    MEMORY_LIMIT_IN_BYTES=$(cat /sys/fs/cgroup/memory.max)
+# Check for cgroup v1
+elif [[ -f /sys/fs/cgroup/memory/memory.limit_in_bytes ]]; then
+    MEMORY_LIMIT_IN_BYTES=$(cat /sys/fs/cgroup/memory/memory.limit_in_bytes)
+else
+    echo "No memory limit file found."
+    exit 1
+fi
 
 # Convert the memory limit to MB
 MEMORY_LIMIT_IN_MB=$(expr $MEMORY_LIMIT_IN_BYTES / 1024 / 1024)
