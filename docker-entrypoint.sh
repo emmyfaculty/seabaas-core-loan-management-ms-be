@@ -10,8 +10,8 @@ if [[ -f /sys/fs/cgroup/memory.max ]]; then
 elif [[ -f /sys/fs/cgroup/memory/memory.limit_in_bytes ]]; then
     MEMORY_LIMIT_IN_BYTES=$(cat /sys/fs/cgroup/memory/memory.limit_in_bytes)
 else
-    echo "No memory limit file found."
-    exit 1
+    # otherwise let's set it to 1GB to be safe
+    MEMORY_LIMIT_IN_BYTES=1073741824
 fi
 
 # Convert the memory limit to MB
