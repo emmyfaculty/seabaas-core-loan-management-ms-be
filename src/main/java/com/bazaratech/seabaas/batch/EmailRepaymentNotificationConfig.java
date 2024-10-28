@@ -71,6 +71,8 @@ public class EmailRepaymentNotificationConfig {
     private String pastDueObligationEmailTemplate;
     @Value("${notifications.email.number-of-days-to-penalty-application-on-past-due-obligation}")
     private String numberOfDaysToPenalize;
+    @Value("${notifications.email.internal-notification-email-address}")
+    private String internalNotificationEmailAddress;
 
     @Bean
     public Job innitiateEmailNotificationForLoanRepaymentUpdates_Job() {
@@ -160,7 +162,7 @@ public class EmailRepaymentNotificationConfig {
         return new StepBuilder("sendRemindersForAllLoanRepaymentsObligationsNearingMaturity_Step", jobRepository)
                 .<DueLoanRepaymentDto, DueLoanRepaymentDto>chunk(10, transactionManager)
                 .reader(getAllLoanRepaymentsObligationsNearingMaturity(dataSource))
-                .writer(new LoanRepaymentObligationNearingMaturityEmailReminderSender(objectMapper, emailNotificationSender, systemUserAuthenticationService, retrieveAllUsersByUserIdsService, commonUtil, imminentObligationEmailTemplate))
+                .writer(new LoanRepaymentObligationNearingMaturityEmailReminderSender(objectMapper, emailNotificationSender, systemUserAuthenticationService, retrieveAllUsersByUserIdsService, commonUtil, imminentObligationEmailTemplate, internalNotificationEmailAddress))
                 .build();
     }
 
@@ -169,7 +171,7 @@ public class EmailRepaymentNotificationConfig {
         return new StepBuilder("sendPenaltyNotificationEmailForAllPastDuePayments_Step", jobRepository)
                 .<DueLoanRepaymentDto, DueLoanRepaymentDto>chunk(10, transactionManager)
                 .reader(getAllPastDueLoanObligations(dataSource))
-                .writer(new PastDueLoanObligationsEmailNotificationSender(objectMapper, emailNotificationSender, systemUserAuthenticationService, retrieveAllUsersByUserIdsService, commonUtil, pastDueObligationEmailTemplate, numberOfDaysToPenalize))
+                .writer(new PastDueLoanObligationsEmailNotificationSender(objectMapper, emailNotificationSender, systemUserAuthenticationService, retrieveAllUsersByUserIdsService, commonUtil, pastDueObligationEmailTemplate, numberOfDaysToPenalize, internalNotificationEmailAddress))
                 .build();
     }
 }

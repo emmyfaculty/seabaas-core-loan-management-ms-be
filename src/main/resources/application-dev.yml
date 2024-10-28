@@ -196,6 +196,7 @@ springdoc:
 
 notifications:
     email:
+        internal-notification-email-address: ${RISK_MANAGEMENT_TEAM_EMAIL_ADDRESS:EARLYWARNING.REMEDIALMANAGEMENT@sterling.ng}
         request-review-deadline: ${REQUEST_REVIEW_DEADLINE:2 Hours} # deadline included in the new request email notifications send to reviewers/approvers of loan requests.
         days-left-to-loan-repayment: ${DAYS_LEFT_TO_LOAN_REPAYMENT_DUE_DATE:3,7,15} # Days left to the due date for loan repayment. If providing more than one day, separate the days using commas e.g. 3,5,7,9,15
         days-past-due-obligation-for-loan-repayment: ${DAYS_PAST_LOAN_OBLIGATION_DUE_DATE:3} # Days past loan due repayment date (i.e. past-due-obligation). If providing more than one day, separate the days using commas e.g. 3,5

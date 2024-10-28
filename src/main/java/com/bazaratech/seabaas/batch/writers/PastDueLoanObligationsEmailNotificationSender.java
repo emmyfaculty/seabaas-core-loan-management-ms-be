@@ -43,18 +43,21 @@ public class PastDueLoanObligationsEmailNotificationSender implements ItemWriter
     private final RetrieveAllUsersByUserIdsService retrieveAllUsersByUserIdsService;
     private final CommonUtil commonUtil;
     private final String numberOfDaysToPenalize;
+    private final String internalNotificationEmailAddress;
 
     public PastDueLoanObligationsEmailNotificationSender(ObjectMapper objectMapper, EmailNotificationSender emailNotificationSender,
                                                          SystemUserAuthenticationService systemUserAuthenticationService, RetrieveAllUsersByUserIdsService retrieveAllUsersByUserIdsService,
                                                          CommonUtil commonUtil,
                                                          @Value("${notifications.email.templateCodes.loan-repayment-reminder-penal-charges-on-past-due-obligations}") String emailTemplate,
-                                                         @Value("${notifications.email.number-of-days-to-penalty-application-on-past-due-obligation}") String numberOfDaysToPenalize) {
+                                                         @Value("${notifications.email.number-of-days-to-penalty-application-on-past-due-obligation}") String numberOfDaysToPenalize,
+                                                         @Value("${notifications.email.internal-notification-email-address}") String internalNotificationEmailAddress) {
         this.objectMapper = objectMapper;
         this.emailNotificationSender = emailNotificationSender;
         this.emailTemplate = emailTemplate;
         this.systemUserAuthenticationService = systemUserAuthenticationService;
         this.retrieveAllUsersByUserIdsService = retrieveAllUsersByUserIdsService;
         this.commonUtil = commonUtil;
+        this.internalNotificationEmailAddress = internalNotificationEmailAddress;
         this.numberOfDaysToPenalize = numberOfDaysToPenalize;
     }
 
@@ -102,7 +105,14 @@ public class PastDueLoanObligationsEmailNotificationSender implements ItemWriter
                         } catch (JsonProcessingException e) {
                             log.error("{} | An error occurred while parsing email addresses: {}", CLASS_NAME, e.getLocalizedMessage());
                         }
-
+                        // Include internal email address to be notified
+                        if (containsValidEmail(internalNotificationEmailAddress)) {
+                            Personalization personalization = Personalization.builder()
+                                    .name("All")
+                                    .address(internalNotificationEmailAddress)
+                                    .build();
+                            recipientEmails.add(personalization);
+                        }
                         for (String email : emails) {
                             Personalization personalization = Personalization.builder()
                                     .name(schedule.getCustomerName())

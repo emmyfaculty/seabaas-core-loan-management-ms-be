@@ -41,18 +41,21 @@ public class LoanRepaymentObligationNearingMaturityEmailReminderSender implement
     private final RetrieveAllUsersByUserIdsService retrieveAllUsersByUserIdsService;
     private final SystemUserAuthenticationService systemUserAuthenticationService;
     private final CommonUtil commonUtil;
+    private final String internalNotificationEmailAddress;
 
     public LoanRepaymentObligationNearingMaturityEmailReminderSender(ObjectMapper objectMapper, EmailNotificationSender emailNotificationSender,
                                                                      SystemUserAuthenticationService systemUserAuthenticationService,
                                                                      RetrieveAllUsersByUserIdsService retrieveAllUsersByUserIdsService,
                                                                      CommonUtil commonUtil,
-                                                                     @Value("${notifications.email.templateCodes.loan-repayment-reminder-imminent-obligation-template}") String emailTemplate) {
+                                                                     @Value("${notifications.email.templateCodes.loan-repayment-reminder-imminent-obligation-template}") String emailTemplate,
+                                                                     @Value("${notifications.email.internal-notification-email-address}") String internalNotificationEmailAddress) {
         this.objectMapper = objectMapper;
         this.emailNotificationSender = emailNotificationSender;
         this.emailTemplate = emailTemplate;
         this.retrieveAllUsersByUserIdsService = retrieveAllUsersByUserIdsService;
         this.systemUserAuthenticationService = systemUserAuthenticationService;
         this.commonUtil = commonUtil;
+        this.internalNotificationEmailAddress = internalNotificationEmailAddress;
     }
 
     @Override
@@ -85,6 +88,15 @@ public class LoanRepaymentObligationNearingMaturityEmailReminderSender implement
                             });
                         } catch (JsonProcessingException e) {
                             log.error("{} | An error occurred while parsing email addresses: {}", CLASS_NAME, e.getLocalizedMessage());
+                        }
+
+                        // Include internal email address to be notified
+                        if (containsValidEmail(internalNotificationEmailAddress)) {
+                            Personalization personalization = Personalization.builder()
+                                    .name("All")
+                                    .address(internalNotificationEmailAddress)
+                                    .build();
+                            recipientEmails.add(personalization);
                         }
 
                         for (String email : emails) {
