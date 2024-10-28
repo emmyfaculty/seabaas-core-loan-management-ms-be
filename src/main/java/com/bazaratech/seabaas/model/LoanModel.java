@@ -104,6 +104,11 @@ public class LoanModel implements LoanModelInterface, Serializable {
     @Column(name = "lm_moratorium_period")
     private String moratoriumPeriod;
 
+    @Convert(converter = MoratoriumTypeConverter.class)
+    @Enumerated(EnumType.STRING)
+    @Column(name = "lm_moratorium_type")
+    private MoratoriumTypeEnum moratoriumType;
+
     @Convert(converter = MoratoriumDurationConverter.class)
     @Enumerated(EnumType.STRING)
     @Column(name = "lm_moratorium_duration")

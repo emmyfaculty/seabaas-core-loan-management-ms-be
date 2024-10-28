@@ -7,6 +7,7 @@ import com.bazaratech.seabaas.enums.LoanStatus;
 import com.bazaratech.seabaas.enums.OverdraftContractStatus;
 import com.bazaratech.seabaas.model.EODAccrualRecordModel;
 import com.bazaratech.seabaas.model.EODRepaymentRecordModel;
+import com.bazaratech.seabaas.model.LoanModel;
 import com.bazaratech.seabaas.repository.EODAccrualRecordRepository;
 import com.bazaratech.seabaas.repository.EODRepaymentRecordRepository;
 import com.bazaratech.seabaas.repository.LoanRepaymentScheduleRepository;
@@ -39,6 +40,7 @@ import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.time.LocalDate;
 import java.util.*;
 
 @Tag(name = "EOD", description = "End of day services API")
@@ -122,6 +124,22 @@ public class EODController {
     public ResponseEntity<List<EODRepaymentRecordModel>> getInterestRecords(
             HttpServletRequest httpServletRequest) {
         return ResponseEntity.ok(eodRepaymentRecordRepository.findAll());
+    }
+
+    // added for testing
+    @GetMapping(value = "/initiate-categorisation",produces = MediaType.APPLICATION_JSON_VALUE)
+    public ResponseEntity<EODResponseDto> initiateCapitalization(
+            HttpServletRequest httpServletRequest) {
+
+            List<LoanModel> disbursedLoans = loanRepository.findAllByStatus(LoanStatus.DISBURSED);
+
+            for (LoanModel loan : disbursedLoans) {
+                eodService.loanPerformance(loan, LocalDate.now());
+            }
+
+        EODResponseDto eodResponseDto = new EODResponseDto();
+        eodResponseDto.setMessage("Categorization done" + disbursedLoans.size() + " loans");
+        return ResponseEntity.ok(eodResponseDto);
     }
 
 

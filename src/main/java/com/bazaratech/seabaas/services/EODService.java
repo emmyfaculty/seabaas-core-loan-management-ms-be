@@ -280,7 +280,7 @@ public class EODService {
                 });
         }
 
-        private void loanPerformance(LoanModel loan, LocalDate coreBankingDate) {
+        public void loanPerformance(LoanModel loan, LocalDate coreBankingDate) {
 
                 LoanRepaymentScheduleModel oldestLoanSchedule = loanRepaymentScheduleRepository
                                 .findOldestUnpaidSchedule(loan.getLoanId());
