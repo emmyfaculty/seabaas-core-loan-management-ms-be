@@ -116,6 +116,7 @@ public class LoanService {
     private CustomerManagementClient customerManagementClient;
     private final ChargeService chargeService;
     private final RedisTemplate<String, String> redisTemplate;
+    private final ConsumedPortfolioRepo consumedPortfolioRepo;
 
     @Autowired
     public LoanService(LoanRepository loanRepository, LoanRequestRepository loanRequestRepository, OverdraftContractRepository overdraftContractRepository,
@@ -128,7 +129,7 @@ public class LoanService {
                        LoanRepaymentScheduleService loanRepaymentScheduleService, PropConfigs propConfigs, CustomerProfileRetrieverService customerProfileRetrieverService,
                        LoanOutstandingBalanceCalculator loanOutstandingBalanceCalculator, WaiverRequestRepository waiverRequestRepository, InvestmentCashLockClient investmentCashLockClient,
                        CustomerObligorLimitRepository customerObligorLimitRepository, CustomerGroupObligorLimitRepository customerGroupObligorLimitRepository, CollateralDocumentsClient collateralDocumentsClient, AdditionalFacilityDetailsRepo additionalFacilityDetailsRepo, AccountRetrieverClient accountRetrieverClient,
-                       final CommonUtil commonUtil, CustomerManagementClient customerManagementClient, RedisTemplate<String, String> redisTemplate) {
+                       final CommonUtil commonUtil, CustomerManagementClient customerManagementClient, RedisTemplate<String, String> redisTemplate, ConsumedPortfolioRepo consumedPortfolioRepo) {
         this.loanRepository = loanRepository;
         this.supportingDocumentRepository = supportingDocumentRepository;
         this.overdraftContractRepository = overdraftContractRepository;
@@ -160,6 +161,7 @@ public class LoanService {
         this.customerManagementClient = customerManagementClient;
         this.chargeService = chargeService;
         this.redisTemplate = redisTemplate;
+        this.consumedPortfolioRepo = consumedPortfolioRepo;
     }
 
     @SneakyThrows
@@ -1093,6 +1095,7 @@ public class LoanService {
             LoanDto originalLoanDto;
             Optional<LoanRequestModel> existingLoanRequestOptional = loanRequestRepository.findById(loanId);
             Optional<LoanModel> existingLoanOptional = loanRepository.findById(loanId);
+            Optional<ConsumedPortfolioModel> consumedPortfolioModel = consumedPortfolioRepo.findByProductId(updatedLoan.getProductId());
 
             if (existingLoanOptional.isEmpty() && existingLoanRequestOptional.isEmpty()) {
                 log.error("LoanService | updateLoan | Loan with Loan Id: {} not found", loanId);
@@ -1114,6 +1117,19 @@ public class LoanService {
                 BeanUtils.copyProperties(updatedLoan, existingLoan, getNullPropertyNames(updatedLoan));
                 // Capture the current state of the existing loan before updates
                 originalLoanDto = convertToLoanDto(existingLoan);
+            }
+            if (existingLoanRequest != null &&
+                    consumedPortfolioModel.isPresent() &&
+                    existingLoanRequest.getPrincipal().compareTo(updatedLoan.getPrincipal()) != 0) {
+
+                ConsumedPortfolioModel portfolioModel = consumedPortfolioModel.get();
+                BigDecimal updatedConsumedValue = portfolioModel.getConsumedValue()
+                        .add(updatedLoan.getPrincipal())
+                        .subtract(existingLoanRequest.getPrincipal());
+
+                portfolioModel.setConsumedValue(updatedConsumedValue);
+
+                consumedPortfolioRepo.save(portfolioModel);
             }
 
             if (updatedLoan.getPrincipal() != null && isPrincipalAmountWithinProductMinAndMax(updatedLoan, product.getResponseData())) {
@@ -1529,9 +1545,8 @@ public class LoanService {
         String token = CommonUtil.getCurrentUserToken();
         HttpServletRequest httpServletRequest = CommonUtil.getCurrentHttpServletRequest();
 
-        //assert existingLoanOptional.isPresent();
-        //LoanModel existingLoan = existingLoanOptional.get();
-        LoanRequestModel originalLoan = existingLoan;
+        Optional<ConsumedPortfolioModel> consumedPortfolioModel = consumedPortfolioRepo.findByProductId(existingLoan.getProductId());
+
         if (existingLoan.getCreatedById().equals(userProfile.getId())) {
             existingLoan.setRequestStatus(RequestStatusEnum.INACTIVE);
             existingLoan.setDeleteBy(userProfile.getUsername());
@@ -1543,6 +1558,19 @@ public class LoanService {
             existingLoan.setLastModifiedDate(getCurrentTimestamp());
             existingLoan.setIsLoanRequest(false);
             existingLoan.setIsLoanRecord(false);
+
+            loanRequestRepository.save(existingLoan);
+
+            if (consumedPortfolioModel.isPresent()) {
+
+                ConsumedPortfolioModel portfolioModel = consumedPortfolioModel.get();
+                BigDecimal updatedConsumedValue = portfolioModel.getConsumedValue()
+                        .subtract(existingLoan.getPrincipal());
+
+                portfolioModel.setConsumedValue(updatedConsumedValue);
+
+                consumedPortfolioRepo.save(portfolioModel);
+            }
 
             systemsAuditUtil.populateSuccessCall(auditLogPublisherService, "", "", startTime, "delete-loan", loanMap.toString(),
                     "", "", existingLoan.getLoanAccount(), existingLoan.getPrincipal().toString(), existingLoan.getProductName(), existingLoan.getCustomerNumber(), existingLoan.getAcctNo(), httpServletRequest);

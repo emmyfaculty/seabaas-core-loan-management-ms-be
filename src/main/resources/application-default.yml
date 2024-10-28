@@ -1,0 +1,141 @@
+client:
+    integrations:
+        account-management-endpoint: ${CAMS_ACCOUNT_MGMT_API_URL:https://peerless-seabaas-accountmanagement.dev.bepeerless.co}
+        audit-logs-endpoint: ${AUDIT_LOGGER_API_URL:https://audit-log-management-api.dev.bepeerless.co}
+        audit-logs-uri: ${AUDIT_LOGS_URI:/api/v1/auditlog/create-audit-request}
+        customer-account-endpoint: ${CAMS_ACCOUNT_ENQUIRIES_API_URL:https://peerless-seabaas-accountenquiries.dev.bepeerless.co}
+        customer-account-uri: ${CUSTOMER_ACCOUNT_URL:/Accounts/DoBalanceEnquiryByAccountNo}
+        customer-bulk-journal-creation-uri: ${CUSTOMER_JOURNAL_ENTRY_CREATION_URI:/postjournalBulk}
+        customer-journal-entry-creation-endpoint: ${CAMS_POST_JOURNAL_API_URL:https://peerless-seabaas-centraljournalposting.dev.bepeerless.co}
+        customer-journal-entry-creation-uri: ${CUSTOMER_JOURNAL_ENTRY_CREATION_URI:/postjournal/internal}
+        fetch-charge-uri: ${FETCH_CHARGE_URI:/v1/charges}
+        fetch-chargeAndTaxes-endpoint: ${PRODUCT_MGMT_API_URL:https://product-mgt-api.dev.bepeerless.co}
+        fetch-product-endpoint: ${CREDIT_FACTORY_API_URL:https://loan-credit-factory-msa-be.dev.bepeerless.co}
+        fetch-product-uri: ${FETCH_PRODUCT_URI:/api/products/getproductbyid}
+        fetch-obligor-limit-uri: ${CREDIT_FACTORY_OBLIGOR_URI:/api/globalobligorlimit/getglobalobligorlimitbycustomercategory}
+        fetch-tax-uri: ${FETCH_TAX_URI:/v1/tax}
+        fetch-transactions-by-date-uri: ${FETCH_TRANSACTIONS_URI:/Transactions/GetTransactionsByDate}
+        internal-account-opening-endpoint: ${CAMS_ACCOUNT_OPENING_API_URL:https://peerless-seabaas-accountopening.dev.bepeerless.co}
+        internal-account-opening-uri: ${INTERNAL_ACCOUNT_OPENING_URI:/accountopening/openinternalAccount}
+        journal-reversal-uri: ${JOURNAL_REVERSAL_URI:/postjournal/reversal}
+        token-decode-endpoint: ${AUTH_SERVICE_API_URL:https://retailcore-auth-api.dev.bepeerless.co}
+        token-decode-uri: ${TOKEN_DECODE_URI:/api/v1/auth/decode}
+        token-validator-endpoint: ${AUTH_SERVICE_API_URL:https://retailcore-auth-api.dev.bepeerless.co}
+        token-validator-uri: ${TOKEN_VALIDATOR_URI:/api/v1/auth/token/verify/}
+        transaction-enquiries-endpoint: ${CAMS_TRANSACTIONS_API_URL:https://peerless-seabaas-transactionenquiries.dev.bepeerless.co}
+        update-account-management-uri: ${UPDATE_ACCOUNT_MANAGEMENT_URI:/accountManager/updateAccountDetails}
+        email-notification-service-endpoint: ${NOTIFICATION_SVC_API_URL:https://dev-notification-service.sterling.ng}
+        fetch-notification-template-uri: ${FETCH_TEMPLATE_CODES_URI:/api/v1/templates/codes}
+        post-email-notification-uri: ${POST_EMAIL_NOTIFICATIONS_URI:/api/v1/notifications}
+        fetch-users-by-permission-uri: ${FETCH_USER_BY_PERMISSION_URI:/api/v1/users/fetch/by-permission}
+        fetch-users-by-userId-uri: ${FETCH_USER_BY_USERID_URI:/api/v1/users/fetch/by-id}
+        minio-endpoint: ${MINIO_ENDPOINT:https://minio.sterling.ng}
+        minio-access-key: ${MINIO_ACCESS_KEY:seabaasbuck} #seabaasbuck
+        minio-secret-key: ${MINIO_SECRET_KEY:seabaasbuck123} #seabaasbuck123
+        minio-secure-port: ${MINIO_SECURE-PORT:9000} #9000
+        minio-endpoint-secure: ${MINIO_ENDPOINT_SECURE:false}
+        minio-collateral-bucket: ${MINIO_COLLATERAL_BUCKET_NAME:seabaas-bazara-dev1}
+        investment-collateral-lock-endpoint: ${INVESTMENT_MGMT_API_URL:https://dev-retailcore-investment-management-api.sterling.ng}
+        investment-collateral-lock-uri: ${INVESTMENT_COLLATERAL_LOCK_URI:/v1/Investment/lock}
+        end-of-cycle-log-endpoint: ${ENDOFCYCLE_LOG_API_URL:https://dev-eoc-activity-log.sterling.ng}
+        end-of-cycle-log-trigger-uri: ${ENDOFCYCLE_LOG_TRIGGER_URI:/api/v1/eoc-activity-log/publish}
+        dms-fetch-collateral-endpoint: ${DMS_URL:https://dev-document-management.sterling.ng}
+        dms-fetch-collateral-uri: ${DMS_URI:/api/v1/docs}
+feign:
+    client:
+        config:
+            default:
+                connectTimeout: 60000
+                readTimeout: 60000
+job:
+    schedules:
+        loan-disbursement-cron: '* */5 * * * *'
+        consumed-portfolio-cron: ${CONSUMED_PORTFOLIO_JOB_RUN:0 0 2 * * *} # Job executes everyday at 2:00 AM
+lm:
+    openapi:
+        dev-url: http://localhost:8082
+        prod-url: https://loan-management-ms-be.dev.bepeerless.co
+logging:
+    file:
+        name: LOGS/loanManagement.log
+    level:
+        com:
+            bazaratech:
+                seabaas:
+                    client:
+                        journal: DEBUG
+        org:
+            springframework:
+                web: DEBUG
+params:
+    account-opening:
+        account-category: ${ACCOUNT_CATEGORY:2}
+        account-type: ${ACCOUNT_TYPE:ASSETS}
+        credit-bal-update-frequency: ${CREDIT_BAL_UPDATE_FREQUENCY:0}
+        debit-bal-update-frequency: ${DEBIT_BAL_UPDATE_FREQUENCY:0}
+        freeze-code: ${FREEZE_CODE:000}
+        max-balance: ${MAX_BALANCE:1000000}
+        max-daily-credit: ${MAX_DAILY_CREDIT:1000000}
+        max-daily-debit: ${MAX_DAILY_DEBIT:1000000}
+        max-one-time-debit: ${MAX_ONE_TIME_DEBIT:1000000}
+        min-balance: ${MIN_BALANCE:-1}
+proc:
+    consumer-delay: ${CONSUMER_DELAY:10000}
+    disbursedStatus: N
+    pickedStatus: N
+    queue-size: ${QUEUE_SIZE:10}
+    requestTimeoutsInSeconds: 180
+    retry-count: ${MAX_RETRY_COUNT:5}
+    retry-duration: ${RETRY_DURATION_IN_MINUTES:5}
+    threading-enabled: ${PROC_THREADING:YES}
+    threads: ${THREAD_SIZE:10}
+server:
+    error:
+        include-binding-errors: always
+        include-message: always
+        include-stacktrace: always
+    port: 8082
+spring:
+    cloud:
+        openfeign:
+            client:
+                config:
+                    default:
+                        logger-level: FULL
+    datasource:
+        driver-class-name: org.postgresql.Driver
+        hikari:
+            connection-timeout: 30000
+            data-source-properties:
+                cachePrepStmts: true
+                prepStmtCacheSize: 250
+                prepStmtCacheSqlLimit: 2048
+                useServerPrepStmts: true
+            idle-timeout: 30000
+            max-lifetime: 1800000
+            maximum-pool-size: 10
+            minimum-idle: 5
+        password: ${DB_PASSWORD:postgres}
+        url: jdbc:postgresql://${DB_HOST:localhost}:${DB_PORT:5432}/${DB_NAME:seaDev}
+        username: ${DB_USER:postgres}
+    h2:
+        console:
+            enabled: true
+    jpa:
+        hibernate:
+            ddl-auto: none
+    mvc:
+        pathmatch:
+            matching-strategy: ANT_PATH_MATCHER
+    servlet:
+        multipart:
+            enabled: true
+            max-file-size: 5MB
+            max-request-size: 10MB
+springdoc:
+    api-docs:
+        path: /loan-management-api-docs
+    swagger-ui:
+        filter: true
+        path: /loan-management-documentation
+        tryItOutEnabled: true
