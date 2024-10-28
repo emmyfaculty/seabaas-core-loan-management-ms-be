@@ -2,6 +2,7 @@ package com.bazaratech.seabaas.controller;
 
 import com.bazaratech.seabaas.corporate.services.CorporateLoanService;
 import com.bazaratech.seabaas.dto.request.*;
+import com.bazaratech.seabaas.dto.request.LoanContractResponseBodyDto;
 import com.bazaratech.seabaas.dto.response.*;
 import com.bazaratech.seabaas.duplicate.prevention.DuplicatePrevention;
 import com.bazaratech.seabaas.enums.LoanActivityState;
@@ -18,6 +19,7 @@ import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -252,6 +254,17 @@ public class LoanController {
     public ResponseEntity<ResponseBodyWrapperDto<DisbursementTrancheResponseDto>> getAllTranchesByLoanId(@NotNull @PathVariable("loanId") UUID loanId,
                                                                             @RequestParam(value = "isRequest") boolean isRequest) {
         return ResponseEntity.ok(corporateLoanService.getAllTranchesByLoanId(loanId, isRequest));
+    }
+
+    @Operation(summary = "Fetch all Loans by productId")
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", content = { @Content(schema = @Schema(implementation = ResponseBodyWrapperDto.class), mediaType = MediaType.APPLICATION_JSON_VALUE)}),
+            @ApiResponse(responseCode = "401", description = "Unauthorized", content = { @Content(schema = @Schema())}),
+            @ApiResponse(responseCode = "500", content = { @Content(schema = @Schema())})})
+    @GetMapping(value = "/{productId}/{primaryAccountNo}/all", produces = MediaType.APPLICATION_JSON_VALUE)
+    public ResponseEntity<ResponseBodyWrapperDto<List<LoanResponseBodyDto>>> getAllLoansByProductId(@NotNull @PathVariable("productId") UUID productId,
+                                                                                                    @NotNull @PathVariable("primaryAccountNo") String primaryAccountNo) {
+        return ResponseEntity.ok(corporateLoanService.getAllLoansByProductId(productId, primaryAccountNo));
     }
 
     @Operation(summary = "Create a loan modification request for a performing loan.")

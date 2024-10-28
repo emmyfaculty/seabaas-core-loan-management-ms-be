@@ -1,9 +1,6 @@
 package com.bazaratech.seabaas.batch.writers;
 
-import com.bazaratech.seabaas.client.auth.SystemUserAuthenticationService;
 import com.bazaratech.seabaas.client.notificationTemplates.EmailNotificationSender;
-import com.bazaratech.seabaas.client.user.RetrieveAllUsersByUserIdsService;
-import com.bazaratech.seabaas.client.user.UserProfileDto;
 import com.bazaratech.seabaas.dto.DueLoanRepaymentDto;
 import com.bazaratech.seabaas.dto.request.EmailNotificationRequestDto;
 import com.bazaratech.seabaas.dto.request.Personalization;
@@ -38,22 +35,19 @@ public class LoanRepaymentObligationNearingMaturityEmailReminderSender implement
     private final EmailNotificationSender emailNotificationSender;
     private final String CLASS_NAME = "LoanRepaymentObligationNearingMaturityEmailReminderSender";
     private final String emailTemplate;
-    private final RetrieveAllUsersByUserIdsService retrieveAllUsersByUserIdsService;
-    private final SystemUserAuthenticationService systemUserAuthenticationService;
+    private final String emailSubject;
     private final CommonUtil commonUtil;
     private final String internalNotificationEmailAddress;
 
     public LoanRepaymentObligationNearingMaturityEmailReminderSender(ObjectMapper objectMapper, EmailNotificationSender emailNotificationSender,
-                                                                     SystemUserAuthenticationService systemUserAuthenticationService,
-                                                                     RetrieveAllUsersByUserIdsService retrieveAllUsersByUserIdsService,
                                                                      CommonUtil commonUtil,
                                                                      @Value("${notifications.email.templateCodes.loan-repayment-reminder-imminent-obligation-template}") String emailTemplate,
+                                                                     @Value("${notifications.email-subject.loan-repayment-reminder-imminent-obligation-template-subject}") String imminentObligationEmailSubject,
                                                                      @Value("${notifications.email.internal-notification-email-address}") String internalNotificationEmailAddress) {
         this.objectMapper = objectMapper;
         this.emailNotificationSender = emailNotificationSender;
         this.emailTemplate = emailTemplate;
-        this.retrieveAllUsersByUserIdsService = retrieveAllUsersByUserIdsService;
-        this.systemUserAuthenticationService = systemUserAuthenticationService;
+        this.emailSubject = imminentObligationEmailSubject;
         this.commonUtil = commonUtil;
         this.internalNotificationEmailAddress = internalNotificationEmailAddress;
     }
@@ -68,17 +62,12 @@ public class LoanRepaymentObligationNearingMaturityEmailReminderSender implement
                 try {
 
                     List<Personalization> recipientEmails = new LinkedList<>();
-
-                    if (StringUtils.isNotBlank(schedule.getRelationshipOfficerId())) {
-                        String accessToken = systemUserAuthenticationService.getSystemUserToken();
-                        UserProfileDto[] users = retrieveAllUsersByUserIdsService.fetchAllUsersByUsersIds(schedule.getRelationshipOfficerId(), accessToken);
-                        for (UserProfileDto userProfileDto : users) {
-                            Personalization personalization = Personalization.builder()
-                                    .name(String.format("%s%s", userProfileDto.getFirstname(), userProfileDto.getLastname()))
-                                    .address(userProfileDto.getEmail())
-                                    .build();
-                            recipientEmails.add(personalization);
-                        }
+                    if (StringUtils.isNotBlank(schedule.getRelationshipOfficerEmail())) {
+                        Personalization personalization = Personalization.builder()
+                                .name(StringUtils.isNotBlank(schedule.getRelationshipOfficerName()) ? schedule.getRelationshipOfficerName() : schedule.getRelationshipOfficerEmail())
+                                .address(schedule.getRelationshipOfficerEmail())
+                                .build();
+                        recipientEmails.add(personalization);
                     }
 
                     if (containsValidEmail(schedule.getEmails())) {
@@ -116,7 +105,7 @@ public class LoanRepaymentObligationNearingMaturityEmailReminderSender implement
                             EmailNotificationRequestDto emailNotificationRequestDto = new EmailNotificationRequestDto();
                             emailNotificationRequestDto.setMedium(EMAIL_MEDIUM);
                             emailNotificationRequestDto.setService(Constants.SYSTEM_NAME);
-                            emailNotificationRequestDto.setSubject("Loan Repayment Reminder - Important! ");
+                            emailNotificationRequestDto.setSubject(emailSubject);
                             emailNotificationRequestDto.setData(requestData.toMap());
                             emailNotificationRequestDto.setTemplateCode(emailTemplate);
 
