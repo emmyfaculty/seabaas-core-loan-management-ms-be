@@ -11,7 +11,7 @@ elif [[ -f /sys/fs/cgroup/memory/memory.limit_in_bytes ]]; then
     MEMORY_LIMIT_IN_BYTES=$(cat /sys/fs/cgroup/memory/memory.limit_in_bytes)
 else
     # otherwise let's set it to 1GB to be safe
-    MEMORY_LIMIT_IN_BYTES=1073741824
+    MEMORY_LIMIT_IN_BYTES=524288000
 fi
 
 # Convert the memory limit to MB
