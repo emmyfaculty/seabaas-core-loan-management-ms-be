@@ -8,5 +8,6 @@ public enum LoanRequestType {
     MODIFICATION,
     TRANCH_ADDITION,
     WAIVER_MODIFICATION,
-    WRITE_OFF
+    WRITE_OFF,
+    CREDIT_LINE,
 }
