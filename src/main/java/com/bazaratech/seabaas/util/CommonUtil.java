@@ -18,7 +18,7 @@ import com.bazaratech.seabaas.client.user.UserProfileDto;
 import com.bazaratech.seabaas.configs.PropConfigs;
 import com.bazaratech.seabaas.dto.*;
 import com.bazaratech.seabaas.dto.request.ImpactedLedgerDto;
-import com.bazaratech.seabaas.dto.request.LoanContractResponseBodyDto;
+import com.bazaratech.seabaas.dto.response.LoanContractResponseBodyDto;
 import com.bazaratech.seabaas.dto.request.Personalization;
 import com.bazaratech.seabaas.dto.request.RequestBodyWrapperDto;
 import com.bazaratech.seabaas.dto.response.*;

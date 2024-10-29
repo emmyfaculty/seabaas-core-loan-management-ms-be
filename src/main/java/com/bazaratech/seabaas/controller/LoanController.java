@@ -2,7 +2,6 @@ package com.bazaratech.seabaas.controller;
 
 import com.bazaratech.seabaas.corporate.services.CorporateLoanService;
 import com.bazaratech.seabaas.dto.request.*;
-import com.bazaratech.seabaas.dto.request.LoanContractResponseBodyDto;
 import com.bazaratech.seabaas.dto.response.*;
 import com.bazaratech.seabaas.duplicate.prevention.DuplicatePrevention;
 import com.bazaratech.seabaas.enums.LoanActivityState;
@@ -19,7 +18,6 @@ import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
-import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
 import org.springframework.beans.factory.annotation.Autowired;

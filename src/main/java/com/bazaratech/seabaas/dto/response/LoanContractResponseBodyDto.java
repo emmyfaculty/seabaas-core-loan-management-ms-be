@@ -1,4 +1,4 @@
-package com.bazaratech.seabaas.dto.request;
+package com.bazaratech.seabaas.dto.response;
 
 import com.bazaratech.seabaas.enums.*;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;

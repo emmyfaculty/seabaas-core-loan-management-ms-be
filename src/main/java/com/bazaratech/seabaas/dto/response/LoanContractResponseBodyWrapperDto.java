@@ -1,6 +1,6 @@
 package com.bazaratech.seabaas.dto.response;
 
-import com.bazaratech.seabaas.dto.request.LoanContractResponseBodyDto;
+import com.bazaratech.seabaas.dto.response.LoanContractResponseBodyDto;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import lombok.Getter;
 import lombok.Setter;
