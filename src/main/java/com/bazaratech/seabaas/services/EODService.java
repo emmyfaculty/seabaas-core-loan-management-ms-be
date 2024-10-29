@@ -282,33 +282,40 @@ public class EODService {
 
         private void loanPerformance(LoanModel loan, LocalDate coreBankingDate) {
 
-                LoanRepaymentScheduleModel oldestLoanSchedule = loanRepaymentScheduleRepository
+                try {
+
+                        Optional<LoanRepaymentScheduleModel> oldestLoanScheduleOptional = loanRepaymentScheduleRepository
                                 .findOldestUnpaidSchedule(loan.getLoanId());
 
-                // What if oldest schdule does not exist?
-                if (oldestLoanSchedule != null) {
+                        // What if oldest schdule does not exist?
+                        if (oldestLoanScheduleOptional.isPresent()) {
 
-                        int dpd = 0;
+                                int dpd = 0;
 
-                        LocalDate performanceClassificationDate = oldestLoanSchedule.getGracePeriod() != null
+                                LoanRepaymentScheduleModel oldestLoanSchedule = oldestLoanScheduleOptional.get();
+
+                                LocalDate performanceClassificationDate = oldestLoanSchedule.getGracePeriod() != null
                                         ? oldestLoanSchedule.getGracePeriod()
                                         : oldestLoanSchedule.getDueDate();
 
-                        if (performanceClassificationDate.isBefore(coreBankingDate)) {
-                                dpd = (int) ChronoUnit.DAYS.between(performanceClassificationDate, coreBankingDate);
-                        }
+                                if (performanceClassificationDate.isBefore(coreBankingDate)) {
+                                        dpd = (int) ChronoUnit.DAYS.between(performanceClassificationDate, coreBankingDate);
+                                }
 
-                        PerformanceConfigurationModel performanceConfiguration = performanceConfigurationRepository
+                                PerformanceConfigurationModel performanceConfiguration = performanceConfigurationRepository
                                         .findWhereStartDpdIsGreaterThanEqualAndEndDpdIsLessThanEqual(dpd, dpd);
 
-                        log.info("EodActivitiesService | Loan Performance | Loan ID: {} | DPD: {} | Performance Category: {}",
+                                log.info("EodActivitiesService | Loan Performance | Loan ID: {} | DPD: {} | Performance Category: {}",
                                         loan.getLoanId(), dpd, performanceConfiguration);
 
-                        if (performanceConfiguration != null) {
-                                loan.setPerformanceCategoryId(performanceConfiguration.getLm_id());
-                                loan.setPerformanceCategoryName(performanceConfiguration.getLm_name());
-                                loanRepository.save(loan);
+                                if (performanceConfiguration != null) {
+                                        loan.setPerformanceCategoryId(performanceConfiguration.getLm_id());
+                                        loan.setPerformanceCategoryName(performanceConfiguration.getLm_name());
+                                        loanRepository.save(loan);
+                                }
                         }
+                } catch(Exception ex) {
+                        log.error("Error processing loan performance classifications", ex);
                 }
 
         }
