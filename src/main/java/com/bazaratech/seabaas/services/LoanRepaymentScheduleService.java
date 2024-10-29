@@ -384,6 +384,9 @@ public class LoanRepaymentScheduleService {
             }
 
             LocalDate repaymentDate = repaymentDateDto.getStartDate();
+            if (loanDetails.getInterestValueScheduledDate() != null && loanDetails.getInterestValueEffectiveDate().equals(InterestValueEffectiveDateEnum.SCHEDULED_DATE)){
+                repaymentDate = LocalDate.from(loanDetails.getInterestValueScheduledDate().toLocalDateTime());
+            }
 
             int graceperiodAddition = 0;
 
@@ -404,7 +407,10 @@ public class LoanRepaymentScheduleService {
                 LocalDate dueDate = repaymentDate;
                 LocalDate scheduleStartDate = startDate;
 
-                if (loanDetails.getRepaymentStartDate() != null && !isPartialLiquidation) {
+                if ((loanDetails.getRepaymentStartDate() != null && !isPartialLiquidation) ||
+                        (loanDetails.getInterestValueScheduledDate() != null &&
+                                loanDetails.getInterestValueEffectiveDate().equals(InterestValueEffectiveDateEnum.SCHEDULED_DATE))
+                ) {
                     dueDate = getRepayemntDueDate(loanDetails, i, dueDate);
                     if (i > 0) {
                         scheduleStartDate = getRepayemntDueDate(loanDetails, i - 1, dueDate);
@@ -546,7 +552,10 @@ public class LoanRepaymentScheduleService {
                 LocalDate scheduleStartDate = startDate;
                 LocalDate dueDate = repaymentDate;
 
-                if (loanDetails.getRepaymentStartDate() != null && !isPartialLiquidation) {
+                if ((loanDetails.getRepaymentStartDate() != null && !isPartialLiquidation) ||
+                        (loanDetails.getInterestValueScheduledDate() != null &&
+                                loanDetails.getInterestValueEffectiveDate().equals(InterestValueEffectiveDateEnum.SCHEDULED_DATE))
+                ) {
                     dueDate = getRepayemntDueDate(loanDetails, i, dueDate);
                     if (i > 0) {
                         scheduleStartDate = getRepayemntDueDate(loanDetails, i - 1, dueDate);
@@ -660,7 +669,10 @@ public class LoanRepaymentScheduleService {
                 LocalDate scheduleStartDate = startDate;
                 LocalDate dueDate = repaymentDate;
 
-                if (loanDetails.getRepaymentStartDate() != null && !isPartialLiquidation) {
+                if ((loanDetails.getRepaymentStartDate() != null && !isPartialLiquidation) ||
+                        (loanDetails.getInterestValueScheduledDate() != null &&
+                                loanDetails.getInterestValueEffectiveDate().equals(InterestValueEffectiveDateEnum.SCHEDULED_DATE))
+                ) {
                     dueDate = getRepayemntDueDate(loanDetails, i, dueDate);
                     if (i > 0) {
                         scheduleStartDate = getRepayemntDueDate(loanDetails, i - 1, dueDate);
