@@ -793,11 +793,16 @@ public class LoanRepaymentScheduleService {
             LocalDate startDate, boolean isPartialLiquidation, boolean isLoanModification) {
         // LocalDate starDate = LocalDate.now();
         RepaymentDateDto repaymentDateDto = new RepaymentDateDto();
+        
 
         if (isPartialLiquidation && !isLoanModification) {
             repaymentDateDto.setRemainTenure(loanDetails.getTenorValue());
             repaymentDateDto.setStartDate(loanDetails.getRepaymentStartDate());
-            repaymentDateDto.setMoratoriumType(loanDetails.getMoratoriumType());
+            if (loanDetails.getMoratoriumType()==null) {
+                loanDetails.setMoratoriumType(MoratoriumTypeEnum.None);
+            } else {
+                repaymentDateDto.setMoratoriumType(loanDetails.getMoratoriumType());
+            }
             repaymentDateDto.setMoratoriumTenure(0);
 
             log.info("partial liquidation remainTenure: {}", repaymentDateDto.getRemainTenure());
