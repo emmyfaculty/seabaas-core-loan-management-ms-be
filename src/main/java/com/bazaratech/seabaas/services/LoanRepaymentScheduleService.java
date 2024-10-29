@@ -330,7 +330,7 @@ public class LoanRepaymentScheduleService {
         if (loanDetails.getRepaymentPattern().equals(LoanRepaymentPattern.REDUCING_BALANCE)) {
 
             BigDecimal installmentInterest = BigDecimal.ZERO;
-            BigDecimal installmentPrincipal;
+            BigDecimal installmentPrincipal = BigDecimal.ZERO;
             BigDecimal outstandingPrincipal = loanPrincipal;
 
             if (BigDecimal.ZERO.equals(effectiveInterestRatePerPeriod.getPeriodRate())) {
@@ -424,9 +424,6 @@ public class LoanRepaymentScheduleService {
                     installmentPrincipal = periodicRepaymentAmount;
                     outstandingPrincipal = outstandingPrincipal.subtract(installmentPrincipal);
                 } else {
-                    installmentInterest = outstandingPrincipal.multiply(effectiveInterestRatePerPeriod.getPeriodRate());
-                    installmentPrincipal = periodicRepaymentAmount.subtract(installmentInterest);
-                    outstandingPrincipal = outstandingPrincipal.subtract(installmentPrincipal);
 
                     if (repaymentDateDto.getMoratoriumType().equals(MoratoriumTypeEnum.Principal_only)) {
                         if (i < repaymentDateDto.getMoratoriumTenure()) {
