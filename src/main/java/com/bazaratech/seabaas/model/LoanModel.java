@@ -10,6 +10,8 @@ import java.util.UUID;
 import com.bazaratech.seabaas.enums.*;
 import com.bazaratech.seabaas.interfaces.LoanModelInterface;
 import com.bazaratech.seabaas.util.converters.*;
+import com.fasterxml.jackson.annotation.JsonIgnore;
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.annotation.JsonManagedReference;
 import jakarta.persistence.*;
 import jakarta.validation.constraints.NotNull;
@@ -27,6 +29,7 @@ import org.hibernate.annotations.GenericGenerator;
 @NoArgsConstructor
 @AllArgsConstructor
 @Builder
+@JsonIgnoreProperties(ignoreUnknown = true)
 public class LoanModel implements LoanModelInterface, Serializable {
     private static final long serialVersionUID = 1L;
 
@@ -103,6 +106,11 @@ public class LoanModel implements LoanModelInterface, Serializable {
 
     @Column(name = "lm_moratorium_period")
     private String moratoriumPeriod;
+
+    @Convert(converter = MoratoriumTypeConverter.class)
+    @Enumerated(EnumType.STRING)
+    @Column(name = "lm_moratorium_type")
+    private MoratoriumTypeEnum moratoriumType;
 
     @Convert(converter = MoratoriumDurationConverter.class)
     @Enumerated(EnumType.STRING)
@@ -219,7 +227,6 @@ public class LoanModel implements LoanModelInterface, Serializable {
     @Column(name = "lm_request_status")
     private RequestStatusEnum requestStatus;
 
-
     @Convert(converter = LoanRequestConverter.class)
     @Enumerated(EnumType.STRING)
     @Column(name = "lm_loan_request_type")
@@ -323,6 +330,9 @@ public class LoanModel implements LoanModelInterface, Serializable {
     @Column(name = "lm_relationship_officer_name")
     private String relationshipOfficerName;
 
+    @Column(name = "lm_relationship_officer_email")
+    private String relationshipOfficerEmail;
+
     @Column(name = "lm_is_super_user")
     private Boolean superUser;
 
@@ -348,6 +358,12 @@ public class LoanModel implements LoanModelInterface, Serializable {
 
     @Column(name = "lm_is_tranches_enabled")
     private boolean isTranchedDisbursementEnabled;
+
+    @Column(name = "lm_is_credit_line")
+    private boolean isCreditLine;
+
+    @Column(name = "lm_is_loan_contract")
+    private boolean isLoanContract;
 
     @Convert(converter = InterestValueEffectiveDateConverter.class)
     @Column(name = "lm_interest_value_effective_date")
@@ -417,6 +433,10 @@ public class LoanModel implements LoanModelInterface, Serializable {
     @Column(name = "lm_request_id")
     private UUID requestId;
 
+    @Column(name = "lm_credit_line_id")
+    private UUID creditLineId;
+
+/*
     @JsonManagedReference
     @OneToMany(fetch = FetchType.EAGER,cascade= CascadeType.ALL,mappedBy = "loanId")
     private Collection<LoanRepaymentScheduleModel> loanRepaymentScheduleCollection;
@@ -424,6 +444,7 @@ public class LoanModel implements LoanModelInterface, Serializable {
     @JsonManagedReference
     @OneToMany(fetch = FetchType.EAGER,cascade= CascadeType.ALL, mappedBy = "loanId")
     private Collection<LoanAssetModel> loanAssetCollection;
+*/
 
     @Override
     public String getRepaymentFrequencyPeriod() {

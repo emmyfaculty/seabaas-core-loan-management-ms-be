@@ -103,8 +103,12 @@ public class LoanDisbursementService {
         String disbursementType = (loanRequest.isTranchedDisbursementEnabled() ? "Tranch Disbursement" : "Principal Disbursement");
         try {
 
-            // For loan request with tranchMethod set to 'Adhoc Tranche' but without tranches configured
-            if (TranchMethodEnum.AdhocTranche.equals(loanRequest.getApplicableTranchMethod()) &&
+            if (loanRequest.isCreditLine()) {
+                persistLoanUpdates(loanRequest, tranches,
+                        loanMap, auditMetaInfoDto, updatedTranchModels, null,
+                        null, equityContributionModels, chargeAndTaxModels);
+            }
+            else if (TranchMethodEnum.AdhocTranche.equals(loanRequest.getApplicableTranchMethod()) &&
                     (tranches == null || tranches.isEmpty())) {
                 log.info("LoanDisbursementService | disburseLoanInTranchesToCustomer |  No tranches to disburse found on this tranched loan request [{}]. " +
                         "Updating the loan's Status & ApplicationStage to 'APPROVED'", loanRequest.getRequestId());
@@ -251,7 +255,7 @@ public class LoanDisbursementService {
 
                         if (journalStatusResponse != null && journalStatusResponse.is_posting_success()) {
                             try {
-                                persistLoanDisbursementUpdatesOnSuccessfulJournalPosting(loanRequest, tranches,
+                                persistLoanUpdates(loanRequest, tranches,
                                         loanMap, auditMetaInfoDto, updatedTranchModels, journalStatusResponse,
                                         customerJournalRequestString, equityContributionModels, chargeAndTaxModels);
                             } catch (Exception exception) {
@@ -296,11 +300,11 @@ public class LoanDisbursementService {
     }
 
     @Transactional
-    public void persistLoanDisbursementUpdatesOnSuccessfulJournalPosting(LoanRequestModel loanRequest, Collection<LoanTranchModel> loanDisbursements,
-                                                                         Map<String, String> loanMap,
-                                                                         AuditMetaInfoDto auditMetaInfoDto,
-                                                                         Collection<LoanTranchModel> updatedLoanDisbursementModels, JournalResponseStatus journalStatusResponse, String customerJournalRequestString,
-                                                                         Collection<EquityContributionModel> equityContributionModels, Collection<ChargeAndTaxModel> chargeAndTaxModels) {
+    public void persistLoanUpdates(LoanRequestModel loanRequest, Collection<LoanTranchModel> loanDisbursements,
+                                   Map<String, String> loanMap,
+                                   AuditMetaInfoDto auditMetaInfoDto,
+                                   Collection<LoanTranchModel> updatedLoanDisbursementModels, JournalResponseStatus journalStatusResponse, String customerJournalRequestString,
+                                   Collection<EquityContributionModel> equityContributionModels, Collection<ChargeAndTaxModel> chargeAndTaxModels) {
         UserProfileDto userProfile = CommonUtil.getCurrentUserProfile();
         UUID loanId = loanRequest.getLoanId();
         LoanModel updatedLoanModel = null;
@@ -314,7 +318,7 @@ public class LoanDisbursementService {
                 LoanModel loanModel = new LoanModel();
                 BeanUtils.copyProperties(loanRequest, loanModel);
                 if (TranchMethodEnum.AdhocTranche.equals(loanRequest.getApplicableTranchMethod()) &&
-                        (updatedLoanDisbursementModels == null || updatedLoanDisbursementModels.isEmpty())) {
+                        (updatedLoanDisbursementModels == null || updatedLoanDisbursementModels.isEmpty()) || loanRequest.isCreditLine()) {
                     loanModel.setStatus(LoanStatus.APPROVED);
                     loanModel.setApplicationStage(LoanActivityState.APPROVED);
                 } else {
@@ -384,9 +388,11 @@ public class LoanDisbursementService {
                         loanRepository.save(loanModel);
                     }
                     // Generate & persist in-app notification event and send email notifications to loan iniatiator, and other approvers
-                    inAppNotificationService.generateInAppNotificationEvent(NotificationEventType.LOAN_DISBURSEMENT_EVENT,
-                            true, loanId);
-                    emailNotificationService.sendLoanDisbursementEmailNotification(updatedLoanModel, totalDisbursedAmount);
+                    if (!loanRequest.isCreditLine()) {
+                        inAppNotificationService.generateInAppNotificationEvent(NotificationEventType.LOAN_DISBURSEMENT_EVENT,
+                                true, loanId);
+                        emailNotificationService.sendLoanDisbursementEmailNotification(updatedLoanModel, totalDisbursedAmount);
+                    }
                 }
             }
 
@@ -464,8 +470,8 @@ public class LoanDisbursementService {
     private void updateChargesWithLoanId(UUID loanRequestId, UUID loanId) {
         try {
             if (loanId != null && loanRequestId != null) {
-                List<ChargeModel> charges = chargeModelRepository.findAllByLoanRequestId(loanRequestId);
-                if (charges.size() > 0) {
+                List<ChargeModel> charges = chargeModelRepository.findAllByLoanRequestIdAndIsDeleted(loanRequestId, false);
+                if (!charges.isEmpty()) {
                     List<ChargeModel> updatedCharges = charges.stream()
                             .filter(charge -> StringUtils.isNotEmpty(String.valueOf(charge.getLoanId())))
                             .map(charge -> {
@@ -1283,6 +1289,6 @@ public class LoanDisbursementService {
     }
     private static LocalDate getLocalDate(Timestamp timestamp){
 
-        return timestamp.toInstant().atZone(ZoneId.systemDefault()).toLocalDate();
+        return timestamp == null ? null : timestamp.toInstant().atZone(ZoneId.systemDefault()).toLocalDate();
     }
 }

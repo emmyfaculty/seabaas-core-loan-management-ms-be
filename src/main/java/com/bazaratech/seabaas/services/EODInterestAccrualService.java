@@ -100,7 +100,7 @@ public class EODInterestAccrualService {
         }
 
         public void processInterestAccrualForDisbursedLoans(List<LoanModel> disbursedLoans,
-                        EODRunTriggerDto eodRunTriggerDto, Map<UUID, ProductResponseDto> inMemoryProductCache) {
+                                                            EODRunTriggerDto eodRunTriggerDto, Map<UUID, ProductResponseDto> inMemoryProductCache, Boolean isLast) {
 
                 try {
 
@@ -127,13 +127,19 @@ public class EODInterestAccrualService {
                                         // *******///
 
                                         List<LoanRepaymentScheduleModel> loanRepaymentSchedules = loanRepaymentScheduleRepository
-                                                        .findAllUnpaidSchedulesIncludeNotDueAndPartiallyPaidByLoanId(
-                                                                        loan.getLoanId());
+                                                        .findAllUnpaidSchedulesIncludeNotDueAndPartiallyPaidByLoanId(loan.getLoanId());
 
                                         if (!loanRepaymentSchedules.isEmpty()
                                                         && loanRepaymentSchedules.stream().anyMatch(schedule -> schedule
                                                                         .getScheduleStartDate() == null)) {
                                                 updateLoanScheduleStartDates(loan, loanRepaymentSchedules);
+                                        }
+
+                                        // close out loans with all paid schedules
+                                        if (loanRepaymentSchedules.isEmpty() && loanRepaymentSchedules.stream()
+                                                        .allMatch(schedule -> LoanRepaymentStatus.PAID.equals(schedule.getPaymentStatus()))) {
+
+                                                closePaidOffLoans(loan.getLoanId(), loan.getLoanAccount());
                                         }
 
                                         loanRepaymentSchedules
@@ -220,7 +226,7 @@ public class EODInterestAccrualService {
 
                                         try {
 
-                                                if (count[0] == disbursedLoans.size() - 1) {
+                                                if (isLast || (count[0] == disbursedLoans.size() - 1 && disbursedLoans.size() > 1)) {
                                                         executorIsLast[0] = true;
                                                 }
 
@@ -450,7 +456,7 @@ public class EODInterestAccrualService {
                                         interestAccruedToBePosted = CommonUtil.roundBigDecimalAmount(singleDayInterest
                                                         .multiply(BigDecimal.valueOf(daysToAccrue)));
 
-                                        BigDecimal finalAccuredInterest = scheduleForAccrual.getInterestAccrued();
+                                        BigDecimal finalAccuredInterest = scheduleForAccrual.getInterestAccrued() != null ? scheduleForAccrual.getInterestAccrued() : BigDecimal.ZERO;
 
                                         // looping through the days between the last successful accrual and the current
                                         // date
@@ -1005,16 +1011,29 @@ public class EODInterestAccrualService {
 
                         BigDecimal oldPenalty = schedule.getPenalty() != null ? schedule.getPenalty() : BigDecimal.ZERO;
 
-                        // Turn off penalty accrual for now
+                        // accure penalty as sum of interest rate + penalty rate
                         if (productResponseDto.getResponseData().isHasPenalty()) {
-                                BigDecimal penalty = BigDecimal.valueOf(productResponseDto.getResponseData()
+                                // do not accure penalty if interest rate is zero
+                                if(loan.getInterestRate().compareTo(BigDecimal.ZERO) == 0) {
+                                        return;
+                                }
+
+                                // penalty is calculated by suming up penal rate and interest rate
+                                BigDecimal penalRatePenalty = BigDecimal.valueOf(productResponseDto.getResponseData()
                                                 .getChargeAndTaxResponse().getInterestRate())
                                                 .multiply(schedule.getPrincipal().subtract(schedule.getPrincipalPaid()))
                                                 .multiply(daysPastDue)
                                                 .divide(BigDecimal.valueOf(100), 2, RoundingMode.HALF_DOWN)
-                                                .divide(BigDecimal.valueOf(360), 2, RoundingMode.HALF_DOWN); // Convert
-                                                                                                             // to daily
-                                                                                                             // rate
+                                                .divide(BigDecimal.valueOf(360), 2, RoundingMode.HALF_DOWN); // Convert to daily rate
+
+                                BigDecimal interestRatePenalty = penalRatePenalty.add(loan.getInterestRate()
+                                                .multiply(schedule.getPrincipal().subtract(schedule.getPrincipalPaid()))
+                                                .multiply(daysPastDue)
+                                                .divide(BigDecimal.valueOf(100), 2, RoundingMode.HALF_DOWN)
+                                                .divide(BigDecimal.valueOf(360), 2, RoundingMode.HALF_DOWN)); // Convert to daily rate
+
+                                BigDecimal penalty = penalRatePenalty.add(interestRatePenalty);
+
                                 schedule.setPenalty(penalty.add(oldPenalty));
                                 loanRepaymentScheduleRepository.save(schedule);
 

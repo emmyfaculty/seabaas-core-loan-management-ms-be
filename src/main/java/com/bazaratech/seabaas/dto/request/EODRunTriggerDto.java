@@ -1,5 +1,6 @@
 package com.bazaratech.seabaas.dto.request;
 
+import com.fasterxml.jackson.annotation.JsonFormat;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import lombok.AllArgsConstructor;
@@ -37,5 +38,6 @@ public class EODRunTriggerDto {
     private String sortCode;
     @JsonProperty("isRetry")
     private boolean isRetry;
+    @JsonFormat(shape = JsonFormat.Shape.ARRAY, pattern = "yyyy-MM-dd")
     private LocalDate coreBankingDate;
 }

@@ -147,6 +147,8 @@ spring:
             bootstrap-servers: localhost:9092
             key-serializer: org.apache.kafka.common.serialization.StringSerializer
             value-serializer: org.apache.kafka.common.serialization.StringSerializer
+        listener:
+            ack-mode: manual
     datasource:
         driver-class-name: org.postgresql.Driver
         hikari:
@@ -192,6 +194,7 @@ springdoc:
 
 notifications:
     email:
+        internal-notification-email-address: ${RISK_MANAGEMENT_TEAM_EMAIL_ADDRESS:EARLYWARNING.REMEDIALMANAGEMENT@sterling.ng}
         request-review-deadline: ${REQUEST_REVIEW_DEADLINE:2 Hours} # deadline included in the new request email notifications send to reviewers/approvers of loan requests.
         days-left-to-loan-repayment: ${DAYS_LEFT_TO_LOAN_REPAYMENT_DUE_DATE:3,7,15} # Days left to the due date for loan repayment. If providing more than one day, separate the days using commas e.g. 3,5,7,9,15
         days-past-due-obligation-for-loan-repayment: ${DAYS_PAST_LOAN_OBLIGATION_DUE_DATE:3} # Days past loan due repayment date (i.e. past-due-obligation). If providing more than one day, separate the days using commas e.g. 3,5
@@ -205,9 +208,21 @@ notifications:
             loan-restructure-template: ${LOAN_RESTRUCTURE_TEMPLATE:loan-restructure}
             loan-repayment-reminder-penal-charges-on-past-due-obligations: ${LOAN_REPAYMENT_PENAL_CHARGES_ON_PAST_DUE_OBLIGATION_TEMPLATE:loan-repayment-reminder-due-in-three-days}
             loan-repayment-reminder-imminent-obligation-template: ${LOAN_REPAYMENT_REMINDER_IMMINENT_OBLIGATION_TEMPLATE:loan-repayment-reminder-due-in-seven-days}
+    email-subject:
+        loan-repayment-reminder-penal-charges-on-past-due-obligations-subject: ${PAST_DUE_OBLIGATION_EMAIL_SUBJECT:Loan Repayment Reminder Update - Important!}
+        loan-repayment-reminder-imminent-obligation-template-subject: ${IMMINENT_OBLIGATION_EMAIL_SUBJECT:Loan Repayment Reminder - Important!}
     in-app:
         new-loans-req-msg-template: ${NEW_LOANS_REQ_MSG_TEMPLATE:Hello, you have %s new loan request assigned to you} # %s is placeholder for total number of requests assigned for review
         loans-pending-approval-msg-template: ${LOANS_PENDING_APPROVAL_MSG_TEMPLATE:Hello, %s loan request(s) have been approved.} # %s is placeholder for total number of requests assigned for approval
+kafka:
+    topic:
+        overdraft-accrual: ${OVERDRAFT_ACCRUAL_TOPIC:overdraft-accrual-topic}
+        loan-repayment: ${LOAN_REPAYMENT_TOPIC:loan-repayment-topic}
+        overdraft-capitalization: ${OVERDRAFT_CAPITALIZATION_TOPIC:overdraft-capitalization-topic}
+        loan-accrual: ${LOAN_ACCRUAL_TOPIC:loan-accrual-topic}
+
+    group-id: ${EOD_GROUP_ID:eod-group}
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVER:localhost:9092}
 
 credentials:
     system-account:

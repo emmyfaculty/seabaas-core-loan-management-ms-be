@@ -36,7 +36,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 @RequiredArgsConstructor
 public class EmailRepaymentNotificationConfig {
 
-    String LOAN_REPAYMENT_REMINDER_SQL_QUERY = "SELECT loan.lm_id as loan_id, loan.lm_relationship_officer as relationship_officer_id, loan.lm_status as status, lr.lm_payment_status as payment_status, lr.lm_id as id, lr.lm_grace_period as grace_period, " +
+    String LOAN_REPAYMENT_REMINDER_SQL_QUERY = "SELECT loan.lm_id as loan_id, loan.lm_relationship_officer as relationship_officer_id, loan.lm_relationship_officer_name as relationship_officer_name, loan.lm_relationship_officer_email as relationship_officer_email, loan.lm_status as status, lr.lm_payment_status as payment_status, lr.lm_id as id, lr.lm_grace_period as grace_period, " +
             "            loan.lm_customer_name as customer_name, lr.lm_due_date as due_date,  lr.lm_principal as principal, lr.lm_interest as interest, " +
             "            lr.lm_fees as fees, lr.lm_total_amount as total_amount, loan.lm_email as emails " +
             "             from lm_loan_repayment_schedule lr " +
@@ -44,7 +44,7 @@ public class EmailRepaymentNotificationConfig {
             "                        where lm_payment_status = '%s' AND lr.lm_grace_period IN (%s) AND lr.lm_is_deleted = false " +
             "             AND loan.lm_application_stage = '%s'";
 
-    String LOAN_REPAYMENT_PENALTY_SQL_QUERY = "SELECT loan.lm_id as loan_id, loan.lm_relationship_officer as relationship_officer_id, loan.lm_status as status, lr.lm_payment_status as payment_status, lr.lm_id as id, lr.lm_grace_period as grace_period, " +
+    String LOAN_REPAYMENT_PENALTY_SQL_QUERY = "SELECT loan.lm_id as loan_id, loan.lm_relationship_officer as relationship_officer_id, loan.lm_relationship_officer_name as relationship_officer_name, loan.lm_relationship_officer_email as relationship_officer_email, loan.lm_status as status, lr.lm_payment_status as payment_status, lr.lm_id as id, lr.lm_grace_period as grace_period, " +
             "            loan.lm_customer_name as customer_name, lr.lm_due_date as due_date,  lr.lm_principal as principal, lr.lm_interest as interest, " +
             "            lr.lm_fees as fees, lr.lm_total_amount as total_amount, loan.lm_email as emails " +
             "             from lm_loan_repayment_schedule lr " +
@@ -71,6 +71,12 @@ public class EmailRepaymentNotificationConfig {
     private String pastDueObligationEmailTemplate;
     @Value("${notifications.email.number-of-days-to-penalty-application-on-past-due-obligation}")
     private String numberOfDaysToPenalize;
+    @Value("${notifications.email.internal-notification-email-address}")
+    private String internalNotificationEmailAddress;
+    @Value("${notifications.email-subject.loan-repayment-reminder-penal-charges-on-past-due-obligations-subject}")
+    private String pastDueObligationEmailSubject;
+    @Value("${notifications.email-subject.loan-repayment-reminder-imminent-obligation-template-subject}")
+    private String imminentObligationEmailSubject;
 
     @Bean
     public Job innitiateEmailNotificationForLoanRepaymentUpdates_Job() {
@@ -160,7 +166,7 @@ public class EmailRepaymentNotificationConfig {
         return new StepBuilder("sendRemindersForAllLoanRepaymentsObligationsNearingMaturity_Step", jobRepository)
                 .<DueLoanRepaymentDto, DueLoanRepaymentDto>chunk(10, transactionManager)
                 .reader(getAllLoanRepaymentsObligationsNearingMaturity(dataSource))
-                .writer(new LoanRepaymentObligationNearingMaturityEmailReminderSender(objectMapper, emailNotificationSender, systemUserAuthenticationService, retrieveAllUsersByUserIdsService, commonUtil, imminentObligationEmailTemplate))
+                .writer(new LoanRepaymentObligationNearingMaturityEmailReminderSender(objectMapper, emailNotificationSender, commonUtil, imminentObligationEmailTemplate, imminentObligationEmailSubject, internalNotificationEmailAddress))
                 .build();
     }
 
@@ -169,7 +175,7 @@ public class EmailRepaymentNotificationConfig {
         return new StepBuilder("sendPenaltyNotificationEmailForAllPastDuePayments_Step", jobRepository)
                 .<DueLoanRepaymentDto, DueLoanRepaymentDto>chunk(10, transactionManager)
                 .reader(getAllPastDueLoanObligations(dataSource))
-                .writer(new PastDueLoanObligationsEmailNotificationSender(objectMapper, emailNotificationSender, systemUserAuthenticationService, retrieveAllUsersByUserIdsService, commonUtil, pastDueObligationEmailTemplate, numberOfDaysToPenalize))
+                .writer(new PastDueLoanObligationsEmailNotificationSender(objectMapper, emailNotificationSender, commonUtil, pastDueObligationEmailTemplate, numberOfDaysToPenalize, pastDueObligationEmailSubject, internalNotificationEmailAddress))
                 .build();
     }
 }

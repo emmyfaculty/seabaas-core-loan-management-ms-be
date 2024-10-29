@@ -27,6 +27,8 @@ public class DueLoanRepaymentDto {
     private BigDecimal totalAmount;
     private String emails;
     private String relationshipOfficerId;
+    private String relationshipOfficerEmail;
+    private String relationshipOfficerName;
 }
 
 
