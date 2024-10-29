@@ -28,7 +28,7 @@ PropConfigs propConfigs;
         configProps.put(ProducerConfig.VALUE_SERIALIZER_CLASS_CONFIG, JsonSerializer.class);
         configProps.put(ProducerConfig.ACKS_CONFIG, "all");
         configProps.put(ProducerConfig.ENABLE_IDEMPOTENCE_CONFIG, "true");  // Important for transactions
-        configProps.put(ProducerConfig.TRANSACTIONAL_ID_CONFIG, "eoc-id");
+//        configProps.put(ProducerConfig.TRANSACTIONAL_ID_CONFIG, "eoc-id");
 
         return new DefaultKafkaProducerFactory<>(configProps);
     }
