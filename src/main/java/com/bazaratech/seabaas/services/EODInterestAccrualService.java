@@ -456,7 +456,7 @@ public class EODInterestAccrualService {
                                         interestAccruedToBePosted = CommonUtil.roundBigDecimalAmount(singleDayInterest
                                                         .multiply(BigDecimal.valueOf(daysToAccrue)));
 
-                                        BigDecimal finalAccuredInterest = scheduleForAccrual.getInterestAccrued();
+                                        BigDecimal finalAccuredInterest = scheduleForAccrual.getInterestAccrued() != null ? scheduleForAccrual.getInterestAccrued() : BigDecimal.ZERO;
 
                                         // looping through the days between the last successful accrual and the current
                                         // date
