@@ -1,6 +1,9 @@
 package com.bazaratech.seabaas.batch.writers;
 
+import com.bazaratech.seabaas.client.auth.SystemUserAuthenticationService;
 import com.bazaratech.seabaas.client.notificationTemplates.EmailNotificationSender;
+import com.bazaratech.seabaas.client.user.RetrieveAllUsersByUserIdsService;
+import com.bazaratech.seabaas.client.user.UserProfileDto;
 import com.bazaratech.seabaas.dto.DueLoanRepaymentDto;
 import com.bazaratech.seabaas.dto.request.EmailNotificationRequestDto;
 import com.bazaratech.seabaas.dto.request.Personalization;
@@ -36,24 +39,23 @@ public class PastDueLoanObligationsEmailNotificationSender implements ItemWriter
     private final EmailNotificationSender emailNotificationSender;
     private final String CLASS_NAME = "PastDueLoanObligationsEmailNotificationSender";
     private final String emailTemplate;
-    private final String emailSubject;
+    private final SystemUserAuthenticationService systemUserAuthenticationService;
+    private final RetrieveAllUsersByUserIdsService retrieveAllUsersByUserIdsService;
     private final CommonUtil commonUtil;
     private final String numberOfDaysToPenalize;
-    private final String internalNotificationEmailAddress;
 
     public PastDueLoanObligationsEmailNotificationSender(ObjectMapper objectMapper, EmailNotificationSender emailNotificationSender,
+                                                         SystemUserAuthenticationService systemUserAuthenticationService, RetrieveAllUsersByUserIdsService retrieveAllUsersByUserIdsService,
                                                          CommonUtil commonUtil,
                                                          @Value("${notifications.email.templateCodes.loan-repayment-reminder-penal-charges-on-past-due-obligations}") String emailTemplate,
-                                                         @Value("${notifications.email.number-of-days-to-penalty-application-on-past-due-obligation}") String numberOfDaysToPenalize,
-                                                         @Value("${notifications.email-subject.loan-repayment-reminder-penal-charges-on-past-due-obligations-subject}") String pastDueObligationEmailSubject,
-                                                         @Value("${notifications.email.internal-notification-email-address}") String internalNotificationEmailAddress) {
+                                                         @Value("${notifications.email.number-of-days-to-penalty-application-on-past-due-obligation}") String numberOfDaysToPenalize) {
         this.objectMapper = objectMapper;
         this.emailNotificationSender = emailNotificationSender;
         this.emailTemplate = emailTemplate;
+        this.systemUserAuthenticationService = systemUserAuthenticationService;
+        this.retrieveAllUsersByUserIdsService = retrieveAllUsersByUserIdsService;
         this.commonUtil = commonUtil;
-        this.internalNotificationEmailAddress = internalNotificationEmailAddress;
         this.numberOfDaysToPenalize = numberOfDaysToPenalize;
-        this.emailSubject = pastDueObligationEmailSubject;
     }
 
     @Override
@@ -80,12 +82,16 @@ public class PastDueLoanObligationsEmailNotificationSender implements ItemWriter
                     }
 
                     List<Personalization> recipientEmails = new LinkedList<>();
-                    if (StringUtils.isNotBlank(schedule.getRelationshipOfficerEmail())) {
-                        Personalization personalization = Personalization.builder()
-                                .name(StringUtils.isNotBlank(schedule.getRelationshipOfficerName()) ? schedule.getRelationshipOfficerName() : schedule.getRelationshipOfficerEmail())
-                                .address(schedule.getRelationshipOfficerEmail())
-                                .build();
-                        recipientEmails.add(personalization);
+                    if (StringUtils.isNotBlank(schedule.getRelationshipOfficerId())) {
+                        String accessToken = systemUserAuthenticationService.getSystemUserToken();
+                        UserProfileDto[] users = retrieveAllUsersByUserIdsService.fetchAllUsersByUsersIds(schedule.getRelationshipOfficerId(), accessToken);
+                        for (UserProfileDto userProfileDto : users) {
+                            Personalization personalization = Personalization.builder()
+                                    .name(String.format("%s%s", userProfileDto.getFirstname(), userProfileDto.getLastname()))
+                                    .address(userProfileDto.getEmail())
+                                    .build();
+                            recipientEmails.add(personalization);
+                        }
                     }
 
                     if (containsValidEmail(schedule.getEmails())) {
@@ -96,14 +102,7 @@ public class PastDueLoanObligationsEmailNotificationSender implements ItemWriter
                         } catch (JsonProcessingException e) {
                             log.error("{} | An error occurred while parsing email addresses: {}", CLASS_NAME, e.getLocalizedMessage());
                         }
-                        // Include internal email address to be notified
-                        if (containsValidEmail(internalNotificationEmailAddress)) {
-                            Personalization personalization = Personalization.builder()
-                                    .name("All")
-                                    .address(internalNotificationEmailAddress)
-                                    .build();
-                            recipientEmails.add(personalization);
-                        }
+
                         for (String email : emails) {
                             Personalization personalization = Personalization.builder()
                                     .name(schedule.getCustomerName())
@@ -122,7 +121,7 @@ public class PastDueLoanObligationsEmailNotificationSender implements ItemWriter
                             EmailNotificationRequestDto emailNotificationRequestDto = new EmailNotificationRequestDto();
                             emailNotificationRequestDto.setMedium(EMAIL_MEDIUM);
                             emailNotificationRequestDto.setService(Constants.SYSTEM_NAME);
-                            emailNotificationRequestDto.setSubject(emailSubject);
+                            emailNotificationRequestDto.setSubject("Loan Repayment Reminder Update - Important!");
                             emailNotificationRequestDto.setData(requestData.toMap());
                             emailNotificationRequestDto.setTemplateCode(emailTemplate);
 

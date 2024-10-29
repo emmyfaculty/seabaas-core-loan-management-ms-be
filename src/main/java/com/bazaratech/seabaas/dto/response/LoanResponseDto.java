@@ -5,6 +5,7 @@ import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import lombok.Getter;
 import lombok.Setter;
 import lombok.extern.slf4j.Slf4j;
+
 import java.math.BigDecimal;
 import java.math.BigInteger;
 import java.sql.Timestamp;
@@ -68,7 +69,6 @@ public class LoanResponseDto {
     private String reviewer;
     private String relationshipOfficer;
     private String relationshipOfficerName;
-    private String relationshipOfficerEmail;
     private String reviewerComment;
     private Timestamp customStartDate;
     private LoanCustomTenorPeriod customTenor;
@@ -78,9 +78,6 @@ public class LoanResponseDto {
     private String accountUUID;
     private String customerBranch;
     private boolean tranchedDisbursementEnabled;
-    private boolean isCreditLine;
-    private boolean isLoanContract;
-    private UUID creditLineId;
     private Collection<DisbursementTrancheResponseDto> disbursementTranches;
     private Timestamp valueDate;
     private Boolean isInsiderLoan;

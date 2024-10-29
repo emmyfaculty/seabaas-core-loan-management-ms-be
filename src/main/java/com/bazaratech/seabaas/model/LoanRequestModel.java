@@ -331,9 +331,6 @@ public class LoanRequestModel implements LoanModelInterface, Serializable {
     @Column(name = "lm_relationship_officer_name")
     private String relationshipOfficerName;
 
-    @Column(name = "lm_relationship_officer_email")
-    private String relationshipOfficerEmail;
-
     @Column(name = "lm_is_super_user")
     private Boolean superUser;
 
@@ -358,12 +355,6 @@ public class LoanRequestModel implements LoanModelInterface, Serializable {
 
     @Column(name = "lm_is_tranches_enabled")
     private boolean isTranchedDisbursementEnabled;
-
-    @Column(name = "lm_is_credit_line")
-    private boolean isCreditLine;
-
-    @Column(name = "lm_is_loan_contract")
-    private boolean isLoanContract;
 
     @Column(name = "lm_applicable_tranch_method")
     @Enumerated(EnumType.STRING)
@@ -424,9 +415,6 @@ public class LoanRequestModel implements LoanModelInterface, Serializable {
 
     @Column(name = "lm_transaction_sub_source")
     private Integer transactionSubSource;
-
-    @Column(name = "lm_credit_line_id")
-    private UUID creditLineId;
 
     @JsonManagedReference
     @OneToMany(fetch = FetchType.EAGER, cascade = CascadeType.ALL, mappedBy = "requestId")

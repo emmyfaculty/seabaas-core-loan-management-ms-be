@@ -1,5 +1,6 @@
 package com.bazaratech.seabaas.services;
 
+import com.bazaratech.seabaas.client.user.UserProfileDto;
 import com.bazaratech.seabaas.dto.request.EODEndNotificationDto;
 import static com.bazaratech.seabaas.util.CommonUtil.*;
 import static com.bazaratech.seabaas.util.Constants.*;
@@ -17,6 +18,7 @@ import com.bazaratech.seabaas.exceptions.InternalErrorException;
 import com.bazaratech.seabaas.exceptions.LoanRepaymentException;
 import com.bazaratech.seabaas.services.model.RepaymentProcessingResult;
 import com.bazaratech.seabaas.services.model.RepaymentTransactionProcessingResult;
+import org.apache.catalina.User;
 import org.apache.commons.lang.StringUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -114,7 +116,7 @@ public class EODLoanRepaymentService {
         }
 
         public void processEODForDueRepayments(List<LoanRepaymentScheduleModel> dueLoanRepayments,
-                                               EODRunTriggerDto eodRunTriggerDto, Map<UUID, ProductResponseDto> inMemoryProductCache, Boolean isLast) {
+                                               EODRunTriggerDto eodRunTriggerDto, Map<UUID, ProductResponseDto> inMemoryProductCache) {
                 try {
 
                         String token = getCurrentUserToken();
@@ -151,7 +153,7 @@ public class EODLoanRepaymentService {
 
                                         for (LoanRepaymentScheduleModel dueLoanRepayment : dueLoanRepaymentForLoanId) {
 
-                                                boolean executorIsLast = isLast || (dueLoanRepayments.size() - (count[0] + 1) == 0 && dueLoanRepayments.size() > 1);
+                                                boolean executorIsLast = dueLoanRepayments.size() - (count[0] + 1) == 0;
 
                                                 LoanModel loan = loanRepository.findByLoanId(loanId).orElse(null);
 

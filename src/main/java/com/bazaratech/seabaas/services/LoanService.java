@@ -1184,7 +1184,7 @@ public class LoanService {
 
                         LoanRequestModel updatedRequest = loanRequestRepository.save(existingLoanRequest);
                         if (request.getCharges() != null && !request.getCharges().isEmpty()) {
-                            chargeService.updateChargesInBulkByLoanId(request.getCharges(),
+                            chargeService.createChargesInBulkByLoanId(request.getCharges(),
                                     existingLoanRequest.getRequestId(), true,
                                     LoanRequestType.RESTRUCTURING.equals(request.getLoan().getLoanRequestType()) ? AccountEventEnum.Restructuring : AccountEventEnum.Disbursement);
                         }

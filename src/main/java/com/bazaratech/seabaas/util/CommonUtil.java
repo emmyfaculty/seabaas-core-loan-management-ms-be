@@ -18,7 +18,6 @@ import com.bazaratech.seabaas.client.user.UserProfileDto;
 import com.bazaratech.seabaas.configs.PropConfigs;
 import com.bazaratech.seabaas.dto.*;
 import com.bazaratech.seabaas.dto.request.ImpactedLedgerDto;
-import com.bazaratech.seabaas.dto.response.LoanContractResponseBodyDto;
 import com.bazaratech.seabaas.dto.request.Personalization;
 import com.bazaratech.seabaas.dto.request.RequestBodyWrapperDto;
 import com.bazaratech.seabaas.dto.response.*;
@@ -301,12 +300,8 @@ public class CommonUtil {
         UserProfileDto userProfile = getCurrentUserProfile();
         Collection<LoanTranchModel> populatedTranchModelList = new ArrayList<>();
         LoanTranchModel tranchRequest;
-
-        // credit line do not have disbursement, so we skip formulation of tranches
-        if (loanRequest.isCreditLine()) {
-            return null;
-        }
         List<LoanTranchModel> tranchModels = loanTranchRepository.findAllByRequestId(loanRequest.getRequestId());
+
         if (loanRequest.isTranchedDisbursementEnabled()) {
             if (tranchModels == null || tranchModels.isEmpty()) {
                 return null;
@@ -621,44 +616,10 @@ public class CommonUtil {
                     .forEach(additionalDetails -> loanResponse.setAdditionalFacilityDetails(additionalDetails));
 
         } catch (Exception e) {
-            log.error("CommonUtil | getLoanResponseBodyDto | additionalFacilityDetailsRepo | Exception: {}", e.getLocalizedMessage());
+            log.error("CommonUtil | getLoanResponseBodyDto | additionalFacilityDetailsRepo | Exception: {}",
+                    e.getLocalizedMessage());
         }
 
-        try {
-            List<LoanModel> loanContracts = loanRepository.findAllByCreditLineId(existingLoan.getLoanId());
-            List<LoanRequestModel> loanRequestContracts = loanRequestRepository.findAllByCreditLineIdAndLoanRequestType(existingLoan.getLoanId(), LoanRequestType.BOOKING);
-
-            List<LoanContractResponseBodyDto> loanContractResponseBodyWrapperDtoList = Stream.concat(
-                    loanContracts.stream()
-                            .map(loanContractModel -> {
-                                LoanContractResponseBodyDto loanContractResponseBody = new LoanContractResponseBodyDto();
-                                BeanUtils.copyProperties(loanContractModel, loanContractResponseBody);
-                                return loanContractResponseBody;
-                            }),
-                    loanRequestContracts.stream()
-                            .map(loanRequestModel -> {
-                                LoanContractResponseBodyDto loanContractResponseBody = new LoanContractResponseBodyDto();
-                                BeanUtils.copyProperties(loanRequestModel, loanContractResponseBody);
-                                return loanContractResponseBody;
-                            })).collect(Collectors.toList());
-
-            LoanContractResponseBodyWrapperDto loanContractResponseBodyWrapper = new LoanContractResponseBodyWrapperDto();
-            loanContractResponseBodyWrapper.setLoanContracts(loanContractResponseBodyWrapperDtoList);
-            loanContractResponseBodyWrapper.setGlobalLimit(existingLoan.getPrincipal());
-            BigDecimal sumOfContracts = loanContractResponseBodyWrapperDtoList.stream()
-                    .map(LoanContractResponseBodyDto::getPrincipal)
-                    .reduce(BigDecimal.ZERO, BigDecimal::add);
-
-            BigDecimal sumOfContractsApproved = loanContracts.stream()
-                    .filter(loanModel -> Arrays.asList(LoanStatus.APPROVED, LoanStatus.PARTIALLY_DISBURSED, LoanStatus.DISBURSED).contains(loanModel.getStatus()))
-                    .map(LoanModel::getPrincipal)
-                    .reduce(BigDecimal.ZERO, BigDecimal::add);
-            loanContractResponseBodyWrapper.setOutstandingBalance(existingLoan.getPrincipal().subtract(sumOfContracts));
-            loanContractResponseBodyWrapper.setTotalApprovedAmount(sumOfContractsApproved);
-            loanResponse.setLoanContracts(loanContractResponseBodyWrapper);
-        } catch (Exception exception) {
-            log.error("CommonUtil | getLoanResponseBodyDto | adding loan contracts to LoanResponseBody | Exception: {}", exception.getLocalizedMessage());
-        }
         return loanResponse;
     }
 
