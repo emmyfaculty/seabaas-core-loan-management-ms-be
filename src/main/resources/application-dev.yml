@@ -147,6 +147,8 @@ spring:
             bootstrap-servers: localhost:9092
             key-serializer: org.apache.kafka.common.serialization.StringSerializer
             value-serializer: org.apache.kafka.common.serialization.StringSerializer
+        listener:
+            ack-mode: manual
     datasource:
         driver-class-name: org.postgresql.Driver
         hikari:
@@ -216,6 +218,17 @@ notifications:
     in-app:
         new-loans-req-msg-template: ${NEW_LOANS_REQ_MSG_TEMPLATE:Hello, you have %s new loan request assigned to you} # %s is placeholder for total number of requests assigned for review
         loans-pending-approval-msg-template: ${LOANS_PENDING_APPROVAL_MSG_TEMPLATE:Hello, %s loan request(s) have been approved.} # %s is placeholder for total number of requests assigned for approval
+
+kafka:
+    topic:
+        overdraft-accrual: ${OVERDRAFT_ACCRUAL_TOPIC:overdraft-accrual-topic}
+        loan-repayment: ${LOAN_REPAYMENT_TOPIC:loan-repayment-topic}
+        overdraft-capitalization: ${OVERDRAFT_CAPITALIZATION_TOPIC:overdraft-capitalization-topic}
+        loan-accrual: ${LOAN_ACCRUAL_TOPIC:loan-accrual-topic}
+
+    group-id: ${EOD_GROUP_ID:eod-group}
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVER:localhost:9092}
+
 
 credentials:
     system-account:

@@ -101,7 +101,8 @@ public class EODController {
         long activeOverdraftContractsCount = overdraftContractRepository.countAllByStatus(OverdraftContractStatus.ACTIVE);
 
 
-        eodService.runEODService(httpServletRequest, loanMap, eodRequestDto);
+        //eodService.runEODService(httpServletRequest, loanMap, eodRequestDto);
+        eodService.runNewEODService(httpServletRequest, loanMap, eodRequestDto);
 
 
         EODResponseDto eodResponseDto = new EODResponseDto();
