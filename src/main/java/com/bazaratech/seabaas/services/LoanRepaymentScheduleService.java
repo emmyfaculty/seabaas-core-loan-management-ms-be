@@ -1343,7 +1343,7 @@ public class LoanRepaymentScheduleService {
     }
 
     private int calculateDaysInArrears(LoanModel loan) {
-        List<LoanRepaymentScheduleModel> oldestDueUnpaidSchedule = loanRepaymentScheduleRepository
+        Optional<LoanRepaymentScheduleModel> optionalOldestDueUnpaidSchedule = loanRepaymentScheduleRepository
                 .findOldestDueUnpaidSchedule(loan.getLoanId(), LocalDate.now());
 
         return optionalOldestDueUnpaidSchedule.map(loanRepaymentScheduleModel -> (int) ChronoUnit.DAYS
