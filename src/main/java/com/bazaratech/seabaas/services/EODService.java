@@ -464,11 +464,10 @@ public class EODService {
                                         loanRepository.save(loan);
                                 }
 
-                        }
 
+                        }
                 } catch(Exception ex) {
                         log.error("Error processing loan performance classifications", ex);
-
                 }
         }
 
