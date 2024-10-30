@@ -464,7 +464,8 @@ public class EODService {
                                         loan.setPerformanceCategoryName(performanceConfiguration.getLm_name());
                                         loanRepository.save(loan);
                                 }
-                                return performanceConfiguration.toString();
+                                return dpd + " days" + " - " + performanceClassificationDate;
+
                         }
                         return "skipped";
                 } catch(Exception ex) {
