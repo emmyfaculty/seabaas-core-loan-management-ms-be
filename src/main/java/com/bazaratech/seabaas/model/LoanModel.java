@@ -10,6 +10,8 @@ import java.util.UUID;
 import com.bazaratech.seabaas.enums.*;
 import com.bazaratech.seabaas.interfaces.LoanModelInterface;
 import com.bazaratech.seabaas.util.converters.*;
+import com.fasterxml.jackson.annotation.JsonIgnore;
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.annotation.JsonManagedReference;
 import jakarta.persistence.*;
 import jakarta.validation.constraints.NotNull;
@@ -27,6 +29,7 @@ import org.hibernate.annotations.GenericGenerator;
 @NoArgsConstructor
 @AllArgsConstructor
 @Builder
+@JsonIgnoreProperties(ignoreUnknown = true)
 public class LoanModel implements LoanModelInterface, Serializable {
     private static final long serialVersionUID = 1L;
 
@@ -433,6 +436,7 @@ public class LoanModel implements LoanModelInterface, Serializable {
     @Column(name = "lm_credit_line_id")
     private UUID creditLineId;
 
+/*
     @JsonManagedReference
     @OneToMany(fetch = FetchType.EAGER,cascade= CascadeType.ALL,mappedBy = "loanId")
     private Collection<LoanRepaymentScheduleModel> loanRepaymentScheduleCollection;
@@ -440,6 +444,7 @@ public class LoanModel implements LoanModelInterface, Serializable {
     @JsonManagedReference
     @OneToMany(fetch = FetchType.EAGER,cascade= CascadeType.ALL, mappedBy = "loanId")
     private Collection<LoanAssetModel> loanAssetCollection;
+*/
 
     @Override
     public String getRepaymentFrequencyPeriod() {

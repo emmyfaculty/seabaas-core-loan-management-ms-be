@@ -100,7 +100,7 @@ public class EODInterestAccrualService {
         }
 
         public void processInterestAccrualForDisbursedLoans(List<LoanModel> disbursedLoans,
-                        EODRunTriggerDto eodRunTriggerDto, Map<UUID, ProductResponseDto> inMemoryProductCache) {
+                                                            EODRunTriggerDto eodRunTriggerDto, Map<UUID, ProductResponseDto> inMemoryProductCache, Boolean isLast) {
 
                 try {
 
@@ -226,7 +226,7 @@ public class EODInterestAccrualService {
 
                                         try {
 
-                                                if (count[0] == disbursedLoans.size() - 1) {
+                                                if (isLast || (count[0] == disbursedLoans.size() - 1 && disbursedLoans.size() > 1)) {
                                                         executorIsLast[0] = true;
                                                 }
 
@@ -456,7 +456,7 @@ public class EODInterestAccrualService {
                                         interestAccruedToBePosted = CommonUtil.roundBigDecimalAmount(singleDayInterest
                                                         .multiply(BigDecimal.valueOf(daysToAccrue)));
 
-                                        BigDecimal finalAccuredInterest = scheduleForAccrual.getInterestAccrued();
+                                        BigDecimal finalAccuredInterest = scheduleForAccrual.getInterestAccrued() != null ? scheduleForAccrual.getInterestAccrued() : BigDecimal.ZERO;
 
                                         // looping through the days between the last successful accrual and the current
                                         // date

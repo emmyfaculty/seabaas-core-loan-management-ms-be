@@ -22,6 +22,8 @@ import com.bazaratech.seabaas.util.SystemsAuditUtil;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import java.sql.Timestamp;
+import java.time.ZoneId;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 
@@ -280,6 +282,12 @@ public class LoanRepaymentScheduleService {
         HttpServletRequest httpServletRequest = CommonUtil.getCurrentHttpServletRequest();
 
         LocalDate startDate = LocalDate.now();
+        /*
+        if (loanDetails.getInterestValueScheduledDate() != null){
+            startDate = LocalDate.from(loanDetails.getInterestValueScheduledDate().toLocalDateTime());
+        }
+
+         */
 
         if (loanDetails.getRepaymentPattern() == null || loanDetails.getRepaymentFrequency() == null
                 || loanDetails.getTenorValue() == 0 || loanDetails.getTenorPeriod() == null) {
@@ -383,16 +391,16 @@ public class LoanRepaymentScheduleService {
 
             }
 
+            //Todo: Confirm from Mayowa if we can use this for loan interest backdating.
             LocalDate repaymentDate = repaymentDateDto.getStartDate();
+            if (loanDetails.getInterestValueScheduledDate() != null && loanDetails.getInterestValueEffectiveDate().equals(InterestValueEffectiveDateEnum.SCHEDULED_DATE)){
+                repaymentDate = LocalDate.from(loanDetails.getInterestValueScheduledDate().toLocalDateTime());
+            }
 
-            int graceperiodAddition = 0;
+            int graceperiodAddition = calculateGracePeriodAddition(loanDetails);
 
-            try {
-                ProductResponseDto productResponseDto = productDetails
-                        .retrieveProductDetails(loanDetails.getProductId());
-                graceperiodAddition = getGracePeriodInDays(productResponseDto); // get grace period in days
-            } catch (Exception e) {
-                throw new BadRequestException("Error retrieving product details");
+            if (loanDetails.getInterestValueScheduledDate() != null && loanDetails.getInterestValueEffectiveDate().equals(InterestValueEffectiveDateEnum.SCHEDULED_DATE)) {
+                graceperiodAddition = getPeriodInDays(loanDetails.getInterestValueScheduledDate());
             }
 
             for (int i = 0; i < repaymentDateDto.getRemainTenure(); i++) {
@@ -404,7 +412,10 @@ public class LoanRepaymentScheduleService {
                 LocalDate dueDate = repaymentDate;
                 LocalDate scheduleStartDate = startDate;
 
-                if (loanDetails.getRepaymentStartDate() != null && !isPartialLiquidation) {
+                if ((loanDetails.getRepaymentStartDate() != null && !isPartialLiquidation) ||
+                        (loanDetails.getInterestValueScheduledDate() != null &&
+                                loanDetails.getInterestValueEffectiveDate().equals(InterestValueEffectiveDateEnum.SCHEDULED_DATE))
+                ) {
                     dueDate = getRepayemntDueDate(loanDetails, i, dueDate);
                     if (i > 0) {
                         scheduleStartDate = getRepayemntDueDate(loanDetails, i - 1, dueDate);
@@ -527,14 +538,10 @@ public class LoanRepaymentScheduleService {
                         RoundingMode.HALF_EVEN);
             }
 
-            int graceperiodAddition = 0;
+            int graceperiodAddition = calculateGracePeriodAddition(loanDetails);
 
-            try {
-                ProductResponseDto productResponseDto = productDetails
-                        .retrieveProductDetails(loanDetails.getProductId());
-                graceperiodAddition = getGracePeriodInDays(productResponseDto); // get grace period in days
-            } catch (Exception e) {
-                throw new BadRequestException("Error retrieving product details");
+            if (loanDetails.getInterestValueScheduledDate() != null && loanDetails.getInterestValueEffectiveDate().equals(InterestValueEffectiveDateEnum.SCHEDULED_DATE)) {
+                graceperiodAddition = getPeriodInDays(loanDetails.getInterestValueScheduledDate());
             }
 
             // log.info("periodicRepaymentAmount: {}", periodicRepaymentAmount);
@@ -546,7 +553,10 @@ public class LoanRepaymentScheduleService {
                 LocalDate scheduleStartDate = startDate;
                 LocalDate dueDate = repaymentDate;
 
-                if (loanDetails.getRepaymentStartDate() != null && !isPartialLiquidation) {
+                if ((loanDetails.getRepaymentStartDate() != null && !isPartialLiquidation) ||
+                        (loanDetails.getInterestValueScheduledDate() != null &&
+                                loanDetails.getInterestValueEffectiveDate().equals(InterestValueEffectiveDateEnum.SCHEDULED_DATE))
+                ) {
                     dueDate = getRepayemntDueDate(loanDetails, i, dueDate);
                     if (i > 0) {
                         scheduleStartDate = getRepayemntDueDate(loanDetails, i - 1, dueDate);
@@ -645,14 +655,10 @@ public class LoanRepaymentScheduleService {
 
             // no principal is paid until the end of the loan tenor for bullet // repayment
             BigDecimal outstandingPrincipal = loanPrincipal;
-            int graceperiodAddition = 0;
+            int graceperiodAddition = calculateGracePeriodAddition(loanDetails);
 
-            try {
-                ProductResponseDto productResponseDto = productDetails
-                        .retrieveProductDetails(loanDetails.getProductId());
-                graceperiodAddition = getGracePeriodInDays(productResponseDto); // get grace period in days
-            } catch (Exception e) {
-                throw new BadRequestException("Error retrieving product details");
+            if (loanDetails.getInterestValueScheduledDate() != null && loanDetails.getInterestValueEffectiveDate().equals(InterestValueEffectiveDateEnum.SCHEDULED_DATE)) {
+                graceperiodAddition = getPeriodInDays(loanDetails.getInterestValueScheduledDate());
             }
 
             for (int i = 0; i < repaymentDateDto.getRemainTenure(); i++) {
@@ -660,7 +666,10 @@ public class LoanRepaymentScheduleService {
                 LocalDate scheduleStartDate = startDate;
                 LocalDate dueDate = repaymentDate;
 
-                if (loanDetails.getRepaymentStartDate() != null && !isPartialLiquidation) {
+                if ((loanDetails.getRepaymentStartDate() != null && !isPartialLiquidation) ||
+                        (loanDetails.getInterestValueScheduledDate() != null &&
+                                loanDetails.getInterestValueEffectiveDate().equals(InterestValueEffectiveDateEnum.SCHEDULED_DATE))
+                ) {
                     dueDate = getRepayemntDueDate(loanDetails, i, dueDate);
                     if (i > 0) {
                         scheduleStartDate = getRepayemntDueDate(loanDetails, i - 1, dueDate);
@@ -791,6 +800,7 @@ public class LoanRepaymentScheduleService {
 
     private RepaymentDateDto calculateFirstRepaymentDate(LoanModel loanDetails, int effectiveTenor,
             LocalDate startDate, boolean isPartialLiquidation, boolean isLoanModification) {
+
         // LocalDate starDate = LocalDate.now();
         RepaymentDateDto repaymentDateDto = new RepaymentDateDto();
         
@@ -1367,6 +1377,22 @@ public class LoanRepaymentScheduleService {
             default -> throw new IllegalArgumentException(
                     "Unsupported repayment frequency: " + loanDetails.getRepaymentFrequency());
         };
+    }
+
+
+    private int calculateGracePeriodAddition(LoanModel loanDetails) {
+        try {
+            ProductResponseDto productResponseDto = productDetails
+                    .retrieveProductDetails(loanDetails.getProductId());
+            return getGracePeriodInDays(productResponseDto);
+        } catch (Exception e) {
+            throw new BadRequestException("Error retrieving product details for Product ID: "
+                    + loanDetails.getProductId());
+        }
+    }
+
+    private int getPeriodInDays(Timestamp scheduledDate) {
+        return (int) ChronoUnit.DAYS.between(LocalDate.now(), getLocalDate(scheduledDate));
     }
 
 }

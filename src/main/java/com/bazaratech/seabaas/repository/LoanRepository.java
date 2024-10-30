@@ -51,6 +51,8 @@ public interface LoanRepository extends JpaRepository<LoanModel, UUID> {
 
     List<LoanModel> findAllByStatus(LoanStatus loanStatus);
 
+    List<LoanModel> findAll();
+
     @Query(value = "SELECT COUNT(loanId) FROM LoanModel where status = :loanStatus")
     long countLoansByStatus(LoanStatus loanStatus);
 

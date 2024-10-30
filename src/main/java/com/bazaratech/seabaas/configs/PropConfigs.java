@@ -55,4 +55,22 @@ public class PropConfigs {
     @Value("${spring.redis.lock-expiration-in-seconds}")
     private String lockExpirationInSeconds;
 
+    @Value("${kafka.topic.overdraft-accrual}")
+    private String overdraftAccrualTopic;
+
+    @Value("${kafka.topic.loan-repayment}")
+    private String loanRepaymentTopic;
+
+    @Value("${kafka.topic.overdraft-capitalization}")
+    private String overdraftCapitalizationTopic;
+
+    @Value("${kafka.topic.loan-accrual}")
+    private String loanAccrualTopic;
+
+    @Value("${kafka.group-id}")
+    private String eodGroup;
+
+    @Value("${kafka.bootstrap-servers}")
+    private String bootStrapServers;
+
 }

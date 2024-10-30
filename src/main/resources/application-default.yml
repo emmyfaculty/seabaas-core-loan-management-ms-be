@@ -10,17 +10,17 @@ client:
         customer-journal-entry-creation-uri: ${CUSTOMER_JOURNAL_ENTRY_CREATION_URI:/postjournal/internal}
         fetch-charge-uri: ${FETCH_CHARGE_URI:/v1/charges}
         fetch-chargeAndTaxes-endpoint: ${PRODUCT_MGMT_API_URL:https://product-mgt-api.dev.bepeerless.co}
-        fetch-product-endpoint: ${CREDIT_FACTORY_API_URL:https://loan-credit-factory-msa-be.dev.bepeerless.co}
+        fetch-product-endpoint: ${CREDIT_FACTORY_API_URL:https://dev-loan-credit-factory-msa-be.sterling.ng}
         fetch-product-uri: ${FETCH_PRODUCT_URI:/api/products/getproductbyid}
         fetch-obligor-limit-uri: ${CREDIT_FACTORY_OBLIGOR_URI:/api/globalobligorlimit/getglobalobligorlimitbycustomercategory}
         fetch-tax-uri: ${FETCH_TAX_URI:/v1/tax}
         fetch-transactions-by-date-uri: ${FETCH_TRANSACTIONS_URI:/Transactions/GetTransactionsByDate}
-        internal-account-opening-endpoint: ${CAMS_ACCOUNT_OPENING_API_URL:https://peerless-seabaas-accountopening.dev.bepeerless.co}
+        internal-account-opening-endpoint: ${CAMS_ACCOUNT_OPENING_API_URL:https://dev-peerless-seabaas-accountopening.sterling.ng}
         internal-account-opening-uri: ${INTERNAL_ACCOUNT_OPENING_URI:/accountopening/openinternalAccount}
         journal-reversal-uri: ${JOURNAL_REVERSAL_URI:/postjournal/reversal}
-        token-decode-endpoint: ${AUTH_SERVICE_API_URL:https://retailcore-auth-api.dev.bepeerless.co}
+        token-decode-endpoint: ${AUTH_SERVICE_API_URL:https://dev-retailcore-auth-api.sterling.ng}
         token-decode-uri: ${TOKEN_DECODE_URI:/api/v1/auth/decode}
-        token-validator-endpoint: ${AUTH_SERVICE_API_URL:https://retailcore-auth-api.dev.bepeerless.co}
+        token-validator-endpoint: ${AUTH_SERVICE_API_URL:https://dev-retailcore-auth-api.sterling.ng}
         token-validator-uri: ${TOKEN_VALIDATOR_URI:/api/v1/auth/token/verify/}
         transaction-enquiries-endpoint: ${CAMS_TRANSACTIONS_API_URL:https://peerless-seabaas-transactionenquiries.dev.bepeerless.co}
         update-account-management-uri: ${UPDATE_ACCOUNT_MANAGEMENT_URI:/accountManager/updateAccountDetails}
