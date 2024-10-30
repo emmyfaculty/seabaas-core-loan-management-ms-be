@@ -130,24 +130,27 @@ public class EODController {
 
     // added for testing
     @GetMapping(value = "/initiate-categorisation",produces = MediaType.APPLICATION_JSON_VALUE)
-    public ResponseEntity<EODResponseDto> initiateCapitalization(
+    public List<String> initiateCapitalization(
             HttpServletRequest httpServletRequest) {
 
-            List<LoanModel> disbursedLoans = loanRepository.findAllByDisbursementStatus(DisbursementStatusEnum.DISBURSED);
+            List<LoanModel> disbursedLoans = loanRepository.findAllActiveLoans();
             //List<LoanModel> disbursedLoans = loanRepository.findAll();
+
+            List<String> response = new ArrayList<>();
+            response.add("Initiating categorization for" + disbursedLoans.size() + " loans");
 
             for (LoanModel loan : disbursedLoans) {
                 try {
-                    eodService.loanPerformance(loan, LocalDate.now());
+                    String msg = eodService.loanPerformance(loan, LocalDate.now());
+                    response.add("Categorizing loan: " + msg + loan.getLoanId());
                 } catch (Exception e) {
                     log.error("Error categorizing loan: " + loan.getLoanId(), e);
+                    response.add("Error categorizing loan: " + e.getMessage()  + loan.getLoanId());
                 }
                 
             }
 
-        EODResponseDto eodResponseDto = new EODResponseDto();
-        eodResponseDto.setMessage("Categorization done " + disbursedLoans.size() + " loans");
-        return ResponseEntity.ok(eodResponseDto);
+        return response;
     }
 
 

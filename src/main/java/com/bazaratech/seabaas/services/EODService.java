@@ -430,7 +430,8 @@ public class EODService {
                 });
         }
 
-        public void loanPerformance(LoanModel loan, LocalDate coreBankingDate) {
+        @SuppressWarnings("null")
+        public String loanPerformance(LoanModel loan, LocalDate coreBankingDate) {
 
                 try {
 
@@ -463,9 +464,12 @@ public class EODService {
                                         loan.setPerformanceCategoryName(performanceConfiguration.getLm_name());
                                         loanRepository.save(loan);
                                 }
+                                return performanceConfiguration.toString();
                         }
+                        return "skipped";
                 } catch(Exception ex) {
                         log.error("Error processing loan performance classifications", ex);
+                        return ex.getMessage();
                 }
         }
 
