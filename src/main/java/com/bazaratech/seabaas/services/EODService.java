@@ -454,7 +454,7 @@ public class EODService {
                                 }
 
                                 PerformanceConfigurationModel performanceConfiguration = performanceConfigurationRepository
-                                        .findWhereStartDpdIsGreaterThanEqualAndEndDpdIsLessThanEqual(dpd, dpd);
+                                        .findWhereStartDpdIsGreaterThanEqualAndEndDpdIsLessThanEqual(dpd);
 
                                 log.info("EodActivitiesService | Loan Performance | Loan ID: {} | DPD: {} | Performance Category: {}",
                                         loan.getLoanId(), dpd, performanceConfiguration);

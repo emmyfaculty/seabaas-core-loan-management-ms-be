@@ -142,7 +142,7 @@ public class EODController {
             for (LoanModel loan : disbursedLoans) {
                 try {
                     String msg = eodService.loanPerformance(loan, LocalDate.now());
-                    response.add("Categorizing loan: " + msg + loan.getLoanId());
+                    response.add("Categorizing loan: " + msg );
                 } catch (Exception e) {
                     log.error("Error categorizing loan: " + loan.getLoanId(), e);
                     response.add("Error categorizing loan: " + e.getMessage()  + loan.getLoanId());
