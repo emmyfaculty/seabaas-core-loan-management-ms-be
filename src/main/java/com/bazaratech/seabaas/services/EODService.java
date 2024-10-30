@@ -121,7 +121,7 @@ public class EODService {
 
                         if (eodRunTriggerLoanAccrual != null) {
                                 loanInterestAccrual = CompletableFuture.runAsync(() -> {
-                                        eodInterestAccrualService.processInterestAccrualForDisbursedLoans(disbursedLoans, eodRunTriggerLoanAccrual, inMemoryProductCache);
+                                        eodInterestAccrualService.processInterestAccrualForDisbursedLoans(disbursedLoans, eodRunTriggerLoanAccrual, inMemoryProductCache, false);
                                 }, alternateAsyncExecutor)
                                 .exceptionally(ex -> {return null; });
                         }
