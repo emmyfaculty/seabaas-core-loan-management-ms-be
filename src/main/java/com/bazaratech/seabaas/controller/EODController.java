@@ -3,6 +3,7 @@ package com.bazaratech.seabaas.controller;
 import com.bazaratech.seabaas.client.user.RetrieveUserDetailsService;
 import com.bazaratech.seabaas.dto.request.EODRunTriggerDto;
 import com.bazaratech.seabaas.dto.response.EODResponseDto;
+import com.bazaratech.seabaas.enums.DisbursementStatusEnum;
 import com.bazaratech.seabaas.enums.LoanStatus;
 import com.bazaratech.seabaas.enums.OverdraftContractStatus;
 import com.bazaratech.seabaas.model.EODAccrualRecordModel;
@@ -132,14 +133,20 @@ public class EODController {
     public ResponseEntity<EODResponseDto> initiateCapitalization(
             HttpServletRequest httpServletRequest) {
 
-            List<LoanModel> disbursedLoans = loanRepository.findAllByStatus(LoanStatus.DISBURSED);
+            List<LoanModel> disbursedLoans = loanRepository.findAllByDisbursementStatus(DisbursementStatusEnum.DISBURSED);
+            //List<LoanModel> disbursedLoans = loanRepository.findAll();
 
             for (LoanModel loan : disbursedLoans) {
-                eodService.loanPerformance(loan, LocalDate.now());
+                try {
+                    eodService.loanPerformance(loan, LocalDate.now());
+                } catch (Exception e) {
+                    log.error("Error categorizing loan: " + loan.getLoanId(), e);
+                }
+                
             }
 
         EODResponseDto eodResponseDto = new EODResponseDto();
-        eodResponseDto.setMessage("Categorization done" + disbursedLoans.size() + " loans");
+        eodResponseDto.setMessage("Categorization done " + disbursedLoans.size() + " loans");
         return ResponseEntity.ok(eodResponseDto);
     }
 
