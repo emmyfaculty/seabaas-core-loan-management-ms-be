@@ -756,7 +756,7 @@ public class EODInterestAccrualService {
                                 objectMapper.writeValueAsString(productResponseDto.getResponseData()));
 
                 Optional<AccountingEntryDto> accountingEntry = CommonUtil.findAccountingEntryByEventName(
-                                productResponseDto.getResponseData().getAccountingEntry(),
+                                productResponseDto.getResponseData().getAccountingEntries(),
                                 AccountEventEnum.InterestAccrual);
 
                 if (!accountingEntry.isPresent()) {
@@ -1040,7 +1040,7 @@ public class EODInterestAccrualService {
                                 Optional<AccountingEntryDto> accountingEntry = CommonUtil
                                                 .findAccountingEntryByEventName(
                                                                 productResponseDto.getResponseData()
-                                                                                .getAccountingEntry(),
+                                                                                .getAccountingEntries(),
                                                                 AccountEventEnum.PenaltyAccrual);
 
                                 EODPenaltyRecordModel penaltyRecord = new EODPenaltyRecordModel();

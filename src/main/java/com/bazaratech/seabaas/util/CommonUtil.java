@@ -992,7 +992,7 @@ public class CommonUtil {
             if (product != null && product.getResponseData() != null) {
                 accountOpeningRequestDto.setProductCode(product.getResponseData().getCode());
 
-                List<AccountingEntryDto> accountingEntries = product.getResponseData().getAccountingEntry();
+                List<AccountingEntryDto> accountingEntries = product.getResponseData().getAccountingEntries();
 
                 if (accountingEntries != null) {
                     AccountingEntryDto.Ledger disbursementLedger = accountingEntries.stream()
