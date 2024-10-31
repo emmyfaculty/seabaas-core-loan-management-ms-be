@@ -658,7 +658,7 @@ public class LoanDisbursementService {
     public List<ChargeResponseDto> formulateChargeResponseDto(ProductResponseDto productResponseDto, AccountEventEnum eventName) {
         List<ChargeResponseDto> listOfChargesAndTaxes = new ArrayList<>();
         if (productResponseDto.getResponseData().getChargeAndTaxResponse() != null) {
-            ProductChargeAndTaxResponseBodyDto chargeAndTaxResponseDto = productResponseDto.getResponseData().getChargeAndTaxResponse();
+            ChargeAndTaxResponse chargeAndTaxResponseDto = productResponseDto.getResponseData().getChargeAndTaxResponse();
             if (!chargeAndTaxResponseDto.getChargesTaxesPenalties().isEmpty()) {
                 chargeAndTaxResponseDto.getChargesTaxesPenalties().stream()
                         .filter((entry) -> entry.getApplicableType().equals(ChargeAndTaxApplicableType.Charges)
@@ -736,7 +736,7 @@ public class LoanDisbursementService {
         String disbursementType = (loanDetailDto.isTranchEnabled() ? "Tranch Disbursement" : "Principal Disbursement");
 
         if (productResponseDto.getResponseData().getChargeAndTaxResponse() != null) {
-            ProductChargeAndTaxResponseBodyDto chargeAndTaxResponseDto = productResponseDto.getResponseData().getChargeAndTaxResponse();
+            ChargeAndTaxResponse chargeAndTaxResponseDto = productResponseDto.getResponseData().getChargeAndTaxResponse();
             if (!chargeAndTaxResponseDto.getChargesTaxesPenalties().isEmpty()) {
                 //  Iterate through all applied tax, calculate the tax amount charged, create a journal and add to the customerJournalList
                 chargeAndTaxResponseDto.getChargesTaxesPenalties().stream()
@@ -825,7 +825,7 @@ public class LoanDisbursementService {
 
         BigDecimal totalPayableTax = BigDecimal.ZERO;
         if (productResponseDto.getResponseData().getChargeAndTaxResponse() != null) {
-            ProductChargeAndTaxResponseBodyDto chargeAndTaxResponseDto = productResponseDto.getResponseData().getChargeAndTaxResponse();
+            ChargeAndTaxResponse chargeAndTaxResponseDto = productResponseDto.getResponseData().getChargeAndTaxResponse();
             if (!chargeAndTaxResponseDto.getChargesTaxesPenalties().isEmpty()) {
                 totalPayableTax = chargeAndTaxResponseDto.getChargesTaxesPenalties().stream()
                         .filter((entry) -> entry.getApplicableType().equals(ChargeAndTaxApplicableType.Taxes) && entry.getEvent().equalsIgnoreCase(eventName))
@@ -843,7 +843,7 @@ public class LoanDisbursementService {
 
         BigDecimal totalPayableCharges = BigDecimal.ZERO;
         if (productResponseDto.getResponseData().getChargeAndTaxResponse() != null) {
-            ProductChargeAndTaxResponseBodyDto chargeAndTaxResponseDto = productResponseDto.getResponseData().getChargeAndTaxResponse();
+            ChargeAndTaxResponse chargeAndTaxResponseDto = productResponseDto.getResponseData().getChargeAndTaxResponse();
             if (!chargeAndTaxResponseDto.getChargesTaxesPenalties().isEmpty()) {
                 totalPayableCharges = chargeAndTaxResponseDto.getChargesTaxesPenalties().stream()
                         .filter((entry) -> entry.getApplicableType().equals(ChargeAndTaxApplicableType.Charges)
@@ -864,7 +864,7 @@ public class LoanDisbursementService {
 
         BigDecimal totalPayableTaxOnCharges = BigDecimal.ZERO;
         if (productResponseDto.getResponseData().getChargeAndTaxResponse() != null) {
-            ProductChargeAndTaxResponseBodyDto chargeAndTaxResponseDto = productResponseDto.getResponseData().getChargeAndTaxResponse();
+            ChargeAndTaxResponse chargeAndTaxResponseDto = productResponseDto.getResponseData().getChargeAndTaxResponse();
             if (!chargeAndTaxResponseDto.getChargesTaxesPenalties().isEmpty()) {
 
                 for (ChargesTaxesPenaltyDto charge : chargeAndTaxResponseDto.getChargesTaxesPenalties()) {

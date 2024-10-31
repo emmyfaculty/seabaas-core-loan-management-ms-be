@@ -609,7 +609,7 @@ public class LoanRestructuringService {
             totalDebitAmount = totalDebitAmount.add(totalPenalty);
 
             Optional<AccountingEntryDto> accountingEntryOptional = CommonUtil.findAccountingEntryByEventName(
-                    productResponseDto.getResponseData().getAccountingEntry(),
+                    productResponseDto.getResponseData().getAccountingEntries(),
                     AccountEventEnum.PenaltyRepayment);
 
             AccountingEntryDto accountingEntry = accountingEntryOptional.get();
@@ -634,7 +634,7 @@ public class LoanRestructuringService {
 
             totalDebitAmount = totalDebitAmount.add(interestAccrued);
             Optional<AccountingEntryDto> accountingEntryOptional = CommonUtil.findAccountingEntryByEventName(
-                    productResponseDto.getResponseData().getAccountingEntry(),
+                    productResponseDto.getResponseData().getAccountingEntries(),
                     AccountEventEnum.InterestRepayment);
 
             AccountingEntryDto accountingEntry = accountingEntryOptional.get();

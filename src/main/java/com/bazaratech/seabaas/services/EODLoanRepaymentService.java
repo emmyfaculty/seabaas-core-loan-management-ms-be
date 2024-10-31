@@ -47,7 +47,7 @@ import com.bazaratech.seabaas.dto.request.EODRepaymentLogObjectDto;
 import com.bazaratech.seabaas.dto.request.EODRunTriggerDto;
 import com.bazaratech.seabaas.dto.response.ChargeResponseBodyDto;
 import com.bazaratech.seabaas.dto.response.JournalResponseStatus;
-import com.bazaratech.seabaas.dto.response.ProductChargeAndTaxResponseBodyDto;
+import com.bazaratech.seabaas.dto.response.ChargeAndTaxResponse;
 import com.bazaratech.seabaas.dto.response.TaxResponseBodyDto;
 import com.bazaratech.seabaas.enums.AccountEventEnum;
 import com.bazaratech.seabaas.enums.ChargeAndTaxApplicableType;
@@ -972,7 +972,7 @@ public class EODLoanRepaymentService {
 
                 try {
                         Optional<AccountingEntryDto> accountingEntry = CommonUtil.findAccountingEntryByEventName(
-                                        productResponseDto.getResponseData().getAccountingEntry(),
+                                        productResponseDto.getResponseData().getAccountingEntries(),
                                         AccountEventEnum.PenaltyRepayment);
 
                         accountingEntry.get().getAccountingEntryLedgers().forEach(ledger -> {
@@ -1064,7 +1064,7 @@ public class EODLoanRepaymentService {
                 try {
 
                         Optional<AccountingEntryDto> accountingEntry = CommonUtil.findAccountingEntryByEventName(
-                                        productResponseDto.getResponseData().getAccountingEntry(),
+                                        productResponseDto.getResponseData().getAccountingEntries(),
                                         AccountEventEnum.InterestRepayment);
 
                         accountingEntry.get().getAccountingEntryLedgers().forEach(ledger -> {
@@ -1244,7 +1244,7 @@ public class EODLoanRepaymentService {
 
                         Optional<AccountingEntryDto> interestAccountingEntry = CommonUtil
                                 .findAccountingEntryByEventName(
-                                        productResponseDto.getResponseData().getAccountingEntry(),
+                                        productResponseDto.getResponseData().getAccountingEntries(),
                                         AccountEventEnum.InterestRepayment);
 
                         interestAccountingEntry.get().getAccountingEntryLedgers().forEach(ledger -> {
@@ -1335,7 +1335,7 @@ public class EODLoanRepaymentService {
                 List<TransactionJournalDto.DebitEntries> debitEntries = new ArrayList<>();
 
                 if (productResponseDto.getResponseData().getChargeAndTaxResponse() != null) {
-                        ProductChargeAndTaxResponseBodyDto chargeAndTaxResponseDto = productResponseDto
+                        ChargeAndTaxResponse chargeAndTaxResponseDto = productResponseDto
                                         .getResponseData()
                                         .getChargeAndTaxResponse();
                         if (!chargeAndTaxResponseDto.getChargesTaxesPenalties().isEmpty()) {
@@ -1503,7 +1503,7 @@ public class EODLoanRepaymentService {
                         final String accessToken) {
 
                 if (productResponseDto.getResponseData().getChargeAndTaxResponse() != null) {
-                        ProductChargeAndTaxResponseBodyDto chargeAndTaxResponseDto = productResponseDto
+                        ChargeAndTaxResponse chargeAndTaxResponseDto = productResponseDto
                                         .getResponseData()
                                         .getChargeAndTaxResponse();
                         if (!chargeAndTaxResponseDto.getChargesTaxesPenalties().isEmpty()) {

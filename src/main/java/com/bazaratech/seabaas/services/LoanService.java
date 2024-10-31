@@ -46,7 +46,6 @@ import org.springframework.beans.BeanWrapper;
 import org.springframework.beans.BeanWrapperImpl;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.Page;
-import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.redis.core.RedisTemplate;
 import org.springframework.http.HttpStatus;
@@ -2263,7 +2262,7 @@ public class LoanService {
 
     private void insertLoanAccountForPlacementType(LoanRequestModel loanRequestModel, ProductResponseDto product) {
         if (product != null && product.getResponseData() != null) {
-            List<AccountingEntryDto> accountingEntries = product.getResponseData().getAccountingEntry();
+            List<AccountingEntryDto> accountingEntries = product.getResponseData().getAccountingEntries();
 
             if (accountingEntries != null) {
                 Optional<String> accountNumber = accountingEntries.stream()

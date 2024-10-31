@@ -368,7 +368,7 @@ public class EODService {
                                 Optional<AccountingEntryDto> accountingEntry = CommonUtil
                                                 .findAccountingEntryByEventName(
                                                                 productResponseDto.getResponseData()
-                                                                                .getAccountingEntry(),
+                                                                                .getAccountingEntries(),
                                                                 AccountEventEnum.InterestAccrual);
 
                                 accountingEntry.get().getAccountingEntryLedgers().forEach(ledger -> {

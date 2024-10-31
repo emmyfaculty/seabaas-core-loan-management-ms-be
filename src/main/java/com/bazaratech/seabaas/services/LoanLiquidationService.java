@@ -691,7 +691,7 @@ public class LoanLiquidationService {
         if (totalPenalty.compareTo(BigDecimal.ZERO) > 0) {
             totalDebitAmount = totalDebitAmount.add(totalPenalty);
             Optional<AccountingEntryDto> accountingEntryOptional = CommonUtil.findAccountingEntryByEventName(
-                    productResponseDto.getResponseData().getAccountingEntry(),
+                    productResponseDto.getResponseData().getAccountingEntries(),
                     AccountEventEnum.PenaltyRepayment);
 
             AccountingEntryDto accountingEntry = accountingEntryOptional.get();
@@ -723,7 +723,7 @@ public class LoanLiquidationService {
         if (interestAccrued.compareTo(BigDecimal.ZERO) > 0) {
             totalDebitAmount = totalDebitAmount.add(interestAccrued);
             Optional<AccountingEntryDto> accountingEntryOptional = CommonUtil.findAccountingEntryByEventName(
-                    productResponseDto.getResponseData().getAccountingEntry(),
+                    productResponseDto.getResponseData().getAccountingEntries(),
                     AccountEventEnum.InterestRepayment);
 
             AccountingEntryDto accountingEntry = accountingEntryOptional.get();

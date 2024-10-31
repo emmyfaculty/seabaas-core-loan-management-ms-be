@@ -1127,7 +1127,7 @@ public class EODOverdraftService {
                         ProductResponseDto productResponseDto = productDetails
                                         .retrieveProductDetails(overdraft.getProductId());
                         Optional<AccountingEntryDto> accountingEntry = CommonUtil.findAccountingEntryByEventName(
-                                        productResponseDto.getResponseData().getAccountingEntry(),
+                                        productResponseDto.getResponseData().getAccountingEntries(),
                                         AccountEventEnum.InterestAccrual);
 
                         accountingEntry.get().getAccountingEntryLedgers().forEach(ledger -> {
@@ -1203,7 +1203,7 @@ public class EODOverdraftService {
                         ProductResponseDto productResponseDto = productDetails
                                         .retrieveProductDetails(overdraft.getProductId());
                         Optional<AccountingEntryDto> accountingEntry = CommonUtil.findAccountingEntryByEventName(
-                                        productResponseDto.getResponseData().getAccountingEntry(),
+                                        productResponseDto.getResponseData().getAccountingEntries(),
                                         AccountEventEnum.PenaltyAccrual);
 
                         accountingEntry.get().getAccountingEntryLedgers().forEach(ledger -> {
