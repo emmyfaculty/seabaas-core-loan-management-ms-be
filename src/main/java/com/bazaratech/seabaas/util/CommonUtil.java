@@ -1207,7 +1207,7 @@ public class CommonUtil {
     public boolean validatePortfolioLimit(ProductResponseDto product, LoanDto loan) {
         boolean isValidationSuccess = true;
 
-        Optional<ConsumedPortfolioModel> portfolioModelOptional = consumedPortfolioRepo.findByProductId(loan.getProductId());
+        Optional<ConsumedPortfolioModel> portfolioModelOptional = consumedPortfolioRepo.findByProductIdAndStatus(loan.getProductId(),"ACTIVE");
 
         if (portfolioModelOptional.isPresent()) {
             ConsumedPortfolioModel portfolioModel = portfolioModelOptional.get();

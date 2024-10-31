@@ -19,11 +19,9 @@ import org.springframework.transaction.annotation.Transactional;
 import java.math.BigDecimal;
 import java.sql.Timestamp;
 import java.time.Instant;
-import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Optional;
 import java.util.UUID;
 import java.util.stream.Collectors;
 
@@ -129,39 +127,30 @@ public class PortfolioLimitService {
 
     @Transactional
     public void saveCombinedMap(Map<UUID, BigDecimal> combinedMap) {
-        List<ConsumedPortfolioModel> portfoliosToSave = new ArrayList<>();
-
         for (Map.Entry<UUID, BigDecimal> entry : combinedMap.entrySet()) {
-            UUID productId = entry.getKey();
-            BigDecimal portfolioValue = entry.getValue();
+            try {
+                UUID productId = entry.getKey();
+                BigDecimal portfolioValue = entry.getValue();
 
-            // Filter out entries with null keys
-            if (productId == null) {
-                continue;
+                if (productId == null) continue; // Skip null keys
+
+                ConsumedPortfolioModel portfolioModel = consumedPortfolioRepo
+                        .findByProductIdAndStatus(productId, "ACTIVE")
+                        .orElseGet(() -> {
+                            ConsumedPortfolioModel newPortfolio = new ConsumedPortfolioModel();
+                            newPortfolio.setProductId(productId);
+                            newPortfolio.setStatus("ACTIVE");
+                            return newPortfolio;
+                        });
+
+                portfolioModel.setConsumedValue(portfolioValue);
+                portfolioModel.setDateComputed(Timestamp.from(Instant.now()));
+
+                consumedPortfolioRepo.save(portfolioModel);
+            }catch (Exception e){
+                log.error("PortfolioLimitService | saveCombinedMap | Exception : {} | Skipping record...",e.getLocalizedMessage());
             }
-
-            // Check if the record already exists
-            Optional<ConsumedPortfolioModel> consumedPortfolioOptional = consumedPortfolioRepo.findByProductId(productId);
-            ConsumedPortfolioModel consumedPortfolio;
-
-            if (consumedPortfolioOptional.isPresent()) {
-                // Update existing entity
-                consumedPortfolio = consumedPortfolioOptional.get();
-                consumedPortfolio.setConsumedValue(portfolioValue);
-                consumedPortfolio.setDateComputed(Timestamp.from(Instant.now()));
-            } else {
-                // Create new entity
-                consumedPortfolio = new ConsumedPortfolioModel();
-                consumedPortfolio.setProductId(productId);
-                consumedPortfolio.setConsumedValue(portfolioValue);
-                consumedPortfolio.setDateComputed(Timestamp.from(Instant.now()));
-            }
-
-            portfoliosToSave.add(consumedPortfolio);
         }
-
-        // Save all entities in one batch
-        consumedPortfolioRepo.saveAll(portfoliosToSave);
     }
 
 }

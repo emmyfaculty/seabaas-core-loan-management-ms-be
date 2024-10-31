@@ -127,7 +127,7 @@ public class EODService {
 
                         if (eodRunTriggerLoanAccrual != null) {
                                 loanInterestAccrual = CompletableFuture.runAsync(() -> {
-                                        eodInterestAccrualService.processInterestAccrualForDisbursedLoans(disbursedLoans, eodRunTriggerLoanAccrual, inMemoryProductCache, null);
+                                        eodInterestAccrualService.processInterestAccrualForDisbursedLoans(disbursedLoans, eodRunTriggerLoanAccrual, inMemoryProductCache, false);
                                 }, alternateAsyncExecutor)
                                 .exceptionally(ex -> {return null; });
                         }
@@ -430,8 +430,7 @@ public class EODService {
                 });
         }
 
-        @SuppressWarnings("null")
-        public String loanPerformance(LoanModel loan, LocalDate coreBankingDate) {
+        public void loanPerformance(LoanModel loan, LocalDate coreBankingDate) {
 
                 try {
 
@@ -464,13 +463,11 @@ public class EODService {
                                         loan.setPerformanceCategoryName(performanceConfiguration.getLm_name());
                                         loanRepository.save(loan);
                                 }
-                                return dpd + " days" + " - " + performanceClassificationDate;
+
 
                         }
-                        return "skipped";
                 } catch(Exception ex) {
                         log.error("Error processing loan performance classifications", ex);
-                        return ex.getMessage();
                 }
         }
 

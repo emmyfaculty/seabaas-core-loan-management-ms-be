@@ -9,5 +9,5 @@ import java.util.UUID;
 
 @Repository
 public interface ConsumedPortfolioRepo extends JpaRepository<ConsumedPortfolioModel, UUID> {
-    Optional<ConsumedPortfolioModel> findByProductId(UUID productId);
+    Optional<ConsumedPortfolioModel> findByProductIdAndStatus(UUID productId, String active);
 }
