@@ -1014,21 +1014,18 @@ public class CommonUtil {
 
                     AccountRetrieverResponseDto.AccountValue account;
 
-                    // Only call CAMS for account details if not already captured in add parent
-                    // ledger if it's not in the parent
-                    if (disbursementLedger.getParentLedgerId() == null || disbursementLedger.getAccountUUID() == null) {
+                    ResponseEntity<AccountRetrieverResponseDto> accountDetails = accountRetrieverClient
+                            .fetchAccountDetails(disbursementLedger.getAccountNumber(),
+                                    prependBearerToAccessToken(getCurrentUserToken()));
 
-                        ResponseEntity<AccountRetrieverResponseDto> accountDetails = accountRetrieverClient
-                                .fetchAccountDetails(disbursementLedger.getAccountNumber(),
-                                        prependBearerToAccessToken(getCurrentUserToken()));
+                    account = accountDetails.getBody().getValue();
 
-                        account = accountDetails.getBody().getValue();
+                    accountOpeningRequestDto.setSubLedgerId(account.getAccountUUID().toString());
 
-                        accountOpeningRequestDto.setSubLedgerId(account.getAccountUUID().toString());
+                    accountOpeningRequestDto.setParentLedgerId(account.getParentLedgerId().toString());
 
-                        accountOpeningRequestDto.setParentLedgerId(account.getParentLedgerId().toString());
+                    accountOpeningRequestDto.setParentLedgerCode(account.getParentLedgerCode());
 
-                    }
                 }
             }
         } catch (Exception ex) {
