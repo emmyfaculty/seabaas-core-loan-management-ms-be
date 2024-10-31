@@ -1095,7 +1095,7 @@ public class LoanService {
             LoanDto originalLoanDto;
             Optional<LoanRequestModel> existingLoanRequestOptional = loanRequestRepository.findById(loanId);
             Optional<LoanModel> existingLoanOptional = loanRepository.findById(loanId);
-            Optional<ConsumedPortfolioModel> consumedPortfolioModel = consumedPortfolioRepo.findByProductId(updatedLoan.getProductId());
+            Optional<ConsumedPortfolioModel> consumedPortfolioModel = consumedPortfolioRepo.findByProductIdAndStatus(updatedLoan.getProductId(), "ACTIVE");
 
             if (existingLoanOptional.isEmpty() && existingLoanRequestOptional.isEmpty()) {
                 log.error("LoanService | updateLoan | Loan with Loan Id: {} not found", loanId);
@@ -1545,7 +1545,7 @@ public class LoanService {
         String token = CommonUtil.getCurrentUserToken();
         HttpServletRequest httpServletRequest = CommonUtil.getCurrentHttpServletRequest();
 
-        Optional<ConsumedPortfolioModel> consumedPortfolioModel = consumedPortfolioRepo.findByProductId(existingLoan.getProductId());
+        Optional<ConsumedPortfolioModel> consumedPortfolioModel = consumedPortfolioRepo.findByProductIdAndStatus(existingLoan.getProductId(),"ACTIVE");
 
         if (existingLoan.getCreatedById().equals(userProfile.getId())) {
             existingLoan.setRequestStatus(RequestStatusEnum.INACTIVE);

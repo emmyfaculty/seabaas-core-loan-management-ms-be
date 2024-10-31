@@ -43,6 +43,9 @@ public class ConsumedPortfolioModel implements Serializable {
     @Column(name = "lm_consumed_value")
     private BigDecimal consumedValue;
 
+    @Column(name = "lm_status")
+    private String status;
+
     @Column(name = "lm_computation_date")
     private Timestamp dateComputed;
 }
