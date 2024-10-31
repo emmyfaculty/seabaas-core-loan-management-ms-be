@@ -678,12 +678,12 @@ public class OverdraftService {
     public OverdraftSessionModel registerOverdraftTransaction(OverdraftTransactionDto newOverdraftTransaction) {
 
         final String overdraftContractId = newOverdraftTransaction.getAccountNumber();
-        Optional<OverdraftContractModel> overdraftContractPromise = overdraftContractRepository
-                .findByAccountNumber(overdraftContractId);
+        List<OverdraftContractModel> overdraftContractPromise = overdraftContractRepository
+                .findByAccountNumberOrderByDateUpdatedDesc(overdraftContractId);
 
-        if (overdraftContractPromise.isPresent()) {
+        if (!overdraftContractPromise.isEmpty()) {
 
-            OverdraftContractModel overdraftContract = overdraftContractPromise.get();
+            OverdraftContractModel overdraftContract = overdraftContractPromise.get(0);
 
             if (OverdraftContractStatus.CLOSED.equals(overdraftContract.getStatus())
                     || OverdraftContractStatus.EXPIRED.equals(overdraftContract.getStatus())) {
