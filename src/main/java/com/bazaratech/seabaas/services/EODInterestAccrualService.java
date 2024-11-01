@@ -975,7 +975,7 @@ public class EODInterestAccrualService {
                 // e.getMessage());
                 // }
 
-                if (productResponseDto.getResponseData().isHasPenalty()) {
+                if (productResponseDto.getResponseData().isHasPenalty() && false) {
                         log.info("EodActivitiesService | CALCULATING LATE PENALTIES | LOAN ID [" + schedule.getLoanId()
                                         + "]"
                                         + " | SCHEDULE ID [" + schedule.getId() + "]");
@@ -1061,7 +1061,7 @@ public class EODInterestAccrualService {
 
                                 if (penalty.compareTo(BigDecimal.ZERO) > 0) {
                                         // commented out for now
-                                        // postPenaltyAccrualJournal(loan, penalty, accessToken, accountingEntry.get());
+                                        postPenaltyAccrualJournal(loan, penalty, accessToken, accountingEntry.get());
                                 }
                         }
                 }
