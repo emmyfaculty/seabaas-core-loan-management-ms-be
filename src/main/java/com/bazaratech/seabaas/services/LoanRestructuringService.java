@@ -735,8 +735,9 @@ public class LoanRestructuringService {
         log.info(String.format("######### For restructuring fee, we are charging customer with " +
                 "loanAccount %s this amount %s", oldLoan.getLoanAccount(), totalChargeToDeductFromCustomer));
         //Check if customer has this fee in his account
-
-        validateThatCustomerCanPayFee(oldLoan, totalChargeToDeductFromCustomer);
+        if(totalChargeToDeductFromCustomer.compareTo(BigDecimal.ZERO) > 0) {
+            validateThatCustomerCanPayFee(oldLoan, totalChargeToDeductFromCustomer);
+        }
 
         if (!chargeAndTaxCreditEntries.isEmpty() && !chargeAndTaxDebitEntries.isEmpty()) {
             TransactionJournalDto transactionJournalDto = TransactionJournalDto.builder()
@@ -788,8 +789,8 @@ public class LoanRestructuringService {
                 ? BigDecimal.ZERO : accountDetails.getValue().getMinBalance();
 
 
-        if (availableBalance.compareTo(BigDecimal.ONE) < 0) {
-            throw new LoanLiquidationException("Invalid account balance", HttpStatus.BAD_REQUEST);
+        if (availableBalance.compareTo(BigDecimal.ZERO) <= 0) {
+            throw new LoanLiquidationException("Insufficient funds to cover transaction fees", HttpStatus.BAD_REQUEST);
         }
 
         availableBalance = availableBalance.subtract(minBalance);
