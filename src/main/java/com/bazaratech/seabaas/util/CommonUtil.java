@@ -1587,6 +1587,23 @@ public class CommonUtil {
         return totalPrincipleAmount.add(totalInterestAmount);
     }
 
+    public void updatePastDueRepaymentsStatus(List<LoanRepaymentScheduleModel> repaymentScheduleModelList, LoanRepaymentStatus repaymentStatus) {
+        Set<LoanRepaymentStatus> repaymentStatuses = new HashSet<>();
+        repaymentStatuses.add(LoanRepaymentStatus.DUE);
+        repaymentStatuses.add(LoanRepaymentStatus.LATE);
+        repaymentStatuses.add(LoanRepaymentStatus.PARTIALLY_PAID);
+
+        for(LoanRepaymentScheduleModel model : repaymentScheduleModelList) {
+            if (repaymentStatuses.contains(model.getPaymentStatus()) ||
+                    (!model.getPaymentStatus().equals(LoanRepaymentStatus.PAID) && model.getDueDate().isBefore(LocalDate.now()))) {
+                model.setPaymentStatus(repaymentStatus);
+                model.setDeleted(true);
+                repaymentScheduleRepository.save(model);
+            }
+        }
+
+    }
+
     public String getUserFullName(UserProfileDto user) {
         if (user.getFirstname() != null && user.getLastname() != null) {
             return user.getFirstname() + " " + user.getLastname();

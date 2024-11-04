@@ -360,6 +360,7 @@ public class LoanLiquidationService {
                 if (loanCopy.getTenorValue() > 0) {
                     log.info("LoanLiquidationService | ReviewPartialLoanLiquidation:  Generating repayment schedule ");
                     loanRepaymentScheduleService.generateLoanRepaymentSchedule(loanCopy, false, false, true, BigDecimal.ZERO);
+                    commonUtil.updatePastDueRepaymentsStatus(loanOutstandingBalanceDto.getLoanRepaymentSchedule(), LoanRepaymentStatus.PART_LIQUIDATION);
                 }
 
                 loanLiquidationModel.setStatus(LiquidationStatus.APPROVED);

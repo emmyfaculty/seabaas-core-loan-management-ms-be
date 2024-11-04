@@ -86,15 +86,11 @@ public class LoanOutstandingBalanceCalculator {
 
                 if (schedule.getPaymentStatus().equals(LoanRepaymentStatus.NOT_DUE)) {
                     remainingRepaymentPeriods++;
-                } else {
-                    if (schedule.getDueDate() != null && lastDueDate != null && schedule.getDueDate().isAfter(lastDueDate)) {
-                        lastDueDate = schedule.getDueDate();
-                    }
-                    if (schedule.getPaymentStatus().equals(LoanRepaymentStatus.DUE)) {
-                        loanOutstandingBalanceDto.setAScheduledRepaymentDue(true);
-                    } else if (schedule.getPaymentStatus().equals(LoanRepaymentStatus.LATE)) {
-                        loanOutstandingBalanceDto.setAScheduledRepaymentLate(true);
-                    }
+                }
+
+                if (schedule.getDueDate() != null && schedule.getDueDate().isBefore(LocalDate.now())
+                        && (lastDueDate == null || schedule.getDueDate().isAfter(lastDueDate))) {
+                    lastDueDate = schedule.getDueDate();
                 }
 
                 BigDecimal interestOwedPerSchedule = schedule.getInterest();

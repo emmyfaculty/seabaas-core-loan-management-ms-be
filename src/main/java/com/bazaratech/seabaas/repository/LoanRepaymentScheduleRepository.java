@@ -7,8 +7,6 @@ import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
-import com.bazaratech.seabaas.dto.DueLoanRepaymentDto;
-import com.bazaratech.seabaas.enums.LoanActivityState;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
@@ -33,16 +31,24 @@ public interface LoanRepaymentScheduleRepository extends JpaRepository<LoanRepay
     @Query("from LoanRepaymentScheduleModel where loanId = ?1 and scheduleStartDate <= ?2 AND paymentStatus = ?3 and isDeleted = false ORDER BY dueDate ASC")
     List<LoanRepaymentScheduleModel> findByLoanIdAndScheduleStartDateAndPaymentStatus(UUID loanId, LocalDate scheduleStartDate, LoanRepaymentStatus paymentStatus);
 
-    @Query("from LoanRepaymentScheduleModel where paymentStatus in ('DUE', 'LATE', 'PARTIALLY_PAID') and isDeleted = false")
+    @Query(value = """
+            SELECT lrsm.* FROM lm_loan_repayment_schedule lrsm LEFT JOIN lm_loan lm ON lrms.lm_loan_id = lm.lm_id
+                WHERE lrsm.lm_payment_status IN ('DUE', 'LATE', 'PARTIALLY_PAID')
+                AND lrsm.lm_is_deleted = false AND lm.lm_status NOT IN ('CLOSED_WITHDRAWN','CLOSED_REJECTED',
+                    'CLOSED_PAID_OFF', 'CLOSED_WRITTEN_OFF', 'CLOSED_RESCHEDULED')
+            """, nativeQuery = true)
     List<LoanRepaymentScheduleModel> findAllUnpaidSchedules();
 
-    @Query("SELECT COUNT(id) FROM LoanRepaymentScheduleModel where paymentStatus in ('DUE', 'LATE', 'PARTIALLY_PAID') and isDeleted = false")
-    long countAllUnpaidSchedules();
+    @Query(value = "SELECT COUNT(DISTINCT lm_loan_id) FROM lm_loan_repayment_schedule WHERE lm_due_date >= ? AND lm_is_deleted = false", nativeQuery = true)
+    int countAllSchedulesForInterestAccrual(LocalDate coreBankingDate);
 
-    @Query("from LoanRepaymentScheduleModel where paymentStatus !='PAID' and isDeleted = false")
+    @Query("SELECT COUNT(id) FROM LoanRepaymentScheduleModel where paymentStatus in ('DUE', 'LATE', 'PARTIALLY_PAID') and isDeleted = false")
+    int countAllUnpaidSchedules();
+
+    @Query("from LoanRepaymentScheduleModel where paymentStatus NOT IN ('PAID', 'PART_LIQUIDATION', 'FULL_LIQUIDATION', 'RESCHEDULED') and isDeleted = false")
     List<LoanRepaymentScheduleModel> findAllUnpaidSchedulesIncludeNotDue();
 
-    @Query("from LoanRepaymentScheduleModel where paymentStatus !='PAID' and loanId = ?1 and isDeleted = false order by dueDate ASC") //Sort in desc order
+    @Query("from LoanRepaymentScheduleModel where paymentStatus NOT IN ('PAID', 'PART_LIQUIDATION', 'FULL_LIQUIDATION', 'RESCHEDULED') and loanId = ?1 and isDeleted = false order by dueDate ASC") //Sort in desc order
     List<LoanRepaymentScheduleModel> findAllUnpaidSchedulesIncludeNotDueAndPartiallyPaidByLoanId(UUID loanId);
 
     @Transactional
@@ -56,7 +62,7 @@ public interface LoanRepaymentScheduleRepository extends JpaRepository<LoanRepay
     @Query("from LoanRepaymentScheduleModel where paymentStatus = ?1 and isDeleted = false")
     Iterable<LoanModel> findAllByPaymentStatus(LoanRepaymentStatus status);
 
-    @Query("from LoanRepaymentScheduleModel where paymentStatus != 'PAID' and loanId = ?1 order by dueDate ASC limit 1")
+    @Query("from LoanRepaymentScheduleModel where paymentStatus NOT IN ('PAID', 'PART_LIQUIDATION', 'FULL_LIQUIDATION', 'RESCHEDULED') and loanId = ?1 order by dueDate ASC limit 1")
     Optional<LoanRepaymentScheduleModel> findOldestUnpaidSchedule(UUID loanId);
 
     @Query("SELECT lr FROM LoanRepaymentScheduleModel lr  WHERE lr.paymentStatus IN ('LATE', 'DUE', 'PARTIALLY_PAID') AND lr.loanId = :loanId AND isDeleted = false AND lr.dueDate < :todayDate order by lr.dueDate ASC limit 1")
@@ -65,7 +71,7 @@ public interface LoanRepaymentScheduleRepository extends JpaRepository<LoanRepay
     @Query("from LoanRepaymentScheduleModel where loanId = ?1 and isDeleted = false order by dueDate desc limit 1")
     LoanRepaymentScheduleModel findLastRepaymentSchedule(UUID loanId);
 
-    @Query("select sum(interestAccrued) from LoanRepaymentScheduleModel where paymentStatus != 'PAID' and loanId = ?1 and isDeleted = false")
+    @Query("select sum(interestAccrued) from LoanRepaymentScheduleModel where paymentStatus NOT IN ('PAID', 'PART_LIQUIDATION', 'FULL_LIQUIDATION', 'RESCHEDULED') and loanId = ?1 and isDeleted = false")
     BigDecimal getAccruedInterestSum(UUID loanId);
 
     @Query("from LoanRepaymentScheduleModel where loanId = ?1 and paymentStatus = ?2 and isDeleted = false order by dueDate asc")

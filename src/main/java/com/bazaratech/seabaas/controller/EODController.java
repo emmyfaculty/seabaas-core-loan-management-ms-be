@@ -97,7 +97,7 @@ public class EODController {
         Map<String, String> loanMap = new HashMap<>();
 
 
-        long disbursedLoansCount = loanRepository.countLoansByStatus(LoanStatus.DISBURSED);
+        long loansForInterestAccrual = loanRepository.countLoansByStatus(LoanStatus.DISBURSED); //loanRepaymentScheduleRepository.countAllSchedulesForInterestAccrual(LocalDate.now());
         long loansDueForRepaymentCount = loanRepaymentScheduleRepository.countAllUnpaidSchedules();
         long activeOverdraftContractsCount = overdraftContractRepository.countAllByStatus(OverdraftContractStatus.ACTIVE);
 
@@ -107,7 +107,7 @@ public class EODController {
 
 
         EODResponseDto eodResponseDto = new EODResponseDto();
-        eodResponseDto.setAccrualCount(disbursedLoansCount);
+        eodResponseDto.setAccrualCount(loansForInterestAccrual);
         eodResponseDto.setRepaymentCount(loansDueForRepaymentCount);
         eodResponseDto.setOverdraftCount(activeOverdraftContractsCount);
         eodResponseDto.setMessage("EOD Started");
