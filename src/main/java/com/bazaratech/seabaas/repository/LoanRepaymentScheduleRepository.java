@@ -31,6 +31,7 @@ public interface LoanRepaymentScheduleRepository extends JpaRepository<LoanRepay
     @Query("from LoanRepaymentScheduleModel where loanId = ?1 and scheduleStartDate <= ?2 AND paymentStatus = ?3 and isDeleted = false ORDER BY dueDate ASC")
     List<LoanRepaymentScheduleModel> findByLoanIdAndScheduleStartDateAndPaymentStatus(UUID loanId, LocalDate scheduleStartDate, LoanRepaymentStatus paymentStatus);
 
+
     @Query(value = """
             SELECT lrsm.* FROM lm_loan_repayment_schedule lrsm LEFT JOIN lm_loan lm ON lrms.lm_loan_id = lm.lm_id
                 WHERE lrsm.lm_payment_status IN ('DUE', 'LATE', 'PARTIALLY_PAID')
