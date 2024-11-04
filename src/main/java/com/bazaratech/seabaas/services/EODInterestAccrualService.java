@@ -885,6 +885,7 @@ public class EODInterestAccrualService {
 
                         LoanModel loan = loanRepository.findById(loanId).get();
                         loan.setStatus(LoanStatus.CLOSED_PAID_OFF);
+                        loan.setApplicationStage(LoanActivityState.CLOSED);
                         loanRepository.save(loan);
 
                         // get loan accountUUID from loan account number

@@ -981,6 +981,7 @@ public class LoanService {
                 }
 
                 loanRepaymentScheduleService.generateLoanRepaymentSchedule(loanCopy, false, true, usePartialLiquidationFeature, BigDecimal.ZERO);
+                commonUtil.updatePastDueRepaymentsStatus(loanOutstandingBalanceDto.getLoanRepaymentSchedule(), LoanRepaymentStatus.RESCHEDULED);
 
             }
 
