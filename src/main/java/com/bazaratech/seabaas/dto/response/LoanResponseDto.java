@@ -2,6 +2,7 @@ package com.bazaratech.seabaas.dto.response;
 
 import com.bazaratech.seabaas.enums.*;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+import com.fasterxml.jackson.annotation.JsonProperty;
 import lombok.Getter;
 import lombok.Setter;
 import lombok.extern.slf4j.Slf4j;
@@ -78,7 +79,9 @@ public class LoanResponseDto {
     private String accountUUID;
     private String customerBranch;
     private boolean tranchedDisbursementEnabled;
+    @JsonProperty("isCreditLine")
     private boolean isCreditLine;
+    @JsonProperty("isLoanContract")
     private boolean isLoanContract;
     private UUID creditLineId;
     private Collection<DisbursementTrancheResponseDto> disbursementTranches;
