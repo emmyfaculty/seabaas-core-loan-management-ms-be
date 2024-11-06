@@ -99,4 +99,5 @@ public class LoanResponseDto {
     private UUID performanceCategoryId;
     private String performanceCategoryName;
     private boolean isApplyDefaultProductFees;
+    private String performanceCategoryGroup;
 }

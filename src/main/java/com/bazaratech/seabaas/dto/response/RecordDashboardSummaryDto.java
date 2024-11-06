@@ -14,4 +14,5 @@ public class RecordDashboardSummaryDto {
     //This also means rejected
     private long nonPerforming;
     private long closed;
+    private long overdraft;
 }
