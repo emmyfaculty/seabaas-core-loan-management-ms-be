@@ -460,7 +460,7 @@ public class EODInterestAccrualService {
                                         totalInterestAccrued = CommonUtil.roundBigDecimalAmount(singleDayInterest
                                                         .multiply(BigDecimal.valueOf(daysToAccrue)));
 
-                                        BigDecimal finalAccuredInterest = totalInterestAccrued;
+                                        BigDecimal finalAccruedInterest = totalInterestAccrued;
                                         BigDecimal currentAccruedInterest = scheduleForAccrual
                                                         .getInterestAccrued() != null
                                                                         ? scheduleForAccrual.getInterestAccrued()
@@ -469,31 +469,31 @@ public class EODInterestAccrualService {
                                         if ((totalInterestAccrued.add(currentAccruedInterest))
                                                         .compareTo(scheduleForAccrual.getInterest()) >= 0) {
 
-                                                finalAccuredInterest = scheduleForAccrual.getInterest()
+                                                finalAccruedInterest = scheduleForAccrual.getInterest()
                                                                 .subtract(currentAccruedInterest);
                                         }
 
-                                        if (finalAccuredInterest
+                                        if (finalAccruedInterest
                                                         .compareTo(BigDecimal.valueOf(
                                                                         ACCRUAL_FLOOR_THRESHOLD)) > 0) {
                                                 txnJournalProcessingResult = postInterestAccrual(loan,
-                                                                finalAccuredInterest,
-                                                                productResponseDto);
+                                                                finalAccruedInterest,
+                                                                productResponseDto, eodLogDataDto.getCoreBankingDate());
 
                                                 scheduleForAccrual.setInterestAccrued(
                                                                 scheduleForAccrual.getInterestAccrued() != null
                                                                                 ? scheduleForAccrual
                                                                                                 .getInterestAccrued()
                                                                                                 .add(
-                                                                                                                finalAccuredInterest)
-                                                                                : finalAccuredInterest);
+                                                                                                                finalAccruedInterest)
+                                                                                : finalAccruedInterest);
 
                                                 loanRepaymentScheduleRepository.save(scheduleForAccrual);
                                         }
 
                                         String successMessageLog = String.format(
                                                         "Eod Interest Accrual Service | accrual processed | Loan ID: %s | Interest Accrued: %.2f  | Interest Accrued posted: %.2f | Days to Accrue: %s | Interest rate %.6f | repayment schedule %s",
-                                                        loan.getLoanAccount(),totalInterestAccrued, finalAccuredInterest, daysToAccrue,
+                                                        loan.getLoanAccount(),totalInterestAccrued, finalAccruedInterest, daysToAccrue,
                                                         loan.getInterestRate(),
                                                         scheduleForAccrual.getId());
 
@@ -777,7 +777,7 @@ public class EODInterestAccrualService {
         }
 
         private AccrualTransactionProcessingResult postInterestAccrual(LoanModel loan,
-                        BigDecimal interestAccrued, ProductResponseDto productResponseDto) throws Exception {
+                                                                       BigDecimal interestAccrued, ProductResponseDto productResponseDto, LocalDate coreBankingDate) throws Exception {
 
                 List<CreditEntries> creditEntries = new ArrayList<>();
                 List<DebitEntries> debitEntries = new ArrayList<>();
@@ -868,7 +868,7 @@ public class EODInterestAccrualService {
                                         .currencyCode(loan.getCurrency())
                                         .approvedDate(getUTCDateTimeStamp())
                                         .initiatedDate(getUTCDateTimeStamp())
-                                        .valueDate(getUTCDateTimeStamp())
+                                        .valueDate(coreBankingDate.toString())
                                         .loanContractId(loan.getLoanAccount())
                                         .isFuture(false)
                                         .isCrossCurrency(false)
@@ -1092,7 +1092,7 @@ public class EODInterestAccrualService {
 
                                 if (penalty.compareTo(BigDecimal.ZERO) > 0) {
                                         // commented out for now
-                                        postPenaltyAccrualJournal(loan, penalty, accessToken, accountingEntry.get());
+                                        postPenaltyAccrualJournal(loan, penalty, accessToken, accountingEntry.get(), coreBankingDate);
                                 }
                         }
                 }
@@ -1100,7 +1100,7 @@ public class EODInterestAccrualService {
         }
 
         private void postPenaltyAccrualJournal(LoanModel loan, BigDecimal penalty, String accessToken,
-                        AccountingEntryDto accountingEntry) {
+                                               AccountingEntryDto accountingEntry, LocalDate coreBankingDate) {
 
                 List<TransactionJournalDto.CreditEntries> creditEntries = new ArrayList<>();
                 List<TransactionJournalDto.DebitEntries> debitEntries = new ArrayList<>();
@@ -1145,7 +1145,7 @@ public class EODInterestAccrualService {
                                         .currencyCode(loan.getCurrency())
                                         .approvedDate(getUTCDateTimeStamp())
                                         .initiatedDate(getUTCDateTimeStamp())
-                                        .valueDate(getUTCDateTimeStamp())
+                                        .valueDate(coreBankingDate.toString())
                                         .loanContractId(loan.getLoanAccount())
                                         .isFuture(false)
                                         .isCrossCurrency(false)
