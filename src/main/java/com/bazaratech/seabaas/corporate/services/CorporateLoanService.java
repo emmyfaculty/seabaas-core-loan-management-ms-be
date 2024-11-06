@@ -476,7 +476,7 @@ public class CorporateLoanService {
 
     public ResponseBodyWrapperDto<List<LoanResponseBodyDto>> getAllLoansByProductId(UUID productId, String primaryAccountNo) {
 
-        List<LoanModel> activeCreditLines = loanRepository.findAllByProductIdAndAcctNoAndIsCreditLineAndStatusIn(productId, primaryAccountNo, true, Arrays.asList(LoanStatus.APPROVED, LoanStatus.DISBURSED, LoanStatus.PARTIALLY_DISBURSED));
+        List<LoanModel> activeCreditLines = loanRepository.findAllByProductIdAndAcctNoAndIsCreditLineAndStatusIn(productId, primaryAccountNo, true, Arrays.asList(LoanStatus.APPROVED, LoanStatus.DISBURSED));
         List<LoanResponseBodyDto> creditLineResponse = activeCreditLines.stream()
                 .map(commonUtil::getLoanResponseBodyDto).collect(Collectors.toList());
         return new ResponseBodyWrapperDto<>(createResponseStatusDto(), creditLineResponse);

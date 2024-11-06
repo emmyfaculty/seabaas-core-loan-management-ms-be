@@ -650,7 +650,7 @@ public class CommonUtil {
                     .reduce(BigDecimal.ZERO, BigDecimal::add);
 
             BigDecimal sumOfContractsApproved = loanContracts.stream()
-                    .filter(loanModel -> Arrays.asList(LoanStatus.APPROVED, LoanStatus.PARTIALLY_DISBURSED, LoanStatus.DISBURSED).contains(loanModel.getStatus()))
+                    .filter(loanModel -> Arrays.asList(LoanStatus.APPROVED, LoanStatus.DISBURSED).contains(loanModel.getStatus()))
                     .map(LoanModel::getPrincipal)
                     .reduce(BigDecimal.ZERO, BigDecimal::add);
             loanContractResponseBodyWrapper.setOutstandingBalance(existingLoan.getPrincipal().subtract(sumOfContracts));

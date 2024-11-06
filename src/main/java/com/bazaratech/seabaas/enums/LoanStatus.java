@@ -2,8 +2,7 @@ package com.bazaratech.seabaas.enums;
 
 public enum LoanStatus {
     PENDING_APPROVAL,
-    PARTIALLY_DISBURSED,
-    APPROVED, 
+    APPROVED,
     DISBURSED,
     CLOSED_WITHDRAWN,
     CLOSED_REJECTED,
