@@ -31,6 +31,7 @@ public class CustomerProfileResponseDto {
         private String initiator;
         private String initiatorId;
         public List<ProfileDto> customer_profiles;
+        public List<CustomerProductDto> customer_products;
     }
 }
 
