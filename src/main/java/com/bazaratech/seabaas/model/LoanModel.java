@@ -392,6 +392,11 @@ public class LoanModel implements LoanModelInterface, Serializable {
     @Column(name = "lm_performance_category_name")
     private String performanceCategoryName;
 
+    @Convert(converter = PerfomanceConfigurationConverter.class)
+    @Column(name = "lm_performance_category_group")
+    @Enumerated(value = EnumType.STRING)
+    private PerfomanceConfigurationEnum performanceCategoryGroup;
+
     @Column(name = "lm_value_date")
     @Temporal(TemporalType.TIMESTAMP)
     private Timestamp valueDate;

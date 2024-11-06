@@ -66,11 +66,11 @@ public class EODInterestAccrualService {
         private final KafkaProducerService kafkaProducer;
         private final EODPenaltyRecordRepository eodPenaltyRecordRepository;
 
-        int totalRepaymentCount = 0;
-        int totalRepaymentProcessedCount = 0;
-        int totalRepaymentSuccessCount = 0;
-        int totalRepaymentFailedCount = 0;
-        int totalRepaymentSkippedCount = 0;
+        int loansForInterestAccrualCount = 0;
+        int totalInterestAccrualProcessedCount = 0;
+        int totalInterestAccrualSuccessCount = 0;
+        int totalInterestAccrualFailedCount = 0;
+        int totalInterestAccrualSkippedCount = 0;
 
         @Autowired
         @Qualifier("eodAsyncExecutor")
@@ -107,10 +107,11 @@ public class EODInterestAccrualService {
 
                         String token = CommonUtil.getCurrentUserToken();
 
-                        EODLogDataDto eodLogDataDtoTemplate = initializeEODActivityLogging(eodRunTriggerDto,
-                                        disbursedLoans.size(), EOD_CUSTOMER_LOAN_ACCRUALS);
+                        loansForInterestAccrualCount = disbursedLoans.size(); //loanRepaymentScheduleRepository.countAllSchedulesForInterestAccrual(eodRunTriggerDto.getCoreBankingDate());
 
-                        totalRepaymentCount = disbursedLoans.size();
+                        EODLogDataDto eodLogDataDtoTemplate = initializeEODActivityLogging(eodRunTriggerDto,
+                                loansForInterestAccrualCount, EOD_CUSTOMER_LOAN_ACCRUALS);
+
 
                         log.info("EodActivitiesService | LOANS DUE FOR ACCRUAL | COUNT [{}]", disbursedLoans.size());
 
@@ -137,7 +138,7 @@ public class EODInterestAccrualService {
                                         }
 
                                         // close out loans with all paid schedules
-                                        if (loanRepaymentSchedules.isEmpty() && loanRepaymentSchedules.stream()
+                                        if (!loanRepaymentSchedules.isEmpty() && loanRepaymentSchedules.stream()
                                                         .allMatch(schedule -> LoanRepaymentStatus.PAID
                                                                         .equals(schedule.getPaymentStatus()))) {
 
@@ -227,9 +228,8 @@ public class EODInterestAccrualService {
                                         BeanUtils.copyProperties(eodLogDataDtoTemplate, eodLogDataDto);
 
                                         try {
-
-                                                if (isLast || (count[0] == disbursedLoans.size() - 1
-                                                                && disbursedLoans.size() > 1)) {
+                                                if (isLast || (count[0] == loansForInterestAccrualCount - 1
+                                                                && loansForInterestAccrualCount > 1)) {
                                                         executorIsLast[0] = true;
                                                 }
 
@@ -240,9 +240,9 @@ public class EODInterestAccrualService {
 
                                                 if (EODStatusEnum.Failed.name()
                                                                 .equals(eodLogDataDto.getActivityStatus())) {
-                                                        totalRepaymentFailedCount += 1;
+                                                        totalInterestAccrualFailedCount += 1;
                                                 } else {
-                                                        totalRepaymentSuccessCount += 1;
+                                                        totalInterestAccrualSuccessCount += 1;
                                                 }
 
                                                 eodLogDataDto.setHasActivityRunEnded(executorIsLast[0]);
@@ -269,7 +269,7 @@ public class EODInterestAccrualService {
                                                                 .build();
                                                 eodLogDataDto.setLogObjects(List.of(eodLogObjectDto));
 
-                                                totalRepaymentFailedCount += 1;
+                                                totalInterestAccrualFailedCount += 1;
 
                                                 eodLogDataDto.setTotalFailed(1);
                                                 eodLogDataDto.setHasActivityRunEnded(executorIsLast[0]);
@@ -277,7 +277,7 @@ public class EODInterestAccrualService {
                                                 logEODActivity(eodLogDataDto, executorIsLast[0]);
 
                                         } finally {
-                                                totalRepaymentProcessedCount += 1;
+                                                totalInterestAccrualProcessedCount += 1;
                                                 count[0] += 1;
                                         }
                                 });
@@ -410,6 +410,12 @@ public class EODInterestAccrualService {
                                 loanSchedulesForAccrual = loanSchedulesForAccrual.stream()
                                                 .filter(schedule -> schedule.getId().equals(lastSchedule.getId()))
                                                 .toList();
+                        }
+
+                        // Let's send log activity even for mature loans where no additional accrual is required.
+                        if(loanSchedulesForAccrual.isEmpty()) {
+                                return skipEODAccrualForMatureLoans(loan, eodLogDataDto, eodMessage);
+
                         }
 
                         for (LoanRepaymentScheduleModel scheduleForAccrual : loanSchedulesForAccrual) {
@@ -657,6 +663,30 @@ public class EODInterestAccrualService {
                 return eodLogDataDto;
         }
 
+        @NotNull
+        private static EODLogDataDto skipEODAccrualForMatureLoans(LoanModel loan, EODLogDataDto eodLogDataDto,
+                                                                     StringBuilder eodMessage) {
+                String eodStatus;
+                eodStatus = EODStatusEnum.Successful.name();
+                eodMessage.append(String.format(
+                        "\nEodActivitiesService | Skipping | Interest accrual for loan :%s already matured",
+                        loan.getLoanAccount()));
+
+                EODAccrualLogObjectDto eodLogObjectDto = EODAccrualLogObjectDto.builder()
+                        .loanAccountNumber(loan.getLoanAccount())
+                        .loanId(loan.getLoanId().toString())
+                        .build();
+                eodLogDataDto.setLogObjects(List.of(eodLogObjectDto));
+                eodLogDataDto.setLogMessage(String.format(
+                        "EodActivitiesService | Skipping |  Interest accrual for loan :%s already matured",
+                        loan.getLoanAccount()));
+                eodLogDataDto.setTotalSuccessful(1);
+                eodLogDataDto.setActivityStatus(eodStatus);
+                eodLogDataDto.setLogMessage(eodMessage.toString());
+
+                return eodLogDataDto;
+        }
+
         /////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
         public EODLogDataDto initializeEODActivityLogging(EODRunTriggerDto eodRunTriggerDto,
@@ -729,12 +759,12 @@ public class EODInterestAccrualService {
                                 updateActivityRunStatusRequestDto.setEocRunId(eodLogDataDto.getEocRunId());
                                 updateActivityRunStatusRequestDto.setActivityId(eodLogDataDto.getActivityId());
                                 updateActivityRunStatusRequestDto.setStatus(EODStatusEnum.Successful.name());
-                                updateActivityRunStatusRequestDto.setTotalVolumesToBeProcessed(totalRepaymentCount);
+                                updateActivityRunStatusRequestDto.setTotalVolumesToBeProcessed(loansForInterestAccrualCount);
                                 updateActivityRunStatusRequestDto
-                                                .setTotalVolumesProcessed(totalRepaymentProcessedCount);
-                                updateActivityRunStatusRequestDto.setTotalVolumesFailed(totalRepaymentFailedCount);
-                                updateActivityRunStatusRequestDto.setTotalVolumesSkipped(totalRepaymentSkippedCount);
-                                updateActivityRunStatusRequestDto.setTotalVolumePassed(totalRepaymentSuccessCount);
+                                                .setTotalVolumesProcessed(totalInterestAccrualProcessedCount);
+                                updateActivityRunStatusRequestDto.setTotalVolumesFailed(totalInterestAccrualFailedCount);
+                                updateActivityRunStatusRequestDto.setTotalVolumesSkipped(totalInterestAccrualSkippedCount);
+                                updateActivityRunStatusRequestDto.setTotalVolumePassed(totalInterestAccrualSuccessCount);
 
                                 kafkaProducer.sendMessage(updateActivityRunStatusRequestDto.toString(),
                                                 EOC_KAFKA_TOPIC);
@@ -884,6 +914,7 @@ public class EODInterestAccrualService {
 
                         LoanModel loan = loanRepository.findById(loanId).get();
                         loan.setStatus(LoanStatus.CLOSED_PAID_OFF);
+                        loan.setApplicationStage(LoanActivityState.CLOSED);
                         loanRepository.save(loan);
 
                         // get loan accountUUID from loan account number
@@ -975,7 +1006,7 @@ public class EODInterestAccrualService {
                 // e.getMessage());
                 // }
 
-                if (productResponseDto.getResponseData().isHasPenalty()) {
+                if (productResponseDto.getResponseData().isHasPenalty() && false) {
                         log.info("EodActivitiesService | CALCULATING LATE PENALTIES | LOAN ID [" + schedule.getLoanId()
                                         + "]"
                                         + " | SCHEDULE ID [" + schedule.getId() + "]");
@@ -1061,7 +1092,7 @@ public class EODInterestAccrualService {
 
                                 if (penalty.compareTo(BigDecimal.ZERO) > 0) {
                                         // commented out for now
-                                        // postPenaltyAccrualJournal(loan, penalty, accessToken, accountingEntry.get());
+                                        postPenaltyAccrualJournal(loan, penalty, accessToken, accountingEntry.get());
                                 }
                         }
                 }

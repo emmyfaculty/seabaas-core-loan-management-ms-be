@@ -111,30 +111,6 @@ public class EmailNotificationService {
         this.emailNotificationsRepository = emailNotificationsRepository;
     }
 
-    private static LocalDateTime getNextNotificationDate(LoanTenorPeriod period, Integer number) {
-        LocalDateTime nextDate;
-        switch (period) {
-            case HOURS:
-                nextDate = LocalDateTime.now().plusHours(number);
-                break;
-            case DAYS:
-                nextDate = LocalDateTime.now().plusDays(number);
-                break;
-            case WEEKS:
-                nextDate = LocalDateTime.now().plusWeeks(number);
-                break;
-            case MONTHS:
-                nextDate = LocalDateTime.now().plusMonths(number);
-                break;
-            case YEARS:
-                nextDate = LocalDateTime.now().plusYears(number);
-                break;
-            default:
-                throw new BadRequestException("Invalid duration: " + period);
-        }
-        return nextDate;
-    }
-
     @Async("asyncTaskExecutor")
     public void sendEmailNotificationOnSuccessfulLoanApprovalAction(LoanModel loan) {
 
@@ -445,7 +421,7 @@ public class EmailNotificationService {
                 StringBuilder userIds = new StringBuilder().append(loanRequest.getCreatedById()).append(",").append(loanRequest.getReviewedById());
                 UserProfileDto[] users = retrieveAllUsersByUserIdsService.fetchAllUsersByUsersIds(userIds.toString(), accessToken);
 
-                if (users != null && loanRequest.getEmails() != null) {
+                if (users != null || loanRequest.getEmails() != null) {
 
                     List<Personalization> recipientEmails = new LinkedList<>();
                     List<String> emails = new ArrayList<>();

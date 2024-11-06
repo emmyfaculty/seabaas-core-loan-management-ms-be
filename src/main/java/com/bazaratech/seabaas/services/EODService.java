@@ -461,6 +461,7 @@ public class EODService {
                                 if (performanceConfiguration != null) {
                                         loan.setPerformanceCategoryId(performanceConfiguration.getLm_id());
                                         loan.setPerformanceCategoryName(performanceConfiguration.getLm_name());
+                                        loan.setPerformanceCategoryGroup(performanceConfiguration.getLm_performanceClassification());
                                         loanRepository.save(loan);
                                 }
 

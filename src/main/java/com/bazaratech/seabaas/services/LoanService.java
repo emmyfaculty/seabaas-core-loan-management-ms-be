@@ -980,6 +980,7 @@ public class LoanService {
                 }
 
                 loanRepaymentScheduleService.generateLoanRepaymentSchedule(loanCopy, false, true, usePartialLiquidationFeature, BigDecimal.ZERO);
+                commonUtil.updatePastDueRepaymentsStatus(loanOutstandingBalanceDto.getLoanRepaymentSchedule(), LoanRepaymentStatus.RESCHEDULED);
 
             }
 
@@ -1352,7 +1353,7 @@ public class LoanService {
                 createLoanRecordWithoutDisbursement(updatedLoanRequest);
                 loanRequestRepository.save(updatedLoanRequest);
                 loanResponse = commonUtil.getLoanResponseBodyDto(updatedLoanRequest);
-
+                sendLoanApprovalNotification(request, updatedLoanRequest);
                 commonUtil.logLoanActivities(requestId, "APPROVED",
                         "Individual loan " + updatedLoanRequest.getLoanRequestType().toString() + " reviewed by " + userProfile.getFirstname(),
                         userProfile, "PERFORMING", loanActivityRepository);
@@ -1367,13 +1368,7 @@ public class LoanService {
                 loanRequestRepository.save(updatedLoanRequest);
 
                 loanResponse = commonUtil.getLoanResponseBodyDto(updatedLoanRequest);
-
-                // Generate & persist in-app notification event and send email notifications to loan iniatiator, and other approvers
-                LoanModel loan = new LoanModel();
-                BeanUtils.copyProperties(updatedLoanRequest, loan);
-                inAppNotificationService.generateInAppNotificationEvent(NotificationEventType.LOAN_APPROVAL_EVENT,
-                        true, loan.getLoanId());
-                emailNotificationService.sendEmailNotificationOnSuccessfulLoanApprovalAction(loan);
+                sendLoanApprovalNotification(request, updatedLoanRequest);
                 commonUtil.logLoanActivities(requestId, "APPROVED", "Individual loan booking reviewed by " + userProfile.getFirstname(), userProfile, "DISBURSEMENT", loanActivityRepository);
 
             } else {
@@ -1382,15 +1377,7 @@ public class LoanService {
                 disbursements = commonUtil.approveAndUpdateTranches(updatedLoanRequest);
                 disbursements.forEach((disbursement) -> disbursement.setScheduledDisbursementDate(LocalDateTime.now()));
                 updatedLoanRequest.setTranches(disbursements);
-                //loanRequestRepository.save(updatedLoanRequest);
-
-                // Generate & persist in-app notification event and send email notifications to loan iniatiator, and other approvers
-                LoanModel loan = new LoanModel();
-                BeanUtils.copyProperties(updatedLoanRequest, loan);
-                inAppNotificationService.generateInAppNotificationEvent(NotificationEventType.LOAN_APPROVAL_EVENT,
-                        true, loan.getLoanId());
-                emailNotificationService.sendEmailNotificationOnSuccessfulLoanApprovalAction(loan);
-
+                sendLoanApprovalNotification(request, updatedLoanRequest);
                 if (request.getApprovalStatus().equals(LoanActivityState.APPROVED)) {
                     //implement equity contribution check here.
 
@@ -1398,7 +1385,6 @@ public class LoanService {
                 }
 
                 loanResponse = commonUtil.getLoanResponseBodyDto(updatedLoanRequest);
-
                 loanResponse.setLoanMaturityDate(Timestamp.valueOf(loanMap.getOrDefault("MaturityDate", null)));
                 commonUtil.logLoanActivities(requestId, "DISBURSED", "Individual loan approved and disbursed by " + userProfile.getFirstname(), userProfile, "PERFORMING", loanActivityRepository);
             }
@@ -2494,6 +2480,19 @@ public class LoanService {
         checkerRequestDto.setApprovalStatus(LoanActivityState.APPROVED);
         checkerRequestDto.setApproverComment("Superuser approval");
         return checkerRequestDto;
+    }
+
+    private void sendLoanApprovalNotification(LoanCheckerRequestDto request, LoanRequestModel updatedLoanRequest) {
+        // Generate & persist in-app notification event and send email notifications to loan iniatiator, and other approvers
+        LoanModel loan = new LoanModel();
+        BeanUtils.copyProperties(updatedLoanRequest, loan);
+        inAppNotificationService.generateInAppNotificationEvent(LoanActivityState.IN_ISSUE.equals(request.getApprovalStatus()) ? NotificationEventType.LOAN_APPROVAL_REJECTION_EVENT : NotificationEventType.LOAN_APPROVAL_EVENT,
+                true, loan.getLoanId());
+        if (LoanActivityState.APPROVED.equals(loan.getApplicationStage())) {
+            emailNotificationService.sendEmailNotificationOnSuccessfulLoanApprovalAction(loan);
+        } else if (LoanActivityState.IN_ISSUE.equals(loan.getApplicationStage())) {
+            emailNotificationService.sendEmailNotificationOnLoanRejectionAction(updatedLoanRequest);
+        }
     }
 
     private void populateAuditLog(SystemsAuditUtil systemsAuditUtil, AuditLogPublisherService auditLogPublisherService,

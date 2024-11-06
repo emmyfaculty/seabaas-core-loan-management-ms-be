@@ -37,7 +37,6 @@ import org.springframework.beans.BeanUtils;
 import org.springframework.beans.BeanWrapper;
 import org.springframework.beans.BeanWrapperImpl;
 import org.springframework.data.domain.Page;
-import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.redis.core.RedisTemplate;
 import org.springframework.scheduling.annotation.Async;
@@ -1051,7 +1050,7 @@ public class CorporateLoanService {
                 createLoanRecordWithoutDisbursement(updatedLoanRequest);
                 loanRequestRepository.save(updatedLoanRequest);
                 loanResponse = commonUtil.getLoanResponseBodyDto(updatedLoanRequest);
-
+                sendLoanApprovalNotification(request, updatedLoanRequest);
                 commonUtil.logLoanActivities(requestId, "APPROVED",
                         "Corporate loan " + updatedLoanRequest.getLoanRequestType().toString() + " reviewed by " + userProfile.getFirstname(),
                         userProfile, "PERFORMING", loanActivityRepository);
@@ -1064,13 +1063,7 @@ public class CorporateLoanService {
                 updatedLoanRequest.setTranches(tranches);
                 loanRequestRepository.save(updatedLoanRequest);
                 loanResponse = commonUtil.getLoanResponseBodyDto(updatedLoanRequest);
-
-                // Generate & persist in-app notification event and send email notifications to loan iniatiator, and other approvers
-                LoanModel loan = new LoanModel();
-                BeanUtils.copyProperties(updatedLoanRequest, loan);
-                inAppNotificationService.generateInAppNotificationEvent(NotificationEventType.LOAN_APPROVAL_EVENT,
-                        true, loan.getLoanId());
-                emailNotificationService.sendEmailNotificationOnSuccessfulLoanApprovalAction(loan);
+                sendLoanApprovalNotification(request, updatedLoanRequest);
                 commonUtil.logLoanActivities(requestId, "APPROVED", "Corporate loan booking reviewed by " + userProfile.getFirstname(), userProfile, "DISBURSEMENT", loanActivityRepository);
 
             } else {
@@ -1086,13 +1079,6 @@ public class CorporateLoanService {
                 if (request.getApprovalStatus().equals(LoanActivityState.APPROVED)) {
                     loanDisbursementService.disburseLoanToCustomer(updatedLoanRequest, tranches, loanMap, auditMetaInfoDto);
                 }
-
-                // Generate & persist in-app notification event and send email notifications to loan iniatiator, and other approvers
-                LoanModel loan = new LoanModel();
-                BeanUtils.copyProperties(updatedLoanRequest, loan);
-                inAppNotificationService.generateInAppNotificationEvent(NotificationEventType.LOAN_APPROVAL_EVENT,
-                        true, loan.getLoanId());
-                emailNotificationService.sendEmailNotificationOnSuccessfulLoanApprovalAction(loan);
 
                 loanResponse = commonUtil.getLoanResponseBodyDto(updatedLoanRequest);
                 if (loanMap.containsKey(MATURITY_DATE)) {
@@ -1128,27 +1114,24 @@ public class CorporateLoanService {
         existingLoanRequest.setLastModifiedById(user.getId());
         existingLoanRequest.setLastModifiedDate(getCurrentTimestamp());
         existingLoanRequest.setApplicationStage(loanActivityState);
-
         if (loanActivityState.equals(LoanActivityState.APPROVED)) {
-
-            String loanAccountNumber = generateUniqueLoanAccountNumber(existingLoanRequest, loanRequestRepository);
-
-            List<LoanAssetModel> assets = loanAssetRepository.findAllByRequestId(existingLoanRequest.getRequestId());
-
-            assets.stream()
-                    .filter(LoanAssetModel::getIsCashCollateral)
-                    .forEach(cashAsset -> lockInvestmentFunds(cashAsset, accessToken));
-
-            existingLoanRequest.setLoanAccount(loanAccountNumber);
             existingLoanRequest.setStatus(LoanStatus.APPROVED);
             existingLoanRequest.setReviewedBy(userFullname);
             existingLoanRequest.setReviewedById(user.getId());
             existingLoanRequest.setReviewedDate(getCurrentTimestamp());
             existingLoanRequest.setReviewerBranch(branchCode);
             existingLoanRequest.setReviewerComment(comment);
-
             // skip loan account creation if the request is credit line. Credit line does not have disbursement so there's not use for creating a loan account for it
             if (!existingLoanRequest.isCreditLine()) {
+                String loanAccountNumber = generateUniqueLoanAccountNumber(existingLoanRequest, loanRequestRepository);
+
+                List<LoanAssetModel> assets = loanAssetRepository.findAllByRequestId(existingLoanRequest.getRequestId());
+
+                assets.stream()
+                        .filter(LoanAssetModel::getIsCashCollateral)
+                        .forEach(cashAsset -> lockInvestmentFunds(cashAsset, accessToken));
+
+                existingLoanRequest.setLoanAccount(loanAccountNumber);
                 AccountOpeningRequestDto accountOpeningRequestDto = commonUtil.formulateAccountOpeningRequest(existingLoanRequest, propConfigs);
                 try {
                     log.info("CorporateLoanService | confirmAction | changeLoanObjectStatusToApproved | InternalAccountOpening | Request: {}", mapper.writeValueAsString(accountOpeningRequestDto));
@@ -1776,6 +1759,19 @@ public class CorporateLoanService {
         LoanDto loanDto = new LoanDto();
         BeanUtils.copyProperties(loanModel, loanDto);
         return loanDto;
+    }
+
+    private void sendLoanApprovalNotification(LoanCheckerRequestDto request, LoanRequestModel updatedLoanRequest) {
+        // Generate & persist in-app notification event and send email notifications to loan iniatiator, and other approvers
+        LoanModel loan = new LoanModel();
+        BeanUtils.copyProperties(updatedLoanRequest, loan);
+        inAppNotificationService.generateInAppNotificationEvent(LoanActivityState.IN_ISSUE.equals(request.getApprovalStatus()) ? NotificationEventType.LOAN_APPROVAL_REJECTION_EVENT : NotificationEventType.LOAN_APPROVAL_EVENT,
+                true, loan.getLoanId());
+        if (LoanActivityState.APPROVED.equals(loan.getApplicationStage())) {
+            emailNotificationService.sendEmailNotificationOnSuccessfulLoanApprovalAction(loan);
+        } else if (LoanActivityState.IN_ISSUE.equals(loan.getApplicationStage())) {
+            emailNotificationService.sendEmailNotificationOnLoanRejectionAction(updatedLoanRequest);
+        }
     }
 
     private Map<String, String> getChangedFields(LoanDto original, LoanDto updated) {

@@ -1212,9 +1212,13 @@ public class CommonUtil {
 
             log.info("CommonUtil | validatePortfolioLimit | portfolioLimit: {}", portfolioLimit);
 
-            BigDecimal newConsumedValue = portfolioModel.getConsumedValue().add(loan.getPrincipal());
-            log.info("CommonUtil | validatePortfolioLimit | Product ID: {} | Set portfolio Limit: {} | Consumed portfolio: {}",
-                    loan.getProductId(), portfolioLimit, portfolioModel.getConsumedValue());
+            BigDecimal newConsumedValue = BigDecimal.ZERO;
+            if (loan.getLoanRequestType().equals(LoanRequestType.RESTRUCTURING))
+                newConsumedValue = portfolioModel.getConsumedValue().add(loan.getDisburseAmount());
+            else
+                newConsumedValue = portfolioModel.getConsumedValue().add(loan.getPrincipal());
+            log.info("CommonUtil | validatePortfolioLimit | Product ID: {} | Loan Request Type: {} | Set portfolio Limit: {} | Consumed portfolio: {}",
+                    loan.getProductId(),loan.getLoanRequestType(), portfolioLimit, portfolioModel.getConsumedValue());
 
             if (portfolioLimit.compareTo(BigDecimal.ZERO) > 0 && newConsumedValue.compareTo(portfolioLimit) > 0) {
                 isValidationSuccess = false; // Portfolio limit exceeded
@@ -1412,23 +1416,28 @@ public class CommonUtil {
 
     @Nullable
     public List<String> getCustomerNotificationEmailAddresses(RequestBodyWrapperDto request) {
-        List<String> notificationEmails = null;
+        List<String> notificationEmails;
         try {
             if (Boolean.TRUE.equals(request.getLoan().getIsDisburseNotificationReq())) {
-                if (request.getLoan().getEmails() == null) {
+                if (request.getLoan().getEmails() == null || request.getLoan().getEmails().isEmpty()) {
                     ResponseEntity<CustomerProfileResponseDto> response = customerManagementClient.fetchCustomerProfile(
                             request.getLoan().getCustomerId(), "Bearer " + CommonUtil.getCurrentUserToken());
                     if (response.getStatusCode().is2xxSuccessful() && response.getBody() != null) {
-                        notificationEmails = Optional.ofNullable(response.getBody().getCustomerProfile())
+                        Optional<ProfileDto> profileDtoOptional = Optional.ofNullable(response.getBody().getCustomerProfile())
                                 .map(CustomerProfileResponseDto.CustomerProfileDto::getCustomer_profiles)
                                 .filter(profiles -> profiles != null && !profiles.isEmpty())
-                                .flatMap(profiles -> Optional.ofNullable(profiles.get(0)))
-                                .map(ProfileDto::getEmail)
-                                .map(Arrays::asList)
-                                .orElse(null);
+                                .flatMap(profiles -> Optional.ofNullable(profiles.get(0)));
+
+                        if (profileDtoOptional.isPresent()) {
+                            ProfileDto profile = profileDtoOptional.get();
+                            notificationEmails = Collections.singletonList(CommonUtil.containsValidEmail(profile.getEmail()) ?
+                                    profile.getEmail() : CommonUtil.containsValidEmail(profile.getEmailAddress()) ? profile.getEmailAddress()
+                                    : CommonUtil.containsValidEmail(profile.getMailingAddress()) ? profile.getMailingAddress() : null);
+                            return notificationEmails;
+                        }
                     }
                 } else {
-                    notificationEmails = request.getLoan().getEmails();
+                    return request.getLoan().getEmails();
                 }
             }
         } catch (Exception exception) {
@@ -1436,7 +1445,7 @@ public class CommonUtil {
                     "CommonUtil | getCustomerNotificationEmailAddresses | Exception occurred fetching customer profile: {}",
                     exception.getLocalizedMessage());
         }
-        return notificationEmails;
+        return null;
     }
 
     public static long getRemainingTenorInDays(LoanModel loanModel,
@@ -1585,6 +1594,23 @@ public class CommonUtil {
                     .reduce(BigDecimal.ZERO, BigDecimal::add);
         }
         return totalPrincipleAmount.add(totalInterestAmount);
+    }
+
+    public void updatePastDueRepaymentsStatus(List<LoanRepaymentScheduleModel> repaymentScheduleModelList, LoanRepaymentStatus repaymentStatus) {
+        Set<LoanRepaymentStatus> repaymentStatuses = new HashSet<>();
+        repaymentStatuses.add(LoanRepaymentStatus.DUE);
+        repaymentStatuses.add(LoanRepaymentStatus.LATE);
+        repaymentStatuses.add(LoanRepaymentStatus.PARTIALLY_PAID);
+
+        for(LoanRepaymentScheduleModel model : repaymentScheduleModelList) {
+            if (repaymentStatuses.contains(model.getPaymentStatus()) ||
+                    (!model.getPaymentStatus().equals(LoanRepaymentStatus.PAID) && model.getDueDate().isBefore(LocalDate.now()))) {
+                model.setPaymentStatus(repaymentStatus);
+                model.setDeleted(true);
+                repaymentScheduleRepository.save(model);
+            }
+        }
+
     }
 
     public String getUserFullName(UserProfileDto user) {
