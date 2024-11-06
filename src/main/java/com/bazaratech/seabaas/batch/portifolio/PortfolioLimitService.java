@@ -19,6 +19,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.math.BigDecimal;
 import java.sql.Timestamp;
 import java.time.Instant;
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -72,7 +73,14 @@ public class PortfolioLimitService {
 
     private Map<UUID, BigDecimal> getLoanBalancesGroupedByProductId() {
         // Retrieve all active loans
-        List<LoanModel> activeLoans = loanRepository.findAllActiveLoans();
+        List<String> excludedStatuses = Arrays.asList(
+                "CLOSED_WITHDRAWN",
+                "CLOSED_REJECTED",
+                "CLOSED_PAID_OFF",
+                "CLOSED_WRITTEN_OFF",
+                "CLOSED_RESCHEDULED"
+        );
+        List<LoanModel> activeLoans = loanRepository.findByStatusNotIn(excludedStatuses);
 
         // Map to store the sum of balances per productId
         Map<UUID, BigDecimal> balanceMap = new HashMap<>();

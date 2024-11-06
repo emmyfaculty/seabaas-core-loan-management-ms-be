@@ -103,7 +103,6 @@ public class EODInterestAccrualService {
                         EODRunTriggerDto eodRunTriggerDto, Map<UUID, ProductResponseDto> inMemoryProductCache,
                         Boolean isLast) {
 
-
                 try {
 
                         String token = CommonUtil.getCurrentUserToken();
@@ -229,7 +228,6 @@ public class EODInterestAccrualService {
                                         BeanUtils.copyProperties(eodLogDataDtoTemplate, eodLogDataDto);
 
                                         try {
-
                                                 if (isLast || (count[0] == loansForInterestAccrualCount - 1
                                                                 && loansForInterestAccrualCount > 1)) {
                                                         executorIsLast[0] = true;

@@ -1212,9 +1212,13 @@ public class CommonUtil {
 
             log.info("CommonUtil | validatePortfolioLimit | portfolioLimit: {}", portfolioLimit);
 
-            BigDecimal newConsumedValue = portfolioModel.getConsumedValue().add(loan.getPrincipal());
-            log.info("CommonUtil | validatePortfolioLimit | Product ID: {} | Set portfolio Limit: {} | Consumed portfolio: {}",
-                    loan.getProductId(), portfolioLimit, portfolioModel.getConsumedValue());
+            BigDecimal newConsumedValue = BigDecimal.ZERO;
+            if (loan.getLoanRequestType().equals(LoanRequestType.RESTRUCTURING))
+                newConsumedValue = portfolioModel.getConsumedValue().add(loan.getDisburseAmount());
+            else
+                newConsumedValue = portfolioModel.getConsumedValue().add(loan.getPrincipal());
+            log.info("CommonUtil | validatePortfolioLimit | Product ID: {} | Loan Request Type: {} | Set portfolio Limit: {} | Consumed portfolio: {}",
+                    loan.getProductId(),loan.getLoanRequestType(), portfolioLimit, portfolioModel.getConsumedValue());
 
             if (portfolioLimit.compareTo(BigDecimal.ZERO) > 0 && newConsumedValue.compareTo(portfolioLimit) > 0) {
                 isValidationSuccess = false; // Portfolio limit exceeded
