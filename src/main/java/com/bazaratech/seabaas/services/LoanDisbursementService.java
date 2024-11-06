@@ -4,7 +4,6 @@ import static com.bazaratech.seabaas.util.CommonUtil.*;
 import static com.bazaratech.seabaas.util.Constants.*;
 import static com.bazaratech.seabaas.util.DateTimeUtil.getCurrentTimestamp;
 import static com.bazaratech.seabaas.util.DateTimeUtil.getUTCDateTimeStamp;
-
 import com.bazaratech.seabaas.client.account.retriever.AccountRetrieverClient;
 import com.bazaratech.seabaas.client.account.retriever.AccountRetrieverResponseDto;
 import com.bazaratech.seabaas.client.charge.ChargeDetailRetriever;
@@ -22,6 +21,7 @@ import com.bazaratech.seabaas.dto.request.JournalTransactionReversalDto;
 import com.bazaratech.seabaas.dto.response.*;
 import com.bazaratech.seabaas.enums.*;
 import com.bazaratech.seabaas.enums.NotificationEventType;
+import com.bazaratech.seabaas.exceptions.BadRequestException;
 import com.bazaratech.seabaas.exceptions.InternalErrorException;
 import com.bazaratech.seabaas.exceptions.NotFoundException;
 import com.bazaratech.seabaas.exceptions.UnProcessableEntityException;
@@ -35,6 +35,7 @@ import lombok.RequiredArgsConstructor;
 import lombok.SneakyThrows;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang.StringUtils;
+import org.modelmapper.ModelMapper;
 import org.springframework.beans.BeanUtils;
 import org.springframework.http.ResponseEntity;
 import org.springframework.scheduling.annotation.Async;
@@ -80,6 +81,9 @@ public class LoanDisbursementService {
     private final AccountRetrieverClient accountRetrieverClient;
     private final LoanAssetRepository loanAssetRepository;
     private final AdditionalFacilityDetailsRepo additionalFacilityDetailsRepo;
+    private final ModelMapper modelMapper;
+    private final CommonUtil commonUtil;
+    private final ConsumedPortfolioRepo consumedPortfolioRepo;
 
     public void disburseLoanToCustomer(LoanRequestModel loanRequest, Collection<LoanTranchModel> tranches, Map<String, String> loanMap,
                                        AuditMetaInfoDto auditMetaInfoDto) {
@@ -115,6 +119,13 @@ public class LoanDisbursementService {
 
                 JournalResponseStatus journalStatusResponse;
                 ProductResponseDto productResponseDto = productDetails.retrieveProductDetails(loanRequest.getProductId());
+
+                LoanDto loanDto = modelMapper.map(loanRequest, LoanDto.class);
+                boolean isValidationSuccess = commonUtil.validatePortfolioLimit(productResponseDto, loanDto, true);
+
+                if (!isValidationSuccess) {
+                    throw new BadRequestException("The booked loans exceed the portfolio limit. Please try with smaller principal amounts.");
+                }
 
                 LoanDetailDto loanDetailDto = LoanDetailDto.builder()
                         .loanContractAccount(loanRequest.getLoanAccount())
@@ -264,6 +275,7 @@ public class LoanDisbursementService {
                                         index++;
                                     }
                                 }
+                                updateConsumedPortfolioLimit(modelMapper.map(loanRequest,LoanDto.class), consumedPortfolioRepo);
                                 throw new InternalErrorException(exception.getMessage());
                             }
                         } else {
