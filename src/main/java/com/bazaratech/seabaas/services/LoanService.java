@@ -185,7 +185,7 @@ public class LoanService {
             validateObligorLimit(request.getLoan(), token, !request.getLoan().getLoanRequestType().equals(LoanRequestType.RESTRUCTURING));
 
 
-            boolean isValidationSuccess = commonUtil.validatePortfolioLimit(product, request.getLoan());
+            boolean isValidationSuccess = commonUtil.validatePortfolioLimit(product, request.getLoan(), false);
 
             if (!isValidationSuccess) {
                 throw new BadRequestException("The booked loans exceed the portfolio limit. Please try with smaller principal amounts.");
@@ -507,7 +507,7 @@ public class LoanService {
 
             validateObligorLimit(request.getLoan(), token, false);
 
-            boolean isValidationSuccess = commonUtil.validatePortfolioLimit(product, request.getLoan());
+            boolean isValidationSuccess = commonUtil.validatePortfolioLimit(product, request.getLoan(), true);
 
             if (!isValidationSuccess) {
                 throw new BadRequestException("The Principal top-up amount has exceeded the portfolio limit. Please try with smaller principal amounts.");
@@ -1530,8 +1530,6 @@ public class LoanService {
         String token = CommonUtil.getCurrentUserToken();
         HttpServletRequest httpServletRequest = CommonUtil.getCurrentHttpServletRequest();
 
-        Optional<ConsumedPortfolioModel> consumedPortfolioModel = consumedPortfolioRepo.findByProductIdAndStatus(existingLoan.getProductId(),"ACTIVE");
-
         if (existingLoan.getCreatedById().equals(userProfile.getId())) {
             existingLoan.setRequestStatus(RequestStatusEnum.INACTIVE);
             existingLoan.setDeleteBy(userProfile.getUsername());
@@ -1546,16 +1544,7 @@ public class LoanService {
 
             loanRequestRepository.save(existingLoan);
 
-            if (consumedPortfolioModel.isPresent()) {
-
-                ConsumedPortfolioModel portfolioModel = consumedPortfolioModel.get();
-                BigDecimal updatedConsumedValue = portfolioModel.getConsumedValue()
-                        .subtract(existingLoan.getPrincipal());
-
-                portfolioModel.setConsumedValue(updatedConsumedValue);
-
-                consumedPortfolioRepo.save(portfolioModel);
-            }
+            updateConsumedPortfolioLimit(modelMapper.map(existingLoan,LoanDto.class), consumedPortfolioRepo);
 
             systemsAuditUtil.populateSuccessCall(auditLogPublisherService, "", "", startTime, "delete-loan", loanMap.toString(),
                     "", "", existingLoan.getLoanAccount(), existingLoan.getPrincipal().toString(), existingLoan.getProductName(), existingLoan.getCustomerNumber(), existingLoan.getAcctNo(), httpServletRequest);

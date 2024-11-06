@@ -89,6 +89,6 @@ public interface LoanRepository extends JpaRepository<LoanModel, UUID> {
 
     List<LoanModel> findByInterestRateTypeAndRequestStatusOrderByInterestRateTypeDesc(InterestRateTypeEnum interestRateType, RequestStatusEnum requestStatus);
 
-    @Query("SELECT c FROM LoanModel c WHERE c.status NOT IN :excludedStatuses")
-    List<LoanModel> findByStatusNotIn(@Param("excludedStatuses") List<String> excludedStatuses);
+    @Query("SELECT c FROM LoanModel c WHERE c.status IN :includedStatuses")
+    List<LoanModel> findByStatusIn(@Param("includedStatuses") List<String> includedStatuses);
 }

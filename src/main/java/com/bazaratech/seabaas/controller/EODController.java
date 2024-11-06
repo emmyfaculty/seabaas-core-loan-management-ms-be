@@ -133,7 +133,7 @@ public class EODController {
     public List<String> initiateCapitalization(
             HttpServletRequest httpServletRequest) {
 
-            List<LoanModel> disbursedLoans = loanRepository.findAllActiveLoans();
+            List<LoanModel> disbursedLoans = loanRepository.findAllByStatus(LoanStatus.DISBURSED);
             //List<LoanModel> disbursedLoans = loanRepository.findAll();
 
             List<String> response = new ArrayList<>();

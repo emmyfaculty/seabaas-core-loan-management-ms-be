@@ -1201,7 +1201,7 @@ public class CommonUtil {
         };
     }
 
-    public boolean validatePortfolioLimit(ProductResponseDto product, LoanDto loan) {
+    public boolean validatePortfolioLimit(ProductResponseDto product, LoanDto loan, boolean updateBalance) {
         boolean isValidationSuccess = true;
 
         Optional<ConsumedPortfolioModel> portfolioModelOptional = consumedPortfolioRepo.findByProductIdAndStatus(loan.getProductId(),"ACTIVE");
@@ -1212,13 +1212,15 @@ public class CommonUtil {
 
             log.info("CommonUtil | validatePortfolioLimit | portfolioLimit: {}", portfolioLimit);
 
-            BigDecimal newConsumedValue = BigDecimal.ZERO;
-            if (loan.getLoanRequestType().equals(LoanRequestType.RESTRUCTURING))
-                newConsumedValue = portfolioModel.getConsumedValue().add(loan.getDisburseAmount());
-            else
-                newConsumedValue = portfolioModel.getConsumedValue().add(loan.getPrincipal());
-            log.info("CommonUtil | validatePortfolioLimit | Product ID: {} | Loan Request Type: {} | Set portfolio Limit: {} | Consumed portfolio: {}",
-                    loan.getProductId(),loan.getLoanRequestType(), portfolioLimit, portfolioModel.getConsumedValue());
+            BigDecimal newConsumedValue = portfolioModel.getConsumedValue();
+            if (updateBalance) {
+                if (loan.getLoanRequestType().equals(LoanRequestType.RESTRUCTURING))
+                    newConsumedValue = portfolioModel.getConsumedValue().add(loan.getDisburseAmount());
+                else
+                    newConsumedValue = portfolioModel.getConsumedValue().add(loan.getPrincipal());
+                log.info("CommonUtil | validatePortfolioLimit | Product ID: {} | Loan Request Type: {} | Set portfolio Limit: {} | Consumed portfolio: {}",
+                        loan.getProductId(), loan.getLoanRequestType(), portfolioLimit, portfolioModel.getConsumedValue());
+            }
 
             if (portfolioLimit.compareTo(BigDecimal.ZERO) > 0 && newConsumedValue.compareTo(portfolioLimit) > 0) {
                 isValidationSuccess = false; // Portfolio limit exceeded
@@ -1733,6 +1735,20 @@ public class CommonUtil {
             return timestamp.toInstant().atZone(ZoneId.systemDefault()).toLocalDate();
         }catch (Exception e) {
             throw new BadRequestException("Invalid date provided for a scheduled interest value date.");
+        }
+    }
+
+    public static void updateConsumedPortfolioLimit(LoanDto loan, ConsumedPortfolioRepo consumedPortfolioRepo){
+        Optional<ConsumedPortfolioModel> consumedPortfolioModel = consumedPortfolioRepo.findByProductIdAndStatus(loan.getProductId(),"ACTIVE");
+        if (consumedPortfolioModel.isPresent()) {
+
+            ConsumedPortfolioModel portfolioModel = consumedPortfolioModel.get();
+            BigDecimal updatedConsumedValue = portfolioModel.getConsumedValue()
+                    .subtract(loan.getPrincipal());
+
+            portfolioModel.setConsumedValue(updatedConsumedValue);
+
+            consumedPortfolioRepo.save(portfolioModel);
         }
     }
 }

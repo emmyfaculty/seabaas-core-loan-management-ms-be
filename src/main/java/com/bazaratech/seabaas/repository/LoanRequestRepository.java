@@ -81,7 +81,7 @@ public interface LoanRequestRepository extends JpaRepository<LoanRequestModel, U
 
     @Query("SELECT lr.productId, SUM(lr.principal) " +
             "FROM LoanRequestModel lr " +
-            "WHERE lr.requestStatus = 'ACTIVE' " +
+            "WHERE lr.requestStatus = 'ACTIVE' AND lr.status = 'APPROVED'" +
             "GROUP BY lr.productId")
     List<Object[]> findPrincipalSumByProductId();
 

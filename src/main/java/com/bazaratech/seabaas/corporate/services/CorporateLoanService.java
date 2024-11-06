@@ -151,7 +151,7 @@ public class CorporateLoanService {
             try {
                 product = retrieveProductDetails.retrieveProductDetails(request.getLoan().getProductId());
 
-                boolean isValidationSuccess = commonUtil.validatePortfolioLimit(product, request.getLoan());
+                boolean isValidationSuccess = commonUtil.validatePortfolioLimit(product, request.getLoan(), false);
 
                 if (!isValidationSuccess) {
                     throw new BadRequestException("The booked loans exceed the portfolio limit. Please try with smaller principal amounts.");
