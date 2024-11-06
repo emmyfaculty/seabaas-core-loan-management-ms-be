@@ -1412,23 +1412,28 @@ public class CommonUtil {
 
     @Nullable
     public List<String> getCustomerNotificationEmailAddresses(RequestBodyWrapperDto request) {
-        List<String> notificationEmails = null;
+        List<String> notificationEmails;
         try {
             if (Boolean.TRUE.equals(request.getLoan().getIsDisburseNotificationReq())) {
-                if (request.getLoan().getEmails() == null) {
+                if (request.getLoan().getEmails() == null || request.getLoan().getEmails().isEmpty()) {
                     ResponseEntity<CustomerProfileResponseDto> response = customerManagementClient.fetchCustomerProfile(
                             request.getLoan().getCustomerId(), "Bearer " + CommonUtil.getCurrentUserToken());
                     if (response.getStatusCode().is2xxSuccessful() && response.getBody() != null) {
-                        notificationEmails = Optional.ofNullable(response.getBody().getCustomerProfile())
+                        Optional<ProfileDto> profileDtoOptional = Optional.ofNullable(response.getBody().getCustomerProfile())
                                 .map(CustomerProfileResponseDto.CustomerProfileDto::getCustomer_profiles)
                                 .filter(profiles -> profiles != null && !profiles.isEmpty())
-                                .flatMap(profiles -> Optional.ofNullable(profiles.get(0)))
-                                .map(ProfileDto::getEmail)
-                                .map(Arrays::asList)
-                                .orElse(null);
+                                .flatMap(profiles -> Optional.ofNullable(profiles.get(0)));
+
+                        if (profileDtoOptional.isPresent()) {
+                            ProfileDto profile = profileDtoOptional.get();
+                            notificationEmails = Collections.singletonList(CommonUtil.containsValidEmail(profile.getEmail()) ?
+                                    profile.getEmail() : CommonUtil.containsValidEmail(profile.getEmailAddress()) ? profile.getEmailAddress()
+                                    : CommonUtil.containsValidEmail(profile.getMailingAddress()) ? profile.getMailingAddress() : null);
+                            return notificationEmails;
+                        }
                     }
                 } else {
-                    notificationEmails = request.getLoan().getEmails();
+                    return request.getLoan().getEmails();
                 }
             }
         } catch (Exception exception) {
@@ -1436,7 +1441,7 @@ public class CommonUtil {
                     "CommonUtil | getCustomerNotificationEmailAddresses | Exception occurred fetching customer profile: {}",
                     exception.getLocalizedMessage());
         }
-        return notificationEmails;
+        return null;
     }
 
     public static long getRemainingTenorInDays(LoanModel loanModel,
