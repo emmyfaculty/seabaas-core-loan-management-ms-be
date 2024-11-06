@@ -19,6 +19,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.math.BigDecimal;
 import java.sql.Timestamp;
 import java.time.Instant;
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -48,12 +49,13 @@ public class PortfolioLimitService {
         Map<UUID, BigDecimal> combinedMap = combineMaps(map1, map2);
 
         //persist the responses
-        log.info("PortfolioLimitService | computedBalance | combinedMap: {}",combinedMap);
-        saveCombinedMap(combinedMap);
+        log.info("PortfolioLimitService | computedBalance | portfolioMap: {}",combinedMap);
+        saveConsumedPortfolio(combinedMap);
 
         log.info("PortfolioLimitService | ScheduledJob | Done");
 
     }
+
 
     private Map<UUID, BigDecimal> getPrincipalSumGroupedByProductId() {
         List<Object[]> resultList = loanRequestRepository.findPrincipalSumByProductId();
@@ -72,7 +74,10 @@ public class PortfolioLimitService {
 
     private Map<UUID, BigDecimal> getLoanBalancesGroupedByProductId() {
         // Retrieve all active loans
-        List<LoanModel> activeLoans = loanRepository.findAllActiveLoans();
+        List<String> includedStatuses = List.of(
+                "DISBURSED"
+        );
+        List<LoanModel> activeLoans = loanRepository.findByStatusIn(includedStatuses);
 
         // Map to store the sum of balances per productId
         Map<UUID, BigDecimal> balanceMap = new HashMap<>();
@@ -126,7 +131,7 @@ public class PortfolioLimitService {
     }
 
     @Transactional
-    public void saveCombinedMap(Map<UUID, BigDecimal> combinedMap) {
+    public void saveConsumedPortfolio(Map<UUID, BigDecimal> combinedMap) {
         for (Map.Entry<UUID, BigDecimal> entry : combinedMap.entrySet()) {
             try {
                 UUID productId = entry.getKey();
