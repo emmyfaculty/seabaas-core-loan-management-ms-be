@@ -2,6 +2,7 @@ package com.bazaratech.seabaas.repository;
 
 import com.bazaratech.seabaas.dto.response.LoanSuggestionDto;
 import com.bazaratech.seabaas.enums.*;
+import com.bazaratech.seabaas.model.ConsumedPortfolioModel;
 import com.bazaratech.seabaas.model.LoanModel;
 
 import jakarta.validation.constraints.NotNull;
@@ -82,6 +83,6 @@ public interface LoanRepository extends JpaRepository<LoanModel, UUID> {
 
     List<LoanModel> findByInterestRateTypeAndRequestStatusOrderByInterestRateTypeDesc(InterestRateTypeEnum interestRateType, RequestStatusEnum requestStatus);
 
-    @Query("SELECT lm FROM LoanModel lm WHERE lm.requestStatus = 'ACTIVE'")
-    List<LoanModel> findAllActiveLoans();
+    @Query("SELECT c FROM LoanModel c WHERE c.status NOT IN :excludedStatuses")
+    List<LoanModel> findByStatusNotIn(@Param("excludedStatuses") List<String> excludedStatuses);
 }
