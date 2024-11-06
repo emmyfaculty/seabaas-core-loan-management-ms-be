@@ -1,5 +1,8 @@
 client:
     integrations:
+        account-funds-management-endpoint: ${CAMS_ACCOUNT_FUNDS_MGMT_API_URL:https://peerless-seabaas-accountfundsmanagement.sterling.ng}
+        place-lien-uri: ${PLACE_LIEN_URI:/AccountFundManager/PlaceLien}
+        remove-lien-uri: ${REMOVE_LIEN_URI:/AccountFundManager/RemoveLien}
         account-management-endpoint: ${CAMS_ACCOUNT_MGMT_API_URL:https://peerless-seabaas-accountmanagement.dev.bepeerless.co}
         audit-logs-endpoint: ${AUDIT_LOGGER_API_URL:https://audit-log-management-api.dev.bepeerless.co}
         audit-logs-uri: ${AUDIT_LOGS_URI:/api/v1/auditlog/create-audit-request}

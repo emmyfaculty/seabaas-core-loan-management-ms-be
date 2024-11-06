@@ -147,6 +147,9 @@ public class LoanRepaymentScheduleModel implements Serializable {
     @Column(name = "lm_is_deleted")
     private boolean isDeleted;
 
+    @Column(name = "lm_lien_id")
+    private UUID lienId;
+
     @Transient
     private String currency;
 }
