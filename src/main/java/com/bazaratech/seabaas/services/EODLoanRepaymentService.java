@@ -869,7 +869,6 @@ public class EODLoanRepaymentService {
                                 }*/
                         }
                 }
-
                 return repaymentResult;
         }
 
