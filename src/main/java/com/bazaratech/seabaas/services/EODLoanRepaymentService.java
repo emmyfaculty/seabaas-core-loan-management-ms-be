@@ -1,7 +1,9 @@
 package com.bazaratech.seabaas.services;
 
-import com.bazaratech.seabaas.client.account.fundsmanagement.*;
-import com.bazaratech.seabaas.client.user.UserProfileDto;
+import com.bazaratech.seabaas.client.customer.management.CustomerProductDto;
+import com.bazaratech.seabaas.client.customer.management.CustomerProfileResponseDto;
+import com.bazaratech.seabaas.client.customer.management.CustomerProfileRetrieverService;
+
 import com.bazaratech.seabaas.dto.request.EODEndNotificationDto;
 import static com.bazaratech.seabaas.util.CommonUtil.*;
 import static com.bazaratech.seabaas.util.Constants.*;
@@ -14,11 +16,12 @@ import java.util.*;
 import java.util.concurrent.CompletableFuture;
 import java.util.stream.Collectors;
 
-import com.bazaratech.seabaas.enums.EODStatusEnum;
+import com.bazaratech.seabaas.enums.*;
 import com.bazaratech.seabaas.exceptions.InternalErrorException;
 import com.bazaratech.seabaas.exceptions.LoanRepaymentException;
 import com.bazaratech.seabaas.services.model.RepaymentProcessingResult;
 import com.bazaratech.seabaas.services.model.RepaymentTransactionProcessingResult;
+import com.bazaratech.seabaas.util.Constants;
 import org.apache.commons.lang.StringUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -51,9 +54,6 @@ import com.bazaratech.seabaas.dto.response.ChargeResponseBodyDto;
 import com.bazaratech.seabaas.dto.response.JournalResponseStatus;
 import com.bazaratech.seabaas.dto.response.ChargeAndTaxResponse;
 import com.bazaratech.seabaas.dto.response.TaxResponseBodyDto;
-import com.bazaratech.seabaas.enums.AccountEventEnum;
-import com.bazaratech.seabaas.enums.ChargeAndTaxApplicableType;
-import com.bazaratech.seabaas.enums.LoanRepaymentStatus;
 import com.bazaratech.seabaas.model.EODRepaymentRecordModel;
 import com.bazaratech.seabaas.model.LoanModel;
 import com.bazaratech.seabaas.model.LoanRepaymentScheduleModel;
@@ -72,6 +72,8 @@ public class EODLoanRepaymentService {
         private final RetrieveProductCreditFactoryDetails productDetails;
         private final AccountRetrieverClient accountRetrieverClient;
         private final AccountManagementClient accountManagementClient;
+
+        private final CustomerProfileRetrieverService customerProfileRetrieverService;
         private final EODActivityLoggingClient eodActivityLoggingClient;
         private final LoanRepaymentScheduleRepository loanRepaymentScheduleRepository;
         private final EODActivityEndNotificationClient eoDActivityEndNotificationClient;
@@ -101,7 +103,8 @@ public class EODLoanRepaymentService {
                                        EODActivityLoggingClient eodActivityLoggingClient,
                                        ObjectMapper objectMapper, EODActivityEndNotificationClient eoDActivityEndNotificationClient,
                                        LoanRepaymentScheduleRepository loanRepaymentScheduleRepository,
-                                       TaxDetailRetriever taxDetailRetriever, ChargeDetailRetriever chargeDetailsRetriever, KafkaProducerService kafkaProducer, LienManagementService lienManagementService) {
+                                       CustomerProfileRetrieverService customerProfileRetrieverService,
+                                       TaxDetailRetriever taxDetailRetriever, ChargeDetailRetriever chargeDetailsRetriever, KafkaProducerService kafkaProducer) {
                 this.eodRecordRepository = eodRecordRepository;
                 this.loanRepository = loanRepository;
                 this.loanDisbursementService = loanDisbursementService;
@@ -114,6 +117,7 @@ public class EODLoanRepaymentService {
                 this.chargeDetailsRetriever = chargeDetailsRetriever;
                 this.objectMapper = objectMapper;
                 this.eoDActivityEndNotificationClient = eoDActivityEndNotificationClient;
+                this.customerProfileRetrieverService = customerProfileRetrieverService;
                 this.kafkaProducer = kafkaProducer;
                 this.lienManagementService = lienManagementService;
         }
@@ -506,6 +510,13 @@ public class EODLoanRepaymentService {
                                 repaymentResult.setPrincipalRepaymentAmount(totalPrincipalOwed);
                                 repaymentResult.setInterestRepaymentAmount(totalInterestOwed);
 
+                                //Apply set-off for relevant loans
+                                /*
+                                if(totalOwed.compareTo(customerAvailableBalance) > 0 && RepaymentAccountSourceEnum.CUSTOMER_OTHER_ACCOUNT.equals(loan.getRepaymentSource())) {
+                                        customerAvailableBalance = updateCustomerBalanceFromOtherSources(customerAvailableBalance, totalOwed, loan, schedule);
+                                }*/
+
+
                                 // If there are taxes and charges owed... charge them first...
                                 // NOTE: Comment out for now let's simplify things first
                                 /*
@@ -868,51 +879,99 @@ public class EODLoanRepaymentService {
                 return repaymentResult;
         }
 
+        private BigDecimal updateCustomerBalanceFromOtherSources(BigDecimal customerAvailableBalance, BigDecimal totalOwed, LoanModel loan, LoanRepaymentScheduleModel loanRepaymentScheduleModel) {
 
-        private void placeLiensForLoanOutstanding(BigDecimal outstandingAmount, LocalDate coreBankingDate, LoanModel loan, LoanRepaymentScheduleModel schedule) {
+                try {
+                        String token = CommonUtil.getCurrentUserToken();
 
-                if(schedule.getLienId() == null) {
+                        BigDecimal balanceRequired = totalOwed.subtract(customerAvailableBalance);
+                        final BigDecimal[] outstandingBalanceRequired = {balanceRequired.add(BigDecimal.ZERO)};
 
-                        PlaceLienRequestDto placeLienRequestDto = PlaceLienRequestDto.builder()
-                                .accountNo(loan.getRepaymentAcct())
-                                .lienAmount(outstandingAmount)
-                                .lienPurpose(String.format("Loan Repayment Recovery Lien for Loan %s on schedule %s", loan.getLoanAccount(), schedule.getId()))
-                                .requestedBy(SYSTEM_NAME)
-                                .transactionDate(coreBankingDate.toString())
-                                .branchCode(loan.getRelationshipOfficerBranch())
-                                .build();
+                        CustomerProfileResponseDto.CustomerProfileDto customerProfile = customerProfileRetrieverService.retrieveCustomerProfile(loan.getCustomerId());
+
+                        List<CustomerProductDto> customerProducts = customerProfile.getCustomer_products();
+
+                        customerProducts.stream()
+                                .map(CustomerProductDto::getAccountNumber)
+                                .filter(accountNumber -> !accountNumber.equals(loan.getRepaymentAcct()))
+                                .forEach(accountNumber -> {
+                                        ResponseEntity<AccountRetrieverResponseDto> accountDetails = accountRetrieverClient
+                                                .fetchAccountDetails(accountNumber, CommonUtil.prependBearerToAccessToken(token));
+
+                                        if (accountDetails != null && accountDetails.getBody() != null && accountDetails.getBody().getValue() != null) {
+
+                                                AccountRetrieverResponseDto.AccountValue account = accountDetails.getBody().getValue();
+
+                                                if (account.getIsJointAccount() || Constants.CUSTODIAL_ACCOUNTS.equals(account.getAccountGroup())) {
+                                                        return;
+                                                }
+
+                                                BigDecimal accountBalance = account.getAvailableBalance()
+                                                        .subtract(account.getMinBalance());
 
 
-                        PlaceLienResponseDto placeLienResponseDto =  lienManagementService.placeLien(placeLienRequestDto, schedule);
+                                                if (accountBalance.compareTo(BigDecimal.ZERO) > 0 && outstandingBalanceRequired[0].compareTo(BigDecimal.ZERO) > 0) {
 
-                        if(placeLienResponseDto != null) {
-                                if(placeLienResponseDto.isSuccess()) {
-                                        schedule.setLienId(placeLienResponseDto.getValue().getActiveLienRequestId());
-                                }
-                        }
+                                                        BigDecimal sweepFunds = accountBalance.compareTo(outstandingBalanceRequired[0]) > 0 ? outstandingBalanceRequired[0] : accountBalance;
+
+                                                        DebitEntries debitEntry = DebitEntries.builder()
+                                                                .debitAccountNumber(accountNumber)
+                                                                .debitNarration(String.format("Set-off for Loan Repayment - Loan %s - Loan Schedule Ref %s - %s", loan.getProductName(), loan.getLoanAccount(), loanRepaymentScheduleModel.getId().toString()))
+                                                                .debitAmount(sweepFunds)
+                                                                .build();
+
+                                                        CreditEntries creditEntry = CreditEntries.builder()
+                                                                .creditAccountNumber(loan.getRepaymentAcct())
+                                                                .creditNarration(String.format("Set-off for Loan Repayment - Loan %s - Loan Schedule Ref %s - %s", loan.getProductName(), loan.getLoanAccount(), loanRepaymentScheduleModel.getId().toString()))
+                                                                .creditAmount(sweepFunds)
+                                                                .build();
+
+                                                        TransactionJournalDto transactionJournalDto = TransactionJournalDto.builder()
+                                                                .requestId(UUID.randomUUID().toString())
+                                                                .initiatedBy(SYSTEM_NAME)
+                                                                .approvedBy(SYSTEM_NAME)
+                                                                .transactionCategory(TRANSACTION_CATEGORY)
+                                                                .transactionSource(TRANSACTION_SOURCE)
+                                                                .transactionSubSource(TRANSACTION_SUBSOURCE)
+                                                                .initiatedByBranchCode(loan.getInitiatorBranch())
+                                                                .approvedByBranchCode(loan.getReviewerBranch())
+                                                                .thirdPartySource(SYSTEM_NAME)
+                                                                .currencyCode(loan.getCurrency())
+                                                                .approvedDate(getUTCDateTimeStamp())
+                                                                .initiatedDate(getUTCDateTimeStamp())
+                                                                .valueDate(getUTCDateTimeStamp())
+                                                                .loanContractId(loan.getLoanAccount())
+                                                                .isFuture(false)
+                                                                .isCrossCurrency(false)
+                                                                .creditEntries(List.of(creditEntry))
+                                                                .debitEntries(List.of(debitEntry))
+                                                                .build();
+
+                                                        JournalResponseStatus response = loanDisbursementService.postJournalEntry(transactionJournalDto);
+
+                                                        if (response != null && response.is_posting_success()) {
+                                                                outstandingBalanceRequired[0] = outstandingBalanceRequired[0].subtract(sweepFunds);
+                                                        }
+                                                }
+
+                                        }
+
+                                });
+
+                        //Return new account balance after funds sweep
+                        ResponseEntity<AccountRetrieverResponseDto> accountDetails = accountRetrieverClient
+                                .fetchAccountDetails(loan.getRepaymentAcct(), CommonUtil.prependBearerToAccessToken(token));
+
+                        AccountRetrieverResponseDto.AccountValue account = accountDetails.getBody().getValue();
+
+                        customerAvailableBalance =  account.getAvailableBalance().subtract(account.getMinBalance());
+                } catch (Exception ex) {
+                        //TODO: Log exception
+                        log.info("Error sweeping funds from customer's other accounts {}", ex.getMessage());
+
                 }
-        }
+                return customerAvailableBalance;
 
-
-        private void removeLienBeforeRepayment(LoanRepaymentScheduleModel schedule, UserProfileDto userProfile) {
-
-                if(schedule.getLienId() != null) {
-
-                        RemoveLienRequestDto removeLienRequestDto = RemoveLienRequestDto.builder()
-                                        .activeLienRequestId(schedule.getLienId())
-                                        .branchCode(userProfile.getBranch() != null ? userProfile.getBranch() : "HQ")
-                                        .deletedBy(SYSTEM_NAME)
-                                        .build();
-
-
-                        RemoveLienResponseDto removeLienResponseDto =  lienManagementService.removeLien(removeLienRequestDto, schedule);
-
-                        if(removeLienResponseDto != null) {
-                               if(removeLienResponseDto.isSuccess()) {
-                                       schedule.setLienId(null);
-                               }
-                        }
-                }
         }
 
         /////////////////////////////////////////////////////////////////////////////////////////////////////////
