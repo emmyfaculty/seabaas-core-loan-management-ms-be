@@ -1,9 +1,9 @@
 package com.bazaratech.seabaas.services;
 
 import com.bazaratech.seabaas.client.account.retriever.AccountRetrieverClient;
-import com.bazaratech.seabaas.client.account.retriever.AccountRetrieverResponseDto;
 import com.bazaratech.seabaas.client.audit.AuditLogPublisherService;
 import com.bazaratech.seabaas.client.product.RetrieveProductCreditFactoryDetails;
+import com.bazaratech.seabaas.configs.PropConfigs;
 import com.bazaratech.seabaas.dto.AccountingEntryDto;
 import com.bazaratech.seabaas.dto.AuditMetaInfoDto;
 import com.bazaratech.seabaas.dto.ProductResponseDto;
@@ -12,12 +12,16 @@ import com.bazaratech.seabaas.dto.request.TransactionJournalDto;
 import com.bazaratech.seabaas.dto.request.TransactionJournalDto.CreditEntries;
 import com.bazaratech.seabaas.dto.request.TransactionJournalDto.DebitEntries;
 import com.bazaratech.seabaas.dto.response.JournalResponseStatus;
-import com.bazaratech.seabaas.enums.*;
-import com.bazaratech.seabaas.exceptions.NotFoundException;
+import com.bazaratech.seabaas.enums.AccountEventEnum;
+import com.bazaratech.seabaas.enums.LoanStatus;
+import com.bazaratech.seabaas.enums.LoanTypesEnum;
+import com.bazaratech.seabaas.enums.OverdraftContractStatus;
 import com.bazaratech.seabaas.model.*;
 import com.bazaratech.seabaas.repository.*;
+import com.bazaratech.seabaas.services.kafka.EODKafkaProducer;
 import com.bazaratech.seabaas.util.CommonUtil;
 import com.bazaratech.seabaas.util.SystemsAuditUtil;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.RequiredArgsConstructor;
 import org.slf4j.Logger;
@@ -25,11 +29,10 @@ import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.core.task.AsyncTaskExecutor;
-import org.springframework.http.ResponseEntity;
+import org.springframework.kafka.support.SendResult;
 import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Service;
 
-import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
@@ -37,7 +40,7 @@ import java.util.*;
 import java.util.concurrent.CompletableFuture;
 import java.util.stream.Collectors;
 
-import static com.bazaratech.seabaas.util.CommonUtil.*;
+import static com.bazaratech.seabaas.util.CommonUtil.roundBigDecimalAmount;
 import static com.bazaratech.seabaas.util.Constants.*;
 import static com.bazaratech.seabaas.util.DateTimeUtil.getUTCDateTimeStamp;
 
@@ -52,18 +55,21 @@ public class EODService {
         private final AccountRetrieverClient accountRetrieverClient;
         private final SystemsAuditUtil systemsAuditUtil;
         private final AuditLogPublisherService auditLogPublisherService;
+        private final ObjectMapper objectMapper;
         private final LoanRequestRepository loanRequestRepository;
         private final PerfomanceConfigurationRepository performanceConfigurationRepository;
         private final OverdraftContractRepository overdraftContractRepository;
         private final EODInterestAccrualService eodInterestAccrualService;
         private final EODLoanRepaymentService eodLoanRepaymentService;
         private final EODOverdraftService eodOverdraftService;
+        private final EODKafkaProducer kafkaProducer;
         private final EODAccrualRecordRepository eodAccrualRecordRepository;
 
         private final LoanTranchRepository loanTranchRepository;
 
         private JournalResponseStatus journalResponseStatus;
         Map<String, String> changedFields = new HashMap<>();
+        private final PropConfigs propConfigs;
 
         @Autowired
         @Qualifier("alternateAsyncExecutor")
@@ -128,7 +134,7 @@ public class EODService {
 
                         if (eodRunTriggerOverdraftAccrual != null) {
                                 overdraftInterestAccrual = CompletableFuture.runAsync(() -> {
-                                        eodOverdraftService.overdraftEODAccrualActivities(activeOverdraftContracts, eodRunTriggerOverdraftAccrual);
+                                        eodOverdraftService.overdraftEODAccrualActivities(activeOverdraftContracts, eodRunTriggerOverdraftAccrual, null);
                                 }, alternateAsyncExecutor)
                                 .exceptionally(ex -> {return null; });
 
@@ -141,14 +147,14 @@ public class EODService {
                                 final List<LoanRepaymentScheduleModel> loansDueForRepayment = eodRunTriggerLoanRepayment != null ?
                                         loanRepaymentScheduleRepository.findAllUnpaidSchedules() : null;
 
-                                eodLoanRepaymentService.processEODForDueRepayments(loansDueForRepayment, eodRunTriggerLoanRepayment, inMemoryProductCache);
+                                eodLoanRepaymentService.processEODForDueRepayments(loansDueForRepayment, eodRunTriggerLoanRepayment, inMemoryProductCache, null);
                         }
 
                         if (eodRunTriggerOverdraftCapitalization != null) {
                                 if(overdraftInterestAccrual != null) {
                                         overdraftInterestAccrual.join();
                                 }
-                                eodOverdraftService.overdraftEODCapitalizationActivities(activeOverdraftContracts, eodRunTriggerOverdraftAccrual);
+                                eodOverdraftService.overdraftEODCapitalizationActivities(activeOverdraftContracts, eodRunTriggerOverdraftAccrual, null);
                         }
 
                         // run loan performance classification for all loans after all processes
@@ -170,6 +176,150 @@ public class EODService {
                                         CommonUtil.getStackTraceAsString(ex, 4));
                 }
 
+        }
+
+
+        @Async
+        public void runNewEODService(HttpServletRequest httpServletRequest,
+                                  Map<String, String> loanMap, List<EODRunTriggerDto> eodRequestDto) {
+                LocalDateTime startTime = LocalDateTime.now();
+                log.info("EodActivitiesService | STARTED");
+                try {
+                        AuditMetaInfoDto auditMetaInfoDto = new AuditMetaInfoDto();
+
+                        processScheduledDisbursement(loanMap, httpServletRequest, auditMetaInfoDto);
+
+                        EODRunTriggerDto eodRunTriggerLoanRepayment = eodRequestDto.stream()
+                                .filter(eodTrigger -> eodTrigger.getActivityName().equalsIgnoreCase(EOD_LOAN_REPAYMENTS))
+                                .findFirst().orElse(null);
+
+                        EODRunTriggerDto eodRunTriggerLoanAccrual = eodRequestDto.stream()
+                                .filter(eodTrigger -> eodTrigger.getActivityName().equalsIgnoreCase(EOD_CUSTOMER_LOAN_ACCRUALS))
+                                .findFirst().orElse(null);
+
+                        EODRunTriggerDto eodRunTriggerOverdraftAccrual = eodRequestDto.stream()
+                                .filter(eodTrigger -> eodTrigger.getActivityName().equalsIgnoreCase(EOD_OVERDRAFT_ACCRUALS))
+                                .findFirst().orElse(null);
+
+                        EODRunTriggerDto eodRunTriggerOverdraftCapitalization = eodRequestDto.stream()
+                                .filter(eodTrigger -> eodTrigger.getActivityName().equalsIgnoreCase(EOD_OVERDRAFT_CAPITALIZATION))
+                                .findFirst().orElse(null);
+
+                        List<CompletableFuture<SendResult<String, Object>>> accrualFutures = new ArrayList<>();
+
+                        List<CompletableFuture<SendResult<String, Object>>> overdraftAccrualFutures = new ArrayList<>();
+
+                        List<LoanModel> disbursedLoans = null;
+
+                        if (eodRunTriggerLoanAccrual != null) {
+                                disbursedLoans = loanRepository.findAllByStatus(LoanStatus.DISBURSED);
+                                int counter = 0;
+                                for (LoanModel disbursedLoan : disbursedLoans) {
+                                        counter++;
+                                        boolean isLast = false;
+
+                                        if(counter == disbursedLoans.size() - 1) {
+                                                isLast = true;
+                                        }
+                                        CompletableFuture<SendResult<String, Object>>  future = kafkaProducer.sendEODMessage(propConfigs.getLoanAccrualTopic(),
+                                                objectMapper.convertValue(disbursedLoan, LoanModel.class), isLast, eodRunTriggerLoanAccrual);
+
+                                        accrualFutures.add(future);
+                                }
+                        }
+
+                        if (eodRunTriggerOverdraftAccrual != null) {
+                                int counter = 0;
+                                List<OverdraftContractModel> activeOverdraftContracts = overdraftContractRepository.findAllByStatus(OverdraftContractStatus.ACTIVE);
+
+                                for(OverdraftContractModel activeOverdraftContract : activeOverdraftContracts) {
+                                        counter++;
+                                        boolean isLast = false;
+
+                                        if(counter == activeOverdraftContracts.size() - 1) {
+                                                isLast = true;
+                                        }
+
+                                        CompletableFuture<SendResult<String, Object>> future = kafkaProducer.sendEODMessage(propConfigs.getOverdraftAccrualTopic(),
+                                                activeOverdraftContract, isLast, eodRunTriggerOverdraftAccrual);
+
+                                        overdraftAccrualFutures.add(future);
+                                }
+
+                        }
+
+                        // Publish EOD events to Kafka topics
+                        if (eodRunTriggerLoanRepayment != null) {
+                                if(eodRunTriggerLoanAccrual != null) {
+                                        CompletableFuture<Void> allOf = CompletableFuture
+                                                .allOf(accrualFutures.toArray(new CompletableFuture[0]));
+
+                                        allOf.join();
+                                }
+                                List<LoanRepaymentScheduleModel> loansDueForRepayments = loanRepaymentScheduleRepository.findAllUnpaidSchedules();
+
+                                Map<UUID, List<LoanRepaymentScheduleModel>> dueLoanRepaymentsByLoanId = loansDueForRepayments
+                                        .stream()
+                                        .collect(Collectors.groupingBy(LoanRepaymentScheduleModel::getLoanId,
+                                                Collectors.collectingAndThen(Collectors.toList(),
+                                                        list -> list.stream()
+                                                                .sorted(Comparator.comparing(LoanRepaymentScheduleModel::getDueDate))
+                                                                .collect(Collectors.toList()))));
+
+                                int counter = 0;
+
+                                for (Map.Entry<UUID, List<LoanRepaymentScheduleModel>> dueLoanRepaymentByLoanId : dueLoanRepaymentsByLoanId.entrySet()) {
+                                        counter++;
+                                        boolean isLast = false;
+
+                                        if(counter == dueLoanRepaymentsByLoanId.size() - 1) {
+                                                isLast = true;
+                                        }
+                                        kafkaProducer.sendEODMessage(propConfigs.getLoanRepaymentTopic(), dueLoanRepaymentByLoanId.getValue(), isLast, eodRunTriggerLoanRepayment);
+
+
+                                }
+                        }
+
+                        if (eodRunTriggerOverdraftCapitalization != null) {
+                                if(eodRunTriggerOverdraftAccrual != null) {
+                                        CompletableFuture<Void> allOf = CompletableFuture
+                                                .allOf(overdraftAccrualFutures.toArray(new CompletableFuture[0]));
+
+                                        allOf.join();
+                                }
+                                List<OverdraftContractModel> activeOverdraftContracts = overdraftContractRepository.findAllByStatus(OverdraftContractStatus.ACTIVE);
+
+                                int counter = 0;
+                                for(OverdraftContractModel activeOverdraftContract: activeOverdraftContracts) {
+                                        counter++;
+                                        boolean isLast = false;
+
+                                        if(counter == activeOverdraftContracts.size() - 1) {
+                                                isLast = true;
+                                        }
+
+                                        kafkaProducer.sendEODMessage(propConfigs.getOverdraftCapitalizationTopic(), activeOverdraftContract, isLast, eodRunTriggerOverdraftCapitalization);
+                                }
+                        }
+
+                        // run loan performance classification for all loans after all processes
+                        if(disbursedLoans!=null){
+                                disbursedLoans.forEach(loan -> loanPerformance(loan, eodRequestDto.get(0).getCoreBankingDate()));
+                        }
+
+                        systemsAuditUtil.populateSuccessCall(auditLogPublisherService,
+                                "",
+                                "", startTime, "run-eod-service", changedFields.toString(),
+                                auditMetaInfoDto.getDebitAccountLedgers(),
+                                auditMetaInfoDto.getCreditAccountLedgers(),
+                                auditMetaInfoDto.getLoanEntryInformation(),
+                                auditMetaInfoDto.getLoanAmount(), auditMetaInfoDto.getLoanProductName(), null,
+                                null, httpServletRequest);
+
+                } catch (Exception ex) {
+                        log.error("Error executing EodService | runEODService | {}", CommonUtil.getStackTraceAsString(ex, 4));
+                }
         }
 
         private void processScheduledDisbursement(Map<String, String> loanMap,
@@ -218,7 +368,7 @@ public class EODService {
                                 Optional<AccountingEntryDto> accountingEntry = CommonUtil
                                                 .findAccountingEntryByEventName(
                                                                 productResponseDto.getResponseData()
-                                                                                .getAccountingEntry(),
+                                                                                .getAccountingEntries(),
                                                                 AccountEventEnum.InterestAccrual);
 
                                 accountingEntry.get().getAccountingEntryLedgers().forEach(ledger -> {
@@ -280,7 +430,7 @@ public class EODService {
                 });
         }
 
-        private void loanPerformance(LoanModel loan, LocalDate coreBankingDate) {
+        public void loanPerformance(LoanModel loan, LocalDate coreBankingDate) {
 
                 try {
 
@@ -303,7 +453,7 @@ public class EODService {
                                 }
 
                                 PerformanceConfigurationModel performanceConfiguration = performanceConfigurationRepository
-                                        .findWhereStartDpdIsGreaterThanEqualAndEndDpdIsLessThanEqual(dpd, dpd);
+                                        .findWhereStartDpdIsGreaterThanEqualAndEndDpdIsLessThanEqual(dpd);
 
                                 log.info("EodActivitiesService | Loan Performance | Loan ID: {} | DPD: {} | Performance Category: {}",
                                         loan.getLoanId(), dpd, performanceConfiguration);
@@ -311,13 +461,15 @@ public class EODService {
                                 if (performanceConfiguration != null) {
                                         loan.setPerformanceCategoryId(performanceConfiguration.getLm_id());
                                         loan.setPerformanceCategoryName(performanceConfiguration.getLm_name());
+                                        loan.setPerformanceCategoryGroup(performanceConfiguration.getLm_performanceClassification());
                                         loanRepository.save(loan);
                                 }
+
+
                         }
                 } catch(Exception ex) {
                         log.error("Error processing loan performance classifications", ex);
                 }
-
         }
 
 

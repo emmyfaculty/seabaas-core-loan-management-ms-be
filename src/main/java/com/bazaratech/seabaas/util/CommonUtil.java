@@ -3,7 +3,6 @@ package com.bazaratech.seabaas.util;
 import com.bazaratech.seabaas.client.account.opening.AccountOpeningRequestDto;
 import com.bazaratech.seabaas.client.account.retriever.AccountRetrieverClient;
 import com.bazaratech.seabaas.client.account.retriever.AccountRetrieverResponseDto;
-import com.bazaratech.seabaas.client.auth.*;
 import com.bazaratech.seabaas.client.customer.management.CustomerManagementClient;
 import com.bazaratech.seabaas.client.customer.management.CustomerProfileResponseDto;
 import com.bazaratech.seabaas.client.customer.management.CustomerProfileRetrieverService;
@@ -18,6 +17,7 @@ import com.bazaratech.seabaas.client.user.UserProfileDto;
 import com.bazaratech.seabaas.configs.PropConfigs;
 import com.bazaratech.seabaas.dto.*;
 import com.bazaratech.seabaas.dto.request.ImpactedLedgerDto;
+import com.bazaratech.seabaas.dto.response.LoanContractResponseBodyDto;
 import com.bazaratech.seabaas.dto.request.Personalization;
 import com.bazaratech.seabaas.dto.request.RequestBodyWrapperDto;
 import com.bazaratech.seabaas.dto.response.*;
@@ -116,12 +116,6 @@ public class CommonUtil {
     public static final int DAY_VALUE = 1;
 
     public static final int DECIMAL_RESOLUTION = 10;
-    public static final int LARGE_DECIMAL_RESOLUTION = 6;
-    public static final String CUSTOMER_CATEGORY = "Individual";
-    public static final String WAIVER_REQUEST_AUTHORITY = "INITIATE_LOAN_WAIVER_REQUESTS";
-    public static final String AUTHORIZE_WAIVER_REQUEST_AUTHORITY = "AUTHORIZE_LOAN_WAIVER_REQUESTS";
-    public static final String REVIEW_LOAN_MODIFICATION_REQUEST_AUTHORITY = "AUTHORIZE_CREDIT_PRODUCT_CREATION_OR_MODIFICATION_OR_RE_AND_DE_ACTIVATION_REQUESTS";
-
     public static final int maxPercent = 100;
     static LoanResponseBodyDto loanResponse = new LoanResponseBodyDto();
     private static final ObjectMapper mapper = new ObjectMapper().registerModule(new JavaTimeModule());
@@ -141,9 +135,6 @@ public class CommonUtil {
     private final AccountRetrieverClient accountRetrieverClient;
     private final CustomerManagementClient customerManagementClient;
     private final ChargeService chargeService;
-    private final AuthTokenValidatorClient authTokenValidatorClient;
-    private final AuthTokenValidatorService authTokenValidatorService;
-    private final UserAuthenticatorClient authenticateUser;
     private final EmailNotificationsRepository emailNotificationsRepository;
     private final ConsumedPortfolioRepo consumedPortfolioRepo;
 
@@ -300,8 +291,12 @@ public class CommonUtil {
         UserProfileDto userProfile = getCurrentUserProfile();
         Collection<LoanTranchModel> populatedTranchModelList = new ArrayList<>();
         LoanTranchModel tranchRequest;
-        List<LoanTranchModel> tranchModels = loanTranchRepository.findAllByRequestId(loanRequest.getRequestId());
 
+        // credit line do not have disbursement, so we skip formulation of tranches
+        if (loanRequest.isCreditLine()) {
+            return null;
+        }
+        List<LoanTranchModel> tranchModels = loanTranchRepository.findAllByRequestId(loanRequest.getRequestId());
         if (loanRequest.isTranchedDisbursementEnabled()) {
             if (tranchModels == null || tranchModels.isEmpty()) {
                 return null;
@@ -543,6 +538,31 @@ public class CommonUtil {
         return branchName;
     }
 
+    public BigDecimal getSumOfLoanContractsByCreditLine(final UUID creditLineId) {
+
+        List<LoanModel> loanContracts = loanRepository.findAllByCreditLineId(creditLineId);
+
+        BigDecimal sumOfContracts = BigDecimal.ZERO;
+        for (LoanModel loanContract : loanContracts) {
+            try {
+                String accessToken = CommonUtil.getCurrentUserToken();
+                ResponseEntity<AccountRetrieverResponseDto> accountdetails =
+                        accountRetrieverClient.fetchAccountDetails(loanContract.getLoanAccount(), CommonUtil.prependBearerToAccessToken(accessToken));
+
+                if (accountdetails.getBody() == null || accountdetails.getBody().getValue() == null ||
+                        accountdetails.getBody().getValue().getAvailableBalance() == null) {
+                    log.error("Exception occurred while processing the account balance for loan account [{}] . Account response is missing account balance attribute", loanContract.getLoanAccount());
+                    throw new InternalErrorException("Exception occurred while processing the account balance for loan account [{"+loanContract.getLoanAccount()+"}] . Account response is missing account balance attribute");
+                }
+                sumOfContracts.add(accountdetails.getBody().getValue().getAvailableBalance());
+            } catch (Exception e) {
+                log.error("CorporateLoanService | createLoanRequest | Exception Querying Loan Account: {}", e.getLocalizedMessage());
+                throw new InternalErrorException("An error occurred while fetching loan balance from the loan account. " + e.getLocalizedMessage());
+            }
+        }
+        return sumOfContracts;
+    }
+
     public static boolean hasAnyDueDisbursement(LoanRequestModel loanRequest) {
         return (loanRequest.getTranches().stream()
                 .anyMatch(disbursement -> (disbursement != null && disbursement.getScheduledDisbursementDate() != null
@@ -614,13 +634,44 @@ public class CommonUtil {
         try {
             additionalFacilityDetailsRepo.findByRequestId(existingLoan.getLoanId())
                     .forEach(additionalDetails -> loanResponse.setAdditionalFacilityDetails(additionalDetails));
-
         } catch (Exception e) {
-            log.error("CommonUtil | getLoanResponseBodyDto | additionalFacilityDetailsRepo | Exception: {}",
-                    e.getLocalizedMessage());
+            log.error("CommonUtil | getLoanResponseBodyDto | additionalFacilityDetailsRepo | Exception: {}", e.getLocalizedMessage());
         }
 
+        try {
+            BigDecimal sumOfApprovedLoanContracts = getSumOfLoanContractsByCreditLine(existingLoan.getLoanId());
+            loanResponse.setLoanContracts(getLoanContractResponseBodyWrapperDto(existingLoan, sumOfApprovedLoanContracts));
+        } catch (Exception exception) {
+            log.error("CommonUtil | getLoanResponseBodyDto | adding loan contracts to LoanResponseBody | Exception: {}", exception.getLocalizedMessage());
+        }
         return loanResponse;
+    }
+
+    public LoanContractResponseBodyWrapperDto getLoanContractResponseBodyWrapperDto(LoanModel existingLoan, BigDecimal sumOfApprovedLoanContracts) {
+
+        List<LoanModel> loanContracts = loanRepository.findAllByCreditLineId(existingLoan.getLoanId());
+        List<LoanRequestModel> loanRequestContracts = loanRequestRepository.findAllByCreditLineIdAndLoanRequestType(existingLoan.getLoanId(), LoanRequestType.BOOKING);
+
+        List<LoanContractResponseBodyDto> loanContractResponseBodyWrapperDtoList = Stream.concat(
+                loanContracts.stream()
+                        .map(loanContractModel -> {
+                            LoanContractResponseBodyDto loanContractResponseBody = new LoanContractResponseBodyDto();
+                            BeanUtils.copyProperties(loanContractModel, loanContractResponseBody);
+                            return loanContractResponseBody;
+                        }),
+                loanRequestContracts.stream()
+                        .map(loanRequestModel -> {
+                            LoanContractResponseBodyDto loanContractResponseBody = new LoanContractResponseBodyDto();
+                            BeanUtils.copyProperties(loanRequestModel, loanContractResponseBody);
+                            return loanContractResponseBody;
+                        })).collect(Collectors.toList());
+
+        LoanContractResponseBodyWrapperDto loanContractResponseBodyWrapper = new LoanContractResponseBodyWrapperDto();
+        loanContractResponseBodyWrapper.setLoanContracts(loanContractResponseBodyWrapperDtoList);
+        loanContractResponseBodyWrapper.setGlobalLimit(existingLoan.getPrincipal());
+        loanContractResponseBodyWrapper.setOutstandingBalance(existingLoan.getPrincipal().subtract(sumOfApprovedLoanContracts));
+        loanContractResponseBodyWrapper.setTotalApprovedAmount(sumOfApprovedLoanContracts);
+        return loanContractResponseBodyWrapper;
     }
 
     public LoanResponseBodyDto getLoanResponseBodyDto(LoanRequestModel existingLoanRequest) {
@@ -953,7 +1004,7 @@ public class CommonUtil {
             if (product != null && product.getResponseData() != null) {
                 accountOpeningRequestDto.setProductCode(product.getResponseData().getCode());
 
-                List<AccountingEntryDto> accountingEntries = product.getResponseData().getAccountingEntry();
+                List<AccountingEntryDto> accountingEntries = product.getResponseData().getAccountingEntries();
 
                 if (accountingEntries != null) {
                     AccountingEntryDto.Ledger disbursementLedger = accountingEntries.stream()
@@ -975,21 +1026,18 @@ public class CommonUtil {
 
                     AccountRetrieverResponseDto.AccountValue account;
 
-                    // Only call CAMS for account details if not already captured in add parent
-                    // ledger if it's not in the parent
-                    if (disbursementLedger.getParentLedgerId() == null || disbursementLedger.getAccountUUID() == null) {
+                    ResponseEntity<AccountRetrieverResponseDto> accountDetails = accountRetrieverClient
+                            .fetchAccountDetails(disbursementLedger.getAccountNumber(),
+                                    prependBearerToAccessToken(getCurrentUserToken()));
 
-                        ResponseEntity<AccountRetrieverResponseDto> accountDetails = accountRetrieverClient
-                                .fetchAccountDetails(disbursementLedger.getAccountNumber(),
-                                        prependBearerToAccessToken(getCurrentUserToken()));
+                    account = accountDetails.getBody().getValue();
 
-                        account = accountDetails.getBody().getValue();
+                    accountOpeningRequestDto.setSubLedgerId(account.getAccountUUID().toString());
 
-                        accountOpeningRequestDto.setSubLedgerId(account.getAccountUUID().toString());
+                    accountOpeningRequestDto.setParentLedgerId(account.getParentLedgerId().toString());
 
-                        accountOpeningRequestDto.setParentLedgerId(account.getParentLedgerId().toString());
+                    accountOpeningRequestDto.setParentLedgerCode(account.getParentLedgerCode());
 
-                    }
                 }
             }
         } catch (Exception ex) {
@@ -1382,23 +1430,28 @@ public class CommonUtil {
 
     @Nullable
     public List<String> getCustomerNotificationEmailAddresses(RequestBodyWrapperDto request) {
-        List<String> notificationEmails = null;
+        List<String> notificationEmails;
         try {
             if (Boolean.TRUE.equals(request.getLoan().getIsDisburseNotificationReq())) {
-                if (request.getLoan().getEmails() == null) {
+                if (request.getLoan().getEmails() == null || request.getLoan().getEmails().isEmpty()) {
                     ResponseEntity<CustomerProfileResponseDto> response = customerManagementClient.fetchCustomerProfile(
                             request.getLoan().getCustomerId(), "Bearer " + CommonUtil.getCurrentUserToken());
                     if (response.getStatusCode().is2xxSuccessful() && response.getBody() != null) {
-                        notificationEmails = Optional.ofNullable(response.getBody().getCustomerProfile())
+                        Optional<ProfileDto> profileDtoOptional = Optional.ofNullable(response.getBody().getCustomerProfile())
                                 .map(CustomerProfileResponseDto.CustomerProfileDto::getCustomer_profiles)
                                 .filter(profiles -> profiles != null && !profiles.isEmpty())
-                                .flatMap(profiles -> Optional.ofNullable(profiles.get(0)))
-                                .map(ProfileDto::getEmail)
-                                .map(Arrays::asList)
-                                .orElse(null);
+                                .flatMap(profiles -> Optional.ofNullable(profiles.get(0)));
+
+                        if (profileDtoOptional.isPresent()) {
+                            ProfileDto profile = profileDtoOptional.get();
+                            notificationEmails = Collections.singletonList(CommonUtil.containsValidEmail(profile.getEmail()) ?
+                                    profile.getEmail() : CommonUtil.containsValidEmail(profile.getEmailAddress()) ? profile.getEmailAddress()
+                                    : CommonUtil.containsValidEmail(profile.getMailingAddress()) ? profile.getMailingAddress() : null);
+                            return notificationEmails;
+                        }
                     }
                 } else {
-                    notificationEmails = request.getLoan().getEmails();
+                    return request.getLoan().getEmails();
                 }
             }
         } catch (Exception exception) {
@@ -1406,7 +1459,7 @@ public class CommonUtil {
                     "CommonUtil | getCustomerNotificationEmailAddresses | Exception occurred fetching customer profile: {}",
                     exception.getLocalizedMessage());
         }
-        return notificationEmails;
+        return null;
     }
 
     public static long getRemainingTenorInDays(LoanModel loanModel,

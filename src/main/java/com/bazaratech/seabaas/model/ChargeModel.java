@@ -76,4 +76,7 @@ public class ChargeModel implements Serializable {
 
     @Column(name = "lm_loan_id")
     private UUID loanId;
+
+    @Column(name = "lm_is_deleted")
+    private boolean isDeleted;
 }

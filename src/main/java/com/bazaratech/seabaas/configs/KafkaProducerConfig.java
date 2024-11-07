@@ -18,18 +18,23 @@ import java.util.Map;
 @Slf4j
 @Configuration
 public class KafkaProducerConfig {
-
+@Autowired
+PropConfigs propConfigs;
     @Bean
-    public ProducerFactory<String, String> producerFactory() {
+    public ProducerFactory<String, Object> producerFactory() {
         Map<String, Object> configProps = new HashMap<>();
-        configProps.put(ProducerConfig.BOOTSTRAP_SERVERS_CONFIG, "${spring.kafka.producer.bootstrap-servers}");
+        configProps.put(ProducerConfig.BOOTSTRAP_SERVERS_CONFIG, propConfigs.getBootStrapServers());
         configProps.put(ProducerConfig.KEY_SERIALIZER_CLASS_CONFIG, StringSerializer.class);
         configProps.put(ProducerConfig.VALUE_SERIALIZER_CLASS_CONFIG, JsonSerializer.class);
+        configProps.put(ProducerConfig.ACKS_CONFIG, "all");
+        configProps.put(ProducerConfig.ENABLE_IDEMPOTENCE_CONFIG, "true");  // Important for transactions
+//        configProps.put(ProducerConfig.TRANSACTIONAL_ID_CONFIG, "eoc-id");
+
         return new DefaultKafkaProducerFactory<>(configProps);
     }
 
     @Bean
-    public KafkaTemplate<String, String> kafkaTemplate() {
+    public KafkaTemplate<String, Object> kafkaTemplate() {
         return new KafkaTemplate<>(producerFactory());
     }
 
