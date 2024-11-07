@@ -299,9 +299,13 @@ public class LoanLiquidationService {
                 loanLiquidationModel.setTotalPaidPenalty(repaidAmountsDto.getRepaidPenalty());
                 loanLiquidationModel.setTotalPaidInterest(repaidAmountsDto.getRepaidInterest());
 
+
+
+                commonUtil.closePaidOffLoans(loan.getLoanId(), loan.getLoanAccount());
                 loan.setStatus(LoanStatus.CLOSED_PAID_OFF);
                 loan.setApplicationStage(LoanActivityState.CLOSED);
                 loan.setLoanRequestType(LoanRequestType.FULL_LIQUIDATION);
+
                 loanRepository.save(loan);
                 updateAndStoreLoanRequest(loanLiquidationModel.getLoanRequestId(), LoanStatus.APPROVED,
                         LoanActivityState.APPROVED, userProfileDto);
