@@ -2,8 +2,6 @@ package com.bazaratech.seabaas.services;
 
 import com.bazaratech.seabaas.client.account.fundsmanagement.*;
 
-import com.bazaratech.seabaas.client.customer.management.CustomerProductDto;
-import com.bazaratech.seabaas.client.customer.management.CustomerProfileResponseDto;
 import com.bazaratech.seabaas.client.customer.management.CustomerProfileRetrieverService;
 
 import com.bazaratech.seabaas.client.user.UserProfileDto;
@@ -922,52 +920,6 @@ public class EODLoanRepaymentService {
                 }
         }
 
-
-        private void placeLiensForLoanOutstanding(BigDecimal outstandingAmount, LocalDate coreBankingDate, LoanModel loan, LoanRepaymentScheduleModel schedule) {
-
-                if(schedule.getLienId() == null) {
-
-                        PlaceLienRequestDto placeLienRequestDto = PlaceLienRequestDto.builder()
-                                .accountNo(loan.getRepaymentAcct())
-                                .lienAmount(outstandingAmount)
-                                .lienPurpose(String.format("Loan Repayment Recovery Lien for Loan %s on schedule %s", loan.getLoanAccount(), schedule.getId()))
-                                .requestedBy(SYSTEM_NAME)
-                                .transactionDate(coreBankingDate.toString())
-                                .branchCode(loan.getRelationshipOfficerBranch())
-                                .build();
-
-
-                        PlaceLienResponseDto placeLienResponseDto =  lienManagementService.placeLien(placeLienRequestDto, schedule);
-
-                        if(placeLienResponseDto != null) {
-                                if(placeLienResponseDto.isSuccess()) {
-                                        schedule.setLienId(placeLienResponseDto.getValue().getActiveLienRequestId());
-                                }
-                        }
-                }
-        }
-
-
-        private void removeLienBeforeRepayment(LoanRepaymentScheduleModel schedule, UserProfileDto userProfile) {
-
-                if(schedule.getLienId() != null) {
-
-                        RemoveLienRequestDto removeLienRequestDto = RemoveLienRequestDto.builder()
-                                .activeLienRequestId(schedule.getLienId())
-                                .branchCode(userProfile.getBranch() != null ? userProfile.getBranch() : "HQ")
-                                .deletedBy(SYSTEM_NAME)
-                                .build();
-
-
-                        RemoveLienResponseDto removeLienResponseDto =  lienManagementService.removeLien(removeLienRequestDto, schedule);
-
-                        if(removeLienResponseDto != null) {
-                                if(removeLienResponseDto.isSuccess()) {
-                                        schedule.setLienId(null);
-                                }
-                        }
-                }
-        }
 
         /////////////////////////////////////////////////////////////////////////////////////////////////////////
 
