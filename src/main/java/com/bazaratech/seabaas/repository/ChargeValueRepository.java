@@ -1,7 +1,11 @@
 package com.bazaratech.seabaas.repository;
 
 import com.bazaratech.seabaas.model.ChargeValueModel;
+import jakarta.transaction.Transactional;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 import java.util.List;
 import java.util.Optional;
@@ -9,8 +13,16 @@ import java.util.UUID;
 
 @Repository
 public interface ChargeValueRepository extends JpaRepository<ChargeValueModel, UUID> {
-    Optional<ChargeValueModel> findByChargeId(UUID chargeId);
-    List<ChargeValueModel> findAllByChargeId(UUID chargeId);
-    void deleteAllByChargeId(UUID chargeId);
-    void deleteByChargeValueIdAndChargeId(UUID chargeValueId, UUID chargeId);
+    Optional<ChargeValueModel> findByChargeIdAndIsDeleted(UUID chargeId, boolean isDeleted);
+    List<ChargeValueModel> findAllByChargeIdAndIsDeleted(UUID chargeId, boolean isDeleted);
+
+    @Transactional
+    @Modifying
+    @Query("UPDATE ChargeValueModel c SET c.isDeleted = true WHERE c.chargeId = :chargeId")
+    int markAsDeletedAllByChargeId(@Param("chargeId") UUID chargeId);
+
+    @Transactional
+    @Modifying
+    @Query("UPDATE ChargeValueModel c SET c.isDeleted = true WHERE c.chargeId = :chargeId AND c.chargeValueId = :chargeValueId")
+    int markAsDeletedByChargeValueIdAndChargeId(@Param("chargeValueId") UUID chargeValueId, @Param("chargeId") UUID chargeId);
 }

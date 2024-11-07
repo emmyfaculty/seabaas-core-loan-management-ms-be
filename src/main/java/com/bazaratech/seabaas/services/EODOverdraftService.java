@@ -127,7 +127,7 @@ public class EODOverdraftService {
         }
 
         public void overdraftEODAccrualActivities(List<OverdraftContractModel> activeOverdraftContracts,
-                        EODRunTriggerDto eodRunTriggerDtoAccrual) {
+                                                  EODRunTriggerDto eodRunTriggerDtoAccrual, Boolean isLast) {
 
                 // check for expired overdraft contracts and set to expired
                 for (OverdraftContractModel overdraftContract : activeOverdraftContracts) {
@@ -142,16 +142,16 @@ public class EODOverdraftService {
                 }
 
                 if (eodRunTriggerDtoAccrual != null) {
-                        processOverdraftEODAccrualActivities(eodRunTriggerDtoAccrual);
+                        processOverdraftEODAccrualActivities(eodRunTriggerDtoAccrual, isLast);
 
                 }
         }
 
         public void overdraftEODCapitalizationActivities(List<OverdraftContractModel> activeOverdraftContracts,
-                        EODRunTriggerDto eodRunTriggerDtoCap) {
+                                                         EODRunTriggerDto eodRunTriggerDtoCap, Boolean isLast) {
 
                 if (eodRunTriggerDtoCap != null) {
-                        processOverdraftEODCapitalizationActivities(eodRunTriggerDtoCap);
+                        processOverdraftEODCapitalizationActivities(eodRunTriggerDtoCap, isLast);
 
                 }
 
@@ -159,7 +159,7 @@ public class EODOverdraftService {
 
         /////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-        public void processOverdraftEODCapitalizationActivities(EODRunTriggerDto eodRunTriggerDtoCap) {
+        public void processOverdraftEODCapitalizationActivities(EODRunTriggerDto eodRunTriggerDtoCap, Boolean isLast) {
 
                 List<OverdraftSessionModel> activeOverdraftSessions = overdraftSessionRepository
                                 .findAllByStatus("ACTIVE");
@@ -176,7 +176,7 @@ public class EODOverdraftService {
 
                 for (OverdraftSessionModel overdraftSession : activeOverdraftSessions) {
                         CompletableFuture<Void> future = eodAsyncExecutor.submitCompletable(() -> {
-                                boolean executorIsLast = activeOverdraftSessions.size() - 1 == countCap[0];
+                                boolean executorIsLast = isLast || (activeOverdraftSessions.size() - 1 == countCap[0] && activeOverdraftSessions.size() > 1);
                                 EODOverdraftLogObjectDto eodLogObjectDtoCap = new EODOverdraftLogObjectDto();
 
                                 OverdraftContractModel overdraftContract = overdraftContractRepository
@@ -289,7 +289,7 @@ public class EODOverdraftService {
 
         }
 
-        public void processOverdraftEODAccrualActivities(EODRunTriggerDto eodRunTriggerDtoAccrual) {
+        public void processOverdraftEODAccrualActivities(EODRunTriggerDto eodRunTriggerDtoAccrual, Boolean isLast) {
 
                 List<OverdraftSessionModel> activeOverdraftSessions = overdraftSessionRepository
                                 .findAllByStatus("ACTIVE");
@@ -311,7 +311,7 @@ public class EODOverdraftService {
 
                                 OverdraftSessionModel overdraftSessionModel = overdraftSession;
 
-                                boolean executorIsLast = activeOverdraftSessions.size() - 1 == count[0];
+                                boolean executorIsLast = isLast || (activeOverdraftSessions.size() - 1 == count[0] && activeOverdraftSessions.size() > 1);
                                 EODOverdraftLogObjectDto eodLogObjectDto = new EODOverdraftLogObjectDto();
 
                                 overdraftSessionModel = updateOverdraftTenorExpiryStateBasedOnRolloverSpecification(
@@ -1127,7 +1127,7 @@ public class EODOverdraftService {
                         ProductResponseDto productResponseDto = productDetails
                                         .retrieveProductDetails(overdraft.getProductId());
                         Optional<AccountingEntryDto> accountingEntry = CommonUtil.findAccountingEntryByEventName(
-                                        productResponseDto.getResponseData().getAccountingEntry(),
+                                        productResponseDto.getResponseData().getAccountingEntries(),
                                         AccountEventEnum.InterestAccrual);
 
                         accountingEntry.get().getAccountingEntryLedgers().forEach(ledger -> {
@@ -1203,7 +1203,7 @@ public class EODOverdraftService {
                         ProductResponseDto productResponseDto = productDetails
                                         .retrieveProductDetails(overdraft.getProductId());
                         Optional<AccountingEntryDto> accountingEntry = CommonUtil.findAccountingEntryByEventName(
-                                        productResponseDto.getResponseData().getAccountingEntry(),
+                                        productResponseDto.getResponseData().getAccountingEntries(),
                                         AccountEventEnum.PenaltyAccrual);
 
                         accountingEntry.get().getAccountingEntryLedgers().forEach(ledger -> {
