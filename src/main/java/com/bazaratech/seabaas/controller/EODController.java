@@ -3,12 +3,10 @@ package com.bazaratech.seabaas.controller;
 import com.bazaratech.seabaas.client.user.RetrieveUserDetailsService;
 import com.bazaratech.seabaas.dto.request.EODRunTriggerDto;
 import com.bazaratech.seabaas.dto.response.EODResponseDto;
-import com.bazaratech.seabaas.enums.DisbursementStatusEnum;
 import com.bazaratech.seabaas.enums.LoanStatus;
 import com.bazaratech.seabaas.enums.OverdraftContractStatus;
 import com.bazaratech.seabaas.model.EODAccrualRecordModel;
 import com.bazaratech.seabaas.model.EODRepaymentRecordModel;
-import com.bazaratech.seabaas.model.LoanModel;
 import com.bazaratech.seabaas.repository.EODAccrualRecordRepository;
 import com.bazaratech.seabaas.repository.EODRepaymentRecordRepository;
 import com.bazaratech.seabaas.repository.LoanRepaymentScheduleRepository;
@@ -41,7 +39,6 @@ import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
-import java.time.LocalDate;
 import java.util.*;
 
 @Tag(name = "EOD", description = "End of day services API")
@@ -103,7 +100,6 @@ public class EODController {
 
 
         eodService.runEODService(httpServletRequest, loanMap, eodRequestDto);
-        //eodService.runNewEODService(httpServletRequest, loanMap, eodRequestDto);
 
 
         EODResponseDto eodResponseDto = new EODResponseDto();
@@ -126,31 +122,6 @@ public class EODController {
     public ResponseEntity<List<EODRepaymentRecordModel>> getInterestRecords(
             HttpServletRequest httpServletRequest) {
         return ResponseEntity.ok(eodRepaymentRecordRepository.findAll());
-    }
-
-    // added for testing
-    @GetMapping(value = "/initiate-categorisation",produces = MediaType.APPLICATION_JSON_VALUE)
-    public List<String> initiateCapitalization(
-            HttpServletRequest httpServletRequest) {
-
-            List<LoanModel> disbursedLoans = loanRepository.findAllByStatus(LoanStatus.DISBURSED);
-            //List<LoanModel> disbursedLoans = loanRepository.findAll();
-
-            List<String> response = new ArrayList<>();
-            response.add("Initiating categorization for" + disbursedLoans.size() + " loans");
-
-            for (LoanModel loan : disbursedLoans) {
-                try {
-                    eodService.loanPerformance(loan, LocalDate.now());
-                    response.add("Categorizing loan: " );
-                } catch (Exception e) {
-                    log.error("Error categorizing loan: " + loan.getLoanId(), e);
-                    response.add("Error categorizing loan: " + e.getMessage()  + loan.getLoanId());
-                }
-                
-            }
-
-        return response;
     }
 
 

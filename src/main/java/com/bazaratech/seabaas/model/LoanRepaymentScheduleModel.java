@@ -9,10 +9,10 @@ import lombok.Setter;
 import org.hibernate.annotations.GenericGenerator;
 
 import java.io.Serializable;
-import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.UUID;
+import java.math.BigDecimal;
 
 /**
  *
@@ -146,9 +146,6 @@ public class LoanRepaymentScheduleModel implements Serializable {
 
     @Column(name = "lm_is_deleted")
     private boolean isDeleted;
-
-    @Column(name = "lm_lien_id")
-    private UUID lienId;
 
     @Transient
     private String currency;

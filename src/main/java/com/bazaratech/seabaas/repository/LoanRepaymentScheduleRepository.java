@@ -31,7 +31,6 @@ public interface LoanRepaymentScheduleRepository extends JpaRepository<LoanRepay
     @Query("from LoanRepaymentScheduleModel where loanId = ?1 and scheduleStartDate <= ?2 AND paymentStatus = ?3 and isDeleted = false ORDER BY dueDate ASC")
     List<LoanRepaymentScheduleModel> findByLoanIdAndScheduleStartDateAndPaymentStatus(UUID loanId, LocalDate scheduleStartDate, LoanRepaymentStatus paymentStatus);
 
-
     @Query(value = """
             SELECT lrsm.* FROM lm_loan_repayment_schedule lrsm LEFT JOIN lm_loan lm ON lrsm.lm_loan_id = lm.lm_id
                 WHERE lrsm.lm_payment_status IN ('DUE', 'LATE', 'PARTIALLY_PAID')
@@ -67,7 +66,7 @@ public interface LoanRepaymentScheduleRepository extends JpaRepository<LoanRepay
     Optional<LoanRepaymentScheduleModel> findOldestUnpaidSchedule(UUID loanId);
 
     @Query("SELECT lr FROM LoanRepaymentScheduleModel lr  WHERE lr.paymentStatus IN ('LATE', 'DUE', 'PARTIALLY_PAID') AND lr.loanId = :loanId AND isDeleted = false AND lr.dueDate < :todayDate order by lr.dueDate ASC limit 1")
-    Optional<LoanRepaymentScheduleModel> findOldestDueUnpaidSchedule(@Param("loanId") UUID loanId, @Param("todayDate")LocalDate todayDate);
+    List<LoanRepaymentScheduleModel> findOldestDueUnpaidSchedule(@Param("loanId") UUID loanId, @Param("todayDate")LocalDate todayDate);
 
     @Query("from LoanRepaymentScheduleModel where loanId = ?1 and isDeleted = false order by dueDate desc limit 1")
     LoanRepaymentScheduleModel findLastRepaymentSchedule(UUID loanId);

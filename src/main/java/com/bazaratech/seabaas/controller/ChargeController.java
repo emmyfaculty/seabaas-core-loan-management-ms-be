@@ -118,13 +118,12 @@ public class ChargeController {
             @ApiResponse(responseCode = "400", content = {@Content(schema = @Schema())}),
             @ApiResponse(responseCode = "401", description = "Unauthorized", content = {@Content(schema = @Schema())})
     })
-    @PatchMapping(value = "/{loanId}/bulk", consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
+    @PatchMapping(value = "/{loanId}", consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<List<ChargeResponseDto>> updateChargesInBulk(@PathVariable(value = "loanId", required = true) UUID loanId,
                                                                        @RequestParam(value = "isRequest", required = true) Boolean isRequest,
-                                                                       @RequestBody @Valid ChargeRequestDtoWrapper chargeRequestDtoWrapper,
-                                                                       @RequestParam(value = "accountEventType", required = true) AccountEventEnum accountEventEnum) {
+                                                                       @RequestBody @Valid ChargeRequestDtoWrapper chargeRequestDtoWrapper) {
 
-        return ResponseEntity.ok(chargeService.updateChargesInBulkByLoanId(chargeRequestDtoWrapper.getCharges(), loanId, isRequest, accountEventEnum));
+        return ResponseEntity.ok(chargeService.updateChargesInBulkByLoanId(chargeRequestDtoWrapper.getCharges(), loanId, isRequest));
     }
 
     @Operation(summary = "Delete charge by chargeId")

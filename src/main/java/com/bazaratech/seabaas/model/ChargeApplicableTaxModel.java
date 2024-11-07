@@ -63,7 +63,4 @@ public class ChargeApplicableTaxModel implements Serializable {
     @Column(name = "lm_charge_id")
     @NotNull
     private UUID chargeId;
-
-    @Column(name = "lm_is_deleted")
-    private boolean isDeleted;
 }

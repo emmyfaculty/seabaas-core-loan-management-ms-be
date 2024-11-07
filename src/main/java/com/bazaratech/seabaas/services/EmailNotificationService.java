@@ -12,6 +12,7 @@ import com.bazaratech.seabaas.dto.response.EmailNotificationResponseDto;
 import com.bazaratech.seabaas.dto.response.ResponseBodyWrapperDto;
 import com.bazaratech.seabaas.dto.response.ResponseStatusDto;
 import com.bazaratech.seabaas.enums.*;
+import com.bazaratech.seabaas.exceptions.BadRequestException;
 import com.bazaratech.seabaas.model.LoanModel;
 import com.bazaratech.seabaas.model.LoanRequestModel;
 import com.bazaratech.seabaas.model.LoanRestructuring;
@@ -39,6 +40,7 @@ import org.springframework.security.core.context.SecurityContext;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 import java.math.BigDecimal;
+import java.time.LocalDateTime;
 import java.util.*;
 import java.util.concurrent.CompletableFuture;
 
@@ -109,6 +111,30 @@ public class EmailNotificationService {
         this.emailNotificationsRepository = emailNotificationsRepository;
     }
 
+    private static LocalDateTime getNextNotificationDate(LoanTenorPeriod period, Integer number) {
+        LocalDateTime nextDate;
+        switch (period) {
+            case HOURS:
+                nextDate = LocalDateTime.now().plusHours(number);
+                break;
+            case DAYS:
+                nextDate = LocalDateTime.now().plusDays(number);
+                break;
+            case WEEKS:
+                nextDate = LocalDateTime.now().plusWeeks(number);
+                break;
+            case MONTHS:
+                nextDate = LocalDateTime.now().plusMonths(number);
+                break;
+            case YEARS:
+                nextDate = LocalDateTime.now().plusYears(number);
+                break;
+            default:
+                throw new BadRequestException("Invalid duration: " + period);
+        }
+        return nextDate;
+    }
+
     @Async("asyncTaskExecutor")
     public void sendEmailNotificationOnSuccessfulLoanApprovalAction(LoanModel loan) {
 
@@ -145,18 +171,19 @@ public class EmailNotificationService {
                                 .build();
                         recipientEmails.add(personalization);
                     }
-
-                    for (UserProfileDto userProfileDto : users) {
-                        Personalization personalization = Personalization.builder()
-                                .name(String.format("%s%S", userProfileDto.getFirstname(), userProfileDto.getLastname()))
-                                .address(userProfileDto.getEmail())
-                                .build();
-                        recipientEmails.add(personalization);
+                    if (users.length > 0) {
+                        for (UserProfileDto userProfileDto : users) {
+                            Personalization personalization = Personalization.builder()
+                                    .name(String.format("%s%S", userProfileDto.getFirstname(), userProfileDto.getLastname()))
+                                    .address(userProfileDto.getEmail())
+                                    .build();
+                            recipientEmails.add(personalization);
+                        }
                     }
 
                     LoanOutstandingBalanceDto loanOutstandingBalanceDto = loanOutstandingBalanceCalculator.calculate(loan, true);
                     BigDecimal totalLoanRepaymentAmount = loan.getPrincipal().add(loanOutstandingBalanceDto.getTotalFullTermInterest());
-                    if (!recipientEmails.isEmpty() & !totalLoanRepaymentAmount.equals(BigDecimal.ZERO)) {
+                    if (recipientEmails.size() > 0 & !totalLoanRepaymentAmount.equals(BigDecimal.ZERO)) {
                         JSONObject requestData = new JSONObject();
 
                         requestData.put("customerAccountNumber", loan.getDisburseAcct());
@@ -418,7 +445,7 @@ public class EmailNotificationService {
                 StringBuilder userIds = new StringBuilder().append(loanRequest.getCreatedById()).append(",").append(loanRequest.getReviewedById());
                 UserProfileDto[] users = retrieveAllUsersByUserIdsService.fetchAllUsersByUsersIds(userIds.toString(), accessToken);
 
-                if (users != null || loanRequest.getEmails() != null) {
+                if (users != null && loanRequest.getEmails() != null) {
 
                     List<Personalization> recipientEmails = new LinkedList<>();
                     List<String> emails = new ArrayList<>();
@@ -436,7 +463,7 @@ public class EmailNotificationService {
                                 .build();
                         recipientEmails.add(personalization);
                     }
-                    if (users != null) {
+                    if (users.length > 0) {
                         for (UserProfileDto userProfileDto : users) {
                             Personalization personalization = Personalization.builder()
                                     .name(String.format("%s%S", userProfileDto.getFirstname(), userProfileDto.getLastname()))

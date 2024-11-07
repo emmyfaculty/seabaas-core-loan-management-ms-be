@@ -11,6 +11,4 @@ public class ProfileDto {
 
     private String sms;
     private String email;
-    private String emailAddress;
-    private String mailingAddress;
 }

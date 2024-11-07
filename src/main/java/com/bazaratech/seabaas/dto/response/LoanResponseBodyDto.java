@@ -50,5 +50,4 @@ public class LoanResponseBodyDto {
     private List<SupportingDocumentDto> supportingDocuments;
     private DisbursementTrancheResponseDto disbursementTranches;
     private AdditionalFacilityDetailsModel additionalFacilityDetails;
-    private LoanContractResponseBodyWrapperDto loanContracts;
 }

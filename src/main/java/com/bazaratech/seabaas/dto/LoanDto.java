@@ -6,6 +6,7 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.NotNull;
 import lombok.Getter;
 import lombok.Setter;
+
 import java.math.BigDecimal;
 import java.math.BigInteger;
 import java.sql.Timestamp;
@@ -84,14 +85,11 @@ public class LoanDto {
     private String reviewer;
     private String relationshipOfficer;
     private String relationshipOfficerName;
-    private String relationshipOfficerEmail;
     private String reviewerComment;
     private Timestamp customStartDate;
     private String customTenor;
     private LoanCustomTenorPeriod customTenorDuration;
     private boolean tranchedDisbursementEnabled;
-    private Boolean isCreditLine = Boolean.FALSE;
-    private Boolean isLoanContract = Boolean.FALSE;
     private TranchMethodEnum applicableTranchMethod;
     private Collection<DisbursementTranche> disbursementTranches;
     private InterestValueEffectiveDateEnum interestValueEffectiveDate;
@@ -111,7 +109,6 @@ public class LoanDto {
     private Boolean initiateDisbursement = true;
     private Boolean isPlacement = false;
     private Integer transactionSubSource = 4;
-    private UUID creditLineId;
 
     @Setter
     @Getter

@@ -2,12 +2,10 @@ package com.bazaratech.seabaas.model;
 
 import com.bazaratech.seabaas.enums.*;
 import com.bazaratech.seabaas.interfaces.LoanModelInterface;
-import com.bazaratech.seabaas.util.converters.MoratoriumTypeConverter;
 import com.fasterxml.jackson.annotation.JsonManagedReference;
 import jakarta.persistence.Basic;
 import jakarta.persistence.CascadeType;
 import jakarta.persistence.Column;
-import jakarta.persistence.Convert;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
@@ -124,11 +122,6 @@ public class LoanRequestModel implements LoanModelInterface, Serializable {
     @Enumerated(EnumType.STRING)
     @Column(name = "lm_moratorium_duration")
     private MoratoriumDuration moratoriumDuration;
-
-    @Convert(converter = MoratoriumTypeConverter.class)
-    @Enumerated(EnumType.STRING)
-    @Column(name = "lm_moratorium_type")
-    private MoratoriumTypeEnum moratoriumType;
 
     @Column(name = "lm_is_grace_req")
     private Boolean isGraceReq;
@@ -338,9 +331,6 @@ public class LoanRequestModel implements LoanModelInterface, Serializable {
     @Column(name = "lm_relationship_officer_name")
     private String relationshipOfficerName;
 
-    @Column(name = "lm_relationship_officer_email")
-    private String relationshipOfficerEmail;
-
     @Column(name = "lm_is_super_user")
     private Boolean superUser;
 
@@ -365,12 +355,6 @@ public class LoanRequestModel implements LoanModelInterface, Serializable {
 
     @Column(name = "lm_is_tranches_enabled")
     private boolean isTranchedDisbursementEnabled;
-
-    @Column(name = "lm_is_credit_line")
-    private boolean isCreditLine;
-
-    @Column(name = "lm_is_loan_contract")
-    private boolean isLoanContract;
 
     @Column(name = "lm_applicable_tranch_method")
     @Enumerated(EnumType.STRING)
@@ -431,9 +415,6 @@ public class LoanRequestModel implements LoanModelInterface, Serializable {
 
     @Column(name = "lm_transaction_sub_source")
     private Integer transactionSubSource;
-
-    @Column(name = "lm_credit_line_id")
-    private UUID creditLineId;
 
     @JsonManagedReference
     @OneToMany(fetch = FetchType.EAGER, cascade = CascadeType.ALL, mappedBy = "requestId")

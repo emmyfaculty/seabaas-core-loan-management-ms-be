@@ -36,7 +36,7 @@ public class RetrieveProductCreditFactoryDetails {
             ResponseEntity<ProductResponseDto> response = productRetrieverClient.fetchProductDetails(productId);
 
             if (response.getStatusCode().is2xxSuccessful()) {
-                if (Objects.requireNonNull(response.getBody()).getResponseData().getAccountingEntries().isEmpty()) {
+                if (Objects.requireNonNull(response.getBody()).getResponseData().getAccountingEntry().isEmpty()) {
                     throw new UnProcessableEntityException("Accounting Entries are not configured on the Product [id=" + productId + "]." +
                             "Please link the product to required accounting entries and try again.");
                 }
@@ -51,7 +51,6 @@ public class RetrieveProductCreditFactoryDetails {
                 throw new InternalErrorException("Oops! An error occurred while processing your request. Kindly contact systems administrator");
             }
         } catch(Exception ex) {
-            ex.printStackTrace();
             throw new InternalErrorException("Exception occurred trying to retrieve the product [productId=" + productId + "] from loan-credit-factory : Exception " +
                     ex.getLocalizedMessage());
         }

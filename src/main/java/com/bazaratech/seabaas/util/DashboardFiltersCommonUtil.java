@@ -3,7 +3,6 @@ package com.bazaratech.seabaas.util;
 import com.bazaratech.seabaas.client.audit.AuditLogPublisherService;
 import com.bazaratech.seabaas.client.user.UserProfileDto;
 import com.bazaratech.seabaas.dto.ApplicationStageCountDto;
-import com.bazaratech.seabaas.dto.PerformanceClassificationCountDto;
 import com.bazaratech.seabaas.dto.response.LoanResponseBodyDto;
 import com.bazaratech.seabaas.dto.response.RecordDashboardSummaryDto;
 import com.bazaratech.seabaas.dto.response.RequestDashboardSummaryDto;
@@ -75,7 +74,6 @@ public class DashboardFiltersCommonUtil {
         String token = CommonUtil.getCurrentUserToken();
         HttpServletRequest httpServletRequest = CommonUtil.getCurrentHttpServletRequest();
 
-        List<PerformanceClassificationCountDto> performingClassificationCountDtos = retrieveRecordPerformanceClassificationCountDtos(sentTo, initiatedBy, userProfile, branch, null, true, productTypeName, applicationStageCountCriteria);
         List<ApplicationStageCountDto> applicationStageCountDtos = retrieveRecordApplicationStageCountDtos(sentTo, initiatedBy, userProfile, branch, null, true, productTypeName, applicationStageCountCriteria);
 
         for (ApplicationStageCountDto applicationStageCountDto : applicationStageCountDtos) {
@@ -85,29 +83,17 @@ public class DashboardFiltersCommonUtil {
                         recordDashboardSummaryDto.setApproved(applicationStageCountDto.getCount());
                         totalCount += applicationStageCountDto.getCount();
                         break;
-
+                    case PERFORMING:
+                        recordDashboardSummaryDto.setPerforming(applicationStageCountDto.getCount());
+                        totalCount += applicationStageCountDto.getCount();
+                        break;
+                    case NON_PERFORMING:
+                        recordDashboardSummaryDto.setNonPerforming(applicationStageCountDto.getCount());
+                        totalCount += applicationStageCountDto.getCount();
+                        break;
                     case CLOSED:
                         recordDashboardSummaryDto.setClosed(applicationStageCountDto.getCount());
                         totalCount += applicationStageCountDto.getCount();
-                        break;
-                }
-            }
-        }
-        totalCount = 0;
-        for (PerformanceClassificationCountDto performanceClassificationCountDto: performingClassificationCountDtos){
-            if (performanceClassificationCountDto.getPerformanceClassification() != null){
-                switch (performanceClassificationCountDto.getPerformanceClassification()){
-                    case Performing:
-                        recordDashboardSummaryDto.setPerforming(performanceClassificationCountDto.getCount());
-                        totalCount += performanceClassificationCountDto.getCount();
-                        break;
-                    case NonPerforming:
-                        recordDashboardSummaryDto.setNonPerforming(performanceClassificationCountDto.getCount());
-                        totalCount += performanceClassificationCountDto.getCount();
-                        break;
-                    case Overdraft:
-                        recordDashboardSummaryDto.setOverdraft(performanceClassificationCountDto.getCount());
-                        totalCount += performanceClassificationCountDto.getCount();
                         break;
                 }
             }
@@ -117,68 +103,6 @@ public class DashboardFiltersCommonUtil {
                 startTime, "dashboard-filter-record-summary", "", null, "", "", httpServletRequest);
 
         return new ResponseBodyWrapperDto<>(createResponseStatusDto(), recordDashboardSummaryDto);
-    }
-
-    private static List<PerformanceClassificationCountDto> retrieveRecordPerformanceClassificationCountDtos(ApprovalByEnum sentToOrApprovedBy,
-                                                                                          InitiatedByEnum initiatedByOrCreatedBy,
-                                                                                          UserProfileDto userProfile,
-                                                                                          RecordsBranchEnum branch,
-                                                                                          Boolean isLoanRequest,
-                                                                                          Boolean isLoanRecord,
-                                                                                          String PRODUCT_TYPE_NAME, ApplicationStageCountCriteria applicationStageCountCriteria) {
-        String filterBranch;
-        if (branch != null && (branch.equals(RecordsBranchEnum.INITIATED_BY_MY_BRANCH) || branch.equals(RecordsBranchEnum.REVIEWED_BY_MY_BRANCH))){
-            if (userProfile.getBranch_code() != null  && userProfile.getBranch_code().size() > 0)
-                filterBranch = extractBranchCode(userProfile.getBranch_code().get(0));
-            else {
-                filterBranch = "HQ";
-            }
-        }else{
-            filterBranch = null;
-        }
-
-        if (initiatedByOrCreatedBy != null) {
-            switch (initiatedByOrCreatedBy) {
-                case ME:
-                    return applicationStageCountCriteria.countAllByPerformanceClassification(userProfile.getId(), null, null,
-                            isLoanRequest, isLoanRecord, PRODUCT_TYPE_NAME);
-
-                case MY_TEAM:
-                    return applicationStageCountCriteria.countAllByPerformanceClassification(null, null, filterBranch,
-                            isLoanRequest, isLoanRecord, PRODUCT_TYPE_NAME);
-
-                case SYSTEM_WIDE:
-                    break;
-            }
-        }
-
-        // Apply filtering logic based on sentTo
-        if (sentToOrApprovedBy != null) {
-            switch (sentToOrApprovedBy) {
-                case ME:
-                    return applicationStageCountCriteria.countAllByPerformanceClassification(null, userProfile.getId(), null,
-                            isLoanRequest, isLoanRecord, PRODUCT_TYPE_NAME);
-                case MY_TEAM:
-                    return applicationStageCountCriteria.countAllByPerformanceClassification(null, null, filterBranch,
-                            isLoanRequest, isLoanRecord,PRODUCT_TYPE_NAME);
-
-                case SYSTEM_WIDE:
-                    break;
-            }
-        }
-
-        if (branch!= null && branch.equals(RecordsBranchEnum.INITIATED_BY_MY_BRANCH) && filterBranch != null){
-            return applicationStageCountCriteria.countAllByPerformanceClassificationAndInitiatorBranch(null, null, filterBranch,
-                    isLoanRequest, isLoanRecord, PRODUCT_TYPE_NAME);
-        }
-        else if (branch != null && branch.equals(RecordsBranchEnum.REVIEWED_BY_MY_BRANCH) && filterBranch != null){
-            return applicationStageCountCriteria.countAllByPerformanceClassificationAndInitiatorBranch(null, null, filterBranch,
-                    isLoanRequest, isLoanRecord, PRODUCT_TYPE_NAME);
-        }
-
-        return applicationStageCountCriteria.countAllByPerformanceClassificationAndInitiatorBranch(null, null, null,
-                isLoanRequest, isLoanRecord, PRODUCT_TYPE_NAME);
-
     }
 
     private static List<ApplicationStageCountDto> retrieveRecordApplicationStageCountDtos(ApprovalByEnum sentToOrApprovedBy,

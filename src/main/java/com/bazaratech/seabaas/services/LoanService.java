@@ -46,6 +46,7 @@ import org.springframework.beans.BeanWrapper;
 import org.springframework.beans.BeanWrapperImpl;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.redis.core.RedisTemplate;
 import org.springframework.http.HttpStatus;
@@ -1184,7 +1185,7 @@ public class LoanService {
 
                         LoanRequestModel updatedRequest = loanRequestRepository.save(existingLoanRequest);
                         if (request.getCharges() != null && !request.getCharges().isEmpty()) {
-                            chargeService.updateChargesInBulkByLoanId(request.getCharges(),
+                            chargeService.createChargesInBulkByLoanId(request.getCharges(),
                                     existingLoanRequest.getRequestId(), true,
                                     LoanRequestType.RESTRUCTURING.equals(request.getLoan().getLoanRequestType()) ? AccountEventEnum.Restructuring : AccountEventEnum.Disbursement);
                         }
@@ -1353,7 +1354,7 @@ public class LoanService {
                 createLoanRecordWithoutDisbursement(updatedLoanRequest);
                 loanRequestRepository.save(updatedLoanRequest);
                 loanResponse = commonUtil.getLoanResponseBodyDto(updatedLoanRequest);
-                sendLoanApprovalNotification(request, updatedLoanRequest);
+
                 commonUtil.logLoanActivities(requestId, "APPROVED",
                         "Individual loan " + updatedLoanRequest.getLoanRequestType().toString() + " reviewed by " + userProfile.getFirstname(),
                         userProfile, "PERFORMING", loanActivityRepository);
@@ -1368,7 +1369,13 @@ public class LoanService {
                 loanRequestRepository.save(updatedLoanRequest);
 
                 loanResponse = commonUtil.getLoanResponseBodyDto(updatedLoanRequest);
-                sendLoanApprovalNotification(request, updatedLoanRequest);
+
+                // Generate & persist in-app notification event and send email notifications to loan iniatiator, and other approvers
+                LoanModel loan = new LoanModel();
+                BeanUtils.copyProperties(updatedLoanRequest, loan);
+                inAppNotificationService.generateInAppNotificationEvent(NotificationEventType.LOAN_APPROVAL_EVENT,
+                        true, loan.getLoanId());
+                emailNotificationService.sendEmailNotificationOnSuccessfulLoanApprovalAction(loan);
                 commonUtil.logLoanActivities(requestId, "APPROVED", "Individual loan booking reviewed by " + userProfile.getFirstname(), userProfile, "DISBURSEMENT", loanActivityRepository);
 
             } else {
@@ -1377,7 +1384,15 @@ public class LoanService {
                 disbursements = commonUtil.approveAndUpdateTranches(updatedLoanRequest);
                 disbursements.forEach((disbursement) -> disbursement.setScheduledDisbursementDate(LocalDateTime.now()));
                 updatedLoanRequest.setTranches(disbursements);
-                sendLoanApprovalNotification(request, updatedLoanRequest);
+                //loanRequestRepository.save(updatedLoanRequest);
+
+                // Generate & persist in-app notification event and send email notifications to loan iniatiator, and other approvers
+                LoanModel loan = new LoanModel();
+                BeanUtils.copyProperties(updatedLoanRequest, loan);
+                inAppNotificationService.generateInAppNotificationEvent(NotificationEventType.LOAN_APPROVAL_EVENT,
+                        true, loan.getLoanId());
+                emailNotificationService.sendEmailNotificationOnSuccessfulLoanApprovalAction(loan);
+
                 if (request.getApprovalStatus().equals(LoanActivityState.APPROVED)) {
                     //implement equity contribution check here.
 
@@ -1385,6 +1400,7 @@ public class LoanService {
                 }
 
                 loanResponse = commonUtil.getLoanResponseBodyDto(updatedLoanRequest);
+
                 loanResponse.setLoanMaturityDate(Timestamp.valueOf(loanMap.getOrDefault("MaturityDate", null)));
                 commonUtil.logLoanActivities(requestId, "DISBURSED", "Individual loan approved and disbursed by " + userProfile.getFirstname(), userProfile, "PERFORMING", loanActivityRepository);
             }
@@ -2237,7 +2253,7 @@ public class LoanService {
 
     private void insertLoanAccountForPlacementType(LoanRequestModel loanRequestModel, ProductResponseDto product) {
         if (product != null && product.getResponseData() != null) {
-            List<AccountingEntryDto> accountingEntries = product.getResponseData().getAccountingEntries();
+            List<AccountingEntryDto> accountingEntries = product.getResponseData().getAccountingEntry();
 
             if (accountingEntries != null) {
                 Optional<String> accountNumber = accountingEntries.stream()
@@ -2469,19 +2485,6 @@ public class LoanService {
         checkerRequestDto.setApprovalStatus(LoanActivityState.APPROVED);
         checkerRequestDto.setApproverComment("Superuser approval");
         return checkerRequestDto;
-    }
-
-    private void sendLoanApprovalNotification(LoanCheckerRequestDto request, LoanRequestModel updatedLoanRequest) {
-        // Generate & persist in-app notification event and send email notifications to loan iniatiator, and other approvers
-        LoanModel loan = new LoanModel();
-        BeanUtils.copyProperties(updatedLoanRequest, loan);
-        inAppNotificationService.generateInAppNotificationEvent(LoanActivityState.IN_ISSUE.equals(request.getApprovalStatus()) ? NotificationEventType.LOAN_APPROVAL_REJECTION_EVENT : NotificationEventType.LOAN_APPROVAL_EVENT,
-                true, loan.getLoanId());
-        if (LoanActivityState.APPROVED.equals(loan.getApplicationStage())) {
-            emailNotificationService.sendEmailNotificationOnSuccessfulLoanApprovalAction(loan);
-        } else if (LoanActivityState.IN_ISSUE.equals(loan.getApplicationStage())) {
-            emailNotificationService.sendEmailNotificationOnLoanRejectionAction(updatedLoanRequest);
-        }
     }
 
     private void populateAuditLog(SystemsAuditUtil systemsAuditUtil, AuditLogPublisherService auditLogPublisherService,

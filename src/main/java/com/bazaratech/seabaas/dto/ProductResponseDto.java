@@ -1,12 +1,13 @@
 package com.bazaratech.seabaas.dto;
 
-import com.bazaratech.seabaas.dto.response.ChargeAndTaxResponse;
+import com.bazaratech.seabaas.dto.response.ProductChargeAndTaxResponseBodyDto;
 import com.bazaratech.seabaas.enums.LoanTenorPeriod;
+import com.bazaratech.seabaas.enums.LoanTypesEnum;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.annotation.JsonProperty;
-import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.Setter;
+
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.List;
@@ -39,8 +40,8 @@ public class ProductResponseDto {
         private String code;
         private String currency;
         private UUID currencyId;
-        private double maxLoanTenure;
-        private double minLoanTenure;
+        private int maxLoanTenure;
+        private int minLoanTenure;
         private LoanTenorPeriod maxLoanTenurePeriod;
         private LoanTenorPeriod minLoanTenurePeriod;
         private BigDecimal minLoanPrincipal;
@@ -62,10 +63,10 @@ public class ProductResponseDto {
         private String productTypeName;
         private String portfolioLimit;
         @JsonProperty("accountingEntry")
-        private List<AccountingEntryDto> accountingEntries;
+        private List<AccountingEntryDto> accountingEntry;
         @JsonProperty("productEligibilityCriteria")
         private ProductEligibilityCriteriaDto productEligibilityCriteria;
         @JsonProperty("chargeAndTaxResponse")
-        private ChargeAndTaxResponse chargeAndTaxResponse;
+        private ProductChargeAndTaxResponseBodyDto chargeAndTaxResponse;
     }
 }

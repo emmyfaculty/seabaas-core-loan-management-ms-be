@@ -2,10 +2,10 @@ package com.bazaratech.seabaas.dto.response;
 
 import com.bazaratech.seabaas.enums.*;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
-import com.fasterxml.jackson.annotation.JsonProperty;
 import lombok.Getter;
 import lombok.Setter;
 import lombok.extern.slf4j.Slf4j;
+
 import java.math.BigDecimal;
 import java.math.BigInteger;
 import java.sql.Timestamp;
@@ -69,7 +69,6 @@ public class LoanResponseDto {
     private String reviewer;
     private String relationshipOfficer;
     private String relationshipOfficerName;
-    private String relationshipOfficerEmail;
     private String reviewerComment;
     private Timestamp customStartDate;
     private LoanCustomTenorPeriod customTenor;
@@ -79,11 +78,6 @@ public class LoanResponseDto {
     private String accountUUID;
     private String customerBranch;
     private boolean tranchedDisbursementEnabled;
-    @JsonProperty("isCreditLine")
-    private boolean isCreditLine;
-    @JsonProperty("isLoanContract")
-    private boolean isLoanContract;
-    private UUID creditLineId;
     private Collection<DisbursementTrancheResponseDto> disbursementTranches;
     private Timestamp valueDate;
     private Boolean isInsiderLoan;
@@ -99,5 +93,4 @@ public class LoanResponseDto {
     private UUID performanceCategoryId;
     private String performanceCategoryName;
     private boolean isApplyDefaultProductFees;
-    private String performanceCategoryGroup;
 }

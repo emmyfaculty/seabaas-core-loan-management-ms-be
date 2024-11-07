@@ -5,7 +5,6 @@ import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import lombok.Getter;
 import lombok.Setter;
 import java.io.Serializable;
-import java.math.BigDecimal;
 import java.util.UUID;
 
 @Getter
@@ -17,7 +16,7 @@ public class ChargesTaxesPenaltyDto implements Serializable {
     private UUID id;
     private String event;
     private String chargeName;
-    private double chargeValue;
+    private int chargeValue;
     private ChargeAndTaxApplicableType applicableType;
     private String chargeType;
     private String currencyId;
