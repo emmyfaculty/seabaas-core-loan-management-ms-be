@@ -1,5 +1,8 @@
 package com.bazaratech.seabaas.util;
 
+import com.bazaratech.seabaas.client.account.management.AccountManagementClient;
+import com.bazaratech.seabaas.client.account.management.AccountUpdateRequestDto;
+import com.bazaratech.seabaas.client.account.management.AccountUpdateResponseDto;
 import com.bazaratech.seabaas.client.account.opening.AccountOpeningRequestDto;
 import com.bazaratech.seabaas.client.account.retriever.AccountRetrieverClient;
 import com.bazaratech.seabaas.client.account.retriever.AccountRetrieverResponseDto;
@@ -146,6 +149,8 @@ public class CommonUtil {
     private final UserAuthenticatorClient authenticateUser;
     private final EmailNotificationsRepository emailNotificationsRepository;
     private final ConsumedPortfolioRepo consumedPortfolioRepo;
+    private final AccountManagementClient accountManagementClient;
+
 
     public static Double formatValueToDecimalPrecision(BigDecimal value, String decimalPattern) {
         DecimalFormat decimalFormat = new DecimalFormat(decimalPattern);
@@ -1709,5 +1714,55 @@ public class CommonUtil {
 
             consumedPortfolioRepo.save(portfolioModel);
         }
+    }
+
+    public void closePaidOffLoans(UUID loanId, String loanAccount) {
+
+        try {
+            String accessToken = CommonUtil.getCurrentUserToken();
+
+            LoanModel loan = loanRepository.findById(loanId).get();
+            loan.setStatus(LoanStatus.CLOSED_PAID_OFF);
+            loan.setApplicationStage(LoanActivityState.CLOSED);
+            loanRepository.save(loan);
+
+            // get loan accountUUID from loan account number
+            ResponseEntity<AccountRetrieverResponseDto> accountDetails = accountRetrieverClient
+                    .fetchAccountDetails(loanAccount,
+                            CommonUtil.prependBearerToAccessToken(accessToken));
+
+            log.info("Close paid off loan | Account Details: {}",
+                    mapper.writeValueAsString(accountDetails));
+
+            AccountRetrieverResponseDto.AccountValue account = accountDetails.getBody().getValue();
+
+            if (account == null) {
+                // throw new NotFoundException("Account not found");
+
+                log.warn("Close paid off loan | error | loan account {} not found for closure",
+                        loanAccount);
+            }
+
+            // if (!"000".equals(account.getFreezeCode())) {
+
+            UUID accountUUID = accountDetails.getBody().getValue().getAccountUUID();
+
+            // set account to post no debit
+            AccountUpdateRequestDto accountUpdateRequestDto = new AccountUpdateRequestDto();
+            accountUpdateRequestDto.setAccountUuid(accountUUID.toString());
+            accountUpdateRequestDto.setPnd(true);
+            accountUpdateRequestDto.setPnc(true);
+
+            log.info("EodActivitiesService | Set account to close paid off loan account: {}",
+                    mapper.writeValueAsString(accountUpdateRequestDto));
+            ResponseEntity<AccountUpdateResponseDto> response = accountManagementClient
+                    .updateAccount(accountUpdateRequestDto, accessToken);
+            // }
+
+        } catch (Exception e) {
+            log.error("EodActivitiesService | close paid off loan | Error setting account status to close : {}",
+                    e.getMessage());
+        }
+
     }
 }

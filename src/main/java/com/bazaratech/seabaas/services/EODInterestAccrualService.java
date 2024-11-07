@@ -66,6 +66,8 @@ public class EODInterestAccrualService {
         private final KafkaProducerService kafkaProducer;
         private final EODPenaltyRecordRepository eodPenaltyRecordRepository;
 
+        private final CommonUtil commonUtil;
+
         int loansForInterestAccrualCount = 0;
         int totalInterestAccrualProcessedCount = 0;
         int totalInterestAccrualSuccessCount = 0;
@@ -77,14 +79,14 @@ public class EODInterestAccrualService {
         private AsyncTaskExecutor eodAsyncExecutor;
 
         public EODInterestAccrualService(EODAccrualRecordRepository eodAccrualRecordRepository,
-                        LoanRepository loanRepository, LoanRepaymentScheduleRepository loanRepaymentScheduleRepository,
-                        RetrieveProductCreditFactoryDetails productDetails,
-                        ObjectMapper objectMapper, LoanDisbursementService loanDisbursementService,
-                        AccountRetrieverClient accountRetrieverClient,
-                        AccountManagementClient accountManagementClient,
-                        EODPenaltyRecordRepository eodPenaltyRecordRepository,
-                        EODActivityEndNotificationClient eoDActivityEndNotificationClient,
-                        EODActivityLoggingClient eodActivityLoggingClient, KafkaProducerService kafkaProducer) {
+                                         LoanRepository loanRepository, LoanRepaymentScheduleRepository loanRepaymentScheduleRepository,
+                                         RetrieveProductCreditFactoryDetails productDetails,
+                                         ObjectMapper objectMapper, LoanDisbursementService loanDisbursementService,
+                                         AccountRetrieverClient accountRetrieverClient,
+                                         AccountManagementClient accountManagementClient,
+                                         EODPenaltyRecordRepository eodPenaltyRecordRepository,
+                                         EODActivityEndNotificationClient eoDActivityEndNotificationClient,
+                                         EODActivityLoggingClient eodActivityLoggingClient, KafkaProducerService kafkaProducer, CommonUtil commonUtil) {
                 this.eodAccrualRecordRepository = eodAccrualRecordRepository;
                 this.loanRepository = loanRepository;
                 this.loanRepaymentScheduleRepository = loanRepaymentScheduleRepository;
@@ -97,6 +99,7 @@ public class EODInterestAccrualService {
                 this.eoDActivityEndNotificationClient = eoDActivityEndNotificationClient;
                 this.kafkaProducer = kafkaProducer;
                 this.eodPenaltyRecordRepository = eodPenaltyRecordRepository;
+            this.commonUtil = commonUtil;
         }
 
         public void processInterestAccrualForDisbursedLoans(List<LoanModel> disbursedLoans,
@@ -143,7 +146,7 @@ public class EODInterestAccrualService {
                                                         .allMatch(schedule -> LoanRepaymentStatus.PAID
                                                                         .equals(schedule.getPaymentStatus()))) {
 
-                                                closePaidOffLoans(loan.getLoanId(), loan.getLoanAccount());
+                                                commonUtil.closePaidOffLoans(loan.getLoanId(), loan.getLoanAccount());
                                         }
 
                                         loanRepaymentSchedules
@@ -390,7 +393,7 @@ public class EODInterestAccrualService {
 
                         } else {
                                 // check if loan is a bullet repayment type
-                                if (loan.getRepaymentPattern().equals(LoanRepaymentPattern.BULLET)) {
+                                if (LoanRepaymentPattern.BULLET.equals(loan.getRepaymentPattern())) {
                                         switch (loan.getBulletType()) {
                                                 case PRINCIPAL_REPAYMENT:
                                                         accrueOnLastScheule = false;
@@ -908,55 +911,6 @@ public class EODInterestAccrualService {
 
         }
 
-        private void closePaidOffLoans(UUID loanId, String loanAccount) {
-
-                try {
-                        String accessToken = CommonUtil.getCurrentUserToken();
-
-                        LoanModel loan = loanRepository.findById(loanId).get();
-                        loan.setStatus(LoanStatus.CLOSED_PAID_OFF);
-                        loan.setApplicationStage(LoanActivityState.CLOSED);
-                        loanRepository.save(loan);
-
-                        // get loan accountUUID from loan account number
-                        ResponseEntity<AccountRetrieverResponseDto> accountDetails = accountRetrieverClient
-                                        .fetchAccountDetails(loanAccount,
-                                                        CommonUtil.prependBearerToAccessToken(accessToken));
-
-                        log.info("Close paid off loan | Account Details: {}",
-                                        objectMapper.writeValueAsString(accountDetails));
-
-                        AccountRetrieverResponseDto.AccountValue account = accountDetails.getBody().getValue();
-
-                        if (account == null) {
-                                // throw new NotFoundException("Account not found");
-
-                                log.warn("Close paid off loan | error | loan account {} not found for closure",
-                                                loanAccount);
-                        }
-
-                        // if (!"000".equals(account.getFreezeCode())) {
-
-                        UUID accountUUID = accountDetails.getBody().getValue().getAccountUUID();
-
-                        // set account to post no debit
-                        AccountUpdateRequestDto accountUpdateRequestDto = new AccountUpdateRequestDto();
-                        accountUpdateRequestDto.setAccountUuid(accountUUID.toString());
-                        accountUpdateRequestDto.setPnd(true);
-                        accountUpdateRequestDto.setPnc(true);
-
-                        log.info("EodActivitiesService | Set account to close paid off loan account: {}",
-                                        objectMapper.writeValueAsString(accountUpdateRequestDto));
-                        ResponseEntity<AccountUpdateResponseDto> response = accountManagementClient
-                                        .updateAccount(accountUpdateRequestDto, accessToken);
-                        // }
-
-                } catch (Exception e) {
-                        log.error("EodActivitiesService | close paid off loan | Error setting account status to close : {}",
-                                        e.getMessage());
-                }
-
-        }
 
         public List<EODAccrualRecordModel> getRecords() {
                 return eodAccrualRecordRepository.findAll();
