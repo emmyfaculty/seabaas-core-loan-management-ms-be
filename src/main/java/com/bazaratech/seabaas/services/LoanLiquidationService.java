@@ -290,7 +290,7 @@ public class LoanLiquidationService {
                         true);
 
                 RepaidAmountsDto repaidAmountsDto = processPayment(loanOutstandingBalanceDto, loan, false,
-                        loanLiquidationModel.getPrepaymentAmount(), auditMetaInfoDto, "Full loan liquidation");
+                        loanLiquidationModel, auditMetaInfoDto, "Full loan liquidation");
 
                 persistLoanRepaymentSchedule(loanOutstandingBalanceDto);
 
@@ -404,7 +404,7 @@ public class LoanLiquidationService {
                         true);
 
                 RepaidAmountsDto repaidAmountsDto = processPayment(loanOutstandingBalanceDto, loan, true,
-                        loanLiquidationModel.getPrepaymentAmount(), auditMetaInfoDto, "Partial loan liquidation");
+                        loanLiquidationModel, auditMetaInfoDto, "Partial loan liquidation");
 
                 // Get a copy of LoanModel for generating repayment schedule
                 LoanModel loanCopy = new LoanModel();
@@ -715,14 +715,14 @@ public class LoanLiquidationService {
     }
 
     private RepaidAmountsDto processPayment(LoanOutstandingBalanceDto loanOutstandingBalanceDto, LoanModel loan,
-            boolean isPartialLoan, BigDecimal prepaymentAmount, AuditMetaInfoDto auditMetaInfoDto,
-            String liquidationType) {
+                                            boolean isPartialLoan, LoanLiquidationModel loanLiquidationModel, AuditMetaInfoDto auditMetaInfoDto,
+                                            String liquidationType) {
 
         BigDecimal totalPenalty = loanOutstandingBalanceDto.getTotalOutstandingPenalty();
         BigDecimal totalInterestAccrued = loanOutstandingBalanceDto.getTotalInterestAccrued();
         BigDecimal totalPrincipalOwed = loanOutstandingBalanceDto.getTotalPrincipalOwed();
 
-        BigDecimal remainingPrepaymentAmount = prepaymentAmount;
+        BigDecimal remainingPrepaymentAmount = loanLiquidationModel.getPrepaymentAmount();
 
         if (isPartialLoan) {
             totalPenalty = remainingPrepaymentAmount.min(totalPenalty);
@@ -747,7 +747,7 @@ public class LoanLiquidationService {
 
         try {
             return postPaymentJournals(totalPenalty, totalInterestAccrued, totalPrincipalOwed, loan, productResponseDto,
-                    debitAccountNumber, auditMetaInfoDto, liquidationType);
+                    debitAccountNumber, auditMetaInfoDto, liquidationType, loanLiquidationModel);
         } catch (Exception ex) {
             handlePaymentError(ex, loan);
         }
@@ -756,27 +756,27 @@ public class LoanLiquidationService {
     }
 
     private RepaidAmountsDto postPaymentJournals(BigDecimal totalPenalty, BigDecimal totalInterestAccrued,
-            BigDecimal totalPrincipalOwed,
-            LoanModel loan, ProductResponseDto productResponseDto, String debitAccountNumber,
-            AuditMetaInfoDto auditMetaInfoDto, String liquidationType) {
+                                                 BigDecimal totalPrincipalOwed,
+                                                 LoanModel loan, ProductResponseDto productResponseDto, String debitAccountNumber,
+                                                 AuditMetaInfoDto auditMetaInfoDto, String liquidationType, LoanLiquidationModel loanLiquidationModel) {
 
         RepaidAmountsDto repaidAmountsDto = new RepaidAmountsDto();
 
         postPaymentJournal(totalPenalty, totalInterestAccrued, totalPrincipalOwed, loan, productResponseDto,
-                debitAccountNumber, auditMetaInfoDto, repaidAmountsDto, liquidationType);
+                debitAccountNumber, auditMetaInfoDto, repaidAmountsDto, liquidationType, loanLiquidationModel);
 
         return repaidAmountsDto;
     }
 
     private void postPaymentJournal(BigDecimal totalPenalty, BigDecimal interestAccrued, BigDecimal principalOwed,
-            LoanModel loan, ProductResponseDto productResponseDto,
-            String debitAccountNumber, AuditMetaInfoDto auditMetaInfoDto, RepaidAmountsDto repaidAmountsDto,
-            String liquidationType) {
+                                    LoanModel loan, ProductResponseDto productResponseDto,
+                                    String debitAccountNumber, AuditMetaInfoDto auditMetaInfoDto, RepaidAmountsDto repaidAmountsDto,
+                                    String liquidationType, LoanLiquidationModel loanLiquidationModel) {
 
         try {
             TransactionJournalDto transactionJournalDto = buildCustomerJournalDto(totalPenalty, interestAccrued,
                     principalOwed,
-                    debitAccountNumber, loan, auditMetaInfoDto, productResponseDto, repaidAmountsDto, liquidationType);
+                    debitAccountNumber, loan, auditMetaInfoDto, productResponseDto, repaidAmountsDto, liquidationType, loanLiquidationModel);
             journalResponseStatus = loanDisbursementService.postJournalEntry(transactionJournalDto);
 
             log.info("LoanLiquidationService | processed loan liquidation journal posting successfully | {}",
@@ -788,9 +788,9 @@ public class LoanLiquidationService {
     }
 
     private TransactionJournalDto buildCustomerJournalDto(BigDecimal totalPenalty, BigDecimal interestAccrued,
-            BigDecimal principalOwed, String debitAccountNumber, LoanModel loan,
-            AuditMetaInfoDto auditMetaInfoDto, ProductResponseDto productResponseDto, RepaidAmountsDto repaidAmountsDto,
-            String liquidationType) {
+                                                          BigDecimal principalOwed, String debitAccountNumber, LoanModel loan,
+                                                          AuditMetaInfoDto auditMetaInfoDto, ProductResponseDto productResponseDto, RepaidAmountsDto repaidAmountsDto,
+                                                          String liquidationType, LoanLiquidationModel loanLiquidationModel) {
 
         List<TransactionJournalDto.CreditEntries> creditEntries = new ArrayList<>();
         BigDecimal totalDebitAmount = BigDecimal.ZERO;
@@ -907,8 +907,8 @@ public class LoanLiquidationService {
 
         return TransactionJournalDto.builder()
                 .requestId(UUID.randomUUID().toString())
-                .initiatedBy(loan.getCreatedBy())
-                .approvedBy(loan.getReviewedBy())
+                .initiatedBy(loanLiquidationModel.getCreatedBy())
+                .approvedBy(loanLiquidationModel.getReviewedBy())
                 .transactionCategory(TRANSACTION_CATEGORY)
                 .loanContractId(loan.getLoanId().toString())
                 .transactionSource(TRANSACTION_SOURCE)
