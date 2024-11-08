@@ -47,14 +47,13 @@ public class AccountTransactionsRetriever {
 
             if (response.getStatusCode().is2xxSuccessful()) {
                 if (Objects.requireNonNull(response.getBody()).getTransactions().isEmpty()) {
-                    throw new NotFoundException("No transaction(s) found with request id [" + requestId + "]");
+                    log.error("No transaction(s) found with request id [{}]", requestId);
                 }
                 return response.getBody();
             }
-            throw new InternalErrorException("Exception occurred while querying status of transaction with requestId [" + requestId + "]");
         } catch (Exception exception) {
-            throw new InternalErrorException("Exception occurred while querying status of transaction with requestId [" + requestId + "]." +
-                    "Exception details: " + exception.getLocalizedMessage());
+            log.error("Exception occurred while querying status of transaction with requestId [{}] Exception details: {} ", requestId , exception.getLocalizedMessage());
         }
+        return null;
     }
 }
