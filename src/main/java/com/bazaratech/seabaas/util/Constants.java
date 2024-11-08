@@ -11,6 +11,8 @@ public class Constants {
     public static final String SYSTEM_NAME = "Loan Management System";
     public static final String SMALLEST_OF_COMPARE_PARAMETER = "smallest of";
     public static final String LARGEST_OF_COMPARE_PARAMETER = "largest of";
+    public static final String TRANSACTION_TYPE_CREDIT = "CR";
+    public static final String TRANSACTION_TYPE_DEBIT = "DR";
 
     public static final String FIXED_TAX_TYPE = "fixed tax";
     public static final String VARIABLE_TAX_TYPE = "variable tax";
