@@ -3,6 +3,8 @@ package com.bazaratech.seabaas.corporate.services;
 import com.bazaratech.seabaas.client.account.opening.AccountOpeningClient;
 import com.bazaratech.seabaas.client.account.opening.AccountOpeningRequestDto;
 import com.bazaratech.seabaas.client.account.opening.AccountOpeningResponseDto;
+import com.bazaratech.seabaas.client.account.retriever.AccountRetrieverClient;
+import com.bazaratech.seabaas.client.account.retriever.AccountRetrieverResponseDto;
 import com.bazaratech.seabaas.client.audit.AuditLogPublisherService;
 import com.bazaratech.seabaas.client.customer.management.CustomerManagementClient;
 import com.bazaratech.seabaas.client.customer.management.CustomerProfileRetrieverService;
@@ -39,6 +41,7 @@ import org.springframework.beans.BeanWrapperImpl;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.redis.core.RedisTemplate;
+import org.springframework.http.ResponseEntity;
 import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -101,6 +104,7 @@ public class CorporateLoanService {
     private final LoanTranchRepository loanTranchRepository;
     private final ChargeService chargeService;
     private final RedisTemplate<String, String> redisTemplate;
+    private final AccountRetrieverClient accountRetrieverClient;
 
     public ResponseBodyWrapperDto<LoanResponseBodyDto> createLoanRequest(RequestBodyWrapperDto request) {
         mapper.registerModule(new JavaTimeModule());
@@ -123,21 +127,18 @@ public class CorporateLoanService {
                 LoanModel globalCreditLine = loanRepository.findByLoanId(creditLineId)
                         .orElseThrow(() -> new NotFoundException("Credit Line with Loan Id [" + creditLineId + "] not found"));
 
-                List<LoanModel> loanContracts = loanRepository.findAllByCreditLineId(creditLineId);
-
-                BigDecimal sumOfContracts = loanContracts.stream()
-                        .map(LoanModel::getPrincipal)
-                        .reduce(BigDecimal.ZERO, BigDecimal::add);
+                // Query the loan account to compute sum of all loan amount the customer still owes
+                BigDecimal sumOfContracts = commonUtil.getSumOfLoanContractsByCreditLine(creditLineId);
 
                 if (sumOfContracts.add(request.getLoan().getPrincipal()).compareTo(globalCreditLine.getPrincipal()) > 0) {
                     throw new BadRequestException("Approved Global credit Limit for credit line [" + creditLineId + "] exceeded.");
                 }
 
                 if (globalCreditLine.getTenorValue() > 0 || globalCreditLine.getCustomTenor() > 0) {
-                    globalCreditLineLoanTenorDuration = globalCreditLine.getTenorValue() > 0 ? commonUtil.getTotalNumberOfDays(globalCreditLine.getTenorValue(), globalCreditLine.getTenorPeriod()).intValue() :
-                            request.getLoan().getTenorValue() * commonUtil.convertCustomTenorToDays(globalCreditLine.getCustomTenorDuration());
-                    loanContractTenorDuration = Integer.valueOf(request.getLoan().getCustomTenor()) > 0 ? commonUtil.getTotalNumberOfDays(request.getLoan().getTenorValue(), request.getLoan().getTenorPeriod()).intValue() :
-                            Integer.valueOf(request.getLoan().getCustomTenor()) * commonUtil.convertCustomTenorToDays(request.getLoan().getCustomTenorDuration());
+                    globalCreditLineLoanTenorDuration = globalCreditLine.getTenorValue() > 0 ? getTotalNumberOfDays(globalCreditLine.getTenorValue(), globalCreditLine.getTenorPeriod()).intValue() :
+                            request.getLoan().getTenorValue() * convertCustomTenorToDays(globalCreditLine.getCustomTenorDuration());
+                    loanContractTenorDuration = Integer.parseInt(request.getLoan().getCustomTenor()) > 0 ? getTotalNumberOfDays(request.getLoan().getTenorValue(), request.getLoan().getTenorPeriod()).intValue() :
+                            Integer.parseInt(request.getLoan().getCustomTenor()) * convertCustomTenorToDays(request.getLoan().getCustomTenorDuration());
                 }
 
                 if (loanContractTenorDuration.compareTo(globalCreditLineLoanTenorDuration) > 0) {
@@ -151,7 +152,7 @@ public class CorporateLoanService {
             try {
                 product = retrieveProductDetails.retrieveProductDetails(request.getLoan().getProductId());
 
-                boolean isValidationSuccess = commonUtil.validatePortfolioLimit(product, request.getLoan());
+                boolean isValidationSuccess = commonUtil.validatePortfolioLimit(product, request.getLoan(), false);
 
                 if (!isValidationSuccess) {
                     throw new BadRequestException("The booked loans exceed the portfolio limit. Please try with smaller principal amounts.");

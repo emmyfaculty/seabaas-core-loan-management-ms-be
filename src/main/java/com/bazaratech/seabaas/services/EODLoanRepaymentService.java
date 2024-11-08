@@ -1,6 +1,9 @@
 package com.bazaratech.seabaas.services;
 
 import com.bazaratech.seabaas.client.account.fundsmanagement.*;
+
+import com.bazaratech.seabaas.client.customer.management.CustomerProfileRetrieverService;
+
 import com.bazaratech.seabaas.client.user.UserProfileDto;
 import com.bazaratech.seabaas.dto.request.EODEndNotificationDto;
 import static com.bazaratech.seabaas.util.CommonUtil.*;
@@ -101,7 +104,9 @@ public class EODLoanRepaymentService {
                                        EODActivityLoggingClient eodActivityLoggingClient,
                                        ObjectMapper objectMapper, EODActivityEndNotificationClient eoDActivityEndNotificationClient,
                                        LoanRepaymentScheduleRepository loanRepaymentScheduleRepository,
-                                       TaxDetailRetriever taxDetailRetriever, ChargeDetailRetriever chargeDetailsRetriever, KafkaProducerService kafkaProducer, LienManagementService lienManagementService) {
+                                       CustomerProfileRetrieverService customerProfileRetrieverService,
+                                       TaxDetailRetriever taxDetailRetriever, ChargeDetailRetriever chargeDetailsRetriever, KafkaProducerService kafkaProducer,
+                                       LienManagementService lienManagementService) {
                 this.eodRecordRepository = eodRecordRepository;
                 this.loanRepository = loanRepository;
                 this.loanDisbursementService = loanDisbursementService;
@@ -899,21 +904,22 @@ public class EODLoanRepaymentService {
                 if(schedule.getLienId() != null) {
 
                         RemoveLienRequestDto removeLienRequestDto = RemoveLienRequestDto.builder()
-                                        .activeLienRequestId(schedule.getLienId())
-                                        .branchCode(userProfile.getBranch() != null ? userProfile.getBranch() : "HQ")
-                                        .deletedBy(SYSTEM_NAME)
-                                        .build();
+                                .activeLienRequestId(schedule.getLienId())
+                                .branchCode(userProfile.getBranch() != null ? userProfile.getBranch() : "HQ")
+                                .deletedBy(SYSTEM_NAME)
+                                .build();
 
 
                         RemoveLienResponseDto removeLienResponseDto =  lienManagementService.removeLien(removeLienRequestDto, schedule);
 
                         if(removeLienResponseDto != null) {
-                               if(removeLienResponseDto.isSuccess()) {
-                                       schedule.setLienId(null);
-                               }
+                                if(removeLienResponseDto.isSuccess()) {
+                                        schedule.setLienId(null);
+                                }
                         }
                 }
         }
+
 
         /////////////////////////////////////////////////////////////////////////////////////////////////////////
 

@@ -247,6 +247,7 @@ public class LoanRestructuringService {
                         request, auditMetaInfoDto, successfulJournalTransactionIds);
 
                 // close old newLoan
+                commonUtil.closePaidOffLoans(oldLoan.getLoanId(), oldLoan.getLoanAccount());
                 oldLoan.setStatus(LoanStatus.CLOSED_RESCHEDULED);
                 oldLoan.setApplicationStage(LoanActivityState.CLOSED);
                 loanRepository.save(oldLoan);
