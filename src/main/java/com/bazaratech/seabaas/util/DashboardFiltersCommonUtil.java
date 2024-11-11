@@ -10,6 +10,7 @@ import com.bazaratech.seabaas.dto.response.RequestDashboardSummaryDto;
 import com.bazaratech.seabaas.dto.response.ResponseBodyWrapperDto;
 import com.bazaratech.seabaas.dto.response.ResponseStatusDto;
 import com.bazaratech.seabaas.enums.ApprovalByEnum;
+import com.bazaratech.seabaas.enums.PerfomanceConfigurationEnum;
 import com.bazaratech.seabaas.enums.RequestsBranchEnum;
 import com.bazaratech.seabaas.enums.InitiatedByEnum;
 import com.bazaratech.seabaas.enums.LoanActivityState;
@@ -402,7 +403,7 @@ public class DashboardFiltersCommonUtil {
         }
     }
 
-    public static Page<LoanModel> applyLoanRecordFilters(List<LoanActivityState> loanStatuses,
+    public static Page<LoanModel> applyLoanRecordFilters(List<PerfomanceConfigurationEnum> loanStatuses,
                                                          List<String> productIds, RecordsBranchEnum branch, ApprovalByEnum approvedBy, InitiatedByEnum createdBy,
                                                          String startDate, String endDate,
                                                          String PRODUCT_TYPE_NAME, String acctOrLoanAcctNo, Pageable pageable, LoanRepository loanRepository) {
@@ -524,8 +525,10 @@ public class DashboardFiltersCommonUtil {
             // Apply filtering logic based on loanStatus
 
             if (!loanStatuses.isEmpty()) {
-                spec = spec.and((root, query, criteriaBuilder) ->
-                        root.get("applicationStage").in(loanStatuses));
+                if (loanStatuses.get(0) != null && loanStatuses.get(0).equals(PerfomanceConfigurationEnum.CLOSED))
+                    spec = spec.and((root, query, criteriaBuilder) ->root.get("applicationStage").in(loanStatuses));
+                else
+                    spec = spec.and((root, query, criteriaBuilder) ->root.get("performanceCategoryGroup").in(loanStatuses));
             }
             spec = spec.and(((root, query, criteriaBuilder) -> criteriaBuilder.equal(root.get("loanTypeName"), PRODUCT_TYPE_NAME)));
             // Always filter for isLoanRecord = true
