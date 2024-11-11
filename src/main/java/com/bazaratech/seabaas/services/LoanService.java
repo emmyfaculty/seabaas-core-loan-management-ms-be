@@ -703,7 +703,7 @@ public class LoanService {
                 RequestReviewDto requestReviewDto = new RequestReviewDto();
                 requestReviewDto.setRequestId(updatedLoanRequest.getRequestId());
                 requestReviewDto.setApprovalStatus(LoanRequestReview.APPROVED);
-                requestReviewDto.setComment("Approved by Superuser");
+                requestReviewDto.setApproverComment("Approved by Superuser");
                 return reviewLoanWriteOffRequest(requestReviewDto);
             }
 
