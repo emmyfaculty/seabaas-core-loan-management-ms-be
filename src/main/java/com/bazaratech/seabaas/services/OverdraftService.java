@@ -919,7 +919,7 @@ public class OverdraftService {
             // get loan product accounting entry details
             ProductResponseDto productResponseDto = productDetails.retrieveProductDetails(overdraft.getProductId());
             Optional<AccountingEntryDto> accountingEntry = CommonUtil.findAccountingEntryByEventName(
-                    productResponseDto.getResponseData().getAccountingEntry(),
+                    productResponseDto.getResponseData().getAccountingEntries(),
                     AccountEventEnum.OverdraftMapping);
 
             if (accountingEntry.isEmpty()) {
@@ -994,7 +994,7 @@ public class OverdraftService {
             // get loan product accounting entry details
             ProductResponseDto productResponseDto = productDetails.retrieveProductDetails(overdraft.getProductId());
             Optional<AccountingEntryDto> accountingEntry = CommonUtil.findAccountingEntryByEventName(
-                    productResponseDto.getResponseData().getAccountingEntry(),
+                    productResponseDto.getResponseData().getAccountingEntries(),
                     AccountEventEnum.OverdraftUsage);
 
             if (accountingEntry.isEmpty()) {
@@ -1070,7 +1070,7 @@ public class OverdraftService {
             // get loan product accounting entry details
             ProductResponseDto productResponseDto = productDetails.retrieveProductDetails(overdraft.getProductId());
             Optional<AccountingEntryDto> accountingEntry = CommonUtil.findAccountingEntryByEventName(
-                    productResponseDto.getResponseData().getAccountingEntry(),
+                    productResponseDto.getResponseData().getAccountingEntries(),
                     AccountEventEnum.PrincipalRepayment);
 
             if (accountingEntry.isEmpty()) {
@@ -1275,7 +1275,7 @@ public class OverdraftService {
             // get loan product accounting entry details
             ProductResponseDto productResponseDto = productDetails.retrieveProductDetails(overdraft.getProductId());
             Optional<AccountingEntryDto> accountingEntry = CommonUtil.findAccountingEntryByEventName(
-                    productResponseDto.getResponseData().getAccountingEntry(),
+                    productResponseDto.getResponseData().getAccountingEntries(),
                     AccountEventEnum.InterestRepayment);
 
             if (accountingEntry.isEmpty()) {
@@ -1346,7 +1346,7 @@ public class OverdraftService {
             // get loan product accounting entry details
             ProductResponseDto productResponseDto = productDetails.retrieveProductDetails(overdraft.getProductId());
             Optional<AccountingEntryDto> accountingEntry = CommonUtil.findAccountingEntryByEventName(
-                    productResponseDto.getResponseData().getAccountingEntry(),
+                    productResponseDto.getResponseData().getAccountingEntries(),
                     AccountEventEnum.PenaltyRepayment);
 
             if (accountingEntry.isEmpty()) {
@@ -1417,7 +1417,7 @@ public class OverdraftService {
             // get loan product accounting entry details
             ProductResponseDto productResponseDto = productDetails.retrieveProductDetails(overdraft.getProductId());
             Optional<AccountingEntryDto> accountingEntry = CommonUtil.findAccountingEntryByEventName(
-                    productResponseDto.getResponseData().getAccountingEntry(),
+                    productResponseDto.getResponseData().getAccountingEntries(),
                     AccountEventEnum.InterestAccrual);
 
             if (accountingEntry.isEmpty()) {

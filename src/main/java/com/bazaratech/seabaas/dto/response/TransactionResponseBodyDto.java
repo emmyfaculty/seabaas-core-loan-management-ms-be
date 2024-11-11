@@ -6,6 +6,7 @@ import lombok.Getter;
 import lombok.Setter;
 import java.math.BigDecimal;
 import java.util.List;
+import java.util.UUID;
 
 @Setter
 @Getter
@@ -35,5 +36,8 @@ public class TransactionResponseBodyDto {
         private BigDecimal clearedBalanceAfterTran;
         private BigDecimal unClearedBalanceAfterTran;
         private String currencyCode;
+        private UUID requestId;
+        private boolean isPosted;
+        private String valueDate;
     }
 }

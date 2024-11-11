@@ -15,7 +15,7 @@ public interface PerfomanceConfigurationRepository extends JpaRepository<Perform
 
         List<PerformanceConfigurationModel> findAll();
 
-        @Query("from PerformanceConfigurationModel where lm_startDpd >= ?1 and lm_endDpd <= ?2")
-        PerformanceConfigurationModel findWhereStartDpdIsGreaterThanEqualAndEndDpdIsLessThanEqual(int startDpd, int endDpd);
+        @Query("from PerformanceConfigurationModel where lm_startDpd <= ?1 and lm_endDpd >= ?1")
+        PerformanceConfigurationModel findWhereStartDpdIsGreaterThanEqualAndEndDpdIsLessThanEqual(int dpd);
 
 }

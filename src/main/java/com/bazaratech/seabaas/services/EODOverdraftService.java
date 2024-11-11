@@ -1,22 +1,62 @@
 package com.bazaratech.seabaas.services;
 
+import static com.bazaratech.seabaas.util.CommonUtil.*;
+import static com.bazaratech.seabaas.util.Constants.*;
+import static com.bazaratech.seabaas.util.DateTimeUtil.*;
+
+import java.math.BigDecimal;
+import java.math.RoundingMode;
+import java.sql.Timestamp;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+import java.util.Optional;
+import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
+import java.util.stream.Collectors;
+
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.beans.BeanUtils;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.core.task.AsyncTaskExecutor;
+import org.springframework.http.ResponseEntity;
+import org.springframework.stereotype.Service;
+
 import com.bazaratech.seabaas.client.account.balances.OpeningAndCloseingBalanceClient;
-import com.bazaratech.seabaas.client.account.management.*;
+import com.bazaratech.seabaas.client.account.management.AccountManagementClient;
+import com.bazaratech.seabaas.client.account.management.AccountUpdateRequestDto;
+import com.bazaratech.seabaas.client.account.management.AccountUpdateResponseDto;
+import com.bazaratech.seabaas.client.account.management.ExpireOverdraftRequestDto;
+import com.bazaratech.seabaas.client.account.management.ExpireOverdraftResponseDto;
 import com.bazaratech.seabaas.client.account.retriever.AccountRetrieverClient;
 import com.bazaratech.seabaas.client.account.retriever.AccountRetrieverResponseDto;
-import com.bazaratech.seabaas.client.eod.EndofCycleNotification.EODActivityEndNotificationClient;
 import com.bazaratech.seabaas.client.eod.ActivityLogging.EODActivityLoggingClient;
-
+import com.bazaratech.seabaas.client.eod.EndofCycleNotification.EODActivityEndNotificationClient;
 import com.bazaratech.seabaas.client.product.RetrieveProductCreditFactoryDetails;
 import com.bazaratech.seabaas.client.transactions.TransactionsByAccountRetrieverClient;
 import com.bazaratech.seabaas.dto.AccountingEntryDto;
 import com.bazaratech.seabaas.dto.ProductResponseDto;
-import com.bazaratech.seabaas.dto.request.*;
+import com.bazaratech.seabaas.dto.request.EODEndNotificationDto;
+import com.bazaratech.seabaas.dto.request.EODLogDataDto;
+import com.bazaratech.seabaas.dto.request.EODLogDto;
+import com.bazaratech.seabaas.dto.request.EODOverdraftLogObjectDto;
+import com.bazaratech.seabaas.dto.request.EODRunTriggerDto;
+import com.bazaratech.seabaas.dto.request.OverdraftTransactionDto;
+import com.bazaratech.seabaas.dto.request.TransactionJournalDto;
 import com.bazaratech.seabaas.dto.request.TransactionJournalDto.CreditEntries;
 import com.bazaratech.seabaas.dto.request.TransactionJournalDto.DebitEntries;
+import com.bazaratech.seabaas.dto.request.UpdateActivityRunStatusRequestDto;
 import com.bazaratech.seabaas.dto.response.JournalResponseStatus;
 import com.bazaratech.seabaas.dto.response.TransactionResponseBodyDto;
-import com.bazaratech.seabaas.enums.*;
+import com.bazaratech.seabaas.enums.AccountEventEnum;
+import com.bazaratech.seabaas.enums.EODStatusEnum;
+import com.bazaratech.seabaas.enums.OverdraftContractStatus;
+import com.bazaratech.seabaas.enums.OverdraftRolloverSpecificationEnum;
+import com.bazaratech.seabaas.enums.OverdraftTransactionTypeEnum;
 import com.bazaratech.seabaas.exceptions.InternalErrorException;
 import com.bazaratech.seabaas.exceptions.NotFoundException;
 import com.bazaratech.seabaas.model.EODOverdraftCapitalizationRecordModel;
@@ -32,33 +72,6 @@ import com.bazaratech.seabaas.services.model.OverdraftAccrualTransactionProcessi
 import com.bazaratech.seabaas.util.CommonUtil;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
-
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
-import org.springframework.beans.BeanUtils;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.beans.factory.annotation.Qualifier;
-import org.springframework.core.task.AsyncTaskExecutor;
-import org.springframework.http.ResponseEntity;
-import org.springframework.stereotype.Service;
-
-import java.math.BigDecimal;
-import java.math.RoundingMode;
-import java.sql.Timestamp;
-import java.time.LocalDate;
-import java.time.LocalDateTime;
-import java.util.ArrayList;
-import java.util.Collections;
-import java.util.List;
-import java.util.Optional;
-import java.util.UUID;
-import java.util.concurrent.CompletableFuture;
-import java.util.stream.Collectors;
-
-import static com.bazaratech.seabaas.util.CommonUtil.DECIMAL_RESOLUTION;
-import static com.bazaratech.seabaas.util.CommonUtil.roundBigDecimalAmount;
-import static com.bazaratech.seabaas.util.Constants.*;
-import static com.bazaratech.seabaas.util.DateTimeUtil.getUTCDateTimeStamp;
 
 @Service
 public class EODOverdraftService {
@@ -127,7 +140,7 @@ public class EODOverdraftService {
         }
 
         public void overdraftEODAccrualActivities(List<OverdraftContractModel> activeOverdraftContracts,
-                        EODRunTriggerDto eodRunTriggerDtoAccrual) {
+                                                  EODRunTriggerDto eodRunTriggerDtoAccrual, Boolean isLast) {
 
                 // check for expired overdraft contracts and set to expired
                 for (OverdraftContractModel overdraftContract : activeOverdraftContracts) {
@@ -142,16 +155,16 @@ public class EODOverdraftService {
                 }
 
                 if (eodRunTriggerDtoAccrual != null) {
-                        processOverdraftEODAccrualActivities(eodRunTriggerDtoAccrual);
+                        processOverdraftEODAccrualActivities(eodRunTriggerDtoAccrual, isLast);
 
                 }
         }
 
         public void overdraftEODCapitalizationActivities(List<OverdraftContractModel> activeOverdraftContracts,
-                        EODRunTriggerDto eodRunTriggerDtoCap) {
+                                                         EODRunTriggerDto eodRunTriggerDtoCap, Boolean isLast) {
 
                 if (eodRunTriggerDtoCap != null) {
-                        processOverdraftEODCapitalizationActivities(eodRunTriggerDtoCap);
+                        processOverdraftEODCapitalizationActivities(eodRunTriggerDtoCap, isLast);
 
                 }
 
@@ -159,7 +172,7 @@ public class EODOverdraftService {
 
         /////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-        public void processOverdraftEODCapitalizationActivities(EODRunTriggerDto eodRunTriggerDtoCap) {
+        public void processOverdraftEODCapitalizationActivities(EODRunTriggerDto eodRunTriggerDtoCap, Boolean isLast) {
 
                 List<OverdraftSessionModel> activeOverdraftSessions = overdraftSessionRepository
                                 .findAllByStatus("ACTIVE");
@@ -176,7 +189,7 @@ public class EODOverdraftService {
 
                 for (OverdraftSessionModel overdraftSession : activeOverdraftSessions) {
                         CompletableFuture<Void> future = eodAsyncExecutor.submitCompletable(() -> {
-                                boolean executorIsLast = activeOverdraftSessions.size() - 1 == countCap[0];
+                                boolean executorIsLast = isLast || (activeOverdraftSessions.size() - 1 == countCap[0] && activeOverdraftSessions.size() > 1);
                                 EODOverdraftLogObjectDto eodLogObjectDtoCap = new EODOverdraftLogObjectDto();
 
                                 OverdraftContractModel overdraftContract = overdraftContractRepository
@@ -289,7 +302,7 @@ public class EODOverdraftService {
 
         }
 
-        public void processOverdraftEODAccrualActivities(EODRunTriggerDto eodRunTriggerDtoAccrual) {
+        public void processOverdraftEODAccrualActivities(EODRunTriggerDto eodRunTriggerDtoAccrual, Boolean isLast) {
 
                 List<OverdraftSessionModel> activeOverdraftSessions = overdraftSessionRepository
                                 .findAllByStatus("ACTIVE");
@@ -311,7 +324,7 @@ public class EODOverdraftService {
 
                                 OverdraftSessionModel overdraftSessionModel = overdraftSession;
 
-                                boolean executorIsLast = activeOverdraftSessions.size() - 1 == count[0];
+                                boolean executorIsLast = isLast || (activeOverdraftSessions.size() - 1 == count[0] && activeOverdraftSessions.size() > 1);
                                 EODOverdraftLogObjectDto eodLogObjectDto = new EODOverdraftLogObjectDto();
 
                                 overdraftSessionModel = updateOverdraftTenorExpiryStateBasedOnRolloverSpecification(
@@ -1127,7 +1140,7 @@ public class EODOverdraftService {
                         ProductResponseDto productResponseDto = productDetails
                                         .retrieveProductDetails(overdraft.getProductId());
                         Optional<AccountingEntryDto> accountingEntry = CommonUtil.findAccountingEntryByEventName(
-                                        productResponseDto.getResponseData().getAccountingEntry(),
+                                        productResponseDto.getResponseData().getAccountingEntries(),
                                         AccountEventEnum.InterestAccrual);
 
                         accountingEntry.get().getAccountingEntryLedgers().forEach(ledger -> {
@@ -1162,7 +1175,7 @@ public class EODOverdraftService {
                                         .requestId(UUID.randomUUID().toString())
                                         .initiatedBy(SYSTEM_NAME)
                                         .approvedBy(SYSTEM_NAME)
-                                        .transactionCategory(TRANSACTION_CATEGORY)
+                                        .transactionCategory(TRANSACTION_CATEGORY_SYSTEM)
                                         .loanContractId(overdraft.getAccountNumber())
                                         .transactionSource(TRANSACTION_SOURCE)
                                         .transactionSubSource(TRANSACTION_SUBSOURCE)
@@ -1203,7 +1216,7 @@ public class EODOverdraftService {
                         ProductResponseDto productResponseDto = productDetails
                                         .retrieveProductDetails(overdraft.getProductId());
                         Optional<AccountingEntryDto> accountingEntry = CommonUtil.findAccountingEntryByEventName(
-                                        productResponseDto.getResponseData().getAccountingEntry(),
+                                        productResponseDto.getResponseData().getAccountingEntries(),
                                         AccountEventEnum.PenaltyAccrual);
 
                         accountingEntry.get().getAccountingEntryLedgers().forEach(ledger -> {
@@ -1239,7 +1252,7 @@ public class EODOverdraftService {
                                         .requestId(UUID.randomUUID().toString())
                                         .initiatedBy(SYSTEM_NAME)
                                         .approvedBy(SYSTEM_NAME)
-                                        .transactionCategory(TRANSACTION_CATEGORY)
+                                        .transactionCategory(TRANSACTION_CATEGORY_SYSTEM)
                                         .loanContractId(overdraft.getId().toString())
                                         .transactionSource(TRANSACTION_SOURCE)
                                         .transactionSubSource(TRANSACTION_SUBSOURCE)

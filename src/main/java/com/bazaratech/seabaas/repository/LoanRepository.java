@@ -33,10 +33,14 @@ public interface LoanRepository extends JpaRepository<LoanModel, UUID> {
     List<LoanModel> findByCreatedByIdAndApplicationStageAndRequestStatusOrderByDateCreatedDesc(UUID userId, LoanActivityState loanActivityState, RequestStatusEnum requestStatus);
     Optional<LoanModel> findByLoanIdAndStatus(UUID id, LoanStatus status);
     Optional<LoanModel> findByLoanId(UUID loanId);
+    List<LoanModel> findAllByProductIdAndAcctNoAndIsCreditLineAndStatusIn(UUID productId, String primaryAccountNo, boolean isCreditLine, List<LoanStatus> statusList);
+    Optional<LoanModel> findByLoanIdAndLoanRequestTypeAndLoanTypeName(UUID loanId, LoanRequestType loanRequestType, LoanTypesEnum loanTypesEnum);
     Optional<LoanModel> findByLoanIdAndRequestStatus(UUID loanId, RequestStatusEnum active);
 
     List<LoanModel> findByIsLoanDraftAndRequestStatus(boolean status, RequestStatusEnum active);
     Page<LoanModel> findByApplicationStageAndRequestStatusOrderByDateCreatedDesc(LoanActivityState loanActivityState, RequestStatusEnum active, Pageable pageable);
+
+    List<LoanModel> findAllByCreditLineId(UUID loanId);
 
     Page<LoanModel> findAllByRequestStatus(Pageable pageable, RequestStatusEnum active);
 
@@ -47,6 +51,8 @@ public interface LoanRepository extends JpaRepository<LoanModel, UUID> {
     Optional<LoanModel> findByLoanIdAndRequestStatusAndIsLoanRequestAndIsLoanRecordOrderByDateCreatedDesc(UUID loanId, RequestStatusEnum requestStatusEnum, boolean isLoanRequest, boolean isLoanRecord);
 
     List<LoanModel> findAllByStatus(LoanStatus loanStatus);
+
+    List<LoanModel> findAll();
 
     @Query(value = "SELECT COUNT(loanId) FROM LoanModel where status = :loanStatus")
     long countLoansByStatus(LoanStatus loanStatus);

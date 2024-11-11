@@ -43,6 +43,7 @@ public class AccountRetrieverResponseDto {
         private String freezeCode;
         private String productId;
         private UUID parentLedgerId;
+        private String parentLedgerCode;
         private Boolean isJointAccount;
         private String accountGroup;
     }
