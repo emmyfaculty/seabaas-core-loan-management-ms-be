@@ -825,6 +825,8 @@ public class LoanRepaymentScheduleService {
 
         log.info("called calculate First repayment date: {}", loanDetails.getIsMoratoriumReq());
         log.info("loan Moratorium period:  {}", loanDetails.getMoratoriumPeriod());
+        log.info("loan Moratorium type from loan details:  {}", loanDetails.getMoratoriumType());
+
 
         if (loanDetails.getIsMoratoriumReq()) {
 
@@ -1002,6 +1004,7 @@ public class LoanRepaymentScheduleService {
 
         log.info("remainTenure: {}", remainTenure);
         log.info("final start date: {}", startDate);
+        log.info("moratoriumType: {}", repaymentDateDto.getMoratoriumType());
 
         // Remove this after fixing custom repayment frequency issues
         // if (loanDetails.getCustomTenor() != null && loanDetails.getCustomTenor() > 0)
