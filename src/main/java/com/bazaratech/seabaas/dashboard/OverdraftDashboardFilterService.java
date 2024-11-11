@@ -9,6 +9,7 @@ import com.bazaratech.seabaas.dto.response.RequestDashboardSummaryDto;
 import com.bazaratech.seabaas.dto.response.ResponseBodyWrapperDto;
 import com.bazaratech.seabaas.dto.response.ResponseStatusDto;
 import com.bazaratech.seabaas.enums.ApprovalByEnum;
+import com.bazaratech.seabaas.enums.PerfomanceConfigurationEnum;
 import com.bazaratech.seabaas.enums.RequestsBranchEnum;
 import com.bazaratech.seabaas.enums.InitiatedByEnum;
 import com.bazaratech.seabaas.enums.LoanActivityState;
@@ -132,7 +133,8 @@ public class OverdraftDashboardFilterService {
         String token = CommonUtil.getCurrentUserToken();
         HttpServletRequest httpServletRequest = CommonUtil.getCurrentHttpServletRequest();
 
-        List<LoanActivityState> activityStates = retrieveLoanActivityStates(loanStatus);
+        //List<LoanActivityState> activityStates = retrieveLoanActivityStates(loanStatus);
+        List<PerfomanceConfigurationEnum> activityStates = CommonUtil.convertEnum(loanStatus);
         // Apply filters based on the provided parameters
         Page<LoanModel> loansPage = applyRecordFilters(activityStates, productIds, branch, approvedBy, createdBy,startDate,endDate, acctOrLoanAcctNo, pageable);
 
@@ -147,7 +149,7 @@ public class OverdraftDashboardFilterService {
     }
 
 
-    private Page<LoanModel> applyRecordFilters(List<LoanActivityState> loanStatuses,
+    private Page<LoanModel> applyRecordFilters(List<PerfomanceConfigurationEnum> loanStatuses,
                                                List<String> productIds, RecordsBranchEnum branch, ApprovalByEnum approvedBy, InitiatedByEnum createdBy,
                                                String startDate, String endDate,
                                                String acctOrLoanAcctNo, Pageable pageable) {
