@@ -170,7 +170,6 @@ public class LoanService {
         mapper.registerModule(new JavaTimeModule());
         UserProfileDto userProfile = getCurrentUserProfile();
         String token = getCurrentUserToken();
-        HttpServletRequest httpServletRequest = getCurrentHttpServletRequest();
         tokenMap.put("ACCESS_TOKEN", token);
 
 
