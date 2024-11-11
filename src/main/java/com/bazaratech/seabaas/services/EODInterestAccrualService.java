@@ -151,9 +151,10 @@ public class EODInterestAccrualService {
                                         loanRepaymentSchedules
                                                         .forEach(schedule -> {
                                                                 try {
-                                                                        if ((schedule.getPrincipal()
-                                                                                        .add(schedule.getInterest()))
-                                                                                        .compareTo(BigDecimal.ZERO) == 0) {
+                                                                        if (LoanRepaymentPattern.BULLET.equals(loan.getRepaymentPattern()) && BulletType.NO_REPAYMENT.equals(loan.getBulletType()) &&
+                                                                                (schedule.getDueDate().isBefore(eodLogDataDtoTemplate.getCoreBankingDate()) ||
+                                                                                schedule.getDueDate().equals(eodLogDataDtoTemplate.getCoreBankingDate())) &&
+                                                                                (schedule.getPrincipal().add(schedule.getInterest())).compareTo(BigDecimal.ZERO) == 0) {
 
                                                                                 schedule.setPaymentStatus(
                                                                                                 LoanRepaymentStatus.PAID);
@@ -170,14 +171,9 @@ public class EODInterestAccrualService {
                                                                         } else {
 
                                                                                 if ((schedule.getDueDate().isBefore(
-                                                                                                eodLogDataDtoTemplate
-                                                                                                                .getCoreBankingDate())
-                                                                                                || schedule.getDueDate()
-                                                                                                                .equals(eodLogDataDtoTemplate
-                                                                                                                                .getCoreBankingDate()))
-                                                                                                && schedule.getGracePeriod()
-                                                                                                                .isAfter(eodLogDataDtoTemplate
-                                                                                                                                .getCoreBankingDate())) {
+                                                                                                eodLogDataDtoTemplate.getCoreBankingDate())
+                                                                                                || schedule.getDueDate().equals(eodLogDataDtoTemplate.getCoreBankingDate()))
+                                                                                                && schedule.getGracePeriod().isAfter(eodLogDataDtoTemplate.getCoreBankingDate())) {
 
                                                                                         schedule.setPaymentStatus(
                                                                                                         LoanRepaymentStatus.DUE);
@@ -862,7 +858,7 @@ public class EODInterestAccrualService {
                                         .initiatedBy(SYSTEM_NAME)
                                         .approvedBy(SYSTEM_NAME)
                                         .loanContractId(loan.getLoanId().toString())
-                                        .transactionCategory(TRANSACTION_CATEGORY)
+                                        .transactionCategory(TRANSACTION_CATEGORY_SYSTEM)
                                         .transactionSource(TRANSACTION_SOURCE)
                                         .transactionSubSource(TRANSACTION_SUBSOURCE)
                                         .initiatedByBranchCode(loan.getInitiatorBranch())
@@ -1089,7 +1085,7 @@ public class EODInterestAccrualService {
                                         .requestId(UUID.randomUUID().toString())
                                         .initiatedBy(SYSTEM_NAME)
                                         .approvedBy(SYSTEM_NAME)
-                                        .transactionCategory(TRANSACTION_CATEGORY)
+                                        .transactionCategory(TRANSACTION_CATEGORY_SYSTEM)
                                         .loanContractId(loan.getLoanId().toString())
                                         .transactionSource(TRANSACTION_SOURCE)
                                         .transactionSubSource(TRANSACTION_SUBSOURCE)

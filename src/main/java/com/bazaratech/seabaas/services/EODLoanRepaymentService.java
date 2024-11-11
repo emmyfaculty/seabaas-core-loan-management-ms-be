@@ -869,7 +869,6 @@ public class EODLoanRepaymentService {
                                 }*/
                         }
                 }
-
                 return repaymentResult;
         }
 
@@ -1057,7 +1056,7 @@ public class EODLoanRepaymentService {
                                         .requestId(UUID.randomUUID().toString())
                                         .initiatedBy(SYSTEM_NAME)
                                         .approvedBy(SYSTEM_NAME)
-                                        .transactionCategory(TRANSACTION_CATEGORY)
+                                        .transactionCategory(TRANSACTION_CATEGORY_SYSTEM)
                                         .transactionSource(TRANSACTION_SOURCE)
                                         .transactionSubSource(TRANSACTION_SUBSOURCE)
                                         .initiatedByBranchCode(loan.getInitiatorBranch())
@@ -1150,7 +1149,7 @@ public class EODLoanRepaymentService {
                                         .requestId(UUID.randomUUID().toString())
                                         .initiatedBy(SYSTEM_NAME)
                                         .approvedBy(SYSTEM_NAME)
-                                        .transactionCategory(TRANSACTION_CATEGORY)
+                                        .transactionCategory(TRANSACTION_CATEGORY_SYSTEM)
                                         .loanContractId(loan.getLoanId().toString())
                                         .transactionSource(TRANSACTION_SOURCE)
                                         .transactionSubSource(TRANSACTION_SUBSOURCE)
@@ -1228,7 +1227,7 @@ public class EODLoanRepaymentService {
                                         .requestId(UUID.randomUUID().toString())
                                         .initiatedBy(SYSTEM_NAME)
                                         .approvedBy(SYSTEM_NAME)
-                                        .transactionCategory(TRANSACTION_CATEGORY)
+                                        .transactionCategory(TRANSACTION_CATEGORY_SYSTEM)
                                         .transactionSource(TRANSACTION_SOURCE)
                                         .transactionSubSource(TRANSACTION_SUBSOURCE)
                                         .initiatedByBranchCode(loan.getInitiatorBranch())
@@ -1334,7 +1333,7 @@ public class EODLoanRepaymentService {
                                 .requestId(UUID.randomUUID().toString())
                                 .initiatedBy(SYSTEM_NAME)
                                 .approvedBy(SYSTEM_NAME)
-                                .transactionCategory(TRANSACTION_CATEGORY)
+                                .transactionCategory(TRANSACTION_CATEGORY_SYSTEM)
                                 .transactionSource(TRANSACTION_SOURCE)
                                 .transactionSubSource(TRANSACTION_SUBSOURCE)
                                 .initiatedByBranchCode(loan.getInitiatorBranch())
@@ -1631,7 +1630,7 @@ public class EODLoanRepaymentService {
                                                                                                 .getCreatedBy())
                                                                                 .approvedBy(loan.getReviewedBy())
                                                                                 .transactionCategory(
-                                                                                                TRANSACTION_CATEGORY)
+                                                                                        TRANSACTION_CATEGORY_SYSTEM)
                                                                                 .loanContractId(loan.getLoanId()
                                                                                                 .toString())
                                                                                 .transactionSource(TRANSACTION_SOURCE)

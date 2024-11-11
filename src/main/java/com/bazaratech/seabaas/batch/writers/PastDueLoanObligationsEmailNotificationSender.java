@@ -19,6 +19,7 @@ import org.springframework.batch.item.ItemWriter;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Component;
+
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.LinkedList;
@@ -70,6 +71,7 @@ public class PastDueLoanObligationsEmailNotificationSender implements ItemWriter
                             numberOfDaysToPenaltyApplication = Integer.parseInt(numberOfDaysToPenalize);
                         } catch (Exception exception) {
                             log.error("{} | Exception occurred while value passed for number-Of-Days-To-Penalize | Exception details: {}", CLASS_NAME, exception.getLocalizedMessage());
+                            return;
                         }
                     }
                     LocalDate penaltyDate;
@@ -96,14 +98,6 @@ public class PastDueLoanObligationsEmailNotificationSender implements ItemWriter
                         } catch (JsonProcessingException e) {
                             log.error("{} | An error occurred while parsing email addresses: {}", CLASS_NAME, e.getLocalizedMessage());
                         }
-                        // Include internal email address to be notified
-                        if (containsValidEmail(internalNotificationEmailAddress)) {
-                            Personalization personalization = Personalization.builder()
-                                    .name("All")
-                                    .address(internalNotificationEmailAddress)
-                                    .build();
-                            recipientEmails.add(personalization);
-                        }
                         for (String email : emails) {
                             Personalization personalization = Personalization.builder()
                                     .name(schedule.getCustomerName())
@@ -111,33 +105,41 @@ public class PastDueLoanObligationsEmailNotificationSender implements ItemWriter
                                     .build();
                             recipientEmails.add(personalization);
                         }
+                    }
+                    // Include internal email address to be notified
+                    if (containsValidEmail(internalNotificationEmailAddress)) {
+                        Personalization personalization = Personalization.builder()
+                                .name("All")
+                                .address(internalNotificationEmailAddress)
+                                .build();
+                        recipientEmails.add(personalization);
+                    }
 
-                        if (!recipientEmails.isEmpty()) {
-                            JSONObject requestData = new JSONObject();
-                            requestData.put("name", schedule.getCustomerName());
-                            requestData.put("totalOutstanding", schedule.getTotalAmount());
-                            requestData.put("expiryDate", String.valueOf(schedule.getGracePeriod()));
-                            requestData.put("penaltyDate", String.valueOf(penaltyDate));
+                    if (!recipientEmails.isEmpty()) {
+                        JSONObject requestData = new JSONObject();
+                        requestData.put("name", schedule.getCustomerName());
+                        requestData.put("totalOutstanding", schedule.getTotalAmount());
+                        requestData.put("expiryDate", String.valueOf(schedule.getGracePeriod()));
+                        requestData.put("penaltyDate", String.valueOf(penaltyDate));
 
-                            EmailNotificationRequestDto emailNotificationRequestDto = new EmailNotificationRequestDto();
-                            emailNotificationRequestDto.setMedium(EMAIL_MEDIUM);
-                            emailNotificationRequestDto.setService(Constants.SYSTEM_NAME);
-                            emailNotificationRequestDto.setSubject(emailSubject);
-                            emailNotificationRequestDto.setData(requestData.toMap());
-                            emailNotificationRequestDto.setTemplateCode(emailTemplate);
+                        EmailNotificationRequestDto emailNotificationRequestDto = new EmailNotificationRequestDto();
+                        emailNotificationRequestDto.setMedium(EMAIL_MEDIUM);
+                        emailNotificationRequestDto.setService(Constants.SYSTEM_NAME);
+                        emailNotificationRequestDto.setSubject(emailSubject);
+                        emailNotificationRequestDto.setData(requestData.toMap());
+                        emailNotificationRequestDto.setTemplateCode(emailTemplate);
 
-                            EmailNotificationRequestDto.Meta meta = new EmailNotificationRequestDto.Meta();
-                            meta.setPersonalizations(recipientEmails);
-                            emailNotificationRequestDto.setMeta(meta);
+                        EmailNotificationRequestDto.Meta meta = new EmailNotificationRequestDto.Meta();
+                        meta.setPersonalizations(recipientEmails);
+                        emailNotificationRequestDto.setMeta(meta);
 
-                            ResponseEntity<JsonNode> response = emailNotificationSender.sendEmailNotificationUsingSystemAccount(emailNotificationRequestDto);
-                            String errors = null;
-                            if (!response.getStatusCode().is2xxSuccessful()) {
-                                if (response.getBody().has(MESSAGE))
-                                    errors = response.getBody().get(MESSAGE).asText();
-                            }
-                            commonUtil.persistEmailNotifications(schedule.getLoanId(), null, schedule.getStatus(), recipientEmails, NotificationEventType.LOAN_REPAYMENT_REMINDER_EVENT, requestData, response, errors);
+                        ResponseEntity<JsonNode> response = emailNotificationSender.sendEmailNotificationUsingSystemAccount(emailNotificationRequestDto);
+                        String errors = null;
+                        if (!response.getStatusCode().is2xxSuccessful()) {
+                            if (response.getBody().has(MESSAGE))
+                                errors = response.getBody().get(MESSAGE).asText();
                         }
+                        commonUtil.persistEmailNotifications(schedule.getLoanId(), null, schedule.getStatus(), recipientEmails, NotificationEventType.LOAN_REPAYMENT_REMINDER_EVENT, requestData, response, errors);
                     }
                 } catch (Exception e) {
                     log.error("{} | An error occurred while sending email notification: {}", CLASS_NAME, e.getLocalizedMessage());

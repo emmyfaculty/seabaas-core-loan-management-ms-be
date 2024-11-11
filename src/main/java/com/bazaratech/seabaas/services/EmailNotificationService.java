@@ -38,6 +38,7 @@ import org.springframework.scheduling.annotation.Async;
 import org.springframework.security.core.context.SecurityContext;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
+
 import java.math.BigDecimal;
 import java.util.*;
 import java.util.concurrent.CompletableFuture;
@@ -126,10 +127,9 @@ public class EmailNotificationService {
                 String accessToken = CommonUtil.getCurrentUserToken();
                 StringBuilder userIds = new StringBuilder().append(loan.getCreatedById()).append(",").append(loan.getReviewedById());
                 UserProfileDto[] users = retrieveAllUsersByUserIdsService.fetchAllUsersByUsersIds(userIds.toString(), accessToken);
+                List<Personalization> recipientEmails = new LinkedList<>();
 
-                if (users != null && loan.getEmails() != null) {
-
-                    List<Personalization> recipientEmails = new LinkedList<>();
+                if (loan.getEmails() != null) {
                     List<String> emails = new ArrayList<>();
                     try {
                         emails = objectMapper.readValue(loan.getEmails(), new TypeReference<List<String>>() {
@@ -145,7 +145,8 @@ public class EmailNotificationService {
                                 .build();
                         recipientEmails.add(personalization);
                     }
-
+                }
+                if (users != null) {
                     for (UserProfileDto userProfileDto : users) {
                         Personalization personalization = Personalization.builder()
                                 .name(String.format("%s%S", userProfileDto.getFirstname(), userProfileDto.getLastname()))
@@ -153,10 +154,12 @@ public class EmailNotificationService {
                                 .build();
                         recipientEmails.add(personalization);
                     }
+                }
 
+                if (!recipientEmails.isEmpty()) {
                     LoanOutstandingBalanceDto loanOutstandingBalanceDto = loanOutstandingBalanceCalculator.calculate(loan, true);
                     BigDecimal totalLoanRepaymentAmount = loan.getPrincipal().add(loanOutstandingBalanceDto.getTotalFullTermInterest());
-                    if (!recipientEmails.isEmpty() & !totalLoanRepaymentAmount.equals(BigDecimal.ZERO)) {
+                    if (!totalLoanRepaymentAmount.equals(BigDecimal.ZERO)) {
                         JSONObject requestData = new JSONObject();
 
                         requestData.put("customerAccountNumber", loan.getDisburseAcct());
@@ -218,9 +221,12 @@ public class EmailNotificationService {
                 Boolean loanAmountChanged = Boolean.FALSE;
                 Boolean repaymentAmountChanged = Boolean.FALSE;
                 Boolean loanTenorChanged = Boolean.FALSE;
-                if (newLoan.getEmails() != null) {
+                String accessToken = CommonUtil.getCurrentUserToken();
+                StringBuilder userIds = new StringBuilder().append(oldLoan.getCreatedById()).append(",").append(oldLoan.getReviewedById());
+                UserProfileDto[] users = retrieveAllUsersByUserIdsService.fetchAllUsersByUsersIds(userIds.toString(), accessToken);
+                List<Personalization> recipientEmails = new LinkedList<>();
 
-                    List<Personalization> recipientEmails = new LinkedList<>();
+                if (newLoan.getEmails() != null) {
                     List<String> emails = new ArrayList<>();
                     try {
                         emails = objectMapper.readValue(newLoan.getEmails(), new TypeReference<List<String>>() {
@@ -236,60 +242,70 @@ public class EmailNotificationService {
                                 .build();
                         recipientEmails.add(personalization);
                     }
+                }
 
-                    if (!recipientEmails.isEmpty()) {
-
-                        JSONObject requestData = new JSONObject();
-                        requestData.put("customerAccountNumber", newLoan.getDisburseAcct());
-                        requestData.put("customerAccountName", newLoan.getCustomerName());
-                        requestData.put("productName", newLoan.getProductName());
-                        requestData.put("oldLoanAmount", String.valueOf(oldLoan.getPrincipal()));
-
-                        if (!oldLoan.getPrincipal().equals(newLoan.getPrincipal())) {
-                            requestData.put("newLoanAmount", String.valueOf(newLoan.getPrincipal()));
-                            loanAmountChanged = Boolean.TRUE;
-                        }
-                        requestData.put("oldLoanTenorPeriod", oldLoan.getTenorValue() + " " + oldLoan.getTenorPeriod());
-                        if (!oldLoan.getTenorValue().equals(newLoan.getTenorValue()) &&
-                                !oldLoan.getTenorPeriod().equals(newLoan.getTenorPeriod())) {
-                            requestData.put("newLoanTenorPeriod", newLoan.getTenorValue() + " " + newLoan.getTenorPeriod());
-                            loanTenorChanged = Boolean.TRUE;
-                        }
-                        requestData.put("oldTotalRepaymentAmount", totalRepaymentAmountForOldLoan);
-                        if (!totalRepaymentAmountForNewLoan.equals(totalRepaymentAmountForOldLoan)) {
-                            requestData.put("newTotalRepaymentAmount", totalRepaymentAmountForNewLoan);
-                            repaymentAmountChanged = Boolean.TRUE;
-                        }
-
-                        requestData.put("bothLoanAmount", loanAmountChanged);
-                        requestData.put("bothTotalRepaymentAmount", repaymentAmountChanged);
-                        requestData.put("bothLoanTenorPeriod", loanTenorChanged);
-                        requestData.put("currencyCode", newLoan.getCurrency());
-                        requestData.put("rateByPercentage", String.valueOf(newLoan.getInterestRate()));
-                        //requestData.put("status", newLoan.getStatus());
-                        //requestData.put("initiatorName", newLoan.getCreatedBy());
-
-                        EmailNotificationRequestDto emailNotificationRequestDto = new EmailNotificationRequestDto();
-                        emailNotificationRequestDto.setMedium(EMAIL_MEDIUM);
-                        emailNotificationRequestDto.setService(Constants.SYSTEM_NAME);
-                        emailNotificationRequestDto.setSubject("Loan Modification Notification -- No Action Required");
-                        emailNotificationRequestDto.setData(requestData.toMap());
-                        emailNotificationRequestDto.setTemplateCode(loanModifiedTemplate);
-
-                        EmailNotificationRequestDto.Meta meta = new EmailNotificationRequestDto.Meta();
-                        meta.setPersonalizations(recipientEmails);
-                        emailNotificationRequestDto.setMeta(meta);
-
-                        // send email notification
-                        ResponseEntity<JsonNode> response = emailNotificationSender.sendEmailNotification(emailNotificationRequestDto);
-                        String errors = null;
-                        if (!response.getStatusCode().is2xxSuccessful()) {
-                            if (response.getBody().has(MESSAGE))
-                                errors = response.getBody().get(MESSAGE).asText();
-                        }
-
-                        commonUtil.persistEmailNotifications(newLoan.getLoanId(), null, newLoan.getStatus(), recipientEmails, NotificationEventType.LOAN_MODIFICATION_EVENT, requestData, response, errors);
+                if (users != null) {
+                    for (UserProfileDto userProfileDto : users) {
+                        Personalization personalization = Personalization.builder()
+                                .name(String.format("%s%S", userProfileDto.getFirstname(), userProfileDto.getLastname()))
+                                .address(userProfileDto.getEmail())
+                                .build();
+                        recipientEmails.add(personalization);
                     }
+                }
+
+                if (!recipientEmails.isEmpty()) {
+
+                    JSONObject requestData = new JSONObject();
+                    requestData.put("customerAccountNumber", newLoan.getDisburseAcct());
+                    requestData.put("customerAccountName", newLoan.getCustomerName());
+                    requestData.put("productName", newLoan.getProductName());
+                    requestData.put("oldLoanAmount", String.valueOf(oldLoan.getPrincipal()));
+
+                    if (!oldLoan.getPrincipal().equals(newLoan.getPrincipal())) {
+                        requestData.put("newLoanAmount", String.valueOf(newLoan.getPrincipal()));
+                        loanAmountChanged = Boolean.TRUE;
+                    }
+                    requestData.put("oldLoanTenorPeriod", oldLoan.getTenorValue() + " " + oldLoan.getTenorPeriod());
+                    if (!oldLoan.getTenorValue().equals(newLoan.getTenorValue()) &&
+                            !oldLoan.getTenorPeriod().equals(newLoan.getTenorPeriod())) {
+                        requestData.put("newLoanTenorPeriod", newLoan.getTenorValue() + " " + newLoan.getTenorPeriod());
+                        loanTenorChanged = Boolean.TRUE;
+                    }
+                    requestData.put("oldTotalRepaymentAmount", totalRepaymentAmountForOldLoan);
+                    if (!totalRepaymentAmountForNewLoan.equals(totalRepaymentAmountForOldLoan)) {
+                        requestData.put("newTotalRepaymentAmount", totalRepaymentAmountForNewLoan);
+                        repaymentAmountChanged = Boolean.TRUE;
+                    }
+
+                    requestData.put("bothLoanAmount", loanAmountChanged);
+                    requestData.put("bothTotalRepaymentAmount", repaymentAmountChanged);
+                    requestData.put("bothLoanTenorPeriod", loanTenorChanged);
+                    requestData.put("currencyCode", newLoan.getCurrency());
+                    requestData.put("rateByPercentage", String.valueOf(newLoan.getInterestRate()));
+                    //requestData.put("status", newLoan.getStatus());
+                    //requestData.put("initiatorName", newLoan.getCreatedBy());
+
+                    EmailNotificationRequestDto emailNotificationRequestDto = new EmailNotificationRequestDto();
+                    emailNotificationRequestDto.setMedium(EMAIL_MEDIUM);
+                    emailNotificationRequestDto.setService(Constants.SYSTEM_NAME);
+                    emailNotificationRequestDto.setSubject("Loan Modification Notification -- No Action Required");
+                    emailNotificationRequestDto.setData(requestData.toMap());
+                    emailNotificationRequestDto.setTemplateCode(loanModifiedTemplate);
+
+                    EmailNotificationRequestDto.Meta meta = new EmailNotificationRequestDto.Meta();
+                    meta.setPersonalizations(recipientEmails);
+                    emailNotificationRequestDto.setMeta(meta);
+
+                    // send email notification
+                    ResponseEntity<JsonNode> response = emailNotificationSender.sendEmailNotification(emailNotificationRequestDto);
+                    String errors = null;
+                    if (!response.getStatusCode().is2xxSuccessful()) {
+                        if (response.getBody().has(MESSAGE))
+                            errors = response.getBody().get(MESSAGE).asText();
+                    }
+
+                    commonUtil.persistEmailNotifications(newLoan.getLoanId(), null, newLoan.getStatus(), recipientEmails, NotificationEventType.LOAN_MODIFICATION_EVENT, requestData, response, errors);
                 }
             }, notificationTaskExecutor);
         } catch (Exception e) {
@@ -312,9 +328,13 @@ public class EmailNotificationService {
                 SecurityContextHolder.setContext(context);
                 Boolean repaymentAmountChanged = Boolean.FALSE;
                 Boolean loanTenorChanged = Boolean.FALSE;
+                String accessToken = CommonUtil.getCurrentUserToken();
+
+                StringBuilder userIds = new StringBuilder().append(oldLoan.getCreatedById()).append(",").append(oldLoan.getReviewedById());
+                UserProfileDto[] users = retrieveAllUsersByUserIdsService.fetchAllUsersByUsersIds(userIds.toString(), accessToken);
+                List<Personalization> recipientEmails = new LinkedList<>();
                 if (oldLoan.getEmails() != null) {
 
-                    List<Personalization> recipientEmails = new LinkedList<>();
                     List<String> emails = new ArrayList<>();
                     try {
                         emails = objectMapper.readValue(oldLoan.getEmails(), new TypeReference<List<String>>() {
@@ -330,66 +350,76 @@ public class EmailNotificationService {
                                 .build();
                         recipientEmails.add(personalization);
                     }
+                }
 
-                    if (!recipientEmails.isEmpty()) {
-                        Optional<LoanModel> newLoanOptional = loanRepository.findByLoanId(newLoanId);
-                        if (newLoanOptional.isEmpty()) {
-                            log.info("Loan with loanId {} not found. Skipping sending of email notification for loan restructuring..", newLoanId);
-                            return;
-                        }
-
-                        LoanOutstandingBalanceDto newLoanOutstandingBalanceDto = loanOutstandingBalanceCalculator.calculate(newLoanOptional.get(), true);
-                        LoanOutstandingBalanceDto oldLoanOutstandingBalanceDto = loanOutstandingBalanceCalculator.calculate(oldLoan, true);
-                        JSONObject requestData = new JSONObject();
-                        requestData.put("customerAccountNumber", oldLoan.getAcctNo());
-                        requestData.put("name", oldLoan.getCustomerName());
-                        requestData.put("customerAccountName", oldLoan.getCustomerName());
-                        requestData.put("productName", oldLoan.getProductName());
-                        requestData.put("approvedPrinciple", String.valueOf(loanRestructuring.getOldPrincipal()));
-                        requestData.put("newPrinciple", String.valueOf(loanRestructuring.getNewPrincipal()));
-
-                        requestData.put("oldLoanTenorPeriod", loanRestructuring.getOldTenorValue() + " " + loanRestructuring.getOldTenorPeriod());
-                        if (!loanRestructuring.getOldTenorValue().equals(loanRestructuring.getNewTenorValue()) &&
-                                !loanRestructuring.getOldTenorPeriod().equals(loanRestructuring.getNewTenorPeriod())) {
-                            requestData.put("newLoanTenorPeriod", loanRestructuring.getNewTenorValue() + " " + loanRestructuring.getNewTenorPeriod());
-                            loanTenorChanged = Boolean.TRUE;
-                        }
-
-                        BigDecimal totalRepaymentAmountForOldLoan = oldLoan.getPrincipal().add(oldLoanOutstandingBalanceDto.getTotalFullTermInterest());
-                        BigDecimal totalRepaymentAmountForNewLoan = newLoanOptional.get().getPrincipal().add(newLoanOutstandingBalanceDto.getTotalFullTermInterest());
-                        requestData.put("oldTotalRepaymentAmount", String.valueOf(totalRepaymentAmountForOldLoan));
-                        if (!totalRepaymentAmountForNewLoan.equals(totalRepaymentAmountForOldLoan)) {
-                            requestData.put("newTotalRepaymentAmount", String.valueOf(totalRepaymentAmountForNewLoan));
-                            repaymentAmountChanged = Boolean.TRUE;
-                        }
-
-                        requestData.put("bothTotalRepaymentAmount", repaymentAmountChanged);
-                        requestData.put("bothLoanTenorPeriod", loanTenorChanged);
-                        requestData.put("currencyCode", oldLoan.getCurrency());
-                        requestData.put("rateByPercentage", String.valueOf(loanRestructuring.getNewInterestRate()));
-                        //requestData.put("status", newLoan.getStatus());
-                        //requestData.put("initiatorName", newLoan.getCreatedBy());
-
-                        EmailNotificationRequestDto emailNotificationRequestDto = new EmailNotificationRequestDto();
-                        emailNotificationRequestDto.setMedium(EMAIL_MEDIUM);
-                        emailNotificationRequestDto.setService(Constants.SYSTEM_NAME);
-                        emailNotificationRequestDto.setSubject("Loan Restructuring Notification -- No Action Required");
-                        emailNotificationRequestDto.setData(requestData.toMap());
-                        emailNotificationRequestDto.setTemplateCode(loanRestructureTemplate);
-
-                        EmailNotificationRequestDto.Meta meta = new EmailNotificationRequestDto.Meta();
-                        meta.setPersonalizations(recipientEmails);
-                        emailNotificationRequestDto.setMeta(meta);
-                        // send email notification
-                        ResponseEntity<JsonNode> response = emailNotificationSender.sendEmailNotification(emailNotificationRequestDto);
-                        String errors = null;
-                        if (!response.getStatusCode().is2xxSuccessful()) {
-                            if (response.getBody().has(MESSAGE))
-                                errors = response.getBody().get(MESSAGE).asText();
-                        }
-
-                        commonUtil.persistEmailNotifications(oldLoan.getLoanId(), null, oldLoan.getStatus(), recipientEmails, NotificationEventType.LOAN_RESTRUCTURING_EVENT, requestData, response, errors);
+                if (users != null) {
+                    for (UserProfileDto userProfileDto : users) {
+                        Personalization personalization = Personalization.builder()
+                                .name(String.format("%s%S", userProfileDto.getFirstname(), userProfileDto.getLastname()))
+                                .address(userProfileDto.getEmail())
+                                .build();
+                        recipientEmails.add(personalization);
                     }
+                }
+
+                if (!recipientEmails.isEmpty()) {
+                    Optional<LoanModel> newLoanOptional = loanRepository.findByLoanId(newLoanId);
+                    if (newLoanOptional.isEmpty()) {
+                        log.info("Loan with loanId {} not found. Skipping sending of email notification for loan restructuring..", newLoanId);
+                        return;
+                    }
+
+                    LoanOutstandingBalanceDto newLoanOutstandingBalanceDto = loanOutstandingBalanceCalculator.calculate(newLoanOptional.get(), true);
+                    LoanOutstandingBalanceDto oldLoanOutstandingBalanceDto = loanOutstandingBalanceCalculator.calculate(oldLoan, true);
+                    JSONObject requestData = new JSONObject();
+                    requestData.put("customerAccountNumber", oldLoan.getAcctNo());
+                    requestData.put("name", oldLoan.getCustomerName());
+                    requestData.put("customerAccountName", oldLoan.getCustomerName());
+                    requestData.put("productName", oldLoan.getProductName());
+                    requestData.put("approvedPrinciple", String.valueOf(loanRestructuring.getOldPrincipal()));
+                    requestData.put("newPrinciple", String.valueOf(loanRestructuring.getNewPrincipal()));
+
+                    requestData.put("oldLoanTenorPeriod", loanRestructuring.getOldTenorValue() + " " + loanRestructuring.getOldTenorPeriod());
+                    if (!loanRestructuring.getOldTenorValue().equals(loanRestructuring.getNewTenorValue()) &&
+                            !loanRestructuring.getOldTenorPeriod().equals(loanRestructuring.getNewTenorPeriod())) {
+                        requestData.put("newLoanTenorPeriod", loanRestructuring.getNewTenorValue() + " " + loanRestructuring.getNewTenorPeriod());
+                        loanTenorChanged = Boolean.TRUE;
+                    }
+
+                    BigDecimal totalRepaymentAmountForOldLoan = oldLoan.getPrincipal().add(oldLoanOutstandingBalanceDto.getTotalFullTermInterest());
+                    BigDecimal totalRepaymentAmountForNewLoan = newLoanOptional.get().getPrincipal().add(newLoanOutstandingBalanceDto.getTotalFullTermInterest());
+                    requestData.put("oldTotalRepaymentAmount", String.valueOf(totalRepaymentAmountForOldLoan));
+                    if (!totalRepaymentAmountForNewLoan.equals(totalRepaymentAmountForOldLoan)) {
+                        requestData.put("newTotalRepaymentAmount", String.valueOf(totalRepaymentAmountForNewLoan));
+                        repaymentAmountChanged = Boolean.TRUE;
+                    }
+
+                    requestData.put("bothTotalRepaymentAmount", repaymentAmountChanged);
+                    requestData.put("bothLoanTenorPeriod", loanTenorChanged);
+                    requestData.put("currencyCode", oldLoan.getCurrency());
+                    requestData.put("rateByPercentage", String.valueOf(loanRestructuring.getNewInterestRate()));
+                    //requestData.put("status", newLoan.getStatus());
+                    //requestData.put("initiatorName", newLoan.getCreatedBy());
+
+                    EmailNotificationRequestDto emailNotificationRequestDto = new EmailNotificationRequestDto();
+                    emailNotificationRequestDto.setMedium(EMAIL_MEDIUM);
+                    emailNotificationRequestDto.setService(Constants.SYSTEM_NAME);
+                    emailNotificationRequestDto.setSubject("Loan Restructuring Notification -- No Action Required");
+                    emailNotificationRequestDto.setData(requestData.toMap());
+                    emailNotificationRequestDto.setTemplateCode(loanRestructureTemplate);
+
+                    EmailNotificationRequestDto.Meta meta = new EmailNotificationRequestDto.Meta();
+                    meta.setPersonalizations(recipientEmails);
+                    emailNotificationRequestDto.setMeta(meta);
+                    // send email notification
+                    ResponseEntity<JsonNode> response = emailNotificationSender.sendEmailNotification(emailNotificationRequestDto);
+                    String errors = null;
+                    if (!response.getStatusCode().is2xxSuccessful()) {
+                        if (response.getBody().has(MESSAGE))
+                            errors = response.getBody().get(MESSAGE).asText();
+                    }
+
+                    commonUtil.persistEmailNotifications(oldLoan.getLoanId(), null, oldLoan.getStatus(), recipientEmails, NotificationEventType.LOAN_RESTRUCTURING_EVENT, requestData, response, errors);
                 }
             }, notificationTaskExecutor);
         } catch (Exception e) {
@@ -418,9 +448,9 @@ public class EmailNotificationService {
                 StringBuilder userIds = new StringBuilder().append(loanRequest.getCreatedById()).append(",").append(loanRequest.getReviewedById());
                 UserProfileDto[] users = retrieveAllUsersByUserIdsService.fetchAllUsersByUsersIds(userIds.toString(), accessToken);
 
-                if (users != null || loanRequest.getEmails() != null) {
+                List<Personalization> recipientEmails = new LinkedList<>();
+                if (loanRequest.getEmails() != null) {
 
-                    List<Personalization> recipientEmails = new LinkedList<>();
                     List<String> emails = new ArrayList<>();
                     try {
                         emails = objectMapper.readValue(loanRequest.getEmails(), new TypeReference<List<String>>() {
@@ -436,16 +466,18 @@ public class EmailNotificationService {
                                 .build();
                         recipientEmails.add(personalization);
                     }
-                    if (users != null) {
-                        for (UserProfileDto userProfileDto : users) {
-                            Personalization personalization = Personalization.builder()
-                                    .name(String.format("%s%S", userProfileDto.getFirstname(), userProfileDto.getLastname()))
-                                    .address(userProfileDto.getEmail())
-                                    .build();
-                            recipientEmails.add(personalization);
-                        }
+                }
+                if (users != null) {
+                    for (UserProfileDto userProfileDto : users) {
+                        Personalization personalization = Personalization.builder()
+                                .name(String.format("%s%S", userProfileDto.getFirstname(), userProfileDto.getLastname()))
+                                .address(userProfileDto.getEmail())
+                                .build();
+                        recipientEmails.add(personalization);
                     }
+                }
 
+                if (!recipientEmails.isEmpty()) {
                     LoanRepaymentScheduleDto[] repaymentSchedule = repaymentScheduleService.generateLoanRepaymentSchedule(loanRequest.getRequestId(),
                             true, false, false);
                     BigDecimal fullTermInterest = BigDecimal.ZERO;
@@ -454,7 +486,7 @@ public class EmailNotificationService {
                     }
 
                     BigDecimal totalLoanRepaymentAmount = loanRequest.getPrincipal().add(fullTermInterest);
-                    if (!recipientEmails.isEmpty() & !totalLoanRepaymentAmount.equals(BigDecimal.ZERO)) {
+                    if (!totalLoanRepaymentAmount.equals(BigDecimal.ZERO)) {
                         JSONObject requestData = new JSONObject();
 
                         requestData.put("customerAccountNumber", loanRequest.getDisburseAcct());
@@ -493,7 +525,8 @@ public class EmailNotificationService {
                     }
                 }
             }, notificationTaskExecutor);
-        } catch (Exception e) {
+        } catch (
+                Exception e) {
             log.error("EmailNotificationService | sendEmailNotificationOnLoanRejectionAction | An error occurred: {}", e.getLocalizedMessage());
         }
     }
@@ -637,7 +670,7 @@ public class EmailNotificationService {
 
     public ResponseBodyWrapperDto<Page<EmailNotificationResponseDto>> retrieveAllEmailNotifications(Pageable pageable) {
         log.info("EmailNotificationService | retrieveAllEmailNotifications | fetch all email notifications");
-        Page<EmailNotificationResponseDto> emailNotificationResponse =  emailNotificationsRepository.findAll(pageable)
+        Page<EmailNotificationResponseDto> emailNotificationResponse = emailNotificationsRepository.findAll(pageable)
                 .map(emailNotification -> {
                     EmailNotificationResponseDto emailNotificationResponseDto = new EmailNotificationResponseDto();
                     BeanUtils.copyProperties(emailNotification, emailNotificationResponseDto);
@@ -649,7 +682,7 @@ public class EmailNotificationService {
 
     public ResponseBodyWrapperDto<Page<EmailNotificationResponseDto>> fetchEmailNotificationsByNotificationEventType(NotificationEventType notificationEventType, Pageable pageable) {
         log.info("EmailNotificationService | fetchEmailNotificationsByNotificationEventType | fetch email notifications pageNo: {} for notificationEventType [{}] ", pageable.getPageNumber(), notificationEventType);
-        Page<EmailNotificationResponseDto> emailNotificationResponse =  emailNotificationsRepository.findByNotificationEventType(notificationEventType, pageable)
+        Page<EmailNotificationResponseDto> emailNotificationResponse = emailNotificationsRepository.findByNotificationEventType(notificationEventType, pageable)
                 .map(emailNotification -> {
                     EmailNotificationResponseDto emailNotificationResponseDto = new EmailNotificationResponseDto();
                     BeanUtils.copyProperties(emailNotification, emailNotificationResponseDto);

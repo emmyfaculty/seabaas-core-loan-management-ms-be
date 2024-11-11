@@ -4,6 +4,7 @@ import static com.bazaratech.seabaas.util.CommonUtil.*;
 import static com.bazaratech.seabaas.util.Constants.*;
 import static com.bazaratech.seabaas.util.DateTimeUtil.getCurrentTimestamp;
 import static com.bazaratech.seabaas.util.DateTimeUtil.getUTCDateTimeStamp;
+
 import com.bazaratech.seabaas.client.account.retriever.AccountRetrieverClient;
 import com.bazaratech.seabaas.client.account.retriever.AccountRetrieverResponseDto;
 import com.bazaratech.seabaas.client.charge.ChargeDetailRetriever;
@@ -11,6 +12,7 @@ import com.bazaratech.seabaas.client.journal.TransactionJournalCreatorClient;
 import com.bazaratech.seabaas.client.journal.JournalTransactionReversalClient;
 import com.bazaratech.seabaas.client.product.RetrieveProductCreditFactoryDetails;
 import com.bazaratech.seabaas.client.tax.TaxDetailRetriever;
+import com.bazaratech.seabaas.client.transactions.AccountTransactionsRetriever;
 import com.bazaratech.seabaas.client.user.RetrieveUserDetailsService;
 import com.bazaratech.seabaas.client.user.UserProfileDto;
 import com.bazaratech.seabaas.dto.*;
@@ -37,11 +39,11 @@ import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang.StringUtils;
 import org.modelmapper.ModelMapper;
 import org.springframework.beans.BeanUtils;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.sql.Timestamp;
@@ -51,7 +53,6 @@ import java.time.ZoneId;
 import java.util.*;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
-
 
 @Service
 @Slf4j
@@ -81,6 +82,7 @@ public class LoanDisbursementService {
     private final AccountRetrieverClient accountRetrieverClient;
     private final LoanAssetRepository loanAssetRepository;
     private final AdditionalFacilityDetailsRepo additionalFacilityDetailsRepo;
+    private final AccountTransactionsRetriever accountTransactionsRetriever;
     private final ModelMapper modelMapper;
     private final CommonUtil commonUtil;
     private final ConsumedPortfolioRepo consumedPortfolioRepo;
@@ -1077,14 +1079,15 @@ public class LoanDisbursementService {
         JournalResponseStatus journalResponseStatus;
         String errors = null;
         String token =  "Bearer " + CommonUtil.getCurrentUserToken();
+        String requestId = transactionJournalDto.getRequestId();
+        ResponseEntity<String> response;
         try {
             log.info("postJournalEntry() invoked with payload: {}", objectMapper.writeValueAsString(transactionJournalDto));
+            response = transactionJournalCreatorClient.createTransactionJournalEntry(transactionJournalDto, token);
 
-            ResponseEntity<String> customerJournalDtoResponse = transactionJournalCreatorClient.createTransactionJournalEntry(transactionJournalDto, token);
+            JsonNode journalResponseNode = getJsonNode(response);
 
-            JsonNode journalResponseNode = getJsonNode(customerJournalDtoResponse);
-
-            log.info("postJournalEntry() received response: {}", customerJournalDtoResponse.getBody());
+            log.info("postJournalEntry() received response: {}", response.getBody());
 
             String isSuccessLabel = journalResponseNode.has("IsSuccess") ? "IsSuccess" : "isSuccess";
             errors = journalResponseNode.has("Errors") ? "Errors" : "errors";
@@ -1095,8 +1098,24 @@ public class LoanDisbursementService {
 
             if (journalResponseNode.get(isSuccessLabel).asBoolean()) {
                 journalTransactionId = journalResponseNode.get(value).get(transactionId).asText();
-                log.info("Journal posted successfully: Success code: {} Response Message Body: {}", customerJournalDtoResponse.getStatusCode(), customerJournalDtoResponse.getBody());
+                log.info("Journal posted successfully: Success code: {} Response Message Body: {}", response.getStatusCode(), response.getBody());
             } else {
+                // Addresses the issue where CAMs actually executes the transaction successfully but then returns an error in the response.
+                // This code segment will query CAMs to confirm whether there is a transaction with this request Id.
+                if (requestId != null && HttpStatus.INTERNAL_SERVER_ERROR.equals(response.getStatusCode())) {
+                    TransactionResponseBodyDto transactionResponse = accountTransactionsRetriever.getTransactionByRequestId(requestId);
+                    Optional<TransactionResponseBodyDto.Transaction> transactionOptional = transactionResponse.getTransactions()
+                            .stream()
+                            .findFirst();
+                    if (transactionOptional.isPresent()) {
+                        TransactionResponseBodyDto.Transaction transaction = transactionOptional.get();
+                        return JournalResponseStatus.builder()
+                                .transactionId(transaction.getTransactionId())
+                                .is_posting_success(true)
+                                .journal_response_body(journalResponseNode.toString())
+                                .build();
+                    }
+                }
                 errors = journalResponseNode.get(errors).asText() + " | " + journalResponseNode.get(errorMessage).asText();
                 log.error("An error occurred while trying to post journal transaction: Exception details: {}", errors);
                 throw new InternalErrorException("An error occurred while trying to post journal transaction: Exception details: " + objectMapper.writeValueAsString(transactionJournalDto) + " | " + objectMapper.writeValueAsString(journalResponseNode));
@@ -1110,7 +1129,6 @@ public class LoanDisbursementService {
 
         } catch (Exception exception) {
             log.error("An error occurred while trying to post journal transaction: Exception details: {},  {}", (StringUtils.isEmpty(errors) ? exception.getLocalizedMessage() : errors), objectMapper.writeValueAsString(transactionJournalDto));
-
             throw exception;
         }
         return journalResponseStatus;
