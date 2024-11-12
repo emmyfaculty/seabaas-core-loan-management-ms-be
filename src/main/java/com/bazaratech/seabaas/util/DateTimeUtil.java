@@ -14,7 +14,12 @@ public class DateTimeUtil {
     }
 
     public static String getUTCDateTimeStamp() {
+        return getUTCDateTimeStamp(0);
+    }
+
+    public static String getUTCDateTimeStamp(int hourOffset) {
         ZonedDateTime utcDateTime = ZonedDateTime.now().withZoneSameInstant(java.time.ZoneOffset.UTC);
+        utcDateTime = utcDateTime.plusHours(hourOffset);
         DateTimeFormatter formatter = DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm:ss.SSS'Z'");
         return utcDateTime.format(formatter);
     }
