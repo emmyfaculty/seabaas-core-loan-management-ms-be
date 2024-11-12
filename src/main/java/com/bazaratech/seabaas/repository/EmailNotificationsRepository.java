@@ -11,5 +11,5 @@ import java.util.UUID;
 
 @Repository
 public interface EmailNotificationsRepository extends JpaRepository<EmailNotification, UUID> {
-    public Page<EmailNotification> findByNotificationEventType(NotificationEventType notificationEventType, Pageable page);
+    public Page<EmailNotification> findByNotificationEventTypeOrderByDateCreatedDesc(NotificationEventType notificationEventType, Pageable page);
 }
