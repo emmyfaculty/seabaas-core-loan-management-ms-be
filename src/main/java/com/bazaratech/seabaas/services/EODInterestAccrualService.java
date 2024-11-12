@@ -353,10 +353,9 @@ public class EODInterestAccrualService {
                         // eodLogDataDto.getCoreBankingDate(), LoanRepaymentStatus.NOT_DUE);
 
                         List<LoanRepaymentScheduleModel> loanSchedulesForAccrual = schedulesForLoan.stream()
-                                        .filter(schedule -> schedule.getScheduleStartDate()
-                                                        .isBefore(eodLogDataDto.getCoreBankingDate())
-                                                        && LoanRepaymentStatus.NOT_DUE
-                                                                        .equals(schedule.getPaymentStatus()))
+                                        .filter(schedule -> (schedule.getScheduleStartDate().isBefore(eodLogDataDto.getCoreBankingDate()) &&
+                                                schedule.getDueDate().isAfter(eodLogDataDto.getCoreBankingDate()) || schedule.getDueDate().isEqual(eodLogDataDto.getCoreBankingDate()))
+                                                        || LoanRepaymentStatus.NOT_DUE.equals(schedule.getPaymentStatus()))
                                         .toList();
 
                         // LoanRepaymentScheduleModel lastSchedule =
@@ -865,8 +864,8 @@ public class EODInterestAccrualService {
                                         .approvedByBranchCode(loan.getReviewerBranch())
                                         .thirdPartySource(SYSTEM_NAME)
                                         .currencyCode(loan.getCurrency())
-                                        .approvedDate(getUTCDateTimeStamp())
-                                        .initiatedDate(getUTCDateTimeStamp())
+                                        .approvedDate(getUTCDateTimeStamp(1))
+                                        .initiatedDate(getUTCDateTimeStamp(1))
                                         .valueDate(coreBankingDate.toString())
                                         .loanContractId(loan.getLoanAccount())
                                         .isFuture(false)
@@ -1093,8 +1092,8 @@ public class EODInterestAccrualService {
                                         .approvedByBranchCode(loan.getReviewerBranch())
                                         .thirdPartySource(SYSTEM_NAME)
                                         .currencyCode(loan.getCurrency())
-                                        .approvedDate(getUTCDateTimeStamp())
-                                        .initiatedDate(getUTCDateTimeStamp())
+                                        .approvedDate(getUTCDateTimeStamp(1))
+                                        .initiatedDate(getUTCDateTimeStamp(1))
                                         .valueDate(coreBankingDate.toString())
                                         .loanContractId(loan.getLoanAccount())
                                         .isFuture(false)

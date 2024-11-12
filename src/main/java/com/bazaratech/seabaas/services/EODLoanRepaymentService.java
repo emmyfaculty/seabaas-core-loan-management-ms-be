@@ -17,11 +17,12 @@ import java.util.*;
 import java.util.concurrent.CompletableFuture;
 import java.util.stream.Collectors;
 
-import com.bazaratech.seabaas.enums.EODStatusEnum;
+import com.bazaratech.seabaas.enums.*;
 import com.bazaratech.seabaas.exceptions.InternalErrorException;
 import com.bazaratech.seabaas.exceptions.LoanRepaymentException;
 import com.bazaratech.seabaas.services.model.RepaymentProcessingResult;
 import com.bazaratech.seabaas.services.model.RepaymentTransactionProcessingResult;
+import com.bazaratech.seabaas.util.Constants;
 import org.apache.commons.lang.StringUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -54,9 +55,6 @@ import com.bazaratech.seabaas.dto.response.ChargeResponseBodyDto;
 import com.bazaratech.seabaas.dto.response.JournalResponseStatus;
 import com.bazaratech.seabaas.dto.response.ChargeAndTaxResponse;
 import com.bazaratech.seabaas.dto.response.TaxResponseBodyDto;
-import com.bazaratech.seabaas.enums.AccountEventEnum;
-import com.bazaratech.seabaas.enums.ChargeAndTaxApplicableType;
-import com.bazaratech.seabaas.enums.LoanRepaymentStatus;
 import com.bazaratech.seabaas.model.EODRepaymentRecordModel;
 import com.bazaratech.seabaas.model.LoanModel;
 import com.bazaratech.seabaas.model.LoanRepaymentScheduleModel;
@@ -75,6 +73,8 @@ public class EODLoanRepaymentService {
         private final RetrieveProductCreditFactoryDetails productDetails;
         private final AccountRetrieverClient accountRetrieverClient;
         private final AccountManagementClient accountManagementClient;
+
+        private final CustomerProfileRetrieverService customerProfileRetrieverService;
         private final EODActivityLoggingClient eodActivityLoggingClient;
         private final LoanRepaymentScheduleRepository loanRepaymentScheduleRepository;
         private final EODActivityEndNotificationClient eoDActivityEndNotificationClient;
@@ -119,6 +119,7 @@ public class EODLoanRepaymentService {
                 this.chargeDetailsRetriever = chargeDetailsRetriever;
                 this.objectMapper = objectMapper;
                 this.eoDActivityEndNotificationClient = eoDActivityEndNotificationClient;
+                this.customerProfileRetrieverService = customerProfileRetrieverService;
                 this.kafkaProducer = kafkaProducer;
                 this.lienManagementService = lienManagementService;
         }
@@ -510,6 +511,13 @@ public class EODLoanRepaymentService {
                                 repaymentResult.setTotalRepaymentAmount(totalOwed);
                                 repaymentResult.setPrincipalRepaymentAmount(totalPrincipalOwed);
                                 repaymentResult.setInterestRepaymentAmount(totalInterestOwed);
+
+                                //Apply set-off for relevant loans
+                                /*
+                                if(totalOwed.compareTo(customerAvailableBalance) > 0 && RepaymentAccountSourceEnum.CUSTOMER_OTHER_ACCOUNT.equals(loan.getRepaymentSource())) {
+                                        customerAvailableBalance = updateCustomerBalanceFromOtherSources(customerAvailableBalance, totalOwed, loan, schedule);
+                                }*/
+
 
                                 // If there are taxes and charges owed... charge them first...
                                 // NOTE: Comment out for now let's simplify things first
@@ -1063,8 +1071,8 @@ public class EODLoanRepaymentService {
                                         .approvedByBranchCode(loan.getReviewerBranch())
                                         .thirdPartySource(SYSTEM_NAME)
                                         .currencyCode(loan.getCurrency())
-                                        .approvedDate(getUTCDateTimeStamp())
-                                        .initiatedDate(getUTCDateTimeStamp())
+                                        .approvedDate(getUTCDateTimeStamp(1))
+                                        .initiatedDate(getUTCDateTimeStamp(1))
                                         .valueDate(coreBankingDate.toString())
                                         .loanContractId(loan.getLoanAccount())
                                         .isFuture(false)
@@ -1157,8 +1165,8 @@ public class EODLoanRepaymentService {
                                         .approvedByBranchCode(loan.getReviewerBranch())
                                         .thirdPartySource(SYSTEM_NAME)
                                         .currencyCode(loan.getCurrency())
-                                        .approvedDate(getUTCDateTimeStamp())
-                                        .initiatedDate(getUTCDateTimeStamp())
+                                        .approvedDate(getUTCDateTimeStamp(1))
+                                        .initiatedDate(getUTCDateTimeStamp(1))
                                         .valueDate(coreBankingDate.toString())
                                         .loanContractId(loan.getLoanAccount())
                                         .isFuture(false)
@@ -1234,8 +1242,8 @@ public class EODLoanRepaymentService {
                                         .approvedByBranchCode(loan.getReviewerBranch())
                                         .thirdPartySource(SYSTEM_NAME)
                                         .currencyCode(loan.getCurrency())
-                                        .approvedDate(getUTCDateTimeStamp())
-                                        .initiatedDate(getUTCDateTimeStamp())
+                                        .approvedDate(getUTCDateTimeStamp(1))
+                                        .initiatedDate(getUTCDateTimeStamp(1))
                                         .valueDate(coreBankingDate.toString())
                                         .loanContractId(loan.getLoanAccount())
                                         .isFuture(false)
@@ -1340,8 +1348,8 @@ public class EODLoanRepaymentService {
                                 .approvedByBranchCode(loan.getReviewerBranch())
                                 .thirdPartySource(SYSTEM_NAME)
                                 .currencyCode(loan.getCurrency())
-                                .approvedDate(getUTCDateTimeStamp())
-                                .initiatedDate(getUTCDateTimeStamp())
+                                .approvedDate(getUTCDateTimeStamp(1))
+                                .initiatedDate(getUTCDateTimeStamp(1))
                                 .valueDate(coreBankingDate.toString())
                                 .loanContractId(loan.getLoanAccount())
                                 .isFuture(false)
@@ -1642,8 +1650,8 @@ public class EODLoanRepaymentService {
                                                                                                 .getReviewerBranch())
                                                                                 .thirdPartySource(SYSTEM_NAME)
                                                                                 .currencyCode(currency)
-                                                                                .approvedDate(getUTCDateTimeStamp())
-                                                                                .initiatedDate(getUTCDateTimeStamp())
+                                                                                .approvedDate(getUTCDateTimeStamp(1))
+                                                                                .initiatedDate(getUTCDateTimeStamp(1))
                                                                                 .valueDate(getUTCDateTimeStamp())
                                                                                 .loanContractId(loan.getLoanAccount())
                                                                                 .isFuture(false)
