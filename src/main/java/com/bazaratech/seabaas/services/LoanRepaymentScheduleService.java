@@ -1218,6 +1218,7 @@ public class LoanRepaymentScheduleService {
             loanRepaymentScheduleDto.setCurrency(loanRepaymentScheduleModel.getCurrency());
             loanRepaymentScheduleDto.setTenantId(loanRepaymentScheduleModel.getTenantId());
             loanRepaymentScheduleDto.setGracePeriod(loanRepaymentScheduleModel.getGracePeriod());
+            loanRepaymentScheduleDto.setDateFullyPaid(loanRepaymentScheduleDto.getDateFullyPaid());
             loanRepaymentScheduleDto.setOpeningPrincialBalance(loanRepaymentScheduleModel.getOpeningPrincipalBalance());
             loanRepaymentScheduleDto
                     .setOutstandingPrincialBalance(loanRepaymentScheduleModel.getOutstandingPrincipalBalance());
@@ -1239,6 +1240,7 @@ public class LoanRepaymentScheduleService {
             loanRepaymentScheduleDto.setTotalOutstandingBalance(
                     loanRepaymentScheduleModel.getOutstandingPrincipalBalance().add(outStandingFeesBalance)
                             .add(outStandingInterestBalance).add(outStandingPenaltyBalance));
+
 
             loanRepaymentScheduleDtoList.add(loanRepaymentScheduleDto);
         }
