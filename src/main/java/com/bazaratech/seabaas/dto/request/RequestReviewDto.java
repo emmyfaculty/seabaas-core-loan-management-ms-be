@@ -16,5 +16,5 @@ public class RequestReviewDto {
     private UUID requestId;
     @NotNull(message = "approval status cannot be null")
     private LoanRequestReview approvalStatus;
-    private String comment;
+    private String approverComment;
 }

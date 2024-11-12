@@ -516,7 +516,7 @@ public class OverdraftService {
 
                 if (interest.compareTo(BigDecimal.ZERO) > 0) {
                     try {
-                        postJournalInterestRepayment(overdraftContractModel, interest);
+                        postJournalInterestRepayment(overdraftContractModel, interest, LocalDate.now());
                     } catch (Exception e) {
                         log.error("Overdraft Cancel | Exception: ", e);
                         throw new InternalErrorException(
@@ -527,7 +527,7 @@ public class OverdraftService {
 
                 if (penalty.compareTo(BigDecimal.ZERO) > 0) {
                     try {
-                        postJournalPenaltyRepayment(overdraftContractModel, penalty);
+                        postJournalPenaltyRepayment(overdraftContractModel, penalty, LocalDate.now());
                     } catch (Exception e) {
                         log.error("Overdraft Cancel | Exception: ", e);
                         throw new InternalErrorException(
@@ -861,11 +861,11 @@ public class OverdraftService {
     }
 
     public void collectOverdraftCapitalization(OverdraftContractModel overdraftContract,
-            OverdraftSessionModel overdraftSession) {
+                                               OverdraftSessionModel overdraftSession, LocalDate coreBankingDate) {
         // collect penalties
         if (overdraftSession.getPenalty().compareTo(BigDecimal.ZERO) > 0) {
             try {
-                postJournalPenaltyRepayment(overdraftContract, overdraftSession.getPenalty());
+                postJournalPenaltyRepayment(overdraftContract, overdraftSession.getPenalty(), coreBankingDate);
             } catch (Exception e) {
                 log.error("Overdraft Session | Exception: ", e);
                 throw new InternalErrorException(
@@ -884,7 +884,7 @@ public class OverdraftService {
 
             try {
                 // post journal entry for overdraft mapping
-                postJournalInterestRepayment(overdraftContract, overdraftSession.getAccruedInterest());
+                postJournalInterestRepayment(overdraftContract, overdraftSession.getAccruedInterest(), coreBankingDate);
             } catch (Exception e) {
                 log.error("Overdraft Session | Exception: ", e);
                 throw new InternalErrorException(
@@ -1266,7 +1266,7 @@ public class OverdraftService {
 
     }
 
-    private void postJournalInterestRepayment(OverdraftContractModel overdraft, BigDecimal amount) throws Exception {
+    private void postJournalInterestRepayment(OverdraftContractModel overdraft, BigDecimal amount, LocalDate coreBankingDate) throws Exception {
 
         List<TransactionJournalDto.CreditEntries> creditEntries = new ArrayList<>();
         List<TransactionJournalDto.DebitEntries> debitEntries = new ArrayList<>();
@@ -1337,7 +1337,7 @@ public class OverdraftService {
         }
     }
 
-    private void postJournalPenaltyRepayment(OverdraftContractModel overdraft, BigDecimal amount) throws Exception {
+    private void postJournalPenaltyRepayment(OverdraftContractModel overdraft, BigDecimal amount, LocalDate coreBankingDate) throws Exception {
 
         List<TransactionJournalDto.CreditEntries> creditEntries = new ArrayList<>();
         List<TransactionJournalDto.DebitEntries> debitEntries = new ArrayList<>();
@@ -1390,8 +1390,8 @@ public class OverdraftService {
                     .approvedByBranchCode(branchCode)
                     .thirdPartySource(SYSTEM_NAME)
                     .currencyCode(overdraft.getCurrency())
-                    .approvedDate(getUTCDateTimeStamp())
-                    .initiatedDate(getUTCDateTimeStamp())
+                    .approvedDate(getUTCDateTimeStamp(1))
+                    .initiatedDate(getUTCDateTimeStamp(1))
                     .valueDate(getUTCDateTimeStamp())
                     .isFuture(false)
                     .isCrossCurrency(false)
