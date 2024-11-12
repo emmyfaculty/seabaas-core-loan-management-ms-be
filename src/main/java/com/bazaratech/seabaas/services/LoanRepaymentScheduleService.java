@@ -827,7 +827,6 @@ public class LoanRepaymentScheduleService {
         log.info("loan Moratorium period:  {}", loanDetails.getMoratoriumPeriod());
         log.info("loan Moratorium type from loan details:  {}", loanDetails.getMoratoriumType());
 
-
         if (loanDetails.getIsMoratoriumReq()) {
 
             repaymentDateDto.setMoratoriumType(loanDetails.getMoratoriumType()); // setting moratorium type
