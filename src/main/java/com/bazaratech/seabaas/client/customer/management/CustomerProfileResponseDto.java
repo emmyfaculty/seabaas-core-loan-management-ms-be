@@ -32,6 +32,7 @@ public class CustomerProfileResponseDto {
         private String initiatorId;
         @JsonProperty("customer_profiles")
         public List<ProfileDto> customer_profiles;
+        public List<CustomerProductDto> customer_products;
     }
 }
 

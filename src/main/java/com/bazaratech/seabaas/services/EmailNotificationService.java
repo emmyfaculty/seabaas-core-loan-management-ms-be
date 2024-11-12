@@ -682,6 +682,7 @@ public class EmailNotificationService {
 
     public ResponseBodyWrapperDto<Page<EmailNotificationResponseDto>> fetchEmailNotificationsByNotificationEventType(NotificationEventType notificationEventType, Pageable pageable) {
         log.info("EmailNotificationService | fetchEmailNotificationsByNotificationEventType | fetch email notifications pageNo: {} for notificationEventType [{}] ", pageable.getPageNumber(), notificationEventType);
+
         Page<EmailNotificationResponseDto> emailNotificationResponse = emailNotificationsRepository.findByNotificationEventTypeOrderByDateCreatedDesc(notificationEventType, pageable)
                 .map(emailNotification -> {
                     EmailNotificationResponseDto emailNotificationResponseDto = new EmailNotificationResponseDto();
