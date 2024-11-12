@@ -353,10 +353,9 @@ public class EODInterestAccrualService {
                         // eodLogDataDto.getCoreBankingDate(), LoanRepaymentStatus.NOT_DUE);
 
                         List<LoanRepaymentScheduleModel> loanSchedulesForAccrual = schedulesForLoan.stream()
-                                        .filter(schedule -> schedule.getScheduleStartDate()
-                                                        .isBefore(eodLogDataDto.getCoreBankingDate())
-                                                        && LoanRepaymentStatus.NOT_DUE
-                                                                        .equals(schedule.getPaymentStatus()))
+                                        .filter(schedule -> (schedule.getScheduleStartDate().isBefore(eodLogDataDto.getCoreBankingDate()) &&
+                                                schedule.getDueDate().isAfter(eodLogDataDto.getCoreBankingDate()) || schedule.getDueDate().isEqual(eodLogDataDto.getCoreBankingDate()))
+                                                        || LoanRepaymentStatus.NOT_DUE.equals(schedule.getPaymentStatus()))
                                         .toList();
 
                         // LoanRepaymentScheduleModel lastSchedule =
