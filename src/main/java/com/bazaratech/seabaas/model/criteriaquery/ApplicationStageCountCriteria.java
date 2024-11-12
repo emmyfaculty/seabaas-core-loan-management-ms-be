@@ -75,14 +75,15 @@ public class ApplicationStageCountCriteria {
         }
 
         // Add condition to exclude specific performance categories
-        Predicate excludeSpecificCategories = cb.and(
-                cb.notEqual(loan.get("performanceCategoryGroup"), "Performing"),
-                cb.notEqual(loan.get("performanceCategoryGroup"), "NonPerforming"),
-                cb.notEqual(loan.get("performanceCategoryGroup"), "Overdraft")
-        );
-
-        // Add the exclusion predicate to the list of predicates
-        predicates.add(excludeSpecificCategories);
+        if (isRecord != null && isRecord) {
+            Predicate excludeSpecificCategories = cb.and(
+                    cb.notEqual(loan.get("performanceCategoryGroup"), "Performing"),
+                    cb.notEqual(loan.get("performanceCategoryGroup"), "NonPerforming"),
+                    cb.notEqual(loan.get("performanceCategoryGroup"), "Overdraft")
+            );
+            // Add the exclusion predicate to the list of predicates
+            predicates.add(excludeSpecificCategories);
+        }
 
         cq.where(cb.and(predicates.toArray(new Predicate[0])));
         cq.groupBy(loan.get("applicationStage"));

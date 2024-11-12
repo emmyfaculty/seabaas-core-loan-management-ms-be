@@ -1819,15 +1819,16 @@ public class CommonUtil {
 
     }
     public static List<PerfomanceConfigurationEnum> convertEnum(List<LoanFilterRecordStatus> loanStatuses) {
-        return loanStatuses.stream()
-                .map(state -> switch (state) {
-                    case PERFORMING -> PerfomanceConfigurationEnum.Performing;
-                    case NON_PERFORMING -> PerfomanceConfigurationEnum.NonPerforming;
-                    case CLOSED -> PerfomanceConfigurationEnum.CLOSED;
-                    case OVERDRAFT -> PerfomanceConfigurationEnum.Overdraft;
-                    default -> null;
-                })
-                .collect(Collectors.toList());
+        return loanStatuses == null ? new ArrayList<>() :
+                loanStatuses.stream()
+                        .map(state -> switch (state) {
+                            case PERFORMING -> PerfomanceConfigurationEnum.Performing;
+                            case NON_PERFORMING -> PerfomanceConfigurationEnum.NonPerforming;
+                            case CLOSED -> PerfomanceConfigurationEnum.CLOSED;
+                            case OVERDRAFT -> PerfomanceConfigurationEnum.Overdraft;
+                            default -> PerfomanceConfigurationEnum.Unclassified;
+                        })
+                        .collect(Collectors.toList());
     }
 
 }

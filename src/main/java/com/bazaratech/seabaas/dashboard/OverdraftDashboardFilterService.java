@@ -133,7 +133,12 @@ public class OverdraftDashboardFilterService {
         String token = CommonUtil.getCurrentUserToken();
         HttpServletRequest httpServletRequest = CommonUtil.getCurrentHttpServletRequest();
 
-        //List<LoanActivityState> activityStates = retrieveLoanActivityStates(loanStatus);
+        if (loanStatus == null){
+            loanStatus =  new ArrayList<>();
+            loanStatus.add(LoanFilterRecordStatus.PERFORMING);
+            loanStatus.add(LoanFilterRecordStatus.NON_PERFORMING);
+            loanStatus.add(LoanFilterRecordStatus.OVERDRAFT);
+        }
         List<PerfomanceConfigurationEnum> activityStates = CommonUtil.convertEnum(loanStatus);
         // Apply filters based on the provided parameters
         Page<LoanModel> loansPage = applyRecordFilters(activityStates, productIds, branch, approvedBy, createdBy,startDate,endDate, acctOrLoanAcctNo, pageable);
