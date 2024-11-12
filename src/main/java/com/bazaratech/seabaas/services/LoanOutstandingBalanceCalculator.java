@@ -112,8 +112,10 @@ public class LoanOutstandingBalanceCalculator {
                             BigDecimal.ZERO : schedule.getPrincipalPaid());
 
                     outstandingPenaltyPerSchedule = (schedule.getPenalty() == null ? BigDecimal.ZERO : schedule.getPenalty())
-                            .subtract(schedule.getPenaltyPaid() == null ? BigDecimal.ZERO : schedule.getPenaltyPaid());
+                            .subtract(schedule.getPenaltyPaid() == null || schedule.getPenaltyPaid().compareTo(BigDecimal.ZERO) < 0 ? BigDecimal.ZERO : schedule.getPenaltyPaid());
                     totalOutstandingPenalty = totalOutstandingPenalty.add(outstandingPenaltyPerSchedule);
+
+
                     interestAccruedPerSchedule = interestOwedPerSchedule;
 
                     //Calculate total past due obligations

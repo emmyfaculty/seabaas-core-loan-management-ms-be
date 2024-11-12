@@ -760,7 +760,7 @@ public class EODOverdraftService {
                         overdraftService.registerOverdraftTransaction(newOverdraftTransaction);
 
                         // customer's account for interest and penalty...
-                        overdraftService.collectOverdraftCapitalization(overdraftContractModel, thisActiveSession);
+                        overdraftService.collectOverdraftCapitalization(overdraftContractModel, thisActiveSession, coreBankingDate);
 
                         overdraftContractModel.setLastCapitalizationDate(coreBankingDate);
                         overdraftContractRepository.save(overdraftContractModel);
@@ -858,7 +858,7 @@ public class EODOverdraftService {
 
                                 if (dailyOverdraftInterest.compareTo(BigDecimal.ZERO) > 0) {
                                         txnJournalProcessingResult = postJournalInterestAccrual(overdraftContract,
-                                                        dailyOverdraftInterest, eodDates.get(0));
+                                                        dailyOverdraftInterest, eodDates.get(0), coreBankingDate);
 
                                         eodMessage.append(String.format(
                                                         "\nEod Overdraft Service | Accruing Interest for %s - %s | overdraft utilization %2f | interest rate: %2f | overdraft interest %2f | day accrued for %s",
@@ -888,7 +888,7 @@ public class EODOverdraftService {
 
                                                 try {
                                                         postPenaltyAccrualJournal(overdraftContract, penalInterest,
-                                                                eodDates.get(0));
+                                                                eodDates.get(0), coreBankingDate);
 
                                                         eodMessage.append(String.format(
                                                                 "\nEod Overdraft Service | Accruing Penalty for %s - %s | overdraft utilization .%2f | penal rate: .%2f | overdraft penalty .%2f | day accrued for %s",
@@ -935,7 +935,7 @@ public class EODOverdraftService {
                                         if (overdraftInterest.compareTo(BigDecimal.ZERO) > 0) {
                                                 txnJournalProcessingResult = postJournalInterestAccrual(
                                                                 overdraftContract,
-                                                                overdraftInterest, eodDate);
+                                                                overdraftInterest, eodDate, coreBankingDate);
 
                                                 eodMessage.append(String.format(
                                                                 "\nEod Overdraft Service | Accruing Interest for %s - %s | overdraft utilization %2f | interest rate: %2f | overdraft interest %2f | day accrued for %s",
@@ -971,7 +971,7 @@ public class EODOverdraftService {
                                                                 try {
                                                                         postPenaltyAccrualJournal(overdraftContract,
                                                                                         penalInterest,
-                                                                                        eodDate);
+                                                                                        eodDate, coreBankingDate);
 
                                                                         eodMessage.append(String.format(
                                                                                         "\nEod Overdraft Service | Accruing Penalty for %s - %s | overdraft utilization %2f | penal rate: %2f | overdraft penalty %2f | day accrued for %s",
@@ -1130,7 +1130,7 @@ public class EODOverdraftService {
         }
 
         private AccrualTransactionProcessingResult postJournalInterestAccrual(OverdraftContractModel overdraft,
-                        BigDecimal amount, LocalDate dateAccruedFor) throws Exception {
+                                      BigDecimal amount, LocalDate dateAccruedFor, LocalDate coreBankingDate) throws Exception {
 
                 List<TransactionJournalDto.CreditEntries> creditEntries = new ArrayList<>();
                 List<TransactionJournalDto.DebitEntries> debitEntries = new ArrayList<>();
@@ -1183,9 +1183,9 @@ public class EODOverdraftService {
                                         .approvedByBranchCode(branchCode)
                                         .thirdPartySource(SYSTEM_NAME)
                                         .currencyCode(overdraft.getCurrency())
-                                        .approvedDate(getUTCDateTimeStamp())
-                                        .initiatedDate(getUTCDateTimeStamp())
-                                        .valueDate(getUTCDateTimeStamp())
+                                        .approvedDate(getUTCDateTimeStamp(1))
+                                        .initiatedDate(getUTCDateTimeStamp(1))
+                                        .valueDate(coreBankingDate.toString())
                                         .isFuture(false)
                                         .isCrossCurrency(false)
                                         .creditEntries(creditEntries)
@@ -1206,7 +1206,7 @@ public class EODOverdraftService {
         }
 
         private void postPenaltyAccrualJournal(OverdraftContractModel overdraft, BigDecimal penalty,
-                        LocalDate dayToAccrueFor) {
+                                               LocalDate dayToAccrueFor, LocalDate coreBankingDate) {
 
                 List<TransactionJournalDto.CreditEntries> creditEntries = new ArrayList<>();
                 List<TransactionJournalDto.DebitEntries> debitEntries = new ArrayList<>();
@@ -1260,9 +1260,9 @@ public class EODOverdraftService {
                                         .approvedByBranchCode("HQ")
                                         .thirdPartySource(SYSTEM_NAME)
                                         .currencyCode(overdraft.getCurrency())
-                                        .approvedDate(getUTCDateTimeStamp())
-                                        .initiatedDate(getUTCDateTimeStamp())
-                                        .valueDate(getUTCDateTimeStamp())
+                                        .approvedDate(getUTCDateTimeStamp(1))
+                                        .initiatedDate(getUTCDateTimeStamp(1))
+                                        .valueDate(coreBankingDate.toString())
                                         .isFuture(false)
                                         .isCrossCurrency(false)
                                         .creditEntries(creditEntries)
