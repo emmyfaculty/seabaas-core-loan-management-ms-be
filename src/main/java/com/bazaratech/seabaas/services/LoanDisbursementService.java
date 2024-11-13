@@ -1106,6 +1106,10 @@ public class LoanDisbursementService {
                     TransactionResponseBodyDto transactionResponse = accountTransactionsRetriever.getTransactionByRequestId(requestId);
                     Optional<TransactionResponseBodyDto.Transaction> transactionOptional = transactionResponse.getTransactions()
                             .stream()
+                            .filter(transaction -> transaction.getTransactionAmount()
+                                    .equals(transactionJournalDto.getDebitEntries()
+                                    .stream().map(TransactionJournalDto.DebitEntries::getDebitAmount)
+                                    .reduce(BigDecimal.ZERO, BigDecimal::add)))
                             .findFirst();
                     if (transactionOptional.isPresent()) {
                         TransactionResponseBodyDto.Transaction transaction = transactionOptional.get();
