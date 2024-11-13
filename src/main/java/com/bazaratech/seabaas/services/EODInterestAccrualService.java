@@ -1110,7 +1110,17 @@ public class EODInterestAccrualService {
                                                 ? scheduleForAccrual.getInterestAccrued()
                                                 : BigDecimal.ZERO;
 
-                                        if ((totalInterestAccrued.add(currentAccruedInterest))
+                                        // get total interest that should have been accrued till now 
+                                        int daysToAccrueTillNow = Math.toIntExact(
+                                                ChronoUnit.DAYS.between(scheduleForAccrual.getScheduleStartDate(),
+                                                        accrualDate));
+
+                                        BigDecimal totalInterestAccruedTillNow = CommonUtil.roundBigDecimalAmount(singleDayInterest
+                                                .multiply(BigDecimal.valueOf(daysToAccrueTillNow - 1)));
+                                        
+                                        if ((totalInterestAccrued.add(currentAccruedInterest)).compareTo(totalInterestAccruedTillNow) < 0) {
+                                                finalAccruedInterest = totalInterestAccruedTillNow.subtract(currentAccruedInterest);
+                                        } else if ((totalInterestAccrued.add(currentAccruedInterest))
                                                 .compareTo(scheduleForAccrual.getInterest()) >= 0) {
 
                                                 finalAccruedInterest = scheduleForAccrual.getInterest()
