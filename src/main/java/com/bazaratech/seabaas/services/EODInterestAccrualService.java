@@ -1141,7 +1141,6 @@ public class EODInterestAccrualService {
                                         eodAccrualRecord.setAmount(totalInterestAccrued);
                                         eodAccrualRecord.setStatus(EODStatusEnum.Successful);
                                         eodAccrualRecord.setDescription(successMessageLog);
-                                        //eodAccrualRecordRepository.save(eodAccrualRecord);
 
                                         eodLogDataDto.setActivityStatus(eodStatus);
                                         eodLogDataDto.setLogMessage(
@@ -1223,6 +1222,10 @@ public class EODInterestAccrualService {
                                                         CommonUtil.getStackTraceAsString(e, 4))
                                                 .build();
 
+                                        eodLogDataDto.setLogObjects(List.of(eodLogObjectDto));
+                                        eodLogDataDto.setHasActivityRunEnded(executorIsLast);
+                                        eodLogDataDto.setTimeStamp(LocalDateTime.now());
+
                                         return InterestAccrualResult.builder().eodLogDataDto(eodLogDataDto).build();
                                 }
 
@@ -1268,7 +1271,6 @@ public class EODInterestAccrualService {
                         eodLogDataDto.setHasActivityRunEnded(executorIsLast);
                         eodLogDataDto.setTimeStamp(LocalDateTime.now());
 
-                        //loanRepository.save(loan);
 
                 }
                 return InterestAccrualResult.builder().eodLogDataDto(eodLogDataDto).build();
