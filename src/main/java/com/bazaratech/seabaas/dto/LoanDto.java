@@ -69,7 +69,6 @@ public class LoanDto {
     private String disbursementAccountLedgerId;
     private String customerCategory;
     private String oldData;
-    private boolean isNotificationEnabled;
     private String supportingDocument;
     private String currency;
     private String channel;
