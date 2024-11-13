@@ -273,9 +273,6 @@ public class LoanRequestModel implements LoanModelInterface, Serializable {
 
     @Column(name = "lm_loan_account")
     private String loanAccount;
-    //@NotNull
-    @Column(name = "lm_is_notification_enabled")
-    private boolean isNotificationEnabled;
 
     @Column(name = "lm_supporting_document")
     private String supportingDocument;

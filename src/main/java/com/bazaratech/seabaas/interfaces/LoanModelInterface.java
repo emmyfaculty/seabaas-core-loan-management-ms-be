@@ -192,9 +192,6 @@ public interface LoanModelInterface {
         String getLoanAccount();
         void setLoanAccount(String loanAccount);
 
-        boolean isNotificationEnabled();
-        void setNotificationEnabled(boolean isNotificationEnabled);
-
         String getSupportingDocument();
         void setSupportingDocument(String supportingDocument);
 
