@@ -346,7 +346,7 @@ public class LoanRestructuringService {
             loanRequestModel.setLastModifiedById(userProfile.getId());
             loanRequestModel.setLastModifiedDate(getCurrentTimestamp());
             LoanRequestModel updatedLoanRequest = loanRequestRepository.save(loanRequestModel);
-            return commonUtil.getLoanResponseBodyDto(updatedLoanRequest);
+            return commonUtil.getLoanResponseBodyDto(updatedLoanRequest, false);
         }
 
         if (isACorporateLoan(loanRequestModel.getLoanTypeName())) {

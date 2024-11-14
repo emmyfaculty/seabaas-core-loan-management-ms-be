@@ -164,7 +164,8 @@ public class DashboardFilterService {
 
         // Convert entities to DTOs
         Page<LoanResponseBodyDto> loanDtoPage = loansPage.map(loanRequest -> {
-            loanResponse = commonUtil.getLoanResponseBodyDto(loanRequest);
+            //No need to fetch collateral just to display dashboard
+            loanResponse = commonUtil.getLoanResponseBodyDto(loanRequest, true);
             return loanResponse;
         });
         systemsAuditUtil.populateSuccessCall(auditLogPublisherService,

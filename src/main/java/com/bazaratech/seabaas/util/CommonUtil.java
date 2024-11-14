@@ -679,7 +679,7 @@ public class CommonUtil {
         return loanContractResponseBodyWrapper;
     }
 
-    public LoanResponseBodyDto getLoanResponseBodyDto(LoanRequestModel existingLoanRequest) {
+    public LoanResponseBodyDto getLoanResponseBodyDto(LoanRequestModel existingLoanRequest, boolean skipCollateraObjects) {
         String token = getCurrentUserToken();
 
         loanResponse = new LoanResponseBodyDto();
@@ -710,35 +710,37 @@ public class CommonUtil {
         loanResponse.setCharges(chargeService.getAllChargesByLoanIdOrRequestId(existingLoanRequest.getRequestId(), true));
         try {
 
-            // Retrieve the loan asset list by request ID
-            List<LoanAssetModel> loanAssetList = loanAssetRepository
-                    .findAllByRequestId(existingLoanRequest.getRequestId());
+            if(!skipCollateraObjects) {
+                // Retrieve the loan asset list by request ID
+                List<LoanAssetModel> loanAssetList = loanAssetRepository
+                        .findAllByRequestId(existingLoanRequest.getRequestId());
 
-            // If the loan ID is not null, retrieve existing assets and handle modifications
-            if (existingLoanRequest.getLoanId() != null) {
-                List<LoanAssetModel> exisitingAssetList = loanAssetRepository
-                        .findAllByLoanIdAndIsRequestFalse(existingLoanRequest.getLoanId());
+                // If the loan ID is not null, retrieve existing assets and handle modifications
+                if (existingLoanRequest.getLoanId() != null) {
+                    List<LoanAssetModel> exisitingAssetList = loanAssetRepository
+                            .findAllByLoanIdAndIsRequestFalse(existingLoanRequest.getLoanId());
 
-                // Process each existing asset and add modified assets to the loan asset list
-                for (LoanAssetModel loanAsset : exisitingAssetList) {
-                    if (loanAsset.getModificationRequestData() != null) {
-                        LoanAssetModel modifiedAsset = mapper.readValue(loanAsset.getModificationRequestData(),
-                                LoanAssetModel.class);
-                        loanAssetList.add(modifiedAsset);
+                    // Process each existing asset and add modified assets to the loan asset list
+                    for (LoanAssetModel loanAsset : exisitingAssetList) {
+                        if (loanAsset.getModificationRequestData() != null) {
+                            LoanAssetModel modifiedAsset = mapper.readValue(loanAsset.getModificationRequestData(),
+                                    LoanAssetModel.class);
+                            loanAssetList.add(modifiedAsset);
+                        }
                     }
-                }
 
+                }
+                loanAssetList.forEach(loanAsset -> {
+                    if (!loanAsset.getIsCashCollateral()) {
+                        // Call getUrl endpoint
+                        String fileUrl = retrieveDocumentUrl(loanAsset.getDocumentReferenceId(), token,
+                                collateralDocumentsClient);
+                        loanAsset.setFileUrl(fileUrl);
+                    }
+                });
+
+                loanResponse.setCollaterals(loanAssetList);
             }
-            loanAssetList.forEach(loanAsset -> {
-                if (!loanAsset.getIsCashCollateral()) {
-                    // Call getUrl endpoint
-                    String fileUrl = retrieveDocumentUrl(loanAsset.getDocumentReferenceId(), token,
-                            collateralDocumentsClient);
-                    loanAsset.setFileUrl(fileUrl);
-                }
-            });
-
-            loanResponse.setCollaterals(loanAssetList);
         } catch (Exception e) {
             log.error("CommonUtil | getLoanResponseBodyDto | Exception: {}", e.getLocalizedMessage());
         }

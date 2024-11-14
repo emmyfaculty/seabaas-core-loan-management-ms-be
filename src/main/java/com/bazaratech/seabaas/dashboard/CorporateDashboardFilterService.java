@@ -1,7 +1,6 @@
 package com.bazaratech.seabaas.dashboard;
 
 import com.bazaratech.seabaas.client.audit.AuditLogPublisherService;
-import com.bazaratech.seabaas.client.dms.CollateralDocumentsClient;
 import com.bazaratech.seabaas.client.user.UserProfileDto;
 import com.bazaratech.seabaas.dto.response.LoanResponseBodyDto;
 import com.bazaratech.seabaas.dto.response.RecordDashboardSummaryDto;
@@ -21,10 +20,7 @@ import com.bazaratech.seabaas.enums.RequestStatusEnum;
 import com.bazaratech.seabaas.model.LoanModel;
 import com.bazaratech.seabaas.model.LoanRequestModel;
 import com.bazaratech.seabaas.model.criteriaquery.ApplicationStageCountCriteria;
-import com.bazaratech.seabaas.repository.*;
-import com.bazaratech.seabaas.repository.AdditionalFacilityDetailsRepo;
 import com.bazaratech.seabaas.repository.LoanActivityRepository;
-import com.bazaratech.seabaas.repository.LoanAssetRepository;
 import com.bazaratech.seabaas.repository.LoanRepository;
 import com.bazaratech.seabaas.repository.LoanRequestRepository;
 import com.bazaratech.seabaas.util.CommonUtil;
@@ -174,7 +170,8 @@ public class CorporateDashboardFilterService {
 
         // Convert entities to DTOs
         Page<LoanResponseBodyDto> loanDtoPage = loansPage.map(loanRequest -> {
-            loanResponse = commonUtil.getLoanResponseBodyDto(loanRequest);
+            //No need to fetch collateral just to display dashboard
+            loanResponse = commonUtil.getLoanResponseBodyDto(loanRequest, true);
 
             return loanResponse;
         });

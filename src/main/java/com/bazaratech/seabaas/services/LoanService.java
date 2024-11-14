@@ -305,7 +305,7 @@ public class LoanService {
                                 loanRequest.getRequestId(), true,
                                 LoanRequestType.RESTRUCTURING.equals(request.getLoan().getLoanRequestType()) ? AccountEventEnum.Restructuring : AccountEventEnum.Disbursement);
                     }
-                    loanResponseBody = commonUtil.getLoanResponseBodyDto(loanRequest);
+                    loanResponseBody = commonUtil.getLoanResponseBodyDto(loanRequest, false);
 
                     if (request.getCollaterals() != null && !request.getCollaterals().isEmpty()) {
                         List<LoanAssetModel> collaterals = associateCollateralsWithLoan(request.getCollaterals(), loanRequest.getRequestId());
@@ -434,7 +434,7 @@ public class LoanService {
         }
 
         LoanRequestModel result = loanRequestRepository.save(loanRequestModel);
-        loanResponse = commonUtil.getLoanResponseBodyDto(result);
+        loanResponse = commonUtil.getLoanResponseBodyDto(result, false);
         try {
             systemsAuditUtil.populateSuccessCall(auditLogPublisherService, mapper.writeValueAsString(auditMetaInfoDto), "", startTime, "Loan Booking Request", "",
                     auditMetaInfoDto.getDebitAccountLedgers(), auditMetaInfoDto.getCreditAccountLedgers(), loanResponse.getLoanAccount(), loanRequestModel.getPrincipal().toString(),
@@ -625,7 +625,7 @@ public class LoanService {
                     associateCollateralsWithLoan(newAssets, createdLoanRequest.getRequestId());
                 }
             }
-            LoanResponseBodyDto loanRequestResponse = commonUtil.getLoanResponseBodyDto(createdLoanRequest);
+            LoanResponseBodyDto loanRequestResponse = commonUtil.getLoanResponseBodyDto(createdLoanRequest, false);
             systemsAuditUtil.populateSuccessCall(auditLogPublisherService, mapper.writeValueAsString(changedFieldsNode.get("newData")), mapper.writeValueAsString(changedFieldsNode.get("oldData")), startTime, "Loan Modification Request", "",
                     "", "", loan.getLoanAccount(), loanRequestModel.getPrincipal().toString(),
                     loanRequestModel.getProductName(), loanRequestModel.getCustomerNumber(), loanRequestModel.getAcctNo(), httpServletRequest);
@@ -708,7 +708,7 @@ public class LoanService {
             }
 
 
-            LoanResponseBodyDto loanResponseBodyDto = commonUtil.getLoanResponseBodyDto(updatedLoanRequest);
+            LoanResponseBodyDto loanResponseBodyDto = commonUtil.getLoanResponseBodyDto(updatedLoanRequest, false);
 
             commonUtil.logLoanActivities(loanId, "WRITE-OFF-REQUEST", "Loan write off request initiated by " + userProfile.getFirstname(), userProfile, "REVIEW", loanActivityRepository);
 
@@ -782,7 +782,7 @@ public class LoanService {
                         "", "", loanModel.getLoanAccount(), loanModel.getPrincipal().toString(),
                         loanModel.getProductName(), loanModel.getCustomerNumber(), loanModel.getAcctNo(), httpServletRequest);
 
-                return new ResponseBodyWrapperDto<>(createResponseStatusDto(), commonUtil.getLoanResponseBodyDto(updatedLoanRequest));
+                return new ResponseBodyWrapperDto<>(createResponseStatusDto(), commonUtil.getLoanResponseBodyDto(updatedLoanRequest, false));
 
             }
 
@@ -933,7 +933,7 @@ public class LoanService {
                 systemsAuditUtil.populateSuccessCall(auditLogPublisherService, mapper.writeValueAsString(changedColumnNode.get("newData")), mapper.writeValueAsString(changedColumnNode.get("oldData")), startTime, "Rejection of a loan modification request", "",
                         "", "", updatedLoanRequest.getLoanAccount(), updatedLoanRequest.getPrincipal().toString(),
                         updatedLoanRequest.getProductName(), updatedLoanRequest.getCustomerNumber(), updatedLoanRequest.getAcctNo(), httpServletRequest);
-                return new ResponseBodyWrapperDto<>(createResponseStatusDto(), commonUtil.getLoanResponseBodyDto(updatedLoanRequest));
+                return new ResponseBodyWrapperDto<>(createResponseStatusDto(), commonUtil.getLoanResponseBodyDto(updatedLoanRequest, false));
 
             }
 
@@ -1187,7 +1187,7 @@ public class LoanService {
                                     existingLoanRequest.getRequestId(), true,
                                     LoanRequestType.RESTRUCTURING.equals(request.getLoan().getLoanRequestType()) ? AccountEventEnum.Restructuring : AccountEventEnum.Disbursement);
                         }
-                        loanResponse = commonUtil.getLoanResponseBodyDto(updatedRequest);
+                        loanResponse = commonUtil.getLoanResponseBodyDto(updatedRequest, false);
 
                         if (request.getCollaterals() != null && !request.getCollaterals().isEmpty()) {
                             //remove old records
@@ -1313,7 +1313,7 @@ public class LoanService {
                     systemsAuditUtil.populateSuccessCall(auditLogPublisherService, mapper.writeValueAsString(auditMetaInfoDto), "", startTime, "Rejection of loan Booking", "",
                             auditMetaInfoDto.getDebitAccountLedgers(), auditMetaInfoDto.getCreditAccountLedgers(), "", updatedLoanRequest.getPrincipal().toString(),
                             updatedLoanRequest.getProductName(), updatedLoanRequest.getCustomerNumber(), updatedLoanRequest.getAcctNo(), httpServletRequest);
-                    return new ResponseBodyWrapperDto<>(createResponseStatusDto(), commonUtil.getLoanResponseBodyDto(updatedLoanRequest));
+                    return new ResponseBodyWrapperDto<>(createResponseStatusDto(), commonUtil.getLoanResponseBodyDto(updatedLoanRequest, false));
                 }
 
 
@@ -1351,7 +1351,7 @@ public class LoanService {
                 updatedLoanRequest = changeLoanObjectStatusToApproved(request.getApprovalStatus(), request.getApproverComment(), existingLoanRequest);
                 createLoanRecordWithoutDisbursement(updatedLoanRequest);
                 loanRequestRepository.save(updatedLoanRequest);
-                loanResponse = commonUtil.getLoanResponseBodyDto(updatedLoanRequest);
+                loanResponse = commonUtil.getLoanResponseBodyDto(updatedLoanRequest, false);
                 sendLoanApprovalNotification(request, updatedLoanRequest);
                 commonUtil.logLoanActivities(requestId, "APPROVED",
                         "Individual loan " + updatedLoanRequest.getLoanRequestType().toString() + " reviewed by " + userProfile.getFirstname(),
@@ -1366,7 +1366,7 @@ public class LoanService {
                 updatedLoanRequest.setTranches(disbursements);
                 loanRequestRepository.save(updatedLoanRequest);
 
-                loanResponse = commonUtil.getLoanResponseBodyDto(updatedLoanRequest);
+                loanResponse = commonUtil.getLoanResponseBodyDto(updatedLoanRequest, false);
                 sendLoanApprovalNotification(request, updatedLoanRequest);
                 commonUtil.logLoanActivities(requestId, "APPROVED", "Individual loan booking reviewed by " + userProfile.getFirstname(), userProfile, "DISBURSEMENT", loanActivityRepository);
 
@@ -1383,7 +1383,7 @@ public class LoanService {
                     loanDisbursementService.disburseLoanToCustomer(updatedLoanRequest, disbursements, loanMap, auditMetaInfoDto);
                 }
 
-                loanResponse = commonUtil.getLoanResponseBodyDto(updatedLoanRequest);
+                loanResponse = commonUtil.getLoanResponseBodyDto(updatedLoanRequest, false);
                 loanResponse.setLoanMaturityDate(Timestamp.valueOf(loanMap.getOrDefault("MaturityDate", null)));
                 commonUtil.logLoanActivities(requestId, "DISBURSED", "Individual loan approved and disbursed by " + userProfile.getFirstname(), userProfile, "PERFORMING", loanActivityRepository);
             }
@@ -1591,7 +1591,7 @@ public class LoanService {
                 .orElseThrow(
                         () -> new NotFoundException("request with request id: " + requestId + " not found"));
 
-        LoanResponseBodyDto loanResponse = commonUtil.getLoanResponseBodyDto(loanRequestModel);
+        LoanResponseBodyDto loanResponse = commonUtil.getLoanResponseBodyDto(loanRequestModel, false);
 
         return new ResponseBodyWrapperDto<>(createResponseStatusDto(), loanResponse);
     }
@@ -1656,7 +1656,7 @@ public class LoanService {
             draftLoan.setLoanAccount(null);
 
             LoanRequestModel draft = loanRequestRepository.save(draftLoan);
-            LoanResponseBodyDto loanResponse = commonUtil.getLoanResponseBodyDto(draft);
+            LoanResponseBodyDto loanResponse = commonUtil.getLoanResponseBodyDto(draft, false);
 
             if (request.getCollaterals() != null && !request.getCollaterals().isEmpty()) {
                 List<LoanAssetModel> collaterals = associateCollateralsWithLoan(request.getCollaterals(), draft.getRequestId());
@@ -1744,7 +1744,7 @@ public class LoanService {
             log.info("LoanService | updateLoan | Changed fields: {}", changedFields);
 
             LoanRequestModel draft = loanRequestRepository.save(existingLoan);
-            loanResponse = commonUtil.getLoanResponseBodyDto(draft);
+            loanResponse = commonUtil.getLoanResponseBodyDto(draft, false);
 
             if (request.getCollaterals() != null && !request.getCollaterals().isEmpty()) {
                 //remove old resources
