@@ -524,12 +524,11 @@ public class DashboardFiltersCommonUtil {
 
             // Apply filtering logic based on loanStatus
 
-            if (!loanStatuses.isEmpty()) {
-                if (loanStatuses.get(0) != null && loanStatuses.get(0).equals(PerfomanceConfigurationEnum.CLOSED))
+                if (loanStatuses != null && loanStatuses.size() > 0 && loanStatuses.get(0) != null && loanStatuses.get(0).equals(PerfomanceConfigurationEnum.CLOSED))
                     spec = spec.and((root, query, criteriaBuilder) ->root.get("applicationStage").in(loanStatuses));
                 else
                     spec = spec.and((root, query, criteriaBuilder) ->root.get("performanceCategoryGroup").in(loanStatuses));
-            }
+
             spec = spec.and(((root, query, criteriaBuilder) -> criteriaBuilder.equal(root.get("loanTypeName"), PRODUCT_TYPE_NAME)));
             // Always filter for isLoanRecord = true
             spec = spec.and((root, query, criteriaBuilder) ->
