@@ -759,19 +759,22 @@ public class CommonUtil {
 
     public static String retrieveDocumentUrl(UUID documentReferenceId, String token,
                                              CollateralDocumentsClient collateralDocumentsClient) {
-        ResponseEntity<CollateralResponseWrapper> collateralDetails = collateralDocumentsClient
-                .fetchCollaterals(documentReferenceId, token);
+        if(documentReferenceId != null) {
+            ResponseEntity<CollateralResponseWrapper> collateralDetails = collateralDocumentsClient
+                    .fetchCollaterals(documentReferenceId, token);
 
-        if (collateralDetails.getStatusCode().is2xxSuccessful()) {
-            return Objects.requireNonNull(collateralDetails.getBody()).getData() != null
-                    ? collateralDetails.getBody().getData().getUrl()
-                    : null;
-        } else if (collateralDetails.getStatusCode().is4xxClientError()) {
-            return null;
-        } else {
-            log.error("Oops! An error occurred while processing your request. Kindly contact systems administrator");
-            return null;
+            if (collateralDetails.getStatusCode().is2xxSuccessful()) {
+                return Objects.requireNonNull(collateralDetails.getBody()).getData() != null
+                        ? collateralDetails.getBody().getData().getUrl()
+                        : null;
+            } else if (collateralDetails.getStatusCode().is4xxClientError()) {
+                return null;
+            } else {
+                log.error("Oops! An error occurred while processing your request. Kindly contact systems administrator");
+                return null;
+            }
         }
+        return null;
     }
 
     private List<SupportingDocumentDto> retrieveUploadedSupportingDoc(LoanRequestModel loanRequestModel, String token) {
