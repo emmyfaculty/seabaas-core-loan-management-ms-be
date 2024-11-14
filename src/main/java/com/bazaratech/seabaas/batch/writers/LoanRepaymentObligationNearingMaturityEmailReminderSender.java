@@ -119,7 +119,6 @@ public class LoanRepaymentObligationNearingMaturityEmailReminderSender implement
                                 errors = response.getBody().get(MESSAGE).asText();
                         }
                         commonUtil.persistEmailNotifications(schedule.getLoanId(), null, schedule.getStatus(), recipientEmails, NotificationEventType.LOAN_OBLIGATION_NEARING_MATURITY_EVENT, requestData, response, errors);
-
                     }
                 } catch (Exception e) {
                     log.error("{} | An error occurred while sending email notification: {}", CLASS_NAME, e.getLocalizedMessage());

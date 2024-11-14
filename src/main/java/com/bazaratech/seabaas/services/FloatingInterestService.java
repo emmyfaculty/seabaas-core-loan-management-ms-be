@@ -48,22 +48,24 @@ public class FloatingInterestService {
             request.forEach(floating -> {
                 log.debug("Processing interest loans for interest type: {}", floating.getInterestType());
 
-                Collection<FloatingInterestDetailsModel> existingRecords = floatingInterestDetailsRepository.findByInterestType(floating.getInterestType());
-                if (!existingRecords.isEmpty()) {
-                    log.info("Found {} existing records for interest type: {}. Deleting them.", existingRecords.size(), floating.getInterestType());
-                    existingRecords.forEach(record -> {
-                        if(record.getInterestType().equals(InterestRateTypeEnum.FLOATING)) {
-                            floatingInterestDetailsRepository.deleteById(record.getId());
-                            log.debug("Deleted record with ID: {}", record.getId());
-                        }
+                Optional<FloatingInterestDetailsModel> existingRecords = floatingInterestDetailsRepository.findByInterestType(floating.getInterestType());
+                if (existingRecords.isPresent()) {
+                    log.info("Found existing records for interest type: {}.", floating.getInterestType());
+                    request.forEach(rate -> {
+                        FloatingInterestDetailsModel record = existingRecords.get();
+
+                        record.setBaseInterestRate(rate.getBaseInterestRate());
+
+                        updateInterestRates(record, token);
+
+                        floatingInterestDetailsRepository.save(record);
                     });
                 } else {
                     log.debug("No existing records found for interest type : {}", floating.getInterestType());
+                    request.forEach(interestRecord -> updateInterestRates(interestRecord, token));
+
+                    floatingInterestDetailsRepository.saveAll(request);
                 }
-
-                request.forEach(interestRecord -> updateInterestRates(interestRecord, token));
-
-                floatingInterestDetailsRepository.saveAll(request);
                 log.info("Saved {} interest records.", request.size());
             });
 
@@ -102,7 +104,7 @@ public class FloatingInterestService {
                     loanRecord.setBaseInterestRate(Optional.ofNullable(record.getBaseInterestRate()).orElse(BigDecimal.ZERO));
                     loanRepository.save(loanRecord);
                     log.debug("Generating repayment schedule for loan ID: {}", loanRecord.getLoanId());
-                    loanRepaymentScheduleService.generateLoanRepaymentSchedule(loanRecord.getLoanId(), false, false, false);
+                    //loanRepaymentScheduleService.generateLoanRepaymentSchedule(loanRecord.getLoanId(), false, false, false);
                 });
 
         floatingInterestDetailsRepository.save(record);
