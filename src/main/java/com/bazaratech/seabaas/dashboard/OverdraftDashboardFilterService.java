@@ -134,7 +134,7 @@ public class OverdraftDashboardFilterService {
         HttpServletRequest httpServletRequest = CommonUtil.getCurrentHttpServletRequest();
 
         //List<LoanActivityState> activityStates = retrieveLoanActivityStates(loanStatus);
-        if (loanStatus == null){
+        if (loanStatus == null || loanStatus.size() < 1){
             loanStatus =  new ArrayList<>();
             loanStatus.add(LoanFilterRecordStatus.PERFORMING);
             loanStatus.add(LoanFilterRecordStatus.NON_PERFORMING);
