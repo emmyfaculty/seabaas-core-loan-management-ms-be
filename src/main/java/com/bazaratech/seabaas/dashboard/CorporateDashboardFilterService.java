@@ -138,7 +138,24 @@ public class CorporateDashboardFilterService {
         }
         List<PerfomanceConfigurationEnum> activityStates = CommonUtil.convertEnum(loanStatus);
         // Apply filters based on the provided parameters
-        Page<LoanModel> loansPage = applyRecordFilters(activityStates, productIds, branch, approvedBy, createdBy,startDate,endDate, acctOrLoanAcctNo, pageable);
+        Page<LoanModel> loansPage = null;
+
+        if (loanStatus.contains(LoanFilterRecordStatus.CLOSED) || loanStatus.size() >= 3) {
+            loansPage = applyRecordFilters(activityStates, productIds, branch, approvedBy, createdBy, startDate, endDate, acctOrLoanAcctNo, pageable);
+        }
+        Page<LoanModel> loansClassificationPage = applyLoanRecordFiltersOnClassification(activityStates, productIds, branch, approvedBy, createdBy,startDate,endDate, acctOrLoanAcctNo, pageable);
+
+        // Combine the two lists into one
+        List<LoanModel> combinedLoans = new ArrayList<>(loansPage != null? loansPage.getContent():new ArrayList<>());
+        combinedLoans.addAll(loansClassificationPage.getContent());
+        // Remove duplicates if necessary
+        Set<LoanModel> uniqueLoans = new LinkedHashSet<>(combinedLoans);
+        combinedLoans = new ArrayList<>(uniqueLoans);
+
+// Create a new Page of LoanModel with combined results
+        int start = Math.min((int) pageable.getOffset(), combinedLoans.size());
+        int end = Math.min((start + pageable.getPageSize()), combinedLoans.size());
+        Page<LoanModel> combinedPage = new PageImpl<>(combinedLoans.subList(start, end), pageable, combinedLoans.size());
 
         Page<LoanModel> loansClassificationPage = applyLoanRecordFiltersOnClassification(activityStates, productIds, branch, approvedBy, createdBy,startDate,endDate, acctOrLoanAcctNo, pageable);
         // Combine the two lists into one

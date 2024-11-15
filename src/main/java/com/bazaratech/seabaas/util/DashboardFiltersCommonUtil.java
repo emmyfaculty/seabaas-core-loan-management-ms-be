@@ -70,7 +70,7 @@ public class DashboardFiltersCommonUtil {
             ApplicationStageCountCriteria applicationStageCountCriteria) {
         LocalDateTime startTime = LocalDateTime.now();
         RecordDashboardSummaryDto recordDashboardSummaryDto = new RecordDashboardSummaryDto();
-        long totalCount = 0;
+        long totalClosedCount = 0;
 
         UserProfileDto userProfile = CommonUtil.getCurrentUserProfile();
         String token = CommonUtil.getCurrentUserToken();
@@ -84,17 +84,17 @@ public class DashboardFiltersCommonUtil {
                 switch (applicationStageCountDto.getApplicationStage()) {
                     case APPROVED:
                         recordDashboardSummaryDto.setApproved(applicationStageCountDto.getCount());
-                        totalCount += applicationStageCountDto.getCount();
+                        totalClosedCount += applicationStageCountDto.getCount();
                         break;
 
                     case CLOSED:
                         recordDashboardSummaryDto.setClosed(applicationStageCountDto.getCount());
-                        totalCount += applicationStageCountDto.getCount();
+                        totalClosedCount += applicationStageCountDto.getCount();
                         break;
                 }
             }
         }
-        totalCount = 0;
+        long totalCount = 0;
         for (PerformanceClassificationCountDto performanceClassificationCountDto: performingClassificationCountDtos){
             if (performanceClassificationCountDto.getPerformanceClassification() != null){
                 switch (performanceClassificationCountDto.getPerformanceClassification()){
@@ -113,7 +113,7 @@ public class DashboardFiltersCommonUtil {
                 }
             }
         }
-        recordDashboardSummaryDto.setAll(totalCount);
+        recordDashboardSummaryDto.setAll(totalCount + totalClosedCount);
         systemsAuditUtil.populateSuccessCall(auditLogPublisherService, "", "",
                 startTime, "dashboard-filter-record-summary", "", null, "", "", httpServletRequest);
 
@@ -526,7 +526,8 @@ public class DashboardFiltersCommonUtil {
 
             spec = spec.and((root, query, criteriaBuilder) ->
                                 criteriaBuilder.equal(root.get("applicationStage"), PerfomanceConfigurationEnum.CLOSED));
-                //spec = spec.and((root, query, criteriaBuilder) ->root.get("applicationStage"),PerfomanceConfigurationEnum.CLOSED);
+
+            spec = spec.and((root, query, criteriaBuilder) -> criteriaBuilder.isNull(root.get("performanceCategoryGroup")));
 
             spec = spec.and(((root, query, criteriaBuilder) -> criteriaBuilder.equal(root.get("loanTypeName"), PRODUCT_TYPE_NAME)));
             // Always filter for isLoanRecord = true
