@@ -1110,14 +1110,14 @@ public class EODInterestAccrualService {
                                                 ? scheduleForAccrual.getInterestAccrued()
                                                 : BigDecimal.ZERO;
 
-                                        // get total interest that should have been accrued till now 
+                                        // get total interest that should have been accrued till now
                                         int daysToAccrueTillNow = Math.toIntExact(
                                                 ChronoUnit.DAYS.between(scheduleForAccrual.getScheduleStartDate(),
                                                         accrualDate));
 
                                         BigDecimal totalInterestAccruedTillNow = CommonUtil.roundBigDecimalAmount(singleDayInterest
                                                 .multiply(BigDecimal.valueOf(daysToAccrueTillNow - 1)));
-                                        
+
                                         if ((totalInterestAccrued.add(currentAccruedInterest)).compareTo(totalInterestAccruedTillNow) < 0) {
                                                 finalAccruedInterest = totalInterestAccruedTillNow.subtract(currentAccruedInterest);
                                         } else if ((totalInterestAccrued.add(currentAccruedInterest))
@@ -1553,6 +1553,7 @@ public class EODInterestAccrualService {
                                         .approvedByBranchCode(loan.getReviewerBranch())
                                         .thirdPartySource(SYSTEM_NAME)
                                         .currencyCode(loan.getCurrency())
+
                                         .approvedDate(getUTCDateTimeStamp(1))
                                         .initiatedDate(getUTCDateTimeStamp(1))
                                         .valueDate(coreBankingDate.toString())
