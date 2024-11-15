@@ -169,6 +169,7 @@ spring:
         properties:
             hibernate:
                 format-sql: true
+                dialect: org.hibernate.dialect.PostgreSQLDialect
         show-sql: true
     mvc:
         pathmatch:
