@@ -129,7 +129,6 @@ public class CorporateDashboardFilterService {
         String token = CommonUtil.getCurrentUserToken();
         HttpServletRequest httpServletRequest = CommonUtil.getCurrentHttpServletRequest();
 
-        //List<LoanActivityState> activityStates = retrieveLoanActivityStates(loanStatus);
         if (loanStatus == null){
             loanStatus =  new ArrayList<>();
             loanStatus.add(LoanFilterRecordStatus.PERFORMING);

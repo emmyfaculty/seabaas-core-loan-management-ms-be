@@ -132,6 +132,7 @@ public class DashboardFilterService {
             loanStatus.add(LoanFilterRecordStatus.NON_PERFORMING);
             loanStatus.add(LoanFilterRecordStatus.OVERDRAFT);
         }
+
         if (loanStatus == null || loanStatus.size() < 1){
             loanStatus =  new ArrayList<>();
             loanStatus.add(LoanFilterRecordStatus.PERFORMING);
@@ -157,6 +158,7 @@ public class DashboardFilterService {
         int start = Math.min((int) pageable.getOffset(), combinedLoans.size());
         int end = Math.min((start + pageable.getPageSize()), combinedLoans.size());
         Page<LoanModel> combinedPage = new PageImpl<>(combinedLoans.subList(start, end), pageable, combinedLoans.size());
+
 
         // Convert entities to DTOs
         Page<LoanResponseBodyDto> loanDtoPage = combinedPage.map(model -> {
