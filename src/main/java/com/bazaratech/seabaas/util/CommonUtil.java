@@ -679,7 +679,7 @@ public class CommonUtil {
         return loanContractResponseBodyWrapper;
     }
 
-    public LoanResponseBodyDto getLoanResponseBodyDto(LoanRequestModel existingLoanRequest) {
+    public LoanResponseBodyDto getLoanResponseBodyDto(LoanRequestModel existingLoanRequest, boolean skipCollateraObjects) {
         String token = getCurrentUserToken();
 
         loanResponse = new LoanResponseBodyDto();
@@ -710,35 +710,37 @@ public class CommonUtil {
         loanResponse.setCharges(chargeService.getAllChargesByLoanIdOrRequestId(existingLoanRequest.getRequestId(), true));
         try {
 
-            // Retrieve the loan asset list by request ID
-            List<LoanAssetModel> loanAssetList = loanAssetRepository
-                    .findAllByRequestId(existingLoanRequest.getRequestId());
+            if(!skipCollateraObjects) {
+                // Retrieve the loan asset list by request ID
+                List<LoanAssetModel> loanAssetList = loanAssetRepository
+                        .findAllByRequestId(existingLoanRequest.getRequestId());
 
-            // If the loan ID is not null, retrieve existing assets and handle modifications
-            if (existingLoanRequest.getLoanId() != null) {
-                List<LoanAssetModel> exisitingAssetList = loanAssetRepository
-                        .findAllByLoanIdAndIsRequestFalse(existingLoanRequest.getLoanId());
+                // If the loan ID is not null, retrieve existing assets and handle modifications
+                if (existingLoanRequest.getLoanId() != null) {
+                    List<LoanAssetModel> exisitingAssetList = loanAssetRepository
+                            .findAllByLoanIdAndIsRequestFalse(existingLoanRequest.getLoanId());
 
-                // Process each existing asset and add modified assets to the loan asset list
-                for (LoanAssetModel loanAsset : exisitingAssetList) {
-                    if (loanAsset.getModificationRequestData() != null) {
-                        LoanAssetModel modifiedAsset = mapper.readValue(loanAsset.getModificationRequestData(),
-                                LoanAssetModel.class);
-                        loanAssetList.add(modifiedAsset);
+                    // Process each existing asset and add modified assets to the loan asset list
+                    for (LoanAssetModel loanAsset : exisitingAssetList) {
+                        if (loanAsset.getModificationRequestData() != null) {
+                            LoanAssetModel modifiedAsset = mapper.readValue(loanAsset.getModificationRequestData(),
+                                    LoanAssetModel.class);
+                            loanAssetList.add(modifiedAsset);
+                        }
                     }
-                }
 
+                }
+                loanAssetList.forEach(loanAsset -> {
+                    if (!loanAsset.getIsCashCollateral()) {
+                        // Call getUrl endpoint
+                        String fileUrl = retrieveDocumentUrl(loanAsset.getDocumentReferenceId(), token,
+                                collateralDocumentsClient);
+                        loanAsset.setFileUrl(fileUrl);
+                    }
+                });
+
+                loanResponse.setCollaterals(loanAssetList);
             }
-            loanAssetList.forEach(loanAsset -> {
-                if (!loanAsset.getIsCashCollateral()) {
-                    // Call getUrl endpoint
-                    String fileUrl = retrieveDocumentUrl(loanAsset.getDocumentReferenceId(), token,
-                            collateralDocumentsClient);
-                    loanAsset.setFileUrl(fileUrl);
-                }
-            });
-
-            loanResponse.setCollaterals(loanAssetList);
         } catch (Exception e) {
             log.error("CommonUtil | getLoanResponseBodyDto | Exception: {}", e.getLocalizedMessage());
         }
@@ -757,19 +759,22 @@ public class CommonUtil {
 
     public static String retrieveDocumentUrl(UUID documentReferenceId, String token,
                                              CollateralDocumentsClient collateralDocumentsClient) {
-        ResponseEntity<CollateralResponseWrapper> collateralDetails = collateralDocumentsClient
-                .fetchCollaterals(documentReferenceId, token);
+        if(documentReferenceId != null) {
+            ResponseEntity<CollateralResponseWrapper> collateralDetails = collateralDocumentsClient
+                    .fetchCollaterals(documentReferenceId, token);
 
-        if (collateralDetails.getStatusCode().is2xxSuccessful()) {
-            return Objects.requireNonNull(collateralDetails.getBody()).getData() != null
-                    ? collateralDetails.getBody().getData().getUrl()
-                    : null;
-        } else if (collateralDetails.getStatusCode().is4xxClientError()) {
-            return null;
-        } else {
-            log.error("Oops! An error occurred while processing your request. Kindly contact systems administrator");
-            return null;
+            if (collateralDetails.getStatusCode().is2xxSuccessful()) {
+                return Objects.requireNonNull(collateralDetails.getBody()).getData() != null
+                        ? collateralDetails.getBody().getData().getUrl()
+                        : null;
+            } else if (collateralDetails.getStatusCode().is4xxClientError()) {
+                return null;
+            } else {
+                log.error("Oops! An error occurred while processing your request. Kindly contact systems administrator");
+                return null;
+            }
         }
+        return null;
     }
 
     private List<SupportingDocumentDto> retrieveUploadedSupportingDoc(LoanRequestModel loanRequestModel, String token) {
@@ -1819,15 +1824,16 @@ public class CommonUtil {
 
     }
     public static List<PerfomanceConfigurationEnum> convertEnum(List<LoanFilterRecordStatus> loanStatuses) {
-        return loanStatuses.stream()
-                .map(state -> switch (state) {
-                    case PERFORMING -> PerfomanceConfigurationEnum.Performing;
-                    case NON_PERFORMING -> PerfomanceConfigurationEnum.NonPerforming;
-                    case CLOSED -> PerfomanceConfigurationEnum.CLOSED;
-                    case OVERDRAFT -> PerfomanceConfigurationEnum.Overdraft;
-                    default -> null;
-                })
-                .collect(Collectors.toList());
+        return loanStatuses == null ? new ArrayList<>() :
+                loanStatuses.stream()
+                        .map(state -> switch (state) {
+                            case PERFORMING -> PerfomanceConfigurationEnum.Performing;
+                            case NON_PERFORMING -> PerfomanceConfigurationEnum.NonPerforming;
+                            case CLOSED -> PerfomanceConfigurationEnum.CLOSED;
+                            case OVERDRAFT -> PerfomanceConfigurationEnum.Overdraft;
+                            default -> PerfomanceConfigurationEnum.Unclassified;
+                        })
+                        .collect(Collectors.toList());
     }
 
 }

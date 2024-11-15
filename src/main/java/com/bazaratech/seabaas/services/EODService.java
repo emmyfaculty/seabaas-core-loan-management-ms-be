@@ -127,14 +127,14 @@ public class EODService {
 
                         if (eodRunTriggerLoanAccrual != null) {
                                 loanInterestAccrual = CompletableFuture.runAsync(() -> {
-                                        eodInterestAccrualService.processInterestAccrualForDisbursedLoans(disbursedLoans, eodRunTriggerLoanAccrual, inMemoryProductCache, false);
+                                        eodInterestAccrualService.processInterestAccrualForDisbursedLoansPerProduct(disbursedLoans, eodRunTriggerLoanAccrual, inMemoryProductCache, false);
                                 }, alternateAsyncExecutor)
                                 .exceptionally(ex -> {return null; });
                         }
 
                         if (eodRunTriggerOverdraftAccrual != null) {
                                 overdraftInterestAccrual = CompletableFuture.runAsync(() -> {
-                                        eodOverdraftService.overdraftEODAccrualActivities(activeOverdraftContracts, eodRunTriggerOverdraftAccrual, null);
+                                        eodOverdraftService.overdraftEODAccrualActivities(activeOverdraftContracts, eodRunTriggerOverdraftAccrual, false);
                                 }, alternateAsyncExecutor)
                                 .exceptionally(ex -> {return null; });
 
@@ -147,14 +147,14 @@ public class EODService {
                                 final List<LoanRepaymentScheduleModel> loansDueForRepayment = eodRunTriggerLoanRepayment != null ?
                                         loanRepaymentScheduleRepository.findAllUnpaidSchedules() : null;
 
-                                eodLoanRepaymentService.processEODForDueRepayments(loansDueForRepayment, eodRunTriggerLoanRepayment, inMemoryProductCache, null);
+                                eodLoanRepaymentService.processEODForDueRepayments(loansDueForRepayment, eodRunTriggerLoanRepayment, inMemoryProductCache, false);
                         }
 
                         if (eodRunTriggerOverdraftCapitalization != null) {
                                 if(overdraftInterestAccrual != null) {
                                         overdraftInterestAccrual.join();
                                 }
-                                eodOverdraftService.overdraftEODCapitalizationActivities(activeOverdraftContracts, eodRunTriggerOverdraftAccrual, null);
+                                eodOverdraftService.overdraftEODCapitalizationActivities(activeOverdraftContracts, eodRunTriggerOverdraftAccrual, false);
                         }
 
                         // run loan performance classification for all loans after all processes

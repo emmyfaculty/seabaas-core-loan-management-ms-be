@@ -19,6 +19,7 @@ import jakarta.persistence.OneToMany;
 import jakarta.persistence.Table;
 import jakarta.persistence.Temporal;
 import jakarta.persistence.TemporalType;
+import jakarta.persistence.Transient;
 import jakarta.validation.constraints.NotNull;
 import lombok.Data;
 import lombok.Getter;
@@ -431,6 +432,9 @@ public class LoanRequestModel implements LoanModelInterface, Serializable {
 
     @Column(name = "lm_credit_line_id")
     private UUID creditLineId;
+
+    @Transient
+    private PerfomanceConfigurationEnum performanceCategoryGroup;
 
     @JsonManagedReference
     @OneToMany(fetch = FetchType.EAGER, cascade = CascadeType.ALL, mappedBy = "requestId")
