@@ -157,20 +157,6 @@ public class CorporateDashboardFilterService {
         int end = Math.min((start + pageable.getPageSize()), combinedLoans.size());
         Page<LoanModel> combinedPage = new PageImpl<>(combinedLoans.subList(start, end), pageable, combinedLoans.size());
 
-        Page<LoanModel> loansClassificationPage = applyLoanRecordFiltersOnClassification(activityStates, productIds, branch, approvedBy, createdBy,startDate,endDate, acctOrLoanAcctNo, pageable);
-        // Combine the two lists into one
-        List<LoanModel> combinedLoans = new ArrayList<>(loansPage.getContent());
-        combinedLoans.addAll(loansClassificationPage.getContent());
-
-        // Remove duplicates if necessary
-        Set<LoanModel> uniqueLoans = new LinkedHashSet<>(combinedLoans);
-        combinedLoans = new ArrayList<>(uniqueLoans);
-
-// Create a new Page of LoanModel with combined results
-        int start = Math.min((int) pageable.getOffset(), combinedLoans.size());
-        int end = Math.min((start + pageable.getPageSize()), combinedLoans.size());
-        Page<LoanModel> combinedPage = new PageImpl<>(combinedLoans.subList(start, end), pageable, combinedLoans.size());
-
         // Convert entities to DTOs
         Page<LoanResponseBodyDto> loanDtoPage = combinedPage.map(model -> {
             loanResponse = commonUtil.getLoanResponseBodyDto(model);
