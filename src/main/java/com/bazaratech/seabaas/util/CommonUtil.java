@@ -1189,13 +1189,13 @@ public class CommonUtil {
         }
     }
 
-    public static BigDecimal calculateTotalCustomerLoanObligation(
+    public BigDecimal calculateTotalCustomerLoanObligation(
             String customerId, LoanRepository loanRepository,
             OverdraftContractRepository overdraftContractRepository) {
 
         BigDecimal totalLoans = loanRepository.findByCustomerIdAndRequestStatusAndIsLoanRecord(
                         customerId, RequestStatusEnum.ACTIVE, true).stream()
-                .map(LoanModel::getPrincipal)
+                .map(loan -> getPrincipalBalance(loan.getLoanAccount()))
                 .reduce(BigDecimal.ZERO, BigDecimal::add);
 
         BigDecimal totalOverdraft = overdraftContractRepository.findAllByCustomerId(UUID.fromString(customerId))
