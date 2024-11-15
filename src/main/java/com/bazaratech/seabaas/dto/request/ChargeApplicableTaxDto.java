@@ -1,6 +1,5 @@
 package com.bazaratech.seabaas.dto.request;
 
-import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import jakarta.validation.constraints.NotNull;
 import lombok.Getter;
@@ -9,7 +8,6 @@ import java.util.UUID;
 
 @Setter
 @Getter
-@JsonIgnoreProperties(ignoreUnknown = true)
 public class ChargeApplicableTaxDto {
 
     @NotNull(message = "Tax Id cannot be null")

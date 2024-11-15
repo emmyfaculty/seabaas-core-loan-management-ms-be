@@ -4,7 +4,6 @@ import com.bazaratech.seabaas.dto.ChargeValue;
 import com.bazaratech.seabaas.dto.request.ChargeApplicableTaxDto;
 import com.bazaratech.seabaas.dto.request.ImpactedLedgerDto;
 import com.bazaratech.seabaas.enums.AccountEventEnum;
-import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import lombok.Builder;
 import lombok.Getter;
@@ -17,7 +16,6 @@ import java.util.UUID;
 @Setter
 @Getter
 @Builder
-@JsonIgnoreProperties(ignoreUnknown = true)
 public class ChargeResponseDto {
 
     @JsonProperty("charge_id")

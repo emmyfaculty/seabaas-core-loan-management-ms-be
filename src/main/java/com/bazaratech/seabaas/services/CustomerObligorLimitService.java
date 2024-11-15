@@ -21,13 +21,10 @@ public class CustomerObligorLimitService {
 
     private final OverdraftContractRepository overdraftContractRepository;
 
-    private final CommonUtil commonUtil;
-
-    public CustomerObligorLimitService(CustomerObligorLimitRepository customerObligorLimitRepository, LoanRepository loanRepository, OverdraftContractRepository overdraftContractRepository, CommonUtil commonUtil) {
+    public CustomerObligorLimitService(CustomerObligorLimitRepository customerObligorLimitRepository, LoanRepository loanRepository, OverdraftContractRepository overdraftContractRepository) {
         this.customerObligorLimitRepository = customerObligorLimitRepository;
         this.loanRepository = loanRepository;
         this.overdraftContractRepository = overdraftContractRepository;
-        this.commonUtil = commonUtil;
     }
 
 
@@ -66,7 +63,7 @@ public class CustomerObligorLimitService {
 
         Optional<CustomerObligorLimitModel> customerObligorLimitModelOptional  = customerObligorLimitRepository.findByCustomerId(customerId);
 
-        BigDecimal totalLoanObiligation = commonUtil.calculateTotalCustomerLoanObligation(customerId,  loanRepository, overdraftContractRepository);
+        BigDecimal totalLoanObiligation = CommonUtil.calculateTotalCustomerLoanObligation(customerId,  loanRepository, overdraftContractRepository);
 
         return customerObligorLimitModelOptional.map(customerObligorLimitModel -> CustomerObligorLimitDto.builder()
                 .customerId(customerObligorLimitModel.getCustomerId())

@@ -1,7 +1,6 @@
 package com.bazaratech.seabaas.dto.request;
 
 import com.bazaratech.seabaas.enums.LedgerTypeEnum;
-import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import jakarta.validation.constraints.NotNull;
 import lombok.*;
@@ -13,7 +12,6 @@ import java.util.UUID;
 @AllArgsConstructor
 @NoArgsConstructor
 @Builder
-@JsonIgnoreProperties(ignoreUnknown = true)
 public class ImpactedLedgerDto {
 
     @NotNull(message = "GL class cannot be null")

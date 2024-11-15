@@ -4,6 +4,5 @@ public enum PerfomanceConfigurationEnum {
     Performing,
     NonPerforming,
     Overdraft,
-    CLOSED,
-    Unclassified
+    CLOSED
 }

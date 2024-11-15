@@ -1189,13 +1189,13 @@ public class CommonUtil {
         }
     }
 
-    public BigDecimal calculateTotalCustomerLoanObligation(
+    public static BigDecimal calculateTotalCustomerLoanObligation(
             String customerId, LoanRepository loanRepository,
             OverdraftContractRepository overdraftContractRepository) {
 
         BigDecimal totalLoans = loanRepository.findByCustomerIdAndRequestStatusAndIsLoanRecord(
                         customerId, RequestStatusEnum.ACTIVE, true).stream()
-                .map(loan -> getPrincipalBalance(loan.getLoanAccount()))
+                .map(LoanModel::getPrincipal)
                 .reduce(BigDecimal.ZERO, BigDecimal::add);
 
         BigDecimal totalOverdraft = overdraftContractRepository.findAllByCustomerId(UUID.fromString(customerId))
@@ -1824,16 +1824,15 @@ public class CommonUtil {
 
     }
     public static List<PerfomanceConfigurationEnum> convertEnum(List<LoanFilterRecordStatus> loanStatuses) {
-        return loanStatuses == null ? new ArrayList<>() :
-                loanStatuses.stream()
-                        .map(state -> switch (state) {
-                            case PERFORMING -> PerfomanceConfigurationEnum.Performing;
-                            case NON_PERFORMING -> PerfomanceConfigurationEnum.NonPerforming;
-                            case CLOSED -> PerfomanceConfigurationEnum.CLOSED;
-                            case OVERDRAFT -> PerfomanceConfigurationEnum.Overdraft;
-                            default -> PerfomanceConfigurationEnum.Unclassified;
-                        })
-                        .collect(Collectors.toList());
+        return loanStatuses.stream()
+                .map(state -> switch (state) {
+                    case PERFORMING -> PerfomanceConfigurationEnum.Performing;
+                    case NON_PERFORMING -> PerfomanceConfigurationEnum.NonPerforming;
+                    case CLOSED -> PerfomanceConfigurationEnum.CLOSED;
+                    case OVERDRAFT -> PerfomanceConfigurationEnum.Overdraft;
+                    default -> null;
+                })
+                .collect(Collectors.toList());
     }
 
 }
