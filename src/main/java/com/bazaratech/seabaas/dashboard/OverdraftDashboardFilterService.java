@@ -152,29 +152,11 @@ public class OverdraftDashboardFilterService {
         Page<LoanModel> loansPage = Page.empty(pageable); // Default to empty
         if (loanStatus.contains(LoanFilterRecordStatus.CLOSED)) {
             loansPage = applyRecordFilters(activityStates, productIds, branch, approvedBy, createdBy, startDate, endDate, acctOrLoanAcctNo, pageable);
-        }
+        }else
+            loansPage = applyLoanRecordFiltersOnClassification(
+                activityStates, productIds, branch, approvedBy, createdBy, startDate, endDate, acctOrLoanAcctNo, pageable);
 
-        long fetchedTotal = loansPage.getNumberOfElements();
-        int remainingPageSize = Math.max(pageable.getPageSize() - (int) fetchedTotal, 0);
-        int remainingOffset = Math.max((pageable.getPageNumber() * pageable.getPageSize()) - (int) fetchedTotal, 0);
-
-        Pageable adjustedPageable = PageRequest.of(
-                remainingOffset / pageable.getPageSize(),
-                remainingPageSize,
-                Sort.by(Sort.Order.desc("dateCreated"))
-        );
-
-        Page<LoanModel> loansClassificationPage = applyLoanRecordFiltersOnClassification(
-                activityStates, productIds, branch, approvedBy, createdBy, startDate, endDate, acctOrLoanAcctNo, adjustedPageable
-        );
-
-        List<LoanModel> combinedLoans = new ArrayList<>(loansPage.getContent());
-        combinedLoans.addAll(loansClassificationPage.getContent());
-        combinedLoans.sort(Comparator.comparing(LoanModel::getDateCreated).reversed());
-
-        Page<LoanModel> combinedLoansPage = new PageImpl<>(combinedLoans, pageable, loansPage.getTotalElements() + loansClassificationPage.getTotalElements());
-
-        Page<LoanResponseBodyDto> loanDtoPage = combinedLoansPage.map(commonUtil::getLoanResponseBodyDto);
+        Page<LoanResponseBodyDto> loanDtoPage = loansPage.map(commonUtil::getLoanResponseBodyDto);
 
         // Populate audit log
         systemsAuditUtil.populateSuccessCall(
