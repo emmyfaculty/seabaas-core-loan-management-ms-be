@@ -1064,31 +1064,30 @@ public class EODInterestAccrualService {
 
                         for (LoanRepaymentScheduleModel scheduleForAccrual : loanSchedulesForAccrual) {
 
-                                // check how many days between the last successful accrual and the current date
-                                // are covered in the gap between the schedule start date and the due date
-                                LocalDate maxStart = accrualStartDate.isAfter(scheduleForAccrual.getScheduleStartDate())
-                                        ? accrualStartDate
-                                        : scheduleForAccrual.getScheduleStartDate();
-                                LocalDate minEnd = accrualDate.isBefore(scheduleForAccrual.getDueDate()) ? accrualDate
-                                        : scheduleForAccrual.getDueDate();
-
-                                if (maxStart.isAfter(minEnd)) {
-                                        return skipEODAccrualAlreadySuccessfulInBatch(loan, eodLogDataDto, eodMessage);
-                                } else {
-                                        daysToAccrue = Math.max(ChronoUnit.DAYS.between(maxStart, minEnd),1);
-                                }
-
-                                int scheduleDays = Math.toIntExact(
-                                        ChronoUnit.DAYS.between(scheduleForAccrual.getScheduleStartDate(),
-                                                scheduleForAccrual.getDueDate()));
-
-                                // Calculate interest accrued for the day
-                                BigDecimal singleDayInterest = scheduleForAccrual.getInterest()
-                                        .divide(BigDecimal.valueOf(scheduleDays), CommonUtil.DECIMAL_RESOLUTION,
-                                                RoundingMode.HALF_DOWN);
-
-
                                 try {
+                                        // check how many days between the last successful accrual and the current date
+                                        // are covered in the gap between the schedule start date and the due date
+                                        LocalDate maxStart = accrualStartDate.isAfter(scheduleForAccrual.getScheduleStartDate())
+                                                ? accrualStartDate
+                                                : scheduleForAccrual.getScheduleStartDate();
+                                        LocalDate minEnd = accrualDate.isBefore(scheduleForAccrual.getDueDate()) ? accrualDate
+                                                : scheduleForAccrual.getDueDate();
+
+                                        if (maxStart.isAfter(minEnd)) {
+                                                return skipEODAccrualAlreadySuccessfulInBatch(loan, eodLogDataDto, eodMessage);
+                                        } else {
+                                                daysToAccrue = Math.max(ChronoUnit.DAYS.between(maxStart, minEnd),1);
+                                        }
+
+                                        int scheduleDays = Math.toIntExact(
+                                                ChronoUnit.DAYS.between(scheduleForAccrual.getScheduleStartDate(),
+                                                        scheduleForAccrual.getDueDate()));
+
+                                        // Calculate interest accrued for the day
+                                        BigDecimal singleDayInterest = scheduleForAccrual.getInterest()
+                                                .divide(BigDecimal.valueOf(scheduleDays), CommonUtil.DECIMAL_RESOLUTION,
+                                                        RoundingMode.HALF_DOWN);
+
                                         // get loan product accounting entry detail - let's cache this for efficiency
                                         // shouldn't have to fetch for every call
                                         if (inMemoryProductCache.containsKey(loan.getProductId())) {
