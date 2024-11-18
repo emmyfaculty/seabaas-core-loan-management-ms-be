@@ -518,8 +518,8 @@ public class EODInterestAccrualService {
                         log.info("executing EODInterestAccrualService | processInterestAccrualForDisbursedLoans | all loan accruals have been processed");
 
                 } catch (Exception ex) {
-                        log.error("Error executing EODInterestAccrualService | processInterestAccrualForDisbursedLoans | {}",
-                                ex.getMessage());
+                        log.error("Error executing EODInterestAccrualService | processInterestAccrualForDisbursedLoans | {} | {}",
+                                ex.getMessage(), CommonUtil.getStackTraceAsString(ex, 100));
                 }
 
         }
