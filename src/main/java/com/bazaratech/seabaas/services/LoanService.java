@@ -978,7 +978,7 @@ public class LoanService {
                     }
                 }
 
-                loanRepaymentScheduleService.generateLoanRepaymentSchedule(loanCopy, false, true, usePartialLiquidationFeature, BigDecimal.ZERO);
+                loanRepaymentScheduleService.generateLoanRepaymentSchedule(loanCopy, false, true, usePartialLiquidationFeature, true, BigDecimal.ZERO);
                 commonUtil.updatePastDueRepaymentsStatus(loanOutstandingBalanceDto.getLoanRepaymentSchedule(), LoanRepaymentStatus.RESCHEDULED);
 
             }
@@ -1457,7 +1457,7 @@ public class LoanService {
 
     @Async
     protected void generateRepaymentSchedule(UUID loanId) {
-        loanRepaymentScheduleService.generateLoanRepaymentSchedule(loanId, false, false, false);
+        loanRepaymentScheduleService.generateLoanRepaymentSchedule(loanId, false, false, false, false);
     }
 
     private LoanRequestModel changeLoanObjectStatusToApproved(LoanActivityState loanActivityState, String comment, LoanRequestModel existingLoanRequest) {

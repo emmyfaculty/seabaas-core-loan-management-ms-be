@@ -25,6 +25,7 @@ public class LoanLiquidationRequestDto {
     private UUID loanId;
     @NotBlank(message = "Reason cannot be null or empty")
     private String reason;
+    private Boolean isPrincipalRepayment = false;
     private boolean shouldNotifyCustomer;
     
 }

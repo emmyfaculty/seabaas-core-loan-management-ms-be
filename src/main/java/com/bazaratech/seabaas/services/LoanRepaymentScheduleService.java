@@ -23,7 +23,6 @@ import com.bazaratech.seabaas.util.SystemsAuditUtil;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.sql.Timestamp;
-import java.time.ZoneId;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 
@@ -86,7 +85,7 @@ public class LoanRepaymentScheduleService {
 
     public LoanRepaymentScheduleDto[] generateLoanRepaymentSchedule(UUID loanId,
             Boolean isLoanRequest,
-            Boolean isLoanModification, Boolean isPartialLiquidation) {
+            Boolean isLoanModification, Boolean isPartialLiquidation, Boolean moveAccrualsToNewSchedule) {
 
         Optional<LoanModel> loanOptional = Optional.empty();
         Optional<LoanRequestModel> reqOptional = Optional.empty();
@@ -127,12 +126,12 @@ public class LoanRepaymentScheduleService {
                     // TODO: generate schedule based on tranche usage
 
                     return generateLoanRepaymentSchedule(loanDetails, isLoanRequest, isLoanModification,
-                            isPartialLiquidation, totalDisbursedAmount[0]);
+                            isPartialLiquidation, moveAccrualsToNewSchedule, totalDisbursedAmount[0]);
                 }
 
             } else {
                 return generateLoanRepaymentSchedule(loanDetails, isLoanRequest,
-                        isLoanModification, isPartialLiquidation, BigDecimal.ZERO);
+                        isLoanModification, isPartialLiquidation, moveAccrualsToNewSchedule, BigDecimal.ZERO);
             }
 
         } else if (!(reqOptional == null) && reqOptional.isPresent()) {
@@ -163,12 +162,12 @@ public class LoanRepaymentScheduleService {
                     });
                     // TODO: generate schedule based on tranche usage
                     return generateLoanRepaymentSchedule(loanDetails, isLoanRequest, isLoanModification,
-                            isPartialLiquidation, totalDisbursedAmount[0]);
+                            isPartialLiquidation, moveAccrualsToNewSchedule, totalDisbursedAmount[0]);
                 }
 
             } else {
                 return generateLoanRepaymentSchedule(loanDetails, isLoanRequest,
-                        isLoanModification, isPartialLiquidation, BigDecimal.ZERO);
+                        isLoanModification, isPartialLiquidation, moveAccrualsToNewSchedule, BigDecimal.ZERO);
             }
 
         } else {
@@ -186,7 +185,7 @@ public class LoanRepaymentScheduleService {
 
     public LoanRepaymentScheduleDto[] generateLoanRepaymentSchedule(RepaymentScheduleRequestDto request,
             Boolean isLoanRequest,
-            Boolean isLoanModification, Boolean isPartialLiquidation) {
+            Boolean isLoanModification, Boolean isPartialLiquidation, Boolean moveAccrualsToNewSchedule) {
 
         if (request.isTemporary()) {
             LoanModel requestModel = new LoanModel();
@@ -214,7 +213,7 @@ public class LoanRepaymentScheduleService {
             requestModel.setCustomTenor(request.getCustomTenor());
             requestModel.setCustomTenorDuration(request.getCustomTenorDuration());
             return generateLoanRepaymentSchedule(requestModel, isLoanRequest,
-                    isLoanModification, isPartialLiquidation, request.getPrincipal());
+                    isLoanModification, isPartialLiquidation, moveAccrualsToNewSchedule, request.getPrincipal());
 
         } else {
             LoanModel oldLoanRequest = loanRepository.findById(request.getLoanId())
@@ -269,12 +268,12 @@ public class LoanRepaymentScheduleService {
             oldLoanRequest.setCustomTenorDuration(request.getCustomTenorDuration());
 
             return generateLoanRepaymentSchedule(oldLoanRequest, isLoanRequest,
-                    isLoanModification, isPartialLiquidation, request.getPrincipal());
+                    isLoanModification, isPartialLiquidation, moveAccrualsToNewSchedule, request.getPrincipal());
         }
     }
 
     public LoanRepaymentScheduleDto[] generateLoanRepaymentSchedule(LoanModel loanDetails,
-            Boolean isLoanRequest, Boolean isLoanModification, Boolean isPartialLiquidation,
+            Boolean isLoanRequest, Boolean isLoanModification, Boolean isPartialLiquidation, Boolean moveAccrualsToNewSchedule,
             BigDecimal totalDisbursedAmount) {
 
         UserProfileDto userProfile = CommonUtil.getCurrentUserProfile();
@@ -776,7 +775,7 @@ public class LoanRepaymentScheduleService {
 
             if (!isLoanRequest) {
                 updateLoanRepaymentSchedule(loanDetails.getLoanId(), finalLoanSchedule, loanDetails,
-                        repaymentDateDto.getStartDate(), isLoanModification);
+                        repaymentDateDto.getStartDate(), moveAccrualsToNewSchedule);
             }
 
             return finalLoanSchedule;
@@ -791,7 +790,7 @@ public class LoanRepaymentScheduleService {
 
         if (!isLoanRequest) {
             updateLoanRepaymentSchedule(loanDetails.getLoanId(), finalLoanSchedule, loanDetails,
-                    repaymentDateDto.getStartDate(), isLoanModification);
+                    repaymentDateDto.getStartDate(), moveAccrualsToNewSchedule);
         }
 
         return finalLoanSchedule;
@@ -1301,10 +1300,10 @@ public class LoanRepaymentScheduleService {
     }
 
     private void updateLoanRepaymentSchedule(UUID loanId, LoanRepaymentScheduleDto[] loanRepaymentSchedule,
-            LoanModel loanDetails, LocalDate startDate, boolean isLoanModification) {
+            LoanModel loanDetails, LocalDate startDate, boolean moveAccrualsToNewSchedule) {
 
         // get all accured interest
-        if (isLoanModification) {
+        if (moveAccrualsToNewSchedule) {
             BigDecimal totalInterestOnLoan = this.loanRepaymentScheduleRepository.getAccruedInterestSum(loanId);
             loanRepaymentSchedule[0].setAccuredInterest(totalInterestOnLoan);
         } else {
