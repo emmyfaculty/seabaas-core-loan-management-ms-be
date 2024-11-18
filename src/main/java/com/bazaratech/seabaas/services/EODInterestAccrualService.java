@@ -969,6 +969,8 @@ public class EODInterestAccrualService {
                 //AccrualTransactionProcessingResult txnJournalProcessingResult = null;
                 ProductResponseDto productResponseDto = null;
 
+                EODAccrualRecordModel eodAccrualRecord = new EODAccrualRecordModel();
+
                 try {
 
                         // calculate interest accured for the day
@@ -1139,7 +1141,7 @@ public class EODInterestAccrualService {
                                                 loan.getInterestRate(),
                                                 scheduleForAccrual.getId());
 
-                                        EODAccrualRecordModel eodAccrualRecord = new EODAccrualRecordModel();
+                                        //EODAccrualRecordModel eodAccrualRecord = new EODAccrualRecordModel();
                                         eodAccrualRecord.setLoanId(loan.getLoanId());
                                         eodAccrualRecord.setRepaymentScheduleId(scheduleForAccrual.getId());
                                         eodAccrualRecord.setAccrualDate(accrualDate);
@@ -1191,7 +1193,7 @@ public class EODInterestAccrualService {
                                                         + "]",
                                                 e);
 
-                                        EODAccrualRecordModel eodAccrualRecord = new EODAccrualRecordModel();
+                                        //EODAccrualRecordModel eodAccrualRecord = new EODAccrualRecordModel();
                                         eodAccrualRecord.setLoanId(loan.getLoanId());
                                         if (scheduleForAccrual != null) {
                                                 eodAccrualRecord.setRepaymentScheduleId(scheduleForAccrual.getId());
@@ -1231,7 +1233,9 @@ public class EODInterestAccrualService {
                                         eodLogDataDto.setHasActivityRunEnded(executorIsLast);
                                         eodLogDataDto.setTimeStamp(LocalDateTime.now());
 
-                                        return InterestAccrualResult.builder().eodLogDataDto(eodLogDataDto).build();
+                                        return InterestAccrualResult.builder()
+                                                .eodAccrualRecordModel(eodAccrualRecord)
+                                                .eodLogDataDto(eodLogDataDto).build();
                                 }
 
                         }
@@ -1244,7 +1248,6 @@ public class EODInterestAccrualService {
                                         + loan.getLoanId() + "]",
                                 e);
 
-                        EODAccrualRecordModel eodAccrualRecord = new EODAccrualRecordModel();
                         eodAccrualRecord.setLoanId(loan.getLoanId());
                         eodAccrualRecord.setRepaymentScheduleId(null);
                         eodAccrualRecord.setAccrualDate(eodLogDataDto.getCoreBankingDate());
@@ -1278,7 +1281,9 @@ public class EODInterestAccrualService {
 
 
                 }
-                return InterestAccrualResult.builder().eodLogDataDto(eodLogDataDto).build();
+                return InterestAccrualResult.builder()
+                        .eodAccrualRecordModel(eodAccrualRecord)
+                        .eodLogDataDto(eodLogDataDto).build();
         }
 
 
