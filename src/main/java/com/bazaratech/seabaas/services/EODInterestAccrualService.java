@@ -1088,17 +1088,17 @@ public class EODInterestAccrualService {
                                                 RoundingMode.HALF_DOWN);
 
 
-                                // get loan product accounting entry detail - let's cache this for efficiency
-                                // shouldn't have to fetch for every call
-                                if (inMemoryProductCache.containsKey(loan.getProductId())) {
-                                        productResponseDto = inMemoryProductCache.get(loan.getProductId());
-                                } else {
-                                        productResponseDto = productDetails.retrieveProductDetails(
-                                                loan.getProductId());
-                                        inMemoryProductCache.put(loan.getProductId(), productResponseDto);
-                                }
-
                                 try {
+                                        // get loan product accounting entry detail - let's cache this for efficiency
+                                        // shouldn't have to fetch for every call
+                                        if (inMemoryProductCache.containsKey(loan.getProductId())) {
+                                                productResponseDto = inMemoryProductCache.get(loan.getProductId());
+                                        } else {
+                                                productResponseDto = productDetails.retrieveProductDetails(
+                                                        loan.getProductId());
+                                                inMemoryProductCache.put(loan.getProductId(), productResponseDto);
+                                        }
+
                                         // If interest accrued is greater than Zero, post the journal and update the
                                         // loan repayment schedule
                                         totalInterestAccrued = CommonUtil.roundBigDecimalAmount(singleDayInterest
