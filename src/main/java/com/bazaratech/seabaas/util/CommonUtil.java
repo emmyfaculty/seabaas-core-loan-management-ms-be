@@ -1780,9 +1780,6 @@ public class CommonUtil {
             String accessToken = CommonUtil.getCurrentUserToken();
 
             LoanModel loan = loanRepository.findById(loanId).get();
-            loan.setStatus(LoanStatus.CLOSED_PAID_OFF);
-            loan.setApplicationStage(LoanActivityState.CLOSED);
-            loanRepository.save(loan);
 
             // get loan accountUUID from loan account number
             ResponseEntity<AccountRetrieverResponseDto> accountDetails = accountRetrieverClient
@@ -1801,21 +1798,31 @@ public class CommonUtil {
                         loanAccount);
             }
 
-            // if (!"000".equals(account.getFreezeCode())) {
+            //Only close loan accounts if the loan account balance is equal to zero
+            if(bigDecimalFuzzyCompare(account.getAvailableBalance(), BigDecimal.ZERO, BigDecimal.valueOf(0.01)) <= 0) {
+                loan.setStatus(LoanStatus.CLOSED_PAID_OFF);
+                loan.setApplicationStage(LoanActivityState.CLOSED);
+                loanRepository.save(loan);
 
-            UUID accountUUID = accountDetails.getBody().getValue().getAccountUUID();
+                UUID accountUUID = accountDetails.getBody().getValue().getAccountUUID();
 
-            // set account to post no debit
-            AccountUpdateRequestDto accountUpdateRequestDto = new AccountUpdateRequestDto();
-            accountUpdateRequestDto.setAccountUuid(accountUUID.toString());
-            accountUpdateRequestDto.setPnd(true);
-            accountUpdateRequestDto.setPnc(true);
+                // set account to post no debit
+                AccountUpdateRequestDto accountUpdateRequestDto = new AccountUpdateRequestDto();
+                accountUpdateRequestDto.setAccountUuid(accountUUID.toString());
+                accountUpdateRequestDto.setPnd(true);
+                accountUpdateRequestDto.setPnc(true);
 
-            log.info("EodActivitiesService | Set account to close paid off loan account: {}",
-                    mapper.writeValueAsString(accountUpdateRequestDto));
-            ResponseEntity<AccountUpdateResponseDto> response = accountManagementClient
-                    .updateAccount(accountUpdateRequestDto, accessToken);
-            // }
+                log.info("EodActivitiesService | Set account to close paid off loan account: {}",
+                        mapper.writeValueAsString(accountUpdateRequestDto));
+                ResponseEntity<AccountUpdateResponseDto> response = accountManagementClient
+                        .updateAccount(accountUpdateRequestDto, accessToken);
+                // }
+            } else {
+
+
+            }
+
+
 
         } catch (Exception e) {
             log.error("EodActivitiesService | close paid off loan | Error setting account status to close : {}",
