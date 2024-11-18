@@ -532,24 +532,27 @@ public class EODInterestAccrualService {
 
                         ProductResponseDto productResponseDto = inMemoryProductCache.get(productId);
 
-                        JournalResponseStatus response = postPenaltyAccrualJournalForProduct(productResponseDto, penaltyAccrualForProduct, eodRunTriggerDto.getCoreBankingDate());
+                        if(productResponseDto != null) {
 
-                        if(response.is_posting_success()) {
+                                JournalResponseStatus response = postPenaltyAccrualJournalForProduct(productResponseDto, penaltyAccrualForProduct, eodRunTriggerDto.getCoreBankingDate());
 
-                                eodPenaltyRecordRepository.saveAll(penaltyAccrualResults
-                                        .stream()
-                                        .map(PenaltyAccrualResult::getEodPenaltyRecordModel).toList());
+                                if (response.is_posting_success()) {
 
-                                loanRepaymentScheduleRepository.saveAll(penaltyAccrualResults
-                                        .stream()
-                                        .map(PenaltyAccrualResult::getLoanRepaymentScheduleModel).toList());
+                                        eodPenaltyRecordRepository.saveAll(penaltyAccrualResults
+                                                .stream()
+                                                .map(PenaltyAccrualResult::getEodPenaltyRecordModel).toList());
 
-                        } else { //Persist failure response
-                                eodPenaltyRecordRepository.saveAll(penaltyAccrualResults
-                                        .stream()
-                                        .map(PenaltyAccrualResult::getEodPenaltyRecordModel)
-                                        .peek(eodPenaltyRecordModel -> eodPenaltyRecordModel.setStatus(EODStatusEnum.Failed))
-                                        .toList());
+                                        loanRepaymentScheduleRepository.saveAll(penaltyAccrualResults
+                                                .stream()
+                                                .map(PenaltyAccrualResult::getLoanRepaymentScheduleModel).toList());
+
+                                } else { //Persist failure response
+                                        eodPenaltyRecordRepository.saveAll(penaltyAccrualResults
+                                                .stream()
+                                                .map(PenaltyAccrualResult::getEodPenaltyRecordModel)
+                                                .peek(eodPenaltyRecordModel -> eodPenaltyRecordModel.setStatus(EODStatusEnum.Failed))
+                                                .toList());
+                                }
                         }
                 } catch(Exception ex) {
                         eodPenaltyRecordRepository.saveAll(penaltyAccrualResults
@@ -568,31 +571,34 @@ public class EODInterestAccrualService {
 
                         ProductResponseDto productResponseDto = inMemoryProductCache.get(productId);
 
-                        AccrualTransactionProcessingResult response = postInterestAccrualJournalPerProduct(interestAccrualForProduct,
-                                productResponseDto, eodRunTriggerDto.getCoreBankingDate());
+                        if(productResponseDto != null) {
 
-                        if(response.getJournalResponseStatus() != null && response.getJournalResponseStatus().is_posting_success()) {
+                                AccrualTransactionProcessingResult response = postInterestAccrualJournalPerProduct(interestAccrualForProduct,
+                                        productResponseDto, eodRunTriggerDto.getCoreBankingDate());
 
-                                loanRepository.saveAll(interestAccrualResults.stream().map(InterestAccrualResult::getLoan).toList());
+                                if (response.getJournalResponseStatus() != null && response.getJournalResponseStatus().is_posting_success()) {
 
-                                eodAccrualRecordRepository.saveAll(interestAccrualResults
-                                        .stream()
-                                        .map(InterestAccrualResult::getEodAccrualRecordModel).toList());
+                                        loanRepository.saveAll(interestAccrualResults.stream().map(InterestAccrualResult::getLoan).toList());
 
-                                loanRepaymentScheduleRepository.saveAll(interestAccrualResults
-                                        .stream()
-                                        .map(InterestAccrualResult::getLoanRepaymentScheduleModel).toList());
+                                        eodAccrualRecordRepository.saveAll(interestAccrualResults
+                                                .stream()
+                                                .map(InterestAccrualResult::getEodAccrualRecordModel).toList());
 
-                        } else { //Persist failure response
-                                eodAccrualRecordRepository.saveAll(interestAccrualResults
-                                        .stream()
-                                        .map(InterestAccrualResult::getEodAccrualRecordModel)
-                                        .peek(eodAccrualRecordModel -> {
-                                                eodAccrualRecordModel.setStatus(EODStatusEnum.Failed);
-                                                eodAccrualRecordModel.setDescription(eodAccrualRecordModel.getDescription() + " " + response.getJournalResponseStatus());
-                                        })
-                                        .toList());
+                                        loanRepaymentScheduleRepository.saveAll(interestAccrualResults
+                                                .stream()
+                                                .map(InterestAccrualResult::getLoanRepaymentScheduleModel).toList());
 
+                                } else { //Persist failure response
+                                        eodAccrualRecordRepository.saveAll(interestAccrualResults
+                                                .stream()
+                                                .map(InterestAccrualResult::getEodAccrualRecordModel)
+                                                .peek(eodAccrualRecordModel -> {
+                                                        eodAccrualRecordModel.setStatus(EODStatusEnum.Failed);
+                                                        eodAccrualRecordModel.setDescription(eodAccrualRecordModel.getDescription() + " " + response.getJournalResponseStatus());
+                                                })
+                                                .toList());
+
+                                }
                         }
                 } catch(Exception ex) {
                         eodAccrualRecordRepository.saveAll(interestAccrualResults
