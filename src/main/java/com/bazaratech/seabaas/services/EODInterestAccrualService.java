@@ -603,10 +603,12 @@ public class EODInterestAccrualService {
 
                                 }
                         }
+
                 } catch(Exception ex) {
                         eodAccrualRecordRepository.saveAll(interestAccrualResults
                                 .stream()
                                 .map(InterestAccrualResult::getEodAccrualRecordModel)
+                                .filter(Objects::nonNull)
                                 .peek(eodAccrualRecordModel -> {
                                         eodAccrualRecordModel.setStatus(EODStatusEnum.Failed);
                                         eodAccrualRecordModel.setDescription(eodAccrualRecordModel.getDescription() + " " + ex.getMessage());
