@@ -583,6 +583,7 @@ public class EODInterestAccrualService {
 
                                         eodAccrualRecordRepository.saveAll(interestAccrualResults
                                                 .stream()
+                                                .filter(Objects::nonNull)
                                                 .map(InterestAccrualResult::getEodAccrualRecordModel).toList());
 
                                         loanRepaymentScheduleRepository.saveAll(interestAccrualResults
@@ -593,6 +594,7 @@ public class EODInterestAccrualService {
                                         eodAccrualRecordRepository.saveAll(interestAccrualResults
                                                 .stream()
                                                 .map(InterestAccrualResult::getEodAccrualRecordModel)
+                                                .filter(Objects::nonNull)
                                                 .peek(eodAccrualRecordModel -> {
                                                         eodAccrualRecordModel.setStatus(EODStatusEnum.Failed);
                                                         eodAccrualRecordModel.setDescription(eodAccrualRecordModel.getDescription() + " " + response.getJournalResponseStatus());
