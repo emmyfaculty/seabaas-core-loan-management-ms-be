@@ -479,7 +479,7 @@ public class EmailNotificationService {
 
                 if (!recipientEmails.isEmpty()) {
                     LoanRepaymentScheduleDto[] repaymentSchedule = repaymentScheduleService.generateLoanRepaymentSchedule(loanRequest.getRequestId(),
-                            true, false, false);
+                            true, false, false, false);
                     BigDecimal fullTermInterest = BigDecimal.ZERO;
                     for (LoanRepaymentScheduleDto schedule : repaymentSchedule) {
                         fullTermInterest.add(schedule.getInterest() == null ? BigDecimal.ZERO : schedule.getInterest());
