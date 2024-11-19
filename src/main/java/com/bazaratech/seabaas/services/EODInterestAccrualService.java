@@ -566,6 +566,7 @@ public class EODInterestAccrualService {
         private void postInterestAccrualForProduct(EODRunTriggerDto eodRunTriggerDto, Map<UUID, ProductResponseDto> inMemoryProductCache, List<InterestAccrualResult> interestAccrualResults, UUID productId) {
                 try {
                         BigDecimal interestAccrualForProduct = interestAccrualResults.stream()
+                                .filter(result -> result.getEodAccrualRecordModel() != null && EODStatusEnum.Successful.equals(result.getEodAccrualRecordModel().getStatus()))
                                 .map(InterestAccrualResult::getInterestAccrualAmount)
                                 .reduce(BigDecimal.ZERO, BigDecimal::add);
 
