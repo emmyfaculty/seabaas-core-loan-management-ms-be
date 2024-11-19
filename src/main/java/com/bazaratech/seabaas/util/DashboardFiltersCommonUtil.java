@@ -592,7 +592,6 @@ public class DashboardFiltersCommonUtil {
                 }
 
             }
-
             // Apply filtering logic based on initiatedBy
             if (createdBy != null) {
                 switch (createdBy) {
@@ -660,6 +659,7 @@ public class DashboardFiltersCommonUtil {
             }
 
             spec = spec.and((root, query, criteriaBuilder) ->root.get("performanceCategoryGroup").in(loanStatuses));
+
             spec = spec.and(((root, query, criteriaBuilder) -> criteriaBuilder.equal(root.get("loanTypeName"), PRODUCT_TYPE_NAME)));
             // Always filter for isLoanRecord = true
             spec = spec.and((root, query, criteriaBuilder) ->
