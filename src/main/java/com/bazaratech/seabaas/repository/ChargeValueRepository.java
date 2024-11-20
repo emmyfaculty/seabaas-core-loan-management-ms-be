@@ -14,7 +14,8 @@ import java.util.UUID;
 @Repository
 public interface ChargeValueRepository extends JpaRepository<ChargeValueModel, UUID> {
     Optional<ChargeValueModel> findByChargeIdAndIsDeleted(UUID chargeId, boolean isDeleted);
-    List<ChargeValueModel> findAllByChargeIdAndIsDeleted(UUID chargeId, boolean isDeleted);
+    @Query("FROM ChargeValueModel c WHERE c.chargeId = :chargeId AND c.isDeleted = false ")
+    List<ChargeValueModel> findAllByChargeId(UUID chargeId);
 
     @Transactional
     @Modifying

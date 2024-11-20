@@ -8,13 +8,12 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 import java.util.List;
-import java.util.Optional;
 import java.util.UUID;
 
 @Repository
 public interface ChargeApplicableTaxRepository extends JpaRepository<ChargeApplicableTaxModel, UUID> {
-    Optional<ChargeApplicableTaxModel> findByChargeIdAndIsDeleted(UUID chargeId, boolean isDeleted);
-    List<ChargeApplicableTaxModel> findAllByChargeIdAndIsDeleted(UUID chargeId, boolean isDeleted);
+    @Query("FROM ChargeApplicableTaxModel c WHERE c.chargeId = :chargeId AND c.isDeleted = false")
+    List<ChargeApplicableTaxModel> findAllByChargeId(UUID chargeId);
 
     @Modifying
     @Transactional
