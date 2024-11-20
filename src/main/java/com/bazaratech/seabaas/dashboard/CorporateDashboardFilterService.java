@@ -155,7 +155,6 @@ public class CorporateDashboardFilterService {
 
         Page<LoanResponseBodyDto> loanDtoPage = loansPage.map(commonUtil::getLoanResponseBodyDto);
 
-
         systemsAuditUtil.populateSuccessCall(
                 auditLogPublisherService, "", "", startTime, "dashboard-loan-record-filters",
                 "", null, "", "", "", "", "", "", httpServletRequest

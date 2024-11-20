@@ -123,7 +123,6 @@ public class FloatingInterestService {
                     LoanDto loanDto = modelMapper.map(loanRecord,LoanDto.class);
                     request.setLoan(loanDto);
                     loanService.requestPerformingLoanModification(loanRecord.getLoanId(),request);
-
                 });
 
         floatingInterestDetailsRepository.save(record);
