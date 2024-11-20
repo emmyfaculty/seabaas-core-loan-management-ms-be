@@ -101,14 +101,16 @@ public class DashboardFilterController {
             @RequestParam(name = "search", required = false) String acctOrLoanAcctNo
             ) {
 
-        if (isCorporateLoan(loanType))
-            return ResponseEntity.ok(corporateDashboardFilterService.getAllLoansRecordsWithFilters(loanStatus, productIds, branch, approvedBy, createdBy,startDate,endDate
+        if (isCorporateLoan(loanType)) {
+            return ResponseEntity.ok(corporateDashboardFilterService.getAllLoansRecordsWithFilters(loanStatus, productIds, branch, approvedBy, createdBy, startDate, endDate
                     , acctOrLoanAcctNo, CommonUtil.pageable(page, size)));
-        else if (isOverdraftLoan(loanType))
+        } else if (isOverdraftLoan(loanType)) {
             return ResponseEntity.ok(overdraftDashboardFilterService.getAllLoansRecordsWithFilters(loanStatus, productIds, branch, approvedBy, createdBy,startDate,endDate
                     , acctOrLoanAcctNo, CommonUtil.pageable(page, size)));
-        return ResponseEntity.ok(dashboardFilterService.getAllLoansRecordsWithFilters(loanStatus, productIds, branch, approvedBy, createdBy,startDate,endDate
-                , acctOrLoanAcctNo, CommonUtil.pageable(page, size)));
+        } else {
+            return ResponseEntity.ok(dashboardFilterService.getAllLoansRecordsWithFilters(loanStatus, productIds, branch, approvedBy, createdBy, startDate, endDate
+                    , acctOrLoanAcctNo, CommonUtil.pageable(page, size)));
+        }
 
     }
 
