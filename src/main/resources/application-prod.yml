@@ -123,6 +123,10 @@ spring:
                         connectTimeout: 9000
                         readTimeout: 9000
                         logger-level: FULL
+                    fetch-collateral-documents-api:
+                        connectTimeout: 15000
+                        readTimeout: 15000
+                        logger-level: FULL
                     transaction-journal-api:
                         defaultRequestHeaders:
                             APP_ID: ${CAMS_TRANSACTION_APP_ID:LOAN_005}
