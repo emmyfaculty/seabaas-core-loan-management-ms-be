@@ -168,10 +168,10 @@ public class DashboardFilterService {
                 startDate, endDate,
                 PRODUCT_TYPE_NAME, acctOrLoanAcctNo, pageable, loanRepository);
     }
-private Page<LoanModel> applyLoanRecordFiltersOnClassification(List<PerfomanceConfigurationEnum> loanStatuses,
-                                                               List<String> productIds, RecordsBranchEnum branch, ApprovalByEnum approvedBy, InitiatedByEnum createdBy,
-                                                               String startDate, String endDate,
-                                                               String acctOrLoanAcctNo, Pageable pageable) {
+    private Page<LoanModel> applyLoanRecordFiltersOnClassification(List<PerfomanceConfigurationEnum> loanStatuses,
+                                                                   List<String> productIds, RecordsBranchEnum branch, ApprovalByEnum approvedBy, InitiatedByEnum createdBy,
+                                                                   String startDate, String endDate,
+                                                                   String acctOrLoanAcctNo, Pageable pageable) {
 
         return applyLoanRecordFiltersOnPerformanceClassification(loanStatuses,
                 productIds, branch, approvedBy, createdBy,
