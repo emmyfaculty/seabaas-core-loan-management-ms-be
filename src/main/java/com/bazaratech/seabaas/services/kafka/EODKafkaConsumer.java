@@ -11,7 +11,6 @@ import com.bazaratech.seabaas.repository.OverdraftContractRepository;
 import com.bazaratech.seabaas.services.EODInterestAccrualService;
 import com.bazaratech.seabaas.services.EODLoanRepaymentService;
 import com.bazaratech.seabaas.services.EODOverdraftService;
-import com.bazaratech.seabaas.services.EODService;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -38,17 +37,15 @@ public class EODKafkaConsumer {
     private final EODOverdraftService eodOverdraftService;
     private final EODLoanRepaymentService eodLoanRepaymentService;
     private final ObjectMapper objectMapper;
-    private final EODService eodService;
 
     Map<UUID, ProductResponseDto> inMemoryProductCache = new HashMap<>();
 
 
-    public EODKafkaConsumer(EODInterestAccrualService eodInterestAccrualService, EODOverdraftService eodOverdraftService, LoanRepository loanRepository, OverdraftContractRepository overdraftContractRepository, LoanRepaymentScheduleRepository loanRepaymentScheduleRepository, EODLoanRepaymentService eodLoanRepaymentService, ObjectMapper objectMapper, EODService eodService) {
+    public EODKafkaConsumer(EODInterestAccrualService eodInterestAccrualService, EODOverdraftService eodOverdraftService, LoanRepository loanRepository, OverdraftContractRepository overdraftContractRepository, LoanRepaymentScheduleRepository loanRepaymentScheduleRepository, EODLoanRepaymentService eodLoanRepaymentService, ObjectMapper objectMapper) {
         this.eodInterestAccrualService = eodInterestAccrualService;
         this.eodOverdraftService = eodOverdraftService;
         this.eodLoanRepaymentService = eodLoanRepaymentService;
         this.objectMapper = objectMapper;
-        this.eodService = eodService;
     }
 
     @KafkaListener(topics = "${kafka.topic.loan-accrual}")

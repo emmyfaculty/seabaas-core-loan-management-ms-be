@@ -130,6 +130,7 @@ public class CommonUtil {
     private final LoanRequestRepository loanRequestRepository;
     private final SupportingDocumentRepository supportingDocumentRepository;
     private final RetrieveAllUsersByPermissionService retrieveAllUsersByPermissionService;
+    private final PerfomanceConfigurationRepository performanceConfigurationRepository;
     private final RetrieveProductCreditFactoryDetails productDetails;
     private final LoanRepaymentScheduleRepository repaymentScheduleRepository;
     private final LoanRepository loanRepository;
@@ -1843,4 +1844,46 @@ public class CommonUtil {
                         .collect(Collectors.toList());
     }
 
+
+    public void loanPerformance(LoanModel loan, LocalDate coreBankingDate) {
+
+        try {
+
+            Optional<LoanRepaymentScheduleModel> oldestLoanScheduleOptional = repaymentScheduleRepository
+                    .findOldestUnpaidSchedule(loan.getLoanId());
+
+            // What if oldest schdule does not exist?
+            if (oldestLoanScheduleOptional.isPresent()) {
+
+                int dpd = 0;
+
+                LoanRepaymentScheduleModel oldestLoanSchedule = oldestLoanScheduleOptional.get();
+
+                LocalDate performanceClassificationDate = oldestLoanSchedule.getGracePeriod() != null
+                        ? oldestLoanSchedule.getGracePeriod()
+                        : oldestLoanSchedule.getDueDate();
+
+                if (performanceClassificationDate.isBefore(coreBankingDate)) {
+                    dpd = (int) ChronoUnit.DAYS.between(performanceClassificationDate, coreBankingDate);
+                }
+
+                PerformanceConfigurationModel performanceConfiguration = performanceConfigurationRepository
+                        .findWhereStartDpdIsGreaterThanEqualAndEndDpdIsLessThanEqual(dpd);
+
+                log.info("EodActivitiesService | Loan Performance | Loan ID: {} | DPD: {} | Performance Category: {}",
+                        loan.getLoanId(), dpd, performanceConfiguration);
+
+                if (performanceConfiguration != null) {
+                    loan.setPerformanceCategoryId(performanceConfiguration.getLm_id());
+                    loan.setPerformanceCategoryName(performanceConfiguration.getLm_name());
+                    loan.setPerformanceCategoryGroup(performanceConfiguration.getLm_performanceClassification());
+                    loanRepository.save(loan);
+                }
+
+
+            }
+        } catch(Exception ex) {
+            log.error("Error processing loan performance classifications", ex);
+        }
+    }
 }
