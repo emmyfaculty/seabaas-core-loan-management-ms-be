@@ -130,39 +130,31 @@ public class DashboardFilterService {
         String token = CommonUtil.getCurrentUserToken();
         HttpServletRequest httpServletRequest = CommonUtil.getCurrentHttpServletRequest();
 
-        //List<LoanActivityState> activityStates = retrieveLoanActivityStates(loanStatus);
-        if (loanStatus == null || loanStatus.size() < 1){
-            loanStatus =  new ArrayList<>();
-            loanStatus.add(LoanFilterRecordStatus.PERFORMING);
-            loanStatus.add(LoanFilterRecordStatus.NON_PERFORMING);
-            loanStatus.add(LoanFilterRecordStatus.OVERDRAFT);
+        if (loanStatus == null || loanStatus.size() < 0) {
+            loanStatus = Arrays.asList(
+                    LoanFilterRecordStatus.PERFORMING,
+                    LoanFilterRecordStatus.NON_PERFORMING,
+                    LoanFilterRecordStatus.OVERDRAFT
+            );
         }
+
         List<PerfomanceConfigurationEnum> activityStates = CommonUtil.convertEnum(loanStatus);
-        Page<LoanModel> loansPage = null;
-        if (loanStatus.contains(LoanFilterRecordStatus.CLOSED) || loanStatus.size() >= 3) {
+
+        Page<LoanModel> loansPage = Page.empty(pageable); // Default to empty
+        if (loanStatus.contains(LoanFilterRecordStatus.CLOSED)) {
             loansPage = applyRecordFilters(activityStates, productIds, branch, approvedBy, createdBy, startDate, endDate, acctOrLoanAcctNo, pageable);
-        }
-        Page<LoanModel> loansClassificationPage = applyLoanRecordFiltersOnClassification(activityStates, productIds, branch, approvedBy, createdBy,startDate,endDate, acctOrLoanAcctNo, pageable);
-        // Combine the two lists into one
-        List<LoanModel> combinedLoans = new ArrayList<>(loansPage != null? loansPage.getContent():new ArrayList<>());
-        combinedLoans.addAll(loansClassificationPage.getContent());
+        }else
+            loansPage = applyLoanRecordFiltersOnClassification(
+                    activityStates, productIds, branch, approvedBy, createdBy, startDate, endDate, acctOrLoanAcctNo, pageable);
 
-        // Remove duplicates if necessary
-        Set<LoanModel> uniqueLoans = new LinkedHashSet<>(combinedLoans);
-        combinedLoans = new ArrayList<>(uniqueLoans);
-
-// Create a new Page of LoanModel with combined results
-        int start = Math.min((int) pageable.getOffset(), combinedLoans.size());
-        int end = Math.min((start + pageable.getPageSize()), combinedLoans.size());
-        Page<LoanModel> combinedPage = new PageImpl<>(combinedLoans.subList(start, end), pageable, combinedLoans.size());
-
-        Page<LoanResponseBodyDto> loanDtoPage = combinedPage.map(commonUtil::getLoanResponseBodyDto);
+        Page<LoanResponseBodyDto> loanDtoPage = loansPage.map(commonUtil::getLoanResponseBodyDto);
 
         // Populate audit log
         systemsAuditUtil.populateSuccessCall(
                 auditLogPublisherService, "", "", startTime, "dashboard-loan-record-filters",
                 "", null, "", "", "", "", "", "", httpServletRequest
         );
+
         return new ResponseBodyWrapperDto<>(createResponseStatusDto(), loanDtoPage);
     }
 
@@ -176,10 +168,10 @@ public class DashboardFilterService {
                 startDate, endDate,
                 PRODUCT_TYPE_NAME, acctOrLoanAcctNo, pageable, loanRepository);
     }
-private Page<LoanModel> applyLoanRecordFiltersOnClassification(List<PerfomanceConfigurationEnum> loanStatuses,
-                                                               List<String> productIds, RecordsBranchEnum branch, ApprovalByEnum approvedBy, InitiatedByEnum createdBy,
-                                                               String startDate, String endDate,
-                                                               String acctOrLoanAcctNo, Pageable pageable) {
+    private Page<LoanModel> applyLoanRecordFiltersOnClassification(List<PerfomanceConfigurationEnum> loanStatuses,
+                                                                   List<String> productIds, RecordsBranchEnum branch, ApprovalByEnum approvedBy, InitiatedByEnum createdBy,
+                                                                   String startDate, String endDate,
+                                                                   String acctOrLoanAcctNo, Pageable pageable) {
 
         return applyLoanRecordFiltersOnPerformanceClassification(loanStatuses,
                 productIds, branch, approvedBy, createdBy,

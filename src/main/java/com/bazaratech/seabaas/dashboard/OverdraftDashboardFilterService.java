@@ -139,40 +139,33 @@ public class OverdraftDashboardFilterService {
         String token = CommonUtil.getCurrentUserToken();
         HttpServletRequest httpServletRequest = CommonUtil.getCurrentHttpServletRequest();
 
-        //List<LoanActivityState> activityStates = retrieveLoanActivityStates(loanStatus);
-        if (loanStatus == null || loanStatus.size() < 1){
-            loanStatus =  new ArrayList<>();
-            loanStatus.add(LoanFilterRecordStatus.PERFORMING);
-            loanStatus.add(LoanFilterRecordStatus.NON_PERFORMING);
-            loanStatus.add(LoanFilterRecordStatus.OVERDRAFT);
+        if (loanStatus == null || loanStatus.size() < 0) {
+            loanStatus = Arrays.asList(
+                    LoanFilterRecordStatus.PERFORMING,
+                    LoanFilterRecordStatus.NON_PERFORMING,
+                    LoanFilterRecordStatus.OVERDRAFT
+            );
         }
+
         List<PerfomanceConfigurationEnum> activityStates = CommonUtil.convertEnum(loanStatus);
-        // Apply filters based on the provided parameters
-        Page<LoanModel> loansPage = null;
-        if (loanStatus.contains(LoanFilterRecordStatus.CLOSED) || loanStatus.size() >= 3) {
+
+        Page<LoanModel> loansPage = Page.empty(pageable); // Default to empty
+        if (loanStatus.contains(LoanFilterRecordStatus.CLOSED)) {
             loansPage = applyRecordFilters(activityStates, productIds, branch, approvedBy, createdBy, startDate, endDate, acctOrLoanAcctNo, pageable);
-        }
-        Page<LoanModel> loansClassificationPage = applyLoanRecordFiltersOnClassification(activityStates, productIds, branch, approvedBy, createdBy,startDate,endDate, acctOrLoanAcctNo, pageable);
-        // Combine the two lists into one
-        List<LoanModel> combinedLoans = new ArrayList<>(loansPage != null? loansPage.getContent():new ArrayList<>());
-        combinedLoans.addAll(loansClassificationPage.getContent());
+        }else
+            loansPage = applyLoanRecordFiltersOnClassification(
+                    activityStates, productIds, branch, approvedBy, createdBy, startDate, endDate, acctOrLoanAcctNo, pageable);
 
-        // Remove duplicates if necessary
-        Set<LoanModel> uniqueLoans = new LinkedHashSet<>(combinedLoans);
-        combinedLoans = new ArrayList<>(uniqueLoans);
+        Page<LoanResponseBodyDto> loanDtoPage = loansPage.map(commonUtil::getLoanResponseBodyDto);
 
-// Create a new Page of LoanModel with combined results
-        int start = Math.min((int) pageable.getOffset(), combinedLoans.size());
-        int end = Math.min((start + pageable.getPageSize()), combinedLoans.size());
-        Page<LoanModel> combinedPage = new PageImpl<>(combinedLoans.subList(start, end), pageable, combinedLoans.size());
+        // Populate audit log
+        systemsAuditUtil.populateSuccessCall(
+                auditLogPublisherService, "", "", startTime, "dashboard-loan-record-filters",
+                "", null, "", "", "", "", "", "", httpServletRequest
+        );
 
-        // Convert entities to DTOs
-        Page<LoanResponseBodyDto> loanDtoPage = combinedPage.map(model -> {
-            loanResponse = commonUtil.getLoanResponseBodyDto(model);
-            return loanResponse;
-        });
-        systemsAuditUtil.populateSuccessCall(auditLogPublisherService,
-                "","",startTime,"dashboard-loan-record-filters", changedFields.toString(), null, "", "","","","","", httpServletRequest);
+        // Return the wrapped response
+
         return new ResponseBodyWrapperDto<>(createResponseStatusDto(), loanDtoPage);
     }
 
