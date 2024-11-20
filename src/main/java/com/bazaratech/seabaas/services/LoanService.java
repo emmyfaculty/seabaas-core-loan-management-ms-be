@@ -516,9 +516,12 @@ public class LoanService {
                 validateDisbursementDate(request.getLoan());
             }
 
+            /*
             if (!request.getLoan().isRepaymentStartDateValid()) {
                 throw new BadRequestException("Repayment start date cannot be before today");
             }
+
+             */
 
             LoanDto updatedLoanDetailsCopy = new LoanDto();
             modelMapper.map(loanRequestModel, updatedLoanDetailsCopy);

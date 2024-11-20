@@ -83,14 +83,13 @@ public class ChargeController {
             @ApiResponse(responseCode = "401", description = "Unauthorized", content = {@Content(schema = @Schema())})
     })
     @GetMapping(value = "/{loanId}/all", produces = MediaType.APPLICATION_JSON_VALUE)
-    public ResponseEntity<ResponseBodyWrapperDto<List<ChargeResponseDto>>> getAllChargesByLoanIdOrRequestId(@PathVariable(value = "loanId", required = true) UUID loanId,
-                                                                                                            @RequestParam(value = "isRequest", required = true) Boolean isRequest) {
+    public ResponseEntity<ResponseBodyWrapperDto<List<ChargeResponseDto>>> getAllChargesByLoanIdOrRequestId(@PathVariable(value = "loanId", required = true) UUID loanId) {
         ResponseBodyWrapperDto<List<ChargeResponseDto>> responseBodyWrapperDto = new ResponseBodyWrapperDto<>(
                 ResponseStatusDto.builder()
                         .statusCode(String.valueOf(HttpStatus.OK.value()))
                         .statusDesc("Charges fetched successfully")
                         .build(),
-                chargeService.getAllChargesByLoanIdOrRequestId(loanId, isRequest)
+                chargeService.getAllChargesByLoanIdOrRequestId(loanId)
         );
         return ResponseEntity.ok(responseBodyWrapperDto);
     }

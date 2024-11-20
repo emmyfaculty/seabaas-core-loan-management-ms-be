@@ -9,7 +9,6 @@ import com.bazaratech.seabaas.dto.response.ChargeResponseDto;
 import com.bazaratech.seabaas.dto.response.ResponseBodyWrapperDto;
 import com.bazaratech.seabaas.dto.response.ResponseStatusDto;
 import com.bazaratech.seabaas.enums.AccountEventEnum;
-import com.bazaratech.seabaas.exceptions.BadRequestException;
 import com.bazaratech.seabaas.exceptions.InternalErrorException;
 import com.bazaratech.seabaas.exceptions.NotFoundException;
 import com.bazaratech.seabaas.model.ChargeApplicableTaxModel;
@@ -102,13 +101,13 @@ public class ChargeService {
 
     @Transactional
     public ResponseBodyWrapperDto<ChargeResponseDto> getChargeByChargeId(UUID chargeId) {
-        Optional<ChargeModel> chargeModelOptional = chargeModelRepository.findByChargeIdAndIsDeleted(chargeId, false);
+        Optional<ChargeModel> chargeModelOptional = chargeModelRepository.findByChargeId(chargeId);
         if (chargeModelOptional.isPresent()) {
             try {
                 log.info("ChargeService | getChargeByChargeId  | request to fetch charge id {}", chargeId);
-                List<ChargeValueModel> chargeValueModels = chargeValueRepository.findAllByChargeIdAndIsDeleted(chargeId, false);
-                List<ChargeApplicableTaxModel> chargeApplicableTaxes = chargeApplicableTaxRepository.findAllByChargeIdAndIsDeleted(chargeId, false);
-                List<ChargeImpactedLedgerModel> impactedLedgers = chargeImpactedLedgerRepository.findAllByChargeIdAndIsDeleted(chargeId, false);
+                List<ChargeValueModel> chargeValueModels = chargeValueRepository.findAllByChargeId(chargeId);
+                List<ChargeApplicableTaxModel> chargeApplicableTaxes = chargeApplicableTaxRepository.findAllByChargeId(chargeId);
+                List<ChargeImpactedLedgerModel> impactedLedgers = chargeImpactedLedgerRepository.findAllByChargeId(chargeId);
 
                 ChargeResponseDto chargeResponseDto = getChargeResponseDto(chargeModelOptional.get(), chargeValueModels, chargeId,
                         chargeApplicableTaxes, impactedLedgers);
@@ -130,17 +129,16 @@ public class ChargeService {
         }
     }
 
-    public List<ChargeResponseDto> getAllChargesByLoanIdOrRequestId(UUID loanId, Boolean isRequest) {
+    public List<ChargeResponseDto> getAllChargesByLoanIdOrRequestId(UUID loanId) {
 
         List<ChargeModel> chargeModelList;
         List<ChargeResponseDto> loanChargesList = new ArrayList<>();
         String recordType = "loan request";
+        chargeModelList = chargeModelRepository.findAllByLoanRequestId(loanId);
 
-        if (isRequest) {
-            chargeModelList = chargeModelRepository.findAllByLoanRequestIdAndIsDeleted(loanId, false);
-        } else {
+        if (chargeModelList == null || chargeModelList.isEmpty()){
             recordType = "loan";
-            chargeModelList = chargeModelRepository.findAllByLoanIdAndIsDeleted(loanId, false);
+            chargeModelList = chargeModelRepository.findAllByLoanId(loanId);
         }
 
         try {
@@ -148,9 +146,9 @@ public class ChargeService {
 
             for (ChargeModel chargeModel : chargeModelList) {
                 UUID chargeId = chargeModel.getChargeId();
-                List<ChargeValueModel> chargeValueModels = chargeValueRepository.findAllByChargeIdAndIsDeleted(chargeId, false);
-                List<ChargeApplicableTaxModel> chargeApplicableTaxes = chargeApplicableTaxRepository.findAllByChargeIdAndIsDeleted(chargeId, false);
-                List<ChargeImpactedLedgerModel> impactedLedgers = chargeImpactedLedgerRepository.findAllByChargeIdAndIsDeleted(chargeId, false);
+                List<ChargeValueModel> chargeValueModels = chargeValueRepository.findAllByChargeId(chargeId);
+                List<ChargeApplicableTaxModel> chargeApplicableTaxes = chargeApplicableTaxRepository.findAllByChargeId(chargeId);
+                List<ChargeImpactedLedgerModel> impactedLedgers = chargeImpactedLedgerRepository.findAllByChargeId(chargeId);
 
                 ChargeResponseDto chargeResponseDto = getChargeResponseDto(chargeModel, chargeValueModels, chargeId,
                         chargeApplicableTaxes, impactedLedgers);
@@ -200,7 +198,7 @@ public class ChargeService {
                     log.info("ChargeService | createChargeValue  | Charge value created successfully");
                     return chargeValueRepository.saveAll(chargeValueModels);
                 }
-                return chargeValueRepository.findAllByChargeIdAndIsDeleted(chargeId, false);
+                return chargeValueRepository.findAllByChargeId(chargeId);
             } catch (Exception exception) {
                 log.error("ChargeService | createChargeValue  | error creating charge value: {}", exception.getLocalizedMessage());
                 throw new InternalErrorException("Error occurred creating a charge value: " + exception.getLocalizedMessage());
@@ -282,7 +280,7 @@ public class ChargeService {
     @Transactional
     public ResponseBodyWrapperDto updateChargeByChargeId(UUID chargeId, ChargeRequestDto chargeRequestDto, AccountEventEnum accountEventEnum) {
 
-        Optional<ChargeModel> chargeModelOptional = chargeModelRepository.findByChargeIdAndIsDeleted(chargeId, false);
+        Optional<ChargeModel> chargeModelOptional = chargeModelRepository.findByChargeId(chargeId);
         UserProfileDto userProfile = getCurrentUserProfile();
         if (chargeModelOptional.isPresent()) {
             try {
@@ -329,7 +327,7 @@ public class ChargeService {
     public List<ChargeResponseDto> updateChargesInBulkByLoanId(List<ChargeRequestDto> chargeRequestList,
                                                                UUID loanRequestId, Boolean isRequest, AccountEventEnum accountEventEnum) {
 
-        List<ChargeModel> existingCharges = isRequest ? chargeModelRepository.findAllByLoanRequestIdAndIsDeleted(loanRequestId, false) : chargeModelRepository.findAllByLoanIdAndIsDeleted(loanRequestId, false);
+        List<ChargeModel> existingCharges = isRequest ? chargeModelRepository.findAllByLoanRequestId(loanRequestId) : chargeModelRepository.findAllByLoanId(loanRequestId);
         String recordType = isRequest ? "loan request" : "loan";
         List<ChargeResponseDto> chargeResponseDtoList;
         if (existingCharges != null && !existingCharges.isEmpty()) {
@@ -349,7 +347,7 @@ public class ChargeService {
     @Transactional
     public Collection<ChargeValueModel> updateChargeValueByChargeId(UUID chargeId, ChargeRequestDto chargeRequestDto) {
 
-        List<ChargeValueModel> existingChargeValueModels = chargeValueRepository.findAllByChargeIdAndIsDeleted(chargeId, false);
+        List<ChargeValueModel> existingChargeValueModels = chargeValueRepository.findAllByChargeId(chargeId);
         UserProfileDto userProfile = getCurrentUserProfile();
 
         try {
@@ -386,7 +384,7 @@ public class ChargeService {
                 }
             }
             log.info("ChargeService | updateChargeValueByChargeId  | Charge value updated successfully");
-            return chargeValueRepository.findAllByChargeIdAndIsDeleted(chargeId, false);
+            return chargeValueRepository.findAllByChargeId(chargeId);
         } catch (Exception exception) {
             log.error("ChargeService | updateChargeValueByChargeId  | error updating charge value: {}", exception.getLocalizedMessage());
             throw new InternalErrorException("Error occurred updating a charge value: " + exception.getLocalizedMessage());
@@ -396,7 +394,7 @@ public class ChargeService {
     @Transactional
     public List<ChargeApplicableTaxModel> updateTaxByChargeId(UUID chargeId, List<ChargeApplicableTaxDto> chargeApplicableTaxDtoList) {
 
-        List<ChargeApplicableTaxModel> chargeApplicableTaxList = chargeApplicableTaxRepository.findAllByChargeIdAndIsDeleted(chargeId, false);
+        List<ChargeApplicableTaxModel> chargeApplicableTaxList = chargeApplicableTaxRepository.findAllByChargeId(chargeId);
         UserProfileDto userProfile = getCurrentUserProfile();
 
         try {
@@ -474,7 +472,7 @@ public class ChargeService {
             }
 
             log.info("ChargeService | updateTaxByChargeId  | Tax value updated successfully");
-            return chargeApplicableTaxRepository.findAllByChargeIdAndIsDeleted(chargeId, false);
+            return chargeApplicableTaxRepository.findAllByChargeId(chargeId);
         } catch (Exception exception) {
             log.error("ChargeService | updateTaxByChargeId  | error updating tax value: {}", exception.getLocalizedMessage());
             throw new InternalErrorException("Error occurred updating a tax value: " + exception.getLocalizedMessage());
@@ -484,7 +482,7 @@ public class ChargeService {
     @Transactional
     public List<ChargeImpactedLedgerModel> updateImpactedLedgersByChargeId(UUID chargeId, List<ImpactedLedgerDto> impactedLedgerDtoList) {
 
-        List<ChargeImpactedLedgerModel> chargeImpactedLedgerList = chargeImpactedLedgerRepository.findAllByChargeIdAndIsDeleted(chargeId, false);
+        List<ChargeImpactedLedgerModel> chargeImpactedLedgerList = chargeImpactedLedgerRepository.findAllByChargeId(chargeId);
         UserProfileDto userProfile = getCurrentUserProfile();
 
         try {
@@ -567,7 +565,7 @@ public class ChargeService {
             }
 
             log.info("ChargeService | updateImpactedLedgersByChargeId  | Impacted Ledgers updated successfully");
-            return chargeImpactedLedgerRepository.findAllByChargeIdAndIsDeleted(chargeId, false);
+            return chargeImpactedLedgerRepository.findAllByChargeId(chargeId);
         } catch (Exception exception) {
             log.error("ChargeService | updateImpactedLedgersByChargeId  | error updating impacted ledgers value: {}", exception.getLocalizedMessage());
             throw new InternalErrorException("Error occurred updating impacted ledgers : " + exception.getLocalizedMessage());
@@ -577,10 +575,10 @@ public class ChargeService {
     @Transactional
     public void deleteChargeByChargeId(UUID chargeId) {
 
-        Optional<ChargeModel> chargeOptional = chargeModelRepository.findByChargeIdAndIsDeleted(chargeId, false);
+        Optional<ChargeModel> chargeOptional = chargeModelRepository.findByChargeId(chargeId);
         if (chargeOptional.isPresent()) {
             ChargeModel charge = chargeOptional.get();
-            chargeApplicableTaxRepository.findAllByChargeIdAndIsDeleted(chargeId, false);
+            chargeApplicableTaxRepository.findAllByChargeId(chargeId);
             chargeImpactedLedgerRepository.markAsDeletedAllByChargeId(chargeId);
             chargeValueRepository.markAsDeletedAllByChargeId(chargeId);
             chargeModelRepository.deleteById(charge.getChargeId());

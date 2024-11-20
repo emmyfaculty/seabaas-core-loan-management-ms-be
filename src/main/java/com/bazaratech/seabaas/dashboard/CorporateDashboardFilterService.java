@@ -136,7 +136,7 @@ public class CorporateDashboardFilterService {
         String token = CommonUtil.getCurrentUserToken();
         HttpServletRequest httpServletRequest = CommonUtil.getCurrentHttpServletRequest();
 
-        if (loanStatus == null || loanStatus.size() < 0) {
+        if (loanStatus == null || loanStatus.isEmpty()) {
             loanStatus = Arrays.asList(
                     LoanFilterRecordStatus.PERFORMING,
                     LoanFilterRecordStatus.NON_PERFORMING,
@@ -153,7 +153,8 @@ public class CorporateDashboardFilterService {
             loansPage = applyLoanRecordFiltersOnClassification(
                     activityStates, productIds, branch, approvedBy, createdBy, startDate, endDate, acctOrLoanAcctNo, pageable);
 
-        Page<LoanResponseBodyDto> loanDtoPage = combinedPage.map(commonUtil::getLoanResponseBodyDto);
+        Page<LoanResponseBodyDto> loanDtoPage = loansPage.map(commonUtil::getLoanResponseBodyDto);
+
 
         systemsAuditUtil.populateSuccessCall(
                 auditLogPublisherService, "", "", startTime, "dashboard-loan-record-filters",

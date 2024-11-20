@@ -13,10 +13,12 @@ import java.util.UUID;
 
 @Repository
 public interface ChargeModelRepository extends JpaRepository<ChargeModel, UUID> {
-    Optional<ChargeModel> findByChargeIdAndIsDeleted(UUID chargeId, boolean isDeleted);
-    Optional<ChargeModel> findByNameAndIsDeleted(final String name, boolean isDeleted);
-    List<ChargeModel> findAllByLoanRequestIdAndIsDeleted(UUID loanRequestId, boolean isDeleted);
-    List<ChargeModel> findAllByLoanIdAndIsDeleted(UUID loanId, boolean isDeleted);
+    @Query("FROM ChargeModel c WHERE c.chargeId = :chargeId AND c.isDeleted = false")
+    Optional<ChargeModel> findByChargeId(UUID chargeId);
+    @Query("FROM ChargeModel c WHERE c.loanRequestId = :loanRequestId AND c.isDeleted = false")
+    List<ChargeModel> findAllByLoanRequestId(UUID loanRequestId);
+    @Query("FROM ChargeModel c WHERE c.loanId = :loanId AND c.isDeleted = false")
+    List<ChargeModel> findAllByLoanId(UUID loanId);
 
     @Transactional
     @Modifying

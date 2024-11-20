@@ -139,7 +139,7 @@ public class OverdraftDashboardFilterService {
         String token = CommonUtil.getCurrentUserToken();
         HttpServletRequest httpServletRequest = CommonUtil.getCurrentHttpServletRequest();
 
-        if (loanStatus == null || loanStatus.size() < 0) {
+        if (loanStatus == null || loanStatus.isEmpty()) {
             loanStatus = Arrays.asList(
                     LoanFilterRecordStatus.PERFORMING,
                     LoanFilterRecordStatus.NON_PERFORMING,
@@ -154,7 +154,7 @@ public class OverdraftDashboardFilterService {
             loansPage = applyRecordFilters(activityStates, productIds, branch, approvedBy, createdBy, startDate, endDate, acctOrLoanAcctNo, pageable);
         }else
             loansPage = applyLoanRecordFiltersOnClassification(
-                    activityStates, productIds, branch, approvedBy, createdBy, startDate, endDate, acctOrLoanAcctNo, pageable);
+                activityStates, productIds, branch, approvedBy, createdBy, startDate, endDate, acctOrLoanAcctNo, pageable);
 
         Page<LoanResponseBodyDto> loanDtoPage = loansPage.map(commonUtil::getLoanResponseBodyDto);
 

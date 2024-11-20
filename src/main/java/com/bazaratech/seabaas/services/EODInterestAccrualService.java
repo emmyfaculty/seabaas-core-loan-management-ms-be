@@ -566,6 +566,7 @@ public class EODInterestAccrualService {
         private void postInterestAccrualForProduct(EODRunTriggerDto eodRunTriggerDto, Map<UUID, ProductResponseDto> inMemoryProductCache, List<InterestAccrualResult> interestAccrualResults, UUID productId) {
                 try {
                         BigDecimal interestAccrualForProduct = interestAccrualResults.stream()
+                                .filter(result -> result.getEodAccrualRecordModel() != null && EODStatusEnum.Successful.equals(result.getEodAccrualRecordModel().getStatus()))
                                 .map(InterestAccrualResult::getInterestAccrualAmount)
                                 .reduce(BigDecimal.ZERO, BigDecimal::add);
 
@@ -582,6 +583,7 @@ public class EODInterestAccrualService {
 
                                         eodAccrualRecordRepository.saveAll(interestAccrualResults
                                                 .stream()
+                                                .filter(Objects::nonNull)
                                                 .map(InterestAccrualResult::getEodAccrualRecordModel).toList());
 
                                         loanRepaymentScheduleRepository.saveAll(interestAccrualResults
@@ -592,6 +594,7 @@ public class EODInterestAccrualService {
                                         eodAccrualRecordRepository.saveAll(interestAccrualResults
                                                 .stream()
                                                 .map(InterestAccrualResult::getEodAccrualRecordModel)
+                                                .filter(Objects::nonNull)
                                                 .peek(eodAccrualRecordModel -> {
                                                         eodAccrualRecordModel.setStatus(EODStatusEnum.Failed);
                                                         eodAccrualRecordModel.setDescription(eodAccrualRecordModel.getDescription() + " " + response.getJournalResponseStatus());
@@ -600,10 +603,12 @@ public class EODInterestAccrualService {
 
                                 }
                         }
+
                 } catch(Exception ex) {
                         eodAccrualRecordRepository.saveAll(interestAccrualResults
                                 .stream()
                                 .map(InterestAccrualResult::getEodAccrualRecordModel)
+                                .filter(Objects::nonNull)
                                 .peek(eodAccrualRecordModel -> {
                                         eodAccrualRecordModel.setStatus(EODStatusEnum.Failed);
                                         eodAccrualRecordModel.setDescription(eodAccrualRecordModel.getDescription() + " " + ex.getMessage());
@@ -1117,27 +1122,19 @@ public class EODInterestAccrualService {
                                                 ? scheduleForAccrual.getInterestAccrued()
                                                 : BigDecimal.ZERO;
 
-                                        // get total interest that should have been accrued till now
-                                        int daysToAccrueTillNow = Math.toIntExact(
-                                                ChronoUnit.DAYS.between(scheduleForAccrual.getScheduleStartDate(),
-                                                        accrualDate));
 
-                                        BigDecimal totalInterestAccruedTillNow = CommonUtil.roundBigDecimalAmount(singleDayInterest
-                                                .multiply(BigDecimal.valueOf(daysToAccrueTillNow - 1)));
-
-                                        if ((totalInterestAccrued.add(currentAccruedInterest)).compareTo(totalInterestAccruedTillNow) < 0) {
-                                                finalAccruedInterest = totalInterestAccruedTillNow.subtract(currentAccruedInterest);
-                                        } else if ((totalInterestAccrued.add(currentAccruedInterest))
+                                        if ((totalInterestAccrued.add(currentAccruedInterest))
                                                 .compareTo(scheduleForAccrual.getInterest()) >= 0) {
 
                                                 finalAccruedInterest = scheduleForAccrual.getInterest()
                                                         .subtract(currentAccruedInterest);
                                         }
 
+                                        finalAccruedInterest = finalAccruedInterest.compareTo(BigDecimal.ZERO) > 0 ? finalAccruedInterest : BigDecimal.ZERO;
 
                                         String successMessageLog = String.format(
-                                                "Eod Interest Accrual Service | accrual processed | Loan ID: %s | Interest Accrued: %.2f  | Interest Accrued posted: %.2f | Days to Accrue: %s | Interest rate %.6f | repayment schedule %s",
-                                                loan.getLoanAccount(),totalInterestAccrued, finalAccruedInterest, daysToAccrue,
+                                                "Eod Interest Accrual Service | accrual processed | Loan ID: %s | Interest Accrued: %.2f  | Days to Accrue: %s | Interest rate %.6f | repayment schedule %s",
+                                                loan.getLoanAccount(), finalAccruedInterest, daysToAccrue,
                                                 loan.getInterestRate(),
                                                 scheduleForAccrual.getId());
 
@@ -1145,7 +1142,7 @@ public class EODInterestAccrualService {
                                         eodAccrualRecord.setLoanId(loan.getLoanId());
                                         eodAccrualRecord.setRepaymentScheduleId(scheduleForAccrual.getId());
                                         eodAccrualRecord.setAccrualDate(accrualDate);
-                                        eodAccrualRecord.setAmount(totalInterestAccrued);
+                                        eodAccrualRecord.setAmount(finalAccruedInterest);
                                         eodAccrualRecord.setStatus(EODStatusEnum.Successful);
                                         eodAccrualRecord.setDescription(successMessageLog);
 
@@ -1154,7 +1151,7 @@ public class EODInterestAccrualService {
                                                 eodMessage.append("\n").append(successMessageLog).toString());
                                         eodLogDataDto.setTotalSuccessful(1);
                                         EODAccrualLogObjectDto eodLogObjectDto = EODAccrualLogObjectDto.builder()
-                                                .calculatedInterest(totalInterestAccrued)
+                                                .calculatedInterest(finalAccruedInterest)
                                                 .loanAccountNumber(loan.getLoanAccount())
                                                 .loanId(loan.getLoanId().toString())
                                                 .repaymentScheduleId(scheduleForAccrual.getId().toString())
@@ -1164,26 +1161,24 @@ public class EODInterestAccrualService {
                                         // Capture last successful accrual run date
                                         loan.setLastEodDate(accrualDate);
                                         //loanRepository.save(loan);
-                                        if (finalAccruedInterest.compareTo(BigDecimal.valueOf(
-                                                ACCRUAL_FLOOR_THRESHOLD)) > 0) {
 
-                                                scheduleForAccrual.setInterestAccrued(
-                                                        scheduleForAccrual.getInterestAccrued() != null
-                                                                ? scheduleForAccrual
-                                                                .getInterestAccrued()
-                                                                .add(finalAccruedInterest)
-                                                                : finalAccruedInterest);
+                                        scheduleForAccrual.setInterestAccrued(
+                                                scheduleForAccrual.getInterestAccrued() != null
+                                                        ? scheduleForAccrual
+                                                        .getInterestAccrued()
+                                                        .add(finalAccruedInterest)
+                                                        : finalAccruedInterest);
 
-                                                return InterestAccrualResult.builder()
-                                                        .interestAccrualAmount(finalAccruedInterest)
-                                                        .eodLogDataDto(eodLogDataDto)
-                                                        .eodAccrualRecordModel(eodAccrualRecord)
-                                                        .loanRepaymentScheduleModel(scheduleForAccrual)
-                                                        .loan(loan)
-                                                        .build();
+                                        return InterestAccrualResult.builder()
+                                                .interestAccrualAmount(finalAccruedInterest)
+                                                .eodLogDataDto(eodLogDataDto)
+                                                .eodAccrualRecordModel(eodAccrualRecord)
+                                                .loanRepaymentScheduleModel(scheduleForAccrual)
+                                                .loan(loan)
+                                                .build();
 
                                                 // loanRepaymentScheduleRepository.save(scheduleForAccrual);
-                                        }
+
 
                                 } catch (Exception e) {
                                         log.error("Error accruing loans", e);
