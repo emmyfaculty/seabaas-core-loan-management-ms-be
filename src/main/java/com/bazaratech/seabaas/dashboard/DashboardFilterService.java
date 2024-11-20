@@ -129,8 +129,8 @@ public class DashboardFilterService {
         UserProfileDto userProfile = CommonUtil.getCurrentUserProfile();
         String token = CommonUtil.getCurrentUserToken();
         HttpServletRequest httpServletRequest = CommonUtil.getCurrentHttpServletRequest();
-
-        if (loanStatus == null || loanStatus.size() < 0) {
+      
+        if (loanStatus == null || loanStatus.isEmpty()) {
             loanStatus = Arrays.asList(
                     LoanFilterRecordStatus.PERFORMING,
                     LoanFilterRecordStatus.NON_PERFORMING,

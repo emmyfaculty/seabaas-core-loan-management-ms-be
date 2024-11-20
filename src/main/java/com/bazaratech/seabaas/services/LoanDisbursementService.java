@@ -86,7 +86,6 @@ public class LoanDisbursementService {
     private final ModelMapper modelMapper;
     private final CommonUtil commonUtil;
     private final ConsumedPortfolioRepo consumedPortfolioRepo;
-    private final EODService eodService;
 
     public void disburseLoanToCustomer(LoanRequestModel loanRequest, Collection<LoanTranchModel> tranches, Map<String, String> loanMap,
                                        AuditMetaInfoDto auditMetaInfoDto) {
@@ -449,7 +448,7 @@ public class LoanDisbursementService {
             loanModel.setIsLoanRequest(false);
             LoanModel updatedLoanModel = loanRepository.save(loanModel);
             //classify loan
-            eodService.loanPerformance(updatedLoanModel,LocalDate.now());
+            commonUtil.loanPerformance(updatedLoanModel,LocalDate.now());
             loanId = updatedLoanModel.getLoanId();
             updateChargesWithLoanId(loanRequest.getRequestId(), loanId);
 
@@ -487,7 +486,7 @@ public class LoanDisbursementService {
     private void updateChargesWithLoanId(UUID loanRequestId, UUID loanId) {
         try {
             if (loanId != null && loanRequestId != null) {
-                List<ChargeModel> charges = chargeModelRepository.findAllByLoanRequestIdAndIsDeleted(loanRequestId, false);
+                List<ChargeModel> charges = chargeModelRepository.findAllByLoanRequestId(loanRequestId);
                 if (!charges.isEmpty()) {
                     List<ChargeModel> updatedCharges = charges.stream()
                             .filter(charge -> StringUtils.isNotEmpty(String.valueOf(charge.getLoanId())))
@@ -591,7 +590,7 @@ public class LoanDisbursementService {
             if (loanDetailDto.isApplyDefaultProductFees()) {
                 listOfChargesAndTaxes = formulateChargeResponseDto(productResponseDto, eventName);
             } else {
-                listOfChargesAndTaxes = chargeService.getAllChargesByLoanIdOrRequestId(loanDetailDto.getId(), loanDetailDto.isRequest());
+                listOfChargesAndTaxes = chargeService.getAllChargesByLoanIdOrRequestId(loanDetailDto.getId());
             }
             if (listOfChargesAndTaxes != null && !listOfChargesAndTaxes.isEmpty()) {
                     log.info("LoanDisbursementService | applyUpfrontChargeDeductionsOnLoanDisbursed | chargeAndTaxResponseDto | object: {}", objectMapper.writeValueAsString(listOfChargesAndTaxes));

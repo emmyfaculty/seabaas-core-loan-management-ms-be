@@ -84,7 +84,7 @@ public class LoanOutstandingBalanceCalculator {
                     }
                 }
 
-                if (schedule.getPaymentStatus().equals(LoanRepaymentStatus.NOT_DUE)) {
+                if (!isScheduleExpired(schedule) && schedule.getPaymentStatus().equals(LoanRepaymentStatus.NOT_DUE)) {
                     remainingRepaymentPeriods++;
                 }
 

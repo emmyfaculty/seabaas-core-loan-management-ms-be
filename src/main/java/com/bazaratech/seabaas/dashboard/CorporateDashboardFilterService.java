@@ -136,7 +136,7 @@ public class CorporateDashboardFilterService {
         String token = CommonUtil.getCurrentUserToken();
         HttpServletRequest httpServletRequest = CommonUtil.getCurrentHttpServletRequest();
 
-        if (loanStatus == null || loanStatus.size() < 0) {
+        if (loanStatus == null || loanStatus.isEmpty()) {
             loanStatus = Arrays.asList(
                     LoanFilterRecordStatus.PERFORMING,
                     LoanFilterRecordStatus.NON_PERFORMING,
@@ -159,7 +159,6 @@ public class CorporateDashboardFilterService {
                 auditLogPublisherService, "", "", startTime, "dashboard-loan-record-filters",
                 "", null, "", "", "", "", "", "", httpServletRequest
         );
-
         return new ResponseBodyWrapperDto<>(createResponseStatusDto(), loanDtoPage);
     }
 

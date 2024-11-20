@@ -516,9 +516,12 @@ public class LoanService {
                 validateDisbursementDate(request.getLoan());
             }
 
+            /*
             if (!request.getLoan().isRepaymentStartDateValid()) {
                 throw new BadRequestException("Repayment start date cannot be before today");
             }
+
+             */
 
             LoanDto updatedLoanDetailsCopy = new LoanDto();
             modelMapper.map(loanRequestModel, updatedLoanDetailsCopy);
@@ -978,7 +981,7 @@ public class LoanService {
                     }
                 }
 
-                loanRepaymentScheduleService.generateLoanRepaymentSchedule(loanCopy, false, true, usePartialLiquidationFeature, false, BigDecimal.ZERO);
+                loanRepaymentScheduleService.generateLoanRepaymentSchedule(loanCopy, false, true, usePartialLiquidationFeature, true, BigDecimal.ZERO);
                 commonUtil.updatePastDueRepaymentsStatus(loanOutstandingBalanceDto.getLoanRepaymentSchedule(), LoanRepaymentStatus.RESCHEDULED);
 
             }

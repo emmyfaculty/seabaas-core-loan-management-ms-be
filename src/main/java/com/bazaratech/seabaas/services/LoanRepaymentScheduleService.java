@@ -273,8 +273,7 @@ public class LoanRepaymentScheduleService {
     }
 
     public LoanRepaymentScheduleDto[] generateLoanRepaymentSchedule(LoanModel loanDetails,
-            Boolean isLoanRequest, Boolean isLoanModification, Boolean isPartialLiquidation,
-            Boolean moveAccrualsToNewSchedule,
+            Boolean isLoanRequest, Boolean isLoanModification, Boolean isPartialLiquidation, Boolean moveAccrualsToNewSchedule,
             BigDecimal totalDisbursedAmount) {
 
         UserProfileDto userProfile = CommonUtil.getCurrentUserProfile();
@@ -288,7 +287,6 @@ public class LoanRepaymentScheduleService {
          * LocalDate.from(loanDetails.getInterestValueScheduledDate().toLocalDateTime())
          * ;
          * }
-         * 
          */
 
         if (loanDetails.getRepaymentPattern() == null || loanDetails.getRepaymentFrequency() == null
@@ -663,7 +661,7 @@ public class LoanRepaymentScheduleService {
                         nextLoanSchedule.setInterest(BigDecimal.ZERO);
                         nextLoanSchedule
                                 .setTotalAmount(BigDecimal.ZERO);
-    
+
                         // set opening principal balance before repayment.
                         nextLoanSchedule
                                 .setOpeningPrincialBalance(roundBigDecimalAmount(outstandingPrincipal));
@@ -1310,6 +1308,7 @@ public class LoanRepaymentScheduleService {
             loanRepaymentScheduleDto.setTotalOutstandingBalance(
                     loanRepaymentScheduleModel.getOutstandingPrincipalBalance().add(outStandingFeesBalance)
                             .add(outStandingInterestBalance).add(outStandingPenaltyBalance));
+
 
             loanRepaymentScheduleDtoList.add(loanRepaymentScheduleDto);
         }

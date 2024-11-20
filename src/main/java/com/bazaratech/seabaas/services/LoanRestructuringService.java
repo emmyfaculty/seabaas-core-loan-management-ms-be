@@ -811,7 +811,7 @@ public class LoanRestructuringService {
 
         try {
 
-            listOfChargesAndTaxes = chargeService.getAllChargesByLoanIdOrRequestId(loanDetailDto.getId(), loanDetailDto.isRequest());
+            listOfChargesAndTaxes = chargeService.getAllChargesByLoanIdOrRequestId(loanDetailDto.getId());
 
             if (listOfChargesAndTaxes != null && !listOfChargesAndTaxes.isEmpty()) {
                 log.info("LoanRestructuringService | applyUpfrontChargeDeductionsOnRestructuredLoan | chargeAndTaxResponseDto | object: {}", mapper.writeValueAsString(listOfChargesAndTaxes));

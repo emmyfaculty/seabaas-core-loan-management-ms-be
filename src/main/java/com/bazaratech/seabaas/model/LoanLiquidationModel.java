@@ -101,4 +101,7 @@ public class LoanLiquidationModel implements Serializable {
     @Column(name = "lm_reason")
     private String reason;
 
+    @Column(name = "lm_is_principal_repayment")
+    private Boolean isPrincipalRepayment;
+
 }

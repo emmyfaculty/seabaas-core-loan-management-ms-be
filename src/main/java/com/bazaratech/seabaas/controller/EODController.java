@@ -61,6 +61,8 @@ public class EODController {
     private final OverdraftContractRepository overdraftContractRepository;
     private final EODOverdraftService eodOverdraftService;
 
+    private final CommonUtil commonUtil;
+
     @Qualifier("eodAsyncExecutor")
     private final AsyncTaskExecutor eodAsyncExecutor;
 
@@ -69,7 +71,7 @@ public class EODController {
     public EODController(EODService eodService, RetrieveUserDetailsService retrieveUserDetailsService, LoanRepository loanRepository,
                          LoanRepaymentScheduleRepository loanRepaymentScheduleRepository,
                          EODLoanRepaymentService eodLoanRepaymentService, EODInterestAccrualService eodInterestAccrualService, EODAccrualRecordRepository eodAccrualRecordRepository, EODRepaymentRecordRepository eodRepaymentRecordRepository,
-                         AsyncTaskExecutor eodAsyncExecutor, OverdraftContractRepository overdraftContractRepository, EODOverdraftService eodOverdraftService) {
+                         AsyncTaskExecutor eodAsyncExecutor, OverdraftContractRepository overdraftContractRepository, EODOverdraftService eodOverdraftService, CommonUtil commonUtil) {
         this.eodService = eodService;
         this.retrieveUserDetailsService = retrieveUserDetailsService;
         this.loanRepository = loanRepository;
@@ -81,6 +83,7 @@ public class EODController {
         this.eodOverdraftService = eodOverdraftService;
         this.eodAsyncExecutor = eodAsyncExecutor;
         this.overdraftContractRepository = overdraftContractRepository;
+        this.commonUtil = commonUtil;
     }
 
     @InitBinder
@@ -141,7 +144,7 @@ public class EODController {
 
             for (LoanModel loan : disbursedLoans) {
                 try {
-                    eodService.loanPerformance(loan, LocalDate.now());
+                    commonUtil.loanPerformance(loan, LocalDate.now());
                     response.add("Categorizing loan: " );
                 } catch (Exception e) {
                     log.error("Error categorizing loan: " + loan.getLoanId(), e);

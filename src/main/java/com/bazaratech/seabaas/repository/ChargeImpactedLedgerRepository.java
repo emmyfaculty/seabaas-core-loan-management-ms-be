@@ -12,7 +12,9 @@ import java.util.UUID;
 
 @Repository
 public interface ChargeImpactedLedgerRepository extends JpaRepository<ChargeImpactedLedgerModel, UUID> {
-    List<ChargeImpactedLedgerModel> findAllByChargeIdAndIsDeleted(UUID chargeId, boolean isDeleted);
+
+    @Query("FROM ChargeImpactedLedgerModel c WHERE c.chargeId = :chargeId AND c.isDeleted = false")
+    List<ChargeImpactedLedgerModel> findAllByChargeId(UUID chargeId);
 
     @Transactional
     @Modifying
