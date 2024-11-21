@@ -146,6 +146,7 @@ public class CommonUtil {
 
 
 
+
     public static Double formatValueToDecimalPrecision(BigDecimal value, String decimalPattern) {
         DecimalFormat decimalFormat = new DecimalFormat(decimalPattern);
         decimalFormat.setRoundingMode(RoundingMode.HALF_DOWN);
