@@ -348,7 +348,6 @@ public class LoanRepaymentScheduleService {
             } else {
 
                 if (repaymentDateDto.getMoratoriumType().equals(MoratoriumTypeEnum.Principal_only)) {
-
                     log.info("Principal_only Moratorium");
                     periodicRepaymentAmount = outstandingPrincipal
                             .multiply(BigDecimal.valueOf(effectiveInterestRatePerPeriod.getPeriodRate().doubleValue()
@@ -377,8 +376,19 @@ public class LoanRepaymentScheduleService {
                                                             - repaymentDateDto.getMoratoriumTenure())
                                                     - 1),
                                     CommonUtil.DECIMAL_RESOLUTION, RoundingMode.HALF_EVEN);
-                } else {
+                } else if (repaymentDateDto.getMoratoriumType().equals(MoratoriumTypeEnum.Principal_and_interest))  {
                     log.info("Principal_and_Interest Moratorium");
+                    periodicRepaymentAmount = outstandingPrincipal
+                            .multiply(BigDecimal.valueOf(effectiveInterestRatePerPeriod.getPeriodRate().doubleValue()
+                                    * Math.pow((1 + effectiveInterestRatePerPeriod.getPeriodRate().doubleValue()),
+                                            repaymentDateDto.getRemainTenure())))
+                            .divide(BigDecimal
+                                    .valueOf(
+                                            Math.pow((1 + effectiveInterestRatePerPeriod.getPeriodRate().doubleValue()),
+                                                    repaymentDateDto.getRemainTenure()) - 1),
+                                    CommonUtil.DECIMAL_RESOLUTION, RoundingMode.HALF_EVEN);
+                } else {
+                    log.info("No Moratorium");
                     periodicRepaymentAmount = outstandingPrincipal
                             .multiply(BigDecimal.valueOf(effectiveInterestRatePerPeriod.getPeriodRate().doubleValue()
                                     * Math.pow((1 + effectiveInterestRatePerPeriod.getPeriodRate().doubleValue()),
@@ -464,6 +474,7 @@ public class LoanRepaymentScheduleService {
                             installmentInterest = outstandingPrincipal
                                     .multiply(effectiveInterestRatePerPeriod.getPeriodRate());
                             installmentPrincipal = periodicRepaymentAmount.subtract(installmentInterest);
+                            outstandingPrincipal = outstandingPrincipal.subtract(installmentPrincipal);
                             thisRepaymentAmount = periodicRepaymentAmount;
                         }
 
@@ -480,6 +491,13 @@ public class LoanRepaymentScheduleService {
                             thisRepaymentAmount = periodicRepaymentAmount;
                         }
 
+                    } else {
+                        log.info("No Moratorium");
+                        installmentInterest = outstandingPrincipal
+                                .multiply(effectiveInterestRatePerPeriod.getPeriodRate());
+                        installmentPrincipal = periodicRepaymentAmount.subtract(installmentInterest);
+                        outstandingPrincipal = outstandingPrincipal.subtract(installmentPrincipal);
+                        thisRepaymentAmount = periodicRepaymentAmount;
                     }
 
                 }
