@@ -144,6 +144,8 @@ public class CommonUtil {
     private final AccountManagementClient accountManagementClient;
 
 
+
+
     public static Double formatValueToDecimalPrecision(BigDecimal value, String decimalPattern) {
         DecimalFormat decimalFormat = new DecimalFormat(decimalPattern);
         decimalFormat.setRoundingMode(RoundingMode.HALF_DOWN);
@@ -1569,6 +1571,10 @@ public class CommonUtil {
                                                   CustomerProfileRetrieverService customerProfileRetrieverService) {
 
         if (!request.getLoan().getIsPlacement()) {
+            if(request.getLoan().getSkipCustomerKYCValidation()) {
+                return;
+            }
+
             CustomerProfileResponseDto.CustomerProfileDto customerProfileDto = null;
 
             // Don't fail if customer profile not found just skip validation for now
@@ -1844,7 +1850,6 @@ public class CommonUtil {
                         .collect(Collectors.toList());
     }
 
-
     public void loanPerformance(LoanModel loan, LocalDate coreBankingDate) {
 
         try {
@@ -1864,11 +1869,11 @@ public class CommonUtil {
                         : oldestLoanSchedule.getDueDate();
 
                 if (performanceClassificationDate.isBefore(coreBankingDate)) {
-                    dpd = (int) ChronoUnit.DAYS.between(performanceClassificationDate, coreBankingDate);
+                    dpd = (int) Math.max(ChronoUnit.DAYS.between(performanceClassificationDate, coreBankingDate), 1);
                 }
 
                 PerformanceConfigurationModel performanceConfiguration = performanceConfigurationRepository
-                        .findWhereStartDpdIsGreaterThanEqualAndEndDpdIsLessThanEqual(dpd);
+                        .findLoanPerformanceWhereStartDpdIsLessThanOrEqualAndEndDpdIsGreaterThanOrEqual(dpd);
 
                 log.info("EodActivitiesService | Loan Performance | Loan ID: {} | DPD: {} | Performance Category: {}",
                         loan.getLoanId(), dpd, performanceConfiguration);

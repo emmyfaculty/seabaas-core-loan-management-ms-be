@@ -2,6 +2,8 @@ package com.bazaratech.seabaas.services;
 
 import com.bazaratech.seabaas.client.account.fundsmanagement.*;
 
+import com.bazaratech.seabaas.client.customer.management.CustomerProductDto;
+import com.bazaratech.seabaas.client.customer.management.CustomerProfileResponseDto;
 import com.bazaratech.seabaas.client.customer.management.CustomerProfileRetrieverService;
 
 import com.bazaratech.seabaas.client.user.UserProfileDto;
@@ -513,10 +515,10 @@ public class EODLoanRepaymentService {
                                 repaymentResult.setInterestRepaymentAmount(totalInterestOwed);
 
                                 //Apply set-off for relevant loans
-                                /*
+
                                 if(totalOwed.compareTo(customerAvailableBalance) > 0 && RepaymentAccountSourceEnum.CUSTOMER_OTHER_ACCOUNT.equals(loan.getRepaymentSource())) {
                                         customerAvailableBalance = updateCustomerBalanceFromOtherSources(customerAvailableBalance, totalOwed, loan, schedule);
-                                }*/
+                                }
 
 
                                 // If there are taxes and charges owed... charge them first...
@@ -878,6 +880,101 @@ public class EODLoanRepaymentService {
                         }
                 }
                 return repaymentResult;
+        }
+
+        private BigDecimal updateCustomerBalanceFromOtherSources(BigDecimal customerAvailableBalance, BigDecimal totalOwed, LoanModel loan, LoanRepaymentScheduleModel loanRepaymentScheduleModel) {
+
+                try {
+                        String token = CommonUtil.getCurrentUserToken();
+
+                        BigDecimal balanceRequired = totalOwed.subtract(customerAvailableBalance);
+                        final BigDecimal[] outstandingBalanceRequired = {balanceRequired.add(BigDecimal.ZERO)};
+
+                        CustomerProfileResponseDto.CustomerProfileDto customerProfile = customerProfileRetrieverService.retrieveCustomerProfile(loan.getCustomerId());
+
+                        List<CustomerProductDto> customerProducts = customerProfile.getCustomer_products();
+
+                        customerProducts.stream()
+                                .map(CustomerProductDto::getAccountNumber)
+                                .filter(accountNumber -> !accountNumber.equals(loan.getRepaymentAcct()))
+                                .forEach(accountNumber -> {
+                                        ResponseEntity<AccountRetrieverResponseDto> accountDetails = accountRetrieverClient
+                                                .fetchAccountDetails(accountNumber, CommonUtil.prependBearerToAccessToken(token));
+
+                                        if (accountDetails != null && accountDetails.getBody() != null && accountDetails.getBody().getValue() != null) {
+
+                                                AccountRetrieverResponseDto.AccountValue account = accountDetails.getBody().getValue();
+
+                                                if (account.getIsJointAccount() || Constants.CUSTODIAL_ACCOUNTS.equals(account.getAccountGroup())) {
+                                                        return;
+                                                }
+
+                                                BigDecimal accountBalance = account.getAvailableBalance()
+                                                        .subtract(account.getMinBalance());
+
+
+                                                if (accountBalance.compareTo(BigDecimal.ZERO) > 0 && outstandingBalanceRequired[0].compareTo(BigDecimal.ZERO) > 0) {
+
+                                                        BigDecimal sweepFunds = accountBalance.compareTo(outstandingBalanceRequired[0]) > 0 ? outstandingBalanceRequired[0] : accountBalance;
+
+                                                        DebitEntries debitEntry = DebitEntries.builder()
+                                                                .debitAccountNumber(accountNumber)
+                                                                .debitNarration(String.format("Set-off for Loan Repayment - Loan %s - Loan Schedule Ref %s - %s", loan.getProductName(), loan.getLoanAccount(), loanRepaymentScheduleModel.getId().toString()))
+                                                                .debitAmount(sweepFunds)
+                                                                .build();
+
+                                                        CreditEntries creditEntry = CreditEntries.builder()
+                                                                .creditAccountNumber(loan.getRepaymentAcct())
+                                                                .creditNarration(String.format("Set-off for Loan Repayment - Loan %s - Loan Schedule Ref %s - %s", loan.getProductName(), loan.getLoanAccount(), loanRepaymentScheduleModel.getId().toString()))
+                                                                .creditAmount(sweepFunds)
+                                                                .build();
+
+                                                        TransactionJournalDto transactionJournalDto = TransactionJournalDto.builder()
+                                                                .requestId(UUID.randomUUID().toString())
+                                                                .initiatedBy(SYSTEM_NAME)
+                                                                .approvedBy(SYSTEM_NAME)
+                                                                .transactionCategory(TRANSACTION_CATEGORY)
+                                                                .transactionSource(TRANSACTION_SOURCE)
+                                                                .transactionSubSource(TRANSACTION_SUBSOURCE)
+                                                                .initiatedByBranchCode(loan.getInitiatorBranch())
+                                                                .approvedByBranchCode(loan.getReviewerBranch())
+                                                                .thirdPartySource(SYSTEM_NAME)
+                                                                .currencyCode(loan.getCurrency())
+                                                                .approvedDate(getUTCDateTimeStamp(1))
+                                                                .initiatedDate(getUTCDateTimeStamp(1))
+                                                                .valueDate(getUTCDateTimeStamp())
+                                                                .loanContractId(loan.getLoanAccount())
+                                                                .isFuture(false)
+                                                                .isCrossCurrency(false)
+                                                                .creditEntries(List.of(creditEntry))
+                                                                .debitEntries(List.of(debitEntry))
+                                                                .build();
+
+                                                        JournalResponseStatus response = loanDisbursementService.postJournalEntry(transactionJournalDto);
+
+                                                        if (response != null && response.is_posting_success()) {
+                                                                outstandingBalanceRequired[0] = outstandingBalanceRequired[0].subtract(sweepFunds);
+                                                        }
+                                                }
+
+                                        }
+
+                                });
+
+                        //Return new account balance after funds sweep
+                        ResponseEntity<AccountRetrieverResponseDto> accountDetails = accountRetrieverClient
+                                .fetchAccountDetails(loan.getRepaymentAcct(), CommonUtil.prependBearerToAccessToken(token));
+
+                        AccountRetrieverResponseDto.AccountValue account = accountDetails.getBody().getValue();
+
+                        customerAvailableBalance =  account.getAvailableBalance().subtract(account.getMinBalance());
+                } catch (Exception ex) {
+                        //TODO: Log exception
+                        log.info("Error sweeping funds from customer's other accounts {}", ex.getMessage());
+
+                }
+                return customerAvailableBalance;
+
         }
 
 

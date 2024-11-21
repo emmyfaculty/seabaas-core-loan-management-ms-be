@@ -18,6 +18,7 @@ create table if not exists "lm_email_notification"
     lm_errors text
 );
 
+
 ALTER TABLE ONLY "lm_email_notification"
     ADD CONSTRAINT "lm_FK_Loan_LoanId" FOREIGN KEY ("lm_loan_id") REFERENCES "lm_loan"("lm_id") ON DELETE CASCADE;
 
