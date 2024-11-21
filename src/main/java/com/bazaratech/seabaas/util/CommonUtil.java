@@ -1872,7 +1872,7 @@ public class CommonUtil {
                 }
 
                 PerformanceConfigurationModel performanceConfiguration = performanceConfigurationRepository
-                        .findWhereStartDpdIsGreaterThanEqualAndEndDpdIsLessThanEqual(dpd);
+                        .findLoanPerformanceWhereStartDpdIsLessThanOrEqualAndEndDpdIsGreaterThanOrEqual(dpd);
 
                 log.info("EodActivitiesService | Loan Performance | Loan ID: {} | DPD: {} | Performance Category: {}",
                         loan.getLoanId(), dpd, performanceConfiguration);
