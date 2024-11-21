@@ -287,7 +287,6 @@ public class LoanRepaymentScheduleService {
          * LocalDate.from(loanDetails.getInterestValueScheduledDate().toLocalDateTime())
          * ;
          * }
-         *
          */
 
         if (loanDetails.getRepaymentPattern() == null || loanDetails.getRepaymentFrequency() == null

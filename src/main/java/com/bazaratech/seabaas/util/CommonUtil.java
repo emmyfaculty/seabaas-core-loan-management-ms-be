@@ -130,6 +130,7 @@ public class CommonUtil {
     private final LoanRequestRepository loanRequestRepository;
     private final SupportingDocumentRepository supportingDocumentRepository;
     private final RetrieveAllUsersByPermissionService retrieveAllUsersByPermissionService;
+    private final PerfomanceConfigurationRepository performanceConfigurationRepository;
     private final RetrieveProductCreditFactoryDetails productDetails;
     private final LoanRepaymentScheduleRepository repaymentScheduleRepository;
     private final LoanRepository loanRepository;
@@ -1890,6 +1891,4 @@ public class CommonUtil {
             log.error("Error processing loan performance classifications", ex);
         }
     }
-
-
 }

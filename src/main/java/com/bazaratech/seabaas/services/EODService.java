@@ -52,7 +52,6 @@ public class EODService {
         private final LoanRepaymentScheduleRepository loanRepaymentScheduleRepository;
         private final LoanDisbursementService loanDisbursementService;
         private final RetrieveProductCreditFactoryDetails productDetails;
-        private final AccountRetrieverClient accountRetrieverClient;
         private final SystemsAuditUtil systemsAuditUtil;
         private final AuditLogPublisherService auditLogPublisherService;
         private final ObjectMapper objectMapper;

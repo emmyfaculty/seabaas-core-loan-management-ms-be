@@ -83,6 +83,7 @@ public class ApplicationStageCountCriteria {
             );
             // Add the exclusion predicate to the list of predicates
             predicates.add(excludeSpecificCategories);
+
             Predicate onlyNullPerformanceCategoryGroup = cb.isNull(loan.get("performanceCategoryGroup"));
             // Add the predicate to the list of predicates
             predicates.add(onlyNullPerformanceCategoryGroup);

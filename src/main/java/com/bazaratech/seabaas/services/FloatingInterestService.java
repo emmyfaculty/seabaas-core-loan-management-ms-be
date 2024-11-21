@@ -64,6 +64,7 @@ public class FloatingInterestService {
         return response;
     }
 
+
     @Async
     protected void processInterestRecords(Collection<FloatingInterestDetailsModel> request) {
         try {
@@ -123,7 +124,6 @@ public class FloatingInterestService {
                     LoanDto loanDto = modelMapper.map(loanRecord,LoanDto.class);
                     request.setLoan(loanDto);
                     loanService.requestPerformingLoanModification(loanRecord.getLoanId(),request);
-
                 });
 
         floatingInterestDetailsRepository.save(record);
