@@ -1,12 +1,26 @@
 name: ARM Build and Push to ghcr.io
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+
 on:
+  pull_request:
+    types: [opened, synchronize, reopened, closed]
+    branches:
+      - arm
+
+  push:
+    branches:
+      - arm
+
   workflow_dispatch:
     inputs:
-      image_tag:
-        description: 'Tag for the Docker image'
+      DEPLOY_TARGET:
+        description: 'Deploy to target environment'
         required: true
-        default: 'latest'
+        type: choice
+        options:
+        - arm
 
 jobs:
   build-and-push:
