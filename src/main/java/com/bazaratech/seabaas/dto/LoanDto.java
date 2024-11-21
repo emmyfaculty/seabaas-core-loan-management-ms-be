@@ -112,6 +112,7 @@ public class LoanDto {
     private Boolean isPlacement = false;
     private Integer transactionSubSource = 4;
     private UUID creditLineId;
+    private Boolean skipCustomerKYCValidation = false;
 
     @Setter
     @Getter

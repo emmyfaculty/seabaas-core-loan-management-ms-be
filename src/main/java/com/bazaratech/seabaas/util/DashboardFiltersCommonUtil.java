@@ -536,6 +536,13 @@ public class DashboardFiltersCommonUtil {
             );
         }
 
+
+        spec = spec.and((root, query, criteriaBuilder) -> {
+            query.orderBy(criteriaBuilder.desc(root.get("lastModifiedDate")));
+
+            return null;
+        });
+
         return loanRepository.findAll(spec, pageable);
     }
 
@@ -667,6 +674,12 @@ public class DashboardFiltersCommonUtil {
                     criteriaBuilder.equal(root.get("isLoanRecord"), true)
             );
         }
+
+        spec = spec.and((root, query, criteriaBuilder) -> {
+            query.orderBy(criteriaBuilder.desc(root.get("lastModifiedDate")));
+
+            return null;
+        });
 
         return loanRepository.findAll(spec, pageable);
     }

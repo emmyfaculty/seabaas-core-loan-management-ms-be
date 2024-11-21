@@ -437,6 +437,9 @@ public class LoanModel implements LoanModelInterface, Serializable {
     @Column(name = "lm_credit_line_id")
     private UUID creditLineId;
 
+    @Column(name = "lm_skip_customer_kyc_validation")
+    private boolean skipCustomerKYCValidation;
+
 /*
     @JsonManagedReference
     @OneToMany(fetch = FetchType.EAGER,cascade= CascadeType.ALL,mappedBy = "loanId")

@@ -64,6 +64,7 @@ public class FloatingInterestService {
         return response;
     }
 
+
     @Async
     protected void processInterestRecords(Collection<FloatingInterestDetailsModel> request) {
         try {

@@ -142,6 +142,8 @@ public class CommonUtil {
     private final EmailNotificationsRepository emailNotificationsRepository;
     private final ConsumedPortfolioRepo consumedPortfolioRepo;
     private final AccountManagementClient accountManagementClient;
+    private final PerfomanceConfigurationRepository performanceConfigurationRepository;
+
 
 
     public static Double formatValueToDecimalPrecision(BigDecimal value, String decimalPattern) {
@@ -1569,6 +1571,10 @@ public class CommonUtil {
                                                   CustomerProfileRetrieverService customerProfileRetrieverService) {
 
         if (!request.getLoan().getIsPlacement()) {
+            if(request.getLoan().getSkipCustomerKYCValidation()) {
+                return;
+            }
+
             CustomerProfileResponseDto.CustomerProfileDto customerProfileDto = null;
 
             // Don't fail if customer profile not found just skip validation for now
@@ -1844,7 +1850,6 @@ public class CommonUtil {
                         .collect(Collectors.toList());
     }
 
-
     public void loanPerformance(LoanModel loan, LocalDate coreBankingDate) {
 
         try {
@@ -1864,11 +1869,11 @@ public class CommonUtil {
                         : oldestLoanSchedule.getDueDate();
 
                 if (performanceClassificationDate.isBefore(coreBankingDate)) {
-                    dpd = (int) ChronoUnit.DAYS.between(performanceClassificationDate, coreBankingDate);
+                    dpd = (int) Math.max(ChronoUnit.DAYS.between(performanceClassificationDate, coreBankingDate), 1);
                 }
 
                 PerformanceConfigurationModel performanceConfiguration = performanceConfigurationRepository
-                        .findWhereStartDpdIsGreaterThanEqualAndEndDpdIsLessThanEqual(dpd);
+                        .findLoanPerformanceWhereStartDpdIsLessThanOrEqualAndEndDpdIsGreaterThanOrEqual(dpd);
 
                 log.info("EodActivitiesService | Loan Performance | Loan ID: {} | DPD: {} | Performance Category: {}",
                         loan.getLoanId(), dpd, performanceConfiguration);

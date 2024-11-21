@@ -61,6 +61,7 @@ public class EODService {
         private final EODLoanRepaymentService eodLoanRepaymentService;
         private final EODOverdraftService eodOverdraftService;
         private final EODKafkaProducer kafkaProducer;
+        private final EODAccrualRecordRepository eodAccrualRecordRepository;
         private final CommonUtil commonUtil;
 
         private final LoanTranchRepository loanTranchRepository;
