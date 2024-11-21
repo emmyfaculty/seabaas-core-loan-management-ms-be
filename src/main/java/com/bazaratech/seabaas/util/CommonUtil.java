@@ -611,6 +611,7 @@ public class CommonUtil {
         loanResponse.setLoanRequestType(existingLoan.getLoanRequestType());
         loanResponse.setCharges(chargeService.getAllChargesByLoanIdOrRequestId(existingLoan.getLoanId()));
         loanResponse.setDisbursementTranches(formulateDisbursementTrancheResponse(existingLoan.getLoanId(), Boolean.FALSE));
+        loanResponse.setLoanContracts(getLoanContractResponseBodyWrapperDto(existingLoan.getLoanId(), existingLoan.getPrincipal(), getSumOfLoanContractsByCreditLine(existingLoan.getLoanId())));
 
         try {
 
@@ -644,41 +645,39 @@ public class CommonUtil {
         } catch (Exception e) {
             log.error("CommonUtil | getLoanResponseBodyDto | additionalFacilityDetailsRepo | Exception: {}", e.getLocalizedMessage());
         }
-
-        try {
-            BigDecimal sumOfApprovedLoanContracts = getSumOfLoanContractsByCreditLine(existingLoan.getLoanId());
-            loanResponse.setLoanContracts(getLoanContractResponseBodyWrapperDto(existingLoan, sumOfApprovedLoanContracts));
-        } catch (Exception exception) {
-            log.error("CommonUtil | getLoanResponseBodyDto | adding loan contracts to LoanResponseBody | Exception: {}", exception.getLocalizedMessage());
-        }
         return loanResponse;
     }
 
-    public LoanContractResponseBodyWrapperDto getLoanContractResponseBodyWrapperDto(LoanModel existingLoan, BigDecimal sumOfApprovedLoanContracts) {
+    public LoanContractResponseBodyWrapperDto getLoanContractResponseBodyWrapperDto(UUID loanId, BigDecimal principal, BigDecimal sumOfApprovedLoanContracts) {
 
-        List<LoanModel> loanContracts = loanRepository.findAllByCreditLineId(existingLoan.getLoanId());
-        List<LoanRequestModel> loanRequestContracts = loanRequestRepository.findAllByCreditLineIdAndLoanRequestType(existingLoan.getLoanId(), LoanRequestType.BOOKING);
+        try {
+            List<LoanModel> loanContracts = loanRepository.findAllByCreditLineId(loanId);
+            List<LoanRequestModel> loanRequestContracts = loanRequestRepository.findAllByCreditLineIdAndLoanRequestType(loanId, LoanRequestType.BOOKING);
 
-        List<LoanContractResponseBodyDto> loanContractResponseBodyWrapperDtoList = Stream.concat(
-                loanContracts.stream()
-                        .map(loanContractModel -> {
-                            LoanContractResponseBodyDto loanContractResponseBody = new LoanContractResponseBodyDto();
-                            BeanUtils.copyProperties(loanContractModel, loanContractResponseBody);
-                            return loanContractResponseBody;
-                        }),
-                loanRequestContracts.stream()
-                        .map(loanRequestModel -> {
-                            LoanContractResponseBodyDto loanContractResponseBody = new LoanContractResponseBodyDto();
-                            BeanUtils.copyProperties(loanRequestModel, loanContractResponseBody);
-                            return loanContractResponseBody;
-                        })).collect(Collectors.toList());
+            List<LoanContractResponseBodyDto> loanContractResponseBodyWrapperDtoList = Stream.concat(
+                    loanContracts.stream()
+                            .map(loanContractModel -> {
+                                LoanContractResponseBodyDto loanContractResponseBody = new LoanContractResponseBodyDto();
+                                BeanUtils.copyProperties(loanContractModel, loanContractResponseBody);
+                                return loanContractResponseBody;
+                            }),
+                    loanRequestContracts.stream()
+                            .map(loanRequestModel -> {
+                                LoanContractResponseBodyDto loanContractResponseBody = new LoanContractResponseBodyDto();
+                                BeanUtils.copyProperties(loanRequestModel, loanContractResponseBody);
+                                return loanContractResponseBody;
+                            })).collect(Collectors.toList());
 
-        LoanContractResponseBodyWrapperDto loanContractResponseBodyWrapper = new LoanContractResponseBodyWrapperDto();
-        loanContractResponseBodyWrapper.setLoanContracts(loanContractResponseBodyWrapperDtoList);
-        loanContractResponseBodyWrapper.setGlobalLimit(existingLoan.getPrincipal());
-        loanContractResponseBodyWrapper.setOutstandingBalance(existingLoan.getPrincipal().subtract(sumOfApprovedLoanContracts));
-        loanContractResponseBodyWrapper.setTotalApprovedAmount(sumOfApprovedLoanContracts);
-        return loanContractResponseBodyWrapper;
+            LoanContractResponseBodyWrapperDto loanContractResponseBodyWrapper = new LoanContractResponseBodyWrapperDto();
+            loanContractResponseBodyWrapper.setLoanContracts(loanContractResponseBodyWrapperDtoList);
+            loanContractResponseBodyWrapper.setGlobalLimit(principal);
+            loanContractResponseBodyWrapper.setOutstandingBalance(principal.subtract(sumOfApprovedLoanContracts));
+            loanContractResponseBodyWrapper.setTotalApprovedAmount(sumOfApprovedLoanContracts);
+            return loanContractResponseBodyWrapper;
+        } catch (Exception exception) {
+            log.error("CommonUtil | getLoanContractResponseBodyWrapperDto | Exception: {}", exception.getLocalizedMessage());
+            return null;
+        }
     }
 
     public LoanResponseBodyDto getLoanResponseBodyDto(LoanRequestModel existingLoanRequest, boolean skipCollateraObjects) {
@@ -710,6 +709,9 @@ public class CommonUtil {
         loanResponse.setBookedDate(existingLoanRequest.getDateCreated());
         loanResponse.setSupportingDocuments(retrieveUploadedSupportingDoc(existingLoanRequest, token));
         loanResponse.setCharges(chargeService.getAllChargesByLoanIdOrRequestId(existingLoanRequest.getRequestId()));
+        if (LoanStatus.APPROVED.equals(existingLoanRequest.getStatus()))
+            loanResponse.setLoanContracts(getLoanContractResponseBodyWrapperDto(existingLoanRequest.getLoanId(), existingLoanRequest.getPrincipal(), getSumOfLoanContractsByCreditLine(existingLoanRequest.getLoanId())));
+
         try {
 
             if(!skipCollateraObjects) {
