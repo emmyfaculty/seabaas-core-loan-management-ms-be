@@ -141,7 +141,7 @@ public class EODController {
             //List<LoanModel> disbursedLoans = loanRepository.findAll();
 
             List<String> response = new ArrayList<>();
-            response.add("Initiating categorization for" + disbursedLoans.size() + " loans");
+            response.add("Initiating categorization for " + disbursedLoans.size() + " loans");
 
             for (LoanModel loan : disbursedLoans) {
                 try {
