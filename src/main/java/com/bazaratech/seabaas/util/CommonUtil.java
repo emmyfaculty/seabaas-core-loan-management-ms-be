@@ -142,7 +142,6 @@ public class CommonUtil {
     private final EmailNotificationsRepository emailNotificationsRepository;
     private final ConsumedPortfolioRepo consumedPortfolioRepo;
     private final AccountManagementClient accountManagementClient;
-    private final PerfomanceConfigurationRepository performanceConfigurationRepository;
 
 
 
