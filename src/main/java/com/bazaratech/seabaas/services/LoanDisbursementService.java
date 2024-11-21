@@ -86,7 +86,6 @@ public class LoanDisbursementService {
     private final ModelMapper modelMapper;
     private final CommonUtil commonUtil;
     private final ConsumedPortfolioRepo consumedPortfolioRepo;
-    private final EODService eodService;
 
     public void disburseLoanToCustomer(LoanRequestModel loanRequest, Collection<LoanTranchModel> tranches, Map<String, String> loanMap,
                                        AuditMetaInfoDto auditMetaInfoDto) {
@@ -449,7 +448,7 @@ public class LoanDisbursementService {
             loanModel.setIsLoanRequest(false);
             LoanModel updatedLoanModel = loanRepository.save(loanModel);
             //classify loan
-            eodService.loanPerformance(updatedLoanModel,LocalDate.now());
+            commonUtil.loanPerformance(updatedLoanModel,LocalDate.now());
             loanId = updatedLoanModel.getLoanId();
             updateChargesWithLoanId(loanRequest.getRequestId(), loanId);
 

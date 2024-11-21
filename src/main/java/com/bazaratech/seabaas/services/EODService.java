@@ -57,13 +57,13 @@ public class EODService {
         private final AuditLogPublisherService auditLogPublisherService;
         private final ObjectMapper objectMapper;
         private final LoanRequestRepository loanRequestRepository;
-        private final PerfomanceConfigurationRepository performanceConfigurationRepository;
         private final OverdraftContractRepository overdraftContractRepository;
         private final EODInterestAccrualService eodInterestAccrualService;
         private final EODLoanRepaymentService eodLoanRepaymentService;
         private final EODOverdraftService eodOverdraftService;
         private final EODKafkaProducer kafkaProducer;
         private final EODAccrualRecordRepository eodAccrualRecordRepository;
+        private final CommonUtil commonUtil;
 
         private final LoanTranchRepository loanTranchRepository;
 
@@ -159,7 +159,7 @@ public class EODService {
 
                         // run loan performance classification for all loans after all processes
                         if(disbursedLoans!=null){
-                                disbursedLoans.forEach(loan -> loanPerformance(loan, eodRequestDto.get(0).getCoreBankingDate()));
+                                disbursedLoans.forEach(loan -> commonUtil.loanPerformance(loan, eodRequestDto.get(0).getCoreBankingDate()));
                         }
 
                         systemsAuditUtil.populateSuccessCall(auditLogPublisherService,
@@ -305,7 +305,7 @@ public class EODService {
 
                         // run loan performance classification for all loans after all processes
                         if(disbursedLoans!=null){
-                                disbursedLoans.forEach(loan -> loanPerformance(loan, eodRequestDto.get(0).getCoreBankingDate()));
+                                disbursedLoans.forEach(loan -> commonUtil.loanPerformance(loan, eodRequestDto.get(0).getCoreBankingDate()));
                         }
 
                         systemsAuditUtil.populateSuccessCall(auditLogPublisherService,
@@ -429,48 +429,5 @@ public class EODService {
                         }
                 });
         }
-
-        public void loanPerformance(LoanModel loan, LocalDate coreBankingDate) {
-
-                try {
-
-                        Optional<LoanRepaymentScheduleModel> oldestLoanScheduleOptional = loanRepaymentScheduleRepository
-                                .findOldestUnpaidSchedule(loan.getLoanId());
-
-                        // What if oldest schdule does not exist?
-                        if (oldestLoanScheduleOptional.isPresent()) {
-
-                                int dpd = 0;
-
-                                LoanRepaymentScheduleModel oldestLoanSchedule = oldestLoanScheduleOptional.get();
-
-                                LocalDate performanceClassificationDate = oldestLoanSchedule.getGracePeriod() != null
-                                        ? oldestLoanSchedule.getGracePeriod()
-                                        : oldestLoanSchedule.getDueDate();
-
-                                if (performanceClassificationDate.isBefore(coreBankingDate)) {
-                                        dpd = (int) ChronoUnit.DAYS.between(performanceClassificationDate, coreBankingDate);
-                                }
-
-                                PerformanceConfigurationModel performanceConfiguration = performanceConfigurationRepository
-                                        .findWhereStartDpdIsGreaterThanEqualAndEndDpdIsLessThanEqual(dpd);
-
-                                log.info("EodActivitiesService | Loan Performance | Loan ID: {} | DPD: {} | Performance Category: {}",
-                                        loan.getLoanId(), dpd, performanceConfiguration);
-
-                                if (performanceConfiguration != null) {
-                                        loan.setPerformanceCategoryId(performanceConfiguration.getLm_id());
-                                        loan.setPerformanceCategoryName(performanceConfiguration.getLm_name());
-                                        loan.setPerformanceCategoryGroup(performanceConfiguration.getLm_performanceClassification());
-                                        loanRepository.save(loan);
-                                }
-
-
-                        }
-                } catch(Exception ex) {
-                        log.error("Error processing loan performance classifications", ex);
-                }
-        }
-
 
 }

@@ -433,6 +433,10 @@ public class LoanRequestModel implements LoanModelInterface, Serializable {
     @Column(name = "lm_credit_line_id")
     private UUID creditLineId;
 
+    @Column(name = "lm_skip_customer_kyc_validation")
+    private boolean skipCustomerKYCValidation;
+
+
     @Transient
     private PerfomanceConfigurationEnum performanceCategoryGroup;
 
