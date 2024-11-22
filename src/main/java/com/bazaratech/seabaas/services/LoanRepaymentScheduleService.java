@@ -375,6 +375,7 @@ public class LoanRepaymentScheduleService {
                                                             - repaymentDateDto.getMoratoriumTenure())
                                                     - 1),
                                     CommonUtil.DECIMAL_RESOLUTION, RoundingMode.HALF_EVEN);
+
                 } else if (loanDetails.getIsMoratoriumReq() && repaymentDateDto.getMoratoriumType().equals(MoratoriumTypeEnum.Principal_and_interest))  {
                     periodicRepaymentAmount = outstandingPrincipal
                             .multiply(BigDecimal.valueOf(effectiveInterestRatePerPeriod.getPeriodRate().doubleValue()
@@ -386,6 +387,7 @@ public class LoanRepaymentScheduleService {
                                                     repaymentDateDto.getRemainTenure()) - 1),
                                     CommonUtil.DECIMAL_RESOLUTION, RoundingMode.HALF_EVEN);
                 } else {
+                    log.info("No Moratorium");
                     periodicRepaymentAmount = outstandingPrincipal
                             .multiply(BigDecimal.valueOf(effectiveInterestRatePerPeriod.getPeriodRate().doubleValue()
                                     * Math.pow((1 + effectiveInterestRatePerPeriod.getPeriodRate().doubleValue()),
