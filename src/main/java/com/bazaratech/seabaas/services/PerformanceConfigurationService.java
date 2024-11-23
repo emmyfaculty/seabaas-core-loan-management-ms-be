@@ -11,9 +11,9 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Service;
 
 import com.bazaratech.seabaas.dto.request.PerfomanceConfigurationDto;
-import com.bazaratech.seabaas.model.OverdraftContractModel;
-import com.bazaratech.seabaas.model.PerformanceConfigurationModel;
-import com.bazaratech.seabaas.repository.PerfomanceConfigurationRepository;
+import com.bazaratech.seabaas.model.lms.OverdraftContractModel;
+import com.bazaratech.seabaas.model.lms.PerformanceConfigurationModel;
+import com.bazaratech.seabaas.repository.lms.PerfomanceConfigurationRepository;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;

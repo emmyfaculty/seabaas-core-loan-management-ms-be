@@ -3,7 +3,7 @@ package com.bazaratech.seabaas.controller;
 import com.bazaratech.seabaas.client.user.RetrieveUserDetailsService;
 import com.bazaratech.seabaas.client.user.UserProfileDto;
 import com.bazaratech.seabaas.dto.request.PerfomanceConfigurationDto;
-import com.bazaratech.seabaas.model.PerformanceConfigurationModel;
+import com.bazaratech.seabaas.model.lms.PerformanceConfigurationModel;
 import com.bazaratech.seabaas.services.PerformanceConfigurationService;
 import com.bazaratech.seabaas.util.CommonUtil;
 

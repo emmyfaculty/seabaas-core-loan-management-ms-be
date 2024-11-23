@@ -2,13 +2,12 @@ package com.bazaratech.seabaas.dto.request;
 import java.math.BigDecimal;
 import java.util.UUID;
 
-import org.springframework.cglib.core.Local;
 import java.time.LocalDateTime;
 
 import com.bazaratech.seabaas.enums.LoanTenorPeriod;
 import com.bazaratech.seabaas.enums.OverdraftRolloverSpecificationEnum;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
-import com.fasterxml.jackson.annotation.JsonProperty;
+
 
 import jakarta.validation.constraints.NotNull;
 import lombok.Getter;
@@ -19,7 +18,7 @@ import lombok.Setter;
 @JsonIgnoreProperties(ignoreUnknown = true)
 public class OverdraftContractDto {
     
-     @NotNull(message = "Product Id cannot be null")
+    @NotNull(message = "Product Id cannot be null")
     private UUID productId;
 
     @NotNull(message = "Customer Id cannot be null")

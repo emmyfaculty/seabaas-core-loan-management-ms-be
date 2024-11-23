@@ -9,14 +9,14 @@ import com.bazaratech.seabaas.dto.response.LoanRepaymentScheduleResponseDto;
 import com.bazaratech.seabaas.enums.*;
 import com.bazaratech.seabaas.exceptions.BadRequestException;
 import com.bazaratech.seabaas.exceptions.NotFoundException;
-import com.bazaratech.seabaas.model.LoanModel;
-import com.bazaratech.seabaas.model.LoanRepaymentScheduleModel;
-import com.bazaratech.seabaas.model.LoanRequestModel;
-import com.bazaratech.seabaas.model.LoanTranchModel;
-import com.bazaratech.seabaas.repository.LoanTranchRepository;
-import com.bazaratech.seabaas.repository.LoanRepaymentScheduleRepository;
-import com.bazaratech.seabaas.repository.LoanRepository;
-import com.bazaratech.seabaas.repository.LoanRequestRepository;
+import com.bazaratech.seabaas.model.lms.LoanModel;
+import com.bazaratech.seabaas.model.lms.LoanRepaymentScheduleModel;
+import com.bazaratech.seabaas.model.lms.LoanRequestModel;
+import com.bazaratech.seabaas.model.lms.LoanTranchModel;
+import com.bazaratech.seabaas.repository.lms.LoanRepaymentScheduleRepository;
+import com.bazaratech.seabaas.repository.lms.LoanRepository;
+import com.bazaratech.seabaas.repository.lms.LoanRequestRepository;
+import com.bazaratech.seabaas.repository.lms.LoanTranchRepository;
 import com.bazaratech.seabaas.util.CommonUtil;
 import com.bazaratech.seabaas.util.SystemsAuditUtil;
 
@@ -273,7 +273,8 @@ public class LoanRepaymentScheduleService {
     }
 
     public LoanRepaymentScheduleDto[] generateLoanRepaymentSchedule(LoanModel loanDetails,
-            Boolean isLoanRequest, Boolean isLoanModification, Boolean isPartialLiquidation, Boolean moveAccrualsToNewSchedule,
+            Boolean isLoanRequest, Boolean isLoanModification, Boolean isPartialLiquidation,
+            Boolean moveAccrualsToNewSchedule,
             BigDecimal totalDisbursedAmount) {
 
         UserProfileDto userProfile = CommonUtil.getCurrentUserProfile();
@@ -685,7 +686,6 @@ public class LoanRepaymentScheduleService {
                         nextLoanSchedule.setInterest(BigDecimal.ZERO);
                         nextLoanSchedule
                                 .setTotalAmount(BigDecimal.ZERO);
-
                         // set opening principal balance before repayment.
                         nextLoanSchedule
                                 .setOpeningPrincialBalance(roundBigDecimalAmount(outstandingPrincipal));
@@ -1343,7 +1343,6 @@ public class LoanRepaymentScheduleService {
             loanRepaymentScheduleDto.setTotalOutstandingBalance(
                     loanRepaymentScheduleModel.getOutstandingPrincipalBalance().add(outStandingFeesBalance)
                             .add(outStandingInterestBalance).add(outStandingPenaltyBalance));
-
 
             loanRepaymentScheduleDtoList.add(loanRepaymentScheduleDto);
         }

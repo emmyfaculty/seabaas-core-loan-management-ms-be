@@ -5,7 +5,7 @@ import com.bazaratech.seabaas.dto.response.LoanResponseBodyDto;
 import com.bazaratech.seabaas.dto.response.ResponseBodyWrapperDto;
 import com.bazaratech.seabaas.dto.response.ResponseStatusDto;
 import com.bazaratech.seabaas.enums.LoanTypesEnum;
-import com.bazaratech.seabaas.model.FloatingInterestDetailsModel;
+import com.bazaratech.seabaas.model.lms.FloatingInterestDetailsModel;
 import com.bazaratech.seabaas.services.FloatingInterestService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.media.Content;
