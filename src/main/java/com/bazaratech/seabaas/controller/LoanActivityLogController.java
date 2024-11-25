@@ -4,7 +4,7 @@ import com.bazaratech.seabaas.client.user.RetrieveUserDetailsService;
 import com.bazaratech.seabaas.client.user.UserProfileDto;
 import com.bazaratech.seabaas.dto.response.ResponseBodyWrapperDto;
 import com.bazaratech.seabaas.enums.LoanTypesEnum;
-import com.bazaratech.seabaas.model.LoanActivityModel;
+import com.bazaratech.seabaas.model.lms.LoanActivityModel;
 import com.bazaratech.seabaas.services.LoanActivityService;
 import com.bazaratech.seabaas.util.CommonUtil;
 import io.swagger.v3.oas.annotations.tags.Tag;

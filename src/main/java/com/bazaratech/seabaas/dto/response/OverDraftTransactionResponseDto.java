@@ -2,8 +2,9 @@ package com.bazaratech.seabaas.dto.response;
 
 import java.util.List;
 
-import com.bazaratech.seabaas.model.OverdraftSessionModel;
-import com.bazaratech.seabaas.model.OverdraftTransactionModel;
+import com.bazaratech.seabaas.model.lms.OverdraftSessionModel;
+import com.bazaratech.seabaas.model.lms.OverdraftTransactionModel;
+
 import java.math.BigDecimal;
 
 import lombok.Getter;

@@ -7,10 +7,11 @@ import com.bazaratech.seabaas.dto.response.ResponseBodyWrapperDto;
 import com.bazaratech.seabaas.dto.response.ResponseStatusDto;
 import com.bazaratech.seabaas.enums.InAppNotificationStatus;
 import com.bazaratech.seabaas.enums.NotificationEventType;
-import com.bazaratech.seabaas.model.InAppNotification;
-import com.bazaratech.seabaas.model.LoanModel;
-import com.bazaratech.seabaas.repository.InAppNotificationRepository;
-import com.bazaratech.seabaas.repository.LoanRepository;
+import com.bazaratech.seabaas.model.lms.InAppNotification;
+import com.bazaratech.seabaas.model.lms.LoanModel;
+import com.bazaratech.seabaas.repository.lms.InAppNotificationRepository;
+import com.bazaratech.seabaas.repository.lms.LoanRepository;
+
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;

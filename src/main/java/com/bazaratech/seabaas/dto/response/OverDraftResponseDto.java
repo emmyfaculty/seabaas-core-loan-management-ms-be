@@ -2,7 +2,7 @@ package com.bazaratech.seabaas.dto.response;
 
 import java.util.List;
 
-import com.bazaratech.seabaas.model.OverdraftSessionModel;
+import com.bazaratech.seabaas.model.lms.OverdraftSessionModel;
 
 import lombok.Getter;
 import lombok.Setter;

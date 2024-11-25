@@ -7,7 +7,7 @@ import com.bazaratech.seabaas.dto.request.LoanLiquidationRequestDto;
 import com.bazaratech.seabaas.dto.request.RequestReviewDto;
 import com.bazaratech.seabaas.dto.response.ResponseBodyWrapperDto;
 import com.bazaratech.seabaas.duplicate.prevention.DuplicatePrevention;
-import com.bazaratech.seabaas.model.LoanLiquidationModel;
+import com.bazaratech.seabaas.model.lms.LoanLiquidationModel;
 import com.bazaratech.seabaas.services.LoanLiquidationService;
 import com.bazaratech.seabaas.util.CommonUtil;
 import io.swagger.v3.oas.annotations.Operation;

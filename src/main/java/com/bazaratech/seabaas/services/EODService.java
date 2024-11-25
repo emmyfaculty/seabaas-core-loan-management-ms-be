@@ -16,8 +16,20 @@ import com.bazaratech.seabaas.enums.AccountEventEnum;
 import com.bazaratech.seabaas.enums.LoanStatus;
 import com.bazaratech.seabaas.enums.LoanTypesEnum;
 import com.bazaratech.seabaas.enums.OverdraftContractStatus;
-import com.bazaratech.seabaas.model.*;
-import com.bazaratech.seabaas.repository.*;
+import com.bazaratech.seabaas.model.lms.*;
+import com.bazaratech.seabaas.model.lms.LoanModel;
+import com.bazaratech.seabaas.model.lms.LoanRepaymentScheduleModel;
+import com.bazaratech.seabaas.model.lms.LoanTranchModel;
+import com.bazaratech.seabaas.model.lms.OverdraftContractModel;
+import com.bazaratech.seabaas.model.lms.PerformanceConfigurationModel;
+import com.bazaratech.seabaas.repository.lms.*;
+import com.bazaratech.seabaas.repository.lms.EODAccrualRecordRepository;
+import com.bazaratech.seabaas.repository.lms.LoanRepaymentScheduleRepository;
+import com.bazaratech.seabaas.repository.lms.LoanRepository;
+import com.bazaratech.seabaas.repository.lms.LoanRequestRepository;
+import com.bazaratech.seabaas.repository.lms.LoanTranchRepository;
+import com.bazaratech.seabaas.repository.lms.OverdraftContractRepository;
+import com.bazaratech.seabaas.repository.lms.PerfomanceConfigurationRepository;
 import com.bazaratech.seabaas.services.kafka.EODKafkaProducer;
 import com.bazaratech.seabaas.util.CommonUtil;
 import com.bazaratech.seabaas.util.SystemsAuditUtil;
@@ -33,6 +45,8 @@ import org.springframework.kafka.support.SendResult;
 import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Service;
 
+import java.math.BigDecimal;
+import java.sql.Timestamp;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
@@ -153,7 +167,7 @@ public class EODService {
                                 if(overdraftInterestAccrual != null) {
                                         overdraftInterestAccrual.join();
                                 }
-                                eodOverdraftService.overdraftEODCapitalizationActivities(activeOverdraftContracts, eodRunTriggerOverdraftAccrual, false);
+                                eodOverdraftService.overdraftEODCapitalizationActivities(activeOverdraftContracts, eodRunTriggerOverdraftCapitalization, false);
                         }
 
                         // run loan performance classification for all loans after all processes
@@ -428,5 +442,4 @@ public class EODService {
                         }
                 });
         }
-
 }

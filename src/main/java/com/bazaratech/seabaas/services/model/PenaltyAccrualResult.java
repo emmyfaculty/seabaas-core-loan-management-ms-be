@@ -1,10 +1,11 @@
 package com.bazaratech.seabaas.services.model;
 
-import com.bazaratech.seabaas.model.EODPenaltyRecordModel;
-import com.bazaratech.seabaas.model.LoanRepaymentScheduleModel;
 import lombok.*;
 
 import java.math.BigDecimal;
+
+import com.bazaratech.seabaas.model.lms.EODPenaltyRecordModel;
+import com.bazaratech.seabaas.model.lms.LoanRepaymentScheduleModel;
 
 @Getter
 @Setter

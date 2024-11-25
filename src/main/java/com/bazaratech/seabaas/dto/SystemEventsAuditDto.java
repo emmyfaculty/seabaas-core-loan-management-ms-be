@@ -1,11 +1,12 @@
 package com.bazaratech.seabaas.dto;
 
-import com.bazaratech.seabaas.model.LoanModel;
 import lombok.Getter;
 import lombok.Setter;
 
 import java.time.LocalDateTime;
 import java.util.UUID;
+
+import com.bazaratech.seabaas.model.lms.LoanModel;
 
 /**
  *

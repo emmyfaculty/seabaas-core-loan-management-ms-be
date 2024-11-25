@@ -8,11 +8,11 @@ import com.bazaratech.seabaas.dto.response.InnerOverDraftResponseDto;
 import com.bazaratech.seabaas.dto.response.OverDraftResponseDto;
 import com.bazaratech.seabaas.dto.response.OverDraftTransactionResponseDto;
 import com.bazaratech.seabaas.dto.response.RecordDashboardSummaryDto;
-import com.bazaratech.seabaas.model.OverdraftContractModel;
-import com.bazaratech.seabaas.model.OverdraftSessionModel;
-import com.bazaratech.seabaas.model.OverdraftTransactionModel;
 import com.bazaratech.seabaas.services.OverdraftService;
 import com.bazaratech.seabaas.enums.OverdraftContractStatus;
+import com.bazaratech.seabaas.model.lms.OverdraftContractModel;
+import com.bazaratech.seabaas.model.lms.OverdraftSessionModel;
+import com.bazaratech.seabaas.model.lms.OverdraftTransactionModel;
 import com.bazaratech.seabaas.util.CommonUtil;
 
 import io.swagger.v3.oas.annotations.tags.Tag;

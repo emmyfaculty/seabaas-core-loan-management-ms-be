@@ -1,10 +1,10 @@
 package com.bazaratech.seabaas.services;
 
 import com.bazaratech.seabaas.dto.CustomerObligorLimitDto;
-import com.bazaratech.seabaas.model.CustomerObligorLimitModel;
-import com.bazaratech.seabaas.repository.CustomerObligorLimitRepository;
-import com.bazaratech.seabaas.repository.LoanRepository;
-import com.bazaratech.seabaas.repository.OverdraftContractRepository;
+import com.bazaratech.seabaas.model.lms.CustomerObligorLimitModel;
+import com.bazaratech.seabaas.repository.lms.CustomerObligorLimitRepository;
+import com.bazaratech.seabaas.repository.lms.LoanRepository;
+import com.bazaratech.seabaas.repository.lms.OverdraftContractRepository;
 import com.bazaratech.seabaas.util.CommonUtil;
 import org.springframework.security.access.annotation.Secured;
 import org.springframework.stereotype.Service;

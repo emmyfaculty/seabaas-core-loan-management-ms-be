@@ -16,6 +16,8 @@ import java.util.*;
 @JsonIgnoreProperties(ignoreUnknown = true)
 @Slf4j
 public class LoanResponseDto {
+    private UUID requestId;
+    private UUID loanId;
     private String customerName;
     private String customerId;
     private String acctNo;

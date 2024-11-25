@@ -1,14 +1,16 @@
 package com.bazaratech.seabaas.dto.request;
 import java.math.BigDecimal;
+import java.time.LocalDate;
+
 import java.util.UUID;
 
-import org.springframework.cglib.core.Local;
 import java.time.LocalDateTime;
+import java.util.UUID;
 
 import com.bazaratech.seabaas.enums.LoanTenorPeriod;
+import com.bazaratech.seabaas.enums.OverdraftContractStatus;
 import com.bazaratech.seabaas.enums.OverdraftRolloverSpecificationEnum;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
-import com.fasterxml.jackson.annotation.JsonProperty;
 
 import jakarta.validation.constraints.NotNull;
 import lombok.Getter;
@@ -19,7 +21,7 @@ import lombok.Setter;
 @JsonIgnoreProperties(ignoreUnknown = true)
 public class OverdraftContractDto {
     
-     @NotNull(message = "Product Id cannot be null")
+    @NotNull(message = "Product Id cannot be null")
     private UUID productId;
 
     @NotNull(message = "Customer Id cannot be null")
@@ -52,9 +54,11 @@ public class OverdraftContractDto {
     @NotNull(message = "Approved By Name cannot be null")
     private String approvedByName;
 
-    private LocalDateTime expiryDate;
+    private LocalDate expiryDate;
 
     private ChargeRequestDtoWrapper charges;
 
     private String CRMS;
+
+    private OverdraftContractStatus status;
 }
