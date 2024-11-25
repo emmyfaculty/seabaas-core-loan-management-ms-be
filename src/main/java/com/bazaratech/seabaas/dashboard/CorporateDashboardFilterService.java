@@ -147,6 +147,7 @@ public class CorporateDashboardFilterService {
             loansPage = applyRecordFilters(activityStates, productIds, branch, approvedBy, createdBy, startDate, endDate, acctOrLoanAcctNo, pageable);
         }else
 
+
          */
         loansPage = applyLoanRecordFiltersOnClassification(
                 activityStates, productIds, branch, approvedBy, createdBy, startDate, endDate, acctOrLoanAcctNo, pageable);

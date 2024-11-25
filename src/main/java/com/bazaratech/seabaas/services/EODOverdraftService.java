@@ -9,6 +9,7 @@ import java.util.*;
 import java.util.concurrent.CompletableFuture;
 import java.util.stream.Collectors;
 
+import org.jetbrains.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.BeanUtils;
@@ -781,7 +782,8 @@ public class EODOverdraftService {
                                         .build();
 
                 //We only want to apply this logic is the eodDate being processed is the same as the core-banking date
-                } else if (eodDates.size() == 1 && eodDates.get(0).equals(coreBankingDate)) {
+                } else if (eodDates.size() == 1 && eodDates.get(0).equals(coreBankingDate) && coreBankingDate.equals(LocalDate.now())) {
+
                         // implementations for single day accrual
                         try {
                                 // retreive account details to get current overdraft balance for interest
@@ -861,6 +863,12 @@ public class EODOverdraftService {
                         // implementations for multiple day accrual
                         Collections.reverse(eodDates);
                         BigDecimal closingOverdraftBalance = currentOverDraftBalance;
+
+                        //If corebanking run date is not today, then we need to walk back and obtain the closing balance on that day
+                        if(!coreBankingDate.equals(LocalDate.now())) {
+                                closingOverdraftBalance = calculatedOverdraftClosingBalanceForDate(overdraftContract,  coreBankingDate, LocalDate.now(), closingOverdraftBalance);
+                        }
+
                         for (LocalDate eodDate : eodDates) {
 
                                 // calculate interest
@@ -887,6 +895,7 @@ public class EODOverdraftService {
                                                         closingOverdraftBalance,
                                                         overdraftContract.getInterestRate(), overdraftInterest,
                                                         eodDate));
+
 
                                 }
 
@@ -940,44 +949,9 @@ public class EODOverdraftService {
                                 }
 
 
-                                try {
-                                        ResponseEntity<TransactionResponseBodyDto> dailyCrdResponse = transactionsByAccountRetrieverClient
-                                                        .fetchAllTransactionsByAccountIdAndTransactionType(
-                                                                        eodDate.toString(),
-                                                                        eodDate.toString(),
-                                                                        overdraftContract.getAccountNumber(),
-                                                                        "CR");
+                                closingOverdraftBalance = calculatedOverdraftClosingBalanceForDate(overdraftContract, eodDate, eodDate, closingOverdraftBalance);
 
-                                        ResponseEntity<TransactionResponseBodyDto> dailyDbtResponse = transactionsByAccountRetrieverClient
-                                                        .fetchAllTransactionsByAccountIdAndTransactionType(
-                                                                        eodDate.toString(),
-                                                                        eodDate.toString(),
-                                                                        overdraftContract.getAccountNumber(),
-                                                                        "DR");
-
-                                                if (dailyCrdResponse.getStatusCode().is2xxSuccessful()
-                                                                && dailyDbtResponse.getStatusCode().is2xxSuccessful()) {
-                                                        BigDecimal dailyCredit = dailyCrdResponse.getBody()
-                                                                        .getTransactions().stream()
-                                                                        .map(TransactionResponseBodyDto.Transaction::getTransactionAmount)
-                                                                        .reduce(BigDecimal.ZERO, BigDecimal::add);
-                                                        BigDecimal dailyDebit = dailyDbtResponse.getBody()
-                                                                        .getTransactions().stream()
-                                                                        .map(TransactionResponseBodyDto.Transaction::getTransactionAmount)
-                                                                        .reduce(BigDecimal.ZERO, BigDecimal::add);
-
-                                                        // We're walking in reverse so need to subtract debits and add
-                                                        // credits
-                                                        closingOverdraftBalance = closingOverdraftBalance
-                                                                        .add(dailyCredit).subtract(dailyDebit);
-
-                                                }
-                                        } catch (Exception e) {
-                                                log.error("Overdraft Accual | Error fetching transaction history for day: "
-                                                                + eodDate.toString(), e);
-                                        }
-
-                                }
+                        }
 
                                 if(overdraftAccumulatedInterest.compareTo(BigDecimal.ZERO) > 0) {
                                         txnJournalProcessingResult = postJournalInterestAccrual(
@@ -1009,6 +983,47 @@ public class EODOverdraftService {
                                 .message(eodMessage.toString())
                                 .build();
 
+        }
+
+        @Nullable
+        private BigDecimal calculatedOverdraftClosingBalanceForDate(OverdraftContractModel overdraftContract, LocalDate startDate, LocalDate endDate, BigDecimal closingOverdraftBalance) {
+                try {
+                        ResponseEntity<TransactionResponseBodyDto> dailyCrdResponse = transactionsByAccountRetrieverClient
+                                        .fetchAllTransactionsByAccountIdAndTransactionType(
+                                                        startDate.toString(),
+                                                        endDate.toString(),
+                                                        overdraftContract.getAccountNumber(),
+                                                        "CR");
+
+                        ResponseEntity<TransactionResponseBodyDto> dailyDbtResponse = transactionsByAccountRetrieverClient
+                                        .fetchAllTransactionsByAccountIdAndTransactionType(
+                                                        startDate.toString(),
+                                                        endDate.toString(),
+                                                        overdraftContract.getAccountNumber(),
+                                                        "DR");
+
+                                if (dailyCrdResponse.getStatusCode().is2xxSuccessful()
+                                                && dailyDbtResponse.getStatusCode().is2xxSuccessful()) {
+                                        BigDecimal dailyCredit = dailyCrdResponse.getBody()
+                                                        .getTransactions().stream()
+                                                        .map(TransactionResponseBodyDto.Transaction::getTransactionAmount)
+                                                        .reduce(BigDecimal.ZERO, BigDecimal::add);
+                                        BigDecimal dailyDebit = dailyDbtResponse.getBody()
+                                                        .getTransactions().stream()
+                                                        .map(TransactionResponseBodyDto.Transaction::getTransactionAmount)
+                                                        .reduce(BigDecimal.ZERO, BigDecimal::add);
+
+                                        // We're walking in reverse so need to subtract debits and add
+                                        // credits
+                                        closingOverdraftBalance = closingOverdraftBalance
+                                                        .add(dailyCredit).subtract(dailyDebit);
+
+                                }
+                        } catch (Exception e) {
+                                log.error("Overdraft Accual | Error fetching transaction history for day: "
+                                                + startDate.toString(), e);
+                        }
+                return closingOverdraftBalance;
         }
 
         public EODLogDataDto initializeEODActivityLogging(EODRunTriggerDto eodRunTriggerDto,
