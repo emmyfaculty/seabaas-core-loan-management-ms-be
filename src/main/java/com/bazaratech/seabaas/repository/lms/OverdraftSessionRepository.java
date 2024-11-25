@@ -17,6 +17,8 @@ public interface OverdraftSessionRepository extends JpaRepository<OverdraftSessi
 
     List<OverdraftSessionModel> findAllByStatus(String status);
 
+    List<OverdraftSessionModel> findAllByStatusIn(List<String> statuses);
+
     //It should only be possible to have one overdraft session at any point in time
     Optional<OverdraftSessionModel> findTop1ByOverdraftIdAndStatusOrderByDateCreatedDesc(UUID id, String status);
 

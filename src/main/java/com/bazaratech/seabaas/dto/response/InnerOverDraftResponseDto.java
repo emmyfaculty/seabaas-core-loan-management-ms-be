@@ -5,6 +5,7 @@ import lombok.Setter;
 
 import java.math.BigDecimal;
 import java.sql.Timestamp;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.UUID;
 
@@ -35,14 +36,14 @@ import jakarta.persistence.Column;
         private Long daysLate;
         private BigDecimal penaltyDue;
         private String currency;
-        private LocalDateTime tenorDueDate;
+        private LocalDate tenorDueDate;
         private LoanTenorPeriod tenorPeriod;
         private Integer tenorValue;
         private OverdraftRolloverSpecificationEnum overdraftRolloverSpecification;
 
         private String accountName;
         private BigDecimal interestRate;
-        private LocalDateTime expiryDate;
+        private LocalDate expiryDate;
         private UUID initiatedById;
         private String initiatedByName;
         private UUID approvedById;

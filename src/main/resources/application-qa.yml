@@ -177,9 +177,9 @@ spring:
                 max-lifetime: 1800000
                 maximum-pool-size: 10
                 minimum-idle: 5
-            password: ${DB_PASSWORD:Branchdb65#er1}
-            url: jdbc:postgresql://${DB_HOST:172.20.110.23}:${DB_PORT:6432}/${DB_NAME:CAMS-Active_COA_JPDB}
-            username: ${DB_USER:cams_user}
+            password: ${CAMS_DB_PASSWORD:aoGKVTMd5o1MSTYI}
+            url: jdbc:postgresql://${CAMS_DB_HOST:172.20.110.40}:${CAMS_DB_PORT:6432}/${CAMS_DB_NAME:qa-centralaccountmanagementdb}
+            username: ${CAMS_DB_USER:centralaccountmanagement}
     jpa:
         hibernate:
             ddl-auto: none

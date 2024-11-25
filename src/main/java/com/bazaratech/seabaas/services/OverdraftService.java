@@ -96,7 +96,6 @@ public class OverdraftService {
     private final AccountManagementClient accountManagementClient;
     private final LoanDisbursementService loanDisbursementService;
     private final AccountRetrieverClient accountRetrieverClient;
-    private final CasaProductRetrieverClient casaProductRetrieverClient;
     private final ChargeDetailRetriever chargeDetailRetriever;
     private final TaxDetailRetriever taxDetailRetriever;
     private final ObjectMapper objectMapper;
@@ -125,7 +124,6 @@ public class OverdraftService {
         this.loanDisbursementService = loanDisbursementService;
         this.chargeDetailRetriever = chargeDetailRetriever;
         this.taxDetailRetriever = taxDetailRetriever;
-        this.casaProductRetrieverClient = casaProductRetrieverClient;
         this.commonUtil = commonUtil;
         this.camsOverdraftBalanceRepository = camsOverdraftBalanceRepository;
     }
@@ -181,6 +179,8 @@ public class OverdraftService {
                 throw new InternalErrorException("Overdraft contract already exists for account");
             }
 
+            //TODO: We need to know if this is used for renewing expired or closed contracts, otherwise we may create the possibility for multiple overdrafts on a single account.
+
             if (overdraftContractDto.getOverdraftLimit() == null
                     || BigDecimal.ZERO.equals(overdraftContractDto.getOverdraftLimit())) {
                 overdraftContractModel.setMaxPrincipalLimit(productResponseDto.getResponseData().getMaxLoanPrincipal());
@@ -215,13 +215,13 @@ public class OverdraftService {
             }
 
             if (overdraftContractDto.getExpiryDate() == null) {
-                overdraftContractModel.setExpiryDate(LocalDateTime.now().plusDays(365));
+                overdraftContractModel.setExpiryDate(LocalDate.now().plusDays(365));
             } else {
                 overdraftContractModel.setExpiryDate(overdraftContractDto.getExpiryDate());
             }
 
             int tenorDateOffset = getLoanTenorInDays(overdraftContractModel.getDueDateDuration());
-            overdraftContractModel.setTenorDate(LocalDateTime.now().plusDays(tenorDateOffset));
+            overdraftContractModel.setTenorDate(LocalDate.now().plusDays(tenorDateOffset));
 
             overdraftContractModel.setAccountNumber(overdraftContractDto.getAccountNumber());
             overdraftContractModel.setPenalRate(overdraftContractDto.getPenalRate());
@@ -232,7 +232,7 @@ public class OverdraftService {
             overdraftContractModel.setProductName(productResponseDto.getResponseData().getName());
             overdraftContractModel.setMinPrincipalLimit(productResponseDto.getResponseData().getMinLoanPrincipal());
             overdraftContractModel.setTotalPrincipal(BigDecimal.ZERO);
-            overdraftContractModel.setStatus(OverdraftContractStatus.INACTIVE);
+            overdraftContractModel.setStatus(OverdraftContractStatus.ACTIVE); // Overdrafts will now be active as default.
             overdraftContractModel.setCurrency(productResponseDto.getResponseData().getCurrency());
             overdraftContractModel.setDateCreated(new Timestamp(System.currentTimeMillis()));
             overdraftContractModel.setDateUpdated(new Timestamp(System.currentTimeMillis()));
@@ -362,7 +362,31 @@ public class OverdraftService {
                     // e.getLocalizedMessage());
                 }
 
-                return overdraftContractRepository.save(overdraftContractModel);
+                OverdraftContractModel savedOverdraftContractModel = overdraftContractRepository.save(overdraftContractModel);
+
+                // create overdraft session 
+                OverdraftSessionModel overdraftSessionModel = new OverdraftSessionModel();
+                overdraftSessionModel.setStatus(ACTIVE);
+                overdraftSessionModel.setDateCreated(new Timestamp(System.currentTimeMillis()));
+                overdraftSessionModel.setDateUpdated(new Timestamp(System.currentTimeMillis()));
+                overdraftSessionModel.setOverdraftId(savedOverdraftContractModel.getId());
+                overdraftSessionModel.setPrincipal(BigDecimal.ZERO);
+                overdraftSessionModel.setAccruedInterest(BigDecimal.ZERO);
+                overdraftSessionModel.setTaxesAndCharges(BigDecimal.ZERO);
+                overdraftSessionModel.setInterestPaid(BigDecimal.ZERO);
+                overdraftSessionModel.setPrincipalPaid(BigDecimal.ZERO);
+                overdraftSessionModel.setTaxesAndChargesPaid(BigDecimal.ZERO);
+                overdraftSessionModel.setPenalty(BigDecimal.ZERO);
+                overdraftSessionModel.setPenaltyPaid(BigDecimal.ZERO);
+                overdraftSessionModel.setDateCreated(new Timestamp(System.currentTimeMillis()));
+                        
+                BigDecimal dayDiff = CommonUtil.getTotalNumberOfDays(savedOverdraftContractModel.getDueDateDurationValue(),
+                        savedOverdraftContractModel.getDueDateDuration()); 
+                overdraftSessionModel.setDueDate(LocalDate.now().plusDays(dayDiff.longValue()));
+                overdraftSessionRepository.save(overdraftSessionModel);
+                
+                return savedOverdraftContractModel;
+
             } else {
                 // reverse journal transaction
                 throw new InternalErrorException(
@@ -398,11 +422,43 @@ public class OverdraftService {
                 overdraftContract.setMaxPrincipalLimit(overdraftContractDto.getOverdraftLimit());
             }
 
-            // update overdraft status to inactive if expired
-            if (overdraftContractDto.getExpiryDate() != null && overdraftContractDto.getExpiryDate().isBefore(LocalDateTime.now())) {
-                overdraftContract.setStatus(OverdraftContractStatus.INACTIVE);
-            } else {
-                overdraftContract.setStatus(overdraftContractModel.get().getStatus());
+            // let's re-activate every modified overdraft contract automatically, seems the manual reactivation end-point is not being used
+            if (!OverdraftContractStatus.ACTIVE.equals(overdraftContract.getStatus())) {
+                    BigDecimal currentOverDrawnBalance = camsOverdraftBalanceRepository.getCamsOverdraftBalance(overdraftContractModel.get().getAccountNumber()).getTotalAmount();
+
+                    overdraftContract.setStatus(OverdraftContractStatus.ACTIVE);
+
+                    Optional<OverdraftSessionModel> overdraftSessionOpt = overdraftSessionRepository.findTop1ByOverdraftIdOrderByDateCreatedDesc(overdraftContract.getId());
+
+                    if(overdraftSessionOpt.isPresent() && overdraftSessionOpt.get().getStatus().equals("ACTIVE")) {
+
+                        expireOldAndCreateNewOverdraftSession(overdraftContract, overdraftSessionOpt.get(),LocalDate.now());
+
+                    } else { //Create new overdraft session now if none is active at the moment
+                        // create overdraft session
+                        OverdraftSessionModel overdraftSessionModel = new OverdraftSessionModel();
+                        overdraftSessionModel.setStatus(ACTIVE);
+                        overdraftSessionModel.setDateCreated(new Timestamp(System.currentTimeMillis()));
+                        overdraftSessionModel.setDateUpdated(new Timestamp(System.currentTimeMillis()));
+                        overdraftSessionModel.setOverdraftId(overdraftContract.getId());
+                        overdraftSessionModel.setPrincipal(BigDecimal.ZERO);
+                        overdraftSessionModel.setAccruedInterest(BigDecimal.ZERO);
+                        overdraftSessionModel.setTaxesAndCharges(BigDecimal.ZERO);
+                        overdraftSessionModel.setInterestPaid(BigDecimal.ZERO);
+                        overdraftSessionModel.setPrincipalPaid(BigDecimal.ZERO);
+                        overdraftSessionModel.setTaxesAndChargesPaid(BigDecimal.ZERO);
+                        overdraftSessionModel.setPenalty(BigDecimal.ZERO);
+                        overdraftSessionModel.setPenaltyPaid(BigDecimal.ZERO);
+                        overdraftSessionModel.setDateCreated(new Timestamp(System.currentTimeMillis()));
+
+                        BigDecimal dayDiff = CommonUtil.getTotalNumberOfDays(overdraftContract.getDueDateDurationValue(),
+                                overdraftContract.getDueDateDuration());
+                        overdraftSessionModel.setDueDate(LocalDate.now().plusDays(dayDiff.longValue()));
+                        overdraftSessionRepository.save(overdraftSessionModel);
+                    }
+
+            }  else if (overdraftContractDto.getStatus() != null) {
+                overdraftContract.setStatus(overdraftContractDto.getStatus());
             }
 
             overdraftContract.setDueDateDurationValue(overdraftContractDto.getTenor());
@@ -525,7 +581,7 @@ public class OverdraftService {
                 log.error(
                         "cancelOverdraftContract | Overdraft cancellation failed. Overdraft contract {} has outstanding balance",
                         accountUUID);
-                throw new OutstandingBalanceException(String.format("Overdraft contract has outstanding balance: %.10f", overdraftContractModel.getMaxPrincipalLimit().subtract(accountValue.getOverDraftLimit())));
+                throw new OutstandingBalanceException(String.format("Overdraft contract has outstanding balance: %.2f", currentOverDrawnBalance));
             }
 
             // get active overdraft session and post interest + penalty repayment
@@ -533,8 +589,15 @@ public class OverdraftService {
                     .findTop1ByOverdraftIdAndStatusOrderByDateCreatedDesc(overdraftContractModel.getId(), ACTIVE).orElse(null);
 
             if (overdraftSessionModel != null) {
-                BigDecimal interest = overdraftSessionModel.getAccruedInterest();
-                BigDecimal penalty = overdraftSessionModel.getPenalty();
+                BigDecimal interest = overdraftSessionModel.getAccruedInterest() != null ? overdraftSessionModel.getAccruedInterest() : BigDecimal.ZERO;
+                BigDecimal penalty = overdraftSessionModel.getPenalty() != null ? overdraftSessionModel.getPenalty() : BigDecimal.ZERO;
+
+                if(accountValue.getAvailableBalance().compareTo(interest.add(penalty)) < 0) {
+                    log.error("cancelOverdraftContract | Overdraft cancellation failed. Customer account {} is not sufficiently funded to cover interest charges",
+                            accountUUID);
+                    throw new OutstandingBalanceException(String.format("customer account is not sufficiently funded to cover outstanding overdraft interest: %.2f and penalty charges: %.2f", interest, penalty));
+
+                }
 
                 if (interest.compareTo(BigDecimal.ZERO) > 0) {
                     try {
@@ -563,7 +626,7 @@ public class OverdraftService {
         } catch (Exception exception) {
             log.error("cancelOverdraftContract | Exception {}", exception.getLocalizedMessage());
             throw new InternalErrorException(
-                    "An exception occurred while retriving this account: Exception" + exception.getLocalizedMessage());
+                    "An exception occurred while cancelling overdraft on this account this account: Exception" + exception.getLocalizedMessage());
         }
 
         overdraftContractModel.setStatus(OverdraftContractStatus.CLOSED);
@@ -896,7 +959,7 @@ public class OverdraftService {
             overdraftSession.setPenaltyPaid(overdraftSession.getPenalty());
             overdraftSession.setPenalty(BigDecimal.ZERO);
 
-            overdraftSessionRepository.save(overdraftSession);
+            overdraftSession = overdraftSessionRepository.save(overdraftSession);
 
         }
 
@@ -916,9 +979,23 @@ public class OverdraftService {
                     .setInterestPaid(overdraftSession.getInterestPaid().add(overdraftSession.getAccruedInterest()));
             overdraftSession.setAccruedInterest(BigDecimal.ZERO);
 
+            overdraftSession = overdraftSessionRepository.save(overdraftSession);
+
+        }
+
+        BigDecimal currentOverDrawnBalance = camsOverdraftBalanceRepository
+                .getCamsOverdraftBalance(overdraftContract.getAccountNumber())
+                .getTotalAmount();
+
+        //If overdraft is expired and past rollover date, then after capitalization, we can close the session
+        if(coreBankingDate.isAfter(overdraftSession.getDueDate()) &&
+                CommonUtil.bigDecimalFuzzyCompare(currentOverDrawnBalance, BigDecimal.ZERO, BigDecimal.valueOf(0.01)) == 0) {
+            overdraftSession.setStatus("EXPIRED");
+
             overdraftSessionRepository.save(overdraftSession);
 
         }
+
     }
 
     public List<OverdraftSessionModel> getAllOverdraftSession(UUID accountUUID) {
@@ -1683,24 +1760,24 @@ public class OverdraftService {
             OverdraftContractModel overdraftContractModel) {
 
         // Fetch account details from CAMS
-        BigDecimal newOverDratLimitFromUpdateRequest = overdraftContractDto.getOverdraftLimit();
+        BigDecimal newOverdraftLimitFromUpdateRequest = overdraftContractDto.getOverdraftLimit();
 
-        if (newOverDratLimitFromUpdateRequest != null) {
+        if (newOverdraftLimitFromUpdateRequest != null) {
 
             AccountRetrieverResponseDto accountRetrieverResponseDto = commonUtil
                     .fetchAccountDetails(overdraftContractDto.getAccountNumber());
 
-            BigDecimal oldOverDraftLimit = overdraftContractModel.getMaxPrincipalLimit() == null ? BigDecimal.ZERO
+            BigDecimal oldOverdraftLimit = overdraftContractModel.getMaxPrincipalLimit() == null ? BigDecimal.ZERO
                     : overdraftContractModel.getMaxPrincipalLimit();
 
             // Check if the new overdraft limit is greater than the old overdraft limit
-            if (oldOverDraftLimit.compareTo(newOverDratLimitFromUpdateRequest) > 0) {
+            if (oldOverdraftLimit.compareTo(newOverdraftLimitFromUpdateRequest) > 0) {
                 BigDecimal currentOverDrawnBalance = camsOverdraftBalanceRepository.getCamsOverdraftBalance(overdraftContractDto.getAccountNumber()).getTotalAmount();
                 
-                if (currentOverDrawnBalance.compareTo(newOverDratLimitFromUpdateRequest) > 0) {
+                if (currentOverDrawnBalance.compareTo(newOverdraftLimitFromUpdateRequest) > 0) {
                     throw new BadRequestException(String.format(
                         "Cannot reduce overdraft limit to %.2f. Account has outstanding overdraft balance of %.2f",
-                        newOverDratLimitFromUpdateRequest,
+                            newOverdraftLimitFromUpdateRequest,
                         currentOverDrawnBalance
                     ));
                 }
@@ -1716,7 +1793,7 @@ public class OverdraftService {
                 accountUpdateRequestDto.setLedgerDescription("Overdraft Contract Modification");
                 accountUpdateRequestDto
                         .setApprovedBy(userProfileDto.getFirstname() + " " + userProfileDto.getLastname());
-                accountUpdateRequestDto.setOverdraftLimit(newOverDratLimitFromUpdateRequest);
+                accountUpdateRequestDto.setOverdraftLimit(newOverdraftLimitFromUpdateRequest);
 
                 // token = CommonUtil.prependBearerToAccessToken(token);
                 log.info("Overdraft Modification | Account Update Request: {}",
@@ -1743,4 +1820,36 @@ public class OverdraftService {
 
     }
 
+
+    public OverdraftSessionModel expireOldAndCreateNewOverdraftSession(OverdraftContractModel overdraftContract, OverdraftSessionModel overdraftSession, LocalDate renewalDate) {
+
+        overdraftSession.setStatus("EXPIRED");
+        overdraftSession = overdraftSessionRepository.save(overdraftSession);
+
+
+        OverdraftSessionModel newOverdraftSessionModel = new OverdraftSessionModel();
+        newOverdraftSessionModel.setOverdraftId(overdraftContract.getId());
+        newOverdraftSessionModel.setPrincipal(overdraftSession.getPrincipal());
+        newOverdraftSessionModel
+                .setAccruedInterest(
+                        overdraftSession.getAccruedInterest());
+        newOverdraftSessionModel.setPenalty(overdraftSession.getPenalty());
+        newOverdraftSessionModel
+                .setTaxesAndCharges(
+                        overdraftSession.getTaxesAndCharges());
+        BigDecimal dayDiff = CommonUtil.getTotalNumberOfDays(
+                overdraftContract.getDueDateDurationValue(),
+                overdraftContract.getDueDateDuration());
+        newOverdraftSessionModel
+                .setDueDate(renewalDate
+                        .plusDays(dayDiff.longValue()));
+        newOverdraftSessionModel.setStatus("ACTIVE");
+        newOverdraftSessionModel
+                .setDateCreated(new Timestamp(
+                        System.currentTimeMillis()));
+        newOverdraftSessionModel.setLastEodDate(renewalDate);
+        overdraftSession = overdraftSessionRepository.save(newOverdraftSessionModel);
+
+        return overdraftSession;
+    }
 }

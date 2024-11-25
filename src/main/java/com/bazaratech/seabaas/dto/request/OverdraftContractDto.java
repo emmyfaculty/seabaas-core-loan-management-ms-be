@@ -1,13 +1,16 @@
 package com.bazaratech.seabaas.dto.request;
 import java.math.BigDecimal;
+import java.time.LocalDate;
+
 import java.util.UUID;
 
 import java.time.LocalDateTime;
+import java.util.UUID;
 
 import com.bazaratech.seabaas.enums.LoanTenorPeriod;
+import com.bazaratech.seabaas.enums.OverdraftContractStatus;
 import com.bazaratech.seabaas.enums.OverdraftRolloverSpecificationEnum;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
-
 
 import jakarta.validation.constraints.NotNull;
 import lombok.Getter;
@@ -51,9 +54,11 @@ public class OverdraftContractDto {
     @NotNull(message = "Approved By Name cannot be null")
     private String approvedByName;
 
-    private LocalDateTime expiryDate;
+    private LocalDate expiryDate;
 
     private ChargeRequestDtoWrapper charges;
 
     private String CRMS;
+
+    private OverdraftContractStatus status;
 }

@@ -90,11 +90,11 @@ public class OverdraftContractModel {
 
     @Nullable
     @Column(name = "lm_expiry_date", nullable = true)
-    private LocalDateTime expiryDate;
+    private LocalDate expiryDate;
 
     @Nullable
     @Column(name = "lm_tenor_date", nullable = true)
-    private LocalDateTime tenorDate;
+    private LocalDate tenorDate;
 
     @Nullable
     @Column(name = "lm_initiated_by_id")
