@@ -583,12 +583,10 @@ public class CommonUtil {
                 if (accountdetails.getBody() == null || accountdetails.getBody().getValue() == null ||
                         accountdetails.getBody().getValue().getAvailableBalance() == null) {
                     log.error("Exception occurred while processing the account balance for loan account [{}] . Account response is missing account balance attribute", loanContract.getLoanAccount());
-                    throw new InternalErrorException("Exception occurred while processing the account balance for loan account [{"+loanContract.getLoanAccount()+"}] . Account response is missing account balance attribute");
                 }
                 sumOfContracts.add(accountdetails.getBody().getValue().getAvailableBalance());
             } catch (Exception e) {
                 log.error("CorporateLoanService | createLoanRequest | Exception Querying Loan Account: {}", e.getLocalizedMessage());
-                throw new InternalErrorException("An error occurred while fetching loan balance from the loan account. " + e.getLocalizedMessage());
             }
         }
         return sumOfContracts;
@@ -611,7 +609,7 @@ public class CommonUtil {
         return loanType != null && loanType.equals(LoanTypesEnum.OVERDRAFT);
     }
 
-    public LoanResponseBodyDto getLoanResponseBodyDto(LoanModel existingLoan) {
+    public LoanResponseBodyDto getLoanResponseBodyDto(LoanModel existingLoan, boolean fetchLoanContractBalance) {
         loanResponse = new LoanResponseBodyDto();
         loanResponse.setLoan(convertModelToDto(existingLoan));
         loanResponse.setLoanAccount(existingLoan.getLoanAccount());
@@ -635,7 +633,14 @@ public class CommonUtil {
         loanResponse.setLoanRequestType(existingLoan.getLoanRequestType());
         loanResponse.setCharges(chargeService.getAllChargesByLoanIdOrRequestId(existingLoan.getLoanId()));
         loanResponse.setDisbursementTranches(formulateDisbursementTrancheResponse(existingLoan.getLoanId(), Boolean.FALSE));
-        loanResponse.setLoanContracts(getLoanContractResponseBodyWrapperDto(existingLoan.getLoanId(), existingLoan.getPrincipal(), getSumOfLoanContractsByCreditLine(existingLoan.getLoanId())));
+
+        BigDecimal sumOfLoanContracts = BigDecimal.ZERO;
+        if (existingLoan.isCreditLine()) {
+            if (fetchLoanContractBalance) {
+                sumOfLoanContracts = getSumOfLoanContractsByCreditLine(existingLoan.getLoanId());
+            }
+            loanResponse.setLoanContracts(getLoanContractResponseBodyWrapperDto(existingLoan.getLoanId(), existingLoan.getPrincipal(), sumOfLoanContracts));
+        }
 
         try {
 
@@ -733,8 +738,6 @@ public class CommonUtil {
         loanResponse.setBookedDate(existingLoanRequest.getDateCreated());
         loanResponse.setSupportingDocuments(retrieveUploadedSupportingDoc(existingLoanRequest, token));
         loanResponse.setCharges(chargeService.getAllChargesByLoanIdOrRequestId(existingLoanRequest.getRequestId()));
-        if (LoanStatus.APPROVED.equals(existingLoanRequest.getStatus()))
-            loanResponse.setLoanContracts(getLoanContractResponseBodyWrapperDto(existingLoanRequest.getLoanId(), existingLoanRequest.getPrincipal(), getSumOfLoanContractsByCreditLine(existingLoanRequest.getLoanId())));
 
         try {
 
