@@ -167,7 +167,7 @@ public class EODService {
                                 if(overdraftInterestAccrual != null) {
                                         overdraftInterestAccrual.join();
                                 }
-                                eodOverdraftService.overdraftEODCapitalizationActivities(activeOverdraftContracts, eodRunTriggerOverdraftAccrual, false);
+                                eodOverdraftService.overdraftEODCapitalizationActivities(activeOverdraftContracts, eodRunTriggerOverdraftCapitalization, false);
                         }
 
                         // run loan performance classification for all loans after all processes
