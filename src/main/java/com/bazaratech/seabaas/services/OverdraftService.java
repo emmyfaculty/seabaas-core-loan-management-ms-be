@@ -1858,7 +1858,7 @@ public class OverdraftService {
         BigDecimal currentOverDrawnBalance = BigDecimal.ZERO;
 
         camsOverdraftBalanceRepository
-                .sumOfOverDraftAmountUsed(overdraftContract.getAccountNumber(),currentOverDrawnBalance);
+                .getCamsOverdraftBalance(overdraftContract.getAccountNumber(),currentOverDrawnBalance);
 
         return currentOverDrawnBalance;
     }
@@ -1869,7 +1869,7 @@ public class OverdraftService {
         BigDecimal currentOverDrawnBalance = BigDecimal.ZERO;
 
         camsOverdraftBalanceRepository
-                .sumOfOverDraftAmountUsed(accountNumber,currentOverDrawnBalance);
+                .getCamsOverdraftBalance(accountNumber,currentOverDrawnBalance);
 
         return currentOverDrawnBalance;
 

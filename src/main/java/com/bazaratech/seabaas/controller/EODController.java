@@ -60,9 +60,6 @@ public class EODController {
     private final OverdraftService overdraftService;
     private final CamsOverdraftBalanceRepository camsOverdraftBalanceRepository;
 
-    private final OverdraftService overdraftService;
-    private final CamsOverdraftBalanceRepository camsOverdraftBalanceRepository;
-
     private final CommonUtil commonUtil;
 
     @Qualifier("eodAsyncExecutor")

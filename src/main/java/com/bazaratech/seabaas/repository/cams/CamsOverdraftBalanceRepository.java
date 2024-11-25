@@ -13,7 +13,7 @@ import java.math.BigDecimal;
 
 @Repository
 public interface CamsOverdraftBalanceRepository extends JpaRepository<CamsOverdraftBalanceModel, Long> {
-    @Procedure(name = "SumOfOverDraftAmountUsed")
-    void sumOfOverDraftAmountUsed(@Param("accountnumber") String accountnumber, @Param("totalAmount") BigDecimal totalAmount);
+    @Procedure(name = "getCamsOverdraftBalance", procedureName="SumOfOverDraftAmountUsed")
+    void getCamsOverdraftBalance(@Param("accountnumber") String accountnumber, @Param("totalAmount") BigDecimal totalAmount);
 
 }
