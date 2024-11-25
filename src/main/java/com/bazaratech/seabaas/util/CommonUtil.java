@@ -588,7 +588,6 @@ public class CommonUtil {
                 sumOfContracts.add(accountdetails.getBody().getValue().getAvailableBalance());
             } catch (Exception e) {
                 log.error("CorporateLoanService | createLoanRequest | Exception Querying Loan Account: {}", e.getLocalizedMessage());
-
             }
         }
         return sumOfContracts;
@@ -635,7 +634,14 @@ public class CommonUtil {
         loanResponse.setLoanRequestType(existingLoan.getLoanRequestType());
         loanResponse.setCharges(chargeService.getAllChargesByLoanIdOrRequestId(existingLoan.getLoanId()));
         loanResponse.setDisbursementTranches(formulateDisbursementTrancheResponse(existingLoan.getLoanId(), Boolean.FALSE));
-        loanResponse.setLoanContracts(getLoanContractResponseBodyWrapperDto(existingLoan.getLoanId(), existingLoan.getPrincipal(), getSumOfLoanContractsByCreditLine(existingLoan.getLoanId())));
+
+        BigDecimal sumOfLoanContracts = BigDecimal.ZERO;
+        if (existingLoan.isCreditLine()) {
+            if (fetchLoanContractBalance) {
+                sumOfLoanContracts = getSumOfLoanContractsByCreditLine(existingLoan.getLoanId());
+            }
+            loanResponse.setLoanContracts(getLoanContractResponseBodyWrapperDto(existingLoan.getLoanId(), existingLoan.getPrincipal(), sumOfLoanContracts));
+        }
 
         BigDecimal sumOfLoanContracts = BigDecimal.ZERO;
         if (existingLoan.isCreditLine()) {
