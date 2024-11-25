@@ -2,7 +2,8 @@ package com.bazaratech.seabaas.util;
 
 import com.bazaratech.seabaas.enums.LoanActivityState;
 import com.bazaratech.seabaas.enums.RequestStatusEnum;
-import com.bazaratech.seabaas.model.LoanModel;
+import com.bazaratech.seabaas.model.lms.LoanModel;
+
 import jakarta.persistence.criteria.Predicate;
 import org.springframework.data.jpa.domain.Specification;
 

@@ -1,7 +1,8 @@
 package com.bazaratech.seabaas.dto.request;
 
 import com.bazaratech.seabaas.dto.LoanDto;
-import com.bazaratech.seabaas.model.LoanAssetModel;
+import com.bazaratech.seabaas.model.lms.LoanAssetModel;
+
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotNull;
 import lombok.Getter;

@@ -27,8 +27,32 @@ import com.bazaratech.seabaas.dto.response.*;
 import com.bazaratech.seabaas.enums.*;
 import com.bazaratech.seabaas.enums.NotificationEventType;
 import com.bazaratech.seabaas.exceptions.*;
-import com.bazaratech.seabaas.model.*;
-import com.bazaratech.seabaas.repository.*;
+import com.bazaratech.seabaas.model.lms.*;
+import com.bazaratech.seabaas.model.lms.AdditionalFacilityDetailsModel;
+import com.bazaratech.seabaas.model.lms.ConsumedPortfolioModel;
+import com.bazaratech.seabaas.model.lms.CustomerObligorLimitModel;
+import com.bazaratech.seabaas.model.lms.EmailNotification;
+import com.bazaratech.seabaas.model.lms.LoanActivityModel;
+import com.bazaratech.seabaas.model.lms.LoanAssetModel;
+import com.bazaratech.seabaas.model.lms.LoanModel;
+import com.bazaratech.seabaas.model.lms.LoanRepaymentScheduleModel;
+import com.bazaratech.seabaas.model.lms.LoanRequestModel;
+import com.bazaratech.seabaas.model.lms.LoanTranchModel;
+import com.bazaratech.seabaas.model.lms.OverdraftContractModel;
+import com.bazaratech.seabaas.model.lms.SupportingDocument;
+import com.bazaratech.seabaas.repository.lms.*;
+import com.bazaratech.seabaas.repository.lms.AdditionalFacilityDetailsRepo;
+import com.bazaratech.seabaas.repository.lms.ConsumedPortfolioRepo;
+import com.bazaratech.seabaas.repository.lms.CustomerObligorLimitRepository;
+import com.bazaratech.seabaas.repository.lms.EmailNotificationsRepository;
+import com.bazaratech.seabaas.repository.lms.LoanActivityRepository;
+import com.bazaratech.seabaas.repository.lms.LoanAssetRepository;
+import com.bazaratech.seabaas.repository.lms.LoanRepaymentScheduleRepository;
+import com.bazaratech.seabaas.repository.lms.LoanRepository;
+import com.bazaratech.seabaas.repository.lms.LoanRequestRepository;
+import com.bazaratech.seabaas.repository.lms.LoanTranchRepository;
+import com.bazaratech.seabaas.repository.lms.OverdraftContractRepository;
+import com.bazaratech.seabaas.repository.lms.SupportingDocumentRepository;
 import com.bazaratech.seabaas.services.ChargeService;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonNode;
@@ -45,7 +69,7 @@ import io.netty.util.internal.StringUtil;
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.apache.commons.lang.StringUtils;
+import org.apache.commons.lang3.StringUtils;
 import org.jetbrains.annotations.Nullable;
 import org.json.JSONObject;
 import org.modelmapper.ModelMapper;
@@ -611,6 +635,7 @@ public class CommonUtil {
         loanResponse.setLoanRequestType(existingLoan.getLoanRequestType());
         loanResponse.setCharges(chargeService.getAllChargesByLoanIdOrRequestId(existingLoan.getLoanId()));
         loanResponse.setDisbursementTranches(formulateDisbursementTrancheResponse(existingLoan.getLoanId(), Boolean.FALSE));
+        loanResponse.setLoanContracts(getLoanContractResponseBodyWrapperDto(existingLoan.getLoanId(), existingLoan.getPrincipal(), getSumOfLoanContractsByCreditLine(existingLoan.getLoanId())));
 
         try {
 
@@ -644,41 +669,39 @@ public class CommonUtil {
         } catch (Exception e) {
             log.error("CommonUtil | getLoanResponseBodyDto | additionalFacilityDetailsRepo | Exception: {}", e.getLocalizedMessage());
         }
-
-        try {
-            BigDecimal sumOfApprovedLoanContracts = getSumOfLoanContractsByCreditLine(existingLoan.getLoanId());
-            loanResponse.setLoanContracts(getLoanContractResponseBodyWrapperDto(existingLoan, sumOfApprovedLoanContracts));
-        } catch (Exception exception) {
-            log.error("CommonUtil | getLoanResponseBodyDto | adding loan contracts to LoanResponseBody | Exception: {}", exception.getLocalizedMessage());
-        }
         return loanResponse;
     }
 
-    public LoanContractResponseBodyWrapperDto getLoanContractResponseBodyWrapperDto(LoanModel existingLoan, BigDecimal sumOfApprovedLoanContracts) {
+    public LoanContractResponseBodyWrapperDto getLoanContractResponseBodyWrapperDto(UUID loanId, BigDecimal principal, BigDecimal sumOfApprovedLoanContracts) {
 
-        List<LoanModel> loanContracts = loanRepository.findAllByCreditLineId(existingLoan.getLoanId());
-        List<LoanRequestModel> loanRequestContracts = loanRequestRepository.findAllByCreditLineIdAndLoanRequestType(existingLoan.getLoanId(), LoanRequestType.BOOKING);
+        try {
+            List<LoanModel> loanContracts = loanRepository.findAllByCreditLineId(loanId);
+            List<LoanRequestModel> loanRequestContracts = loanRequestRepository.findAllByCreditLineIdAndLoanRequestType(loanId, LoanRequestType.BOOKING);
 
-        List<LoanContractResponseBodyDto> loanContractResponseBodyWrapperDtoList = Stream.concat(
-                loanContracts.stream()
-                        .map(loanContractModel -> {
-                            LoanContractResponseBodyDto loanContractResponseBody = new LoanContractResponseBodyDto();
-                            BeanUtils.copyProperties(loanContractModel, loanContractResponseBody);
-                            return loanContractResponseBody;
-                        }),
-                loanRequestContracts.stream()
-                        .map(loanRequestModel -> {
-                            LoanContractResponseBodyDto loanContractResponseBody = new LoanContractResponseBodyDto();
-                            BeanUtils.copyProperties(loanRequestModel, loanContractResponseBody);
-                            return loanContractResponseBody;
-                        })).collect(Collectors.toList());
+            List<LoanContractResponseBodyDto> loanContractResponseBodyWrapperDtoList = Stream.concat(
+                    loanContracts.stream()
+                            .map(loanContractModel -> {
+                                LoanContractResponseBodyDto loanContractResponseBody = new LoanContractResponseBodyDto();
+                                BeanUtils.copyProperties(loanContractModel, loanContractResponseBody);
+                                return loanContractResponseBody;
+                            }),
+                    loanRequestContracts.stream()
+                            .map(loanRequestModel -> {
+                                LoanContractResponseBodyDto loanContractResponseBody = new LoanContractResponseBodyDto();
+                                BeanUtils.copyProperties(loanRequestModel, loanContractResponseBody);
+                                return loanContractResponseBody;
+                            })).collect(Collectors.toList());
 
-        LoanContractResponseBodyWrapperDto loanContractResponseBodyWrapper = new LoanContractResponseBodyWrapperDto();
-        loanContractResponseBodyWrapper.setLoanContracts(loanContractResponseBodyWrapperDtoList);
-        loanContractResponseBodyWrapper.setGlobalLimit(existingLoan.getPrincipal());
-        loanContractResponseBodyWrapper.setOutstandingBalance(existingLoan.getPrincipal().subtract(sumOfApprovedLoanContracts));
-        loanContractResponseBodyWrapper.setTotalApprovedAmount(sumOfApprovedLoanContracts);
-        return loanContractResponseBodyWrapper;
+            LoanContractResponseBodyWrapperDto loanContractResponseBodyWrapper = new LoanContractResponseBodyWrapperDto();
+            loanContractResponseBodyWrapper.setLoanContracts(loanContractResponseBodyWrapperDtoList);
+            loanContractResponseBodyWrapper.setGlobalLimit(principal);
+            loanContractResponseBodyWrapper.setOutstandingBalance(principal.subtract(sumOfApprovedLoanContracts));
+            loanContractResponseBodyWrapper.setTotalApprovedAmount(sumOfApprovedLoanContracts);
+            return loanContractResponseBodyWrapper;
+        } catch (Exception exception) {
+            log.error("CommonUtil | getLoanContractResponseBodyWrapperDto | Exception: {}", exception.getLocalizedMessage());
+            return null;
+        }
     }
 
     public LoanResponseBodyDto getLoanResponseBodyDto(LoanRequestModel existingLoanRequest, boolean skipCollateraObjects) {
@@ -710,6 +733,9 @@ public class CommonUtil {
         loanResponse.setBookedDate(existingLoanRequest.getDateCreated());
         loanResponse.setSupportingDocuments(retrieveUploadedSupportingDoc(existingLoanRequest, token));
         loanResponse.setCharges(chargeService.getAllChargesByLoanIdOrRequestId(existingLoanRequest.getRequestId()));
+        if (LoanStatus.APPROVED.equals(existingLoanRequest.getStatus()))
+            loanResponse.setLoanContracts(getLoanContractResponseBodyWrapperDto(existingLoanRequest.getLoanId(), existingLoanRequest.getPrincipal(), getSumOfLoanContractsByCreditLine(existingLoanRequest.getLoanId())));
+
         try {
 
             if(!skipCollateraObjects) {
@@ -1758,6 +1784,7 @@ public class CommonUtil {
         // If not approximately equal, do a regular compare
         return value1.compareTo(value2);
     }
+    
     public static LocalDate getLocalDate(Timestamp timestamp){
         try {
             return timestamp.toInstant().atZone(ZoneId.systemDefault()).toLocalDate();

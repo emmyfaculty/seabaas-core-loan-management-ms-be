@@ -4,7 +4,7 @@ import com.bazaratech.seabaas.dto.request.RequestBodyWrapperDto;
 import com.bazaratech.seabaas.dto.response.InterestRateHistoryResponseDto;
 import com.bazaratech.seabaas.dto.response.ResponseBodyWrapperDto;
 import com.bazaratech.seabaas.dto.response.ResponseStatusDto;
-import com.bazaratech.seabaas.model.FloatingInterestDetailsModel;
+import com.bazaratech.seabaas.model.lms.FloatingInterestDetailsModel;
 import com.bazaratech.seabaas.services.FloatingInterestService;
 import com.bazaratech.seabaas.services.InterestRateHistoryService;
 import io.swagger.v3.oas.annotations.Operation;

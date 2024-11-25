@@ -5,10 +5,11 @@ import com.bazaratech.seabaas.dto.response.InterestRateHistoryResponseDto;
 import com.bazaratech.seabaas.dto.response.ResponseBodyWrapperDto;
 import com.bazaratech.seabaas.enums.LoanStatus;
 import com.bazaratech.seabaas.enums.RequestStatusEnum;
-import com.bazaratech.seabaas.model.FloatingInterestDetailsModel;
-import com.bazaratech.seabaas.model.InterestRateHistoryModel;
-import com.bazaratech.seabaas.repository.FloatingInterestDetailsRepository;
-import com.bazaratech.seabaas.repository.InterestRateHistoryRepository;
+import com.bazaratech.seabaas.model.lms.FloatingInterestDetailsModel;
+import com.bazaratech.seabaas.model.lms.InterestRateHistoryModel;
+import com.bazaratech.seabaas.repository.lms.FloatingInterestDetailsRepository;
+import com.bazaratech.seabaas.repository.lms.InterestRateHistoryRepository;
+
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.BeanUtils;
 import org.springframework.stereotype.Service;
