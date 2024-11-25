@@ -1,5 +1,6 @@
 package com.bazaratech.seabaas.controller;
 
+
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.ArrayList;
@@ -41,6 +42,10 @@ import com.bazaratech.seabaas.repository.lms.EODRepaymentRecordRepository;
 import com.bazaratech.seabaas.repository.lms.LoanRepaymentScheduleRepository;
 import com.bazaratech.seabaas.repository.lms.LoanRepository;
 import com.bazaratech.seabaas.repository.lms.OverdraftContractRepository;
+import com.bazaratech.seabaas.services.EODInterestAccrualService;
+import com.bazaratech.seabaas.services.EODLoanRepaymentService;
+import com.bazaratech.seabaas.services.EODOverdraftService;
+import com.bazaratech.seabaas.services.EODService;
 import com.bazaratech.seabaas.util.CommonUtil;
 
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -63,6 +68,7 @@ public class EODController {
     private final EODRepaymentRecordRepository eodRepaymentRecordRepository;
     private final OverdraftContractRepository overdraftContractRepository;
     private final EODOverdraftService eodOverdraftService;
+    private final CamsOverdraftBalanceRepository camsOverdraftBalanceRepository;
 
     private final OverdraftService overdraftService;
     private final CamsOverdraftBalanceRepository camsOverdraftBalanceRepository;

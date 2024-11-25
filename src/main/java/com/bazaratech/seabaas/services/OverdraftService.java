@@ -1772,6 +1772,7 @@ public class OverdraftService {
             // Check if the new overdraft limit is greater than the old overdraft limit
             if (oldOverdraftLimit.compareTo(newOverdraftLimitFromUpdateRequest) > 0) {
                 BigDecimal currentOverDrawnBalance = getAccountOverdraftBalance(overdraftContractModel);
+
                 
                 if (currentOverDrawnBalance.compareTo(newOverdraftLimitFromUpdateRequest) > 0) {
                     throw new BadRequestException(String.format(
