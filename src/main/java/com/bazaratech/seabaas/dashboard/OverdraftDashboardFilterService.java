@@ -30,10 +30,7 @@ import jakarta.servlet.http.HttpServletRequest;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.Page;
-import org.springframework.data.domain.PageImpl;
-import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
-import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import java.sql.Timestamp;
 import java.time.LocalDate;
@@ -43,12 +40,9 @@ import java.time.OffsetDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.Arrays;
-import java.util.Comparator;
 import java.util.HashMap;
-import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 import java.util.UUID;
 
 import static com.bazaratech.seabaas.util.DashboardFiltersCommonUtil.applyFilters;
@@ -99,7 +93,7 @@ public class OverdraftDashboardFilterService {
 
         Page<LoanResponseBodyDto> loans = loanRepository.findAllByLastModifiedDateBetweenAndRequestStatusAndLoanTypeNameInOrderByDateCreatedDesc(fromDate, toDate, RequestStatusEnum.ACTIVE, pageable,LOAN_TYPES)
                 .map(model -> {
-                    loanResponse = commonUtil.getLoanResponseBodyDto(model);
+                    loanResponse = commonUtil.getLoanResponseBodyDto(model, false);
                     return loanResponse;
                 });
         systemsAuditUtil.populateSuccessCall(auditLogPublisherService, "",""
@@ -156,7 +150,7 @@ public class OverdraftDashboardFilterService {
             loansPage = applyLoanRecordFiltersOnClassification(
                 activityStates, productIds, branch, approvedBy, createdBy, startDate, endDate, acctOrLoanAcctNo, pageable);
 
-        Page<LoanResponseBodyDto> loanDtoPage = loansPage.map(commonUtil::getLoanResponseBodyDto);
+        Page<LoanResponseBodyDto> loanDtoPage = loansPage.map(existingLoan -> commonUtil.getLoanResponseBodyDto(existingLoan, false));
 
         // Populate audit log
         systemsAuditUtil.populateSuccessCall(
