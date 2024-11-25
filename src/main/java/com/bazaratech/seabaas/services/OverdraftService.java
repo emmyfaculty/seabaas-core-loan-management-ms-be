@@ -1772,7 +1772,6 @@ public class OverdraftService {
             // Check if the new overdraft limit is greater than the old overdraft limit
             if (oldOverdraftLimit.compareTo(newOverdraftLimitFromUpdateRequest) > 0) {
                 BigDecimal currentOverDrawnBalance = getAccountOverdraftBalance(overdraftContractModel);
-
                 
                 if (currentOverDrawnBalance.compareTo(newOverdraftLimitFromUpdateRequest) > 0) {
                     throw new BadRequestException(String.format(
@@ -1855,27 +1854,24 @@ public class OverdraftService {
 
     @Transactional
     public BigDecimal getAccountOverdraftBalance(OverdraftContractModel overdraftContract) {
-        return BigDecimal.valueOf(1000000);
 
-        /*
         BigDecimal currentOverDrawnBalance = BigDecimal.ZERO;
 
         camsOverdraftBalanceRepository
                 .sumOfOverDraftAmountUsed(overdraftContract.getAccountNumber(),currentOverDrawnBalance);
 
-        return currentOverDrawnBalance; */
+        return currentOverDrawnBalance;
     }
 
     @Transactional
     public BigDecimal getAccountOverdraftBalance(String accountNumber) {
-        return BigDecimal.valueOf(1000000);
 
-        /*
         BigDecimal currentOverDrawnBalance = BigDecimal.ZERO;
 
         camsOverdraftBalanceRepository
                 .sumOfOverDraftAmountUsed(accountNumber,currentOverDrawnBalance);
 
-        return currentOverDrawnBalance;*/
+        return currentOverDrawnBalance;
+
     }
 }

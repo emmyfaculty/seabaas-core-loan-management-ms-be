@@ -727,7 +727,6 @@ public class EODOverdraftService {
                 // check if overdraft contract is inactive and has no outstanding balance then
                 // make overdraft session inactive
 
-
                 BigDecimal currentOverDraftBalance = overdraftService.getAccountOverdraftBalance(overdraftContract.getAccountNumber());
 
                 if (CommonUtil.bigDecimalFuzzyCompare(currentOverDraftBalance, BigDecimal.ZERO, BigDecimal.valueOf(0.01)) == 0) {

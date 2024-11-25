@@ -1,6 +1,5 @@
 package com.bazaratech.seabaas.controller;
 
-
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.ArrayList;
@@ -18,14 +17,7 @@ import org.springframework.core.task.AsyncTaskExecutor;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.WebDataBinder;
-import org.springframework.web.bind.annotation.CrossOrigin;
-import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.InitBinder;
-import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RequestHeader;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.bind.annotation.*;
 
 import com.bazaratech.seabaas.client.user.RetrieveUserDetailsService;
 import com.bazaratech.seabaas.dto.request.EODRunTriggerDto;
@@ -42,10 +34,6 @@ import com.bazaratech.seabaas.repository.lms.EODRepaymentRecordRepository;
 import com.bazaratech.seabaas.repository.lms.LoanRepaymentScheduleRepository;
 import com.bazaratech.seabaas.repository.lms.LoanRepository;
 import com.bazaratech.seabaas.repository.lms.OverdraftContractRepository;
-import com.bazaratech.seabaas.services.EODInterestAccrualService;
-import com.bazaratech.seabaas.services.EODLoanRepaymentService;
-import com.bazaratech.seabaas.services.EODOverdraftService;
-import com.bazaratech.seabaas.services.EODService;
 import com.bazaratech.seabaas.util.CommonUtil;
 
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -68,6 +56,8 @@ public class EODController {
     private final EODRepaymentRecordRepository eodRepaymentRecordRepository;
     private final OverdraftContractRepository overdraftContractRepository;
     private final EODOverdraftService eodOverdraftService;
+
+    private final OverdraftService overdraftService;
     private final CamsOverdraftBalanceRepository camsOverdraftBalanceRepository;
 
     private final OverdraftService overdraftService;
@@ -172,10 +162,11 @@ public class EODController {
         return response;
     }
 
-    @GetMapping(value = "/get-cams-overdraft-balance", produces = MediaType.APPLICATION_JSON_VALUE)
+    @GetMapping(value = "/get-cams-overdraft-balance/{accountNumber}", produces = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<BigDecimal> getCamsOverdraftBalance(
-            HttpServletRequest httpServletRequest) {
-        return ResponseEntity.ok(overdraftService.getAccountOverdraftBalance("0062106723"));
+            HttpServletRequest httpServletRequest, @PathVariable String accountNumber) {
+        // -0062106723
+        return ResponseEntity.ok(overdraftService.getAccountOverdraftBalance(accountNumber));
     }
 
 }
