@@ -17,12 +17,12 @@ import com.bazaratech.seabaas.enums.LoanFilterRequestStatus;
 import com.bazaratech.seabaas.enums.LoanTypesEnum;
 import com.bazaratech.seabaas.enums.RecordsBranchEnum;
 import com.bazaratech.seabaas.enums.RequestStatusEnum;
-import com.bazaratech.seabaas.model.LoanModel;
-import com.bazaratech.seabaas.model.LoanRequestModel;
-import com.bazaratech.seabaas.model.criteriaquery.ApplicationStageCountCriteria;
-import com.bazaratech.seabaas.repository.LoanActivityRepository;
-import com.bazaratech.seabaas.repository.LoanRepository;
-import com.bazaratech.seabaas.repository.LoanRequestRepository;
+import com.bazaratech.seabaas.model.lms.LoanModel;
+import com.bazaratech.seabaas.model.lms.LoanRequestModel;
+import com.bazaratech.seabaas.model.lms.criteriaquery.ApplicationStageCountCriteria;
+import com.bazaratech.seabaas.repository.lms.LoanActivityRepository;
+import com.bazaratech.seabaas.repository.lms.LoanRepository;
+import com.bazaratech.seabaas.repository.lms.LoanRequestRepository;
 import com.bazaratech.seabaas.util.CommonUtil;
 import com.bazaratech.seabaas.util.DashboardFiltersCommonUtil;
 import com.bazaratech.seabaas.util.SystemsAuditUtil;
@@ -30,10 +30,7 @@ import jakarta.servlet.http.HttpServletRequest;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.Page;
-import org.springframework.data.domain.PageImpl;
-import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
-import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import java.sql.Timestamp;
 import java.time.LocalDate;
@@ -43,12 +40,9 @@ import java.time.OffsetDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.Arrays;
-import java.util.Comparator;
 import java.util.HashMap;
-import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 import java.util.UUID;
 import static com.bazaratech.seabaas.util.DashboardFiltersCommonUtil.applyFilters;
 import static com.bazaratech.seabaas.util.DashboardFiltersCommonUtil.applyLoanRecordFilters;
@@ -96,7 +90,7 @@ public class CorporateDashboardFilterService {
 
         Page<LoanResponseBodyDto> loans = loanRepository.findAllByLastModifiedDateBetweenAndRequestStatusAndLoanTypeNameInOrderByDateCreatedDesc(fromDate, toDate, RequestStatusEnum.ACTIVE, pageable,LOAN_TYPES)
                 .map(model -> {
-                    loanResponse = commonUtil.getLoanResponseBodyDto(model);
+                    loanResponse = commonUtil.getLoanResponseBodyDto(model, false);
                     return loanResponse;
                 });
         systemsAuditUtil.populateSuccessCall(auditLogPublisherService, "",""
@@ -153,7 +147,7 @@ public class CorporateDashboardFilterService {
             loansPage = applyLoanRecordFiltersOnClassification(
                     activityStates, productIds, branch, approvedBy, createdBy, startDate, endDate, acctOrLoanAcctNo, pageable);
 
-        Page<LoanResponseBodyDto> loanDtoPage = loansPage.map(commonUtil::getLoanResponseBodyDto);
+        Page<LoanResponseBodyDto> loanDtoPage = loansPage.map(existingLoan -> commonUtil.getLoanResponseBodyDto(existingLoan, false));
 
         systemsAuditUtil.populateSuccessCall(
                 auditLogPublisherService, "", "", startTime, "dashboard-loan-record-filters",

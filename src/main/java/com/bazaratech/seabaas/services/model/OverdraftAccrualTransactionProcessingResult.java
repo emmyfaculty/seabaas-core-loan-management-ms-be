@@ -1,11 +1,12 @@
 package com.bazaratech.seabaas.services.model;
 
-import com.bazaratech.seabaas.model.OverdraftContractModel;
 import lombok.*;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
+
+import com.bazaratech.seabaas.model.lms.OverdraftContractModel;
 
 @Getter
 @Setter

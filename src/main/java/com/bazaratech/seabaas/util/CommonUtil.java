@@ -27,8 +27,32 @@ import com.bazaratech.seabaas.dto.response.*;
 import com.bazaratech.seabaas.enums.*;
 import com.bazaratech.seabaas.enums.NotificationEventType;
 import com.bazaratech.seabaas.exceptions.*;
-import com.bazaratech.seabaas.model.*;
-import com.bazaratech.seabaas.repository.*;
+import com.bazaratech.seabaas.model.lms.*;
+import com.bazaratech.seabaas.model.lms.AdditionalFacilityDetailsModel;
+import com.bazaratech.seabaas.model.lms.ConsumedPortfolioModel;
+import com.bazaratech.seabaas.model.lms.CustomerObligorLimitModel;
+import com.bazaratech.seabaas.model.lms.EmailNotification;
+import com.bazaratech.seabaas.model.lms.LoanActivityModel;
+import com.bazaratech.seabaas.model.lms.LoanAssetModel;
+import com.bazaratech.seabaas.model.lms.LoanModel;
+import com.bazaratech.seabaas.model.lms.LoanRepaymentScheduleModel;
+import com.bazaratech.seabaas.model.lms.LoanRequestModel;
+import com.bazaratech.seabaas.model.lms.LoanTranchModel;
+import com.bazaratech.seabaas.model.lms.OverdraftContractModel;
+import com.bazaratech.seabaas.model.lms.SupportingDocument;
+import com.bazaratech.seabaas.repository.lms.*;
+import com.bazaratech.seabaas.repository.lms.AdditionalFacilityDetailsRepo;
+import com.bazaratech.seabaas.repository.lms.ConsumedPortfolioRepo;
+import com.bazaratech.seabaas.repository.lms.CustomerObligorLimitRepository;
+import com.bazaratech.seabaas.repository.lms.EmailNotificationsRepository;
+import com.bazaratech.seabaas.repository.lms.LoanActivityRepository;
+import com.bazaratech.seabaas.repository.lms.LoanAssetRepository;
+import com.bazaratech.seabaas.repository.lms.LoanRepaymentScheduleRepository;
+import com.bazaratech.seabaas.repository.lms.LoanRepository;
+import com.bazaratech.seabaas.repository.lms.LoanRequestRepository;
+import com.bazaratech.seabaas.repository.lms.LoanTranchRepository;
+import com.bazaratech.seabaas.repository.lms.OverdraftContractRepository;
+import com.bazaratech.seabaas.repository.lms.SupportingDocumentRepository;
 import com.bazaratech.seabaas.services.ChargeService;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonNode;
@@ -45,7 +69,7 @@ import io.netty.util.internal.StringUtil;
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.apache.commons.lang.StringUtils;
+import org.apache.commons.lang3.StringUtils;
 import org.jetbrains.annotations.Nullable;
 import org.json.JSONObject;
 import org.modelmapper.ModelMapper;
@@ -559,12 +583,10 @@ public class CommonUtil {
                 if (accountdetails.getBody() == null || accountdetails.getBody().getValue() == null ||
                         accountdetails.getBody().getValue().getAvailableBalance() == null) {
                     log.error("Exception occurred while processing the account balance for loan account [{}] . Account response is missing account balance attribute", loanContract.getLoanAccount());
-                    throw new InternalErrorException("Exception occurred while processing the account balance for loan account [{"+loanContract.getLoanAccount()+"}] . Account response is missing account balance attribute");
                 }
                 sumOfContracts.add(accountdetails.getBody().getValue().getAvailableBalance());
             } catch (Exception e) {
                 log.error("CorporateLoanService | createLoanRequest | Exception Querying Loan Account: {}", e.getLocalizedMessage());
-                throw new InternalErrorException("An error occurred while fetching loan balance from the loan account. " + e.getLocalizedMessage());
             }
         }
         return sumOfContracts;
@@ -587,7 +609,7 @@ public class CommonUtil {
         return loanType != null && loanType.equals(LoanTypesEnum.OVERDRAFT);
     }
 
-    public LoanResponseBodyDto getLoanResponseBodyDto(LoanModel existingLoan) {
+    public LoanResponseBodyDto getLoanResponseBodyDto(LoanModel existingLoan, boolean fetchLoanContractBalance) {
         loanResponse = new LoanResponseBodyDto();
         loanResponse.setLoan(convertModelToDto(existingLoan));
         loanResponse.setLoanAccount(existingLoan.getLoanAccount());
@@ -611,7 +633,14 @@ public class CommonUtil {
         loanResponse.setLoanRequestType(existingLoan.getLoanRequestType());
         loanResponse.setCharges(chargeService.getAllChargesByLoanIdOrRequestId(existingLoan.getLoanId()));
         loanResponse.setDisbursementTranches(formulateDisbursementTrancheResponse(existingLoan.getLoanId(), Boolean.FALSE));
-        loanResponse.setLoanContracts(getLoanContractResponseBodyWrapperDto(existingLoan.getLoanId(), existingLoan.getPrincipal(), getSumOfLoanContractsByCreditLine(existingLoan.getLoanId())));
+
+        BigDecimal sumOfLoanContracts = BigDecimal.ZERO;
+        if (existingLoan.isCreditLine()) {
+            if (fetchLoanContractBalance) {
+                sumOfLoanContracts = getSumOfLoanContractsByCreditLine(existingLoan.getLoanId());
+            }
+            loanResponse.setLoanContracts(getLoanContractResponseBodyWrapperDto(existingLoan.getLoanId(), existingLoan.getPrincipal(), sumOfLoanContracts));
+        }
 
         try {
 
@@ -709,8 +738,6 @@ public class CommonUtil {
         loanResponse.setBookedDate(existingLoanRequest.getDateCreated());
         loanResponse.setSupportingDocuments(retrieveUploadedSupportingDoc(existingLoanRequest, token));
         loanResponse.setCharges(chargeService.getAllChargesByLoanIdOrRequestId(existingLoanRequest.getRequestId()));
-        if (LoanStatus.APPROVED.equals(existingLoanRequest.getStatus()))
-            loanResponse.setLoanContracts(getLoanContractResponseBodyWrapperDto(existingLoanRequest.getLoanId(), existingLoanRequest.getPrincipal(), getSumOfLoanContractsByCreditLine(existingLoanRequest.getLoanId())));
 
         try {
 
@@ -1760,6 +1787,7 @@ public class CommonUtil {
         // If not approximately equal, do a regular compare
         return value1.compareTo(value2);
     }
+    
     public static LocalDate getLocalDate(Timestamp timestamp){
         try {
             return timestamp.toInstant().atZone(ZoneId.systemDefault()).toLocalDate();

@@ -2,11 +2,11 @@ package com.bazaratech.seabaas.batch.portifolio;
 
 import com.bazaratech.seabaas.client.account.retriever.AccountRetrieverClient;
 import com.bazaratech.seabaas.client.account.retriever.AccountRetrieverResponseDto;
-import com.bazaratech.seabaas.model.ConsumedPortfolioModel;
-import com.bazaratech.seabaas.model.LoanModel;
-import com.bazaratech.seabaas.repository.ConsumedPortfolioRepo;
-import com.bazaratech.seabaas.repository.LoanRepository;
-import com.bazaratech.seabaas.repository.LoanRequestRepository;
+import com.bazaratech.seabaas.model.lms.ConsumedPortfolioModel;
+import com.bazaratech.seabaas.model.lms.LoanModel;
+import com.bazaratech.seabaas.repository.lms.ConsumedPortfolioRepo;
+import com.bazaratech.seabaas.repository.lms.LoanRepository;
+import com.bazaratech.seabaas.repository.lms.LoanRequestRepository;
 import com.bazaratech.seabaas.util.CommonUtil;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.SneakyThrows;

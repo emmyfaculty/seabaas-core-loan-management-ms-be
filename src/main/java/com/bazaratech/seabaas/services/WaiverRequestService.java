@@ -3,8 +3,9 @@ package com.bazaratech.seabaas.services;
 import com.bazaratech.seabaas.dto.response.ResponseBodyWrapperDto;
 import com.bazaratech.seabaas.dto.response.ResponseStatusDto;
 import com.bazaratech.seabaas.dto.response.WaiverRequestResponseDto;
-import com.bazaratech.seabaas.model.WaiverRequestModel;
-import com.bazaratech.seabaas.repository.WaiverRequestRepository;
+import com.bazaratech.seabaas.model.lms.WaiverRequestModel;
+import com.bazaratech.seabaas.repository.lms.WaiverRequestRepository;
+
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.modelmapper.ModelMapper;

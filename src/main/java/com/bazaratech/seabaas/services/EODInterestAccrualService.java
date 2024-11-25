@@ -1,29 +1,80 @@
 package com.bazaratech.seabaas.services;
 
+import java.math.BigDecimal;
+import java.math.RoundingMode;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.temporal.ChronoUnit;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Optional;
+import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
+import java.util.stream.Collectors;
+
+import org.apache.commons.lang3.StringUtils;
+import org.jetbrains.annotations.NotNull;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.beans.BeanUtils;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.core.task.AsyncTaskExecutor;
+import org.springframework.http.ResponseEntity;
+import org.springframework.stereotype.Service;
+
 import com.bazaratech.seabaas.client.account.management.AccountManagementClient;
 import com.bazaratech.seabaas.client.account.retriever.AccountRetrieverClient;
 import com.bazaratech.seabaas.client.account.retriever.AccountRetrieverResponseDto;
-import com.bazaratech.seabaas.client.product.RetrieveProductCreditFactoryDetails;
-import com.bazaratech.seabaas.client.eod.EndofCycleNotification.EODActivityEndNotificationClient;
 import com.bazaratech.seabaas.client.eod.ActivityLogging.EODActivityLoggingClient;
+import com.bazaratech.seabaas.client.eod.EndofCycleNotification.EODActivityEndNotificationClient;
+import com.bazaratech.seabaas.client.product.RetrieveProductCreditFactoryDetails;
 import com.bazaratech.seabaas.dto.AccountingEntryDto;
 import com.bazaratech.seabaas.dto.ProductResponseDto;
-import com.bazaratech.seabaas.dto.request.*;
+import com.bazaratech.seabaas.dto.request.EODAccrualLogObjectDto;
+import com.bazaratech.seabaas.dto.request.EODEndNotificationDto;
+import com.bazaratech.seabaas.dto.request.EODLogDataDto;
+import com.bazaratech.seabaas.dto.request.EODLogDto;
+import com.bazaratech.seabaas.dto.request.EODRunTriggerDto;
+import com.bazaratech.seabaas.dto.request.TransactionJournalDto;
 import com.bazaratech.seabaas.dto.request.TransactionJournalDto.CreditEntries;
 import com.bazaratech.seabaas.dto.request.TransactionJournalDto.DebitEntries;
+import com.bazaratech.seabaas.dto.request.UpdateActivityRunStatusRequestDto;
 import com.bazaratech.seabaas.dto.response.JournalResponseStatus;
-import com.bazaratech.seabaas.enums.*;
+import com.bazaratech.seabaas.enums.AccountEventEnum;
+import com.bazaratech.seabaas.enums.BulletType;
+import com.bazaratech.seabaas.enums.EODStatusEnum;
+import com.bazaratech.seabaas.enums.LoanRepaymentFrequency;
+import com.bazaratech.seabaas.enums.LoanRepaymentPattern;
+import com.bazaratech.seabaas.enums.LoanRepaymentStatus;
 import com.bazaratech.seabaas.exceptions.LoanAccrualException;
 import com.bazaratech.seabaas.exceptions.NotFoundException;
-import com.bazaratech.seabaas.model.*;
-import com.bazaratech.seabaas.repository.*;
+import com.bazaratech.seabaas.model.lms.*;
+import com.bazaratech.seabaas.model.lms.EODAccrualRecordModel;
+import com.bazaratech.seabaas.model.lms.EODPenaltyRecordModel;
+import com.bazaratech.seabaas.model.lms.LoanModel;
+import com.bazaratech.seabaas.model.lms.LoanRepaymentScheduleModel;
+import com.bazaratech.seabaas.repository.lms.*;
+import com.bazaratech.seabaas.repository.lms.EODAccrualRecordRepository;
+import com.bazaratech.seabaas.repository.lms.EODPenaltyRecordRepository;
+import com.bazaratech.seabaas.repository.lms.LoanRepaymentScheduleRepository;
+import com.bazaratech.seabaas.repository.lms.LoanRepository;
 import com.bazaratech.seabaas.services.model.AccrualTransactionProcessingResult;
 import com.bazaratech.seabaas.services.model.InterestAccrualResult;
 import com.bazaratech.seabaas.services.model.PenaltyAccrualResult;
 import com.bazaratech.seabaas.util.CommonUtil;
+import static com.bazaratech.seabaas.util.CommonUtil.roundBigDecimalAmount;
+import static com.bazaratech.seabaas.util.Constants.EOC_KAFKA_TOPIC;
+import static com.bazaratech.seabaas.util.Constants.EOD_CUSTOMER_LOAN_ACCRUALS;
+import static com.bazaratech.seabaas.util.Constants.SYSTEM_NAME;
+import static com.bazaratech.seabaas.util.Constants.TRANSACTION_CATEGORY_SYSTEM;
+import static com.bazaratech.seabaas.util.Constants.TRANSACTION_SOURCE;
+import static com.bazaratech.seabaas.util.Constants.TRANSACTION_SUBSOURCE;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
-import org.apache.commons.lang.StringUtils;
+import org.apache.commons.lang3.StringUtils;
 import org.jetbrains.annotations.NotNull;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -46,6 +97,7 @@ import java.util.stream.Collectors;
 import static com.bazaratech.seabaas.util.CommonUtil.*;
 import static com.bazaratech.seabaas.util.Constants.*;
 import static com.bazaratech.seabaas.util.DateTimeUtil.getUTCDateTimeStamp;
+import com.fasterxml.jackson.databind.ObjectMapper;
 
 @Service
 public class EODInterestAccrualService {
@@ -1732,6 +1784,7 @@ public class EODInterestAccrualService {
                 return eodAccrualRecordRepository.findAll();
         }
 
+        @SuppressWarnings("unused")
         private void calculatePenalties(LoanModel loan, LoanRepaymentScheduleModel schedule,
                         Map<UUID, ProductResponseDto> inMemoryProductCache, LocalDate coreBankingDate) {
 
@@ -1853,6 +1906,7 @@ public class EODInterestAccrualService {
         }
 
 
+        @SuppressWarnings("unused")
         private PenaltyAccrualResult calculatePenaltiesPerContract(LoanModel loan, LoanRepaymentScheduleModel schedule,
                                                                    Map<UUID, ProductResponseDto> inMemoryProductCache, LocalDate coreBankingDate) {
 

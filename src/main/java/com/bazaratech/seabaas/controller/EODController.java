@@ -1,29 +1,14 @@
 package com.bazaratech.seabaas.controller;
 
-import com.bazaratech.seabaas.client.user.RetrieveUserDetailsService;
-import com.bazaratech.seabaas.dto.request.EODRunTriggerDto;
-import com.bazaratech.seabaas.dto.response.EODResponseDto;
-import com.bazaratech.seabaas.enums.DisbursementStatusEnum;
-import com.bazaratech.seabaas.enums.LoanStatus;
-import com.bazaratech.seabaas.enums.OverdraftContractStatus;
-import com.bazaratech.seabaas.model.EODAccrualRecordModel;
-import com.bazaratech.seabaas.model.EODRepaymentRecordModel;
-import com.bazaratech.seabaas.model.LoanModel;
-import com.bazaratech.seabaas.repository.EODAccrualRecordRepository;
-import com.bazaratech.seabaas.repository.EODRepaymentRecordRepository;
-import com.bazaratech.seabaas.repository.LoanRepaymentScheduleRepository;
-import com.bazaratech.seabaas.repository.LoanRepository;
-import com.bazaratech.seabaas.repository.OverdraftContractRepository;
-import com.bazaratech.seabaas.services.EODInterestAccrualService;
-import com.bazaratech.seabaas.services.EODLoanRepaymentService;
-import com.bazaratech.seabaas.services.EODOverdraftService;
-import com.bazaratech.seabaas.services.EODService;
-import com.bazaratech.seabaas.util.CommonUtil;
+import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
 
-import io.swagger.v3.oas.annotations.tags.Tag;
-import jakarta.servlet.http.HttpServletRequest;
-import jakarta.validation.Valid;
-
+import com.bazaratech.seabaas.services.*;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Qualifier;
@@ -32,17 +17,28 @@ import org.springframework.core.task.AsyncTaskExecutor;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.WebDataBinder;
-import org.springframework.web.bind.annotation.CrossOrigin;
-import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.InitBinder;
-import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RequestHeader;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.bind.annotation.*;
 
-import java.time.LocalDate;
-import java.util.*;
+import com.bazaratech.seabaas.client.user.RetrieveUserDetailsService;
+import com.bazaratech.seabaas.dto.request.EODRunTriggerDto;
+import com.bazaratech.seabaas.dto.response.EODResponseDto;
+import com.bazaratech.seabaas.enums.LoanStatus;
+import com.bazaratech.seabaas.enums.OverdraftContractStatus;
+import com.bazaratech.seabaas.model.cams.CamsOverdraftBalanceModel;
+import com.bazaratech.seabaas.model.lms.EODAccrualRecordModel;
+import com.bazaratech.seabaas.model.lms.EODRepaymentRecordModel;
+import com.bazaratech.seabaas.model.lms.LoanModel;
+import com.bazaratech.seabaas.repository.cams.CamsOverdraftBalanceRepository;
+import com.bazaratech.seabaas.repository.lms.EODAccrualRecordRepository;
+import com.bazaratech.seabaas.repository.lms.EODRepaymentRecordRepository;
+import com.bazaratech.seabaas.repository.lms.LoanRepaymentScheduleRepository;
+import com.bazaratech.seabaas.repository.lms.LoanRepository;
+import com.bazaratech.seabaas.repository.lms.OverdraftContractRepository;
+import com.bazaratech.seabaas.util.CommonUtil;
+
+import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.validation.Valid;
 
 @Tag(name = "EOD", description = "End of day services API")
 @CrossOrigin
@@ -61,17 +57,22 @@ public class EODController {
     private final OverdraftContractRepository overdraftContractRepository;
     private final EODOverdraftService eodOverdraftService;
 
+    private final OverdraftService overdraftService;
+    private final CamsOverdraftBalanceRepository camsOverdraftBalanceRepository;
+
     private final CommonUtil commonUtil;
 
     @Qualifier("eodAsyncExecutor")
     private final AsyncTaskExecutor eodAsyncExecutor;
 
-    
-
-    public EODController(EODService eodService, RetrieveUserDetailsService retrieveUserDetailsService, LoanRepository loanRepository,
+    public EODController(EODService eodService, RetrieveUserDetailsService retrieveUserDetailsService,
+                         LoanRepository loanRepository,
                          LoanRepaymentScheduleRepository loanRepaymentScheduleRepository,
-                         EODLoanRepaymentService eodLoanRepaymentService, EODInterestAccrualService eodInterestAccrualService, EODAccrualRecordRepository eodAccrualRecordRepository, EODRepaymentRecordRepository eodRepaymentRecordRepository,
-                         AsyncTaskExecutor eodAsyncExecutor, OverdraftContractRepository overdraftContractRepository, EODOverdraftService eodOverdraftService, CommonUtil commonUtil) {
+                         EODLoanRepaymentService eodLoanRepaymentService, EODInterestAccrualService eodInterestAccrualService,
+                         EODAccrualRecordRepository eodAccrualRecordRepository,
+                         EODRepaymentRecordRepository eodRepaymentRecordRepository,
+                         AsyncTaskExecutor eodAsyncExecutor, OverdraftContractRepository overdraftContractRepository,
+                         EODOverdraftService eodOverdraftService, OverdraftService overdraftService, CamsOverdraftBalanceRepository camsOverdraftBalanceRepository, CommonUtil commonUtil) {
         this.eodService = eodService;
         this.retrieveUserDetailsService = retrieveUserDetailsService;
         this.loanRepository = loanRepository;
@@ -83,32 +84,33 @@ public class EODController {
         this.eodOverdraftService = eodOverdraftService;
         this.eodAsyncExecutor = eodAsyncExecutor;
         this.overdraftContractRepository = overdraftContractRepository;
+        this.overdraftService = overdraftService;
+        this.camsOverdraftBalanceRepository = camsOverdraftBalanceRepository;
         this.commonUtil = commonUtil;
-    }
 
+    }
 
     @InitBinder
     public void initBinder(WebDataBinder binder) {
         binder.registerCustomEditor(UUID.class, new UUIDEditor());
     }
 
-    //@PreAuthorize("hasAuthority('SUPER_ADMIN')")
+    // @PreAuthorize("hasAuthority('SUPER_ADMIN')")
     @PostMapping(value = "/run", consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
-    public ResponseEntity<EODResponseDto> runEodService(@RequestHeader("Authorization") String authorizationHeader, @RequestBody @Valid List<EODRunTriggerDto> eodRequestDto) {
+    public ResponseEntity<EODResponseDto> runEodService(@RequestHeader("Authorization") String authorizationHeader,
+            @RequestBody @Valid List<EODRunTriggerDto> eodRequestDto) {
 
-       HttpServletRequest httpServletRequest = CommonUtil.getCurrentHttpServletRequest();
+        HttpServletRequest httpServletRequest = CommonUtil.getCurrentHttpServletRequest();
 
         Map<String, String> loanMap = new HashMap<>();
 
-
-        long loansForInterestAccrual = loanRepository.countLoansByStatus(LoanStatus.DISBURSED); //loanRepaymentScheduleRepository.countAllSchedulesForInterestAccrual(LocalDate.now());
+        long loansForInterestAccrual = loanRepository.countLoansByStatus(LoanStatus.DISBURSED); // loanRepaymentScheduleRepository.countAllSchedulesForInterestAccrual(LocalDate.now());
         long loansDueForRepaymentCount = loanRepaymentScheduleRepository.countAllUnpaidSchedules();
-        long activeOverdraftContractsCount = overdraftContractRepository.countAllByStatus(OverdraftContractStatus.ACTIVE);
-
+        long activeOverdraftContractsCount = overdraftContractRepository
+                .countAllByStatus(OverdraftContractStatus.ACTIVE);
 
         eodService.runEODService(httpServletRequest, loanMap, eodRequestDto);
-        //eodService.runNewEODService(httpServletRequest, loanMap, eodRequestDto);
-
+        // eodService.runNewEODService(httpServletRequest, loanMap, eodRequestDto);
 
         EODResponseDto eodResponseDto = new EODResponseDto();
         eodResponseDto.setAccrualCount(loansForInterestAccrual);
@@ -117,45 +119,51 @@ public class EODController {
         eodResponseDto.setMessage("EOD Started");
 
         return ResponseEntity.ok(eodResponseDto);
-        
+
     }
 
-    @GetMapping(value = "/get-accrual-records",produces = MediaType.APPLICATION_JSON_VALUE)
+    @GetMapping(value = "/get-accrual-records", produces = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<List<EODAccrualRecordModel>> getAccrualRecords(
             HttpServletRequest httpServletRequest) {
         return ResponseEntity.ok(eodAccrualRecordRepository.findAll());
     }
 
-    @GetMapping(value = "/get-repayment-records",produces = MediaType.APPLICATION_JSON_VALUE)
+    @GetMapping(value = "/get-repayment-records", produces = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<List<EODRepaymentRecordModel>> getInterestRecords(
             HttpServletRequest httpServletRequest) {
         return ResponseEntity.ok(eodRepaymentRecordRepository.findAll());
     }
 
     // added for testing
-    @GetMapping(value = "/initiate-categorisation",produces = MediaType.APPLICATION_JSON_VALUE)
+    @GetMapping(value = "/initiate-categorisation", produces = MediaType.APPLICATION_JSON_VALUE)
     public List<String> initiateCapitalization(
             HttpServletRequest httpServletRequest) {
 
-            List<LoanModel> disbursedLoans = loanRepository.findAllByStatus(LoanStatus.DISBURSED);
-            //List<LoanModel> disbursedLoans = loanRepository.findAll();
+        List<LoanModel> disbursedLoans = loanRepository.findAllByStatus(LoanStatus.DISBURSED);
+        // List<LoanModel> disbursedLoans = loanRepository.findAll();
 
-            List<String> response = new ArrayList<>();
-            response.add("Initiating categorization for " + disbursedLoans.size() + " loans");
+        List<String> response = new ArrayList<>();
+        response.add("Initiating categorization for " + disbursedLoans.size() + " loans");
 
-            for (LoanModel loan : disbursedLoans) {
-                try {
-                    commonUtil.loanPerformance(loan, LocalDate.now());
-                    response.add("Categorizing loan: " );
-                } catch (Exception e) {
-                    log.error("Error categorizing loan: " + loan.getLoanId(), e);
-                    response.add("Error categorizing loan: " + e.getMessage()  + loan.getLoanId());
-                }
-                
+        for (LoanModel loan : disbursedLoans) {
+            try {
+                commonUtil.loanPerformance(loan, LocalDate.now());
+                response.add("Categorizing loan: ");
+            } catch (Exception e) {
+                log.error("Error categorizing loan: " + loan.getLoanId(), e);
+                response.add("Error categorizing loan: " + e.getMessage() + loan.getLoanId());
             }
+
+        }
 
         return response;
     }
 
+    @GetMapping(value = "/get-cams-overdraft-balance/{accountNumber}", produces = MediaType.APPLICATION_JSON_VALUE)
+    public ResponseEntity<BigDecimal> getCamsOverdraftBalance(
+            HttpServletRequest httpServletRequest, @PathVariable String accountNumber) {
+        // -0062106723
+        return ResponseEntity.ok(overdraftService.getAccountOverdraftBalance(accountNumber));
+    }
 
 }
