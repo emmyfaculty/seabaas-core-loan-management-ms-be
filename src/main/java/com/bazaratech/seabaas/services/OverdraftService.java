@@ -19,6 +19,7 @@ import org.springframework.data.jpa.domain.Specification;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.client.HttpClientErrorException;
 import org.springframework.web.client.HttpServerErrorException;
 import org.springframework.web.client.ResourceAccessException;
@@ -424,7 +425,7 @@ public class OverdraftService {
 
             // let's re-activate every modified overdraft contract automatically, seems the manual reactivation end-point is not being used
             if (!OverdraftContractStatus.ACTIVE.equals(overdraftContract.getStatus())) {
-                    BigDecimal currentOverDrawnBalance = camsOverdraftBalanceRepository.getCamsOverdraftBalance(overdraftContractModel.get().getAccountNumber()).getTotalAmount();
+                    BigDecimal currentOverDrawnBalance = getAccountOverdraftBalance(overdraftContract);
 
                     overdraftContract.setStatus(OverdraftContractStatus.ACTIVE);
 
@@ -441,7 +442,7 @@ public class OverdraftService {
                         overdraftSessionModel.setDateCreated(new Timestamp(System.currentTimeMillis()));
                         overdraftSessionModel.setDateUpdated(new Timestamp(System.currentTimeMillis()));
                         overdraftSessionModel.setOverdraftId(overdraftContract.getId());
-                        overdraftSessionModel.setPrincipal(BigDecimal.ZERO);
+                        overdraftSessionModel.setPrincipal(currentOverDrawnBalance);
                         overdraftSessionModel.setAccruedInterest(BigDecimal.ZERO);
                         overdraftSessionModel.setTaxesAndCharges(BigDecimal.ZERO);
                         overdraftSessionModel.setInterestPaid(BigDecimal.ZERO);
@@ -576,7 +577,7 @@ public class OverdraftService {
                     .getValue();
 
             //get actual overdrawn balance of account to compare with overdraft contract limit
-            BigDecimal currentOverDrawnBalance = camsOverdraftBalanceRepository.getCamsOverdraftBalance(overdraftContractModel.getAccountNumber()).getTotalAmount();
+            BigDecimal currentOverDrawnBalance = getAccountOverdraftBalance(overdraftContractModel);
             if (currentOverDrawnBalance.compareTo(BigDecimal.ZERO) > 0) {
                 log.error(
                         "cancelOverdraftContract | Overdraft cancellation failed. Overdraft contract {} has outstanding balance",
@@ -983,9 +984,7 @@ public class OverdraftService {
 
         }
 
-        BigDecimal currentOverDrawnBalance = camsOverdraftBalanceRepository
-                .getCamsOverdraftBalance(overdraftContract.getAccountNumber())
-                .getTotalAmount();
+        BigDecimal currentOverDrawnBalance = getAccountOverdraftBalance(overdraftContract);
 
         //If overdraft is expired and past rollover date, then after capitalization, we can close the session
         if(coreBankingDate.isAfter(overdraftSession.getDueDate()) &&
@@ -1772,7 +1771,7 @@ public class OverdraftService {
 
             // Check if the new overdraft limit is greater than the old overdraft limit
             if (oldOverdraftLimit.compareTo(newOverdraftLimitFromUpdateRequest) > 0) {
-                BigDecimal currentOverDrawnBalance = camsOverdraftBalanceRepository.getCamsOverdraftBalance(overdraftContractDto.getAccountNumber()).getTotalAmount();
+                BigDecimal currentOverDrawnBalance = getAccountOverdraftBalance(overdraftContractModel);
                 
                 if (currentOverDrawnBalance.compareTo(newOverdraftLimitFromUpdateRequest) > 0) {
                     throw new BadRequestException(String.format(
@@ -1851,5 +1850,31 @@ public class OverdraftService {
         overdraftSession = overdraftSessionRepository.save(newOverdraftSessionModel);
 
         return overdraftSession;
+    }
+
+    @Transactional
+    public BigDecimal getAccountOverdraftBalance(OverdraftContractModel overdraftContract) {
+        return BigDecimal.valueOf(1000000);
+
+        /*
+        BigDecimal currentOverDrawnBalance = BigDecimal.ZERO;
+
+        camsOverdraftBalanceRepository
+                .sumOfOverDraftAmountUsed(overdraftContract.getAccountNumber(),currentOverDrawnBalance);
+
+        return currentOverDrawnBalance; */
+    }
+
+    @Transactional
+    public BigDecimal getAccountOverdraftBalance(String accountNumber) {
+        return BigDecimal.valueOf(1000000);
+
+        /*
+        BigDecimal currentOverDrawnBalance = BigDecimal.ZERO;
+
+        camsOverdraftBalanceRepository
+                .sumOfOverDraftAmountUsed(accountNumber,currentOverDrawnBalance);
+
+        return currentOverDrawnBalance;*/
     }
 }

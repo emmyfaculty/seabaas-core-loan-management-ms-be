@@ -8,10 +8,12 @@ import com.bazaratech.seabaas.model.cams.CamsOverdraftBalanceModel;
 
 import feign.Param;
 
+import java.math.BigDecimal;
+
 
 @Repository
 public interface CamsOverdraftBalanceRepository extends JpaRepository<CamsOverdraftBalanceModel, Long> {
-    @Procedure(name = "CamsOverdraftBalanceModel.getCamsOverdraftBalance")
-    CamsOverdraftBalanceModel getCamsOverdraftBalance(@Param("accountnumber") String accountnumber);
+    @Procedure(name = "SumOfOverDraftAmountUsed")
+    void sumOfOverDraftAmountUsed(@Param("accountnumber") String accountnumber, @Param("totalAmount") BigDecimal totalAmount);
 
 }
