@@ -307,7 +307,7 @@ public class EODOverdraftService {
         public void processOverdraftEODAccrualActivities(EODRunTriggerDto eodRunTriggerDtoAccrual, Boolean isLast) {
 
                 List<OverdraftSessionModel> activeOverdraftSessions = overdraftSessionRepository
-                                .findAllByStatus("ACTIVE");
+                                .findAllByStatusIn(List.of("ACTIVE", "INACTIVE"));
                 EODLogDataDto eodLogDataDtoTemplateAccrual = initializeEODActivityLogging(eodRunTriggerDtoAccrual,
                                 activeOverdraftSessions.size(), EOD_OVERDRAFT_ACCRUALS);
 
@@ -486,9 +486,6 @@ public class EODOverdraftService {
                                                 overdraftSession.getOverdraftId()));
                         }
 
-                        BigDecimal currentOverDrawnBalance = camsOverdraftBalanceRepository
-                                                        .getCamsOverdraftBalance(overdraftContract.getAccountNumber())
-                                                        .getTotalAmount();
 
                         // check for overdraft tenor expiry and deal based on the rollover specification
                         if (overdraftSession.getDueDate() != null
@@ -655,7 +652,7 @@ public class EODOverdraftService {
                                 }
 
                         } else {
-                                log.info("EodOverdraftService | processOverdraftEODAccrualActivities | unable to process overdraft accrual, overdraft session due date is not set... {}",
+                                log.info("EodOverdraftService | processOverdraftEODAccrualActivities | overdraft session due date is not due for review {}",
                                                 overdraftSession.getId().toString());
                         }
                 } catch (Exception e) {
@@ -730,9 +727,7 @@ public class EODOverdraftService {
                 // check if overdraft contract is inactive and has no outstanding balance then
                 // make overdraft session inactive
 
-                BigDecimal currentOverDraftBalance = camsOverdraftBalanceRepository
-                                                        .getCamsOverdraftBalance(overdraftContract.getAccountNumber())
-                                                        .getTotalAmount();
+                BigDecimal currentOverDraftBalance = overdraftService.getAccountOverdraftBalance(overdraftContract.getAccountNumber());
 
                 if (CommonUtil.bigDecimalFuzzyCompare(currentOverDraftBalance, BigDecimal.ZERO, BigDecimal.valueOf(0.01)) == 0) {
 
@@ -740,13 +735,17 @@ public class EODOverdraftService {
                         //overdraftSession.setStatus("INACTIVE");
                         //overdraftSessionRepository.save(overdraftSession);
 
-                        log.info("Overdraft Session | Overdraft contract is inactive and has no outstanding balance");
+                        log.info("Overdraft Session | Overdraft contract is inactive or has no outstanding balance");
 
                         return OverdraftAccrualTransactionProcessingResult.builder()
                                 .eodAlreadyRun(true)
-                                .message("Overdraft contract is inactive and has no outstanding balance")
+                                .message("Overdraft contract is inactive or has no outstanding balance")
                                 .build();
 
+                } else if(CommonUtil.bigDecimalFuzzyCompare(currentOverDraftBalance, BigDecimal.ZERO, BigDecimal.valueOf(0.01)) > 0 &&
+                                "INACTIVE".equals(overdraftSession.getStatus())) {
+                        //Update all overdraft sessions with overdraft balance to active if there is an overdraft balance
+                        overdraftSession.setStatus("ACTIVE");
                 }
 
                 EODOverdraftRecordModel accrualRecordModel = eodOverdraftRecordRepository
@@ -998,7 +997,8 @@ public class EODOverdraftService {
                         }
 
                 }
-
+                //We always have to update the current overdraft balance... for each EOC run
+                overdraftSession.setPrincipal(currentOverDraftBalance);
                 overdraftSessionRepository.save(overdraftSession);
 
                 return OverdraftAccrualTransactionProcessingResult.builder()
