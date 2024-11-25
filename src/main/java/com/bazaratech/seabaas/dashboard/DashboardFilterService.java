@@ -129,7 +129,8 @@ public class DashboardFilterService {
         UserProfileDto userProfile = CommonUtil.getCurrentUserProfile();
         String token = CommonUtil.getCurrentUserToken();
         HttpServletRequest httpServletRequest = CommonUtil.getCurrentHttpServletRequest();
-      
+
+        /*
         if (loanStatus == null || loanStatus.isEmpty()) {
             loanStatus = Arrays.asList(
                     LoanFilterRecordStatus.PERFORMING,
@@ -137,13 +138,16 @@ public class DashboardFilterService {
                     LoanFilterRecordStatus.OVERDRAFT
             );
         }
-
+        */
         List<PerfomanceConfigurationEnum> activityStates = CommonUtil.convertEnum(loanStatus);
 
         Page<LoanModel> loansPage = Page.empty(pageable); // Default to empty
+        /*
         if (loanStatus.contains(LoanFilterRecordStatus.CLOSED)) {
             loansPage = applyRecordFilters(activityStates, productIds, branch, approvedBy, createdBy, startDate, endDate, acctOrLoanAcctNo, pageable);
         }else
+
+         */
             loansPage = applyLoanRecordFiltersOnClassification(
                     activityStates, productIds, branch, approvedBy, createdBy, startDate, endDate, acctOrLoanAcctNo, pageable);
 

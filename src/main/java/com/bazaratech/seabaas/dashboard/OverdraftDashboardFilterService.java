@@ -139,6 +139,7 @@ public class OverdraftDashboardFilterService {
         String token = CommonUtil.getCurrentUserToken();
         HttpServletRequest httpServletRequest = CommonUtil.getCurrentHttpServletRequest();
 
+        /*
         if (loanStatus == null || loanStatus.isEmpty()) {
             loanStatus = Arrays.asList(
                     LoanFilterRecordStatus.PERFORMING,
@@ -146,14 +147,17 @@ public class OverdraftDashboardFilterService {
                     LoanFilterRecordStatus.OVERDRAFT
             );
         }
-
+        */
         List<PerfomanceConfigurationEnum> activityStates = CommonUtil.convertEnum(loanStatus);
 
         Page<LoanModel> loansPage = Page.empty(pageable); // Default to empty
+        /*
         if (loanStatus.contains(LoanFilterRecordStatus.CLOSED)) {
             loansPage = applyRecordFilters(activityStates, productIds, branch, approvedBy, createdBy, startDate, endDate, acctOrLoanAcctNo, pageable);
         }else
-            loansPage = applyLoanRecordFiltersOnClassification(
+
+         */
+        loansPage = applyLoanRecordFiltersOnClassification(
                 activityStates, productIds, branch, approvedBy, createdBy, startDate, endDate, acctOrLoanAcctNo, pageable);
 
         Page<LoanResponseBodyDto> loanDtoPage = loansPage.map(commonUtil::getLoanResponseBodyDto);
@@ -163,8 +167,6 @@ public class OverdraftDashboardFilterService {
                 auditLogPublisherService, "", "", startTime, "dashboard-loan-record-filters",
                 "", null, "", "", "", "", "", "", httpServletRequest
         );
-
-        // Return the wrapped response
 
         return new ResponseBodyWrapperDto<>(createResponseStatusDto(), loanDtoPage);
     }
