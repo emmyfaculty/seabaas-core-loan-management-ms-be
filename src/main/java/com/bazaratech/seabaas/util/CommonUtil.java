@@ -583,10 +583,12 @@ public class CommonUtil {
                 if (accountdetails.getBody() == null || accountdetails.getBody().getValue() == null ||
                         accountdetails.getBody().getValue().getAvailableBalance() == null) {
                     log.error("Exception occurred while processing the account balance for loan account [{}] . Account response is missing account balance attribute", loanContract.getLoanAccount());
+
                 }
                 sumOfContracts.add(accountdetails.getBody().getValue().getAvailableBalance());
             } catch (Exception e) {
                 log.error("CorporateLoanService | createLoanRequest | Exception Querying Loan Account: {}", e.getLocalizedMessage());
+
             }
         }
         return sumOfContracts;
@@ -633,6 +635,7 @@ public class CommonUtil {
         loanResponse.setLoanRequestType(existingLoan.getLoanRequestType());
         loanResponse.setCharges(chargeService.getAllChargesByLoanIdOrRequestId(existingLoan.getLoanId()));
         loanResponse.setDisbursementTranches(formulateDisbursementTrancheResponse(existingLoan.getLoanId(), Boolean.FALSE));
+        loanResponse.setLoanContracts(getLoanContractResponseBodyWrapperDto(existingLoan.getLoanId(), existingLoan.getPrincipal(), getSumOfLoanContractsByCreditLine(existingLoan.getLoanId())));
 
         BigDecimal sumOfLoanContracts = BigDecimal.ZERO;
         if (existingLoan.isCreditLine()) {
@@ -738,6 +741,9 @@ public class CommonUtil {
         loanResponse.setBookedDate(existingLoanRequest.getDateCreated());
         loanResponse.setSupportingDocuments(retrieveUploadedSupportingDoc(existingLoanRequest, token));
         loanResponse.setCharges(chargeService.getAllChargesByLoanIdOrRequestId(existingLoanRequest.getRequestId()));
+
+        if (LoanStatus.APPROVED.equals(existingLoanRequest.getStatus()))
+            loanResponse.setLoanContracts(getLoanContractResponseBodyWrapperDto(existingLoanRequest.getLoanId(), existingLoanRequest.getPrincipal(), getSumOfLoanContractsByCreditLine(existingLoanRequest.getLoanId())));
 
         try {
 

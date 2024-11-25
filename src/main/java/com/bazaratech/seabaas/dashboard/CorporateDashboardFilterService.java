@@ -130,6 +130,7 @@ public class CorporateDashboardFilterService {
         String token = CommonUtil.getCurrentUserToken();
         HttpServletRequest httpServletRequest = CommonUtil.getCurrentHttpServletRequest();
 
+        /*
         if (loanStatus == null || loanStatus.isEmpty()) {
             loanStatus = Arrays.asList(
                     LoanFilterRecordStatus.PERFORMING,
@@ -137,22 +138,27 @@ public class CorporateDashboardFilterService {
                     LoanFilterRecordStatus.OVERDRAFT
             );
         }
-
+        */
         List<PerfomanceConfigurationEnum> activityStates = CommonUtil.convertEnum(loanStatus);
 
         Page<LoanModel> loansPage = Page.empty(pageable); // Default to empty
+        /*
         if (loanStatus.contains(LoanFilterRecordStatus.CLOSED)) {
             loansPage = applyRecordFilters(activityStates, productIds, branch, approvedBy, createdBy, startDate, endDate, acctOrLoanAcctNo, pageable);
         }else
-            loansPage = applyLoanRecordFiltersOnClassification(
-                    activityStates, productIds, branch, approvedBy, createdBy, startDate, endDate, acctOrLoanAcctNo, pageable);
+
+         */
+        loansPage = applyLoanRecordFiltersOnClassification(
+                activityStates, productIds, branch, approvedBy, createdBy, startDate, endDate, acctOrLoanAcctNo, pageable);
 
         Page<LoanResponseBodyDto> loanDtoPage = loansPage.map(existingLoan -> commonUtil.getLoanResponseBodyDto(existingLoan, false));
 
+        // Populate audit log
         systemsAuditUtil.populateSuccessCall(
                 auditLogPublisherService, "", "", startTime, "dashboard-loan-record-filters",
                 "", null, "", "", "", "", "", "", httpServletRequest
         );
+
         return new ResponseBodyWrapperDto<>(createResponseStatusDto(), loanDtoPage);
     }
 
