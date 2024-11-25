@@ -559,12 +559,12 @@ public class CommonUtil {
                 if (accountdetails.getBody() == null || accountdetails.getBody().getValue() == null ||
                         accountdetails.getBody().getValue().getAvailableBalance() == null) {
                     log.error("Exception occurred while processing the account balance for loan account [{}] . Account response is missing account balance attribute", loanContract.getLoanAccount());
-                    throw new InternalErrorException("Exception occurred while processing the account balance for loan account [{"+loanContract.getLoanAccount()+"}] . Account response is missing account balance attribute");
+                    //throw new InternalErrorException("Exception occurred while processing the account balance for loan account [{"+loanContract.getLoanAccount()+"}] . Account response is missing account balance attribute");
                 }
                 sumOfContracts.add(accountdetails.getBody().getValue().getAvailableBalance());
             } catch (Exception e) {
                 log.error("CorporateLoanService | createLoanRequest | Exception Querying Loan Account: {}", e.getLocalizedMessage());
-                throw new InternalErrorException("An error occurred while fetching loan balance from the loan account. " + e.getLocalizedMessage());
+               // throw new InternalErrorException("An error occurred while fetching loan balance from the loan account. " + e.getLocalizedMessage());
             }
         }
         return sumOfContracts;
