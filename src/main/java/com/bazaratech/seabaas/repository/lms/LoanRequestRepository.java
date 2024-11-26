@@ -2,7 +2,6 @@ package com.bazaratech.seabaas.repository.lms;
 
 import com.bazaratech.seabaas.dto.response.LoanSuggestionDto;
 import com.bazaratech.seabaas.enums.*;
-import com.bazaratech.seabaas.model.lms.LoanModel;
 import com.bazaratech.seabaas.model.lms.LoanRequestModel;
 
 import jakarta.validation.constraints.NotNull;
@@ -39,7 +38,7 @@ public interface LoanRequestRepository extends JpaRepository<LoanRequestModel, U
     Optional<LoanRequestModel> findByLoanIdAndLoanRequestTypeAndApplicationStage(UUID loanId, LoanRequestType loanRequestType, LoanActivityState loanActivityState);
     Optional<LoanRequestModel> findByRequestIdAndLoanRequestTypeAndApplicationStage(UUID requestId, LoanRequestType loanRequestType, LoanActivityState loanActivityState);
 
-    List<LoanRequestModel> findAllByCreditLineIdAndLoanRequestType(UUID loanId, LoanRequestType loanRequestType);
+    List<LoanRequestModel> findAllByCreditLineIdAndLoanRequestTypeAndLoanIdIsNull(UUID loanId, LoanRequestType loanRequestType);
     List<LoanRequestModel> findByIsLoanDraftAndRequestStatus(boolean status, RequestStatusEnum active);
     Page<LoanRequestModel> findByApplicationStageAndRequestStatusOrderByDateCreatedDesc(LoanActivityState loanActivityState, RequestStatusEnum active, Pageable pageable);
 
