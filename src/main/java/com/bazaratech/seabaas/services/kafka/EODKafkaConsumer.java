@@ -88,7 +88,7 @@ public class EODKafkaConsumer {
         }
     }
 
-    @KafkaListener(topics = "${kafka.topic.overdraft-accrual}", groupId = "${kafka.group-id}")
+    //@KafkaListener(topics = "${kafka.topic.overdraft-accrual}", groupId = "${kafka.group-id}")
     public void consumeOverdraftAccrualMessage(Message<Object> kafkaMessage) {
         try {
             MessageHeaders headers = kafkaMessage.getHeaders();
@@ -123,7 +123,7 @@ public class EODKafkaConsumer {
         }
     }
 
-    @KafkaListener(topics = "${kafka.topic.loan-repayment}", groupId = "${kafka.group-id}")
+    //@KafkaListener(topics = "${kafka.topic.loan-repayment}", groupId = "${kafka.group-id}")
     public void consumeLoanRepaymentMessage(Message<Object> kafkaMessage) {
         try {
             MessageHeaders headers = kafkaMessage.getHeaders();
@@ -160,7 +160,7 @@ public class EODKafkaConsumer {
         }
     }
 
-    @KafkaListener(topics = "${kafka.topic.overdraft-capitalization}", groupId = "${kafka.group-id}")
+    //@KafkaListener(topics = "${kafka.topic.overdraft-capitalization}", groupId = "${kafka.group-id}")
     public void consumeOverdraftCapitalizationMessage(Message<Object> kafkaMessage) {
         try {
             MessageHeaders headers = kafkaMessage.getHeaders();
