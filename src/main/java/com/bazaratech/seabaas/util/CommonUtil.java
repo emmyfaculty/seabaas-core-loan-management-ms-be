@@ -643,14 +643,6 @@ public class CommonUtil {
             loanResponse.setLoanContracts(getLoanContractResponseBodyWrapperDto(existingLoan.getLoanId(), existingLoan.getPrincipal(), sumOfLoanContracts));
         }
 
-        BigDecimal sumOfLoanContracts = BigDecimal.ZERO;
-        if (existingLoan.isCreditLine()) {
-            if (fetchLoanContractBalance) {
-                sumOfLoanContracts = getSumOfLoanContractsByCreditLine(existingLoan.getLoanId());
-            }
-            loanResponse.setLoanContracts(getLoanContractResponseBodyWrapperDto(existingLoan.getLoanId(), existingLoan.getPrincipal(), sumOfLoanContracts));
-        }
-
         try {
 
             String token = getCurrentUserToken();
