@@ -48,7 +48,7 @@ public class EODKafkaConsumer {
         this.objectMapper = objectMapper;
     }
 
-    @KafkaListener(topics = "${kafka.topic.loan-accrual}")
+    //@KafkaListener(topics = "${kafka.topic.loan-accrual}")
     public void consumeLoanAccrualMessage(Message<Object> kafkaMessage) {
         try {
             MessageHeaders headers = kafkaMessage.getHeaders();
