@@ -635,6 +635,7 @@ public class CommonUtil {
         loanResponse.setCharges(chargeService.getAllChargesByLoanIdOrRequestId(existingLoan.getLoanId()));
         loanResponse.setDisbursementTranches(formulateDisbursementTrancheResponse(existingLoan.getLoanId(), Boolean.FALSE));
 
+
         BigDecimal sumOfLoanContracts = BigDecimal.ZERO;
         if (existingLoan.isCreditLine()) {
             if (fetchLoanContractBalance) {

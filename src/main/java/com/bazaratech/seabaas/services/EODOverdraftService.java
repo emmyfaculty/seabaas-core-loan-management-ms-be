@@ -783,6 +783,7 @@ public class EODOverdraftService {
 
                 //We only want to apply this logic is the eodDate being processed is the same as the core-banking date
                 } else if (eodDates.size() == 1 && eodDates.get(0).equals(coreBankingDate) && coreBankingDate.equals(LocalDate.now())) {
+
                         // implementations for single day accrual
                         try {
                                 // retreive account details to get current overdraft balance for interest
@@ -894,6 +895,7 @@ public class EODOverdraftService {
                                                         closingOverdraftBalance,
                                                         overdraftContract.getInterestRate(), overdraftInterest,
                                                         eodDate));
+
 
                                 }
 
