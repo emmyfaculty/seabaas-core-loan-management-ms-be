@@ -59,6 +59,7 @@ import com.bazaratech.seabaas.dto.request.EODLogDataDto;
 import com.bazaratech.seabaas.dto.request.EODLogDto;
 import com.bazaratech.seabaas.dto.request.EODRepaymentLogObjectDto;
 import com.bazaratech.seabaas.dto.request.EODRunTriggerDto;
+import com.bazaratech.seabaas.dto.request.SingleLoanRepaymentRequestDto;
 import com.bazaratech.seabaas.dto.response.ChargeResponseBodyDto;
 import com.bazaratech.seabaas.dto.response.JournalResponseStatus;
 import com.bazaratech.seabaas.dto.response.ChargeAndTaxResponse;
@@ -308,6 +309,49 @@ public class EODLoanRepaymentService {
                 } catch (Exception ex) {
                         log.error("Error executing EODLoanRepaymentService | processEODForDueRepayments |", ex);
                 }
+        }
+
+        public List<RepaymentProcessingResult> triggerIndividualLoanRepayment(SingleLoanRepaymentRequestDto singleLoanRepaymentRequestDto) {
+
+                List<RepaymentProcessingResult> repaymentProcessingResults = new ArrayList<>();
+
+                // get loan details
+                LoanModel loan = loanRepository.findByLoanId(singleLoanRepaymentRequestDto.getLoanId()).get();
+
+                if(loan == null) {
+                        throw new LoanRepaymentException("Loan not found: " + singleLoanRepaymentRequestDto.getLoanId());
+                }
+
+                ResponseEntity<AccountRetrieverResponseDto> accountDetails = accountRetrieverClient
+                                                                .fetchAccountDetails(loan.getRepaymentAcct(),
+                                                                        CommonUtil.prependBearerToAccessToken(
+                                                                                CommonUtil.getCurrentUserToken()));
+
+                // get product details
+                ProductResponseDto productResponseDto = productDetails.retrieveProductDetails(loan.getProductId());
+
+                if(productResponseDto == null) {
+                        throw new LoanRepaymentException("Product not found: " + loan.getProductId());
+                }
+
+                Map<UUID, ProductResponseDto> inMemoryProductCache = new HashMap<>();
+                inMemoryProductCache.put(loan.getProductId(), productResponseDto);
+
+
+                // get loan repayment schedule list
+                Optional<List<LoanRepaymentScheduleModel>> schedules = loanRepaymentScheduleRepository.findAllUnpaidScheduleByLoanId(singleLoanRepaymentRequestDto.getLoanId());
+
+                if(schedules.isEmpty()) {
+                        throw new LoanRepaymentException("No unpaid schedules found for loan: " + singleLoanRepaymentRequestDto.getLoanId());
+                }
+
+                // loop through the list and process each schedule
+                for(LoanRepaymentScheduleModel schedule : schedules.get()) {
+                        RepaymentProcessingResult repaymentProcessingResult = processRepayment(schedule, CommonUtil.getCurrentUserToken(), accountDetails, inMemoryProductCache, singleLoanRepaymentRequestDto.getRepaymentDate());
+                        repaymentProcessingResults.add(repaymentProcessingResult);
+                }
+
+                return repaymentProcessingResults;
         }
 
         private RepaymentProcessingResult processRepayment(LoanRepaymentScheduleModel schedule, String accessToken,

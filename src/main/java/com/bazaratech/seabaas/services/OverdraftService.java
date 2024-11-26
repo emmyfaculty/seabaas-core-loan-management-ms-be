@@ -1860,6 +1860,10 @@ public class OverdraftService {
         camsOverdraftBalanceRepository
                 .getCamsOverdraftBalance(overdraftContract.getAccountNumber(),currentOverDrawnBalance);
 
+        log.info("CAMS Overdraft SP returns overdraft balance {} for account {} at time {}", currentOverDrawnBalance, overdraftContract.getAccountNumber(), LocalDateTime.now());
+
+
+
         return currentOverDrawnBalance;
     }
 
@@ -1870,6 +1874,8 @@ public class OverdraftService {
 
         camsOverdraftBalanceRepository
                 .getCamsOverdraftBalance(accountNumber,currentOverDrawnBalance);
+
+        log.info("CAMS Overdraft SP returns overdraft balance {} for account {} at time {}", currentOverDrawnBalance, accountNumber, LocalDateTime.now());
 
         return currentOverDrawnBalance;
 

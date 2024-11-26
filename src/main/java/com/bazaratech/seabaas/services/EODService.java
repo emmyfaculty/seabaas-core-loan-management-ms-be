@@ -36,6 +36,7 @@ import com.bazaratech.seabaas.util.SystemsAuditUtil;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.RequiredArgsConstructor;
+import org.simpleframework.xml.core.Complete;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -171,9 +172,12 @@ public class EODService {
                         }
 
                         // run loan performance classification for all loans after all processes
-                        if(disbursedLoans!=null){
-                                disbursedLoans.forEach(loan -> commonUtil.loanPerformance(loan, eodRequestDto.get(0).getCoreBankingDate()));
-                        }
+                        CompletableFuture.runAsync(() -> {
+                                if(disbursedLoans != null){
+                                        disbursedLoans.forEach(loan -> commonUtil.loanPerformance(loan, eodRequestDto.get(0).getCoreBankingDate()));
+                                }
+                        });
+
 
                         systemsAuditUtil.populateSuccessCall(auditLogPublisherService,
                                         "",

@@ -8,23 +8,33 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
-import com.bazaratech.seabaas.services.*;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.beans.propertyeditors.UUIDEditor;
 import org.springframework.core.task.AsyncTaskExecutor;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.WebDataBinder;
-import org.springframework.web.bind.annotation.*;
+import org.springframework.web.bind.annotation.CrossOrigin;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.InitBinder;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestHeader;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
 
 import com.bazaratech.seabaas.client.user.RetrieveUserDetailsService;
 import com.bazaratech.seabaas.dto.request.EODRunTriggerDto;
+import com.bazaratech.seabaas.dto.request.SingleLoanAccuralRequestDto;
+import com.bazaratech.seabaas.dto.request.SingleLoanRepaymentRequestDto;
 import com.bazaratech.seabaas.dto.response.EODResponseDto;
+import com.bazaratech.seabaas.dto.response.SingleLoanAccuralResponseDto;
 import com.bazaratech.seabaas.enums.LoanStatus;
 import com.bazaratech.seabaas.enums.OverdraftContractStatus;
-import com.bazaratech.seabaas.model.cams.CamsOverdraftBalanceModel;
 import com.bazaratech.seabaas.model.lms.EODAccrualRecordModel;
 import com.bazaratech.seabaas.model.lms.EODRepaymentRecordModel;
 import com.bazaratech.seabaas.model.lms.LoanModel;
@@ -34,6 +44,12 @@ import com.bazaratech.seabaas.repository.lms.EODRepaymentRecordRepository;
 import com.bazaratech.seabaas.repository.lms.LoanRepaymentScheduleRepository;
 import com.bazaratech.seabaas.repository.lms.LoanRepository;
 import com.bazaratech.seabaas.repository.lms.OverdraftContractRepository;
+import com.bazaratech.seabaas.services.EODInterestAccrualService;
+import com.bazaratech.seabaas.services.EODLoanRepaymentService;
+import com.bazaratech.seabaas.services.EODOverdraftService;
+import com.bazaratech.seabaas.services.EODService;
+import com.bazaratech.seabaas.services.OverdraftService;
+import com.bazaratech.seabaas.services.model.RepaymentProcessingResult;
 import com.bazaratech.seabaas.util.CommonUtil;
 
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -159,11 +175,46 @@ public class EODController {
         return response;
     }
 
-    @GetMapping(value = "/get-cams-overdraft-balance/{accountNumber}", produces = MediaType.APPLICATION_JSON_VALUE)
-    public ResponseEntity<BigDecimal> getCamsOverdraftBalance(
-            HttpServletRequest httpServletRequest, @PathVariable String accountNumber) {
-        // -0062106723
-        return ResponseEntity.ok(overdraftService.getAccountOverdraftBalance(accountNumber));
+    // @GetMapping(value = "/get-cams-overdraft-balance/{accountNumber}", produces = MediaType.APPLICATION_JSON_VALUE)
+    // public ResponseEntity<BigDecimal> getCamsOverdraftBalance(
+    //         HttpServletRequest httpServletRequest, @PathVariable String accountNumber) {
+    //     // -0062106723
+    //     return ResponseEntity.ok(overdraftService.getAccountOverdraftBalance(accountNumber));
+    // }
+
+
+    @PostMapping(value = "/trigger-individual-loan-accrual", consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
+    public ResponseEntity<SingleLoanAccuralResponseDto> runEodService(@RequestHeader("Authorization") String authorizationHeader,
+            @RequestBody @Valid SingleLoanAccuralRequestDto singleLoanAccuralRequestDto) {
+
+                try {
+                    SingleLoanAccuralResponseDto singleLoanAccuralResponseDto = eodInterestAccrualService.triggerIndividualLoanAccrual(singleLoanAccuralRequestDto);
+                    return ResponseEntity.ok(singleLoanAccuralResponseDto);
+                } catch (Exception e) {
+                    log.error("Error triggering individual loan accrual", e);
+                    SingleLoanAccuralResponseDto singleLoanAccuralResponseDto = new SingleLoanAccuralResponseDto();
+                    singleLoanAccuralResponseDto.setMessage(e.getMessage());
+                    singleLoanAccuralResponseDto.setAccuredInterest(BigDecimal.ZERO);
+                    singleLoanAccuralResponseDto.setDaysAccrued(0);
+                    singleLoanAccuralResponseDto.setTotalAccruedInterest(BigDecimal.ZERO);
+                    return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(singleLoanAccuralResponseDto);
+                }
+        
+    }
+
+
+    @PostMapping(value = "/trigger-individual-loan-repayment", consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
+    public ResponseEntity<List<RepaymentProcessingResult>> triggerSingleLoanRepayment(@RequestHeader("Authorization") String authorizationHeader,
+            @RequestBody @Valid SingleLoanRepaymentRequestDto singleLoanRepaymentRequestDto) {
+
+                try {
+                    List<RepaymentProcessingResult> repaymentProcessingResults = eodLoanRepaymentService.triggerIndividualLoanRepayment(singleLoanRepaymentRequestDto);
+                    return ResponseEntity.ok(repaymentProcessingResults);
+                } catch (Exception e) {
+                    log.error("Error triggering individual loan repayment", e);
+                    return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(null);
+                }
+
     }
 
 }
