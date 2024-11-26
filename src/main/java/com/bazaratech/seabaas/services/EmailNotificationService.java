@@ -114,8 +114,8 @@ public class EmailNotificationService {
     public void sendEmailNotificationOnSuccessfulLoanApprovalAction(LoanModel loan) {
 
         if (!Boolean.TRUE.equals(loan.getIsDisburseNotificationReq())) {
-            log.info("EmailNotificationService | sendEmailNotificationOnSuccessfulLoanApprovalAction | Email notification not enabled for this loan: [loanId={}]. " +
-                    "Skipping the sending of email notification", loan.getLoanId());
+            log.info("EmailNotificationService | sendEmailNotificationOnSuccessfulLoanApprovalAction | Email notification not enabled for [customer = {}] of [customerAccount ={}] and [loanId={}]  " +
+                    "Skipping the sending of email notification", loan.getCustomerName(), loan.getAcctNo(), loan.getLoanId());
             return;
         }
         log.info("EmailNotificationService | sendEmailNotificationOnSuccessfulLoanApprovalAction |  sending loan approval notification emails for loan ID [{}]", loan.getLoanId());
@@ -156,7 +156,10 @@ public class EmailNotificationService {
                     }
                 }
 
-                if (!recipientEmails.isEmpty()) {
+                if (recipientEmails.isEmpty()) {
+                    log.info("EmailNotificationService | sendEmailNotificationOnSuccessfulLoanApprovalAction | Email address(es) not found for [customer = {}] of [customerAccount ={}] and [loanId={}]  " +
+                            "Skipping the sending of email notification", loan.getCustomerName(), loan.getAcctNo(), loan.getLoanId());
+                } else {
                     LoanOutstandingBalanceDto loanOutstandingBalanceDto = loanOutstandingBalanceCalculator.calculate(loan, true);
                     BigDecimal totalLoanRepaymentAmount = loan.getPrincipal().add(loanOutstandingBalanceDto.getTotalFullTermInterest());
                     if (!totalLoanRepaymentAmount.equals(BigDecimal.ZERO)) {
@@ -177,7 +180,7 @@ public class EmailNotificationService {
                         EmailNotificationRequestDto emailNotificationRequestDto = new EmailNotificationRequestDto();
                         emailNotificationRequestDto.setMedium(EMAIL_MEDIUM);
                         emailNotificationRequestDto.setService(Constants.SYSTEM_NAME);
-                        emailNotificationRequestDto.setSubject("Loan Notification Notification");
+                        emailNotificationRequestDto.setSubject(String.format("Loan %s Approved - No Action Required", loan.getLoanAccount()));
                         emailNotificationRequestDto.setData(requestData.toMap());
                         emailNotificationRequestDto.setTemplateCode(loanRequestApprovedTemplate);
 
@@ -209,8 +212,8 @@ public class EmailNotificationService {
                                                           BigDecimal totalRepaymentAmountForNewLoan) {
 
         if (!Boolean.TRUE.equals(newLoan.getIsDisburseNotificationReq())) {
-            log.info("EmailNotificationService | sendEmailNotificationUponLoanModification | Email notification not enabled for this loan: [loanId={}]. " +
-                    "Skipping the sending of email notification", newLoan.getLoanId());
+            log.info("EmailNotificationService | sendEmailNotificationUponLoanModification | Email notification not enabled for [customer = {}] of [customerAccount ={}] and [loanId={}]  " +
+                    "Skipping the sending of email notification", newLoan.getCustomerName(), newLoan.getAcctNo(), newLoan.getLoanId());
             return;
         }
         log.info("EmailNotificationService | sendEmailNotificationUponLoanModification |  sending email notification on loan ID [{}]", newLoan.getLoanId());
@@ -254,8 +257,10 @@ public class EmailNotificationService {
                     }
                 }
 
-                if (!recipientEmails.isEmpty()) {
-
+                if (recipientEmails.isEmpty()) {
+                    log.info("EmailNotificationService | sendEmailNotificationUponLoanModification | Email address(es) not found for [customer = {}] of [customerAccount ={}] and [loanId={}]  " +
+                            "Skipping the sending of email notification", newLoan.getCustomerName(), newLoan.getAcctNo(), newLoan.getLoanId());
+                } else {
                     JSONObject requestData = new JSONObject();
                     requestData.put("customerAccountNumber", newLoan.getDisburseAcct());
                     requestData.put("customerAccountName", newLoan.getCustomerName());
@@ -317,8 +322,8 @@ public class EmailNotificationService {
     public void sendEmailNotificationUponLoanRestructuring(LoanRestructuring loanRestructuring, LoanModel oldLoan, UUID newLoanId) {
 
         if (!Boolean.TRUE.equals(oldLoan.getIsDisburseNotificationReq())) {
-            log.info("EmailNotificationService | sendEmailNotificationUponLoanRestructuring | Email notification not enabled for this loan: [loanId={}]. " +
-                    "Skipping the sending of email notification", newLoanId);
+            log.info("EmailNotificationService | sendEmailNotificationUponLoanRestructuring | Email notification not enabled for [customer = {}] of [customerAccount ={}] and [loanId={}]  " +
+                    "Skipping the sending of email notification", oldLoan.getCustomerName(), oldLoan.getAcctNo(), newLoanId);
             return;
         }
         log.info("EmailNotificationService | sendEmailNotificationUponLoanRestructuring |  sending email notification for loan ID [{}]", newLoanId);
@@ -334,13 +339,12 @@ public class EmailNotificationService {
                 UserProfileDto[] users = retrieveAllUsersByUserIdsService.fetchAllUsersByUsersIds(userIds.toString(), accessToken);
                 List<Personalization> recipientEmails = new LinkedList<>();
                 if (oldLoan.getEmails() != null) {
-
                     List<String> emails = new ArrayList<>();
                     try {
                         emails = objectMapper.readValue(oldLoan.getEmails(), new TypeReference<List<String>>() {
                         });
                     } catch (JsonProcessingException e) {
-                        log.error("EmailNotificationService | sendEmailNotificationUponLoanModification |  An error occurred: {}", e.getLocalizedMessage());
+                        log.error("EmailNotificationService | sendEmailNotificationUponLoanRestructuring |  An error occurred: {}", e.getLocalizedMessage());
                     }
 
                     for (String email : emails) {
@@ -362,10 +366,13 @@ public class EmailNotificationService {
                     }
                 }
 
-                if (!recipientEmails.isEmpty()) {
+                if (recipientEmails.isEmpty()) {
+                    log.info("EmailNotificationService | sendEmailNotificationUponLoanRestructuring | Email address(es) not found for [customer = {}] of [customerAccount ={}] and [loanId={}]  " +
+                            "Skipping the sending of email notification", oldLoan.getCustomerName(), oldLoan.getAcctNo(), oldLoan.getLoanId());
+                } else {
                     Optional<LoanModel> newLoanOptional = loanRepository.findByLoanId(newLoanId);
                     if (newLoanOptional.isEmpty()) {
-                        log.info("Loan with loanId {} not found. Skipping sending of email notification for loan restructuring..", newLoanId);
+                        log.info("EmailNotificationService | sendEmailNotificationUponLoanRestructuring | Loan with loanId {} not found. Skipping sending of email notification for loan restructuring..", newLoanId);
                         return;
                     }
 
@@ -431,8 +438,8 @@ public class EmailNotificationService {
     public void sendEmailNotificationOnLoanRejectionAction(LoanRequestModel loanRequest) {
 
         if (!Boolean.TRUE.equals(loanRequest.getIsDisburseNotificationReq())) {
-            log.info("EmailNotificationService | sendEmailNotificationOnLoanRejectionAction | Email notification not enabled for this loan: [loanId={}]. " +
-                    "Skipping the sending of email notification", loanRequest.getRequestId());
+            log.info("EmailNotificationService | sendEmailNotificationOnLoanRejectionAction | Email notification not enabled for [customer = {}] of [customerAccount ={}] and [loanId={}]  " +
+                    "Skipping the sending of email notification", loanRequest.getCustomerName(), loanRequest.getAcctNo(), loanRequest.getRequestId());
             return;
         }
         try {
@@ -477,7 +484,10 @@ public class EmailNotificationService {
                     }
                 }
 
-                if (!recipientEmails.isEmpty()) {
+                if (recipientEmails.isEmpty()) {
+                    log.info("EmailNotificationService | sendEmailNotificationOnLoanRejectionAction | Email address(es) not found for [customer = {}] of [customerAccount ={}] and [loanId={}]  " +
+                            "Skipping the sending of email notification", loanRequest.getCustomerName(), loanRequest.getAcctNo(), loanRequest.getRequestId());
+                } else {
                     LoanRepaymentScheduleDto[] repaymentSchedule = repaymentScheduleService.generateLoanRepaymentSchedule(loanRequest.getRequestId(),
                             true, false, false, false);
                     BigDecimal fullTermInterest = BigDecimal.ZERO;
@@ -535,8 +545,8 @@ public class EmailNotificationService {
     public void sendLoanDisbursementEmailNotification(LoanModel loan, Double disbursedAmount) {
 
         if (!Boolean.TRUE.equals(loan.getIsDisburseNotificationReq())) {
-            log.info("EmailNotificationService | sendLoanDisbursementEmailNotification | Email notification not enabled for this loan: [loanId={}]. " +
-                    "Skipping the sending of email notification", loan.getLoanId());
+            log.info("EmailNotificationService | sendLoanDisbursementEmailNotification | Email notification not enabled for [customer = {}] of [customerAccount ={}] and [loanId={}]  " +
+                    "Skipping the sending of email notification", loan.getCustomerName(), loan.getAcctNo(), loan.getLoanId());
             return;
         }
         log.info("EmailNotificationService | sendLoanDisbursementEmailNotification |  sending loan disbursement notification ....");
@@ -570,35 +580,40 @@ public class EmailNotificationService {
                             recipientEmails.add(personalization);
                         }
 
-                        JSONObject requestData = new JSONObject();
-                        requestData.put("customerAccountNumber", loan.getDisburseAcct());
-                        requestData.put("customerAccountName", loan.getCustomerName());
-                        requestData.put("productName", loan.getProductName());
-                        requestData.put("currencyCode", loan.getCurrency());
-                        requestData.put("loanAmount", disbursedAmount);
-                        requestData.put("loanPeriod", loan.getTenorValue() + " " + loan.getTenorPeriod());
-                        requestData.put("rateByPercentage", String.valueOf(loan.getInterestRate()));
-                        requestData.put("totalAmount", totalRepaymentAmount);
-                        EmailNotificationRequestDto emailNotificationRequestDto = new EmailNotificationRequestDto();
-                        emailNotificationRequestDto.setMedium(EMAIL_MEDIUM);
-                        emailNotificationRequestDto.setService(Constants.SYSTEM_NAME);
-                        emailNotificationRequestDto.setSubject("Loan Disbursement Notification -- No Action Required");
-                        emailNotificationRequestDto.setData(requestData.toMap());
-                        emailNotificationRequestDto.setTemplateCode(loanDisbursementCustomerTemplate);
+                        if (recipientEmails.isEmpty()) {
+                            log.info("EmailNotificationService | sendLoanDisbursementEmailNotification | Email address(es) not found for [customer = {}] of [customerAccount ={}] and [loanId={}]  " +
+                                    "Skipping the sending of email notification", loan.getCustomerName(), loan.getAcctNo(), loan.getLoanId());
+                        } else {
+                            JSONObject requestData = new JSONObject();
+                            requestData.put("customerAccountNumber", loan.getDisburseAcct());
+                            requestData.put("customerAccountName", loan.getCustomerName());
+                            requestData.put("productName", loan.getProductName());
+                            requestData.put("currencyCode", loan.getCurrency());
+                            requestData.put("loanAmount", disbursedAmount);
+                            requestData.put("loanPeriod", loan.getTenorValue() + " " + loan.getTenorPeriod());
+                            requestData.put("rateByPercentage", String.valueOf(loan.getInterestRate()));
+                            requestData.put("totalAmount", totalRepaymentAmount);
+                            EmailNotificationRequestDto emailNotificationRequestDto = new EmailNotificationRequestDto();
+                            emailNotificationRequestDto.setMedium(EMAIL_MEDIUM);
+                            emailNotificationRequestDto.setService(Constants.SYSTEM_NAME);
+                            emailNotificationRequestDto.setSubject("Loan Disbursement Notification -- No Action Required");
+                            emailNotificationRequestDto.setData(requestData.toMap());
+                            emailNotificationRequestDto.setTemplateCode(loanDisbursementCustomerTemplate);
 
-                        EmailNotificationRequestDto.Meta meta = new EmailNotificationRequestDto.Meta();
-                        meta.setPersonalizations(recipientEmails);
-                        emailNotificationRequestDto.setMeta(meta);
+                            EmailNotificationRequestDto.Meta meta = new EmailNotificationRequestDto.Meta();
+                            meta.setPersonalizations(recipientEmails);
+                            emailNotificationRequestDto.setMeta(meta);
 
-                        // send email notification
-                        ResponseEntity<JsonNode> response = emailNotificationSender.sendEmailNotification(emailNotificationRequestDto);
-                        String errors = null;
-                        if (!response.getStatusCode().is2xxSuccessful()) {
-                            if (response.getBody().has(MESSAGE))
-                                errors = response.getBody().get(MESSAGE).asText();
+                            // send email notification
+                            ResponseEntity<JsonNode> response = emailNotificationSender.sendEmailNotification(emailNotificationRequestDto);
+                            String errors = null;
+                            if (!response.getStatusCode().is2xxSuccessful()) {
+                                if (response.getBody().has(MESSAGE))
+                                    errors = response.getBody().get(MESSAGE).asText();
+                            }
+
+                            commonUtil.persistEmailNotifications(loan.getLoanId(), null, loan.getStatus(), recipientEmails, NotificationEventType.LOAN_DISBURSEMENT_EVENT, requestData, response, errors);
                         }
-
-                        commonUtil.persistEmailNotifications(loan.getLoanId(), null, loan.getStatus(), recipientEmails, NotificationEventType.LOAN_DISBURSEMENT_EVENT, requestData, response, errors);
                     }
                 }
             }, notificationTaskExecutor);
@@ -613,8 +628,8 @@ public class EmailNotificationService {
         try {
 
             if (!Boolean.TRUE.equals(loanRequest.getIsDisburseNotificationReq())) {
-                log.info("EmailNotificationService | sendNewLoanRequestsEmailNotification | Email notification not enabled for this loan: [loanId={}]. " +
-                        "Skipping the sending of email notification", loanRequest.getRequestId());
+                log.info("EmailNotificationService | sendNewLoanRequestsEmailNotification | Email notification not enabled for [customer = {}] of [customerAccount ={}] and [loanId={}]  " +
+                        "Skipping the sending of email notification", loanRequest.getCustomerName(), loanRequest.getAcctNo(), loanRequest.getLoanId());
                 return;
             }
             CompletableFuture.runAsync(() -> {
@@ -633,7 +648,10 @@ public class EmailNotificationService {
                         recipientEmails.add(personalization);
                     }
 
-                    if (!recipientEmails.isEmpty()) {
+                    if (recipientEmails.isEmpty()) {
+                        log.info("EmailNotificationService | sendNewLoanRequestsEmailNotification | Email address(es) not found for [customer = {}] of [customerAccount ={}] and [loanId={}]  " +
+                                "Skipping the sending of email notification", loanRequest.getCustomerName(), loanRequest.getAcctNo(), loanRequest.getRequestId());
+                    } else {
                         JSONObject requestData = new JSONObject();
                         requestData.put("nameOfUser", "");
                         requestData.put("deadlineResponse", responseDeadline);

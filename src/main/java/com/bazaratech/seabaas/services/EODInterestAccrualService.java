@@ -38,11 +38,13 @@ import com.bazaratech.seabaas.dto.request.EODEndNotificationDto;
 import com.bazaratech.seabaas.dto.request.EODLogDataDto;
 import com.bazaratech.seabaas.dto.request.EODLogDto;
 import com.bazaratech.seabaas.dto.request.EODRunTriggerDto;
+import com.bazaratech.seabaas.dto.request.SingleLoanAccuralRequestDto;
 import com.bazaratech.seabaas.dto.request.TransactionJournalDto;
 import com.bazaratech.seabaas.dto.request.TransactionJournalDto.CreditEntries;
 import com.bazaratech.seabaas.dto.request.TransactionJournalDto.DebitEntries;
 import com.bazaratech.seabaas.dto.request.UpdateActivityRunStatusRequestDto;
 import com.bazaratech.seabaas.dto.response.JournalResponseStatus;
+import com.bazaratech.seabaas.dto.response.SingleLoanAccuralResponseDto;
 import com.bazaratech.seabaas.enums.AccountEventEnum;
 import com.bazaratech.seabaas.enums.BulletType;
 import com.bazaratech.seabaas.enums.EODStatusEnum;
@@ -51,12 +53,10 @@ import com.bazaratech.seabaas.enums.LoanRepaymentPattern;
 import com.bazaratech.seabaas.enums.LoanRepaymentStatus;
 import com.bazaratech.seabaas.exceptions.LoanAccrualException;
 import com.bazaratech.seabaas.exceptions.NotFoundException;
-import com.bazaratech.seabaas.model.lms.*;
 import com.bazaratech.seabaas.model.lms.EODAccrualRecordModel;
 import com.bazaratech.seabaas.model.lms.EODPenaltyRecordModel;
 import com.bazaratech.seabaas.model.lms.LoanModel;
 import com.bazaratech.seabaas.model.lms.LoanRepaymentScheduleModel;
-import com.bazaratech.seabaas.repository.lms.*;
 import com.bazaratech.seabaas.repository.lms.EODAccrualRecordRepository;
 import com.bazaratech.seabaas.repository.lms.EODPenaltyRecordRepository;
 import com.bazaratech.seabaas.repository.lms.LoanRepaymentScheduleRepository;
@@ -72,30 +72,6 @@ import static com.bazaratech.seabaas.util.Constants.SYSTEM_NAME;
 import static com.bazaratech.seabaas.util.Constants.TRANSACTION_CATEGORY_SYSTEM;
 import static com.bazaratech.seabaas.util.Constants.TRANSACTION_SOURCE;
 import static com.bazaratech.seabaas.util.Constants.TRANSACTION_SUBSOURCE;
-import com.fasterxml.jackson.databind.ObjectMapper;
-
-import org.apache.commons.lang3.StringUtils;
-import org.jetbrains.annotations.NotNull;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
-import org.springframework.beans.BeanUtils;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.beans.factory.annotation.Qualifier;
-import org.springframework.core.task.AsyncTaskExecutor;
-import org.springframework.http.ResponseEntity;
-import org.springframework.stereotype.Service;
-
-import java.math.BigDecimal;
-import java.math.RoundingMode;
-import java.time.LocalDate;
-import java.time.LocalDateTime;
-import java.time.temporal.ChronoUnit;
-import java.util.*;
-import java.util.concurrent.CompletableFuture;
-import java.util.stream.Collectors;
-
-import static com.bazaratech.seabaas.util.CommonUtil.*;
-import static com.bazaratech.seabaas.util.Constants.*;
 import static com.bazaratech.seabaas.util.DateTimeUtil.getUTCDateTimeStamp;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
@@ -131,14 +107,15 @@ public class EODInterestAccrualService {
         private AsyncTaskExecutor eodAsyncExecutor;
 
         public EODInterestAccrualService(EODAccrualRecordRepository eodAccrualRecordRepository,
-                                         LoanRepository loanRepository, LoanRepaymentScheduleRepository loanRepaymentScheduleRepository,
-                                         RetrieveProductCreditFactoryDetails productDetails,
-                                         ObjectMapper objectMapper, LoanDisbursementService loanDisbursementService,
-                                         AccountRetrieverClient accountRetrieverClient,
-                                         AccountManagementClient accountManagementClient,
-                                         EODPenaltyRecordRepository eodPenaltyRecordRepository,
-                                         EODActivityEndNotificationClient eoDActivityEndNotificationClient,
-                                         EODActivityLoggingClient eodActivityLoggingClient, KafkaProducerService kafkaProducer, CommonUtil commonUtil) {
+                        LoanRepository loanRepository, LoanRepaymentScheduleRepository loanRepaymentScheduleRepository,
+                        RetrieveProductCreditFactoryDetails productDetails,
+                        ObjectMapper objectMapper, LoanDisbursementService loanDisbursementService,
+                        AccountRetrieverClient accountRetrieverClient,
+                        AccountManagementClient accountManagementClient,
+                        EODPenaltyRecordRepository eodPenaltyRecordRepository,
+                        EODActivityEndNotificationClient eoDActivityEndNotificationClient,
+                        EODActivityLoggingClient eodActivityLoggingClient, KafkaProducerService kafkaProducer,
+                        CommonUtil commonUtil) {
                 this.eodAccrualRecordRepository = eodAccrualRecordRepository;
                 this.loanRepository = loanRepository;
                 this.loanRepaymentScheduleRepository = loanRepaymentScheduleRepository;
@@ -151,7 +128,7 @@ public class EODInterestAccrualService {
                 this.eoDActivityEndNotificationClient = eoDActivityEndNotificationClient;
                 this.kafkaProducer = kafkaProducer;
                 this.eodPenaltyRecordRepository = eodPenaltyRecordRepository;
-            this.commonUtil = commonUtil;
+                this.commonUtil = commonUtil;
         }
 
         public void processInterestAccrualForDisbursedLoans(List<LoanModel> disbursedLoans,
@@ -162,11 +139,10 @@ public class EODInterestAccrualService {
 
                         String token = CommonUtil.getCurrentUserToken();
 
-                        loansForInterestAccrualCount = disbursedLoans.size(); //loanRepaymentScheduleRepository.countAllSchedulesForInterestAccrual(eodRunTriggerDto.getCoreBankingDate());
+                        loansForInterestAccrualCount = disbursedLoans.size(); // loanRepaymentScheduleRepository.countAllSchedulesForInterestAccrual(eodRunTriggerDto.getCoreBankingDate());
 
                         EODLogDataDto eodLogDataDtoTemplate = initializeEODActivityLogging(eodRunTriggerDto,
-                                loansForInterestAccrualCount, EOD_CUSTOMER_LOAN_ACCRUALS);
-
+                                        loansForInterestAccrualCount, EOD_CUSTOMER_LOAN_ACCRUALS);
 
                         log.info("EodActivitiesService | LOANS DUE FOR ACCRUAL | COUNT [{}]", disbursedLoans.size());
 
@@ -184,7 +160,8 @@ public class EODInterestAccrualService {
                                         // *******///
 
                                         List<LoanRepaymentScheduleModel> loanRepaymentSchedules = loanRepaymentScheduleRepository
-                                                        .findAllUnpaidSchedulesIncludeNotDueAndPartiallyPaidByLoanId(loan.getLoanId());
+                                                        .findAllUnpaidSchedulesIncludeNotDueAndPartiallyPaidByLoanId(
+                                                                        loan.getLoanId());
 
                                         if (!loanRepaymentSchedules.isEmpty()
                                                         && loanRepaymentSchedules.stream().anyMatch(schedule -> schedule
@@ -203,10 +180,22 @@ public class EODInterestAccrualService {
                                         loanRepaymentSchedules
                                                         .forEach(schedule -> {
                                                                 try {
-                                                                        if (LoanRepaymentPattern.BULLET.equals(loan.getRepaymentPattern()) && BulletType.NO_REPAYMENT.equals(loan.getBulletType()) &&
-                                                                                (schedule.getDueDate().isBefore(eodLogDataDtoTemplate.getCoreBankingDate()) ||
-                                                                                schedule.getDueDate().equals(eodLogDataDtoTemplate.getCoreBankingDate())) &&
-                                                                                (schedule.getPrincipal().add(schedule.getInterest())).compareTo(BigDecimal.ZERO) == 0) {
+                                                                        if (LoanRepaymentPattern.BULLET.equals(
+                                                                                        loan.getRepaymentPattern())
+                                                                                        && BulletType.NO_REPAYMENT
+                                                                                                        .equals(loan.getBulletType())
+                                                                                        &&
+                                                                                        (schedule.getDueDate().isBefore(
+                                                                                                        eodLogDataDtoTemplate
+                                                                                                                        .getCoreBankingDate())
+                                                                                                        ||
+                                                                                                        schedule.getDueDate()
+                                                                                                                        .equals(eodLogDataDtoTemplate
+                                                                                                                                        .getCoreBankingDate()))
+                                                                                        &&
+                                                                                        (schedule.getPrincipal().add(
+                                                                                                        schedule.getInterest()))
+                                                                                                        .compareTo(BigDecimal.ZERO) == 0) {
 
                                                                                 schedule.setPaymentStatus(
                                                                                                 LoanRepaymentStatus.PAID);
@@ -223,9 +212,14 @@ public class EODInterestAccrualService {
                                                                         } else {
 
                                                                                 if ((schedule.getDueDate().isBefore(
-                                                                                                eodLogDataDtoTemplate.getCoreBankingDate())
-                                                                                                || schedule.getDueDate().equals(eodLogDataDtoTemplate.getCoreBankingDate()))
-                                                                                                && schedule.getGracePeriod().isAfter(eodLogDataDtoTemplate.getCoreBankingDate())) {
+                                                                                                eodLogDataDtoTemplate
+                                                                                                                .getCoreBankingDate())
+                                                                                                || schedule.getDueDate()
+                                                                                                                .equals(eodLogDataDtoTemplate
+                                                                                                                                .getCoreBankingDate()))
+                                                                                                && schedule.getGracePeriod()
+                                                                                                                .isAfter(eodLogDataDtoTemplate
+                                                                                                                                .getCoreBankingDate())) {
 
                                                                                         schedule.setPaymentStatus(
                                                                                                         LoanRepaymentStatus.DUE);
@@ -350,20 +344,18 @@ public class EODInterestAccrualService {
 
         }
 
-
         public void processInterestAccrualForDisbursedLoansPerProduct(List<LoanModel> disbursedLoans,
-                                                            EODRunTriggerDto eodRunTriggerDto, Map<UUID, ProductResponseDto> inMemoryProductCache,
-                                                            Boolean isLast) {
+                        EODRunTriggerDto eodRunTriggerDto, Map<UUID, ProductResponseDto> inMemoryProductCache,
+                        Boolean isLast) {
 
                 try {
 
                         String token = CommonUtil.getCurrentUserToken();
 
-                        loansForInterestAccrualCount = disbursedLoans.size(); //loanRepaymentScheduleRepository.countAllSchedulesForInterestAccrual(eodRunTriggerDto.getCoreBankingDate());
+                        loansForInterestAccrualCount = disbursedLoans.size(); // loanRepaymentScheduleRepository.countAllSchedulesForInterestAccrual(eodRunTriggerDto.getCoreBankingDate());
 
                         EODLogDataDto eodLogDataDtoTemplate = initializeEODActivityLogging(eodRunTriggerDto,
-                                loansForInterestAccrualCount, EOD_CUSTOMER_LOAN_ACCRUALS);
-
+                                        loansForInterestAccrualCount, EOD_CUSTOMER_LOAN_ACCRUALS);
 
                         log.info("EodActivitiesService | LOANS DUE FOR ACCRUAL | COUNT [{}]", disbursedLoans.size());
 
@@ -374,9 +366,9 @@ public class EODInterestAccrualService {
                         final boolean[] executorIsLast = { false };
 
                         Map<UUID, List<LoanModel>> disbursedLoansByProduct = disbursedLoans
-                                .stream()
-                                .collect(Collectors.groupingBy(LoanModel::getProductId,
-                                        Collectors.toList()));
+                                        .stream()
+                                        .collect(Collectors.groupingBy(LoanModel::getProductId,
+                                                        Collectors.toList()));
 
                         for (Map.Entry<UUID, List<LoanModel>> entry : disbursedLoansByProduct.entrySet()) {
                                 UUID productId = entry.getKey();
@@ -386,7 +378,6 @@ public class EODInterestAccrualService {
                                 List<PenaltyAccrualResult> penaltyAccrualResults = new ArrayList<>();
                                 List<InterestAccrualResult> interestAccrualResults = new ArrayList<>();
 
-
                                 for (LoanModel loan : loansPerProduct) {
 
                                         CompletableFuture<Void> future = eodAsyncExecutor.submitCompletable(() -> {
@@ -395,100 +386,124 @@ public class EODInterestAccrualService {
                                                 // *******///
 
                                                 List<LoanRepaymentScheduleModel> loanRepaymentSchedules = loanRepaymentScheduleRepository
-                                                        .findAllUnpaidSchedulesIncludeNotDueAndPartiallyPaidByLoanId(loan.getLoanId());
+                                                                .findAllUnpaidSchedulesIncludeNotDueAndPartiallyPaidByLoanId(
+                                                                                loan.getLoanId());
 
                                                 if (!loanRepaymentSchedules.isEmpty()
-                                                        && loanRepaymentSchedules.stream().anyMatch(schedule -> schedule
-                                                        .getScheduleStartDate() == null)) {
+                                                                && loanRepaymentSchedules.stream()
+                                                                                .anyMatch(schedule -> schedule
+                                                                                                .getScheduleStartDate() == null)) {
                                                         updateLoanScheduleStartDates(loan, loanRepaymentSchedules);
                                                 }
 
                                                 // close out loans with all paid schedules
                                                 if (!loanRepaymentSchedules.isEmpty() && loanRepaymentSchedules.stream()
-                                                        .allMatch(schedule -> LoanRepaymentStatus.PAID
-                                                                .equals(schedule.getPaymentStatus()))) {
+                                                                .allMatch(schedule -> LoanRepaymentStatus.PAID
+                                                                                .equals(schedule.getPaymentStatus()))) {
 
-                                                        commonUtil.closePaidOffLoans(loan.getLoanId(), loan.getLoanAccount());
+                                                        commonUtil.closePaidOffLoans(loan.getLoanId(),
+                                                                        loan.getLoanAccount());
                                                 }
 
                                                 loanRepaymentSchedules
-                                                        .forEach(schedule -> {
-                                                                try {
-                                                                        if (LoanRepaymentPattern.BULLET.equals(loan.getRepaymentPattern()) && BulletType.NO_REPAYMENT.equals(loan.getBulletType()) &&
-                                                                                (schedule.getDueDate().isBefore(eodLogDataDtoTemplate.getCoreBankingDate()) ||
-                                                                                        schedule.getDueDate().equals(eodLogDataDtoTemplate.getCoreBankingDate())) &&
-                                                                                (schedule.getPrincipal().add(schedule.getInterest())).compareTo(BigDecimal.ZERO) == 0) {
-
-                                                                                schedule.setPaymentStatus(
-                                                                                        LoanRepaymentStatus.PAID);
-                                                                                loanRepaymentScheduleRepository
-                                                                                        .save(schedule);
-
-                                                                                log.info("EodActivitiesService | SCHEDULE SET TO PAID FOR BULLET LOAN | LOAN ID ["
-                                                                                        + schedule.getLoanId()
-                                                                                        + "]"
-                                                                                        + " | SCHEDULE ID ["
-                                                                                        + schedule.getId()
-                                                                                        + "]");
-
-                                                                        } else {
-
-                                                                                if ((schedule.getDueDate().isBefore(
-                                                                                        eodLogDataDtoTemplate.getCoreBankingDate())
-                                                                                        || schedule.getDueDate().equals(eodLogDataDtoTemplate.getCoreBankingDate()))
-                                                                                        && schedule.getGracePeriod().isAfter(eodLogDataDtoTemplate.getCoreBankingDate())) {
+                                                                .forEach(schedule -> {
+                                                                        try {
+                                                                                if (LoanRepaymentPattern.BULLET.equals(
+                                                                                                loan.getRepaymentPattern())
+                                                                                                && BulletType.NO_REPAYMENT
+                                                                                                                .equals(loan.getBulletType())
+                                                                                                &&
+                                                                                                (schedule.getDueDate()
+                                                                                                                .isBefore(eodLogDataDtoTemplate
+                                                                                                                                .getCoreBankingDate())
+                                                                                                                ||
+                                                                                                                schedule.getDueDate()
+                                                                                                                                .equals(eodLogDataDtoTemplate
+                                                                                                                                                .getCoreBankingDate()))
+                                                                                                &&
+                                                                                                (schedule.getPrincipal()
+                                                                                                                .add(schedule.getInterest()))
+                                                                                                                .compareTo(BigDecimal.ZERO) == 0) {
 
                                                                                         schedule.setPaymentStatus(
-                                                                                                LoanRepaymentStatus.DUE);
+                                                                                                        LoanRepaymentStatus.PAID);
                                                                                         loanRepaymentScheduleRepository
-                                                                                                .save(schedule);
+                                                                                                        .save(schedule);
 
-                                                                                        log.info("EodActivitiesService | SCHEDULE SET TO DUE | LOAN ID ["
-                                                                                                + schedule.getLoanId()
-                                                                                                + "]"
-                                                                                                + " | SCHEDULE ID ["
-                                                                                                + schedule.getId()
-                                                                                                + "]");
+                                                                                        log.info("EodActivitiesService | SCHEDULE SET TO PAID FOR BULLET LOAN | LOAN ID ["
+                                                                                                        + schedule.getLoanId()
+                                                                                                        + "]"
+                                                                                                        + " | SCHEDULE ID ["
+                                                                                                        + schedule.getId()
+                                                                                                        + "]");
 
-                                                                                } else if (schedule.getGracePeriod()
-                                                                                        .isBefore(eodLogDataDtoTemplate
-                                                                                                .getCoreBankingDate())) {
+                                                                                } else {
 
-                                                                                        schedule.setPaymentStatus(
-                                                                                                LoanRepaymentStatus.LATE);
-                                                                                        loanRepaymentScheduleRepository
-                                                                                                .save(schedule);
+                                                                                        if ((schedule.getDueDate()
+                                                                                                        .isBefore(
+                                                                                                                        eodLogDataDtoTemplate
+                                                                                                                                        .getCoreBankingDate())
+                                                                                                        || schedule.getDueDate()
+                                                                                                                        .equals(eodLogDataDtoTemplate
+                                                                                                                                        .getCoreBankingDate()))
+                                                                                                        && schedule.getGracePeriod()
+                                                                                                                        .isAfter(eodLogDataDtoTemplate
+                                                                                                                                        .getCoreBankingDate())) {
 
-                                                                                        PenaltyAccrualResult penaltyAccrualResult = calculatePenaltiesPerContract(loan,
-                                                                                                schedule,
-                                                                                                inMemoryProductCache,
-                                                                                                eodLogDataDtoTemplate
-                                                                                                        .getCoreBankingDate());
+                                                                                                schedule.setPaymentStatus(
+                                                                                                                LoanRepaymentStatus.DUE);
+                                                                                                loanRepaymentScheduleRepository
+                                                                                                                .save(schedule);
 
-                                                                                        if(penaltyAccrualResult != null) {
-                                                                                                penaltyAccrualResults.add(penaltyAccrualResult);
+                                                                                                log.info("EodActivitiesService | SCHEDULE SET TO DUE | LOAN ID ["
+                                                                                                                + schedule.getLoanId()
+                                                                                                                + "]"
+                                                                                                                + " | SCHEDULE ID ["
+                                                                                                                + schedule.getId()
+                                                                                                                + "]");
+
+                                                                                        } else if (schedule
+                                                                                                        .getGracePeriod()
+                                                                                                        .isBefore(eodLogDataDtoTemplate
+                                                                                                                        .getCoreBankingDate())) {
+
+                                                                                                schedule.setPaymentStatus(
+                                                                                                                LoanRepaymentStatus.LATE);
+                                                                                                loanRepaymentScheduleRepository
+                                                                                                                .save(schedule);
+
+                                                                                                PenaltyAccrualResult penaltyAccrualResult = calculatePenaltiesPerContract(
+                                                                                                                loan,
+                                                                                                                schedule,
+                                                                                                                inMemoryProductCache,
+                                                                                                                eodLogDataDtoTemplate
+                                                                                                                                .getCoreBankingDate());
+
+                                                                                                if (penaltyAccrualResult != null) {
+                                                                                                        penaltyAccrualResults
+                                                                                                                        .add(penaltyAccrualResult);
+                                                                                                }
+
+                                                                                                log.info("EodActivitiesService | SCHEDULE SET TO LATE | LOAN ID ["
+                                                                                                                + schedule.getLoanId()
+                                                                                                                + "]"
+                                                                                                                + " | SCHEDULE ID ["
+                                                                                                                + schedule.getId()
+                                                                                                                + "]");
                                                                                         }
 
-
-                                                                                        log.info("EodActivitiesService | SCHEDULE SET TO LATE | LOAN ID ["
-                                                                                                + schedule.getLoanId()
-                                                                                                + "]"
-                                                                                                + " | SCHEDULE ID ["
-                                                                                                + schedule.getId()
-                                                                                                + "]");
                                                                                 }
-
+                                                                        } catch (Exception ex) {
+                                                                                log.error("EodService | Error updating loan schedule status EodService | repayment schedule | {} | {}",
+                                                                                                schedule.getId(),
+                                                                                                CommonUtil.getStackTraceAsString(
+                                                                                                                ex, 4));
                                                                         }
-                                                                } catch (Exception ex) {
-                                                                        log.error("EodService | Error updating loan schedule status EodService | repayment schedule | {} | {}",
-                                                                                schedule.getId(),
-                                                                                CommonUtil.getStackTraceAsString(
-                                                                                        ex, 4));
-                                                                }
 
-                                                        });
+                                                                });
 
-                                                // ********* end updates loan schedule classification before accurals *******///
+                                                // ********* end updates loan schedule classification before accurals
+                                                // *******///
 
                                                 EODLogDataDto eodLogDataDto = new EODLogDataDto();
 
@@ -496,17 +511,20 @@ public class EODInterestAccrualService {
 
                                                 try {
                                                         if (isLast || (count[0] == loansForInterestAccrualCount - 1
-                                                                && loansForInterestAccrualCount > 1)) {
+                                                                        && loansForInterestAccrualCount > 1)) {
                                                                 executorIsLast[0] = true;
                                                         }
 
-                                                        InterestAccrualResult interestAccrualResult = calculateInterestAccruedPerContract(loan, loanRepaymentSchedules,
-                                                                executorIsLast[0],
-                                                                eodLogDataDto, token,
-                                                                inMemoryProductCache);
+                                                        InterestAccrualResult interestAccrualResult = calculateInterestAccruedPerContract(
+                                                                        loan, loanRepaymentSchedules,
+                                                                        executorIsLast[0],
+                                                                        eodLogDataDto, token,
+                                                                        inMemoryProductCache);
 
-                                                        if(interestAccrualResult != null && interestAccrualResult.getEodLogDataDto() != null) {
-                                                                if (EODStatusEnum.Failed.name().equals(eodLogDataDto.getActivityStatus())) {
+                                                        if (interestAccrualResult != null && interestAccrualResult
+                                                                        .getEodLogDataDto() != null) {
+                                                                if (EODStatusEnum.Failed.name().equals(
+                                                                                eodLogDataDto.getActivityStatus())) {
                                                                         totalInterestAccrualFailedCount += 1;
                                                                 } else {
                                                                         totalInterestAccrualSuccessCount += 1;
@@ -514,7 +532,7 @@ public class EODInterestAccrualService {
 
                                                                 eodLogDataDto.setHasActivityRunEnded(executorIsLast[0]);
                                                                 eodLogDataDto.setTimeStamp(LocalDateTime.now());
-                                                                //logEODActivity(eodLogDataDto, executorIsLast[0]);
+                                                                // logEODActivity(eodLogDataDto, executorIsLast[0]);
 
                                                                 interestAccrualResults.add(interestAccrualResult);
                                                         }
@@ -522,21 +540,22 @@ public class EODInterestAccrualService {
                                                 } catch (Exception e) {
 
                                                         log.error(
-                                                                "Error executing EODInterestAccrualService | Error processing accrual for loan %s | {} | {}",
-                                                                loan.getLoanAccount(),
-                                                                CommonUtil.getStackTraceAsString(e, 4));
+                                                                        "Error executing EODInterestAccrualService | Error processing accrual for loan %s | {} | {}",
+                                                                        loan.getLoanAccount(),
+                                                                        CommonUtil.getStackTraceAsString(e, 4));
 
                                                         BeanUtils.copyProperties(eodLogDataDtoTemplate, eodLogDataDto);
 
                                                         EODAccrualLogObjectDto eodLogObjectDto = EODAccrualLogObjectDto
-                                                                .builder()
-                                                                .loanAccountNumber(loan.getLoanAccount())
-                                                                .loanId(loan.getLoanId().toString())
-                                                                .reasonForFailure(String.format(
-                                                                        "Error processing accrual for loan %s | %s",
-                                                                        loan.getLoanAccount(),
-                                                                        CommonUtil.getStackTraceAsString(e, 4)))
-                                                                .build();
+                                                                        .builder()
+                                                                        .loanAccountNumber(loan.getLoanAccount())
+                                                                        .loanId(loan.getLoanId().toString())
+                                                                        .reasonForFailure(String.format(
+                                                                                        "Error processing accrual for loan %s | %s",
+                                                                                        loan.getLoanAccount(),
+                                                                                        CommonUtil.getStackTraceAsString(
+                                                                                                        e, 4)))
+                                                                        .build();
                                                         eodLogDataDto.setLogObjects(List.of(eodLogObjectDto));
 
                                                         totalInterestAccrualFailedCount += 1;
@@ -556,14 +575,15 @@ public class EODInterestAccrualService {
 
                                 // Wait for all futures to complete for each product then we can post
                                 CompletableFuture<Void> allOf = CompletableFuture
-                                        .allOf(futures.toArray(new CompletableFuture[0]));
+                                                .allOf(futures.toArray(new CompletableFuture[0]));
 
                                 allOf.join(); // This will block until all futures are complete
 
-                                postPenaltyAccrualForProduct(eodRunTriggerDto, inMemoryProductCache, penaltyAccrualResults, productId);
+                                postPenaltyAccrualForProduct(eodRunTriggerDto, inMemoryProductCache,
+                                                penaltyAccrualResults, productId);
 
-                                postInterestAccrualForProduct(eodRunTriggerDto, inMemoryProductCache, interestAccrualResults, productId);
-
+                                postInterestAccrualForProduct(eodRunTriggerDto, inMemoryProductCache,
+                                                interestAccrualResults, productId);
 
                         }
 
@@ -571,111 +591,128 @@ public class EODInterestAccrualService {
 
                 } catch (Exception ex) {
                         log.error("Error executing EODInterestAccrualService | processInterestAccrualForDisbursedLoans | {} | {}",
-                                ex.getMessage(), CommonUtil.getStackTraceAsString(ex, 100));
+                                        ex.getMessage(), CommonUtil.getStackTraceAsString(ex, 100));
                 }
 
         }
 
-        private void postPenaltyAccrualForProduct(EODRunTriggerDto eodRunTriggerDto, Map<UUID, ProductResponseDto> inMemoryProductCache, List<PenaltyAccrualResult> penaltyAccrualResults, UUID productId) {
+        private void postPenaltyAccrualForProduct(EODRunTriggerDto eodRunTriggerDto,
+                        Map<UUID, ProductResponseDto> inMemoryProductCache,
+                        List<PenaltyAccrualResult> penaltyAccrualResults, UUID productId) {
                 try {
                         BigDecimal penaltyAccrualForProduct = penaltyAccrualResults.stream()
-                                .map(PenaltyAccrualResult::getPenaltyAccrualAmount)
-                                .reduce(BigDecimal.ZERO, BigDecimal::add);
+                                        .map(PenaltyAccrualResult::getPenaltyAccrualAmount)
+                                        .reduce(BigDecimal.ZERO, BigDecimal::add);
 
                         ProductResponseDto productResponseDto = inMemoryProductCache.get(productId);
 
-                        if(productResponseDto != null) {
+                        if (productResponseDto != null) {
 
-                                JournalResponseStatus response = postPenaltyAccrualJournalForProduct(productResponseDto, penaltyAccrualForProduct, eodRunTriggerDto.getCoreBankingDate());
+                                JournalResponseStatus response = postPenaltyAccrualJournalForProduct(productResponseDto,
+                                                penaltyAccrualForProduct, eodRunTriggerDto.getCoreBankingDate());
 
                                 if (response.is_posting_success()) {
 
                                         eodPenaltyRecordRepository.saveAll(penaltyAccrualResults
-                                                .stream()
-                                                .map(PenaltyAccrualResult::getEodPenaltyRecordModel).toList());
+                                                        .stream()
+                                                        .map(PenaltyAccrualResult::getEodPenaltyRecordModel).toList());
 
                                         loanRepaymentScheduleRepository.saveAll(penaltyAccrualResults
-                                                .stream()
-                                                .map(PenaltyAccrualResult::getLoanRepaymentScheduleModel).toList());
+                                                        .stream()
+                                                        .map(PenaltyAccrualResult::getLoanRepaymentScheduleModel)
+                                                        .toList());
 
-                                } else { //Persist failure response
+                                } else { // Persist failure response
                                         eodPenaltyRecordRepository.saveAll(penaltyAccrualResults
-                                                .stream()
-                                                .map(PenaltyAccrualResult::getEodPenaltyRecordModel)
-                                                .peek(eodPenaltyRecordModel -> eodPenaltyRecordModel.setStatus(EODStatusEnum.Failed))
-                                                .toList());
+                                                        .stream()
+                                                        .map(PenaltyAccrualResult::getEodPenaltyRecordModel)
+                                                        .peek(eodPenaltyRecordModel -> eodPenaltyRecordModel
+                                                                        .setStatus(EODStatusEnum.Failed))
+                                                        .toList());
                                 }
                         }
-                } catch(Exception ex) {
+                } catch (Exception ex) {
                         eodPenaltyRecordRepository.saveAll(penaltyAccrualResults
-                                .stream()
-                                .map(PenaltyAccrualResult::getEodPenaltyRecordModel)
-                                .peek(eodPenaltyRecordModel -> eodPenaltyRecordModel.setStatus(EODStatusEnum.Failed))
-                                .toList());
+                                        .stream()
+                                        .map(PenaltyAccrualResult::getEodPenaltyRecordModel)
+                                        .peek(eodPenaltyRecordModel -> eodPenaltyRecordModel
+                                                        .setStatus(EODStatusEnum.Failed))
+                                        .toList());
                 }
         }
 
-        private void postInterestAccrualForProduct(EODRunTriggerDto eodRunTriggerDto, Map<UUID, ProductResponseDto> inMemoryProductCache, List<InterestAccrualResult> interestAccrualResults, UUID productId) {
+        private void postInterestAccrualForProduct(EODRunTriggerDto eodRunTriggerDto,
+                        Map<UUID, ProductResponseDto> inMemoryProductCache,
+                        List<InterestAccrualResult> interestAccrualResults, UUID productId) {
                 try {
                         BigDecimal interestAccrualForProduct = interestAccrualResults.stream()
-                                .filter(result -> result.getEodAccrualRecordModel() != null && EODStatusEnum.Successful.equals(result.getEodAccrualRecordModel().getStatus()))
-                                .map(InterestAccrualResult::getInterestAccrualAmount)
-                                .reduce(BigDecimal.ZERO, BigDecimal::add);
+                                        .filter(result -> result.getEodAccrualRecordModel() != null
+                                                        && EODStatusEnum.Successful.equals(
+                                                                        result.getEodAccrualRecordModel().getStatus()))
+                                        .map(InterestAccrualResult::getInterestAccrualAmount)
+                                        .reduce(BigDecimal.ZERO, BigDecimal::add);
 
                         ProductResponseDto productResponseDto = inMemoryProductCache.get(productId);
 
-                        if(productResponseDto != null) {
+                        if (productResponseDto != null) {
 
-                                AccrualTransactionProcessingResult response = postInterestAccrualJournalPerProduct(interestAccrualForProduct,
-                                        productResponseDto, eodRunTriggerDto.getCoreBankingDate());
+                                AccrualTransactionProcessingResult response = postInterestAccrualJournalPerProduct(
+                                                interestAccrualForProduct,
+                                                productResponseDto, eodRunTriggerDto.getCoreBankingDate());
 
-                                if (response.getJournalResponseStatus() != null && response.getJournalResponseStatus().is_posting_success()) {
+                                if (response.getJournalResponseStatus() != null
+                                                && response.getJournalResponseStatus().is_posting_success()) {
 
-                                        loanRepository.saveAll(interestAccrualResults.stream().map(InterestAccrualResult::getLoan).toList());
+                                        loanRepository.saveAll(interestAccrualResults.stream()
+                                                        .map(InterestAccrualResult::getLoan).toList());
 
                                         eodAccrualRecordRepository.saveAll(interestAccrualResults
-                                                .stream()
-                                                .filter(Objects::nonNull)
-                                                .map(InterestAccrualResult::getEodAccrualRecordModel).toList());
+                                                        .stream()
+                                                        .filter(Objects::nonNull)
+                                                        .map(InterestAccrualResult::getEodAccrualRecordModel).toList());
 
                                         loanRepaymentScheduleRepository.saveAll(interestAccrualResults
-                                                .stream()
-                                                .map(InterestAccrualResult::getLoanRepaymentScheduleModel).toList());
+                                                        .stream()
+                                                        .map(InterestAccrualResult::getLoanRepaymentScheduleModel)
+                                                        .toList());
 
-                                } else { //Persist failure response
+                                } else { // Persist failure response
                                         eodAccrualRecordRepository.saveAll(interestAccrualResults
-                                                .stream()
-                                                .map(InterestAccrualResult::getEodAccrualRecordModel)
-                                                .filter(Objects::nonNull)
-                                                .peek(eodAccrualRecordModel -> {
-                                                        eodAccrualRecordModel.setStatus(EODStatusEnum.Failed);
-                                                        eodAccrualRecordModel.setDescription(eodAccrualRecordModel.getDescription() + " " + response.getJournalResponseStatus());
-                                                })
-                                                .toList());
+                                                        .stream()
+                                                        .map(InterestAccrualResult::getEodAccrualRecordModel)
+                                                        .filter(Objects::nonNull)
+                                                        .peek(eodAccrualRecordModel -> {
+                                                                eodAccrualRecordModel.setStatus(EODStatusEnum.Failed);
+                                                                eodAccrualRecordModel.setDescription(
+                                                                                eodAccrualRecordModel.getDescription()
+                                                                                                + " "
+                                                                                                + response.getJournalResponseStatus());
+                                                        })
+                                                        .toList());
 
                                 }
                         }
 
-                } catch(Exception ex) {
+                } catch (Exception ex) {
                         eodAccrualRecordRepository.saveAll(interestAccrualResults
-                                .stream()
-                                .map(InterestAccrualResult::getEodAccrualRecordModel)
-                                .filter(Objects::nonNull)
-                                .peek(eodAccrualRecordModel -> {
-                                        eodAccrualRecordModel.setStatus(EODStatusEnum.Failed);
-                                        eodAccrualRecordModel.setDescription(eodAccrualRecordModel.getDescription() + " " + ex.getMessage());
-                                })
-                                .toList());
+                                        .stream()
+                                        .map(InterestAccrualResult::getEodAccrualRecordModel)
+                                        .filter(Objects::nonNull)
+                                        .peek(eodAccrualRecordModel -> {
+                                                eodAccrualRecordModel.setStatus(EODStatusEnum.Failed);
+                                                eodAccrualRecordModel
+                                                                .setDescription(eodAccrualRecordModel.getDescription()
+                                                                                + " " + ex.getMessage());
+                                        })
+                                        .toList());
                 } finally {
                         interestAccrualResults.forEach(interestAccrualResult -> {
-                                logEODActivity(interestAccrualResult.getEodLogDataDto(), interestAccrualResult.getEodLogDataDto().isHasActivityRunEnded());
+                                logEODActivity(interestAccrualResult.getEodLogDataDto(),
+                                                interestAccrualResult.getEodLogDataDto().isHasActivityRunEnded());
                         });
                 }
 
-
         }
-
-
 
         public EODLogDataDto calculateInterestAccrued(LoanModel loan, List<LoanRepaymentScheduleModel> schedulesForLoan,
                         Boolean executorIsLast,
@@ -731,9 +768,14 @@ public class EODInterestAccrualService {
                         // eodLogDataDto.getCoreBankingDate(), LoanRepaymentStatus.NOT_DUE);
 
                         List<LoanRepaymentScheduleModel> loanSchedulesForAccrual = schedulesForLoan.stream()
-                                        .filter(schedule -> (schedule.getScheduleStartDate().isBefore(eodLogDataDto.getCoreBankingDate()) &&
-                                                schedule.getDueDate().isAfter(eodLogDataDto.getCoreBankingDate()) || schedule.getDueDate().isEqual(eodLogDataDto.getCoreBankingDate()))
-                                                        || LoanRepaymentStatus.NOT_DUE.equals(schedule.getPaymentStatus()))
+                                        .filter(schedule -> (schedule.getScheduleStartDate()
+                                                        .isBefore(eodLogDataDto.getCoreBankingDate()) &&
+                                                        schedule.getDueDate()
+                                                                        .isAfter(eodLogDataDto.getCoreBankingDate())
+                                                        || schedule.getDueDate()
+                                                                        .isEqual(eodLogDataDto.getCoreBankingDate()))
+                                                        || LoanRepaymentStatus.NOT_DUE
+                                                                        .equals(schedule.getPaymentStatus()))
                                         .toList();
 
                         // LoanRepaymentScheduleModel lastSchedule =
@@ -788,8 +830,9 @@ public class EODInterestAccrualService {
                                                 .toList();
                         }
 
-                        // Let's send log activity even for mature loans where no additional accrual is required.
-                        if(loanSchedulesForAccrual.isEmpty()) {
+                        // Let's send log activity even for mature loans where no additional accrual is
+                        // required.
+                        if (loanSchedulesForAccrual.isEmpty()) {
                                 return skipEODAccrualForMatureLoans(loan, eodLogDataDto, eodMessage);
 
                         }
@@ -807,7 +850,7 @@ public class EODInterestAccrualService {
                                 if (maxStart.isAfter(minEnd)) {
                                         return skipEODAccrualAlreadySuccessful(loan, eodLogDataDto, eodMessage);
                                 } else {
-                                        daysToAccrue = Math.max(ChronoUnit.DAYS.between(maxStart, minEnd),1);
+                                        daysToAccrue = Math.max(ChronoUnit.DAYS.between(maxStart, minEnd), 1);
                                 }
 
                                 int scheduleDays = Math.toIntExact(
@@ -818,7 +861,6 @@ public class EODInterestAccrualService {
                                 BigDecimal singleDayInterest = scheduleForAccrual.getInterest()
                                                 .divide(BigDecimal.valueOf(scheduleDays), CommonUtil.DECIMAL_RESOLUTION,
                                                                 RoundingMode.HALF_DOWN);
-
 
                                 // get loan product accounting entry detail - let's cache this for efficiency
                                 // shouldn't have to fetch for every call
@@ -869,7 +911,8 @@ public class EODInterestAccrualService {
 
                                         String successMessageLog = String.format(
                                                         "Eod Interest Accrual Service | accrual processed | Loan ID: %s | Interest Accrued: %.2f  | Interest Accrued posted: %.2f | Days to Accrue: %s | Interest rate %.6f | repayment schedule %s",
-                                                        loan.getLoanAccount(),totalInterestAccrued, finalAccruedInterest, daysToAccrue,
+                                                        loan.getLoanAccount(), totalInterestAccrued,
+                                                        finalAccruedInterest, daysToAccrue,
                                                         loan.getInterestRate(),
                                                         scheduleForAccrual.getId());
 
@@ -1015,15 +1058,16 @@ public class EODInterestAccrualService {
 
         }
 
-        public InterestAccrualResult calculateInterestAccruedPerContract(LoanModel loan, List<LoanRepaymentScheduleModel> schedulesForLoan,
-                                                      Boolean executorIsLast,
-                                                      EODLogDataDto eodLogDataDto,
-                                                      String accessToken, Map<UUID, ProductResponseDto> inMemoryProductCache) {
+        public InterestAccrualResult calculateInterestAccruedPerContract(LoanModel loan,
+                        List<LoanRepaymentScheduleModel> schedulesForLoan,
+                        Boolean executorIsLast,
+                        EODLogDataDto eodLogDataDto,
+                        String accessToken, Map<UUID, ProductResponseDto> inMemoryProductCache) {
 
                 StringBuilder eodMessage = new StringBuilder();
                 String eodStatus = null;
                 BigDecimal totalInterestAccrued = BigDecimal.ZERO;
-                //AccrualTransactionProcessingResult txnJournalProcessingResult = null;
+                // AccrualTransactionProcessingResult txnJournalProcessingResult = null;
                 ProductResponseDto productResponseDto = null;
 
                 EODAccrualRecordModel eodAccrualRecord = new EODAccrualRecordModel();
@@ -1032,11 +1076,11 @@ public class EODInterestAccrualService {
 
                         // calculate interest accured for the day
                         log.info("EodActivitiesService | calculating Interest accrued for loan | Loan ID: {}",
-                                loan.getLoanId());
+                                        loan.getLoanId());
 
                         EODAccrualRecordModel accrualRecordModel = eodAccrualRecordRepository
-                                .findLastSuccessfulEODAccrual(loan.getLoanId())
-                                .stream().findFirst().orElse(null);
+                                        .findLastSuccessfulEODAccrual(loan.getLoanId())
+                                        .stream().findFirst().orElse(null);
 
                         /*
                          * Start accruals based on the following
@@ -1045,15 +1089,15 @@ public class EODInterestAccrualService {
                          * - If not available use the loan disbursement
                          */
                         LocalDate accrualStartDate = accrualRecordModel != null ? accrualRecordModel.getAccrualDate()
-                                : loan.getLastEodDate() != null ? loan.getLastEodDate()
-                                : loan.getDisburseDate().toLocalDateTime().toLocalDate();
+                                        : loan.getLastEodDate() != null ? loan.getLastEodDate()
+                                                        : loan.getDisburseDate().toLocalDateTime().toLocalDate();
 
                         // We should trigger from core-banking start date
                         LocalDate accrualDate = eodLogDataDto.getCoreBankingDate();
 
                         // If the accrual start date passed in is in the past... return
                         Long daysToAccrue = Math.max(ChronoUnit.DAYS.between(accrualStartDate,
-                                accrualDate), 1);
+                                        accrualDate), 1);
 
                         /*
                          * EOD accrual already successfully processed no need to run again...
@@ -1063,18 +1107,16 @@ public class EODInterestAccrualService {
                                 return skipEODAccrualAlreadySuccessfulInBatch(loan, eodLogDataDto, eodMessage);
                         }
 
-
                         List<LoanRepaymentScheduleModel> loanSchedulesForAccrual = schedulesForLoan.stream()
-                                .filter(schedule -> schedule.getScheduleStartDate()
-                                        .isBefore(eodLogDataDto.getCoreBankingDate())
-                                        && LoanRepaymentStatus.NOT_DUE
-                                        .equals(schedule.getPaymentStatus()))
-                                .toList();
-
+                                        .filter(schedule -> schedule.getScheduleStartDate()
+                                                        .isBefore(eodLogDataDto.getCoreBankingDate())
+                                                        && LoanRepaymentStatus.NOT_DUE
+                                                                        .equals(schedule.getPaymentStatus()))
+                                        .toList();
 
                         LoanRepaymentScheduleModel lastSchedule = !schedulesForLoan.isEmpty()
-                                ? schedulesForLoan.get(schedulesForLoan.size() - 1)
-                                : null;
+                                        ? schedulesForLoan.get(schedulesForLoan.size() - 1)
+                                        : null;
 
                         // Map<Long, LoanRepaymentScheduleModel> repaymentSchedulesForAccrual = new
                         // HashMap<>();
@@ -1083,18 +1125,18 @@ public class EODInterestAccrualService {
                         if (lastSchedule == null) {
 
                                 EODAccrualLogObjectDto eodLogObjectDto = EODAccrualLogObjectDto.builder()
-                                        .loanAccountNumber(loan.getLoanAccount())
-                                        .loanId(loan.getLoanId().toString())
-                                        .build();
+                                                .loanAccountNumber(loan.getLoanAccount())
+                                                .loanId(loan.getLoanId().toString())
+                                                .build();
                                 eodLogDataDto.setLogObjects(List.of(eodLogObjectDto));
                                 eodLogDataDto.setLogMessage(String.format(
-                                        "EodActivitiesService | Unable to process interest accrual | No repayment schedule found for Loan id %s",
-                                        loan.getLoanAccount()));
+                                                "EodActivitiesService | Unable to process interest accrual | No repayment schedule found for Loan id %s",
+                                                loan.getLoanAccount()));
                                 eodLogDataDto.setActivityStatus(EODStatusEnum.Failed.name());
                                 eodLogDataDto.setTotalFailed(1);
 
                                 log.info("EodActivitiesService | failed : {} | Loan repayment schedule not found",
-                                        loan.getLoanAccount());
+                                                loan.getLoanAccount());
 
                         } else {
                                 // check if loan is a bullet repayment type
@@ -1117,12 +1159,13 @@ public class EODInterestAccrualService {
 
                         if (accrueOnLastScheule) {
                                 loanSchedulesForAccrual = loanSchedulesForAccrual.stream()
-                                        .filter(schedule -> schedule.getId().equals(lastSchedule.getId()))
-                                        .toList();
+                                                .filter(schedule -> schedule.getId().equals(lastSchedule.getId()))
+                                                .toList();
                         }
 
-                        // Let's send log activity even for mature loans where no additional accrual is required.
-                        if(loanSchedulesForAccrual.isEmpty()) {
+                        // Let's send log activity even for mature loans where no additional accrual is
+                        // required.
+                        if (loanSchedulesForAccrual.isEmpty()) {
                                 return skipEODAccrualForMatureLoansInBatch(loan, eodLogDataDto, eodMessage);
 
                         }
@@ -1132,26 +1175,31 @@ public class EODInterestAccrualService {
                                 try {
                                         // check how many days between the last successful accrual and the current date
                                         // are covered in the gap between the schedule start date and the due date
-                                        LocalDate maxStart = accrualStartDate.isAfter(scheduleForAccrual.getScheduleStartDate())
-                                                ? accrualStartDate
-                                                : scheduleForAccrual.getScheduleStartDate();
-                                        LocalDate minEnd = accrualDate.isBefore(scheduleForAccrual.getDueDate()) ? accrualDate
-                                                : scheduleForAccrual.getDueDate();
+                                        LocalDate maxStart = accrualStartDate
+                                                        .isAfter(scheduleForAccrual.getScheduleStartDate())
+                                                                        ? accrualStartDate
+                                                                        : scheduleForAccrual.getScheduleStartDate();
+                                        LocalDate minEnd = accrualDate.isBefore(scheduleForAccrual.getDueDate())
+                                                        ? accrualDate
+                                                        : scheduleForAccrual.getDueDate();
 
                                         if (maxStart.isAfter(minEnd)) {
-                                                return skipEODAccrualAlreadySuccessfulInBatch(loan, eodLogDataDto, eodMessage);
+                                                return skipEODAccrualAlreadySuccessfulInBatch(loan, eodLogDataDto,
+                                                                eodMessage);
                                         } else {
-                                                daysToAccrue = Math.max(ChronoUnit.DAYS.between(maxStart, minEnd),1);
+                                                daysToAccrue = Math.max(ChronoUnit.DAYS.between(maxStart, minEnd), 1);
                                         }
 
                                         int scheduleDays = Math.toIntExact(
-                                                ChronoUnit.DAYS.between(scheduleForAccrual.getScheduleStartDate(),
-                                                        scheduleForAccrual.getDueDate()));
+                                                        ChronoUnit.DAYS.between(
+                                                                        scheduleForAccrual.getScheduleStartDate(),
+                                                                        scheduleForAccrual.getDueDate()));
 
                                         // Calculate interest accrued for the day
                                         BigDecimal singleDayInterest = scheduleForAccrual.getInterest()
-                                                .divide(BigDecimal.valueOf(scheduleDays), CommonUtil.DECIMAL_RESOLUTION,
-                                                        RoundingMode.HALF_DOWN);
+                                                        .divide(BigDecimal.valueOf(scheduleDays),
+                                                                        CommonUtil.DECIMAL_RESOLUTION,
+                                                                        RoundingMode.HALF_DOWN);
 
                                         // get loan product accounting entry detail - let's cache this for efficiency
                                         // shouldn't have to fetch for every call
@@ -1159,38 +1207,39 @@ public class EODInterestAccrualService {
                                                 productResponseDto = inMemoryProductCache.get(loan.getProductId());
                                         } else {
                                                 productResponseDto = productDetails.retrieveProductDetails(
-                                                        loan.getProductId());
+                                                                loan.getProductId());
                                                 inMemoryProductCache.put(loan.getProductId(), productResponseDto);
                                         }
 
                                         // If interest accrued is greater than Zero, post the journal and update the
                                         // loan repayment schedule
                                         totalInterestAccrued = CommonUtil.roundBigDecimalAmount(singleDayInterest
-                                                .multiply(BigDecimal.valueOf(daysToAccrue)));
+                                                        .multiply(BigDecimal.valueOf(daysToAccrue)));
 
                                         BigDecimal finalAccruedInterest = totalInterestAccrued;
                                         BigDecimal currentAccruedInterest = scheduleForAccrual
-                                                .getInterestAccrued() != null
-                                                ? scheduleForAccrual.getInterestAccrued()
-                                                : BigDecimal.ZERO;
-
+                                                        .getInterestAccrued() != null
+                                                                        ? scheduleForAccrual.getInterestAccrued()
+                                                                        : BigDecimal.ZERO;
 
                                         if ((totalInterestAccrued.add(currentAccruedInterest))
-                                                .compareTo(scheduleForAccrual.getInterest()) >= 0) {
+                                                        .compareTo(scheduleForAccrual.getInterest()) >= 0) {
 
                                                 finalAccruedInterest = scheduleForAccrual.getInterest()
-                                                        .subtract(currentAccruedInterest);
+                                                                .subtract(currentAccruedInterest);
                                         }
 
-                                        finalAccruedInterest = finalAccruedInterest.compareTo(BigDecimal.ZERO) > 0 ? finalAccruedInterest : BigDecimal.ZERO;
+                                        finalAccruedInterest = finalAccruedInterest.compareTo(BigDecimal.ZERO) > 0
+                                                        ? finalAccruedInterest
+                                                        : BigDecimal.ZERO;
 
                                         String successMessageLog = String.format(
-                                                "Eod Interest Accrual Service | accrual processed | Loan ID: %s | Interest Accrued: %.2f  | Days to Accrue: %s | Interest rate %.6f | repayment schedule %s",
-                                                loan.getLoanAccount(), finalAccruedInterest, daysToAccrue,
-                                                loan.getInterestRate(),
-                                                scheduleForAccrual.getId());
+                                                        "Eod Interest Accrual Service | accrual processed | Loan ID: %s | Interest Accrued: %.2f  | Days to Accrue: %s | Interest rate %.6f | repayment schedule %s",
+                                                        loan.getLoanAccount(), finalAccruedInterest, daysToAccrue,
+                                                        loan.getInterestRate(),
+                                                        scheduleForAccrual.getId());
 
-                                        //EODAccrualRecordModel eodAccrualRecord = new EODAccrualRecordModel();
+                                        // EODAccrualRecordModel eodAccrualRecord = new EODAccrualRecordModel();
                                         eodAccrualRecord.setLoanId(loan.getLoanId());
                                         eodAccrualRecord.setRepaymentScheduleId(scheduleForAccrual.getId());
                                         eodAccrualRecord.setAccrualDate(accrualDate);
@@ -1200,47 +1249,46 @@ public class EODInterestAccrualService {
 
                                         eodLogDataDto.setActivityStatus(eodStatus);
                                         eodLogDataDto.setLogMessage(
-                                                eodMessage.append("\n").append(successMessageLog).toString());
+                                                        eodMessage.append("\n").append(successMessageLog).toString());
                                         eodLogDataDto.setTotalSuccessful(1);
                                         EODAccrualLogObjectDto eodLogObjectDto = EODAccrualLogObjectDto.builder()
-                                                .calculatedInterest(finalAccruedInterest)
-                                                .loanAccountNumber(loan.getLoanAccount())
-                                                .loanId(loan.getLoanId().toString())
-                                                .repaymentScheduleId(scheduleForAccrual.getId().toString())
-                                                .build();
+                                                        .calculatedInterest(finalAccruedInterest)
+                                                        .loanAccountNumber(loan.getLoanAccount())
+                                                        .loanId(loan.getLoanId().toString())
+                                                        .repaymentScheduleId(scheduleForAccrual.getId().toString())
+                                                        .build();
                                         eodLogDataDto.setLogObjects(List.of(eodLogObjectDto));
 
                                         // Capture last successful accrual run date
                                         loan.setLastEodDate(accrualDate);
-                                        //loanRepository.save(loan);
+                                        // loanRepository.save(loan);
 
                                         scheduleForAccrual.setInterestAccrued(
-                                                scheduleForAccrual.getInterestAccrued() != null
-                                                        ? scheduleForAccrual
-                                                        .getInterestAccrued()
-                                                        .add(finalAccruedInterest)
-                                                        : finalAccruedInterest);
+                                                        scheduleForAccrual.getInterestAccrued() != null
+                                                                        ? scheduleForAccrual
+                                                                                        .getInterestAccrued()
+                                                                                        .add(finalAccruedInterest)
+                                                                        : finalAccruedInterest);
 
                                         return InterestAccrualResult.builder()
-                                                .interestAccrualAmount(finalAccruedInterest)
-                                                .eodLogDataDto(eodLogDataDto)
-                                                .eodAccrualRecordModel(eodAccrualRecord)
-                                                .loanRepaymentScheduleModel(scheduleForAccrual)
-                                                .loan(loan)
-                                                .build();
+                                                        .interestAccrualAmount(finalAccruedInterest)
+                                                        .eodLogDataDto(eodLogDataDto)
+                                                        .eodAccrualRecordModel(eodAccrualRecord)
+                                                        .loanRepaymentScheduleModel(scheduleForAccrual)
+                                                        .loan(loan)
+                                                        .build();
 
-                                                // loanRepaymentScheduleRepository.save(scheduleForAccrual);
-
+                                        // loanRepaymentScheduleRepository.save(scheduleForAccrual);
 
                                 } catch (Exception e) {
                                         log.error("Error accruing loans", e);
                                         log.error(
-                                                "EodActivitiesService | Error processsing interest accrual for loan ID ["
-                                                        + loan.getLoanId()
-                                                        + "]",
-                                                e);
+                                                        "EodActivitiesService | Error processsing interest accrual for loan ID ["
+                                                                        + loan.getLoanId()
+                                                                        + "]",
+                                                        e);
 
-                                        //EODAccrualRecordModel eodAccrualRecord = new EODAccrualRecordModel();
+                                        // EODAccrualRecordModel eodAccrualRecord = new EODAccrualRecordModel();
                                         eodAccrualRecord.setLoanId(loan.getLoanId());
                                         if (scheduleForAccrual != null) {
                                                 eodAccrualRecord.setRepaymentScheduleId(scheduleForAccrual.getId());
@@ -1249,9 +1297,9 @@ public class EODInterestAccrualService {
                                         eodAccrualRecord.setAmount(totalInterestAccrued);
                                         eodAccrualRecord.setStatus(EODStatusEnum.Failed);
                                         eodAccrualRecord.setDescription(
-                                                "Failed to accrue interest for loan ID [" + loan.getLoanId()
-                                                        + "]"
-                                                        + CommonUtil.getStackTraceAsString(e, 4));
+                                                        "Failed to accrue interest for loan ID [" + loan.getLoanId()
+                                                                        + "]"
+                                                                        + CommonUtil.getStackTraceAsString(e, 4));
                                         eodAccrualRecordRepository.save(eodAccrualRecord);
 
                                         eodLogDataDto.setActivityStatus(EODStatusEnum.Failed.name());
@@ -1261,28 +1309,28 @@ public class EODInterestAccrualService {
                                                         scheduleForAccrual != null ? scheduleForAccrual.getId() : "",
                                                         loan.getLoanAccount(),
                                                         productResponseDto != null
-                                                                ? productResponseDto.getResponseData().getName()
-                                                                : ""))
-                                                .toString());
+                                                                        ? productResponseDto.getResponseData().getName()
+                                                                        : ""))
+                                                        .toString());
                                         eodLogDataDto.setTotalFailed(1);
 
                                         EODAccrualLogObjectDto eodLogObjectDto = EODAccrualLogObjectDto.builder()
-                                                .calculatedInterest(totalInterestAccrued)
-                                                .loanAccountNumber(loan.getLoanAccount())
-                                                .loanId(loan.getLoanId().toString())
-                                                .reasonForFailure("Failed to accrue interest for loan ID ["
-                                                        + loan.getLoanAccount() + "]"
-                                                        + " On loan product: " +
-                                                        CommonUtil.getStackTraceAsString(e, 4))
-                                                .build();
+                                                        .calculatedInterest(totalInterestAccrued)
+                                                        .loanAccountNumber(loan.getLoanAccount())
+                                                        .loanId(loan.getLoanId().toString())
+                                                        .reasonForFailure("Failed to accrue interest for loan ID ["
+                                                                        + loan.getLoanAccount() + "]"
+                                                                        + " On loan product: " +
+                                                                        CommonUtil.getStackTraceAsString(e, 4))
+                                                        .build();
 
                                         eodLogDataDto.setLogObjects(List.of(eodLogObjectDto));
                                         eodLogDataDto.setHasActivityRunEnded(executorIsLast);
                                         eodLogDataDto.setTimeStamp(LocalDateTime.now());
 
                                         return InterestAccrualResult.builder()
-                                                .eodAccrualRecordModel(eodAccrualRecord)
-                                                .eodLogDataDto(eodLogDataDto).build();
+                                                        .eodAccrualRecordModel(eodAccrualRecord)
+                                                        .eodLogDataDto(eodLogDataDto).build();
                                 }
 
                         }
@@ -1291,9 +1339,9 @@ public class EODInterestAccrualService {
                         log.error("Error accruing loans", e);
 
                         log.error(
-                                "EodActivitiesService | Error processsing interest accrual for loan ID ["
-                                        + loan.getLoanId() + "]",
-                                e);
+                                        "EodActivitiesService | Error processsing interest accrual for loan ID ["
+                                                        + loan.getLoanId() + "]",
+                                        e);
 
                         eodAccrualRecord.setLoanId(loan.getLoanId());
                         eodAccrualRecord.setRepaymentScheduleId(null);
@@ -1301,38 +1349,36 @@ public class EODInterestAccrualService {
                         eodAccrualRecord.setAmount(totalInterestAccrued);
                         eodAccrualRecord.setStatus(EODStatusEnum.Failed);
                         eodAccrualRecord.setDescription(
-                                "Failed to accrue interest for loan ID [" + loan.getLoanId() + "]"
-                                        + CommonUtil.getStackTraceAsString(e, 4));
+                                        "Failed to accrue interest for loan ID [" + loan.getLoanId() + "]"
+                                                        + CommonUtil.getStackTraceAsString(e, 4));
                         eodAccrualRecordRepository.save(eodAccrualRecord);
 
                         eodLogDataDto.setActivityStatus(EODStatusEnum.Failed.name());
                         eodLogDataDto.setLogMessage(eodMessage.append(String.format(
-                                "EodActivitiesService | accrual processing failed")
-                                + CommonUtil.getStackTraceAsString(e, 4)).toString());
+                                        "EodActivitiesService | accrual processing failed")
+                                        + CommonUtil.getStackTraceAsString(e, 4)).toString());
                         eodLogDataDto.setTotalFailed(1);
 
                         EODAccrualLogObjectDto eodLogObjectDto = EODAccrualLogObjectDto.builder()
-                                .calculatedInterest(totalInterestAccrued)
-                                .loanAccountNumber(loan.getLoanAccount())
-                                .loanId(loan.getLoanId().toString())
-                                .reasonForFailure("Failed to accrue interest for loan ID ["
-                                        + loan.getLoanAccount() + "]"
-                                        + " On loan product: " +
-                                        CommonUtil.getStackTraceAsString(e, 4))
-                                .build();
+                                        .calculatedInterest(totalInterestAccrued)
+                                        .loanAccountNumber(loan.getLoanAccount())
+                                        .loanId(loan.getLoanId().toString())
+                                        .reasonForFailure("Failed to accrue interest for loan ID ["
+                                                        + loan.getLoanAccount() + "]"
+                                                        + " On loan product: " +
+                                                        CommonUtil.getStackTraceAsString(e, 4))
+                                        .build();
 
                         eodLogDataDto.setLogObjects(List.of(eodLogObjectDto));
 
                         eodLogDataDto.setHasActivityRunEnded(executorIsLast);
                         eodLogDataDto.setTimeStamp(LocalDateTime.now());
 
-
                 }
                 return InterestAccrualResult.builder()
-                        .eodAccrualRecordModel(eodAccrualRecord)
-                        .eodLogDataDto(eodLogDataDto).build();
+                                .eodAccrualRecordModel(eodAccrualRecord)
+                                .eodLogDataDto(eodLogDataDto).build();
         }
-
 
         @NotNull
         private static EODLogDataDto skipEODAccrualAlreadySuccessful(LoanModel loan, EODLogDataDto eodLogDataDto,
@@ -1360,21 +1406,21 @@ public class EODInterestAccrualService {
 
         @NotNull
         private static EODLogDataDto skipEODAccrualForMatureLoans(LoanModel loan, EODLogDataDto eodLogDataDto,
-                                                                     StringBuilder eodMessage) {
+                        StringBuilder eodMessage) {
                 String eodStatus;
                 eodStatus = EODStatusEnum.Successful.name();
                 eodMessage.append(String.format(
-                        "\nEodActivitiesService | Skipping | Interest accrual for loan :%s already matured",
-                        loan.getLoanAccount()));
+                                "\nEodActivitiesService | Skipping | Interest accrual for loan :%s already matured",
+                                loan.getLoanAccount()));
 
                 EODAccrualLogObjectDto eodLogObjectDto = EODAccrualLogObjectDto.builder()
-                        .loanAccountNumber(loan.getLoanAccount())
-                        .loanId(loan.getLoanId().toString())
-                        .build();
+                                .loanAccountNumber(loan.getLoanAccount())
+                                .loanId(loan.getLoanId().toString())
+                                .build();
                 eodLogDataDto.setLogObjects(List.of(eodLogObjectDto));
                 eodLogDataDto.setLogMessage(String.format(
-                        "EodActivitiesService | Skipping |  Interest accrual for loan :%s already matured",
-                        loan.getLoanAccount()));
+                                "EodActivitiesService | Skipping |  Interest accrual for loan :%s already matured",
+                                loan.getLoanAccount()));
                 eodLogDataDto.setTotalSuccessful(1);
                 eodLogDataDto.setActivityStatus(eodStatus);
                 eodLogDataDto.setLogMessage(eodMessage.toString());
@@ -1383,22 +1429,23 @@ public class EODInterestAccrualService {
         }
 
         @NotNull
-        private static InterestAccrualResult skipEODAccrualAlreadySuccessfulInBatch(LoanModel loan, EODLogDataDto eodLogDataDto,
-                                                                     StringBuilder eodMessage) {
+        private static InterestAccrualResult skipEODAccrualAlreadySuccessfulInBatch(LoanModel loan,
+                        EODLogDataDto eodLogDataDto,
+                        StringBuilder eodMessage) {
                 String eodStatus;
                 eodStatus = EODStatusEnum.Successful.name();
                 eodMessage.append(String.format(
-                        "\nEodActivitiesService | Skipping | Interest accrual for loan :%s already Successfully processed",
-                        loan.getLoanAccount()));
+                                "\nEodActivitiesService | Skipping | Interest accrual for loan :%s already Successfully processed",
+                                loan.getLoanAccount()));
 
                 EODAccrualLogObjectDto eodLogObjectDto = EODAccrualLogObjectDto.builder()
-                        .loanAccountNumber(loan.getLoanAccount())
-                        .loanId(loan.getLoanId().toString())
-                        .build();
+                                .loanAccountNumber(loan.getLoanAccount())
+                                .loanId(loan.getLoanId().toString())
+                                .build();
                 eodLogDataDto.setLogObjects(List.of(eodLogObjectDto));
                 eodLogDataDto.setLogMessage(String.format(
-                        "EodActivitiesService | Skipping |  Interest accrual for loan :%s already Successfully processed",
-                        loan.getLoanAccount()));
+                                "EodActivitiesService | Skipping |  Interest accrual for loan :%s already Successfully processed",
+                                loan.getLoanAccount()));
                 eodLogDataDto.setTotalSuccessful(1);
                 eodLogDataDto.setActivityStatus(eodStatus);
                 eodLogDataDto.setLogMessage(eodMessage.toString());
@@ -1407,22 +1454,23 @@ public class EODInterestAccrualService {
         }
 
         @NotNull
-        private static InterestAccrualResult skipEODAccrualForMatureLoansInBatch(LoanModel loan, EODLogDataDto eodLogDataDto,
-                                                                  StringBuilder eodMessage) {
+        private static InterestAccrualResult skipEODAccrualForMatureLoansInBatch(LoanModel loan,
+                        EODLogDataDto eodLogDataDto,
+                        StringBuilder eodMessage) {
                 String eodStatus;
                 eodStatus = EODStatusEnum.Successful.name();
                 eodMessage.append(String.format(
-                        "\nEodActivitiesService | Skipping | Interest accrual for loan :%s already matured",
-                        loan.getLoanAccount()));
+                                "\nEodActivitiesService | Skipping | Interest accrual for loan :%s already matured",
+                                loan.getLoanAccount()));
 
                 EODAccrualLogObjectDto eodLogObjectDto = EODAccrualLogObjectDto.builder()
-                        .loanAccountNumber(loan.getLoanAccount())
-                        .loanId(loan.getLoanId().toString())
-                        .build();
+                                .loanAccountNumber(loan.getLoanAccount())
+                                .loanId(loan.getLoanId().toString())
+                                .build();
                 eodLogDataDto.setLogObjects(List.of(eodLogObjectDto));
                 eodLogDataDto.setLogMessage(String.format(
-                        "EodActivitiesService | Skipping |  Interest accrual for loan :%s already matured",
-                        loan.getLoanAccount()));
+                                "EodActivitiesService | Skipping |  Interest accrual for loan :%s already matured",
+                                loan.getLoanAccount()));
                 eodLogDataDto.setTotalSuccessful(1);
                 eodLogDataDto.setActivityStatus(eodStatus);
                 eodLogDataDto.setLogMessage(eodMessage.toString());
@@ -1430,6 +1478,126 @@ public class EODInterestAccrualService {
                 return InterestAccrualResult.builder().eodLogDataDto(eodLogDataDto).build();
         }
 
+        public SingleLoanAccuralResponseDto triggerIndividualLoanAccrual(SingleLoanAccuralRequestDto singleLoanAccuralRequestDto) {
+
+                SingleLoanAccuralResponseDto singleLoanAccuralResponseDto = new SingleLoanAccuralResponseDto();
+
+                LoanModel loan = loanRepository.findById(singleLoanAccuralRequestDto.getLoanId()).orElse(null);
+
+                if (loan == null) {
+                        throw new NotFoundException("Loan not found");
+                }
+
+                // get product
+                ProductResponseDto productResponseDto = productDetails.retrieveProductDetails(
+                        loan.getProductId());
+
+                if (productResponseDto == null) {
+                        throw new NotFoundException("Product not found");
+                }
+
+                EODAccrualRecordModel accrualRecordModel = eodAccrualRecordRepository
+                                .findLastSuccessfulEODAccrual(loan.getLoanId())
+                                .stream().findFirst().orElse(null);
+
+                LocalDate accrualStartDate = accrualRecordModel != null ? accrualRecordModel.getAccrualDate()
+                                : loan.getLastEodDate() != null ? loan.getLastEodDate()
+                                                : loan.getDisburseDate().toLocalDateTime().toLocalDate();
+
+
+                // If the accrual start date passed in is in the past... return
+                Long daysToAccrue = Math.max(ChronoUnit.DAYS.between(accrualStartDate,
+                                singleLoanAccuralRequestDto.getRunDate()), 1);
+                
+                /*
+                 * EOD accrual already successfully processed no need to run again...
+                 * If the accrual start date passed in is in the past... return
+                 */
+                if ((singleLoanAccuralRequestDto.getRunDate().isBefore(accrualStartDate) || singleLoanAccuralRequestDto.getRunDate().equals(accrualStartDate))) {
+                        throw new NotFoundException("EOD accrual already successfully processed no need to run again...");
+                }
+
+                List<LoanRepaymentScheduleModel> schedulesForLoan = loanRepaymentScheduleRepository.findAllUnpaidSchedulesIncludeNotDueAndPartiallyPaidByLoanId(loan.getLoanId());
+
+                if(schedulesForLoan.isEmpty()) {
+                        throw new NotFoundException("No schedules found for loan");
+                }
+
+                // check if loan is a bullet repayment type
+                boolean accrueOnLastScheule = false;
+                if (LoanRepaymentPattern.BULLET.equals(loan.getRepaymentPattern())) {
+                        switch (loan.getBulletType()) {
+                                case PRINCIPAL_REPAYMENT:
+                                        accrueOnLastScheule = false;
+                                        break;
+                                case INTEREST_REPAYMENT:
+                                        accrueOnLastScheule = true;
+                                        break;
+                                case NO_REPAYMENT:
+                                        accrueOnLastScheule = true;
+                                        break;
+                        }
+
+                }
+
+                // loop through schedules and accrual interest
+                for (LoanRepaymentScheduleModel schedule : schedulesForLoan) {
+
+                        // check if the schedule is due for accrual
+                        if (!schedule.getScheduleStartDate().isAfter(singleLoanAccuralRequestDto.getRunDate())) {
+                                continue;
+                        }
+
+                        //check is this is the last schedule
+                        if (!(accrueOnLastScheule && schedule.getId().equals(schedulesForLoan.get(schedulesForLoan.size() - 1).getId())) && accrueOnLastScheule)  {
+                                continue;
+                        }
+                        
+                        // get daily interest value for the schedule
+                        Long loanScheduleDays = Math.max(ChronoUnit.DAYS.between(schedule.getScheduleStartDate(), schedule.getDueDate()), 1);
+                        BigDecimal dailyInterest = schedule.getInterest().divide(BigDecimal.valueOf(loanScheduleDays), 2, RoundingMode.HALF_UP);
+
+                        BigDecimal totalInterestDueForAccural = dailyInterest.multiply(BigDecimal.valueOf(daysToAccrue));
+                        BigDecimal totalInterestAccrued = BigDecimal.ZERO;
+
+                        // check if the total interest due for accural is greater than the accured in amount for the schedule
+                        if (totalInterestDueForAccural.compareTo(schedule.getInterestAccrued()) > 0) {
+                                totalInterestAccrued = totalInterestDueForAccural.subtract(schedule.getInterestAccrued());
+                        } else {
+                                continue;
+                        }
+
+                        
+
+                        try {
+                                postInterestAccrual(loan, totalInterestAccrued, productResponseDto, singleLoanAccuralRequestDto.getRunDate());
+                                singleLoanAccuralResponseDto.setAccuredInterest(totalInterestAccrued);
+                                singleLoanAccuralResponseDto.setDaysAccrued(daysToAccrue.intValue());
+                                singleLoanAccuralResponseDto.setTotalAccruedInterest(totalInterestDueForAccural);
+                                singleLoanAccuralResponseDto.setMessage("Interest accrued for loan: " + loan.getLoanAccount() + " - " + totalInterestAccrued);
+
+                        } catch (Exception e) {
+                                throw new LoanAccrualException("Error accruing interest for loan: " + loan.getLoanAccount() + " - " + e.getMessage());
+                        }
+
+                        // update schedule
+                        schedule.setInterestAccrued(schedule.getInterestAccrued().add(totalInterestAccrued));
+                        loanRepaymentScheduleRepository.save(schedule);
+
+                        // update accrual record
+                        EODAccrualRecordModel eodAccrualRecord = new EODAccrualRecordModel();
+                        eodAccrualRecord.setLoanId(loan.getLoanId());
+                        eodAccrualRecord.setRepaymentScheduleId(schedule.getId());
+                        eodAccrualRecord.setAccrualDate(singleLoanAccuralRequestDto.getRunDate());
+                        eodAccrualRecord.setAmount(totalInterestAccrued);
+                        eodAccrualRecord.setStatus(EODStatusEnum.Successful);
+                        eodAccrualRecord.setDescription("Interest accrued for loan: " + loan.getLoanAccount() + " - " + totalInterestAccrued);
+                        eodAccrualRecordRepository.save(eodAccrualRecord);
+
+                }
+
+                return singleLoanAccuralResponseDto;
+        }
 
         /////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
@@ -1503,12 +1671,16 @@ public class EODInterestAccrualService {
                                 updateActivityRunStatusRequestDto.setEocRunId(eodLogDataDto.getEocRunId());
                                 updateActivityRunStatusRequestDto.setActivityId(eodLogDataDto.getActivityId());
                                 updateActivityRunStatusRequestDto.setStatus(EODStatusEnum.Successful.name());
-                                updateActivityRunStatusRequestDto.setTotalVolumesToBeProcessed(loansForInterestAccrualCount);
+                                updateActivityRunStatusRequestDto
+                                                .setTotalVolumesToBeProcessed(loansForInterestAccrualCount);
                                 updateActivityRunStatusRequestDto
                                                 .setTotalVolumesProcessed(totalInterestAccrualProcessedCount);
-                                updateActivityRunStatusRequestDto.setTotalVolumesFailed(totalInterestAccrualFailedCount);
-                                updateActivityRunStatusRequestDto.setTotalVolumesSkipped(totalInterestAccrualSkippedCount);
-                                updateActivityRunStatusRequestDto.setTotalVolumePassed(totalInterestAccrualSuccessCount);
+                                updateActivityRunStatusRequestDto
+                                                .setTotalVolumesFailed(totalInterestAccrualFailedCount);
+                                updateActivityRunStatusRequestDto
+                                                .setTotalVolumesSkipped(totalInterestAccrualSkippedCount);
+                                updateActivityRunStatusRequestDto
+                                                .setTotalVolumePassed(totalInterestAccrualSuccessCount);
 
                                 kafkaProducer.sendMessage(updateActivityRunStatusRequestDto.toString(),
                                                 EOC_KAFKA_TOPIC);
@@ -1521,7 +1693,8 @@ public class EODInterestAccrualService {
         }
 
         private AccrualTransactionProcessingResult postInterestAccrual(LoanModel loan,
-                                                                       BigDecimal interestAccrued, ProductResponseDto productResponseDto, LocalDate coreBankingDate) throws Exception {
+                        BigDecimal interestAccrued, ProductResponseDto productResponseDto, LocalDate coreBankingDate)
+                        throws Exception {
 
                 List<CreditEntries> creditEntries = new ArrayList<>();
                 List<DebitEntries> debitEntries = new ArrayList<>();
@@ -1652,75 +1825,77 @@ public class EODInterestAccrualService {
         }
 
         private AccrualTransactionProcessingResult postInterestAccrualJournalPerProduct(BigDecimal interestAccrued,
-                                                                                        ProductResponseDto productResponseDto, LocalDate coreBankingDate) throws Exception {
+                        ProductResponseDto productResponseDto, LocalDate coreBankingDate) throws Exception {
 
                 List<CreditEntries> creditEntries = new ArrayList<>();
                 List<DebitEntries> debitEntries = new ArrayList<>();
 
                 log.info("EodActivitiesService | productResponseDto | {}",
-                        objectMapper.writeValueAsString(productResponseDto.getResponseData()));
+                                objectMapper.writeValueAsString(productResponseDto.getResponseData()));
 
                 Optional<AccountingEntryDto> accountingEntry = CommonUtil.findAccountingEntryByEventName(
-                        productResponseDto.getResponseData().getAccountingEntries(),
-                        AccountEventEnum.InterestAccrual);
+                                productResponseDto.getResponseData().getAccountingEntries(),
+                                AccountEventEnum.InterestAccrual);
 
                 if (!accountingEntry.isPresent()) {
                         log.error("EodActivitiesService | No accounting entry found for interest accrual | Product ID: {}",
-                                productResponseDto.getResponseData().getName());
+                                        productResponseDto.getResponseData().getName());
 
                         throw new LoanAccrualException(String.format(
-                                "Interest Accrual failed - No accounting entries found for interest accrual: %s - Loan Ref: %s",
-                                productResponseDto.getResponseData().getName()));
+                                        "Interest Accrual failed - No accounting entries found for interest accrual: %s - Loan Ref: %s",
+                                        productResponseDto.getResponseData().getName()));
 
                 }
 
                 accountingEntry.get().getAccountingEntryLedgers()
-                        // Filter for empty ledgers
-                        .stream().filter(ledger -> StringUtils.isNotBlank(ledger.getAccountNumber()))
-                        .forEach(ledger -> {
-                                if (ledger.getType().equalsIgnoreCase("Debit")) {
-                                        DebitEntries debitEntry = DebitEntries.builder()
-                                                .debitAccountNumber(ledger.getAccountNumber())
-                                                .debitNarration(String.format(
-                                                        "Interest Accrual - Loan Product: %s",
-                                                        productResponseDto.getResponseData().getName()))
-                                                .debitAmount(interestAccrued)
-                                                .build();
+                                // Filter for empty ledgers
+                                .stream().filter(ledger -> StringUtils.isNotBlank(ledger.getAccountNumber()))
+                                .forEach(ledger -> {
+                                        if (ledger.getType().equalsIgnoreCase("Debit")) {
+                                                DebitEntries debitEntry = DebitEntries.builder()
+                                                                .debitAccountNumber(ledger.getAccountNumber())
+                                                                .debitNarration(String.format(
+                                                                                "Interest Accrual - Loan Product: %s",
+                                                                                productResponseDto.getResponseData()
+                                                                                                .getName()))
+                                                                .debitAmount(interestAccrued)
+                                                                .build();
 
-                                        debitEntries.add(debitEntry);
-                                } else {
-                                        CreditEntries creditEntry = CreditEntries.builder()
-                                                .creditAccountNumber(ledger.getAccountNumber())
-                                                .creditNarration(String.format(
-                                                        "Interest Accrual - Loan Product: %s",
-                                                        productResponseDto.getResponseData().getName()))
-                                                .creditAmount(interestAccrued)
-                                                .build();
+                                                debitEntries.add(debitEntry);
+                                        } else {
+                                                CreditEntries creditEntry = CreditEntries.builder()
+                                                                .creditAccountNumber(ledger.getAccountNumber())
+                                                                .creditNarration(String.format(
+                                                                                "Interest Accrual - Loan Product: %s",
+                                                                                productResponseDto.getResponseData()
+                                                                                                .getName()))
+                                                                .creditAmount(interestAccrued)
+                                                                .build();
 
-                                        creditEntries.add(creditEntry);
-                                }
+                                                creditEntries.add(creditEntry);
+                                        }
 
-                        });
+                                });
 
                 // Validate correctness of ledger entries
                 if (debitEntries.isEmpty()) { // The debit entries for the ledger have to be populated
 
                         throw new LoanAccrualException(String.format(
-                                "Interest Accrual failed - Loan Product: %s - accrual receivable ledger is missing",
-                                productResponseDto.getResponseData().getName()));
+                                        "Interest Accrual failed - Loan Product: %s - accrual receivable ledger is missing",
+                                        productResponseDto.getResponseData().getName()));
 
                 } else if (creditEntries.isEmpty()) { // The credit entries for the ledger have to be populated
 
                         throw new LoanAccrualException(String.format(
-                                "Interest Accrual failed - Loan Product: %s - accrual revenue ledger is missing",
-                                productResponseDto.getResponseData().getName()));
+                                        "Interest Accrual failed - Loan Product: %s - accrual revenue ledger is missing",
+                                        productResponseDto.getResponseData().getName()));
 
                 } else if (debitEntries.size() != creditEntries.size()) { // The number of debit and credit entries have
                         // to be
                         // the same
                         throw new LoanAccrualException(String.format(
-                                "Interest Accrual failed - Loan Product: %s - mismatch number of debit ledgers are not equal to number of credit ledgers",
-                                productResponseDto.getResponseData().getName()));
+                                        "Interest Accrual failed - Loan Product: %s - mismatch number of debit ledgers are not equal to number of credit ledgers",
+                                        productResponseDto.getResponseData().getName()));
                 }
 
                 TransactionJournalDto transactionJournalDto = null;
@@ -1728,57 +1903,56 @@ public class EODInterestAccrualService {
 
                 try {
                         transactionJournalDto = TransactionJournalDto.builder()
-                                .requestId(UUID.randomUUID().toString())
-                                .initiatedBy(SYSTEM_NAME)
-                                .approvedBy(SYSTEM_NAME)
-                                //.loanContractId(loan.getLoanId().toString())
-                                .transactionCategory(TRANSACTION_CATEGORY_SYSTEM)
-                                .transactionSource(TRANSACTION_SOURCE)
-                                .transactionSubSource(TRANSACTION_SUBSOURCE)
-                                .initiatedByBranchCode("HQ")
-                                .approvedByBranchCode("HQ")
-                                .thirdPartySource(SYSTEM_NAME)
-                                .currencyCode(productResponseDto.getResponseData().getCurrency())
-                                .approvedDate(getUTCDateTimeStamp(1))
-                                .initiatedDate(getUTCDateTimeStamp(1))
-                                .valueDate(coreBankingDate.toString())
-                                //.loanContractId(loan.getLoanAccount())
-                                .isFuture(false)
-                                .isCrossCurrency(false)
-                                .creditEntries(creditEntries)
-                                .debitEntries(debitEntries)
-                                .build();
+                                        .requestId(UUID.randomUUID().toString())
+                                        .initiatedBy(SYSTEM_NAME)
+                                        .approvedBy(SYSTEM_NAME)
+                                        // .loanContractId(loan.getLoanId().toString())
+                                        .transactionCategory(TRANSACTION_CATEGORY_SYSTEM)
+                                        .transactionSource(TRANSACTION_SOURCE)
+                                        .transactionSubSource(TRANSACTION_SUBSOURCE)
+                                        .initiatedByBranchCode("HQ")
+                                        .approvedByBranchCode("HQ")
+                                        .thirdPartySource(SYSTEM_NAME)
+                                        .currencyCode(productResponseDto.getResponseData().getCurrency())
+                                        .approvedDate(getUTCDateTimeStamp(1))
+                                        .initiatedDate(getUTCDateTimeStamp(1))
+                                        .valueDate(coreBankingDate.toString())
+                                        // .loanContractId(loan.getLoanAccount())
+                                        .isFuture(false)
+                                        .isCrossCurrency(false)
+                                        .creditEntries(creditEntries)
+                                        .debitEntries(debitEntries)
+                                        .build();
 
                         // Post Journal accrued to customer account
                         journalResponseStatus = loanDisbursementService.postJournalEntry(transactionJournalDto);
                         log.info("EodActivitiesService | Interest accured journal posted | {}",
-                                journalResponseStatus.getJournal_response_body());
+                                        journalResponseStatus.getJournal_response_body());
 
                 } catch (Exception e) {
                         log.error("EODInterestAccrualService | Error processing accrual | "
-                                + interestAccrued + " on " + " loan product: "
-                                + productResponseDto.getResponseData().getName(), e);
+                                        + interestAccrued + " on " + " loan product: "
+                                        + productResponseDto.getResponseData().getName(), e);
 
                         String eodMessage = String.format(
-                                "Interest accrual  journal posting failed for loan product: %s, Error details: request: %s, response: %s, stack-trace: %s",
-                                productResponseDto.getResponseData().getName(),
-                                transactionJournalDto != null
-                                        ? objectMapper.writeValueAsString(transactionJournalDto)
-                                        : "",
-                                journalResponseStatus != null
-                                        ? objectMapper.writeValueAsString(journalResponseStatus)
-                                        : "",
-                                CommonUtil.getStackTraceAsString(e, 4));
+                                        "Interest accrual  journal posting failed for loan product: %s, Error details: request: %s, response: %s, stack-trace: %s",
+                                        productResponseDto.getResponseData().getName(),
+                                        transactionJournalDto != null
+                                                        ? objectMapper.writeValueAsString(transactionJournalDto)
+                                                        : "",
+                                        journalResponseStatus != null
+                                                        ? objectMapper.writeValueAsString(journalResponseStatus)
+                                                        : "",
+                                        CommonUtil.getStackTraceAsString(e, 4));
 
                         throw new LoanAccrualException(eodMessage);
                 }
 
                 return new AccrualTransactionProcessingResult(transactionJournalDto, journalResponseStatus,
-                        debitEntries,
-                        creditEntries);
+                                debitEntries,
+                                creditEntries);
 
         }
-
 
         public List<EODAccrualRecordModel> getRecords() {
                 return eodAccrualRecordRepository.findAll();
@@ -1810,7 +1984,6 @@ public class EODInterestAccrualService {
                 }
 
                 UUID accountUUID = accountdetails.getBody().getValue().getAccountUUID();
-
 
                 if (productResponseDto.getResponseData().isHasPenalty() && false) {
                         log.info("EodActivitiesService | CALCULATING LATE PENALTIES | LOAN ID [" + schedule.getLoanId()
@@ -1898,17 +2071,17 @@ public class EODInterestAccrualService {
 
                                 if (penalty.compareTo(BigDecimal.ZERO) > 0) {
                                         // commented out for now
-                                        postPenaltyAccrualJournal(loan, penalty, accessToken, accountingEntry.get(), coreBankingDate);
+                                        postPenaltyAccrualJournal(loan, penalty, accessToken, accountingEntry.get(),
+                                                        coreBankingDate);
                                 }
                         }
                 }
 
         }
 
-
         @SuppressWarnings("unused")
         private PenaltyAccrualResult calculatePenaltiesPerContract(LoanModel loan, LoanRepaymentScheduleModel schedule,
-                                                                   Map<UUID, ProductResponseDto> inMemoryProductCache, LocalDate coreBankingDate) {
+                        Map<UUID, ProductResponseDto> inMemoryProductCache, LocalDate coreBankingDate) {
 
                 ProductResponseDto productResponseDto = null;
 
@@ -1924,8 +2097,8 @@ public class EODInterestAccrualService {
 
                 // get account details for the repayment account
                 ResponseEntity<AccountRetrieverResponseDto> accountdetails = accountRetrieverClient
-                        .fetchAccountDetails(loan.getRepaymentAcct(),
-                                CommonUtil.prependBearerToAccessToken(accessToken));
+                                .fetchAccountDetails(loan.getRepaymentAcct(),
+                                                CommonUtil.prependBearerToAccessToken(accessToken));
 
                 if (accountdetails.getBody().getValue() == null) {
                         throw new NotFoundException("Account not found");
@@ -1933,11 +2106,10 @@ public class EODInterestAccrualService {
 
                 UUID accountUUID = accountdetails.getBody().getValue().getAccountUUID();
 
-
                 if (productResponseDto.getResponseData().isHasPenalty() && false) {
                         log.info("EodActivitiesService | CALCULATING LATE PENALTIES | LOAN ID [" + schedule.getLoanId()
-                                + "]"
-                                + " | SCHEDULE ID [" + schedule.getId() + "]");
+                                        + "]"
+                                        + " | SCHEDULE ID [" + schedule.getId() + "]");
 
                         // calculate penalty
                         // get number days between grace period and now
@@ -1946,22 +2118,22 @@ public class EODInterestAccrualService {
                         // Credit factory
 
                         EODAccrualRecordModel accrualRecordModel = eodAccrualRecordRepository
-                                .findLastSuccessfulEODAccrual(loan.getLoanId())
-                                .stream().findFirst().orElse(null);
+                                        .findLastSuccessfulEODAccrual(loan.getLoanId())
+                                        .stream().findFirst().orElse(null);
 
                         LocalDate accrualStartDate = accrualRecordModel != null ? accrualRecordModel.getAccrualDate()
-                                : loan.getLastEodDate() != null ? loan.getLastEodDate()
-                                : loan.getDisburseDate().toLocalDateTime().toLocalDate();
+                                        : loan.getLastEodDate() != null ? loan.getLastEodDate()
+                                                        : loan.getDisburseDate().toLocalDateTime().toLocalDate();
 
                         LocalDate penaltyStartDate = schedule.getGracePeriod() != null ? schedule.getGracePeriod()
-                                : schedule.getDueDate();
+                                        : schedule.getDueDate();
 
                         if (accrualStartDate.isBefore(penaltyStartDate)) {
                                 accrualStartDate = penaltyStartDate;
                         }
 
                         BigDecimal daysPastDue = BigDecimal
-                                .valueOf(ChronoUnit.DAYS.between(accrualStartDate, coreBankingDate));
+                                        .valueOf(ChronoUnit.DAYS.between(accrualStartDate, coreBankingDate));
 
                         BigDecimal oldPenalty = schedule.getPenalty() != null ? schedule.getPenalty() : BigDecimal.ZERO;
 
@@ -1975,18 +2147,18 @@ public class EODInterestAccrualService {
                                 // penalty is calculated by suming up penal rate and interest rate
                                 BigDecimal penalRatePenalty = BigDecimal.valueOf(productResponseDto.getResponseData()
                                                 .getChargeAndTaxResponse().getInterestRate())
-                                        .multiply(schedule.getPrincipal().subtract(schedule.getPrincipalPaid()))
-                                        .multiply(daysPastDue)
-                                        .divide(BigDecimal.valueOf(100), 2, RoundingMode.HALF_DOWN)
-                                        .divide(BigDecimal.valueOf(360), 2, RoundingMode.HALF_DOWN); // Convert
+                                                .multiply(schedule.getPrincipal().subtract(schedule.getPrincipalPaid()))
+                                                .multiply(daysPastDue)
+                                                .divide(BigDecimal.valueOf(100), 2, RoundingMode.HALF_DOWN)
+                                                .divide(BigDecimal.valueOf(360), 2, RoundingMode.HALF_DOWN); // Convert
                                 // to daily
                                 // rate
 
                                 BigDecimal interestRatePenalty = penalRatePenalty.add(loan.getInterestRate()
-                                        .multiply(schedule.getPrincipal().subtract(schedule.getPrincipalPaid()))
-                                        .multiply(daysPastDue)
-                                        .divide(BigDecimal.valueOf(100), 2, RoundingMode.HALF_DOWN)
-                                        .divide(BigDecimal.valueOf(360), 2, RoundingMode.HALF_DOWN)); // Convert
+                                                .multiply(schedule.getPrincipal().subtract(schedule.getPrincipalPaid()))
+                                                .multiply(daysPastDue)
+                                                .divide(BigDecimal.valueOf(100), 2, RoundingMode.HALF_DOWN)
+                                                .divide(BigDecimal.valueOf(360), 2, RoundingMode.HALF_DOWN)); // Convert
                                 // to
                                 // daily
                                 // rate
@@ -1996,10 +2168,10 @@ public class EODInterestAccrualService {
                                 schedule.setPenalty(penalty.add(oldPenalty));
 
                                 Optional<AccountingEntryDto> accountingEntry = CommonUtil
-                                        .findAccountingEntryByEventName(
-                                                productResponseDto.getResponseData()
-                                                        .getAccountingEntries(),
-                                                AccountEventEnum.PenaltyAccrual);
+                                                .findAccountingEntryByEventName(
+                                                                productResponseDto.getResponseData()
+                                                                                .getAccountingEntries(),
+                                                                AccountEventEnum.PenaltyAccrual);
 
                                 EODPenaltyRecordModel penaltyRecord = new EODPenaltyRecordModel();
                                 penaltyRecord.setLoanId(loan.getLoanId());
@@ -2009,22 +2181,22 @@ public class EODInterestAccrualService {
                                 penaltyRecord.setStatus(EODStatusEnum.Successful);
                                 penaltyRecord.setDescription("Penalty Accrual for loan ID [" + loan.getLoanId() + "]");
                                 penaltyRecord.setPenaltyPrincipal(
-                                        schedule.getPrincipal().subtract(schedule.getPrincipalPaid()));
+                                                schedule.getPrincipal().subtract(schedule.getPrincipalPaid()));
                                 penaltyRecord.setDpd(daysPastDue.intValue());
                                 penaltyRecord.setPenalRate(BigDecimal.valueOf(productResponseDto.getResponseData()
-                                        .getChargeAndTaxResponse().getInterestRate()
-                                        / (100 * 360)));
-
+                                                .getChargeAndTaxResponse().getInterestRate()
+                                                / (100 * 360)));
 
                                 if (penalty.compareTo(BigDecimal.ZERO) > 0) {
 
                                         return PenaltyAccrualResult.builder()
-                                                .eodPenaltyRecordModel(penaltyRecord)
-                                                .loanRepaymentScheduleModel(schedule)
-                                                .penaltyAccrualAmount(penalty)
-                                                .build();
+                                                        .eodPenaltyRecordModel(penaltyRecord)
+                                                        .loanRepaymentScheduleModel(schedule)
+                                                        .penaltyAccrualAmount(penalty)
+                                                        .build();
                                         // commented out for now
-                                        //postPenaltyAccrualJournal(loan, penalty, accessToken, accountingEntry.get(), coreBankingDate);
+                                        // postPenaltyAccrualJournal(loan, penalty, accessToken, accountingEntry.get(),
+                                        // coreBankingDate);
                                 }
                         }
                 }
@@ -2033,7 +2205,7 @@ public class EODInterestAccrualService {
         }
 
         private void postPenaltyAccrualJournal(LoanModel loan, BigDecimal penalty, String accessToken,
-                                               AccountingEntryDto accountingEntry, LocalDate coreBankingDate) {
+                        AccountingEntryDto accountingEntry, LocalDate coreBankingDate) {
 
                 List<TransactionJournalDto.CreditEntries> creditEntries = new ArrayList<>();
                 List<TransactionJournalDto.DebitEntries> debitEntries = new ArrayList<>();
@@ -2097,78 +2269,81 @@ public class EODInterestAccrualService {
                 }
         }
 
-        private JournalResponseStatus postPenaltyAccrualJournalForProduct(ProductResponseDto productResponseDto, BigDecimal penaltyForProduct,
-                                               LocalDate coreBankingDate) {
+        private JournalResponseStatus postPenaltyAccrualJournalForProduct(ProductResponseDto productResponseDto,
+                        BigDecimal penaltyForProduct,
+                        LocalDate coreBankingDate) {
 
                 List<TransactionJournalDto.CreditEntries> creditEntries = new ArrayList<>();
                 List<TransactionJournalDto.DebitEntries> debitEntries = new ArrayList<>();
 
                 try {
                         Optional<AccountingEntryDto> accountingEntry = CommonUtil
-                                .findAccountingEntryByEventName(
-                                        productResponseDto.getResponseData()
-                                                .getAccountingEntries(),
-                                        AccountEventEnum.PenaltyAccrual);
+                                        .findAccountingEntryByEventName(
+                                                        productResponseDto.getResponseData()
+                                                                        .getAccountingEntries(),
+                                                        AccountEventEnum.PenaltyAccrual);
 
-                        if(accountingEntry.isPresent()) {
+                        if (accountingEntry.isPresent()) {
                                 accountingEntry.get().getAccountingEntryLedgers().forEach(ledger -> {
                                         if (ledger.getType().equalsIgnoreCase("DEBIT")) {
                                                 DebitEntries debitEntry = DebitEntries.builder()
-                                                        .debitAccountNumber(ledger.getAccountNumber())
-                                                        .debitNarration("Penalty Accrual - Loan Product "
-                                                                + productResponseDto.getResponseData().getName())
-                                                        .debitAmount(roundBigDecimalAmount(penaltyForProduct))
-                                                        .build();
+                                                                .debitAccountNumber(ledger.getAccountNumber())
+                                                                .debitNarration("Penalty Accrual - Loan Product "
+                                                                                + productResponseDto.getResponseData()
+                                                                                                .getName())
+                                                                .debitAmount(roundBigDecimalAmount(penaltyForProduct))
+                                                                .build();
 
                                                 debitEntries.add(debitEntry);
                                         } else {
                                                 CreditEntries creditEntry = CreditEntries.builder()
-                                                        .creditAccountNumber(ledger.getAccountNumber())
-                                                        .creditNarration("Penalty Accrual - Loan Product "
-                                                                + productResponseDto.getResponseData().getName())
-                                                        .creditAmount(roundBigDecimalAmount(penaltyForProduct))
-                                                        .build();
+                                                                .creditAccountNumber(ledger.getAccountNumber())
+                                                                .creditNarration("Penalty Accrual - Loan Product "
+                                                                                + productResponseDto.getResponseData()
+                                                                                                .getName())
+                                                                .creditAmount(roundBigDecimalAmount(penaltyForProduct))
+                                                                .build();
 
                                                 creditEntries.add(creditEntry);
                                         }
                                 });
 
                                 TransactionJournalDto transactionJournalDto = TransactionJournalDto.builder()
-                                        .requestId(UUID.randomUUID().toString())
-                                        .initiatedBy(SYSTEM_NAME)
-                                        .approvedBy(SYSTEM_NAME)
-                                        .transactionCategory(TRANSACTION_CATEGORY_SYSTEM)
-                                        //.loanContractId(loan.getLoanId().toString())
-                                        .transactionSource(TRANSACTION_SOURCE)
-                                        .transactionSubSource(TRANSACTION_SUBSOURCE)
-                                        .initiatedByBranchCode("HQ")
-                                        .approvedByBranchCode("HQ")
-                                        .thirdPartySource(SYSTEM_NAME)
-                                        .currencyCode(productResponseDto.getResponseData().getCurrency())
-                                        .approvedDate(getUTCDateTimeStamp(1))
-                                        .initiatedDate(getUTCDateTimeStamp(1))
-                                        .valueDate(coreBankingDate.toString())
-                                        //.loanContractId(loan.getLoanAccount())
-                                        .isFuture(false)
-                                        .isCrossCurrency(false)
-                                        .creditEntries(creditEntries)
-                                        .debitEntries(debitEntries)
-                                        .build();
+                                                .requestId(UUID.randomUUID().toString())
+                                                .initiatedBy(SYSTEM_NAME)
+                                                .approvedBy(SYSTEM_NAME)
+                                                .transactionCategory(TRANSACTION_CATEGORY_SYSTEM)
+                                                // .loanContractId(loan.getLoanId().toString())
+                                                .transactionSource(TRANSACTION_SOURCE)
+                                                .transactionSubSource(TRANSACTION_SUBSOURCE)
+                                                .initiatedByBranchCode("HQ")
+                                                .approvedByBranchCode("HQ")
+                                                .thirdPartySource(SYSTEM_NAME)
+                                                .currencyCode(productResponseDto.getResponseData().getCurrency())
+                                                .approvedDate(getUTCDateTimeStamp(1))
+                                                .initiatedDate(getUTCDateTimeStamp(1))
+                                                .valueDate(coreBankingDate.toString())
+                                                // .loanContractId(loan.getLoanAccount())
+                                                .isFuture(false)
+                                                .isCrossCurrency(false)
+                                                .creditEntries(creditEntries)
+                                                .debitEntries(debitEntries)
+                                                .build();
 
                                 JournalResponseStatus response = loanDisbursementService
-                                        .postJournalEntry(transactionJournalDto);
+                                                .postJournalEntry(transactionJournalDto);
                                 log.info("EodActivitiesService | Penalty accrual journal posted | ", response);
 
                                 return response;
                         }
                 } catch (Exception e) {
-                        log.error("EodActivitiesService | Error processing penalty accrual | " + penaltyForProduct + " ", e);
+                        log.error("EodActivitiesService | Error processing penalty accrual | " + penaltyForProduct
+                                        + " ", e);
 
                         throw e;
                 }
                 return null;
         }
-
 
         public void updateLoanScheduleStartDates(LoanModel loan,
                         List<LoanRepaymentScheduleModel> loanRepaymentSchedules) {
@@ -2209,4 +2384,5 @@ public class EODInterestAccrualService {
                 }
 
         }
+
 }
