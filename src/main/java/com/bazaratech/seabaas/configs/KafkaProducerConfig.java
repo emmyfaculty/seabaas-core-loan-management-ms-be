@@ -16,7 +16,7 @@ import lombok.extern.slf4j.Slf4j;
 import java.util.Map;
 
 @Slf4j
-@Configuration
+//@Configuration
 public class KafkaProducerConfig {
 @Autowired
 PropConfigs propConfigs;

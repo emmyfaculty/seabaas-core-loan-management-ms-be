@@ -15,7 +15,8 @@ import java.util.UUID;
 @Getter
 @JsonIgnoreProperties(ignoreUnknown = true)
 public class LoanContractResponseBodyDto {
-
+    private UUID requestId;
+    private UUID loanId;
     private String customerName;
     private String customerId;
     private String acctNo;

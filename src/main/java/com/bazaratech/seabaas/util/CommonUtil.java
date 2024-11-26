@@ -682,7 +682,7 @@ public class CommonUtil {
 
         try {
             List<LoanModel> loanContracts = loanRepository.findAllByCreditLineId(loanId);
-            List<LoanRequestModel> loanRequestContracts = loanRequestRepository.findAllByCreditLineIdAndLoanRequestType(loanId, LoanRequestType.BOOKING);
+            List<LoanRequestModel> loanRequestContracts = loanRequestRepository.findAllByCreditLineIdAndLoanRequestTypeAndLoanIdIsNull(loanId, LoanRequestType.BOOKING);
 
             List<LoanContractResponseBodyDto> loanContractResponseBodyWrapperDtoList = Stream.concat(
                     loanContracts.stream()
