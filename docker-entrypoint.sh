@@ -27,4 +27,4 @@ MIN_HEAP_SIZE=$(expr $MEMORY_LIMIT_IN_MB \* 25 / 100)
 export JAVA_OPTS="-Xms${MIN_HEAP_SIZE}m -Xmx${HEAP_SIZE}m"
 
 # Execute the Java application
-exec java $JAVA_OPTS -XX:-OmitStackTraceInFastThrow -XX:+UseG1GC -Dserver.port=80 -jar /app.jar
+exec java $JAVA_OPTS -XX:-OmitStackTraceInFastThrow -XX:+HeapDumpOnOutOfMemoryError -XX:HeapDumpPath=/dumps/oom.bin -XX:+UseG1GC -Dserver.port=80 -jar /app.jar
