@@ -103,7 +103,10 @@ public class LoanRepaymentScheduleService {
         if (!(loanOptional == null) && loanOptional.isPresent()) {
 
             LoanModel loanDetails = loanOptional.get();
-
+            if (loanDetails.isCreditLine()) {
+                // credit line does not have a repayment schedule, so return an empty schedule.
+                return new LoanRepaymentScheduleDto[0];
+            }
             if (loanDetails.getRepaymentPattern() == null || loanDetails.getRepaymentFrequency() == null
                     || loanDetails.getTenorValue() == 0 || loanDetails.getTenorPeriod() == null) {
                 throw new BadRequestException("Invalid loan repayment pattern, frequency, tenor or tenor value");
@@ -141,6 +144,10 @@ public class LoanRepaymentScheduleService {
             BeanUtils.copyProperties(loanRequest, loanDetails);
             loanDetails.setRequestId(loanRequest.getRequestId());
 
+            if (loanDetails.isCreditLine()) {
+                // credit line does not have a repayment schedule, so return an empty schedule.
+                return new LoanRepaymentScheduleDto[0];
+            }
             if (loanDetails.getRepaymentPattern() == null || loanDetails.getRepaymentFrequency() == null
                     || loanDetails.getTenorValue() == 0 || loanDetails.getTenorPeriod() == null) {
                 throw new BadRequestException("Invalid loan repayment pattern, frequency, tenor or tenor value");
