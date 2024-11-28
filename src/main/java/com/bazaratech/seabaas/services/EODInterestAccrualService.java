@@ -651,7 +651,7 @@ public class EODInterestAccrualService {
                         List<InterestAccrualResult> interestAccrualResults, UUID productId) {
                 try {
                         BigDecimal interestAccrualForProduct = interestAccrualResults.stream()
-                                        .filter(result -> result.getEodAccrualRecordModel() != null
+                                        .filter(result -> result != null && result.getEodAccrualRecordModel() != null
                                                         && EODStatusEnum.Successful.equals(
                                                                         result.getEodAccrualRecordModel().getStatus()))
                                         .map(InterestAccrualResult::getInterestAccrualAmount)
@@ -669,12 +669,15 @@ public class EODInterestAccrualService {
                                                 && response.getJournalResponseStatus().is_posting_success()) {
 
                                         loanRepository.saveAll(interestAccrualResults.stream()
-                                                        .map(InterestAccrualResult::getLoan).toList());
+                                                        .map(InterestAccrualResult::getLoan)
+                                                        .filter(Objects::nonNull)
+                                                        .toList());
 
                                         eodAccrualRecordRepository.saveAll(interestAccrualResults
                                                         .stream()
+                                                        .map(InterestAccrualResult::getEodAccrualRecordModel)
                                                         .filter(Objects::nonNull)
-                                                        .map(InterestAccrualResult::getEodAccrualRecordModel).toList());
+                                                        .toList());
 
                                         loanRepaymentScheduleRepository.saveAll(interestAccrualResults
                                                         .stream()
@@ -712,15 +715,17 @@ public class EODInterestAccrualService {
                                         })
                                         .toList());
                 } finally {
-                        interestAccrualResults.stream()
-                                .map(InterestAccrualResult::getEodLogDataDto)
-                                .filter(Objects::nonNull)
-                                .forEach(eodLogDataDto -> {
-                                        logEODActivity(eodLogDataDto,
-                                                eodLogDataDto.isHasActivityRunEnded());
-
-
-                        });
+                        if(interestAccrualResults != null) {
+                                interestAccrualResults.stream()
+                                        .map(InterestAccrualResult::getEodLogDataDto)
+                                        .filter(Objects::nonNull)
+                                        .forEach(eodLogDataDto -> {
+                                                if(eodLogDataDto != null) {
+                                                        logEODActivity(eodLogDataDto,
+                                                                eodLogDataDto.isHasActivityRunEnded());
+                                                }
+                                        });
+                        }
                 }
 
         }
