@@ -713,10 +713,11 @@ public class EODInterestAccrualService {
                                         .toList());
                 } finally {
                         interestAccrualResults.stream()
+                                .map(InterestAccrualResult::getEodLogDataDto)
                                 .filter(Objects::nonNull)
-                                .forEach(interestAccrualResult -> {
-                                        logEODActivity(interestAccrualResult.getEodLogDataDto(),
-                                                interestAccrualResult.getEodLogDataDto().isHasActivityRunEnded());
+                                .forEach(eodLogDataDto -> {
+                                        logEODActivity(eodLogDataDto,
+                                                eodLogDataDto.isHasActivityRunEnded());
                         });
                 }
 
