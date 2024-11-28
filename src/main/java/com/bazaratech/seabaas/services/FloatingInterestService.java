@@ -99,35 +99,39 @@ public class FloatingInterestService {
     }
 
     protected void updateInterestRates(FloatingInterestDetailsModel record, String token) {
-        log.info("Updating interest rates for interest type: {}", record.getInterestType());
+        try {
+            log.info("Updating interest rates for interest type: {}", record.getInterestType());
 
-        loanRequestRepository.findByInterestRateTypeAndRequestStatusAndStatusNotOrderByInterestRateTypeDesc(record.getInterestType(), RequestStatusEnum.ACTIVE, LoanStatus.CLOSED_REJECTED)
-                .forEach(request -> {
-                    log.debug("Updating interest rate for loan request ID: {}", request.getRequestId());
-                    request.setInterestRate(Optional.ofNullable(record.getBaseInterestRate()).orElse(BigDecimal.ZERO).add(Optional.ofNullable(request.getInterestRateSpread()).orElse(BigDecimal.ZERO)));
-                    request.setBaseInterestRate(Optional.ofNullable(record.getBaseInterestRate()).orElse(BigDecimal.ZERO));
+            loanRequestRepository.findByInterestRateTypeAndRequestStatusAndStatusNotOrderByInterestRateTypeDesc(record.getInterestType(), RequestStatusEnum.ACTIVE, LoanStatus.CLOSED_REJECTED)
+                    .forEach(request -> {
+                        log.debug("Updating interest rate for loan request ID: {}", request.getRequestId());
+                        request.setInterestRate(Optional.ofNullable(record.getBaseInterestRate()).orElse(BigDecimal.ZERO).add(Optional.ofNullable(request.getInterestRateSpread()).orElse(BigDecimal.ZERO)));
+                        request.setBaseInterestRate(Optional.ofNullable(record.getBaseInterestRate()).orElse(BigDecimal.ZERO));
 
-                    loanRequestRepository.save(request);
-                });
+                        loanRequestRepository.save(request);
+                    });
 
-        loanRepository.findByInterestRateTypeAndRequestStatusOrderByInterestRateTypeDesc(record.getInterestType(), RequestStatusEnum.ACTIVE)
-                .forEach(loanRecord -> {
-                    log.debug("Updating loan record ID: {}", loanRecord.getLoanId());
+            loanRepository.findByInterestRateTypeAndRequestStatusOrderByInterestRateTypeDesc(record.getInterestType(), RequestStatusEnum.ACTIVE)
+                    .forEach(loanRecord -> {
+                        log.debug("Updating loan record ID: {}", loanRecord.getLoanId());
 
-                    LoanOutstandingBalanceDto loanOutstandingBalanceDto = loanOutstandingBalanceCalculator.calculate(loanRecord, true);
+                        LoanOutstandingBalanceDto loanOutstandingBalanceDto = loanOutstandingBalanceCalculator.calculate(loanRecord, true);
 
-                    loanRecord.setInterestRate(Optional.ofNullable(record.getBaseInterestRate()).orElse(BigDecimal.ZERO) .add(Optional.ofNullable(loanRecord.getInterestRateSpread()).orElse(BigDecimal.ZERO)));
-                    loanRecord.setPrincipal(loanOutstandingBalanceDto.getTotalOutstandingAmountOwed());
-                    loanRecord.setBaseInterestRate(Optional.ofNullable(record.getBaseInterestRate()).orElse(BigDecimal.ZERO));
-                    loanRepository.save(loanRecord);
-                    log.debug("Generating repayment schedule for loan ID: {}", loanRecord.getLoanId());
-                    LoanModificationRequest request = new LoanModificationRequest();
-                    LoanDto loanDto = modelMapper.map(loanRecord,LoanDto.class);
-                    request.setLoan(loanDto);
-                    loanService.requestPerformingLoanModification(loanRecord.getLoanId(),request);
-                });
+                        loanRecord.setInterestRate(Optional.ofNullable(record.getBaseInterestRate()).orElse(BigDecimal.ZERO).add(Optional.ofNullable(loanRecord.getInterestRateSpread()).orElse(BigDecimal.ZERO)));
+                        loanRecord.setPrincipal(loanOutstandingBalanceDto.getTotalOutstandingAmountOwed());
+                        loanRecord.setBaseInterestRate(Optional.ofNullable(record.getBaseInterestRate()).orElse(BigDecimal.ZERO));
+                        loanRepository.save(loanRecord);
+                        log.debug("Generating repayment schedule for loan ID: {}", loanRecord.getLoanId());
+                        LoanModificationRequest request = new LoanModificationRequest();
+                        LoanDto loanDto = modelMapper.map(loanRecord, LoanDto.class);
+                        request.setLoan(loanDto);
+                        loanService.requestPerformingLoanModification(loanRecord.getLoanId(), request);
+                    });
 
-        floatingInterestDetailsRepository.save(record);
-        log.info("Interest rates updated and record marked as processed for interest type: {}", record.getInterestType());
+            floatingInterestDetailsRepository.save(record);
+            log.info("Interest rates updated and record marked as processed for interest type: {}", record.getInterestType());
+        }catch (Exception e){
+            log.error("FloatingInterestService | updateInterestRates | Exception:{} ", e.getLocalizedMessage());
+        }
     }
 }
