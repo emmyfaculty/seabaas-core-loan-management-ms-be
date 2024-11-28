@@ -719,6 +719,7 @@ public class EODInterestAccrualService {
                                         logEODActivity(eodLogDataDto,
                                                 eodLogDataDto.isHasActivityRunEnded());
 
+
                         });
                 }
 
