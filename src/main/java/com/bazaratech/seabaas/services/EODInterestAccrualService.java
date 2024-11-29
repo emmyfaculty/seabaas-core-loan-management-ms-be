@@ -703,8 +703,6 @@ public class EODInterestAccrualService {
                                                         .filter(Objects::nonNull)
                                                         .map(InterestAccrualResult::getEodAccrualRecordModel)
                                                         .filter(Objects::nonNull)
-                                                        .map(InterestAccrualResult::getEodAccrualRecordModel)
-                                                        .filter(Objects::nonNull)
                                                         .toList());
 
 
