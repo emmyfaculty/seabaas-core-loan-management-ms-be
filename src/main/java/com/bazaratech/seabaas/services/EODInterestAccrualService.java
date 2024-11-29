@@ -605,6 +605,9 @@ public class EODInterestAccrualService {
         private void postPenaltyAccrualForProduct(EODRunTriggerDto eodRunTriggerDto,
                         Map<UUID, ProductResponseDto> inMemoryProductCache,
                         List<PenaltyAccrualResult> penaltyAccrualResults, UUID productId) {
+
+                boolean[] journalPosted = { false };
+
                 try {
                         BigDecimal penaltyAccrualForProduct = penaltyAccrualResults.stream()
                                         .map(PenaltyAccrualResult::getPenaltyAccrualAmount)
@@ -618,15 +621,21 @@ public class EODInterestAccrualService {
                                 JournalResponseStatus response = postPenaltyAccrualJournalForProduct(productResponseDto,
                                                 penaltyAccrualForProduct, eodRunTriggerDto.getCoreBankingDate());
 
-                                if (response.is_posting_success()) {
+                                if (response != null && response.is_posting_success()) {
+
+                                        journalPosted[0] = true;
+
 
                                         eodPenaltyRecordRepository.saveAll(penaltyAccrualResults
                                                         .stream()
                                                         .filter(Objects::nonNull)
-                                                        .map(PenaltyAccrualResult::getEodPenaltyRecordModel).toList());
+                                                        .map(PenaltyAccrualResult::getEodPenaltyRecordModel)
+                                                        .filter(Objects::nonNull)
+                                                        .toList());
 
                                         loanRepaymentScheduleRepository.saveAll(penaltyAccrualResults
                                                         .stream()
+                                                        .filter(Objects::nonNull)
                                                         .map(PenaltyAccrualResult::getLoanRepaymentScheduleModel)
                                                         .filter(Objects::nonNull)
                                                         .toList());
@@ -634,6 +643,7 @@ public class EODInterestAccrualService {
                                 } else { // Persist failure response
                                         eodPenaltyRecordRepository.saveAll(penaltyAccrualResults
                                                         .stream()
+                                                        .filter(Objects::nonNull)
                                                         .map(PenaltyAccrualResult::getEodPenaltyRecordModel)
                                                         .filter(Objects::nonNull)
                                                         .peek(eodPenaltyRecordModel -> eodPenaltyRecordModel
@@ -644,10 +654,14 @@ public class EODInterestAccrualService {
                 } catch (Exception ex) {
                         eodPenaltyRecordRepository.saveAll(penaltyAccrualResults
                                         .stream()
+                                        .filter(Objects::nonNull)
                                         .map(PenaltyAccrualResult::getEodPenaltyRecordModel)
                                         .filter(Objects::nonNull)
-                                        .peek(eodPenaltyRecordModel -> eodPenaltyRecordModel
-                                                        .setStatus(EODStatusEnum.Failed))
+                                        .peek(eodPenaltyRecordModel -> {
+                                                if(journalPosted[0]) {
+                                                        eodPenaltyRecordModel.setStatus(EODStatusEnum.Failed);
+                                                }
+                                        })
                                         .toList());
                 }
         }
@@ -655,6 +669,8 @@ public class EODInterestAccrualService {
         private void postInterestAccrualForProduct(EODRunTriggerDto eodRunTriggerDto,
                         Map<UUID, ProductResponseDto> inMemoryProductCache,
                         List<InterestAccrualResult> interestAccrualResults, UUID productId) {
+                boolean[] journalPosted = { false };
+
                 try {
                         BigDecimal interestAccrualForProduct = interestAccrualResults.stream()
                                         .filter(result -> result != null && result.getEodAccrualRecordModel() != null
@@ -674,19 +690,24 @@ public class EODInterestAccrualService {
                                 if (response.getJournalResponseStatus() != null
                                                 && response.getJournalResponseStatus().is_posting_success()) {
 
+                                        journalPosted[0] = true;
+
                                         loanRepository.saveAll(interestAccrualResults.stream()
+                                                        .filter(Objects::nonNull)
                                                         .map(InterestAccrualResult::getLoan)
                                                         .filter(Objects::nonNull)
                                                         .toList());
 
                                         eodAccrualRecordRepository.saveAll(interestAccrualResults
                                                         .stream()
+                                                        .filter(Objects::nonNull)
                                                         .map(InterestAccrualResult::getEodAccrualRecordModel)
                                                         .filter(Objects::nonNull)
                                                         .toList());
 
                                         loanRepaymentScheduleRepository.saveAll(interestAccrualResults
                                                         .stream()
+                                                        .filter(Objects::nonNull)
                                                         .map(InterestAccrualResult::getLoanRepaymentScheduleModel)
                                                         .filter(Objects::nonNull)
                                                         .toList());
@@ -694,10 +715,13 @@ public class EODInterestAccrualService {
                                 } else { // Persist failure response
                                         eodAccrualRecordRepository.saveAll(interestAccrualResults
                                                         .stream()
+                                                        .filter(Objects::nonNull)
                                                         .map(InterestAccrualResult::getEodAccrualRecordModel)
                                                         .filter(Objects::nonNull)
                                                         .peek(eodAccrualRecordModel -> {
-                                                                eodAccrualRecordModel.setStatus(EODStatusEnum.Failed);
+                                                                if(!journalPosted[0]) {
+                                                                        eodAccrualRecordModel.setStatus(EODStatusEnum.Failed);
+                                                                }
                                                                 eodAccrualRecordModel.setDescription(
                                                                                 eodAccrualRecordModel.getDescription()
                                                                                                 + " "
@@ -711,10 +735,13 @@ public class EODInterestAccrualService {
                 } catch (Exception ex) {
                         eodAccrualRecordRepository.saveAll(interestAccrualResults
                                         .stream()
+                                        .filter(Objects::nonNull)
                                         .map(InterestAccrualResult::getEodAccrualRecordModel)
                                         .filter(Objects::nonNull)
                                         .peek(eodAccrualRecordModel -> {
-                                                eodAccrualRecordModel.setStatus(EODStatusEnum.Failed);
+                                                if(!journalPosted[0]) {
+                                                        eodAccrualRecordModel.setStatus(EODStatusEnum.Failed);
+                                                }
                                                 eodAccrualRecordModel
                                                                 .setDescription(eodAccrualRecordModel.getDescription()
                                                                                 + " " + CommonUtil.getStackTraceAsString(ex, 100));
@@ -723,6 +750,7 @@ public class EODInterestAccrualService {
                 } finally {
                         if(interestAccrualResults != null) {
                                 interestAccrualResults.stream()
+                                        .filter(Objects::nonNull)
                                         .map(InterestAccrualResult::getEodLogDataDto)
                                         .filter(Objects::nonNull)
                                         .forEach(eodLogDataDto -> {
