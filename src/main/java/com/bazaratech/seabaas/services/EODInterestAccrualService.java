@@ -700,7 +700,6 @@ public class EODInterestAccrualService {
 
                                         eodAccrualRecordRepository.saveAll(interestAccrualResults
                                                         .stream()
-                                                        .map(InterestAccrualResult::getEodAccrualRecordModel)
                                                         .filter(Objects::nonNull)
                                                         .map(InterestAccrualResult::getEodAccrualRecordModel)
                                                         .filter(Objects::nonNull)
