@@ -705,6 +705,7 @@ public class EODInterestAccrualService {
                                                         .filter(Objects::nonNull)
                                                         .toList());
 
+
                                         loanRepaymentScheduleRepository.saveAll(interestAccrualResults
                                                         .stream()
                                                         .filter(Objects::nonNull)
