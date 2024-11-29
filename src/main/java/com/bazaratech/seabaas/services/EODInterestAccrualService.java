@@ -2056,6 +2056,7 @@ public class EODInterestAccrualService {
 
                         LocalDate penaltyAccrualStartDate = penaltyAccrualRecordModel != null ? penaltyAccrualRecordModel.getAccrualDate().plusDays(1)
                                 : penaltyStartDate.plusDays(1);
+
                         //Avoid negative interest accrual
                         if (coreBankingDate.isBefore(penaltyAccrualStartDate)) {
                                 return;
