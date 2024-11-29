@@ -80,6 +80,7 @@ public class EODInterestAccrualService {
 
         private static final Logger log = LoggerFactory.getLogger(EODInterestAccrualService.class);
         public static final double ACCRUAL_FLOOR_THRESHOLD = 0.004;
+        private static final long DEFAULT_GRACE_PERIOD_DAYS = 7;
 
         private final EODAccrualRecordRepository eodAccrualRecordRepository;
         private final LoanRepository loanRepository;
@@ -408,6 +409,11 @@ public class EODInterestAccrualService {
                                                 loanRepaymentSchedules
                                                                 .forEach(schedule -> {
                                                                         try {
+                                                                                if(schedule.getGracePeriod() == null) {
+                                                                                        //If grace period not set (for migration loans) assume a default of 7 days from due date
+                                                                                        schedule.setGracePeriod(schedule.getDueDate().plusDays(DEFAULT_GRACE_PERIOD_DAYS));
+                                                                                }
+
                                                                                 if (LoanRepaymentPattern.BULLET.equals(
                                                                                                 loan.getRepaymentPattern())
                                                                                                 && BulletType.NO_REPAYMENT
@@ -2001,7 +2007,7 @@ public class EODInterestAccrualService {
 
                 UUID accountUUID = accountdetails.getBody().getValue().getAccountUUID();
 
-                if (productResponseDto.getResponseData().isHasPenalty() && false) {
+                if (productResponseDto.getResponseData().isHasPenalty()) {
                         log.info("EodActivitiesService | CALCULATING LATE PENALTIES | LOAN ID [" + schedule.getLoanId()
                                         + "]"
                                         + " | SCHEDULE ID [" + schedule.getId() + "]");
@@ -2012,23 +2018,23 @@ public class EODInterestAccrualService {
                         // configuration, this has been hardcoded for now till implementation is done on
                         // Credit factory
 
-                        EODAccrualRecordModel accrualRecordModel = eodAccrualRecordRepository
-                                        .findLastSuccessfulEODAccrual(loan.getLoanId())
-                                        .stream().findFirst().orElse(null);
-
-                        LocalDate accrualStartDate = accrualRecordModel != null ? accrualRecordModel.getAccrualDate()
-                                        : loan.getLastEodDate() != null ? loan.getLastEodDate()
-                                                        : loan.getDisburseDate().toLocalDateTime().toLocalDate();
+                        EODPenaltyRecordModel penaltyAccrualRecordModel = eodPenaltyRecordRepository
+                                .findLastSuccessfulEODAccrual(loan.getLoanId())
+                                .stream().findFirst().orElse(null);
 
                         LocalDate penaltyStartDate = schedule.getGracePeriod() != null ? schedule.getGracePeriod()
-                                        : schedule.getDueDate();
+                                : schedule.getDueDate().plusDays(DEFAULT_GRACE_PERIOD_DAYS);
 
-                        if (accrualStartDate.isBefore(penaltyStartDate)) {
-                                accrualStartDate = penaltyStartDate;
+                        LocalDate penaltyAccrualStartDate = penaltyAccrualRecordModel != null ? penaltyAccrualRecordModel.getAccrualDate().plusDays(1)
+                                : penaltyStartDate.plusDays(1);
+
+                        //Avoid negative interest accrual
+                        if (coreBankingDate.isBefore(penaltyAccrualStartDate)) {
+                                return;
                         }
 
                         BigDecimal daysPastDue = BigDecimal
-                                        .valueOf(ChronoUnit.DAYS.between(accrualStartDate, coreBankingDate));
+                                .valueOf(Math.max(ChronoUnit.DAYS.between(penaltyAccrualStartDate, coreBankingDate), 1));
 
                         BigDecimal oldPenalty = schedule.getPenalty() != null ? schedule.getPenalty() : BigDecimal.ZERO;
 
@@ -2072,7 +2078,7 @@ public class EODInterestAccrualService {
                                 EODPenaltyRecordModel penaltyRecord = new EODPenaltyRecordModel();
                                 penaltyRecord.setLoanId(loan.getLoanId());
                                 penaltyRecord.setRepaymentScheduleId(schedule.getId());
-                                penaltyRecord.setAccrualDate(accrualStartDate);
+                                penaltyRecord.setAccrualDate(penaltyAccrualStartDate);
                                 penaltyRecord.setPenalty(penalty);
                                 penaltyRecord.setStatus(EODStatusEnum.Successful);
                                 penaltyRecord.setDescription("Penalty Accrual for loan ID [" + loan.getLoanId() + "]");
@@ -2122,7 +2128,7 @@ public class EODInterestAccrualService {
 
                 UUID accountUUID = accountdetails.getBody().getValue().getAccountUUID();
 
-                if (productResponseDto.getResponseData().isHasPenalty() && false) {
+                if (productResponseDto.getResponseData().isHasPenalty()) {
                         log.info("EodActivitiesService | CALCULATING LATE PENALTIES | LOAN ID [" + schedule.getLoanId()
                                         + "]"
                                         + " | SCHEDULE ID [" + schedule.getId() + "]");
@@ -2133,23 +2139,23 @@ public class EODInterestAccrualService {
                         // configuration, this has been hardcoded for now till implementation is done on
                         // Credit factory
 
-                        EODAccrualRecordModel accrualRecordModel = eodAccrualRecordRepository
+                        EODPenaltyRecordModel penaltyAccrualRecordModel = eodPenaltyRecordRepository
                                         .findLastSuccessfulEODAccrual(loan.getLoanId())
                                         .stream().findFirst().orElse(null);
 
-                        LocalDate accrualStartDate = accrualRecordModel != null ? accrualRecordModel.getAccrualDate()
-                                        : loan.getLastEodDate() != null ? loan.getLastEodDate()
-                                                        : loan.getDisburseDate().toLocalDateTime().toLocalDate();
-
                         LocalDate penaltyStartDate = schedule.getGracePeriod() != null ? schedule.getGracePeriod()
-                                        : schedule.getDueDate();
+                                : schedule.getDueDate().plusDays(DEFAULT_GRACE_PERIOD_DAYS);
 
-                        if (accrualStartDate.isBefore(penaltyStartDate)) {
-                                accrualStartDate = penaltyStartDate;
+                        LocalDate penaltyAccrualStartDate = penaltyAccrualRecordModel != null ? penaltyAccrualRecordModel.getAccrualDate().plusDays(1)
+                                        : penaltyStartDate.plusDays(1);
+
+                        //Avoid negative interest accrual
+                        if (coreBankingDate.isBefore(penaltyAccrualStartDate)) {
+                                return null;
                         }
 
                         BigDecimal daysPastDue = BigDecimal
-                                        .valueOf(ChronoUnit.DAYS.between(accrualStartDate, coreBankingDate));
+                                        .valueOf(Math.max(ChronoUnit.DAYS.between(penaltyAccrualStartDate, coreBankingDate), 1));
 
                         BigDecimal oldPenalty = schedule.getPenalty() != null ? schedule.getPenalty() : BigDecimal.ZERO;
 
@@ -2192,7 +2198,7 @@ public class EODInterestAccrualService {
                                 EODPenaltyRecordModel penaltyRecord = new EODPenaltyRecordModel();
                                 penaltyRecord.setLoanId(loan.getLoanId());
                                 penaltyRecord.setRepaymentScheduleId(schedule.getId());
-                                penaltyRecord.setAccrualDate(accrualStartDate);
+                                penaltyRecord.setAccrualDate(penaltyAccrualStartDate);
                                 penaltyRecord.setPenalty(penalty);
                                 penaltyRecord.setStatus(EODStatusEnum.Successful);
                                 penaltyRecord.setDescription("Penalty Accrual for loan ID [" + loan.getLoanId() + "]");
