@@ -717,7 +717,7 @@ public class EODInterestAccrualService {
                                                 eodAccrualRecordModel.setStatus(EODStatusEnum.Failed);
                                                 eodAccrualRecordModel
                                                                 .setDescription(eodAccrualRecordModel.getDescription()
-                                                                                + " " + ex.getMessage());
+                                                                                + " " + CommonUtil.getStackTraceAsString(ex, 100));
                                         })
                                         .toList());
                 } finally {
@@ -1432,7 +1432,7 @@ public class EODInterestAccrualService {
                 String eodStatus;
                 eodStatus = EODStatusEnum.Successful.name();
                 eodMessage.append(String.format(
-                                "\nEodActivitiesService | Skipping | Interest accrual for loan :%s already matured",
+                                "EodActivitiesService | Skipping | Interest accrual for loan :%s already matured",
                                 loan.getLoanAccount()));
 
                 EODAccrualLogObjectDto eodLogObjectDto = EODAccrualLogObjectDto.builder()
