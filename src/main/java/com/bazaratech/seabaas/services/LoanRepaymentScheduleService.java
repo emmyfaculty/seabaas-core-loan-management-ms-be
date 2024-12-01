@@ -410,6 +410,7 @@ public class LoanRepaymentScheduleService {
             }
 
             LocalDate repaymentDate = repaymentDateDto.getStartDate();
+
             if (loanDetails.getInterestValueScheduledDate() != null && loanDetails.getInterestValueEffectiveDate()
                     .equals(InterestValueEffectiveDateEnum.SCHEDULED_DATE)) {
                 repaymentDate = LocalDate.from(loanDetails.getInterestValueScheduledDate().toLocalDateTime());
@@ -417,10 +418,10 @@ public class LoanRepaymentScheduleService {
 
             int graceperiodAddition = calculateGracePeriodAddition(loanDetails);
 
-            if (loanDetails.getInterestValueScheduledDate() != null && loanDetails.getInterestValueEffectiveDate()
-                    .equals(InterestValueEffectiveDateEnum.SCHEDULED_DATE)) {
-                graceperiodAddition = getPeriodInDays(loanDetails.getInterestValueScheduledDate());
-            }
+            // if (loanDetails.getInterestValueScheduledDate() != null && loanDetails.getInterestValueEffectiveDate()
+            //         .equals(InterestValueEffectiveDateEnum.SCHEDULED_DATE)) {
+            //     graceperiodAddition = getPeriodInDays(loanDetails.getInterestValueScheduledDate());
+            // }
 
             for (int i = 0; i < repaymentDateDto.getRemainTenure(); i++) {
 
@@ -458,7 +459,7 @@ public class LoanRepaymentScheduleService {
 
                     if (loanDetails.getIsMoratoriumReq() && repaymentDateDto.getMoratoriumType().equals(MoratoriumTypeEnum.Principal_only)) {
 
-                        if (i < repaymentDateDto.getMoratoriumTenure()) {
+                        if (i < (repaymentDateDto.getMoratoriumTenure()-1)) {
                             installmentInterest = outstandingPrincipal
                                     .multiply(effectiveInterestRatePerPeriod.getPeriodRate());
                             installmentPrincipal = BigDecimal.ZERO;
@@ -471,7 +472,7 @@ public class LoanRepaymentScheduleService {
                             thisRepaymentAmount = installmentInterest;
                         }
                     } else if (loanDetails.getIsMoratoriumReq() && repaymentDateDto.getMoratoriumType().equals(MoratoriumTypeEnum.Interest_only)) {
-                        if (i < repaymentDateDto.getMoratoriumTenure()) {
+                        if (i < (repaymentDateDto.getMoratoriumTenure()-1)) {
                             installmentInterest = outstandingPrincipal
                                     .multiply(effectiveInterestRatePerPeriod.getPeriodRate());
                             installmentPrincipal = BigDecimal.ZERO;
@@ -485,7 +486,7 @@ public class LoanRepaymentScheduleService {
                         }
 
                     } else if (loanDetails.getIsMoratoriumReq() && repaymentDateDto.getMoratoriumType().equals(MoratoriumTypeEnum.Principal_and_interest)) {
-                        if (i < repaymentDateDto.getMoratoriumTenure()) {
+                        if (i < (repaymentDateDto.getMoratoriumTenure()-1)) {
                             installmentInterest = BigDecimal.ZERO;
                             installmentPrincipal = BigDecimal.ZERO;
                             thisRepaymentAmount = BigDecimal.ZERO;
@@ -566,7 +567,6 @@ public class LoanRepaymentScheduleService {
                         BigDecimal.valueOf(repaymentDateDto.getRemainTenure() - repaymentDateDto.getMoratoriumTenure()),
                         CommonUtil.DECIMAL_RESOLUTION,
                         RoundingMode.HALF_EVEN);
-
                 installmentInterest = totalInterestOnLoan.divide(
                         BigDecimal.valueOf(repaymentDateDto.getRemainTenure()), CommonUtil.DECIMAL_RESOLUTION,
                         RoundingMode.HALF_EVEN);
@@ -599,10 +599,10 @@ public class LoanRepaymentScheduleService {
 
             int graceperiodAddition = calculateGracePeriodAddition(loanDetails);
 
-            if (loanDetails.getInterestValueScheduledDate() != null && loanDetails.getInterestValueEffectiveDate()
-                    .equals(InterestValueEffectiveDateEnum.SCHEDULED_DATE)) {
-                graceperiodAddition = getPeriodInDays(loanDetails.getInterestValueScheduledDate());
-            }
+            // if (loanDetails.getInterestValueScheduledDate() != null && loanDetails.getInterestValueEffectiveDate()
+            //         .equals(InterestValueEffectiveDateEnum.SCHEDULED_DATE)) {
+            //     graceperiodAddition = getPeriodInDays(loanDetails.getInterestValueScheduledDate());
+            // }
 
             // log.info("periodicRepaymentAmount: {}", periodicRepaymentAmount);
 
@@ -630,7 +630,7 @@ public class LoanRepaymentScheduleService {
 
                 if (loanDetails.getIsMoratoriumReq() && repaymentDateDto.getMoratoriumType().equals(MoratoriumTypeEnum.Principal_only)) {
 
-                    if (i < repaymentDateDto.getMoratoriumTenure()) {
+                    if (i < (repaymentDateDto.getMoratoriumTenure()-1)) {
 
                         nextLoanSchedule.setPrincipal(BigDecimal.ZERO);
                         nextLoanSchedule.setInterest(roundBigDecimalAmount(installmentInterest));
@@ -657,7 +657,7 @@ public class LoanRepaymentScheduleService {
                     }
                 } else if (loanDetails.getIsMoratoriumReq() && repaymentDateDto.getMoratoriumType().equals(MoratoriumTypeEnum.Interest_only)) {
 
-                    if (i < repaymentDateDto.getMoratoriumTenure()) {
+                    if (i < (repaymentDateDto.getMoratoriumTenure()-1)) {
                         nextLoanSchedule.setPrincipal(roundBigDecimalAmount(installmentPrincipal));
                         nextLoanSchedule.setInterest(BigDecimal.ZERO);
                         nextLoanSchedule.setTotalAmount(roundBigDecimalAmount(installmentPrincipal));
@@ -688,7 +688,7 @@ public class LoanRepaymentScheduleService {
                 } else if (loanDetails.getIsMoratoriumReq() && repaymentDateDto.getMoratoriumType().equals(MoratoriumTypeEnum.Principal_and_interest)) {
 
 
-                    if (i < repaymentDateDto.getMoratoriumTenure()) {
+                    if (i < (repaymentDateDto.getMoratoriumTenure()-1)) {
                         nextLoanSchedule.setPrincipal(BigDecimal.ZERO);
                         nextLoanSchedule.setInterest(BigDecimal.ZERO);
                         nextLoanSchedule
@@ -767,10 +767,10 @@ public class LoanRepaymentScheduleService {
             BigDecimal outstandingPrincipal = loanPrincipal;
             int graceperiodAddition = calculateGracePeriodAddition(loanDetails);
 
-            if (loanDetails.getInterestValueScheduledDate() != null && loanDetails.getInterestValueEffectiveDate()
-                    .equals(InterestValueEffectiveDateEnum.SCHEDULED_DATE)) {
-                graceperiodAddition = getPeriodInDays(loanDetails.getInterestValueScheduledDate());
-            }
+            // if (loanDetails.getInterestValueScheduledDate() != null && loanDetails.getInterestValueEffectiveDate()
+            //         .equals(InterestValueEffectiveDateEnum.SCHEDULED_DATE)) {
+            //     graceperiodAddition = getPeriodInDays(loanDetails.getInterestValueScheduledDate());
+            // }
 
             for (int i = 0; i < repaymentDateDto.getRemainTenure(); i++) {
                 LoanRepaymentScheduleDto nextLoanSchedule = new LoanRepaymentScheduleDto();
@@ -1090,16 +1090,8 @@ public class LoanRepaymentScheduleService {
                 throw new BadRequestException("Moratorium period cannot be less than 1");
             }
 
-            if (loanDetails.getMoratoriumDuration().equals(MoratoriumDuration.INCLUDED_IN_LOAN)) {
-                if (loanDetails.getMoratoriumType().equals(MoratoriumTypeEnum.Interest_only)) {
-                    remainTenure = remainTenure;
-                } else if (loanDetails.getMoratoriumType().equals(MoratoriumTypeEnum.Principal_only)) {
-                    remainTenure = remainTenure;
-                } else if (loanDetails.getMoratoriumType().equals(MoratoriumTypeEnum.Principal_and_interest)) {
-                    remainTenure = remainTenure - moratoriumTenor;
-                }
-            } else {
-                remainTenure = remainTenure;
+            if (loanDetails.getMoratoriumDuration().equals(MoratoriumDuration.NOT_INCLUDED_IN_LOAN)) {
+                remainTenure = remainTenure + moratoriumTenor;
             }
 
         } else {
