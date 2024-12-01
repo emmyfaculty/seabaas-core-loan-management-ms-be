@@ -234,7 +234,8 @@ public class LoanDisbursementService {
 
                     String txnValueDate = getUTCDateTimeStamp();
 
-                    if(InterestValueEffectiveDateEnum.SCHEDULED_DATE.equals(loanRequest.getInterestValueEffectiveDate())) {
+                    if(InterestValueEffectiveDateEnum.SCHEDULED_DATE.equals(loanRequest.getInterestValueEffectiveDate()) &&
+                            loanRequest.getInterestValueScheduledDate() != null) {
                         txnValueDate = getUTCDateTimeStamp(loanRequest.getInterestValueScheduledDate());
                     }
 
