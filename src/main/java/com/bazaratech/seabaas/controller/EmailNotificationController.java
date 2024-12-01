@@ -20,6 +20,9 @@ import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
+/**
+ * Defines Email Notification APIs
+ */
 @Slf4j
 @Tag(name = "Email Notifications", description = "Email Notification Service API")
 @CrossOrigin
@@ -44,6 +47,12 @@ public class EmailNotificationController {
         return ResponseEntity.ok(responseStatus);
     }
 
+    /**
+     * Defines endpoint for fetching all email notifications sent for different transaction events in a paginated manner.
+     * @param page - The page number
+     * @param size - The page size
+     * @return - Paginated result.
+     */
     @Operation(summary = "Get all email notifications", description = "Retrieve a paginated list of all email notifications")
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "Successful operation", content = {
@@ -58,6 +67,13 @@ public class EmailNotificationController {
         return ResponseEntity.ok(emailNotificationService.retrieveAllEmailNotifications(CommonUtil.pageable(page, size)));
     }
 
+    /**
+     * Defines endpoint for fetching all email notifications sent for the specified {@code notificationEventType}  in a paginated manner.
+     * @param page - The page number
+     * @param size - The page size
+     * @param notificationEventType - The type of the event
+     * @return Paginated result.
+     */
     @Operation(summary = "Get all email notifications by notificationEventType", description = "Retrieve a paginated list of all email notifications by notificationEventType")
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "Successful operation", content = {

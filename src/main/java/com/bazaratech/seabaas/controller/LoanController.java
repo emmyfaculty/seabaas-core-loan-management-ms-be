@@ -38,6 +38,9 @@ import java.util.UUID;
 
 import static com.bazaratech.seabaas.util.CommonUtil.isCorporateLoan;
 
+/**
+ * Defines the Loan Booking APIs
+ */
 @Tag(name = "Book-Loan", description = "Loan Booking APIs")
 @CrossOrigin
 @RestController
@@ -60,6 +63,12 @@ public class LoanController {
             this.commonUtil = commonUtil;
     }
 
+    /**
+     * Defines endpoint for booking loans
+     * @param request - The payload containing the loan details of the request to be booked.
+     * @param loanType - The type of loan being booking. For example, CORPORATE OR INDIVIDUAL
+     * @return - Loan response
+     */
     @Operation(summary = "Create a new Loan")
     @ApiResponses({
             @ApiResponse(responseCode = "200", content = {
@@ -86,6 +95,12 @@ public class LoanController {
         return ResponseEntity.ok(loanService.createLoan(request));
     }
 
+    /**
+     * Defines endpoint for saving loan draft
+     * @param request - The payload containing the loan draft details.
+     * @param loanType - The type of loan being booking. For example, CORPORATE OR INDIVIDUAL
+     * @return - Draft response
+     */
     @Operation(summary = "Save a Loan Draft")
     @ApiResponses({
             @ApiResponse(responseCode = "200", content = {
@@ -111,7 +126,13 @@ public class LoanController {
         return ResponseEntity.ok(loanService.createLoanDraft(request));
     }
 
-
+    /**
+     * Defines an endpoint for updating a loan draft by loan Id
+     * @param loanId - The ID of the loan draft to be updated.
+     * @param loanType - The type of loan being booking. For example, CORPORATE OR INDIVIDUAL
+     * @param request - The payload of the loan draft.
+     * @return - Updated loan draft response
+     */
     @Operation(summary = "Update loan draft")
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "Successful operation", content = {
@@ -135,6 +156,12 @@ public class LoanController {
         return ResponseEntity.ok(loanService.updateLoanDraft(loanId, request));
     }
 
+    /**
+     * Defines endpoint for loan approval.
+     * @param request - LoanCheckerRequest payload containing the approval status e.g. IN_ISSUE, APPROVED etc
+     * @param loanType - The type of loan. For example, CORPORATE OR INDIVIDUAL
+     * @return Update Loan response
+     */
     @Operation(summary = "Request for loan approval")
     @ApiResponses({
             @ApiResponse(responseCode = "200", content = {
@@ -159,6 +186,12 @@ public class LoanController {
         return ResponseEntity.ok(loanResponseBodyDtoResponseBodyWrapperDto);
     }
 
+    /**
+     * Defines endpoint for requesting for loan approval. If the reviewer is a super admin, the loan get approved and disbursed, otherwise the loan status is updated to IN_REVIEW
+     * @param loanId - Loan Id
+     * @param loanType - The type of loan. For example, CORPORATE OR INDIVIDUAL
+     * @return Update Loan response
+     */
     @Operation(summary = "Request for loan approval")
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "Successful operation", content = {
@@ -174,6 +207,19 @@ public class LoanController {
         return ResponseEntity.ok(loanService.requestLoanReview(loanId));
     }
 
+    /**
+     * Defines endpoint for updating loan
+     * @param request - LoanCheckerRequest payload containing the approval status e.g. IN_ISSUE, APPROVED etc
+     * @param loanType - The type of loan. For example, CORPORATE OR INDIVIDUAL
+     * @return Update Loan response
+     */
+    /**
+     * Defines endpoint for update a loan
+     * @param loanId - Loan Id
+     * @param request - Loan payload
+     * @param loanType -  The type of loan. For example, CORPORATE OR INDIVIDUAL
+     * @return
+     */
     @Operation(summary = "Update loan")
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "Successful operation", content = {
@@ -198,6 +244,14 @@ public class LoanController {
         return ResponseEntity.ok(loanService.updateLoan(loanId, request));
     }
 
+    /**
+     * Defines an endpoint for adding a disbursement tranch to an existing corporate loan
+     * @param trancheRequest - tranch payload
+     * @param result
+     * @param httpServletRequest
+     * @return - The response of the new added tranch
+     * @throws JsonProcessingException
+     */
     @Operation(summary = "Add a Disbursement Tranche to a Loan or Loan Request")
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "Successful operation", content = {
@@ -231,6 +285,11 @@ public class LoanController {
         return loanService.retrievePerformingForModificationByLoanId(loanId);
     }
 
+    /**
+     * Defines endpoint for tranch approval
+     * @param request - TranchCheckerRequest payload containing the approvers information and the approval action.
+     * @return
+     */
     @Operation(summary = "Request for adhoc tranch approval")
     @ApiResponses({
             @ApiResponse(responseCode = "200", content = {
@@ -243,6 +302,12 @@ public class LoanController {
         return ResponseEntity.ok(corporateLoanService.confirmTranchAdditionApprovalAction(request));
     }
 
+    /**
+     * Defines an endpoint to fetch all tranches booked under a certain loan.
+     * @param loanId - The ID of the loan
+     * @param isRequest - True if the loan Id provided is a request otherwise false if its a loan record.
+     * @return - List of all tranches
+     */
     @Operation(summary = "Fetch all tranches by loanId")
     @ApiResponses({
             @ApiResponse(responseCode = "200", content = { @Content(schema = @Schema(implementation = ResponseBodyWrapperDto.class), mediaType = MediaType.APPLICATION_JSON_VALUE)}),
@@ -254,6 +319,16 @@ public class LoanController {
         return ResponseEntity.ok(corporateLoanService.getAllTranchesByLoanId(loanId, isRequest));
     }
 
+    /**
+     * Fetches all loans associated with a specific product ID and primary account number.
+     * This endpoint returns a list of loans for the given product ID and primary account number.
+     * The response body will contain the loan data wrapped in a {@link ResponseBodyWrapperDto}.*
+     * @param productId The product ID associated with the loans to be fetched.
+     * @param primaryAccountNo The primary account number associated with the loans to be fetched.
+     * @return A {@link ResponseEntity} containing the list of loans wrapped in a {@link ResponseBodyWrapperDto} in JSON format.
+     * @see ResponseBodyWrapperDto
+     * @see MediaType#APPLICATION_JSON_VALUE
+     **/
     @Operation(summary = "Fetch all Loans by productId")
     @ApiResponses({
             @ApiResponse(responseCode = "200", content = { @Content(schema = @Schema(implementation = ResponseBodyWrapperDto.class), mediaType = MediaType.APPLICATION_JSON_VALUE)}),
@@ -265,6 +340,22 @@ public class LoanController {
         return ResponseEntity.ok(corporateLoanService.getAllLoansByProductId(productId, primaryAccountNo));
     }
 
+    /**
+     * Creates a loan modification request for a performing loan.
+     * This endpoint allows users to submit a modification request for an existing performing loan. The request
+     * includes the loan ID and modification details such as changes to the loan's terms or other attributes.
+     * The response returns a status indicating whether the loan modification was successfully created.
+     *
+     * @param loanId The unique identifier of the loan to be modified.
+     * @param request The details of the loan modification request, provided as a JSON body.
+     * @param loanType An optional query parameter specifying the type of loan. Defaults to `null`.
+     *
+     * @return A {@link ResponseEntity} containing a {@link ResponseBodyWrapperDto} that wraps the result of the
+     *         operation. This will include a {@link LoanResponseBodyDto} if the modification was successful.
+     * @see ResponseBodyWrapperDto
+     * @see LoanResponseBodyDto
+     * @see LoanTypesEnum
+     **/
     @Operation(summary = "Create a loan modification request for a performing loan.")
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "Successful operation", content = {
@@ -286,6 +377,21 @@ public class LoanController {
         return ResponseEntity.ok(loanService.requestPerformingLoanModification(loanId, request));
     }
 
+    /**
+     * Reviews a loan modification request.
+     * This endpoint allows users to review a loan modification request. The user can specify the type of loan being reviewed
+     * via the `loanType` query parameter.
+     *
+     * @param loanType An optional query parameter specifying the type of loan being reviewed. Defaults to `null` if not provided.
+     * @param request The details of the loan modification request to be reviewed, provided as a JSON body.
+     *
+     * @return A {@link ResponseEntity} containing a {@link ResponseBodyWrapperDto} that wraps the result of the review operation.
+     *         The response will include a {@link LoanResponseBodyDto} containing details of the review outcome.
+     *
+     * @see RequestBodyWrapperDto
+     * @see LoanResponseBodyDto
+     * @see LoanTypesEnum
+     **/
     @Operation(summary = "Review loan modification request")
     @ApiResponses({
             @ApiResponse(responseCode = "200", content = {
@@ -300,7 +406,22 @@ public class LoanController {
         return ResponseEntity.ok(loanService.reviewLoanModificationRequest(request));
     }
 
-
+    /**
+     * Requests a loan write-off for the specified loan.
+     * This endpoint allows the user to submit a request for the write-off of an existing loan. The loan ID must be
+     * provided in the path, and the details of the write-off request are supplied in the body of the request.
+     * Upon successful processing, the endpoint will return a response indicating whether the write-off request was
+     * successfully submitted
+     * @param loanId The unique identifier of the loan to be written off. Provided as a path variable in the URL.
+     * @param request The details of the loan write-off request, provided in the body of the request.
+     *
+     * @return A {@link ResponseEntity} containing a {@link ResponseBodyWrapperDto} that wraps the result of the
+     *         write-off request. The response body will include a {@link LoanResponseBodyDto} with the details of the
+     *         write-off operation.
+     * @see ResponseBodyWrapperDto
+     * @see LoanResponseBodyDto
+     * @see WriteOffLoanRequestDto
+     **/
     @Operation(summary = "Request a loan write-off")
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "Successful operation", content = {
@@ -314,7 +435,20 @@ public class LoanController {
         return ResponseEntity.ok(loanService.requestLoanWriteOff(loanId, request));
     }
 
-
+    /**
+     * Reviews a loan write-off request.
+     * This endpoint allows users to review a loan write-off request by submitting the details of the request
+     * in the body. The response will indicate the outcome of the review process.
+     *
+     * @param request The details of the loan write-off request, provided in the body of the request.
+     *
+     * @return A {@link ResponseEntity} containing a {@link ResponseBodyWrapperDto} that wraps the result of the
+     *         review operation. The response body will include a {@link LoanResponseBodyDto} with the details of the
+     *         review outcome.
+     * @see ResponseBodyWrapperDto
+     * @see LoanResponseBodyDto
+     * @see RequestReviewDto
+     **/
     @Operation(summary = "Review loan write-off request")
     @ApiResponses({
             @ApiResponse(responseCode = "200", content = {
@@ -326,8 +460,21 @@ public class LoanController {
         return ResponseEntity.ok(loanService.reviewLoanWriteOffRequest(request));
     }
 
-
-
+    /**
+     * Deletes a loan with the specified loan ID.
+     * This endpoint allows users to delete an existing loan identified by its loan ID. An optional query parameter
+     * can be provided to specify the loan type. If the loan is successfully deleted, a confirmation response is returned.
+     *
+     * @param loanId The unique identifier of the loan to be deleted. This is provided as a path variable in the URL.
+     * @param loanType An optional query parameter specifying the type of the loan to be deleted. Defaults to `null` if not provided.
+     *
+     * @return A {@link ResponseEntity} containing a {@link ResponseBodyWrapperDto} with the result of the operation.
+     *         This will include a {@link LoanResponseBodyDto} if the operation is successful.
+     *
+     * @see ResponseBodyWrapperDto
+     * @see LoanResponseBodyDto
+     * @see LoanTypesEnum
+     **/
     @Operation(summary = "Delete loan by ID", description = "Deletes a loan with the specified ID")
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "Loan deleted successfully", content = {

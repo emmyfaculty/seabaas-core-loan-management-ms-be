@@ -7,13 +7,11 @@ import com.bazaratech.seabaas.dto.response.ResponseBodyWrapperDto;
 import com.bazaratech.seabaas.dto.response.ResponseStatusDto;
 import com.bazaratech.seabaas.enums.LoanStatus;
 import com.bazaratech.seabaas.enums.RequestStatusEnum;
-import com.bazaratech.seabaas.exceptions.BadRequestException;
 import com.bazaratech.seabaas.model.lms.FloatingInterestDetailsModel;
 import com.bazaratech.seabaas.repository.lms.FloatingInterestDetailsRepository;
 import com.bazaratech.seabaas.repository.lms.LoanRepository;
 import com.bazaratech.seabaas.repository.lms.LoanRequestRepository;
 
-import lombok.SneakyThrows;
 import lombok.extern.slf4j.Slf4j;
 import org.modelmapper.ModelMapper;
 import org.springframework.scheduling.annotation.Async;
@@ -27,6 +25,12 @@ import java.util.concurrent.Executors;
 
 import static com.bazaratech.seabaas.util.CommonUtil.getCurrentUserToken;
 
+/**
+ * Service class responsible for managing floating interest rate calculations.
+ * <p>
+ * This service calculates, creates and updates floating interest rates.
+ * </p>
+ **/
 @Service
 @Slf4j
 public class FloatingInterestService {

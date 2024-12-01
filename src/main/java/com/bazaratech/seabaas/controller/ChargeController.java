@@ -25,6 +25,9 @@ import org.springframework.web.bind.annotation.*;
 import java.util.List;
 import java.util.UUID;
 
+/**
+ * Defines the Charges APIs
+ */
 @Tag(name = "Charges", description = "Loan Management Charges APIs")
 @CrossOrigin
 @RestController
@@ -45,6 +48,14 @@ public class ChargeController {
         this.retrieveUserDetailsService = retrieveUserDetailsService;
     }
 
+    /**
+     * Defines the endpoint for applying multiple charges to a loan.
+     *
+     * @param loanId - The ID of either a loan request or a loan.
+     * @param isRequest - True if the {@code loanId} refers to a loan request; false if it refers to a loan.
+     * @param chargeRequestDtoWrapper - The charge payload containing the charges to be applied.
+     * @return A list of applied charges.
+     */
     @Operation(summary = "Create new charges in bulk by loanId")
     @ApiResponses({
             @ApiResponse(responseCode = "200", content = {
@@ -61,6 +72,12 @@ public class ChargeController {
         return ResponseEntity.ok(chargeService.createChargesInBulkByLoanId(chargeRequestDtoWrapper.getCharges(), loanId, isRequest, AccountEventEnum.Disbursement));
     }
 
+    /**
+     * Defines endpoint for retrieving a charge based on the specified charge ID.
+     *
+     * @param chargeId - The ID of the charge to be fetched.
+     * @return - The charge associated with the given charge ID, or null if no charge is found.
+     */
     @Operation(summary = "Get Charge by chargeId")
     @ApiResponses({
             @ApiResponse(responseCode = "200", content = {
@@ -74,6 +91,12 @@ public class ChargeController {
         return ResponseEntity.ok(chargeService.getChargeByChargeId(chargeId));
     }
 
+    /**
+     * Defines endpoint for retrieving all charge based on the specified loan ID.
+     *
+     * @param loanId - The ID of the loan
+     * @return - The charge associated with the given loan ID, or null if no charge is found.
+     */
     @Operation(summary = "Get All charges by LoanId or RequestId")
     @ApiResponses({
             @ApiResponse(responseCode = "200", content = {
@@ -94,6 +117,13 @@ public class ChargeController {
         return ResponseEntity.ok(responseBodyWrapperDto);
     }
 
+    /**
+     * Defines endpoint for updating charge based on the specified charge ID.
+     *
+     * @param chargeId - The ID of the charge
+     * @param chargeRequestDto - - The charge payload containing the charges to be updated.
+     * @return The charge associated with the given loan ID, or null if no charge is found.
+     */
     @Operation(summary = "Update charge by chargeId")
     @ApiResponses({
             @ApiResponse(responseCode = "200", content = {
@@ -109,6 +139,14 @@ public class ChargeController {
         return ResponseEntity.ok(chargeService.updateChargeByChargeId(chargeId, chargeRequestDto, chargeRequestDto.getAccountingEventType()));
     }
 
+    /**
+     * Defines endpoint for updating charges in bulk based on the specified loan ID.
+     * @param loanId - The ID of the loan whose charges are to be updated
+     * @param isRequest - True if the {@code loanId} refers to a loan request; false if it refers to a loan.
+     * @param chargeRequestDtoWrapper The charge payload containing the charges to be applied.
+     * @param accountEventEnum - The accounting Event in which this charge is applicable
+     * @return - A list of updated charges.
+     */
     @Operation(summary = "Update charges in bulk by loanId")
     @ApiResponses({
             @ApiResponse(responseCode = "200", content = {
@@ -126,6 +164,11 @@ public class ChargeController {
         return ResponseEntity.ok(chargeService.updateChargesInBulkByLoanId(chargeRequestDtoWrapper.getCharges(), loanId, isRequest, accountEventEnum));
     }
 
+    /**
+     * Defines endpoint for deleting a charge based on the specified charge ID.
+     * @param chargeId - The ID of the charge to be deleted
+     * @return;
+     */
     @Operation(summary = "Delete charge by chargeId")
     @ApiResponses({
             @ApiResponse(responseCode = "204", content = {

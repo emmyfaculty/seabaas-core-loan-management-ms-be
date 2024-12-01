@@ -25,11 +25,6 @@ public class EmailNotificationSender {
     @Autowired
     private SystemUserAuthenticationService systemUserAuthenticationService;
 
-    @Value("${credentials.system-account.username}")
-    private String system_account_username;
-    @Value("${credentials.system-account.password}")
-    private String system_account_password;
-
     public ResponseEntity<JsonNode> sendEmailNotification(EmailNotificationRequestDto emailRequestDto) {
         try {
             log.info("EmailNotificationSender | sendEmailNotification | Sending email notification| Payload {} ", objectMapper.writeValueAsString(emailRequestDto));

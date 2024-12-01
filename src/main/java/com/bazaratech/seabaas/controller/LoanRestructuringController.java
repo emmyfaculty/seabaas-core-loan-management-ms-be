@@ -30,6 +30,9 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
+/**
+ * Defines APIs for Loan Restructuring
+ */
 @Tag(name = "Loan-Restructuring", description = "Loan Restructuring APIs")
 @CrossOrigin
 @RestController
@@ -57,6 +60,16 @@ public class LoanRestructuringController {
 
     }
 
+    /**
+     * Defines an endpoint to request a loan restructure for a customer.
+     * This endpoint allows the client to initiate a loan restructuring request, which involves sending a loan restructure request
+     * for a customer.
+     *
+     * @param loanRestructureRequestDto The loan restructure request details encapsulated in a DTO.
+     *
+     * @return A {@link ResponseEntity} containing a {@link ResponseBodyWrapperDto} with a {@link LoanResponseBodyDto} as the
+     *         response body. The response contains details of the restructuring request result, including success or failure.
+     **/
     @Operation(summary = "Request loan restructure", description = "Request loan restructure for a customer")
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "Successful operation", content = {
@@ -70,6 +83,17 @@ public class LoanRestructuringController {
         return ResponseEntity.ok(loanRestructuringService.requestLoanRestructuring(loanRestructureRequestDto));
     }
 
+    /**
+     * Defines an endpoint to fetch the loan restructuring history by loan ID.
+     * This endpoint allows the client to retrieve the history of loan restructurings associated with a specific loan,
+     * identified by the loan ID.
+     *
+     * @param loanId The unique identifier of the loan whose restructuring history is to be fetched.
+     *
+     * @return A {@link ResponseEntity} containing a {@link ResponseBodyWrapperDto} with a list of
+     *         {@link LoanRestructureHistoryResponseDto}. The response body includes the loan restructuring history details
+     *         for the specified loan, such as the date the reviewed was done and types of restructurings performed.
+     **/
     @Operation(summary = "fetch loan restructuring history by loan id", description = "fetch loan restructuring history by loan id")
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "Successful operation", content = {
@@ -83,6 +107,16 @@ public class LoanRestructuringController {
         return ResponseEntity.ok(loanRestructuringService.fetchLoanRestructuringByLoanId(loanId));
     }
 
+    /**
+     * Defines an endpoint to fetch the loan restructuring history by request ID.
+     * This endpoint allows the client to retrieve the history of loan restructurings associated with a specific loan
+     * restructuring request, identified by the request ID.
+     *
+     * @param requestId The unique identifier of the loan restructuring request whose history is to be fetched.
+     * @return A {@link ResponseEntity} containing a {@link ResponseBodyWrapperDto} with a list of
+     *         {@link LoanRestructureHistoryResponseDto}. The response body includes the history details for the
+     *         specified restructuring request, such as the dates and actions taken for that request.
+     **/
     @Operation(summary = "fetch loan restructuring history by request id", description = "fetch loan restructuring history by request id")
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "Successful operation", content = {
@@ -96,6 +130,16 @@ public class LoanRestructuringController {
         return ResponseEntity.ok(loanRestructuringService.fetchLoanRestructuringByRequestId(requestId));
     }
 
+    /**
+     * Defines an endpoint to retrieve the loan details to be restructured by loan ID.
+     * This endpoint allows the client to retrieve the details of a loan that is eligible for restructuring,
+     * identified by its loan ID.
+     * @param loanId The unique identifier of the loan to be retrieved. This ID is passed as a path variable in the URL.
+     *
+     * @return A {@link ResponseBodyWrapperDto} containing a {@link RestructuringLoanResponseDto} that includes the
+     *         details of the loan to be restructured, such as loan amount, term, customer details, and other relevant
+     *         loan attributes.
+     **/
     @Operation(summary = "Retrieve loan to be restructured by loan ID", description = "Retrieve loan details to be restructured by loan ID")
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "Successful operation", content = {
@@ -108,8 +152,16 @@ public class LoanRestructuringController {
         return loanRestructuringService.retrieveLoanByLoanId(loanId);
     }
 
-
-
+    /**
+     * Defines an endpoint to review and confirm actions for a restructured loan request.
+     * This endpoint allows the client to review and confirm an action for a loan restructuring request.
+     *
+     * @param request The details of the loan restructuring request, encapsulated in a {@link LoanCheckerRequestDto}.
+     *                This includes the relevant information for reviewing and confirming the action for the loan restructuring.
+     *
+     * @return A {@link ResponseEntity} containing a {@link ResponseBodyWrapperDto} with a {@link LoanResponseBodyDto}
+     *         as the response body.
+     **/
     @Operation(summary = "review for restructured loan request")
     @ApiResponses({
             @ApiResponse(responseCode = "200", content = {

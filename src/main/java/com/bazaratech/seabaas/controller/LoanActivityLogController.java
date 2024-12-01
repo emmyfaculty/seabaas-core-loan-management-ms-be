@@ -24,6 +24,9 @@ import org.springframework.web.bind.annotation.RestController;
 import java.util.List;
 import java.util.UUID;
 
+/**
+ * Defines Loan Activity APIs
+ */
 @Tag(name = "Loan-Activity", description = "Loan Activity Logs APIs")
 @CrossOrigin
 @RestController
@@ -44,6 +47,13 @@ public class LoanActivityLogController {
         binder.registerCustomEditor(UUID.class, new UUIDEditor());
     }
 
+    /**
+     * Defines an endpoint for fetching activities for the specified loan Id
+     * @param loanId - The ID of the loan
+     * @param loanType - The type of loan
+     * @param httpServletRequest
+     * @return - List of all logged activities
+     */
     @GetMapping(value = "/loan-activity-log/{loanId}", produces = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<ResponseBodyWrapperDto<List<LoanActivityModel>>> getLoanActivityByLoanId(
             @PathVariable UUID loanId,

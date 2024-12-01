@@ -34,6 +34,13 @@ import java.util.stream.Collectors;
 
 import static com.bazaratech.seabaas.util.CommonUtil.getCurrentUserProfile;
 
+/**
+ * Service class responsible for handling business logic related to charges in the system.
+ * <p>
+ * This service encapsulates operations related to charges, such as calculating, applying, and managing charges
+ * for various transactions e.g. disbursement, interest repayment, principal repayments etc.
+ * </p>
+ **/
 @Service
 @Slf4j
 public class ChargeService {

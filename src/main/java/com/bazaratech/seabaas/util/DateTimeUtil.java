@@ -7,6 +7,9 @@ import java.time.format.DateTimeFormatter;
 
 public class DateTimeUtil {
 
+    private static final DateTimeFormatter DATE_TIME_FORMATTER = DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm:ss.SSS'Z'");
+
+
     public static Timestamp getCurrentTimestamp() {
         LocalDateTime localDateTime = LocalDateTime.now();
 
@@ -20,7 +23,11 @@ public class DateTimeUtil {
     public static String getUTCDateTimeStamp(int hourOffset) {
         ZonedDateTime utcDateTime = ZonedDateTime.now().withZoneSameInstant(java.time.ZoneOffset.UTC);
         utcDateTime = utcDateTime.plusHours(hourOffset);
-        DateTimeFormatter formatter = DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm:ss.SSS'Z'");
-        return utcDateTime.format(formatter);
+        return utcDateTime.format(DATE_TIME_FORMATTER);
+    }
+
+    public static String getUTCDateTimeStamp(Timestamp timestamp) {
+
+        return timestamp.toLocalDateTime().format(DATE_TIME_FORMATTER);
     }
 }

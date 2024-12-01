@@ -51,7 +51,16 @@ import static com.bazaratech.seabaas.util.Constants.*;
 import static com.bazaratech.seabaas.util.DateTimeUtil.getCurrentTimestamp;
 import static com.bazaratech.seabaas.util.DateTimeUtil.getUTCDateTimeStamp;
 
-@Service
+/**
+ * Service class responsible for handling loan restructuring operations.
+ * <p>
+ * This service is responsible for restructuring loans based on changes in the borrower's financial
+ * circumstances or other factors. Loan restructuring may include extending the repayment term,
+ * adjusting the interest rate, modifying repayment amounts, or other adjustments to the loan
+ * agreement.
+ * </p>
+ **/
+ @Service
 @RequiredArgsConstructor
 @Slf4j
 public class LoanRestructuringService {

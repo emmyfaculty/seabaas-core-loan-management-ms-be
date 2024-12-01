@@ -5,6 +5,15 @@ import org.springframework.stereotype.Service;
 
 import lombok.extern.slf4j.Slf4j;
 
+/**
+ * Service class responsible for producing messages to a Kafka topic.
+ * <p>
+ * This service interacts with Apache Kafka to send messages (events, notifications, etc.)
+ * to a specified Kafka topic. Kafka producers are used to push data into Kafka topics, which
+ * can then be consumed by Kafka consumers. This service abstracts the communication with Kafka
+ * and provides an easy-to-use interface for sending messages to Kafka topics.
+ * </p>
+ **/
 @Slf4j
 @Service
 public class KafkaProducerService {

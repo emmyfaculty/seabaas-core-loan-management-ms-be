@@ -71,6 +71,16 @@ import java.util.stream.Collectors;
 import static com.bazaratech.seabaas.util.CommonUtil.*;
 import static java.util.Collections.singleton;
 
+/**
+ * Service class responsible for handling corporate loan operations within the system.
+ * <p>
+ * This class contains business logic related to corporate loans, such as loan creation, processing,
+ * and other loan-related tasks for corporate clients. It uses the Spring {@link Service} annotation to
+ * indicate that it is a service bean and {@link RequiredArgsConstructor} to generate a constructor with
+ * required dependencies.
+ * </p>
+ * @version 1.0
+ */
 @Service
 @Slf4j
 @RequiredArgsConstructor

@@ -1,30 +1,21 @@
 package com.bazaratech.seabaas.controller;
 
-import com.bazaratech.seabaas.dto.request.RequestBodyWrapperDto;
-import com.bazaratech.seabaas.dto.response.InterestRateHistoryResponseDto;
-import com.bazaratech.seabaas.dto.response.ResponseBodyWrapperDto;
-import com.bazaratech.seabaas.dto.response.ResponseStatusDto;
-import com.bazaratech.seabaas.model.lms.FloatingInterestDetailsModel;
-import com.bazaratech.seabaas.services.FloatingInterestService;
 import com.bazaratech.seabaas.services.InterestRateHistoryService;
 import io.swagger.v3.oas.annotations.Operation;
-import io.swagger.v3.oas.annotations.media.Content;
-import io.swagger.v3.oas.annotations.media.Schema;
-import io.swagger.v3.oas.annotations.responses.ApiResponse;
-import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.tags.Tag;
-import jakarta.validation.Valid;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.propertyeditors.UUIDEditor;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
-import org.springframework.validation.BindingResult;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.WebDataBinder;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.*;
 
+/**
+ * Defines APis for interest rate history
+ */
 @Tag(name = "Interest Rate", description = "Interest Rate History APIs")
 @CrossOrigin
 @RestController
@@ -43,6 +34,11 @@ public class InterestRateHistoryController {
         binder.registerCustomEditor(UUID.class, new UUIDEditor());
     }
 
+    /**
+     * Define an endpoint for fetching the history of all interate rate applied to the specified loan id
+     * @param loanId - The ID of the loan
+     * @return - The history of all interest rate changes for the specified {@code loanId}
+     */
     @Operation(summary = "Fetch interest rate history for loan")
     @GetMapping(value = "/{loanId}", produces = MediaType.APPLICATION_JSON_VALUE)
     @ResponseBody

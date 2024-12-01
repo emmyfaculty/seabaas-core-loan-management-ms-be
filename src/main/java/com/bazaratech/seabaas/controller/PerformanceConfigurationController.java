@@ -34,7 +34,9 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 
-
+/**
+ * Defines an API for Performance configurations
+ */
 @Tag(name = "Performance configuration", description = "Performance configuration services API")
 @CrossOrigin
 @RestController
@@ -68,14 +70,29 @@ public class PerformanceConfigurationController {
                    
     }
 
+    /**
+     * Defines an endpoint to retrieve the list of performance configurations.
+     * This endpoint retrieves all the performance configurations available in the system.
+     *
+     * @return A {@link ResponseEntity} containing a list of {@link PerformanceConfigurationModel} objects, each representing
+     *         a performance configuration.
+     **/
     @GetMapping(value = "/get-perfomance-configurations", produces = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<List<PerformanceConfigurationModel>> getPerformanceConfigurations() {
 
         return ResponseEntity.ok(performanceConfigurationService.getPerformanceConfigurations());
     }
 
-
-    @PutMapping(value = "/update-perfomance-configuration/{id}", consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)  
+    /**
+     * Defines an endpoint to update a performance configuration by its ID.
+     * This endpoint allows clients to update an existing performance configuration identified by its unique ID.
+     *
+     * @param id The unique identifier (UUID) of the performance configuration to be updated.
+     * @param perfomanceConfigurationDto A {@link PerfomanceConfigurationDto} object containing the updated configuration details.
+     *
+     * @return A {@link ResponseEntity} indicating the result of the operation
+     **/
+    @PutMapping(value = "/update-perfomance-configuration/{id}", consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<Object> updatePerformanceConfiguration(
             @PathVariable("id") UUID id,
             @RequestBody @Valid PerfomanceConfigurationDto perfomanceConfigurationDto) {
@@ -83,7 +100,12 @@ public class PerformanceConfigurationController {
         return ResponseEntity.ok(performanceConfigurationService.updatePerformanceConfiguration(id, perfomanceConfigurationDto));
     }
 
-
+    /**
+     * Defines an endpoint to delete a performance configuration by its ID.
+     * This endpoint allows clients to delete a performance configuration identified by its unique ID.
+     *
+     * @param id The unique identifier (UUID) of the performance configuration to be deleted.
+     **/
     @DeleteMapping(value = "/delete-perfomance-configuration/{id}", produces = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<String> deletePerformanceConfiguration(@PathVariable("id") UUID id) {
 
