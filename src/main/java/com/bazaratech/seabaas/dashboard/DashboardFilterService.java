@@ -51,6 +51,14 @@ import static com.bazaratech.seabaas.util.DashboardFiltersCommonUtil.applyLoanRe
 import static com.bazaratech.seabaas.util.DashboardFiltersCommonUtil.extractDatePartFromString;
 import static com.bazaratech.seabaas.util.DashboardFiltersCommonUtil.getFormattedDate;
 
+/**
+ * Service class responsible for handling the business logic related to filtering dashboard data in the loan management system.
+ * <p>
+ * This service performs the filtering and processing of data that is displayed on the dashboard, such as corporate loan data,
+ * performance metrics, or other relevant information. It abstracts the complex filtering logic from the controller layer and
+ * provides filtered results based on specific criteria such as loan status, loan type, date range, etc.
+ * </p>
+ **/
 @Service
 @Slf4j
 @RequiredArgsConstructor

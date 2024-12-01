@@ -11,6 +11,8 @@ import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
+import com.bazaratech.seabaas.client.charge.ChargeDetailRetriever;
+import com.bazaratech.seabaas.client.user.UserProfileDto;
 import org.apache.commons.lang.StringUtils;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.Page;
@@ -32,11 +34,8 @@ import com.bazaratech.seabaas.client.account.management.ExpireOverdraftRequestDt
 import com.bazaratech.seabaas.client.account.management.ExpireOverdraftResponseDto;
 import com.bazaratech.seabaas.client.account.retriever.AccountRetrieverClient;
 import com.bazaratech.seabaas.client.account.retriever.AccountRetrieverResponseDto;
-import com.bazaratech.seabaas.client.casa.CasaProductRetrieverClient;
-import com.bazaratech.seabaas.client.charge.ChargeDetailRetriever;
 import com.bazaratech.seabaas.client.product.RetrieveProductCreditFactoryDetails;
 import com.bazaratech.seabaas.client.tax.TaxDetailRetriever;
-import com.bazaratech.seabaas.client.user.UserProfileDto;
 import com.bazaratech.seabaas.dto.AccountingEntryDto;
 import com.bazaratech.seabaas.dto.ChargesTaxesPenaltyDto;
 import com.bazaratech.seabaas.dto.ProductResponseDto;
@@ -86,10 +85,17 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import jakarta.validation.Valid;
 import lombok.extern.slf4j.Slf4j;
 
+/**
+ * Service class responsible for booking overdrafts, updating overdrafts, cancelling overdrafts, and registering overdraft transactions.
+ * <p>
+ * This service provides the core business logic for handling overdraft-related operations, including
+ * managing overdraft limits, processing overdraft transactions, and ensuring proper overdraft management
+ * for customer accounts.
+ * </p>
+ **/
 @Service
 @Slf4j
 public class OverdraftService {
-    public static final String OVERDRAFT_STATUS = "ACTIVE";
     private final RetrieveProductCreditFactoryDetails productDetails;
     private final OverdraftContractRepository overdraftContractRepository;
     private final OverdraftSessionRepository overdraftSessionRepository;
@@ -111,10 +117,9 @@ public class OverdraftService {
             LoanDisbursementService loanDisbursementService, OverdraftContractRepository overdraftContractRepository,
             AccountManagementClient accountManagementClient, CamsOverdraftBalanceRepository camsOverdraftBalanceRepository,
             OverdraftTransactionRepository overdraftTransactionRepository,
-            OpeningAndCloseingBalanceClient openingAndCloseingBalanceClient,
             OverdraftSessionRepository overdraftSessionRepository, AccountRetrieverClient accountRetrieverClient,
             ChargeDetailRetriever chargeDetailRetriever, TaxDetailRetriever taxDetailRetriever,
-            CasaProductRetrieverClient casaProductRetrieverClient, CommonUtil commonUtil) {
+            CommonUtil commonUtil) {
         this.productDetails = productDetails;
         this.overdraftContractRepository = overdraftContractRepository;
         this.accountManagementClient = accountManagementClient;

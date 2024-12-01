@@ -12,7 +12,14 @@ import org.springframework.stereotype.Service;
 import java.math.BigDecimal;
 import java.util.Optional;
 
-@Service
+/**
+ * Service class responsible for managing and processing customer obligor limits.
+ * <p>
+ * This service contains the business logic related to setting, updating, and retrieving
+ * the obligor limits associated with customers.
+ * </p>
+ **/
+ @Service
 public class CustomerObligorLimitService {
 
     private final CustomerObligorLimitRepository customerObligorLimitRepository;

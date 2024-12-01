@@ -32,7 +32,15 @@ import java.util.UUID;
 import static com.bazaratech.seabaas.util.CommonUtil.isCorporateLoan;
 import static com.bazaratech.seabaas.util.CommonUtil.isOverdraftLoan;
 
-@Tag(name = "Dashboard Filter", description = "Loan Management API")
+/**
+ * REST Controller responsible for handling API requests related to the "Dashboard Filter" in the context of loan management.
+ * <p>
+ * This controller exposes RESTFul endpoints for filtering and retrieving data related to corporate loans.
+ * It is specifically designed for the loan management dashboard, where users can apply various filters
+ * to display relevant loan data based on specific criteria such as loan type, status, or other business parameters.
+ * </p>
+ **/
+ @Tag(name = "Dashboard Filter", description = "Loan Management API")
 @RestController
 @CrossOrigin
 @RequestMapping(value = "/api/v1/loans/dashboard-filter")

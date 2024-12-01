@@ -13,7 +13,6 @@ import com.bazaratech.seabaas.client.journal.JournalTransactionReversalClient;
 import com.bazaratech.seabaas.client.product.RetrieveProductCreditFactoryDetails;
 import com.bazaratech.seabaas.client.tax.TaxDetailRetriever;
 import com.bazaratech.seabaas.client.transactions.AccountTransactionsRetriever;
-import com.bazaratech.seabaas.client.user.RetrieveUserDetailsService;
 import com.bazaratech.seabaas.client.user.UserProfileDto;
 import com.bazaratech.seabaas.dto.*;
 import com.bazaratech.seabaas.dto.request.ChargeApplicableTaxDto;
@@ -73,12 +72,20 @@ import java.util.*;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 
+/**
+ * Service class responsible for handling loan disbursements.
+ * <p>
+ * This service is responsible for processing the disbursement of loan amounts to borrowers.
+ * It ensures that the necessary checks are performed before releasing funds, such as verifying
+ * the loan approval, calculating the disbursed amount, and updating relevant records. The service
+ * also involve interacting with financial systems to facilitate the actual transfer of funds.
+ * </p>
+ **/
 @Service
 @Slf4j
 @RequiredArgsConstructor
 public class LoanDisbursementService {
 
-    public static final String DECIMAL_PATTERN = "#.####";
     private final LoanRepository loanRepository;
     private final LoanRequestRepository loanRequestRepository;
     private final LoanRestructuringRepository loanRestructuringRepository;
@@ -90,7 +97,6 @@ public class LoanDisbursementService {
     private final TaxDetailRetriever taxDetailRetriever;
     private final ChargesAndTaxesRepository chargesAndTaxesRepository;
     private final EquityContributionRepository equityContributionRepository;
-    private final RetrieveUserDetailsService retrieveUserDetailsService;
     private final JournalTransactionReversalClient journalTransactionReversalClient;
     private final LoanRepaymentScheduleService loanRepaymentScheduleService;
     private final LoanRepaymentScheduleRepository loanRepaymentScheduleRepository;
@@ -112,7 +118,6 @@ public class LoanDisbursementService {
         UserProfileDto userProfile = CommonUtil.getCurrentUserProfile();
         AccountEventEnum eventName = AccountEventEnum.Disbursement;
 
-        UUID loanId = loanRequest.getLoanId();
         Collection<LoanTranchModel> updatedTranchModels = new HashSet<>();
 
         List<TransactionJournalDto.CreditEntries> principleDisbursementCreditEntries = new ArrayList<>();

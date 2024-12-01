@@ -56,6 +56,9 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 
+/**
+ * Defines End of Day APIs
+ */
 @Tag(name = "EOD", description = "End of day services API")
 @CrossOrigin
 @RestController
@@ -111,7 +114,12 @@ public class EODController {
         binder.registerCustomEditor(UUID.class, new UUIDEditor());
     }
 
-    // @PreAuthorize("hasAuthority('SUPER_ADMIN')")
+    /**
+     * Defines endpoint for triggering End of Day
+     * @param authorizationHeader - The authorization token
+     * @param eodRequestDto - The EOD payload containing specifications of the jobs to be ran.
+     * @return - Execution response
+     */
     @PostMapping(value = "/run", consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<EODResponseDto> runEodService(@RequestHeader("Authorization") String authorizationHeader,
             @RequestBody @Valid List<EODRunTriggerDto> eodRequestDto) {
@@ -138,13 +146,23 @@ public class EODController {
 
     }
 
-    @GetMapping(value = "/get-accrual-records", produces = MediaType.APPLICATION_JSON_VALUE)
+    /**
+     * Defines the endpoint to fetch all accruals
+     * @param httpServletRequest
+     * @return - List of all accrued records
+     */
+    @GetMapping(value = "/get-accrual-records",produces = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<List<EODAccrualRecordModel>> getAccrualRecords(
             HttpServletRequest httpServletRequest) {
         return ResponseEntity.ok(eodAccrualRecordRepository.findAll());
     }
 
-    @GetMapping(value = "/get-repayment-records", produces = MediaType.APPLICATION_JSON_VALUE)
+    /**
+     * Defines the endpoint to fetch all repayment records
+     * @param httpServletRequest
+     * @return - List of all repayment records
+     */
+    @GetMapping(value = "/get-repayment-records",produces = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<List<EODRepaymentRecordModel>> getInterestRecords(
             HttpServletRequest httpServletRequest) {
         return ResponseEntity.ok(eodRepaymentRecordRepository.findAll());

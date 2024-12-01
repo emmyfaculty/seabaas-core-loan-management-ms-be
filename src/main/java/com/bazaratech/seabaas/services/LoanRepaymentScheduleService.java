@@ -47,6 +47,16 @@ import java.util.UUID;
 
 import static com.bazaratech.seabaas.util.CommonUtil.*;
 
+/**
+ * Service class responsible for generating and managing the loan repayment schedule.
+ * <p>
+ * This service calculates and provides the repayment schedule for a given loan. The schedule
+ * includes details about each installment, such as the repayment amount, interest, and due date.
+ * It helps in managing both amortizing loans (where principal and interest are paid in fixed
+ * installments) and interest-only loans (where only interest is paid during the term and the
+ * principal is paid in full at the end).
+ * </p>
+ **/
 @Service
 public class LoanRepaymentScheduleService {
     private final static Logger log = LoggerFactory.getLogger(LoanRepaymentScheduleService.class);
@@ -60,7 +70,6 @@ public class LoanRepaymentScheduleService {
     private final LoanOutstandingBalanceCalculator loanOutstandingBalanceCalculator;
     private final ModelMapper modelMapper;
     private final CommonUtil commonUtil;
-    DecimalFormat decimalFormat = new DecimalFormat("##.00");
     Map<String, String> changedFields = new HashMap<>();
 
     @Autowired

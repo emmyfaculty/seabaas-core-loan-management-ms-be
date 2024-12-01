@@ -73,6 +73,13 @@ import static com.bazaratech.seabaas.util.Constants.TRANSACTION_SUBSOURCE;
 import static com.bazaratech.seabaas.util.DateTimeUtil.getUTCDateTimeStamp;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
+/**
+ * Service class responsible for handling the end-of-day (EOD) interest accrual process.
+ * <p>
+ * This service calculates and accrues interest on customer accounts based on their balances at the end
+ * of each business day.
+ * </p>
+ **/
 @Service
 public class EODInterestAccrualService {
 

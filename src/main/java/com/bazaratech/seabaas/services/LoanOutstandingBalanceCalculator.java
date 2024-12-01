@@ -20,6 +20,14 @@ import java.util.*;
 
 import static com.bazaratech.seabaas.util.CommonUtil.*;
 
+/**
+ * Service class responsible for calculating the outstanding balance of a loan.
+ * <p>
+ * This service is designed to calculate the remaining balance on a loan, taking into account
+ * factors such as the original loan amount, repayments made, interest accrued, and any fees
+ * or penalties.
+ * </p>
+ **/
 @Service
 @Slf4j
 @RequiredArgsConstructor
