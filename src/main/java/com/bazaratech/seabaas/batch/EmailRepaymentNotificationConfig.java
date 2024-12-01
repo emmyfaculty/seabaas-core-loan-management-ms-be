@@ -2,9 +2,7 @@ package com.bazaratech.seabaas.batch;
 
 import com.bazaratech.seabaas.batch.writers.LoanRepaymentObligationNearingMaturityEmailReminderSender;
 import com.bazaratech.seabaas.batch.writers.PastDueLoanObligationsEmailNotificationSender;
-import com.bazaratech.seabaas.client.auth.SystemUserAuthenticationService;
 import com.bazaratech.seabaas.client.notificationTemplates.EmailNotificationSender;
-import com.bazaratech.seabaas.client.user.RetrieveAllUsersByUserIdsService;
 import com.bazaratech.seabaas.dto.DueLoanRepaymentDto;
 import com.bazaratech.seabaas.enums.LoanActivityState;
 import com.bazaratech.seabaas.enums.LoanRepaymentStatus;
@@ -31,7 +29,15 @@ import java.time.LocalDate;
 import java.util.HashSet;
 import java.util.concurrent.atomic.AtomicInteger;
 
-@Configuration
+/**
+ * Configuration class that defines the Spring Batch job for sending loan repayment email notifications.
+ * <p>
+ * This class is responsible for configuring the batch job that handles sending email notifications to borrowers
+ * whose loan repayments nearing maturity or overdue. The job includes steps to fetch overdue loans, process that data
+ * to generate email content, and send out the email notifications to the borrowers.
+ * </p>
+ **/
+ @Configuration
 @Slf4j
 @RequiredArgsConstructor
 public class EmailRepaymentNotificationConfig {
@@ -58,8 +64,6 @@ public class EmailRepaymentNotificationConfig {
     private final DataSource dataSource;
     private final ObjectMapper objectMapper;
     private final EmailNotificationSender emailNotificationSender;
-    private final SystemUserAuthenticationService systemUserAuthenticationService;
-    private final RetrieveAllUsersByUserIdsService retrieveAllUsersByUserIdsService;
     private final CommonUtil commonUtil;
     @Value("${notifications.email.days-left-to-loan-repayment}")
     private String daysLeftToloanRepayment;

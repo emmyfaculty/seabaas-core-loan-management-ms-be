@@ -74,6 +74,14 @@ import static com.bazaratech.seabaas.util.DateTimeUtil.getUTCDateTimeStamp;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
+/**
+ * Service class responsible for handling end-of-day (EOD) overdraft operations.
+ * <p>
+ * This service is responsible for processing overdraft charges, updating account balances, and handling
+ * other overdraft-related operations for accounts that have gone into an overdraft position at the end of
+ * each business day.
+ * </p>
+ **/
 @Service
 public class EODOverdraftService {
 

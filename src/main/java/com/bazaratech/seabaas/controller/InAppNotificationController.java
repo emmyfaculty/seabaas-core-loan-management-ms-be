@@ -19,6 +19,9 @@ import org.springframework.web.bind.annotation.*;
 import java.util.List;
 import java.util.Map;
 
+/**
+ * Defines In App Notification APIs
+ */
 @Tag(name = "In App Notification")
 @RequestMapping("/api/v1/in-app-notifications")
 @RestController
@@ -35,6 +38,10 @@ public class InAppNotificationController {
         this.retrieveUserDetailsService = retrieveUserDetailsService;
     }
 
+    /**
+     * Defines an endpoint for fetching all in-app notifications logged for the current logged in user.
+     * @return - List of in-app notifications logged for the current user
+     */
     @Operation(summary = "Fetch In-App Notifications", description = "Fetch all in-app notifications for a logged in app user")
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "Successful operation", content = {

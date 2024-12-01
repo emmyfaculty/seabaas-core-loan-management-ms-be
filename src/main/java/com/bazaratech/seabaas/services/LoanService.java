@@ -87,20 +87,25 @@ import java.util.stream.Collectors;
 
 import static com.bazaratech.seabaas.util.CommonUtil.*;
 
+/**
+ * Service class responsible for managing loan operations.
+ * <p>
+ * This service provides the core business logic for managing loans, including functionalities such as
+ * creating new loans, retrieving loan details, updating loan information, and processing disbursements.
+ * </p>
+ **/
 @Service
 @Slf4j
 public class LoanService {
     public static final String APPROVED = "Approved";
     public static final String ACTIVE = "ACTIVE";
     public static final String WAIVER_REQUEST_AUTHORITY = "INITIATE_LOAN_WAIVER_REQUESTS";
-    public static final String AUTHORIZE_WAIVER_REQUEST_AUTHORITY = "AUTHORIZE_LOAN_WAIVER_REQUESTS";
     public static final String LOAN_MODIFICATION_BOOKING_WRITE_OFF_LIQUIDATION_REQUEST_AUTHORITY = "BOOK_LOAN_OR_LIQUIDATE_LOAN_OR_WRITE_OFF_LOAN";
     public static final String REVIEW_LOAN_MODIFICATION_BOOKING_WRITE_OFF_REQUEST_AUTHORITY = "AUTORIZE_BOOKING_OR_RESTRUCTURING_REQUEST_OR_LIQUIDATION_OR_WRITE_OFF_REQUESTS";
     private static final String CUSTOMER_CATEGORY = "Individual";
     public static HashMap<String, String> tokenMap = new HashMap<>();
     private final LoanRequestRepository loanRequestRepository;
     private final LoanRepository loanRepository;
-    private final OverdraftContractRepository overdraftContractRepository;
     private final LoanActivityRepository loanActivityRepository;
     private final ModelMapper modelMapper;
     private final DisbursementMethodService disbursementMethodService;
@@ -112,33 +117,25 @@ public class LoanService {
     private final SystemsAuditUtil systemsAuditUtil;
     private final AccountOpeningClient accountOpeningClient;
     private final LoanRepaymentScheduleService loanRepaymentScheduleService;
-    private final LoanRepaymentScheduleRepository repaymentScheduleRepository;
     private final InAppNotificationService inAppNotificationService;
     private final EmailNotificationService emailNotificationService;
     private final LoanOutstandingBalanceCalculator loanOutstandingBalanceCalculator;
     private final WaiverRequestRepository waiverRequestRepository;
     private final InvestmentCashLockClient investmentCashLockClient;
-    private final CustomerObligorLimitRepository customerObligorLimitRepository;
-    private final CustomerGroupObligorLimitRepository customerGroupObligorLimitRepository;
-    private final CollateralDocumentsClient collateralDocumentsClient;
     private final AdditionalFacilityDetailsRepo additionalFacilityDetailsRepo;
     private final CustomerProfileRetrieverService customerProfileRetrieverService;
     private final PropConfigs propConfigs;
-    private final AccountRetrieverClient accountRetrieverClient;
     LocalDateTime startTime = LocalDateTime.now();
     LoanActivityModel loanActivityModel = new LoanActivityModel();
     ObjectMapper mapper = configuredObjectMapper();
     Map<String, String> loanMap = new HashMap<>();
-    ObligorLimitResponseDto obligorLimitResponseDto = new ObligorLimitResponseDto();
     private final CommonUtil commonUtil;
-    private CustomerManagementClient customerManagementClient;
     private final ChargeService chargeService;
     private final RedisTemplate<String, String> redisTemplate;
     private final ConsumedPortfolioRepo consumedPortfolioRepo;
 
     @Autowired
-    public LoanService(LoanRepository loanRepository, LoanRequestRepository loanRequestRepository, OverdraftContractRepository overdraftContractRepository,
-                       LoanActivityRepository loanActivityRepository, LoanRepaymentScheduleRepository repaymentScheduleRepository,
+    public LoanService(LoanRepository loanRepository, LoanRequestRepository loanRequestRepository, LoanActivityRepository loanActivityRepository,
                        ModelMapper modelMapper, DisbursementMethodService disbursementMethodService, SupportingDocumentRepository supportingDocumentRepository,
                        InAppNotificationService inAppNotificationService, EmailNotificationService emailNotificationService,
                        RetrieveProductCreditFactoryDetails retrieveProductDetails, LoanDisbursementService loanDisbursementProcessor,
@@ -146,11 +143,10 @@ public class LoanService {
                        SystemsAuditUtil systemsAuditUtil, AccountOpeningClient accountOpeningClient, ChargeService chargeService,
                        LoanRepaymentScheduleService loanRepaymentScheduleService, PropConfigs propConfigs, CustomerProfileRetrieverService customerProfileRetrieverService,
                        LoanOutstandingBalanceCalculator loanOutstandingBalanceCalculator, WaiverRequestRepository waiverRequestRepository, InvestmentCashLockClient investmentCashLockClient,
-                       CustomerObligorLimitRepository customerObligorLimitRepository, CustomerGroupObligorLimitRepository customerGroupObligorLimitRepository, CollateralDocumentsClient collateralDocumentsClient, AdditionalFacilityDetailsRepo additionalFacilityDetailsRepo, AccountRetrieverClient accountRetrieverClient,
-                       final CommonUtil commonUtil, CustomerManagementClient customerManagementClient, RedisTemplate<String, String> redisTemplate, ConsumedPortfolioRepo consumedPortfolioRepo) {
+                       AdditionalFacilityDetailsRepo additionalFacilityDetailsRepo,
+                       final CommonUtil commonUtil, RedisTemplate<String, String> redisTemplate, ConsumedPortfolioRepo consumedPortfolioRepo) {
         this.loanRepository = loanRepository;
         this.supportingDocumentRepository = supportingDocumentRepository;
-        this.overdraftContractRepository = overdraftContractRepository;
         this.loanActivityRepository = loanActivityRepository;
         this.modelMapper = modelMapper;
         this.disbursementMethodService = disbursementMethodService;
@@ -163,20 +159,14 @@ public class LoanService {
         this.loanRepaymentScheduleService = loanRepaymentScheduleService;
         this.propConfigs = propConfigs;
         this.loanRequestRepository = loanRequestRepository;
-        this.repaymentScheduleRepository = repaymentScheduleRepository;
         this.inAppNotificationService = inAppNotificationService;
         this.emailNotificationService = emailNotificationService;
         this.loanOutstandingBalanceCalculator = loanOutstandingBalanceCalculator;
         this.waiverRequestRepository = waiverRequestRepository;
         this.investmentCashLockClient = investmentCashLockClient;
-        this.customerObligorLimitRepository = customerObligorLimitRepository;
-        this.customerGroupObligorLimitRepository = customerGroupObligorLimitRepository;
-        this.collateralDocumentsClient = collateralDocumentsClient;
         this.additionalFacilityDetailsRepo = additionalFacilityDetailsRepo;
         this.customerProfileRetrieverService = customerProfileRetrieverService;
-        this.accountRetrieverClient = accountRetrieverClient;
         this.commonUtil = commonUtil;
-        this.customerManagementClient = customerManagementClient;
         this.chargeService = chargeService;
         this.redisTemplate = redisTemplate;
         this.consumedPortfolioRepo = consumedPortfolioRepo;
@@ -406,7 +396,6 @@ public class LoanService {
 
     @SneakyThrows
     public ResponseBodyWrapperDto<LoanResponseBodyDto> requestLoanReview(UUID loanId) {
-//        mapper.registerModule(new JavaTimeModule());
         //Prevent double disbursements
         LoanRequestModel loanRequestModel = loanRequestRepository.findByRequestIdAndStatus(loanId, LoanStatus.PENDING_APPROVAL).stream().findFirst()
                 .orElseThrow(() -> new NotFoundException("No pending loan request with loan id: " + loanId + " found"));

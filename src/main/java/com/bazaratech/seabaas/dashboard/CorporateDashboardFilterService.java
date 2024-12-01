@@ -48,6 +48,16 @@ import static com.bazaratech.seabaas.util.DashboardFiltersCommonUtil.applyFilter
 import static com.bazaratech.seabaas.util.DashboardFiltersCommonUtil.applyLoanRecordFilters;
 import static com.bazaratech.seabaas.util.DashboardFiltersCommonUtil.applyLoanRecordFiltersOnPerformanceClassification;
 
+/**
+ * Service class responsible for filtering and processing data related to the corporate dashboard.
+ * <p>
+ * This service handles the business logic for filtering corporate data based on specific criteria,
+ * such as loan performance, loan details, or other metrics relevant to a corporate dashboard.
+ * It provides an abstraction layer to apply various filtering rules and processes the data for presentation
+ * on the corporate dashboard.
+ * </p>
+ * @version 1.0
+ */
 @Service
 @Slf4j
 @RequiredArgsConstructor

@@ -49,6 +49,14 @@ import static com.bazaratech.seabaas.util.DashboardFiltersCommonUtil.applyFilter
 import static com.bazaratech.seabaas.util.DashboardFiltersCommonUtil.applyLoanRecordFilters;
 import static com.bazaratech.seabaas.util.DashboardFiltersCommonUtil.applyLoanRecordFiltersOnPerformanceClassification;
 
+/**
+ * Service class responsible for filtering and processing overdraft-related data for the dashboard in the loan management system.
+ * <p>
+ * This service encapsulates the business logic related to filtering overdraft data based on various criteria such as overdraft
+ * status, account type, or other relevant filters. It abstracts the logic of fetching and filtering overdraft data
+ * from repositories or other data sources to be displayed on the overdraft management dashboard.
+ * </p>
+ **/
 @Service
 @Slf4j
 @RequiredArgsConstructor

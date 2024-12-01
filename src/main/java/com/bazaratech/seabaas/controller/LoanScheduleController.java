@@ -33,6 +33,9 @@ import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.servlet.http.HttpServletRequest;
 
+/**
+ * Defines an API for Loan Schedule
+ */
 @Tag(name = "Loan-Schedule", description = "Loan Schedule and Liquidation APIs")
 @CrossOrigin
 @RestController
@@ -40,88 +43,121 @@ import jakarta.servlet.http.HttpServletRequest;
 @Validated
 public class LoanScheduleController {
 
-        private final LoanRepaymentScheduleService loanRepaymentScheduleService;
-        private final RetrieveUserDetailsService retrieveUserDetailsService;
-        private final HttpServletRequest httpServletRequest;
-        String token = "Token";
+    private final LoanRepaymentScheduleService loanRepaymentScheduleService;
+    private final RetrieveUserDetailsService retrieveUserDetailsService;
+    private final HttpServletRequest httpServletRequest;
+    String token = "Token";
 
-        @InitBinder
-        public void initBinder(WebDataBinder binder) {
-                binder.registerCustomEditor(UUID.class, new UUIDEditor());
-        }
 
-        @Autowired
-        public LoanScheduleController(
-                        LoanRepaymentScheduleService loanRepaymentScheduleService,
-                        RetrieveUserDetailsService retrieveUserDetailsService, HttpServletRequest httpServletRequest) {
-                this.retrieveUserDetailsService = retrieveUserDetailsService;
-                this.httpServletRequest = httpServletRequest;
-                this.loanRepaymentScheduleService = loanRepaymentScheduleService;
+    @InitBinder
+    public void initBinder(WebDataBinder binder) {
+        binder.registerCustomEditor(UUID.class, new UUIDEditor());
+    }
 
-        }
+    @Autowired
+    public LoanScheduleController(
+                                  LoanRepaymentScheduleService loanRepaymentScheduleService,
+                                 RetrieveUserDetailsService retrieveUserDetailsService, HttpServletRequest httpServletRequest) {
+        this.retrieveUserDetailsService = retrieveUserDetailsService;
+        this.httpServletRequest = httpServletRequest;
+        this.loanRepaymentScheduleService = loanRepaymentScheduleService;
 
-        @Operation(summary = "Generate repayment schedule", description = "Generate repayment schedule for the loan with the specified ID")
-        @ApiResponses({
-                        @ApiResponse(responseCode = "200", description = "Successful operation", content = {
-                                        @Content(mediaType = "application/json", schema = @Schema(implementation = Map.class)) }),
-                        @ApiResponse(responseCode = "401", description = "Unauthorized", content = {
-                                        @Content(schema = @Schema()) })
-        })
+    }
 
-        @GetMapping(value = "generate-schedule/{loanId}", produces = MediaType.APPLICATION_JSON_VALUE)
-        public ResponseEntity<Map<String, Object>> generateRepaymentSchedule(@PathVariable("loanId") UUID loanId,
-                        @RequestParam(value = "isRequest", required = false, defaultValue = "TRUE") Boolean isRequest,
-                        @RequestParam(value = "loanType", required = false) LoanTypesEnum loanType) {
+    /**
+     * Defines an endpoint to generate a repayment schedule for a loan with the specified loan ID.
+     * This endpoint allows the client to generate a repayment schedule for a loan based on its unique loan ID. The client
+     * can also specify optional query parameters to customize the schedule generation, such as whether it is a request and
+     * the type of loan. The generated repayment schedule is returned as a map containing relevant details about the loan's
+     * repayment structure, such as installment amounts, due dates, and loan term.
+     *
+     * @param loanId The unique identifier of the loan for which the repayment schedule is to be generated.
+     * @param isRequest A flag to indicate whether this is a request (default value is `TRUE`).
+     * @param loanType The type of loan (e.g., corporate, individual, etc.), passed as a query parameter.
+     *
+     * @return A {@link ResponseEntity} containing a {@link Map<String, Object>} as the response body.
+     **/
+    @Operation(summary = "Generate repayment schedule", description = "Generate repayment schedule for the loan with the specified ID")
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "Successful operation", content = {
+                    @Content(mediaType = "application/json", schema = @Schema(implementation = Map.class)) }),
+            @ApiResponse(responseCode = "401",description = "Unauthorized", content = { @Content(schema = @Schema()) })
+    })
 
-                if (isRequest.equals("TRUE"))
-                        isRequest = true;
+    @GetMapping(value = "generate-schedule/{loanId}", produces = MediaType.APPLICATION_JSON_VALUE)
+    public ResponseEntity<Map<String, Object>> generateRepaymentSchedule(@PathVariable("loanId") UUID loanId, @RequestParam( value = "isRequest", required = false, defaultValue = "TRUE") Boolean isRequest,
+                                                                         @RequestParam(value = "loanType", required = false) LoanTypesEnum loanType){
 
-                Map<String, Object> response = new HashMap<>();
-                response.put("statusCode", "0");
-                response.put("statusDesc", "Success");
-                response.put("data", loanRepaymentScheduleService.generateLoanRepaymentSchedule(loanId, isRequest,
-                                false, false, false));
 
-                return ResponseEntity.ok(response);
-        }
+        if (isRequest.equals("TRUE"))
+            isRequest = true;
 
-        @Operation(summary = "Generate repayment schedule using loan terms", description = "Generate repayment schedule by passing loan terms")
-        @ApiResponses({
-                        @ApiResponse(responseCode = "200", description = "Successful operation", content = {
-                                        @Content(mediaType = "application/json", schema = @Schema(implementation = Map.class)) }),
-                        @ApiResponse(responseCode = "401", description = "Unauthorized", content = {
-                                        @Content(schema = @Schema()) })
-        })
-        @PostMapping(value = "generate-schedule", produces = MediaType.APPLICATION_JSON_VALUE)
-        public ResponseEntity<Map<String, Object>> generateRepaymentScheduleUsingLoanTerms(
-                        @RequestBody RepaymentScheduleRequestDto request) {
+        Map<String, Object> response = new HashMap<>();
+        response.put("statusCode", "0");
+        response.put("statusDesc", "Success");
+        response.put("data", loanRepaymentScheduleService.generateLoanRepaymentSchedule(loanId, isRequest, false, false, false));
 
-                Map<String, Object> response = new HashMap<>();
-                response.put("statusCode", "0");
-                response.put("statusDesc", "Success");
-                response.put("data", loanRepaymentScheduleService.generateLoanRepaymentSchedule(request, true, false,
-                                false, false));
+        return ResponseEntity.ok(response);
+    }
 
-                return ResponseEntity.ok(response);
-        }
 
-        @Operation(summary = "Get repayment schedule list", description = "Retrieve the repayment schedule list for the loan with the specified ID")
-        @ApiResponses({
-                        @ApiResponse(responseCode = "200", description = "Successful operation", content = {
-                                        @Content(mediaType = "application/json", schema = @Schema(implementation = Map.class)) }),
-                        @ApiResponse(responseCode = "401", description = "Unauthorized", content = {
-                                        @Content(schema = @Schema()) })
-        })
-        @GetMapping(value = "get-schedule/{loanId}", produces = MediaType.APPLICATION_JSON_VALUE)
-        public ResponseEntity<Map<String, Object>> getRepaymentScheduleList(@PathVariable("loanId") UUID loanId,
-                        @RequestParam(value = "loanType", required = false) LoanTypesEnum loanType) {
+    /**
+     * Defines an endpoint to generate a repayment schedule using loan terms.
+     *
+     * This endpoint allows the client to generate a repayment schedule for a loan by providing the loan terms
+     * (e.g., loan amount, interest rate, term duration, repayment frequency, etc.) in the request body.
+     *
+     * @param request A {@link RepaymentScheduleRequestDto} containing the loan terms needed to generate the repayment
+     *                schedule. This may include parameters such as the loan amount, interest rate, loan term,
+     *                repayment frequency, and other terms.
+     *
+     * @return A {@link ResponseEntity} containing a {@link Map<String, Object>} as the response body. The map
+     *         represents the repayment schedule, which may include installment amounts, due dates, interest rates,
+     *         and other relevant loan repayment details.
+     **/
+    @Operation(summary = "Generate repayment schedule using loan terms", description = "Generate repayment schedule by passing loan terms")
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "Successful operation", content = {
+                    @Content(mediaType = "application/json", schema = @Schema(implementation = Map.class)) }),
+            @ApiResponse(responseCode = "401",description = "Unauthorized", content = { @Content(schema = @Schema()) })
+    })
+    @PostMapping(value = "generate-schedule", produces = MediaType.APPLICATION_JSON_VALUE)
+    public ResponseEntity<Map<String, Object>> generateRepaymentScheduleUsingLoanTerms(@RequestBody RepaymentScheduleRequestDto request){
 
-                Map<String, Object> response = new HashMap<>();
-                response.put("statusCode", "0");
-                response.put("statusDesc", "Success");
-                response.put("data", loanRepaymentScheduleService.getLoanRepaymentScheduleList(loanId));
+        Map<String, Object> response = new HashMap<>();
+        response.put("statusCode", "0");
+        response.put("statusDesc", "Success");
+        response.put("data", loanRepaymentScheduleService.generateLoanRepaymentSchedule(request, true, false, false, false));
 
-                return ResponseEntity.ok(response);
-        }
+        return ResponseEntity.ok(response);
+    }
 
+
+    /**
+     * Defines an endpoint to retrieve the repayment schedule list for a loan with the specified loan ID.
+     *
+     * This endpoint allows the client to retrieve the list of repayment schedules for a specific loan, identified by its
+     * unique loan ID.
+     *
+     * @param loanId The unique identifier of the loan for which the repayment schedule list is to be retrieved.
+     *
+     * @return A {@link ResponseEntity} containing a {@link Map<String, Object>} as the response body.
+     **/
+    @Operation(summary = "Get repayment schedule list", description = "Retrieve the repayment schedule list for the loan with the specified ID")
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "Successful operation", content = {
+                    @Content(mediaType = "application/json", schema = @Schema(implementation = Map.class)) }),
+            @ApiResponse(responseCode = "401", description = "Unauthorized", content = { @Content(schema = @Schema()) })
+    })
+    @GetMapping(value = "get-schedule/{loanId}", produces = MediaType.APPLICATION_JSON_VALUE)
+    public ResponseEntity<Map<String, Object>> getRepaymentScheduleList(@PathVariable("loanId") UUID loanId,
+                                                                        @RequestParam(value = "loanType", required = false) LoanTypesEnum loanType){
+        
+        Map<String, Object> response = new HashMap<>();
+        response.put("statusCode", "0");
+        response.put("statusDesc", "Success");
+        response.put("data", loanRepaymentScheduleService.getLoanRepaymentScheduleList(loanId));
+
+        return ResponseEntity.ok(response);
+    }
 }

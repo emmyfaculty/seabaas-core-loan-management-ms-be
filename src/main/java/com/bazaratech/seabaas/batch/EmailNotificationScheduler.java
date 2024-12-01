@@ -10,7 +10,15 @@ import org.springframework.scheduling.annotation.EnableScheduling;
 import org.springframework.scheduling.annotation.Scheduled;
 import java.time.LocalDateTime;
 
-@Configuration
+/**
+ * Scheduler responsible for triggering the loan repayment email notification job at scheduled intervals.
+ * <p>
+ * This class uses Spring's {@link EnableScheduling} annotation to schedule tasks based on cron expressions.
+ * It triggers the loan repayment email notification job using the configured cron expression defined in
+ * the application properties. The job sends out email reminders for loan repayments.
+ * </p>
+ **/
+ @Configuration
 @EnableScheduling
 @RequiredArgsConstructor
 @Slf4j

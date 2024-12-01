@@ -20,6 +20,9 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
 
+/**
+ * Defined ObligorLimit APIs for setting and updating obligor limit for individual customers
+ */
 @Tag(name = "Obligor Limit", description = "For setting and updating obligor limit for individual customers")
 @CrossOrigin
 @RestController
@@ -36,6 +39,12 @@ public class CustomerObligorLimitController {
         this.retrieveUserDetailsService = retrieveUserDetailsService;
     }
 
+    /**
+     * Defines endpoint for setting obligor limit for a customer
+     * @param customerObligorLimitDto - The obligor payload containing the limit to be applied.
+     * @param httpServletRequest
+     * @return - The response containing the customer obligor limit set for the specified customer
+     */
     @PreAuthorize("hasAuthority('SUPER_ADMIN') or hasAuthority('AUTHORIZE_BOOKING_OR_RESTRUCTURING_REQUEST_OR_LIQUIDATION_OR_WRITE_OFF_REQUESTS') or " +
             "hasAuthority('AUTORIZE_BOOKING_OR_RESTRUCTURING_REQUEST_OR_LIQUIDATION_OR_WRITE_OFF_REQUESTS')")
     @PostMapping(consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
@@ -60,6 +69,12 @@ public class CustomerObligorLimitController {
 
     }
 
+    /**
+     * Defines endpoint for fetching obligor limit for the specified Customer id
+     * @param authorizationHeader - The authorization token
+     * @param customerId - The Id of the customer
+     * @return - The response containing the customer obligor limit set for the specified customer
+     */
     @GetMapping(produces = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<ResponseBodyWrapperDto<CustomerObligorLimitDto>> getCustomerObligorLimit(
             @RequestHeader("Authorization") String authorizationHeader,

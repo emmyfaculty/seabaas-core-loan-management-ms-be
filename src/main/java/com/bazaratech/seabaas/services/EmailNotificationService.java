@@ -43,6 +43,15 @@ import java.math.BigDecimal;
 import java.util.*;
 import java.util.concurrent.CompletableFuture;
 
+/**
+ * Service class responsible for sending email notifications to customer and/or loan officers.
+ * <p>
+ * This service is responsible for composing and sending email notifications for various purposes
+ * such as loan approvals, rejection, disbursement, imminent obligation reminders etc.
+ * It abstracts the logic of email delivery from the rest of the application, ensuring that emails
+ * are sent reliably with necessary content, template code, and recipients.
+ * </p>
+ **/
 @Service
 @Slf4j
 public class EmailNotificationService {

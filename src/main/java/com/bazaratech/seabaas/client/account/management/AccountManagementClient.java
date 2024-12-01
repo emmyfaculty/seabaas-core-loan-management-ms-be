@@ -8,8 +8,16 @@ import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestHeader;
 
-
-@FeignClient(name = "account-management", url = "${client.integrations.account-management-endpoint}", configuration = FeignClientConfig.class)
+/**
+ * Feign Client interface for interacting with the "account-management" service.
+ * <p>
+ * This interface defines the contract for calling the external service responsible for managing customer accounts
+ * to perform operations such as updating account, or expiring overdraft.
+ * The Feign client is configured using the {@link FeignClientConfig} class and communicates with the service at the
+ * URL specified by the property {@code client.integrations.account-management-endpoint}.
+ * </p>
+ **/
+ @FeignClient(name = "account-management", url = "${client.integrations.account-management-endpoint}", configuration = FeignClientConfig.class)
 public interface AccountManagementClient {
     @PutMapping(value = "${client.integrations.update-account-management-uri}" , consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
     ResponseEntity<AccountUpdateResponseDto> updateAccount(@RequestBody AccountUpdateRequestDto requestDto, @RequestHeader("Authorization") String token);

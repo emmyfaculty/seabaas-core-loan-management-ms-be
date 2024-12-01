@@ -35,6 +35,9 @@ import java.util.UUID;
 
 import static com.bazaratech.seabaas.util.CommonUtil.isCorporateLoan;
 
+/**
+ * Defines Floating Interest APIs
+ */
 @Tag(name = "Floating-Interest", description = "Floating Interest APIs")
 @CrossOrigin
 @RestController
@@ -54,6 +57,11 @@ public class FloatingInterestController {
         binder.registerCustomEditor(UUID.class, new UUIDEditor());
     }
 
+    /**
+     * Defines an endpoint for creating a floating interest
+     * @param request - The floating interest payload to be added into the floating interest records.
+     * @return;
+     */
     @Operation(summary = "Create a new interest")
     @ApiResponses({
             @ApiResponse(responseCode = "200", content = {

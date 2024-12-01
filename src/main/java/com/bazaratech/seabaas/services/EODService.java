@@ -1,6 +1,5 @@
 package com.bazaratech.seabaas.services;
 
-import com.bazaratech.seabaas.client.account.retriever.AccountRetrieverClient;
 import com.bazaratech.seabaas.client.audit.AuditLogPublisherService;
 import com.bazaratech.seabaas.client.product.RetrieveProductCreditFactoryDetails;
 import com.bazaratech.seabaas.configs.PropConfigs;
@@ -46,11 +45,7 @@ import org.springframework.kafka.support.SendResult;
 import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Service;
 
-import java.math.BigDecimal;
-import java.sql.Timestamp;
-import java.time.LocalDate;
 import java.time.LocalDateTime;
-import java.time.temporal.ChronoUnit;
 import java.util.*;
 import java.util.concurrent.CompletableFuture;
 import java.util.stream.Collectors;
@@ -59,7 +54,16 @@ import static com.bazaratech.seabaas.util.CommonUtil.roundBigDecimalAmount;
 import static com.bazaratech.seabaas.util.Constants.*;
 import static com.bazaratech.seabaas.util.DateTimeUtil.getUTCDateTimeStamp;
 
-@Service
+/**
+ * Service class responsible for handling end-of-day (EOD) operations.
+ * <p>
+ * This service encapsulates the logic for executing all necessary operations that need to be performed
+ * at the end of each business day. This could include updating account balances,
+ * accruing interest, applying fees, and ensuring that all financial activities are properly recorded
+ * for the day.
+ * </p>
+ **/
+ @Service
 @RequiredArgsConstructor
 public class EODService {
         private final LoanRepository loanRepository;

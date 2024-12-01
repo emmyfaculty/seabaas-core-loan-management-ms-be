@@ -67,6 +67,15 @@ import com.bazaratech.seabaas.dto.response.TaxResponseBodyDto;
 import com.bazaratech.seabaas.util.CommonUtil;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
+/**
+ * Service class responsible for handling end-of-day (EOD) loan repayments.
+ * <p>
+ * This service is responsible for processing loan repayments that are due at the end of each business day.
+ * It includes updating loan balances, applying repayments to the outstanding principal or interest,
+ * and handling any overdue repayments that need to be processed. This service ensures that loan accounts
+ * are updated correctly and timely based on repayment schedules and other business rules.
+ * </p>
+ **/
 @Service
 public class EODLoanRepaymentService {
         private final Logger log = LoggerFactory.getLogger(this.getClass());

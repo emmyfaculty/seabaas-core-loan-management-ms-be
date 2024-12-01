@@ -28,6 +28,16 @@ import static com.bazaratech.seabaas.services.EmailNotificationService.EMAIL_MED
 import static com.bazaratech.seabaas.services.EmailNotificationService.MESSAGE;
 import static com.bazaratech.seabaas.util.CommonUtil.containsValidEmail;
 
+/**
+ * Component responsible for sending email reminders to borrowers whose loan repayment obligations
+ * are nearing maturity.
+ * <p>
+ * This component checks for loans whose repayment obligations are approaching their maturity date
+ * and sends an email reminder to the borrower to notify them about the upcoming repayment due date.
+ * It implements {@link ItemWriter} to be used in batch processing, allowing for handling of multiple
+ * loan records at once.
+ * </p>
+ **/
 @Slf4j
 @Component
 public class LoanRepaymentObligationNearingMaturityEmailReminderSender implements ItemWriter<DueLoanRepaymentDto> {

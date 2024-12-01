@@ -29,6 +29,15 @@ import static com.bazaratech.seabaas.services.EmailNotificationService.EMAIL_MED
 import static com.bazaratech.seabaas.services.EmailNotificationService.MESSAGE;
 import static com.bazaratech.seabaas.util.CommonUtil.containsValidEmail;
 
+/**
+ * Component responsible for sending email notifications to borrowers whose loan repayment obligations
+ * are past due.
+ * <p>
+ * This component processes a list of loans whose repayment obligations are overdue and sends email
+ * notifications to the corresponding borrowers, informing them of their overdue payments and the
+ * importance of settling their obligations promptly inorder to avoid penalties.
+ * </p>
+ **/
 @Slf4j
 @Component
 public class PastDueLoanObligationsEmailNotificationSender implements ItemWriter<DueLoanRepaymentDto> {
