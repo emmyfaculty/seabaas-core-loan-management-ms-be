@@ -226,6 +226,13 @@ public class LoanDisbursementService {
                         });
 
                 if (!updatedTranchModels.isEmpty()) {
+
+                    String txnValueDate = getUTCDateTimeStamp();
+
+                    if(InterestValueEffectiveDateEnum.SCHEDULED_DATE.equals(loanRequest.getInterestValueEffectiveDate())) {
+                        txnValueDate = getUTCDateTimeStamp(loanRequest.getInterestValueScheduledDate());
+                    }
+
                     TransactionJournalDto transactionJournalDto = TransactionJournalDto.builder()
                             .requestId(UUID.randomUUID().toString())
                             .initiatedBy(loanRequest.getCreatedBy())
@@ -239,7 +246,7 @@ public class LoanDisbursementService {
                             .initiatedDate(getUTCDateTimeStamp())
                             .currencyCode(loanRequest.getCurrency())
                             .approvedDate(getUTCDateTimeStamp())
-                            .valueDate(getUTCDateTimeStamp())
+                            .valueDate(txnValueDate)
                             .loanContractId(loanRequest.getLoanAccount())
                             .isFuture(false)
                             .isCrossCurrency(false)
@@ -264,7 +271,7 @@ public class LoanDisbursementService {
                                     .initiatedDate(getUTCDateTimeStamp())
                                     .currencyCode(loanRequest.getCurrency())
                                     .approvedDate(getUTCDateTimeStamp())
-                                    .valueDate(getUTCDateTimeStamp())
+                                    .valueDate(txnValueDate)
                                     .loanContractId(loanRequest.getLoanAccount())
                                     .isFuture(false)
                                     .isCrossCurrency(false)

@@ -120,7 +120,7 @@ public class EODController {
 
         Map<String, String> loanMap = new HashMap<>();
 
-        long loansForInterestAccrual = loanRepository.countLoansByStatus(LoanStatus.DISBURSED); // loanRepaymentScheduleRepository.countAllSchedulesForInterestAccrual(LocalDate.now());
+        long loansForInterestAccrual = loanRepository.countLoansByStatus(LoanStatus.DISBURSED);
         long loansDueForRepaymentCount = loanRepaymentScheduleRepository.countAllUnpaidSchedules();
         long activeOverdraftContractsCount = overdraftContractRepository
                 .countAllByStatus(OverdraftContractStatus.ACTIVE);
