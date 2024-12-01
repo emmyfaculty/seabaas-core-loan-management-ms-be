@@ -654,7 +654,6 @@ public class EODInterestAccrualService {
 
                                         journalPosted[0] = true;
 
-
                                         eodPenaltyRecordRepository.saveAll(penaltyAccrualResults
                                                         .stream()
                                                         .filter(Objects::nonNull)
