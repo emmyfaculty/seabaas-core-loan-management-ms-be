@@ -30,4 +30,8 @@ public class DateTimeUtil {
 
         return timestamp.toLocalDateTime().format(DATE_TIME_FORMATTER);
     }
+
+    public static String getUTCDateTimeStampAt2AM(){
+
+    }
 }
