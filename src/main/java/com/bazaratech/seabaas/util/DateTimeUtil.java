@@ -35,5 +35,6 @@ public class DateTimeUtil {
     public static String getUTCDateTimeStampAt2AM(){
         ZonedDateTime zonedDateTime = ZonedDateTime.now(ZoneOffset.UTC)
                 .withHour(2)
+                .withMinute(0)
     }
 }
