@@ -36,5 +36,6 @@ public class DateTimeUtil {
         ZonedDateTime zonedDateTime = ZonedDateTime.now(ZoneOffset.UTC)
                 .withHour(2)
                 .withMinute(0)
+                .withSecond(0)
     }
 }
