@@ -37,6 +37,7 @@ public class DateTimeUtil {
                 .withHour(2)
                 .withMinute(0)
                 .withSecond(0)
-                .withNano(0)
+                .withNano(0);
+        return zonedDateTime.format(DATE_TIME_FORMATTER);
     }
 }
