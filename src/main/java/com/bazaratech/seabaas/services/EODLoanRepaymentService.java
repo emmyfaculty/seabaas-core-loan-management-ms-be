@@ -11,6 +11,7 @@ import com.bazaratech.seabaas.dto.request.EODEndNotificationDto;
 import static com.bazaratech.seabaas.util.CommonUtil.*;
 import static com.bazaratech.seabaas.util.Constants.*;
 import static com.bazaratech.seabaas.util.DateTimeUtil.getUTCDateTimeStamp;
+import static com.bazaratech.seabaas.util.DateTimeUtil.getUTCDateTimeStampAt2AM;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -1498,7 +1499,7 @@ public class EODLoanRepaymentService {
                                 .approvedByBranchCode(loan.getReviewerBranch())
                                 .thirdPartySource(SYSTEM_NAME)
                                 .currencyCode(loan.getCurrency())
-                                .approvedDate(getUTCDateTimeStamp(1))
+                                .approvedDate(getUTCDateTimeStampAt2AM())
                                 .initiatedDate(getUTCDateTimeStamp(1))
                                 .valueDate(coreBankingDate.toString())
                                 .loanContractId(loan.getLoanAccount())
