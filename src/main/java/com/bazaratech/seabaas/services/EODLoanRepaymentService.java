@@ -1801,7 +1801,7 @@ public class EODLoanRepaymentService {
                                                                                                 .getReviewerBranch())
                                                                                 .thirdPartySource(SYSTEM_NAME)
                                                                                 .currencyCode(currency)
-                                                                                .approvedDate(getUTCDateTimeStamp(1))
+                                                                                .approvedDate(getUTCDateTimeStampAt2AM())
                                                                                 .initiatedDate(getUTCDateTimeStamp(1))
                                                                                 .valueDate(getUTCDateTimeStamp())
                                                                                 .loanContractId(loan.getLoanAccount())
