@@ -995,7 +995,7 @@ public class EODLoanRepaymentService {
                                                                 .thirdPartySource(SYSTEM_NAME)
                                                                 .currencyCode(loan.getCurrency())
                                                                 .approvedDate(getUTCDateTimeStampAt2AM())
-                                                                .initiatedDate(getUTCDateTimeStamp(1))
+                                                                .initiatedDate(getUTCDateTimeStampAt2AM())
                                                                 .valueDate(getUTCDateTimeStamp())
                                                                 .loanContractId(loan.getLoanAccount())
                                                                 .isFuture(false)
