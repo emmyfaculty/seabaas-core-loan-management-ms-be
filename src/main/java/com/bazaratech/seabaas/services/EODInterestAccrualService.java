@@ -1904,7 +1904,7 @@ public class EODInterestAccrualService {
                                         .approvedByBranchCode(loan.getReviewerBranch())
                                         .thirdPartySource(SYSTEM_NAME)
                                         .currencyCode(loan.getCurrency())
-                                        .approvedDate(getUTCDateTimeStamp(1))
+                                        .approvedDate(getUTCDateTimeStampAt2AM())
                                         .initiatedDate(getUTCDateTimeStamp(1))
                                         .valueDate(coreBankingDate.toString())
                                         .loanContractId(loan.getLoanAccount())
