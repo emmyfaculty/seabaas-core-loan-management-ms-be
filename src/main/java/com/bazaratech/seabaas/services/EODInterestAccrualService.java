@@ -2489,7 +2489,7 @@ public class EODInterestAccrualService {
                                         .currencyCode(loan.getCurrency())
                                         .approvedDate(getUTCDateTimeStamp(1))
                                         .initiatedDate(getUTCDateTimeStamp(1))
-                                        .valueDate(coreBankingDate.toString())
+                                        .valueDate(String.valueOf(coreBankingDate))
                                         .loanContractId(loan.getLoanAccount())
                                         .isFuture(false)
                                         .isCrossCurrency(false)
