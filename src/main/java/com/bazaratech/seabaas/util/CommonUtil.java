@@ -1901,7 +1901,7 @@ public class CommonUtil {
                         ? oldestLoanSchedule.getGracePeriod()
                         : oldestLoanSchedule.getDueDate();
 
-                if (performanceClassificationDate.isBefore(coreBankingDate)) {
+                if (performanceClassificationDate.isBefore(cobDate)) {
                     dpd = (int) Math.max(ChronoUnit.DAYS.between(performanceClassificationDate, coreBankingDate), 1);
                 }
 
