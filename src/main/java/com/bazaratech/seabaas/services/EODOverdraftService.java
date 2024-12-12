@@ -675,7 +675,7 @@ public class EODOverdraftService {
 
         /////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-        public String overdraftCapitalisation(OverdraftContractModel overdraftContractModel, LocalDate coreBankingDate)
+        public String overdraftCapitalisation(OverdraftContractModel overdraftContractModel, LocalDate cobDate)
                         throws JsonProcessingException {
                 String token = CommonUtil.getCurrentUserToken();
 
