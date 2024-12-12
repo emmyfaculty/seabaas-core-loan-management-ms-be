@@ -523,13 +523,13 @@ public class EODOverdraftService {
                                                         overdraftContract.getDueDateDurationValue(),
                                                         overdraftContract.getDueDateDuration());
                                         newOverdraftSessionModel
-                                                        .setDueDate(coreBankingDate
+                                                        .setDueDate(cobDate
                                                                         .plusDays(dayDiff.longValue()));
                                         newOverdraftSessionModel.setStatus("ACTIVE");
                                         newOverdraftSessionModel
                                                         .setDateCreated(new Timestamp(
                                                                         System.currentTimeMillis()));
-                                        newOverdraftSessionModel.setLastEodDate(coreBankingDate);
+                                        newOverdraftSessionModel.setLastEodDate(cobDate);
                                         overdraftSession = overdraftSessionRepository.save(newOverdraftSessionModel);
 
                                         log.info("overdraft Tenure expiry | Automatic roll-over |expire old Overdraft contract and create new contract");
@@ -621,13 +621,13 @@ public class EODOverdraftService {
                                                                 overdraftContract.getDueDateDurationValue(),
                                                                 overdraftContract.getDueDateDuration());
                                                 newOverdraftSessionModel
-                                                                .setDueDate(coreBankingDate
+                                                                .setDueDate(cobDate
                                                                                 .plusDays(dayDiff.longValue()));
                                                 newOverdraftSessionModel.setStatus("ACTIVE");
                                                 newOverdraftSessionModel
                                                                 .setDateCreated(new Timestamp(
                                                                                 System.currentTimeMillis()));
-                                                newOverdraftSessionModel.setLastEodDate(coreBankingDate);
+                                                newOverdraftSessionModel.setLastEodDate(cobDate);
 
                                                 overdraftSession = overdraftSessionRepository
                                                                 .save(newOverdraftSessionModel);
