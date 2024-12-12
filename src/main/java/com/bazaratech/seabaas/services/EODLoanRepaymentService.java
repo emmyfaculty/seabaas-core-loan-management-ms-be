@@ -1032,7 +1032,7 @@ public class EODLoanRepaymentService {
         }
 
 
-        private void placeLiensForLoanOutstanding(BigDecimal outstandingAmount, LocalDate coreBankingDate, LoanModel loan, LoanRepaymentScheduleModel schedule) {
+        private void placeLiensForLoanOutstanding(BigDecimal outstandingAmount, LocalDate cobDate, LoanModel loan, LoanRepaymentScheduleModel schedule) {
 
                 if(schedule.getLienId() == null) {
 
