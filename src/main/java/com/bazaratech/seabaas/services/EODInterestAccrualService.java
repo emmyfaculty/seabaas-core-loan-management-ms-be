@@ -230,10 +230,10 @@ public class EODInterestAccrualService {
                                                                                                                 .getCobDate())
                                                                                                 || schedule.getDueDate()
                                                                                                                 .equals(eodLogDataDtoTemplate
-                                                                                                                                .getCoreBankingDate()))
+                                                                                                                                .getCobDate()))
                                                                                                 && schedule.getGracePeriod()
                                                                                                                 .isAfter(eodLogDataDtoTemplate
-                                                                                                                                .getCoreBankingDate())) {
+                                                                                                                                .getCobDate())) {
 
                                                                                         schedule.setPaymentStatus(
                                                                                                         LoanRepaymentStatus.DUE);
@@ -249,7 +249,7 @@ public class EODInterestAccrualService {
 
                                                                                 } else if (schedule.getGracePeriod()
                                                                                                 .isBefore(eodLogDataDtoTemplate
-                                                                                                                .getCoreBankingDate())) {
+                                                                                                                .getCobDate())) {
 
                                                                                         schedule.setPaymentStatus(
                                                                                                         LoanRepaymentStatus.LATE);
