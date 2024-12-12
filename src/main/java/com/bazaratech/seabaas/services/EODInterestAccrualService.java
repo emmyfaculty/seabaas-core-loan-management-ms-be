@@ -1815,7 +1815,7 @@ public class EODInterestAccrualService {
         }
 
         private AccrualTransactionProcessingResult postInterestAccrual(LoanModel loan,
-                        BigDecimal interestAccrued, ProductResponseDto productResponseDto, LocalDate coreBankingDate)
+                        BigDecimal interestAccrued, ProductResponseDto productResponseDto, LocalDate cobDate)
                         throws Exception {
 
                 List<CreditEntries> creditEntries = new ArrayList<>();
