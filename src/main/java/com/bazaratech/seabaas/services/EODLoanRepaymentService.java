@@ -738,7 +738,7 @@ public class EODLoanRepaymentService {
                                         try {
                                                 if (totalPenalty != null && totalPenalty.compareTo(BigDecimal.ZERO) > 0) {
                                                         RepaymentTransactionProcessingResult penaltyPaymentResult = postPenaltyPaymentJournal(
-                                                                loan, schedule, totalPenalty, productResponseDto, coreBankingDate);
+                                                                loan, schedule, totalPenalty, productResponseDto, cobDate);
 
 
                                                         if (penaltyPaymentResult != null && penaltyPaymentResult.getJournalResponseStatus() != null &&
