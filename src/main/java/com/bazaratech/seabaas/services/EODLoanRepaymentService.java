@@ -860,7 +860,7 @@ public class EODLoanRepaymentService {
                                                                 principalPaid = partialPrincipalPayment;
 
                                                                 result = postPrincipalAndInterestPaymentJournal(loan, schedule,
-                                                                        roundBigDecimalAmount(partialPrincipalPayment), roundBigDecimalAmount(totalInterestOwed), productResponseDto, coreBankingDate, true);
+                                                                        roundBigDecimalAmount(partialPrincipalPayment), roundBigDecimalAmount(totalInterestOwed), productResponseDto, cobDate, true);
                                                                 //If no interest due to be paid take principal portion that is available
                                                         } else if (totalInterestOwed.compareTo(BigDecimal.ZERO) > 0) {
 
