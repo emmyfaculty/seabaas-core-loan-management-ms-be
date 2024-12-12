@@ -1056,6 +1056,8 @@ public class EODOverdraftService {
                 eodLogDataDtoTemplate.setRetry(eodRunTriggerDto.isRetry());
                 eodLogDataDtoTemplate.setCoreBankingDate(eodRunTriggerDto.getCoreBankingDate());
 
+                eodLogDataDtoTemplate.setCobDate(eodRunTriggerDto.getCobDate());
+
                 eodLogDataDtoTemplate.setActivityId(eodRunTriggerDto.getActivityId());
                 eodLogDataDtoTemplate.setActivityName(activityName);
 
