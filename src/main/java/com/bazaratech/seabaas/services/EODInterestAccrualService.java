@@ -2124,7 +2124,7 @@ public class EODInterestAccrualService {
                                 }
 
                                 BigDecimal daysPastDue = BigDecimal
-                                        .valueOf(Math.max(ChronoUnit.DAYS.between(penaltyAccrualStartDate, penaltyEodLogDataDto.getCoreBankingDate()), 1));
+                                        .valueOf(Math.max(ChronoUnit.DAYS.between(penaltyAccrualStartDate, penaltyEodLogDataDto.getCobDate()), 1));
 
                                 BigDecimal oldPenalty = schedule.getPenalty() != null ? schedule.getPenalty() : BigDecimal.ZERO;
 
@@ -2182,7 +2182,7 @@ public class EODInterestAccrualService {
                                         if (penalty.compareTo(BigDecimal.ZERO) > 0) {
                                                 // commented out for now
                                                 postPenaltyAccrualJournal(loan, penalty, accessToken, accountingEntry.get(),
-                                                        penaltyEodLogDataDto.getCoreBankingDate());
+                                                        penaltyEodLogDataDto.getCobDate());
 
                                                 String successMessageLog = String.format(
                                                         "Eod Interest Accrual Service | penalty accrual processed | Loan ID: %s | Penalty Accrued: %.2f  | Days to Accrue: %s | Penalty rate %.6f | repayment schedule %s",
