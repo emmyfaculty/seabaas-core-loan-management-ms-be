@@ -993,7 +993,7 @@ public class EODInterestAccrualService {
                                                                         ACCRUAL_FLOOR_THRESHOLD)) > 0) {
                                                 txnJournalProcessingResult = postInterestAccrual(loan,
                                                                 finalAccruedInterest,
-                                                                productResponseDto, eodLogDataDto.getCoreBankingDate());
+                                                                productResponseDto, eodLogDataDto.getCobDate());
 
                                                 scheduleForAccrual.setInterestAccrued(
                                                                 scheduleForAccrual.getInterestAccrued() != null
