@@ -1242,7 +1242,7 @@ public class EODOverdraftService {
                                         .currencyCode(overdraft.getCurrency())
                                         .approvedDate(getUTCDateTimeStamp(1))
                                         .initiatedDate(getUTCDateTimeStamp(1))
-                                        .valueDate(coreBankingDate.toString())
+                                        .valueDate(String.valueOf(cobDate))
                                         .isFuture(false)
                                         .isCrossCurrency(false)
                                         .creditEntries(creditEntries)
