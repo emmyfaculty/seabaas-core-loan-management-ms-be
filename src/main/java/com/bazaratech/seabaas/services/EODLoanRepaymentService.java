@@ -826,7 +826,7 @@ public class EODLoanRepaymentService {
                                                                 penaltyPaid = totalPenalty;
                                                         } else {
                                                                 penaltyPaymentResult = postPenaltyPaymentJournal(
-                                                                        loan, schedule, customerAvailableBalance, productResponseDto, coreBankingDate);
+                                                                        loan, schedule, customerAvailableBalance, productResponseDto, cobDate);
                                                                 penaltyPaid = customerAvailableBalance;
                                                         }
 
