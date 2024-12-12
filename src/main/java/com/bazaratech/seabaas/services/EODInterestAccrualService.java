@@ -480,7 +480,7 @@ public class EODInterestAccrualService {
                                                                                                                                         .getCobDate()))
                                                                                                         && schedule.getGracePeriod()
                                                                                                                         .isAfter(eodLogDataDtoTemplate
-                                                                                                                                        .getCoreBankingDate())) {
+                                                                                                                                        .getCobDate())) {
 
                                                                                                 schedule.setPaymentStatus(
                                                                                                                 LoanRepaymentStatus.DUE);
