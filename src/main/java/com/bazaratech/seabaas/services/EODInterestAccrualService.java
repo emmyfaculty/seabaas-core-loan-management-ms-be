@@ -2119,7 +2119,7 @@ public class EODInterestAccrualService {
                                 LocalDate penaltyAccrualStartDate = penaltyAccrualRecordModel != null ? penaltyAccrualRecordModel.getAccrualDate().plusDays(1)
                                         : penaltyStartDate.plusDays(1);
                                 //Avoid negative interest accrual
-                                if (penaltyEodLogDataDto.getCoreBankingDate().isBefore(penaltyAccrualStartDate)) {
+                                if (penaltyEodLogDataDto.getCobDate().isBefore(penaltyAccrualStartDate)) {
                                         return;
                                 }
 
