@@ -2295,7 +2295,7 @@ public class EODInterestAccrualService {
                                         : penaltyStartDate.plusDays(1);
 
                                 //Avoid negative interest accrual
-                                if (penaltyEodLogDataDto.getCoreBankingDate().isBefore(penaltyAccrualStartDate)) {
+                                if (penaltyEodLogDataDto.getCobDate().isBefore(penaltyAccrualStartDate)) {
                                         return null;
                                 }
 
