@@ -1041,7 +1041,7 @@ public class EODLoanRepaymentService {
                                 .lienAmount(outstandingAmount)
                                 .lienPurpose(String.format("Loan Repayment Recovery Lien for Loan %s on schedule %s", loan.getLoanAccount(), schedule.getId()))
                                 .requestedBy(SYSTEM_NAME)
-                                .transactionDate(coreBankingDate.toString())
+                                .transactionDate(String.valueOf(cobDate))
                                 .branchCode(loan.getRelationshipOfficerBranch())
                                 .build();
 
