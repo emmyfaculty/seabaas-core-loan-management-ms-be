@@ -936,7 +936,7 @@ public class EODLoanRepaymentService {
                 return repaymentResult;
         }
 
-        private BigDecimal updateCustomerBalanceFromOtherSources(BigDecimal customerAvailableBalance, BigDecimal totalOwed, LoanModel loan, LoanRepaymentScheduleModel loanRepaymentScheduleModel) {
+        private BigDecimal updateCustomerBalanceFromOtherSources(BigDecimal customerAvailableBalance, BigDecimal totalOwed, LoanModel loan, LoanRepaymentScheduleModel loanRepaymentScheduleModel, LocalDate cobDate) {
 
                 try {
                         String token = CommonUtil.getCurrentUserToken();
