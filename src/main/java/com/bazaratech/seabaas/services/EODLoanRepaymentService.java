@@ -1166,7 +1166,7 @@ public class EODLoanRepaymentService {
 
         }
 
-        private RepaymentTransactionProcessingResult postPenaltyPaymentJournal(LoanModel loan, LoanRepaymentScheduleModel loanRepaymentSchedule, BigDecimal penalty, ProductResponseDto productResponseDto, LocalDate coreBankingDate) {
+        private RepaymentTransactionProcessingResult postPenaltyPaymentJournal(LoanModel loan, LoanRepaymentScheduleModel loanRepaymentSchedule, BigDecimal penalty, ProductResponseDto productResponseDto, LocalDate cobDate) {
 
                 List<TransactionJournalDto.CreditEntries> creditEntries = new ArrayList<>();
 
@@ -1224,7 +1224,7 @@ public class EODLoanRepaymentService {
                                         .currencyCode(loan.getCurrency())
                                         .approvedDate(getUTCDateTimeStampAt2AM())
                                         .initiatedDate(getUTCDateTimeStampAt2AM())
-                                        .valueDate(coreBankingDate.toString())
+                                        .valueDate(String.valueOf(cobDate))
                                         .loanContractId(loan.getLoanAccount())
                                         .isFuture(false)
                                         .isCrossCurrency(false)
