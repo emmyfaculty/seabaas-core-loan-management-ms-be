@@ -561,7 +561,7 @@ public class EODLoanRepaymentService {
                                         "Insufficient balance in customer account %s | balance %.2f",
                                         loan.getRepaymentAcct(), account.getAvailableBalance()));
 
-                                placeLiensForLoanOutstanding(totalOwed, coreBankingDate, loan, schedule);
+                                placeLiensForLoanOutstanding(totalOwed, cobDate, loan, schedule);
                         } else {
 
                                 repaymentResult.setTotalRepaymentAmount(totalOwed);
