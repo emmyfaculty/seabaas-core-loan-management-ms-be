@@ -447,7 +447,7 @@ public class EODInterestAccrualService {
                                                                                                 &&
                                                                                                 (schedule.getDueDate()
                                                                                                                 .isBefore(eodLogDataDtoTemplate
-                                                                                                                                .getCoreBankingDate())
+                                                                                                                                .getCobDate())
                                                                                                                 ||
                                                                                                                 schedule.getDueDate()
                                                                                                                                 .equals(eodLogDataDtoTemplate
