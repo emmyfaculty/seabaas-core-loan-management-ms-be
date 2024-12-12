@@ -1110,7 +1110,7 @@ public class EODOverdraftService {
         }
 
         private AccrualTransactionProcessingResult postJournalInterestAccrual(OverdraftContractModel overdraft,
-                        BigDecimal amount, List<LocalDate> datesAccruedFor, LocalDate coreBankingDate) throws Exception {
+                        BigDecimal amount, List<LocalDate> datesAccruedFor, LocalDate cobDate) throws Exception {
 
                 List<TransactionJournalDto.CreditEntries> creditEntries = new ArrayList<>();
                 List<TransactionJournalDto.DebitEntries> debitEntries = new ArrayList<>();
