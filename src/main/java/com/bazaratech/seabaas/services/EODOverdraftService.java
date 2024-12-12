@@ -156,7 +156,7 @@ public class EODOverdraftService {
                 // check for expired overdraft contracts and set to expired
                 for (OverdraftContractModel overdraftContract : activeOverdraftContracts) {
                         if (overdraftContract.getExpiryDate() != null
-                                        && overdraftContract.getExpiryDate().isBefore(eodRunTriggerDtoAccrual.getCoreBankingDate())) {
+                                        && overdraftContract.getExpiryDate().isBefore(eodRunTriggerDtoAccrual.getCobDate())) {
                                 overdraftContract.setStatus(OverdraftContractStatus.EXPIRED);
                                 overdraftContractRepository.save(overdraftContract);
 
