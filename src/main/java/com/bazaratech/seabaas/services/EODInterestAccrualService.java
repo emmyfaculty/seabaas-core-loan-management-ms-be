@@ -1115,7 +1115,7 @@ public class EODInterestAccrualService {
                         EODAccrualRecordModel eodAccrualRecord = new EODAccrualRecordModel();
                         eodAccrualRecord.setLoanId(loan.getLoanId());
                         eodAccrualRecord.setRepaymentScheduleId(null);
-                        eodAccrualRecord.setAccrualDate(eodLogDataDto.getCoreBankingDate());
+                        eodAccrualRecord.setAccrualDate(eodLogDataDto.getCobDate());
                         eodAccrualRecord.setAmount(totalInterestAccrued);
                         eodAccrualRecord.setStatus(EODStatusEnum.Failed);
                         eodAccrualRecord.setDescription(
@@ -1194,7 +1194,7 @@ public class EODInterestAccrualService {
                                                         : loan.getDisburseDate().toLocalDateTime().toLocalDate();
 
                         // We should trigger from core-banking start date
-                        LocalDate accrualDate = eodLogDataDto.getCoreBankingDate();
+                        LocalDate accrualDate = eodLogDataDto.getCobDate();
 
                         // If the accrual start date passed in is in the past... return
                         Long daysToAccrue = Math.max(ChronoUnit.DAYS.between(accrualStartDate,
