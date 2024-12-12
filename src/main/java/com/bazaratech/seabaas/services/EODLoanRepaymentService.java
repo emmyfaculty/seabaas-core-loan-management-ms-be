@@ -761,7 +761,7 @@ public class EODLoanRepaymentService {
 
                                                         if (totalPrincipalOwed.compareTo(BigDecimal.ZERO) > 0 && totalInterestOwed.compareTo(BigDecimal.ZERO) > 0) {
                                                                 result = postPrincipalAndInterestPaymentJournal(
-                                                                        loan, schedule, roundBigDecimalAmount(totalPrincipalOwed), roundBigDecimalAmount(totalInterestOwed), productResponseDto, coreBankingDate, false);
+                                                                        loan, schedule, roundBigDecimalAmount(totalPrincipalOwed), roundBigDecimalAmount(totalInterestOwed), productResponseDto, cobDate, false);
 
                                                         } else if (CommonUtil.bigDecimalFuzzyCompare(totalPrincipalOwed, BigDecimal.ZERO, BigDecimal.valueOf(0.01)) > 0) {
                                                                 result = postPrincipalPaymentJournal(
@@ -906,7 +906,7 @@ public class EODLoanRepaymentService {
                                                         principalPaid.compareTo(BigDecimal.ZERO) > 0) {
 
                                                         //TODO: Set Lien for the outstanding amount here
-                                                        placeLiensForLoanOutstanding(totalOwed, coreBankingDate, loan, schedule);
+                                                        placeLiensForLoanOutstanding(totalOwed, cobDate, loan, schedule);
 
                                                         schedule.setPaymentStatus(LoanRepaymentStatus.PARTIALLY_PAID);
                                                 }
