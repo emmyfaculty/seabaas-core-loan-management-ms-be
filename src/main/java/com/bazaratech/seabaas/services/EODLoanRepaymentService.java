@@ -571,7 +571,7 @@ public class EODLoanRepaymentService {
                                 //Apply set-off for relevant loans
 
                                 if(totalOwed.compareTo(customerAvailableBalance) > 0 && RepaymentAccountSourceEnum.CUSTOMER_OTHER_ACCOUNT.equals(loan.getRepaymentSource())) {
-                                        customerAvailableBalance = updateCustomerBalanceFromOtherSources(customerAvailableBalance, totalOwed, loan, schedule);
+                                        customerAvailableBalance = updateCustomerBalanceFromOtherSources(customerAvailableBalance, totalOwed, loan, schedule, cobDate);
                                 }
 
 
@@ -1502,7 +1502,7 @@ public class EODLoanRepaymentService {
                                 .currencyCode(loan.getCurrency())
                                 .approvedDate(getUTCDateTimeStampAt2AM())
                                 .initiatedDate(getUTCDateTimeStampAt2AM())
-                                .valueDate(coreBankingDate.toString())
+                                .valueDate(String.valueOf(cobDate))
                                 .loanContractId(loan.getLoanAccount())
                                 .isFuture(false)
                                 .isCrossCurrency(false)
