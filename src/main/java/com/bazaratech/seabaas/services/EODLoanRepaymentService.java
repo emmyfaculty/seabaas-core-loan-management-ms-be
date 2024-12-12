@@ -765,7 +765,7 @@ public class EODLoanRepaymentService {
 
                                                         } else if (CommonUtil.bigDecimalFuzzyCompare(totalPrincipalOwed, BigDecimal.ZERO, BigDecimal.valueOf(0.01)) > 0) {
                                                                 result = postPrincipalPaymentJournal(
-                                                                        loan, schedule, roundBigDecimalAmount(totalPrincipalOwed), productResponseDto, coreBankingDate);
+                                                                        loan, schedule, roundBigDecimalAmount(totalPrincipalOwed), productResponseDto, cobDate);
 
                                                         } else if (totalInterestOwed.compareTo(BigDecimal.ZERO) > 0) {
                                                                 result = postInterestPaymentJournal(
