@@ -722,7 +722,7 @@ public class EODOverdraftService {
 
         public OverdraftAccrualTransactionProcessingResult overdraftInterestAccrual(
                         OverdraftSessionModel overdraftSession, OverdraftContractModel overdraftContract,
-                        LocalDate coreBankingDate) {
+                        LocalDate cobDate) {
 
                 AccrualTransactionProcessingResult txnJournalProcessingResult = null;
 
