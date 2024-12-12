@@ -1439,7 +1439,7 @@ public class EODInterestAccrualService {
 
                         eodAccrualRecord.setLoanId(loan.getLoanId());
                         eodAccrualRecord.setRepaymentScheduleId(null);
-                        eodAccrualRecord.setAccrualDate(eodLogDataDto.getCoreBankingDate());
+                        eodAccrualRecord.setAccrualDate(eodLogDataDto.getCobDate());
                         eodAccrualRecord.setAmount(totalInterestAccrued);
                         eodAccrualRecord.setStatus(EODStatusEnum.Failed);
                         eodAccrualRecord.setDescription(
