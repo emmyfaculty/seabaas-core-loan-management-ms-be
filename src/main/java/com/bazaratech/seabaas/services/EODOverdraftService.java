@@ -340,7 +340,7 @@ public class EODOverdraftService {
                                 EODOverdraftLogObjectDto eodLogObjectDto = new EODOverdraftLogObjectDto();
 
                                 overdraftSessionModel = updateOverdraftTenorExpiryStateBasedOnRolloverSpecification(
-                                                overdraftSessionModel, eodLogDataDtoAccrual.getCoreBankingDate());
+                                                overdraftSessionModel, eodLogDataDtoAccrual.getCobDate());
 
                                 OverdraftContractModel overdraftContract = overdraftContractRepository
                                                 .findById(overdraftSessionModel.getOverdraftId()).orElse(null);
@@ -357,7 +357,7 @@ public class EODOverdraftService {
 
                                         OverdraftAccrualTransactionProcessingResult result = overdraftInterestAccrual(
                                                         overdraftSessionModel, overdraftContract,
-                                                        eodLogDataDtoAccrual.getCoreBankingDate());
+                                                        eodLogDataDtoAccrual.getCobDate());
 
                                         AccrualTransactionProcessingResult txnResult = result
                                                         .getTransactionProcessingResult();
@@ -384,7 +384,7 @@ public class EODOverdraftService {
                                                 eodOverdraftRecordmodel
                                                                 .setOverdraftContractId(overdraftContract.getId());
                                                 eodOverdraftRecordmodel.setAccrualDate(
-                                                                eodLogDataDtoAccrual.getCoreBankingDate());
+                                                                eodLogDataDtoAccrual.getCobDate());
                                                 eodOverdraftRecordmodel.setAmount(calculatedInterest);
                                                 eodOverdraftRecordmodel.setStatus(EODStatusEnum.Successful);
                                                 eodOverdraftRecordmodel.setDescription(successMessageLog);
@@ -427,7 +427,7 @@ public class EODOverdraftService {
                                         eodOverdraftRecordmodel
                                                         .setOverdraftContractId(overdraftSessionModel.getOverdraftId());
                                         eodOverdraftRecordmodel
-                                                        .setAccrualDate(eodLogDataDtoAccrual.getCoreBankingDate());
+                                                        .setAccrualDate(eodLogDataDtoAccrual.getCobDate());
                                         eodOverdraftRecordmodel.setAmount(BigDecimal.ZERO);
                                         eodOverdraftRecordmodel.setStatus(EODStatusEnum.Failed);
                                         eodOverdraftRecordmodel.setDescription(e.getLocalizedMessage());
