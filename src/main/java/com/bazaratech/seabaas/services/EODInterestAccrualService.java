@@ -729,7 +729,7 @@ public class EODInterestAccrualService {
 
                                 AccrualTransactionProcessingResult response = postInterestAccrualJournalPerProduct(
                                                 interestAccrualForProduct,
-                                                productResponseDto, eodRunTriggerDto.getCoreBankingDate());
+                                                productResponseDto, eodRunTriggerDto.getCobDate());
 
                                 if (response.getJournalResponseStatus() != null
                                                 && response.getJournalResponseStatus().is_posting_success()) {
