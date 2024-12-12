@@ -1902,7 +1902,7 @@ public class CommonUtil {
                         : oldestLoanSchedule.getDueDate();
 
                 if (performanceClassificationDate.isBefore(cobDate)) {
-                    dpd = (int) Math.max(ChronoUnit.DAYS.between(performanceClassificationDate, coreBankingDate), 1);
+                    dpd = (int) Math.max(ChronoUnit.DAYS.between(performanceClassificationDate, cobDate), 1);
                 }
 
                 PerformanceConfigurationModel performanceConfiguration = performanceConfigurationRepository
