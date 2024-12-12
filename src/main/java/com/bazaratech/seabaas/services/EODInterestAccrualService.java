@@ -451,7 +451,7 @@ public class EODInterestAccrualService {
                                                                                                                 ||
                                                                                                                 schedule.getDueDate()
                                                                                                                                 .equals(eodLogDataDtoTemplate
-                                                                                                                                                .getCoreBankingDate()))
+                                                                                                                                                .getCobDate()))
                                                                                                 &&
                                                                                                 (schedule.getPrincipal()
                                                                                                                 .add(schedule.getInterest()))
