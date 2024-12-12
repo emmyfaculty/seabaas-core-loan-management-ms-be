@@ -497,7 +497,7 @@ public class EODInterestAccrualService {
                                                                                         } else if (schedule
                                                                                                         .getGracePeriod()
                                                                                                         .isBefore(eodLogDataDtoTemplate
-                                                                                                                        .getCoreBankingDate())) {
+                                                                                                                        .getCobDate())) {
 
                                                                                                 schedule.setPaymentStatus(
                                                                                                                 LoanRepaymentStatus.LATE);
