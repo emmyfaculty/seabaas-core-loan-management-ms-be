@@ -703,16 +703,16 @@ public class EODOverdraftService {
 
                         // customer's account for interest and penalty...
                         overdraftService.collectOverdraftCapitalization(overdraftContractModel, thisActiveSession,
-                                        coreBankingDate);
+                                        cobDate);
 
-                        overdraftContractModel.setLastCapitalizationDate(coreBankingDate);
+                        overdraftContractModel.setLastCapitalizationDate(cobDate);
                         overdraftContractRepository.save(overdraftContractModel);
 
                         return String.format(
                                         "Overdraft Capitialization for - %s - contract on - %s: Capitalized interest .%2f - Month: %s",
                                         overdraftContractModel.getProductName(),
                                         overdraftContractModel.getAccountNumber(), interestToCapitalize,
-                                        coreBankingDate.getMonth());
+                                        cobDate.getMonth());
 
                 } else {
                         throw new NotFoundException("No active overdraft session found for this contract");
