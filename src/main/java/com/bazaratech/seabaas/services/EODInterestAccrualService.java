@@ -1741,6 +1741,7 @@ public class EODInterestAccrualService {
                 eodLogDataDtoTemplate.setTotalCount(totalCount);
                 eodLogDataDtoTemplate.setSortCode(eodRunTriggerDto.getSortCode());
                 eodLogDataDtoTemplate.setCoreBankingDate(eodRunTriggerDto.getCoreBankingDate());
+                eodLogDataDtoTemplate.setCobDate(eodRunTriggerDto.getCobDate());
                 eodLogDataDtoTemplate.setRetry(eodRunTriggerDto.isRetry());
 
                 eodLogDataDtoTemplate.setActivityId(eodRunTriggerDto.getActivityId());
