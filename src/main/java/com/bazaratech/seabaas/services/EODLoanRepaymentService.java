@@ -365,7 +365,7 @@ public class EODLoanRepaymentService {
         }
 
         private RepaymentProcessingResult processRepayment(LoanRepaymentScheduleModel schedule, String accessToken,
-                                                           ResponseEntity<AccountRetrieverResponseDto> accountDetails, Map<UUID, ProductResponseDto> inMemoryProductCache, LocalDate coreBankingDate) {
+                                                           ResponseEntity<AccountRetrieverResponseDto> accountDetails, Map<UUID, ProductResponseDto> inMemoryProductCache, LocalDate cobDate) {
 
                 // String eodStatus = EODStatusEnum.Failed.name(); //Set to failed by default
                 StringBuilder eodErrorMessage = new StringBuilder();
