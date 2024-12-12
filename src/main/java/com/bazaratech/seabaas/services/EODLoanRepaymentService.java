@@ -1255,7 +1255,7 @@ public class EODLoanRepaymentService {
 
         private RepaymentTransactionProcessingResult postInterestPaymentJournal(LoanModel loan,
                                                                                 LoanRepaymentScheduleModel loanRepaymentSchedule, BigDecimal amountPaid,
-                                                                                ProductResponseDto productResponseDto, LocalDate coreBankingDate) {
+                                                                                ProductResponseDto productResponseDto, LocalDate cobDate) {
 
                 log.info("EodActivitiesService | Processing interest payment for Approver branch [{}]",
                                 loan.getReviewerBranch());
