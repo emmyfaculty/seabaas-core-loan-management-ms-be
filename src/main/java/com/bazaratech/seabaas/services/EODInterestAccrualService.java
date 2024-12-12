@@ -71,6 +71,8 @@ import static com.bazaratech.seabaas.util.Constants.TRANSACTION_CATEGORY_SYSTEM;
 import static com.bazaratech.seabaas.util.Constants.TRANSACTION_SOURCE;
 import static com.bazaratech.seabaas.util.Constants.TRANSACTION_SUBSOURCE;
 import static com.bazaratech.seabaas.util.DateTimeUtil.getUTCDateTimeStamp;
+import static com.bazaratech.seabaas.util.DateTimeUtil.getUTCDateTimeStampAt2AM;
+
 import com.fasterxml.jackson.databind.ObjectMapper;
 
 /**
@@ -1902,8 +1904,8 @@ public class EODInterestAccrualService {
                                         .approvedByBranchCode(loan.getReviewerBranch())
                                         .thirdPartySource(SYSTEM_NAME)
                                         .currencyCode(loan.getCurrency())
-                                        .approvedDate(getUTCDateTimeStamp(1))
-                                        .initiatedDate(getUTCDateTimeStamp(1))
+                                        .approvedDate(getUTCDateTimeStampAt2AM())
+                                        .initiatedDate(getUTCDateTimeStampAt2AM())
                                         .valueDate(coreBankingDate.toString())
                                         .loanContractId(loan.getLoanAccount())
                                         .isFuture(false)
@@ -2033,8 +2035,8 @@ public class EODInterestAccrualService {
                                         .approvedByBranchCode("HQ")
                                         .thirdPartySource(SYSTEM_NAME)
                                         .currencyCode(productResponseDto.getResponseData().getCurrency())
-                                        .approvedDate(getUTCDateTimeStamp(1))
-                                        .initiatedDate(getUTCDateTimeStamp(1))
+                                        .approvedDate(getUTCDateTimeStampAt2AM())
+                                        .initiatedDate(getUTCDateTimeStampAt2AM())
                                         .valueDate(coreBankingDate.toString())
                                         // .loanContractId(loan.getLoanAccount())
                                         .isFuture(false)
@@ -2487,8 +2489,8 @@ public class EODInterestAccrualService {
                                         .approvedByBranchCode(loan.getReviewerBranch())
                                         .thirdPartySource(SYSTEM_NAME)
                                         .currencyCode(loan.getCurrency())
-                                        .approvedDate(getUTCDateTimeStamp(1))
-                                        .initiatedDate(getUTCDateTimeStamp(1))
+                                        .approvedDate(getUTCDateTimeStampAt2AM())
+                                        .initiatedDate(getUTCDateTimeStampAt2AM())
                                         .valueDate(coreBankingDate.toString())
                                         .loanContractId(loan.getLoanAccount())
                                         .isFuture(false)
@@ -2559,8 +2561,8 @@ public class EODInterestAccrualService {
                                                 .approvedByBranchCode("HQ")
                                                 .thirdPartySource(SYSTEM_NAME)
                                                 .currencyCode(productResponseDto.getResponseData().getCurrency())
-                                                .approvedDate(getUTCDateTimeStamp(1))
-                                                .initiatedDate(getUTCDateTimeStamp(1))
+                                                .approvedDate(getUTCDateTimeStampAt2AM())
+                                                .initiatedDate(getUTCDateTimeStampAt2AM())
                                                 .valueDate(coreBankingDate.toString())
                                                 // .loanContractId(loan.getLoanAccount())
                                                 .isFuture(false)
