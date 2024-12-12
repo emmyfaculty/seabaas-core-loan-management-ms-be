@@ -1060,7 +1060,7 @@ public class EODInterestAccrualService {
                                         if (scheduleForAccrual != null) {
                                                 eodAccrualRecord.setRepaymentScheduleId(scheduleForAccrual.getId());
                                         }
-                                        eodAccrualRecord.setAccrualDate(eodLogDataDto.getCoreBankingDate());
+                                        eodAccrualRecord.setAccrualDate(eodLogDataDto.getCobDate());
                                         eodAccrualRecord.setAmount(totalInterestAccrued);
                                         eodAccrualRecord.setStatus(EODStatusEnum.Failed);
                                         eodAccrualRecord.setDescription(
