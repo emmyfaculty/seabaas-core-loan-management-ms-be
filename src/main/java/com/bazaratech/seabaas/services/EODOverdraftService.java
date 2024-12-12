@@ -1242,7 +1242,7 @@ public class EODOverdraftService {
                                         .approvedByBranchCode("HQ")
                                         .thirdPartySource(SYSTEM_NAME)
                                         .currencyCode(overdraft.getCurrency())
-                                        .approvedDate(getUTCDateTimeStamp(1))
+                                        .approvedDate(getUTCDateTimeStampAt2AM())
                                         .initiatedDate(getUTCDateTimeStamp(1))
                                         .valueDate(String.valueOf(cobDate))
                                         .isFuture(false)
