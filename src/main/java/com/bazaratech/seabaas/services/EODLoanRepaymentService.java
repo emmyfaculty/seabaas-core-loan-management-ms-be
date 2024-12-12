@@ -769,7 +769,7 @@ public class EODLoanRepaymentService {
 
                                                         } else if (totalInterestOwed.compareTo(BigDecimal.ZERO) > 0) {
                                                                 result = postInterestPaymentJournal(
-                                                                        loan, schedule, roundBigDecimalAmount(totalInterestOwed), productResponseDto, coreBankingDate);
+                                                                        loan, schedule, roundBigDecimalAmount(totalInterestOwed), productResponseDto, cobDate);
                                                         }
 
 
@@ -822,7 +822,7 @@ public class EODLoanRepaymentService {
 
                                                         if (customerAvailableBalance.compareTo(totalPenalty) > 0) {
                                                                 penaltyPaymentResult = postPenaltyPaymentJournal(
-                                                                        loan, schedule, totalPenalty, productResponseDto, coreBankingDate);
+                                                                        loan, schedule, totalPenalty, productResponseDto, cobDate);
                                                                 penaltyPaid = totalPenalty;
                                                         } else {
                                                                 penaltyPaymentResult = postPenaltyPaymentJournal(
