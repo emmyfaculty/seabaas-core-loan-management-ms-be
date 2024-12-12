@@ -650,7 +650,7 @@ public class EODInterestAccrualService {
                         if (productResponseDto != null && penaltyAccrualForProduct.compareTo(BigDecimal.ZERO) > 0) {
 
                                 JournalResponseStatus response = postPenaltyAccrualJournalForProduct(productResponseDto,
-                                                penaltyAccrualForProduct, eodEODRunTriggerDto.getCoreBankingDate());
+                                                penaltyAccrualForProduct, eodEODRunTriggerDto.getCobDate());
 
                                 if (response != null && response.is_posting_success()) {
 
