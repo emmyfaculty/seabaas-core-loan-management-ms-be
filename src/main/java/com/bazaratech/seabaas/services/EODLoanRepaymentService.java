@@ -876,7 +876,7 @@ public class EODLoanRepaymentService {
                                                                 principalPaid = balanceAfterPenalty;
 
                                                                 result = postPrincipalPaymentJournal(
-                                                                        loan, schedule, roundBigDecimalAmount(balanceAfterPenalty), productResponseDto, coreBankingDate);
+                                                                        loan, schedule, roundBigDecimalAmount(balanceAfterPenalty), productResponseDto, cobDate);
                                                         }
 
                                                         if (result != null && result.getJournalResponseStatus() != null) {
