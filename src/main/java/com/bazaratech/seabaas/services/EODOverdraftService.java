@@ -782,7 +782,7 @@ public class EODOverdraftService {
                 // Add one to the core banking date so the list fetched is exclusive
                 // Also we don't want to accrue again for an already successful accrual date
                 List<LocalDate> eodDates = CommonUtil.getDatesBetween(lastSuccessfulAccrualDate.plusDays(1),
-                                coreBankingDate.plusDays(1));
+                                cobDate.plusDays(1));
 
                 if (eodDates.isEmpty()) {
                         return OverdraftAccrualTransactionProcessingResult.builder()
@@ -790,7 +790,7 @@ public class EODOverdraftService {
                                         .build();
 
                 //We only want to apply this logic is the eodDate being processed is the same as the core-banking date
-                } else if (eodDates.size() == 1 && eodDates.get(0).equals(coreBankingDate) && coreBankingDate.equals(LocalDate.now())) {
+                } else if (eodDates.size() == 1 && eodDates.get(0).equals(cobDate) && cobDate.equals(LocalDate.now())) {
 
                         // implementations for single day accrual
                         try {
@@ -809,11 +809,11 @@ public class EODOverdraftService {
                                 overdraftSession.setAccruedInterest(
                                                 overdraftSession.getAccruedInterest().add(dailyOverdraftInterest));
                                 overdraftSession.setDateUpdated(new Timestamp(System.currentTimeMillis()));
-                                overdraftSession.setLastEodDate(coreBankingDate);
+                                overdraftSession.setLastEodDate(cobDate);
 
                                 if (dailyOverdraftInterest.compareTo(BigDecimal.ZERO) > 0) {
                                         txnJournalProcessingResult = postJournalInterestAccrual(overdraftContract,
-                                                        dailyOverdraftInterest, eodDates, coreBankingDate);
+                                                        dailyOverdraftInterest, eodDates, cobDate);
 
                                         eodMessage.append(String.format(
                                                         "\nEod Overdraft Service | Accruing Interest for %s - %s | overdraft utilization %2f | interest rate: %2f | overdraft interest %2f | day accrued for %s",
@@ -843,7 +843,7 @@ public class EODOverdraftService {
 
                                                 try {
                                                         postPenaltyAccrualJournal(overdraftContract, penalInterest,
-                                                                        eodDates, coreBankingDate);
+                                                                        eodDates, cobDate);
 
                                                         eodMessage.append(String.format(
                                                                         "\nEod Overdraft Service | Accruing Penalty for %s - %s | overdraft utilization for penalty accrual .%2f | penal rate: .%2f | overdraft penalty .%2f | day accrued for %s",
@@ -873,8 +873,8 @@ public class EODOverdraftService {
                         BigDecimal closingOverdraftBalance = currentOverDraftBalance;
 
                         //If corebanking run date is not today, then we need to walk back and obtain the closing balance on that day
-                        if(!coreBankingDate.equals(LocalDate.now())) {
-                                closingOverdraftBalance = calculatedOverdraftClosingBalanceForDate(overdraftContract,  coreBankingDate, LocalDate.now(), closingOverdraftBalance);
+                        if(!cobDate.equals(LocalDate.now())) {
+                                closingOverdraftBalance = calculatedOverdraftClosingBalanceForDate(overdraftContract,  cobDate, LocalDate.now(), closingOverdraftBalance);
                         }
 
                         for (LocalDate eodDate : eodDates) {
@@ -892,7 +892,7 @@ public class EODOverdraftService {
                                 overdraftSession.setAccruedInterest(
                                                 overdraftSession.getAccruedInterest().add(overdraftInterest));
                                 overdraftSession.setDateUpdated(new Timestamp(System.currentTimeMillis()));
-                                overdraftSession.setLastEodDate(coreBankingDate);
+                                overdraftSession.setLastEodDate(cobDate);
 
                                 if (overdraftInterest.compareTo(BigDecimal.ZERO) > 0) {
 
@@ -964,13 +964,13 @@ public class EODOverdraftService {
                                 if(overdraftAccumulatedInterest.compareTo(BigDecimal.ZERO) > 0) {
                                         txnJournalProcessingResult = postJournalInterestAccrual(
                                                 overdraftContract,
-                                                overdraftAccumulatedInterest, eodDates, coreBankingDate);
+                                                overdraftAccumulatedInterest, eodDates, cobDate);
                                 }
 
                                 if (overdraftAccumulatedPenalty.compareTo(BigDecimal.ZERO) > 0) {
                                         postPenaltyAccrualJournal(overdraftContract,
                                                 overdraftAccumulatedPenalty,
-                                                eodDates, coreBankingDate);
+                                                eodDates, cobDate);
                                 }
                         } catch (Exception e) {
                                 log.error("Overdraft Session | Error processing overdraft contract accruals: ", e);
