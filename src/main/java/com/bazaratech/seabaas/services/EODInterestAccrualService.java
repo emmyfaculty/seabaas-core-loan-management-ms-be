@@ -866,9 +866,9 @@ public class EODInterestAccrualService {
                                         .filter(schedule -> (schedule.getScheduleStartDate()
                                                         .isBefore(eodLogDataDto.getCobDate()) &&
                                                         schedule.getDueDate()
-                                                                        .isAfter(eodLogDataDto.getCoreBankingDate())
+                                                                        .isAfter(eodLogDataDto.getCobDate())
                                                         || schedule.getDueDate()
-                                                                        .isEqual(eodLogDataDto.getCoreBankingDate()))
+                                                                        .isEqual(eodLogDataDto.getCobDate()))
                                                         || LoanRepaymentStatus.NOT_DUE
                                                                         .equals(schedule.getPaymentStatus()))
                                         .toList();
