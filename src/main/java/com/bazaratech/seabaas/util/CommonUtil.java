@@ -1883,7 +1883,7 @@ public class CommonUtil {
                         .collect(Collectors.toList());
     }
 
-    public void loanPerformance(LoanModel loan, LocalDate coreBankingDate) {
+    public void loanPerformance(LoanModel loan, LocalDate cobDate) {
 
         try {
 
