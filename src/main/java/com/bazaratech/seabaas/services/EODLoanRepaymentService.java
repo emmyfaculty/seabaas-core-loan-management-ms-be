@@ -867,7 +867,7 @@ public class EODLoanRepaymentService {
                                                                 interestPaid = balanceAfterPenalty;
 
                                                                 result = postInterestPaymentJournal(
-                                                                        loan, schedule, roundBigDecimalAmount(balanceAfterPenalty), productResponseDto, coreBankingDate);
+                                                                        loan, schedule, roundBigDecimalAmount(balanceAfterPenalty), productResponseDto, cobDate);
 
 
                                                                 //Let's take what we can from interest
