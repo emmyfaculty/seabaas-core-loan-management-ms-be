@@ -71,6 +71,8 @@ import static com.bazaratech.seabaas.util.Constants.TRANSACTION_CATEGORY_SYSTEM;
 import static com.bazaratech.seabaas.util.Constants.TRANSACTION_SOURCE;
 import static com.bazaratech.seabaas.util.Constants.TRANSACTION_SUBSOURCE;
 import static com.bazaratech.seabaas.util.DateTimeUtil.getUTCDateTimeStamp;
+import static com.bazaratech.seabaas.util.DateTimeUtil.getUTCDateTimeStampAt2AM;
+
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
@@ -1164,7 +1166,7 @@ public class EODOverdraftService {
                                         .approvedByBranchCode(branchCode)
                                         .thirdPartySource(SYSTEM_NAME)
                                         .currencyCode(overdraft.getCurrency())
-                                        .approvedDate(getUTCDateTimeStamp(1))
+                                        .approvedDate(getUTCDateTimeStampAt2AM())
                                         .initiatedDate(getUTCDateTimeStamp(1))
                                         .valueDate(String.valueOf(cobDate))
                                         .isFuture(false)
