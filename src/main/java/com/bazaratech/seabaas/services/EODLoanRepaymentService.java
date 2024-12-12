@@ -1349,7 +1349,7 @@ public class EODLoanRepaymentService {
         }
 
         private RepaymentTransactionProcessingResult postPrincipalPaymentJournal(LoanModel loan, LoanRepaymentScheduleModel loanRepaymentSchedule,
-                                                                                 BigDecimal principalAmount, ProductResponseDto productResponseDto, LocalDate coreBankingDate) {
+                                                                                 BigDecimal principalAmount, ProductResponseDto productResponseDto, LocalDate cobDate) {
 
                 List<TransactionJournalDto.CreditEntries> creditEntries = new ArrayList<>();
 
