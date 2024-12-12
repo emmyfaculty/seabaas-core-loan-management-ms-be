@@ -214,7 +214,7 @@ public class EODOverdraftService {
                                         }
 
                                         if (overdraftContract.getLastCapitalizationDate() != null
-                                                        && eodRunTriggerDtoCap.getCoreBankingDate()
+                                                        && eodRunTriggerDtoCap.getCobDate()
                                                                         .getMonth() == overdraftContract
                                                                                         .getLastCapitalizationDate()
                                                                                         .getMonth()) {
@@ -222,10 +222,10 @@ public class EODOverdraftService {
                                                 eodLogDataDtoCapitalization.setLogMessage(String.format(
                                                                 "EodActivitiesService | Overdraft Capitalization | Skipping for id:%s already procssed for %s",
                                                                 overdraftContract.getAccountNumber(),
-                                                                eodRunTriggerDtoCap.getCoreBankingDate().getMonth()));
+                                                                eodRunTriggerDtoCap.getCobDate().getMonth()));
                                         } else {
                                                 String message = overdraftCapitalisation(overdraftContract,
-                                                                eodRunTriggerDtoCap.getCoreBankingDate());
+                                                                eodRunTriggerDtoCap.getCobDate());
                                                 eodLogDataDtoCapitalization.setLogMessage(message);
                                         }
 
