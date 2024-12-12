@@ -1167,7 +1167,7 @@ public class EODOverdraftService {
                                         .thirdPartySource(SYSTEM_NAME)
                                         .currencyCode(overdraft.getCurrency())
                                         .approvedDate(getUTCDateTimeStampAt2AM())
-                                        .initiatedDate(getUTCDateTimeStamp(1))
+                                        .initiatedDate(getUTCDateTimeStampAt2AM())
                                         .valueDate(String.valueOf(cobDate))
                                         .isFuture(false)
                                         .isCrossCurrency(false)
