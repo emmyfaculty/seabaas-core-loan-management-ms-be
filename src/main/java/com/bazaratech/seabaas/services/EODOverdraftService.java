@@ -1187,7 +1187,7 @@ public class EODOverdraftService {
         }
 
         private void postPenaltyAccrualJournal(OverdraftContractModel overdraft, BigDecimal penalty,
-                        List<LocalDate> daysToAccrueFor, LocalDate coreBankingDate) {
+                        List<LocalDate> daysToAccrueFor, LocalDate cobDate) {
 
                 List<TransactionJournalDto.CreditEntries> creditEntries = new ArrayList<>();
                 List<TransactionJournalDto.DebitEntries> debitEntries = new ArrayList<>();
