@@ -477,7 +477,7 @@ public class EODInterestAccrualService {
                                                                                                                                         .getCobDate())
                                                                                                         || schedule.getDueDate()
                                                                                                                         .equals(eodLogDataDtoTemplate
-                                                                                                                                        .getCoreBankingDate()))
+                                                                                                                                        .getCobDate()))
                                                                                                         && schedule.getGracePeriod()
                                                                                                                         .isAfter(eodLogDataDtoTemplate
                                                                                                                                         .getCoreBankingDate())) {
