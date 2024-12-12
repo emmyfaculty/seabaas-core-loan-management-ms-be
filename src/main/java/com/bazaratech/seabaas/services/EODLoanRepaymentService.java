@@ -197,7 +197,7 @@ public class EODLoanRepaymentService {
                                                                                 token));
 
                                                         RepaymentProcessingResult repaymentResult = processRepayment(
-                                                                dueLoanRepayment, token, accountDetails, inMemoryProductCache, eodRunTriggerDto.getCoreBankingDate());
+                                                                dueLoanRepayment, token, accountDetails, inMemoryProductCache, eodRunTriggerDto.getCobDate());
 
                                                         EODRepaymentLogObjectDto eodLogObjectDto;
 
