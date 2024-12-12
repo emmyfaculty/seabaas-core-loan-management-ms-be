@@ -479,7 +479,7 @@ public class EODOverdraftService {
         }
 
         private OverdraftSessionModel updateOverdraftTenorExpiryStateBasedOnRolloverSpecification(
-                        OverdraftSessionModel overdraftSession, LocalDate coreBankingDate) {
+                        OverdraftSessionModel overdraftSession, LocalDate cobDate) {
 
                 try {
 
@@ -498,7 +498,7 @@ public class EODOverdraftService {
 
                         // check for overdraft tenor expiry and deal based on the rollover specification
                         if (overdraftSession.getDueDate() != null
-                                        && overdraftSession.getDueDate().isBefore(coreBankingDate)) {
+                                        && overdraftSession.getDueDate().isBefore(cobDate)) {
                                 // OverdraftContractModel overdraftContract = overdraftContractRepository
                                 // .getReferenceById(overdraftSession.getOverdraftId());
 
