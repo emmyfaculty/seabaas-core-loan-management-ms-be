@@ -2300,7 +2300,7 @@ public class EODInterestAccrualService {
                                 }
 
                                 BigDecimal daysPastDue = BigDecimal
-                                        .valueOf(Math.max(ChronoUnit.DAYS.between(penaltyAccrualStartDate, penaltyEodLogDataDto.getCoreBankingDate()), 1));
+                                        .valueOf(Math.max(ChronoUnit.DAYS.between(penaltyAccrualStartDate, penaltyEodLogDataDto.getCobDate()), 1));
 
                                 BigDecimal oldPenalty = schedule.getPenalty() != null ? schedule.getPenalty() : BigDecimal.ZERO;
 
@@ -2447,7 +2447,7 @@ public class EODInterestAccrualService {
         }
 
         private void postPenaltyAccrualJournal(LoanModel loan, BigDecimal penalty, String accessToken,
-                        AccountingEntryDto accountingEntry, LocalDate coreBankingDate) {
+                        AccountingEntryDto accountingEntry, LocalDate cobDate) {
 
                 List<TransactionJournalDto.CreditEntries> creditEntries = new ArrayList<>();
                 List<TransactionJournalDto.DebitEntries> debitEntries = new ArrayList<>();
