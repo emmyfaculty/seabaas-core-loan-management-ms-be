@@ -2492,7 +2492,7 @@ public class EODInterestAccrualService {
                                         .currencyCode(loan.getCurrency())
                                         .approvedDate(getUTCDateTimeStampAt2AM())
                                         .initiatedDate(getUTCDateTimeStampAt2AM())
-                                        .valueDate(coreBankingDate.toString())
+                                        .valueDate(String.valueOf(cobDate))
                                         .loanContractId(loan.getLoanAccount())
                                         .isFuture(false)
                                         .isCrossCurrency(false)
@@ -2513,7 +2513,7 @@ public class EODInterestAccrualService {
 
         private JournalResponseStatus postPenaltyAccrualJournalForProduct(ProductResponseDto productResponseDto,
                         BigDecimal penaltyForProduct,
-                        LocalDate coreBankingDate) {
+                        LocalDate cobDate) {
 
                 List<TransactionJournalDto.CreditEntries> creditEntries = new ArrayList<>();
                 List<TransactionJournalDto.DebitEntries> debitEntries = new ArrayList<>();
