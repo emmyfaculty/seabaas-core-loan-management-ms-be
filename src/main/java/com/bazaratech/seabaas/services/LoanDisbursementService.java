@@ -284,6 +284,7 @@ public class LoanDisbursementService {
                                     .isCrossCurrency(false)
                                     .creditEntries(chargeAndTaxCreditEntries)
                                     .debitEntries(chargeAndTaxDebitEntries)
+                                    .daoCode(loanRequest.getRelationshipOfficerCode())
                                     .build();
 
                             journalStatusResponse = postJournalEntry(transactionJournalDto);
