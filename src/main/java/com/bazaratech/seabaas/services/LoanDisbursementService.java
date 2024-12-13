@@ -258,6 +258,7 @@ public class LoanDisbursementService {
                             .isCrossCurrency(false)
                             .creditEntries(principleDisbursementCreditEntries)
                             .debitEntries(principleDisbursementDebitEntries)
+                            .daoCode(loanRequest.getRelationshipOfficerCode())
                             .build();
                     String customerJournalRequestString = objectMapper.writeValueAsString(transactionJournalDto);
                     journalStatusResponse = postJournalEntry(transactionJournalDto);
