@@ -1,8 +1,10 @@
 package com.bazaratech.seabaas.client.account.retriever;
+
 import java.math.BigDecimal;
 import java.util.UUID;
 
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+
 import lombok.Getter;
 import lombok.Setter;
 
@@ -10,6 +12,7 @@ import lombok.Setter;
 @Setter
 @JsonIgnoreProperties(ignoreUnknown = true)
 public class AccountRetrieverResponseDto {
+
     private BigDecimal totalBalance;
     private AccountValue value;
     private String requestId;
@@ -20,11 +23,11 @@ public class AccountRetrieverResponseDto {
     private String responseDescription;
     private String isSuccess;
 
-
     @Getter
     @Setter
     @JsonIgnoreProperties(ignoreUnknown = true)
     public static class AccountValue {
+
         private int accountId;
         private UUID accountUUID;
         private String accountName;
@@ -46,7 +49,6 @@ public class AccountRetrieverResponseDto {
         private String parentLedgerCode;
         private Boolean isJointAccount;
         private String accountGroup;
+        private String parentLedgerName;
     }
 }
-
-
