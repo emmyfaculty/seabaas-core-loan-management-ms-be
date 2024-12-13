@@ -1,6 +1,7 @@
 package com.bazaratech.seabaas.client.account.management;
 import java.util.UUID;
 
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import lombok.Getter;
 import lombok.Setter;
 
