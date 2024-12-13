@@ -201,11 +201,11 @@ public class EODInterestAccrualService {
                                                                                         &&
                                                                                         (schedule.getDueDate().isBefore(
                                                                                                         eodLogDataDtoTemplate
-                                                                                                                        .getCoreBankingDate())
+                                                                                                                        .getCobDate())
                                                                                                         ||
                                                                                                         schedule.getDueDate()
                                                                                                                         .equals(eodLogDataDtoTemplate
-                                                                                                                                        .getCoreBankingDate()))
+                                                                                                                                        .getCobDate()))
                                                                                         &&
                                                                                         (schedule.getPrincipal().add(
                                                                                                         schedule.getInterest()))
@@ -227,13 +227,13 @@ public class EODInterestAccrualService {
 
                                                                                 if ((schedule.getDueDate().isBefore(
                                                                                                 eodLogDataDtoTemplate
-                                                                                                                .getCoreBankingDate())
+                                                                                                                .getCobDate())
                                                                                                 || schedule.getDueDate()
                                                                                                                 .equals(eodLogDataDtoTemplate
-                                                                                                                                .getCoreBankingDate()))
+                                                                                                                                .getCobDate()))
                                                                                                 && schedule.getGracePeriod()
                                                                                                                 .isAfter(eodLogDataDtoTemplate
-                                                                                                                                .getCoreBankingDate())) {
+                                                                                                                                .getCobDate())) {
 
                                                                                         schedule.setPaymentStatus(
                                                                                                         LoanRepaymentStatus.DUE);
@@ -249,7 +249,7 @@ public class EODInterestAccrualService {
 
                                                                                 } else if (schedule.getGracePeriod()
                                                                                                 .isBefore(eodLogDataDtoTemplate
-                                                                                                                .getCoreBankingDate())) {
+                                                                                                                .getCobDate())) {
 
                                                                                         schedule.setPaymentStatus(
                                                                                                         LoanRepaymentStatus.LATE);
@@ -447,11 +447,11 @@ public class EODInterestAccrualService {
                                                                                                 &&
                                                                                                 (schedule.getDueDate()
                                                                                                                 .isBefore(eodLogDataDtoTemplate
-                                                                                                                                .getCoreBankingDate())
+                                                                                                                                .getCobDate())
                                                                                                                 ||
                                                                                                                 schedule.getDueDate()
                                                                                                                                 .equals(eodLogDataDtoTemplate
-                                                                                                                                                .getCoreBankingDate()))
+                                                                                                                                                .getCobDate()))
                                                                                                 &&
                                                                                                 (schedule.getPrincipal()
                                                                                                                 .add(schedule.getInterest()))
@@ -474,13 +474,13 @@ public class EODInterestAccrualService {
                                                                                         if ((schedule.getDueDate()
                                                                                                         .isBefore(
                                                                                                                         eodLogDataDtoTemplate
-                                                                                                                                        .getCoreBankingDate())
+                                                                                                                                        .getCobDate())
                                                                                                         || schedule.getDueDate()
                                                                                                                         .equals(eodLogDataDtoTemplate
-                                                                                                                                        .getCoreBankingDate()))
+                                                                                                                                        .getCobDate()))
                                                                                                         && schedule.getGracePeriod()
                                                                                                                         .isAfter(eodLogDataDtoTemplate
-                                                                                                                                        .getCoreBankingDate())) {
+                                                                                                                                        .getCobDate())) {
 
                                                                                                 schedule.setPaymentStatus(
                                                                                                                 LoanRepaymentStatus.DUE);
@@ -497,7 +497,7 @@ public class EODInterestAccrualService {
                                                                                         } else if (schedule
                                                                                                         .getGracePeriod()
                                                                                                         .isBefore(eodLogDataDtoTemplate
-                                                                                                                        .getCoreBankingDate())) {
+                                                                                                                        .getCobDate())) {
 
                                                                                                 schedule.setPaymentStatus(
                                                                                                                 LoanRepaymentStatus.LATE);
@@ -650,7 +650,7 @@ public class EODInterestAccrualService {
                         if (productResponseDto != null && penaltyAccrualForProduct.compareTo(BigDecimal.ZERO) > 0) {
 
                                 JournalResponseStatus response = postPenaltyAccrualJournalForProduct(productResponseDto,
-                                                penaltyAccrualForProduct, eodEODRunTriggerDto.getCoreBankingDate());
+                                                penaltyAccrualForProduct, eodEODRunTriggerDto.getCobDate());
 
                                 if (response != null && response.is_posting_success()) {
 
@@ -729,7 +729,7 @@ public class EODInterestAccrualService {
 
                                 AccrualTransactionProcessingResult response = postInterestAccrualJournalPerProduct(
                                                 interestAccrualForProduct,
-                                                productResponseDto, eodRunTriggerDto.getCoreBankingDate());
+                                                productResponseDto, eodRunTriggerDto.getCobDate());
 
                                 if (response.getJournalResponseStatus() != null
                                                 && response.getJournalResponseStatus().is_posting_success()) {
@@ -841,7 +841,7 @@ public class EODInterestAccrualService {
                                                         : loan.getDisburseDate().toLocalDateTime().toLocalDate();
 
                         // We should trigger from core-banking start date
-                        LocalDate accrualDate = eodLogDataDto.getCoreBankingDate();
+                        LocalDate accrualDate = eodLogDataDto.getCobDate();
 
                         // If the accrual start date passed in is in the past... return
                         Long daysToAccrue = Math.max(ChronoUnit.DAYS.between(accrualStartDate,
@@ -864,11 +864,11 @@ public class EODInterestAccrualService {
 
                         List<LoanRepaymentScheduleModel> loanSchedulesForAccrual = schedulesForLoan.stream()
                                         .filter(schedule -> (schedule.getScheduleStartDate()
-                                                        .isBefore(eodLogDataDto.getCoreBankingDate()) &&
+                                                        .isBefore(eodLogDataDto.getCobDate()) &&
                                                         schedule.getDueDate()
-                                                                        .isAfter(eodLogDataDto.getCoreBankingDate())
+                                                                        .isAfter(eodLogDataDto.getCobDate())
                                                         || schedule.getDueDate()
-                                                                        .isEqual(eodLogDataDto.getCoreBankingDate()))
+                                                                        .isEqual(eodLogDataDto.getCobDate()))
                                                         || LoanRepaymentStatus.NOT_DUE
                                                                         .equals(schedule.getPaymentStatus()))
                                         .toList();
@@ -993,7 +993,7 @@ public class EODInterestAccrualService {
                                                                         ACCRUAL_FLOOR_THRESHOLD)) > 0) {
                                                 txnJournalProcessingResult = postInterestAccrual(loan,
                                                                 finalAccruedInterest,
-                                                                productResponseDto, eodLogDataDto.getCoreBankingDate());
+                                                                productResponseDto, eodLogDataDto.getCobDate());
 
                                                 scheduleForAccrual.setInterestAccrued(
                                                                 scheduleForAccrual.getInterestAccrued() != null
@@ -1060,7 +1060,7 @@ public class EODInterestAccrualService {
                                         if (scheduleForAccrual != null) {
                                                 eodAccrualRecord.setRepaymentScheduleId(scheduleForAccrual.getId());
                                         }
-                                        eodAccrualRecord.setAccrualDate(eodLogDataDto.getCoreBankingDate());
+                                        eodAccrualRecord.setAccrualDate(eodLogDataDto.getCobDate());
                                         eodAccrualRecord.setAmount(totalInterestAccrued);
                                         eodAccrualRecord.setStatus(EODStatusEnum.Failed);
                                         eodAccrualRecord.setDescription(
@@ -1115,7 +1115,7 @@ public class EODInterestAccrualService {
                         EODAccrualRecordModel eodAccrualRecord = new EODAccrualRecordModel();
                         eodAccrualRecord.setLoanId(loan.getLoanId());
                         eodAccrualRecord.setRepaymentScheduleId(null);
-                        eodAccrualRecord.setAccrualDate(eodLogDataDto.getCoreBankingDate());
+                        eodAccrualRecord.setAccrualDate(eodLogDataDto.getCobDate());
                         eodAccrualRecord.setAmount(totalInterestAccrued);
                         eodAccrualRecord.setStatus(EODStatusEnum.Failed);
                         eodAccrualRecord.setDescription(
@@ -1194,7 +1194,7 @@ public class EODInterestAccrualService {
                                                         : loan.getDisburseDate().toLocalDateTime().toLocalDate();
 
                         // We should trigger from core-banking start date
-                        LocalDate accrualDate = eodLogDataDto.getCoreBankingDate();
+                        LocalDate accrualDate = eodLogDataDto.getCobDate();
 
                         // If the accrual start date passed in is in the past... return
                         Long daysToAccrue = Math.max(ChronoUnit.DAYS.between(accrualStartDate,
@@ -1210,7 +1210,7 @@ public class EODInterestAccrualService {
 
                         List<LoanRepaymentScheduleModel> loanSchedulesForAccrual = schedulesForLoan.stream()
                                         .filter(schedule -> schedule.getScheduleStartDate()
-                                                        .isBefore(eodLogDataDto.getCoreBankingDate())
+                                                        .isBefore(eodLogDataDto.getCobDate())
                                                         && LoanRepaymentStatus.NOT_DUE
                                                                         .equals(schedule.getPaymentStatus()))
                                         .toList();
@@ -1387,7 +1387,7 @@ public class EODInterestAccrualService {
                                         if (scheduleForAccrual != null) {
                                                 eodAccrualRecord.setRepaymentScheduleId(scheduleForAccrual.getId());
                                         }
-                                        eodAccrualRecord.setAccrualDate(eodLogDataDto.getCoreBankingDate());
+                                        eodAccrualRecord.setAccrualDate(eodLogDataDto.getCobDate());
                                         eodAccrualRecord.setAmount(totalInterestAccrued);
                                         eodAccrualRecord.setStatus(EODStatusEnum.Failed);
                                         eodAccrualRecord.setDescription(
@@ -1439,7 +1439,7 @@ public class EODInterestAccrualService {
 
                         eodAccrualRecord.setLoanId(loan.getLoanId());
                         eodAccrualRecord.setRepaymentScheduleId(null);
-                        eodAccrualRecord.setAccrualDate(eodLogDataDto.getCoreBankingDate());
+                        eodAccrualRecord.setAccrualDate(eodLogDataDto.getCobDate());
                         eodAccrualRecord.setAmount(totalInterestAccrued);
                         eodAccrualRecord.setStatus(EODStatusEnum.Failed);
                         eodAccrualRecord.setDescription(
@@ -1741,6 +1741,7 @@ public class EODInterestAccrualService {
                 eodLogDataDtoTemplate.setTotalCount(totalCount);
                 eodLogDataDtoTemplate.setSortCode(eodRunTriggerDto.getSortCode());
                 eodLogDataDtoTemplate.setCoreBankingDate(eodRunTriggerDto.getCoreBankingDate());
+                eodLogDataDtoTemplate.setCobDate(eodRunTriggerDto.getCobDate());
                 eodLogDataDtoTemplate.setRetry(eodRunTriggerDto.isRetry());
 
                 eodLogDataDtoTemplate.setActivityId(eodRunTriggerDto.getActivityId());
@@ -1814,7 +1815,7 @@ public class EODInterestAccrualService {
         }
 
         private AccrualTransactionProcessingResult postInterestAccrual(LoanModel loan,
-                        BigDecimal interestAccrued, ProductResponseDto productResponseDto, LocalDate coreBankingDate)
+                        BigDecimal interestAccrued, ProductResponseDto productResponseDto, LocalDate cobDate)
                         throws Exception {
 
                 List<CreditEntries> creditEntries = new ArrayList<>();
@@ -1906,7 +1907,7 @@ public class EODInterestAccrualService {
                                         .currencyCode(loan.getCurrency())
                                         .approvedDate(getUTCDateTimeStampAt2AM())
                                         .initiatedDate(getUTCDateTimeStampAt2AM())
-                                        .valueDate(coreBankingDate.toString())
+                                        .valueDate(String.valueOf(cobDate))
                                         .loanContractId(loan.getLoanAccount())
                                         .isFuture(false)
                                         .isCrossCurrency(false)
@@ -1946,7 +1947,7 @@ public class EODInterestAccrualService {
         }
 
         private AccrualTransactionProcessingResult postInterestAccrualJournalPerProduct(BigDecimal interestAccrued,
-                        ProductResponseDto productResponseDto, LocalDate coreBankingDate) throws Exception {
+                        ProductResponseDto productResponseDto, LocalDate cobDate) throws Exception {
 
                 List<CreditEntries> creditEntries = new ArrayList<>();
                 List<DebitEntries> debitEntries = new ArrayList<>();
@@ -2037,7 +2038,7 @@ public class EODInterestAccrualService {
                                         .currencyCode(productResponseDto.getResponseData().getCurrency())
                                         .approvedDate(getUTCDateTimeStampAt2AM())
                                         .initiatedDate(getUTCDateTimeStampAt2AM())
-                                        .valueDate(coreBankingDate.toString())
+                                        .valueDate(String.valueOf(cobDate))
                                         // .loanContractId(loan.getLoanAccount())
                                         .isFuture(false)
                                         .isCrossCurrency(false)
@@ -2118,12 +2119,12 @@ public class EODInterestAccrualService {
                                 LocalDate penaltyAccrualStartDate = penaltyAccrualRecordModel != null ? penaltyAccrualRecordModel.getAccrualDate().plusDays(1)
                                         : penaltyStartDate.plusDays(1);
                                 //Avoid negative interest accrual
-                                if (penaltyEodLogDataDto.getCoreBankingDate().isBefore(penaltyAccrualStartDate)) {
+                                if (penaltyEodLogDataDto.getCobDate().isBefore(penaltyAccrualStartDate)) {
                                         return;
                                 }
 
                                 BigDecimal daysPastDue = BigDecimal
-                                        .valueOf(Math.max(ChronoUnit.DAYS.between(penaltyAccrualStartDate, penaltyEodLogDataDto.getCoreBankingDate()), 1));
+                                        .valueOf(Math.max(ChronoUnit.DAYS.between(penaltyAccrualStartDate, penaltyEodLogDataDto.getCobDate()), 1));
 
                                 BigDecimal oldPenalty = schedule.getPenalty() != null ? schedule.getPenalty() : BigDecimal.ZERO;
 
@@ -2181,7 +2182,7 @@ public class EODInterestAccrualService {
                                         if (penalty.compareTo(BigDecimal.ZERO) > 0) {
                                                 // commented out for now
                                                 postPenaltyAccrualJournal(loan, penalty, accessToken, accountingEntry.get(),
-                                                        penaltyEodLogDataDto.getCoreBankingDate());
+                                                        penaltyEodLogDataDto.getCobDate());
 
                                                 String successMessageLog = String.format(
                                                         "Eod Interest Accrual Service | penalty accrual processed | Loan ID: %s | Penalty Accrued: %.2f  | Days to Accrue: %s | Penalty rate %.6f | repayment schedule %s",
@@ -2294,12 +2295,12 @@ public class EODInterestAccrualService {
                                         : penaltyStartDate.plusDays(1);
 
                                 //Avoid negative interest accrual
-                                if (penaltyEodLogDataDto.getCoreBankingDate().isBefore(penaltyAccrualStartDate)) {
+                                if (penaltyEodLogDataDto.getCobDate().isBefore(penaltyAccrualStartDate)) {
                                         return null;
                                 }
 
                                 BigDecimal daysPastDue = BigDecimal
-                                        .valueOf(Math.max(ChronoUnit.DAYS.between(penaltyAccrualStartDate, penaltyEodLogDataDto.getCoreBankingDate()), 1));
+                                        .valueOf(Math.max(ChronoUnit.DAYS.between(penaltyAccrualStartDate, penaltyEodLogDataDto.getCobDate()), 1));
 
                                 BigDecimal oldPenalty = schedule.getPenalty() != null ? schedule.getPenalty() : BigDecimal.ZERO;
 
@@ -2446,7 +2447,7 @@ public class EODInterestAccrualService {
         }
 
         private void postPenaltyAccrualJournal(LoanModel loan, BigDecimal penalty, String accessToken,
-                        AccountingEntryDto accountingEntry, LocalDate coreBankingDate) {
+                        AccountingEntryDto accountingEntry, LocalDate cobDate) {
 
                 List<TransactionJournalDto.CreditEntries> creditEntries = new ArrayList<>();
                 List<TransactionJournalDto.DebitEntries> debitEntries = new ArrayList<>();
@@ -2491,7 +2492,7 @@ public class EODInterestAccrualService {
                                         .currencyCode(loan.getCurrency())
                                         .approvedDate(getUTCDateTimeStampAt2AM())
                                         .initiatedDate(getUTCDateTimeStampAt2AM())
-                                        .valueDate(coreBankingDate.toString())
+                                        .valueDate(String.valueOf(cobDate))
                                         .loanContractId(loan.getLoanAccount())
                                         .isFuture(false)
                                         .isCrossCurrency(false)
@@ -2512,7 +2513,7 @@ public class EODInterestAccrualService {
 
         private JournalResponseStatus postPenaltyAccrualJournalForProduct(ProductResponseDto productResponseDto,
                         BigDecimal penaltyForProduct,
-                        LocalDate coreBankingDate) {
+                        LocalDate cobDate) {
 
                 List<TransactionJournalDto.CreditEntries> creditEntries = new ArrayList<>();
                 List<TransactionJournalDto.DebitEntries> debitEntries = new ArrayList<>();
@@ -2563,7 +2564,7 @@ public class EODInterestAccrualService {
                                                 .currencyCode(productResponseDto.getResponseData().getCurrency())
                                                 .approvedDate(getUTCDateTimeStampAt2AM())
                                                 .initiatedDate(getUTCDateTimeStampAt2AM())
-                                                .valueDate(coreBankingDate.toString())
+                                                .valueDate(String.valueOf(cobDate))
                                                 // .loanContractId(loan.getLoanAccount())
                                                 .isFuture(false)
                                                 .isCrossCurrency(false)

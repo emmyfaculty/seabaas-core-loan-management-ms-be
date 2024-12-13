@@ -1883,7 +1883,7 @@ public class CommonUtil {
                         .collect(Collectors.toList());
     }
 
-    public void loanPerformance(LoanModel loan, LocalDate coreBankingDate) {
+    public void loanPerformance(LoanModel loan, LocalDate cobDate) {
 
         try {
 
@@ -1901,8 +1901,8 @@ public class CommonUtil {
                         ? oldestLoanSchedule.getGracePeriod()
                         : oldestLoanSchedule.getDueDate();
 
-                if (performanceClassificationDate.isBefore(coreBankingDate)) {
-                    dpd = (int) Math.max(ChronoUnit.DAYS.between(performanceClassificationDate, coreBankingDate), 1);
+                if (performanceClassificationDate.isBefore(cobDate)) {
+                    dpd = (int) Math.max(ChronoUnit.DAYS.between(performanceClassificationDate, cobDate), 1);
                 }
 
                 PerformanceConfigurationModel performanceConfiguration = performanceConfigurationRepository

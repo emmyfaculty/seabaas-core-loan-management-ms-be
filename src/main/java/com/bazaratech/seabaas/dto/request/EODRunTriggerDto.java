@@ -40,4 +40,7 @@ public class EODRunTriggerDto {
     private boolean isRetry;
     @JsonFormat(shape = JsonFormat.Shape.ARRAY, pattern = "yyyy-MM-dd")
     private LocalDate coreBankingDate;
+
+    @JsonFormat(shape = JsonFormat.Shape.ARRAY, pattern = "yyyy-MM-dd")
+    private LocalDate cobDate;
 }

@@ -197,7 +197,7 @@ public class EODLoanRepaymentService {
                                                                                 token));
 
                                                         RepaymentProcessingResult repaymentResult = processRepayment(
-                                                                dueLoanRepayment, token, accountDetails, inMemoryProductCache, eodRunTriggerDto.getCoreBankingDate());
+                                                                dueLoanRepayment, token, accountDetails, inMemoryProductCache, eodRunTriggerDto.getCobDate());
 
                                                         EODRepaymentLogObjectDto eodLogObjectDto;
 
@@ -365,7 +365,7 @@ public class EODLoanRepaymentService {
         }
 
         private RepaymentProcessingResult processRepayment(LoanRepaymentScheduleModel schedule, String accessToken,
-                                                           ResponseEntity<AccountRetrieverResponseDto> accountDetails, Map<UUID, ProductResponseDto> inMemoryProductCache, LocalDate coreBankingDate) {
+                                                           ResponseEntity<AccountRetrieverResponseDto> accountDetails, Map<UUID, ProductResponseDto> inMemoryProductCache, LocalDate cobDate) {
 
                 // String eodStatus = EODStatusEnum.Failed.name(); //Set to failed by default
                 StringBuilder eodErrorMessage = new StringBuilder();
@@ -561,7 +561,7 @@ public class EODLoanRepaymentService {
                                         "Insufficient balance in customer account %s | balance %.2f",
                                         loan.getRepaymentAcct(), account.getAvailableBalance()));
 
-                                placeLiensForLoanOutstanding(totalOwed, coreBankingDate, loan, schedule);
+                                placeLiensForLoanOutstanding(totalOwed, cobDate, loan, schedule);
                         } else {
 
                                 repaymentResult.setTotalRepaymentAmount(totalOwed);
@@ -571,7 +571,7 @@ public class EODLoanRepaymentService {
                                 //Apply set-off for relevant loans
 
                                 if(totalOwed.compareTo(customerAvailableBalance) > 0 && RepaymentAccountSourceEnum.CUSTOMER_OTHER_ACCOUNT.equals(loan.getRepaymentSource())) {
-                                        customerAvailableBalance = updateCustomerBalanceFromOtherSources(customerAvailableBalance, totalOwed, loan, schedule);
+                                        customerAvailableBalance = updateCustomerBalanceFromOtherSources(customerAvailableBalance, totalOwed, loan, schedule, cobDate);
                                 }
 
 
@@ -738,7 +738,7 @@ public class EODLoanRepaymentService {
                                         try {
                                                 if (totalPenalty != null && totalPenalty.compareTo(BigDecimal.ZERO) > 0) {
                                                         RepaymentTransactionProcessingResult penaltyPaymentResult = postPenaltyPaymentJournal(
-                                                                loan, schedule, totalPenalty, productResponseDto, coreBankingDate);
+                                                                loan, schedule, totalPenalty, productResponseDto, cobDate);
 
 
                                                         if (penaltyPaymentResult != null && penaltyPaymentResult.getJournalResponseStatus() != null &&
@@ -761,15 +761,15 @@ public class EODLoanRepaymentService {
 
                                                         if (totalPrincipalOwed.compareTo(BigDecimal.ZERO) > 0 && totalInterestOwed.compareTo(BigDecimal.ZERO) > 0) {
                                                                 result = postPrincipalAndInterestPaymentJournal(
-                                                                        loan, schedule, roundBigDecimalAmount(totalPrincipalOwed), roundBigDecimalAmount(totalInterestOwed), productResponseDto, coreBankingDate, false);
+                                                                        loan, schedule, roundBigDecimalAmount(totalPrincipalOwed), roundBigDecimalAmount(totalInterestOwed), productResponseDto, cobDate, false);
 
                                                         } else if (CommonUtil.bigDecimalFuzzyCompare(totalPrincipalOwed, BigDecimal.ZERO, BigDecimal.valueOf(0.01)) > 0) {
                                                                 result = postPrincipalPaymentJournal(
-                                                                        loan, schedule, roundBigDecimalAmount(totalPrincipalOwed), productResponseDto, coreBankingDate);
+                                                                        loan, schedule, roundBigDecimalAmount(totalPrincipalOwed), productResponseDto, cobDate);
 
                                                         } else if (totalInterestOwed.compareTo(BigDecimal.ZERO) > 0) {
                                                                 result = postInterestPaymentJournal(
-                                                                        loan, schedule, roundBigDecimalAmount(totalInterestOwed), productResponseDto, coreBankingDate);
+                                                                        loan, schedule, roundBigDecimalAmount(totalInterestOwed), productResponseDto, cobDate);
                                                         }
 
 
@@ -822,11 +822,11 @@ public class EODLoanRepaymentService {
 
                                                         if (customerAvailableBalance.compareTo(totalPenalty) > 0) {
                                                                 penaltyPaymentResult = postPenaltyPaymentJournal(
-                                                                        loan, schedule, totalPenalty, productResponseDto, coreBankingDate);
+                                                                        loan, schedule, totalPenalty, productResponseDto, cobDate);
                                                                 penaltyPaid = totalPenalty;
                                                         } else {
                                                                 penaltyPaymentResult = postPenaltyPaymentJournal(
-                                                                        loan, schedule, customerAvailableBalance, productResponseDto, coreBankingDate);
+                                                                        loan, schedule, customerAvailableBalance, productResponseDto, cobDate);
                                                                 penaltyPaid = customerAvailableBalance;
                                                         }
 
@@ -860,14 +860,14 @@ public class EODLoanRepaymentService {
                                                                 principalPaid = partialPrincipalPayment;
 
                                                                 result = postPrincipalAndInterestPaymentJournal(loan, schedule,
-                                                                        roundBigDecimalAmount(partialPrincipalPayment), roundBigDecimalAmount(totalInterestOwed), productResponseDto, coreBankingDate, true);
+                                                                        roundBigDecimalAmount(partialPrincipalPayment), roundBigDecimalAmount(totalInterestOwed), productResponseDto, cobDate, true);
                                                                 //If no interest due to be paid take principal portion that is available
                                                         } else if (totalInterestOwed.compareTo(BigDecimal.ZERO) > 0) {
 
                                                                 interestPaid = balanceAfterPenalty;
 
                                                                 result = postInterestPaymentJournal(
-                                                                        loan, schedule, roundBigDecimalAmount(balanceAfterPenalty), productResponseDto, coreBankingDate);
+                                                                        loan, schedule, roundBigDecimalAmount(balanceAfterPenalty), productResponseDto, cobDate);
 
 
                                                                 //Let's take what we can from interest
@@ -876,7 +876,7 @@ public class EODLoanRepaymentService {
                                                                 principalPaid = balanceAfterPenalty;
 
                                                                 result = postPrincipalPaymentJournal(
-                                                                        loan, schedule, roundBigDecimalAmount(balanceAfterPenalty), productResponseDto, coreBankingDate);
+                                                                        loan, schedule, roundBigDecimalAmount(balanceAfterPenalty), productResponseDto, cobDate);
                                                         }
 
                                                         if (result != null && result.getJournalResponseStatus() != null) {
@@ -906,7 +906,7 @@ public class EODLoanRepaymentService {
                                                         principalPaid.compareTo(BigDecimal.ZERO) > 0) {
 
                                                         //TODO: Set Lien for the outstanding amount here
-                                                        placeLiensForLoanOutstanding(totalOwed, coreBankingDate, loan, schedule);
+                                                        placeLiensForLoanOutstanding(totalOwed, cobDate, loan, schedule);
 
                                                         schedule.setPaymentStatus(LoanRepaymentStatus.PARTIALLY_PAID);
                                                 }
@@ -936,7 +936,7 @@ public class EODLoanRepaymentService {
                 return repaymentResult;
         }
 
-        private BigDecimal updateCustomerBalanceFromOtherSources(BigDecimal customerAvailableBalance, BigDecimal totalOwed, LoanModel loan, LoanRepaymentScheduleModel loanRepaymentScheduleModel) {
+        private BigDecimal updateCustomerBalanceFromOtherSources(BigDecimal customerAvailableBalance, BigDecimal totalOwed, LoanModel loan, LoanRepaymentScheduleModel loanRepaymentScheduleModel, LocalDate cobDate) {
 
                 try {
                         String token = CommonUtil.getCurrentUserToken();
@@ -996,7 +996,7 @@ public class EODLoanRepaymentService {
                                                                 .currencyCode(loan.getCurrency())
                                                                 .approvedDate(getUTCDateTimeStampAt2AM())
                                                                 .initiatedDate(getUTCDateTimeStampAt2AM())
-                                                                .valueDate(getUTCDateTimeStamp())
+                                                                .valueDate(String.valueOf(cobDate))
                                                                 .loanContractId(loan.getLoanAccount())
                                                                 .isFuture(false)
                                                                 .isCrossCurrency(false)
@@ -1032,7 +1032,7 @@ public class EODLoanRepaymentService {
         }
 
 
-        private void placeLiensForLoanOutstanding(BigDecimal outstandingAmount, LocalDate coreBankingDate, LoanModel loan, LoanRepaymentScheduleModel schedule) {
+        private void placeLiensForLoanOutstanding(BigDecimal outstandingAmount, LocalDate cobDate, LoanModel loan, LoanRepaymentScheduleModel schedule) {
 
                 if(schedule.getLienId() == null) {
 
@@ -1041,7 +1041,7 @@ public class EODLoanRepaymentService {
                                 .lienAmount(outstandingAmount)
                                 .lienPurpose(String.format("Loan Repayment Recovery Lien for Loan %s on schedule %s", loan.getLoanAccount(), schedule.getId()))
                                 .requestedBy(SYSTEM_NAME)
-                                .transactionDate(coreBankingDate.toString())
+                                .transactionDate(String.valueOf(cobDate))
                                 .branchCode(loan.getRelationshipOfficerBranch())
                                 .build();
 
@@ -1103,6 +1103,7 @@ public class EODLoanRepaymentService {
                 eodLogDataDtoTemplate.setActivityId(eodRunTriggerDto.getActivityId());
                 eodLogDataDtoTemplate.setActivityName(activityName);
                 eodLogDataDtoTemplate.setCoreBankingDate(eodRunTriggerDto.getCoreBankingDate());
+                eodLogDataDtoTemplate.setCobDate(eodRunTriggerDto.getCobDate());
                 eodLogDataDtoTemplate.setRetry(eodRunTriggerDto.isRetry());
 
                 // Log EOD session start
@@ -1166,7 +1167,7 @@ public class EODLoanRepaymentService {
 
         }
 
-        private RepaymentTransactionProcessingResult postPenaltyPaymentJournal(LoanModel loan, LoanRepaymentScheduleModel loanRepaymentSchedule, BigDecimal penalty, ProductResponseDto productResponseDto, LocalDate coreBankingDate) {
+        private RepaymentTransactionProcessingResult postPenaltyPaymentJournal(LoanModel loan, LoanRepaymentScheduleModel loanRepaymentSchedule, BigDecimal penalty, ProductResponseDto productResponseDto, LocalDate cobDate) {
 
                 List<TransactionJournalDto.CreditEntries> creditEntries = new ArrayList<>();
 
@@ -1224,7 +1225,7 @@ public class EODLoanRepaymentService {
                                         .currencyCode(loan.getCurrency())
                                         .approvedDate(getUTCDateTimeStampAt2AM())
                                         .initiatedDate(getUTCDateTimeStampAt2AM())
-                                        .valueDate(coreBankingDate.toString())
+                                        .valueDate(String.valueOf(cobDate))
                                         .loanContractId(loan.getLoanAccount())
                                         .isFuture(false)
                                         .isCrossCurrency(false)
@@ -1254,7 +1255,7 @@ public class EODLoanRepaymentService {
 
         private RepaymentTransactionProcessingResult postInterestPaymentJournal(LoanModel loan,
                                                                                 LoanRepaymentScheduleModel loanRepaymentSchedule, BigDecimal amountPaid,
-                                                                                ProductResponseDto productResponseDto, LocalDate coreBankingDate) {
+                                                                                ProductResponseDto productResponseDto, LocalDate cobDate) {
 
                 log.info("EodActivitiesService | Processing interest payment for Approver branch [{}]",
                                 loan.getReviewerBranch());
@@ -1318,7 +1319,7 @@ public class EODLoanRepaymentService {
                                         .currencyCode(loan.getCurrency())
                                         .approvedDate(getUTCDateTimeStampAt2AM())
                                         .initiatedDate(getUTCDateTimeStampAt2AM())
-                                        .valueDate(coreBankingDate.toString())
+                                        .valueDate(String.valueOf(cobDate))
                                         .loanContractId(loan.getLoanAccount())
                                         .isFuture(false)
                                         .isCrossCurrency(false)
@@ -1348,7 +1349,7 @@ public class EODLoanRepaymentService {
         }
 
         private RepaymentTransactionProcessingResult postPrincipalPaymentJournal(LoanModel loan, LoanRepaymentScheduleModel loanRepaymentSchedule,
-                                                                                 BigDecimal principalAmount, ProductResponseDto productResponseDto, LocalDate coreBankingDate) {
+                                                                                 BigDecimal principalAmount, ProductResponseDto productResponseDto, LocalDate cobDate) {
 
                 List<TransactionJournalDto.CreditEntries> creditEntries = new ArrayList<>();
 
@@ -1395,7 +1396,7 @@ public class EODLoanRepaymentService {
                                         .currencyCode(loan.getCurrency())
                                         .approvedDate(getUTCDateTimeStampAt2AM())
                                         .initiatedDate(getUTCDateTimeStampAt2AM())
-                                        .valueDate(coreBankingDate.toString())
+                                        .valueDate(String.valueOf(cobDate))
                                         .loanContractId(loan.getLoanAccount())
                                         .isFuture(false)
                                         .isCrossCurrency(false)
@@ -1425,7 +1426,7 @@ public class EODLoanRepaymentService {
         }
 
         private RepaymentTransactionProcessingResult postPrincipalAndInterestPaymentJournal(LoanModel loan,
-                                                                                            LoanRepaymentScheduleModel loanRepaymentSchedule, BigDecimal principalAmount, BigDecimal interestAmount, ProductResponseDto productResponseDto, LocalDate coreBankingDate, boolean isPartialPayment) {
+                                                                                            LoanRepaymentScheduleModel loanRepaymentSchedule, BigDecimal principalAmount, BigDecimal interestAmount, ProductResponseDto productResponseDto, LocalDate cobDate, boolean isPartialPayment) {
 
                 List<TransactionJournalDto.CreditEntries> creditEntries = new ArrayList<>();
 
@@ -1501,7 +1502,7 @@ public class EODLoanRepaymentService {
                                 .currencyCode(loan.getCurrency())
                                 .approvedDate(getUTCDateTimeStampAt2AM())
                                 .initiatedDate(getUTCDateTimeStampAt2AM())
-                                .valueDate(coreBankingDate.toString())
+                                .valueDate(String.valueOf(cobDate))
                                 .loanContractId(loan.getLoanAccount())
                                 .isFuture(false)
                                 .isCrossCurrency(false)
