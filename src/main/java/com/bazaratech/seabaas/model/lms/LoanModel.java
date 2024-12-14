@@ -329,6 +329,9 @@ public class LoanModel implements LoanModelInterface, Serializable {
     @Column(name = "lm_relationship_officer_email")
     private String relationshipOfficerEmail;
 
+    @Column(name = "lm_relationship_officer_code")
+    private String relationshipOfficerCode;
+
     @Column(name = "lm_is_super_user")
     private Boolean superUser;
 

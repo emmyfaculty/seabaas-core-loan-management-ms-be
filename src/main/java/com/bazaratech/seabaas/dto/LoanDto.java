@@ -85,6 +85,7 @@ public class LoanDto {
     private String relationshipOfficer;
     private String relationshipOfficerName;
     private String relationshipOfficerEmail;
+    private String relationshipOfficerCode;
     private String reviewerComment;
     private Timestamp customStartDate;
     private String customTenor;

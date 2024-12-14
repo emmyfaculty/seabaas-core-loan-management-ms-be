@@ -1083,6 +1083,7 @@ public class CommonUtil {
         accountOpeningRequestDto.setFreezeCode(propConfigs.getFreezeCode());
         accountOpeningRequestDto
                 .setAccountCategory(BigDecimal.valueOf(Long.parseLong(propConfigs.getAccountCategory())));
+        accountOpeningRequestDto.setPrimaryRelationshipManager(loanModel.getRelationshipOfficerCode());
 
         populateAccountParentAndSubLedgerIds(loanModel, accountOpeningRequestDto);
 

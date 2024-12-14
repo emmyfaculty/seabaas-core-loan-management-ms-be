@@ -20,4 +20,7 @@ public class UpdateLoanRelationshipOfficerRequestDto {
 
     @NotNull(message = "Relationship Officer branch cannot be null")
     private String relationshipOfficerBranch;
+
+    @NotNull(message = "Relationship Officer code cannot be null")
+    private String relationshipOfficerCode;
 }
