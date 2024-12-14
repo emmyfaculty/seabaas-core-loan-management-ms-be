@@ -650,12 +650,12 @@ public class EODInterestAccrualService {
                         if (productResponseDto != null && penaltyAccrualForProduct.compareTo(BigDecimal.ZERO) > 0) {
 
                                 JournalResponseStatus response = postPenaltyAccrualJournalForProduct(productResponseDto,
+                                                                                                     
                                                 penaltyAccrualForProduct, eodEODRunTriggerDto.getCobDate());
 
                                 if (response != null && response.is_posting_success()) {
 
                                         journalPosted[0] = true;
-
 
                                         eodPenaltyRecordRepository.saveAll(penaltyAccrualResults
                                                         .stream()
@@ -2119,12 +2119,12 @@ public class EODInterestAccrualService {
                                 LocalDate penaltyAccrualStartDate = penaltyAccrualRecordModel != null ? penaltyAccrualRecordModel.getAccrualDate().plusDays(1)
                                         : penaltyStartDate.plusDays(1);
                                 //Avoid negative interest accrual
+
                                 if (penaltyEodLogDataDto.getCobDate().isBefore(penaltyAccrualStartDate)) {
                                         return;
                                 }
 
-                                BigDecimal daysPastDue = BigDecimal
-                                        .valueOf(Math.max(ChronoUnit.DAYS.between(penaltyAccrualStartDate, penaltyEodLogDataDto.getCobDate()), 1));
+                                BigDecimal daysPastDue = BigDecimal.valueOf(Math.max(ChronoUnit.DAYS.between(penaltyAccrualStartDate, penaltyEodLogDataDto.getCobDate()), 1));
 
                                 BigDecimal oldPenalty = schedule.getPenalty() != null ? schedule.getPenalty() : BigDecimal.ZERO;
 
@@ -2181,8 +2181,7 @@ public class EODInterestAccrualService {
 
                                         if (penalty.compareTo(BigDecimal.ZERO) > 0) {
                                                 // commented out for now
-                                                postPenaltyAccrualJournal(loan, penalty, accessToken, accountingEntry.get(),
-                                                        penaltyEodLogDataDto.getCobDate());
+                                                postPenaltyAccrualJournal(loan, penalty, accessToken, accountingEntry.get(), penaltyEodLogDataDto.getCobDate());
 
                                                 String successMessageLog = String.format(
                                                         "Eod Interest Accrual Service | penalty accrual processed | Loan ID: %s | Penalty Accrued: %.2f  | Days to Accrue: %s | Penalty rate %.6f | repayment schedule %s",
