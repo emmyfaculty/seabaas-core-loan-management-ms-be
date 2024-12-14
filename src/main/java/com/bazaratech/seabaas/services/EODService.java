@@ -178,7 +178,7 @@ public class EODService {
                         // run loan performance classification for all loans after all processes
                         CompletableFuture.runAsync(() -> {
                                 if(disbursedLoans != null){
-                                        disbursedLoans.forEach(loan -> commonUtil.loanPerformance(loan, eodRequestDto.get(0).getCoreBankingDate()));
+                                        disbursedLoans.forEach(loan -> commonUtil.loanPerformance(loan, eodRequestDto.get(0).getCobDate()));
                                 }
                         });
 

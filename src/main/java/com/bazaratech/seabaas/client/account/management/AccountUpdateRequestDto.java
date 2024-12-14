@@ -1,11 +1,12 @@
 package com.bazaratech.seabaas.client.account.management;
 
+import java.math.BigDecimal;
+
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.annotation.JsonProperty;
+
 import lombok.Getter;
 import lombok.Setter;
-
-import java.math.BigDecimal;
 
 @Getter
 @Setter
@@ -53,5 +54,17 @@ public class AccountUpdateRequestDto {
 
     @JsonProperty("hasOverDraft")
     private Boolean hasOverdraft;
+
+    @JsonProperty("parentLedgerId")
+    private String parentLedgerId;
+
+    @JsonProperty("parentLedgerName")
+    private String parentLedgerName;
+
+    @JsonProperty("parentLedgerCode")
+    private String parentLedgerCode;
+
+    @JsonProperty("newProductCode")
+    private String newProductCode;
 
 }

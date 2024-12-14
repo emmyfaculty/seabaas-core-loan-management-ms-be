@@ -2,6 +2,7 @@ package com.bazaratech.seabaas.util;
 
 import java.sql.Timestamp;
 import java.time.LocalDateTime;
+import java.time.ZoneOffset;
 import java.time.ZonedDateTime;
 import java.time.format.DateTimeFormatter;
 
@@ -29,5 +30,14 @@ public class DateTimeUtil {
     public static String getUTCDateTimeStamp(Timestamp timestamp) {
 
         return timestamp.toLocalDateTime().format(DATE_TIME_FORMATTER);
+    }
+
+    public static String getUTCDateTimeStampAt2AM(){
+        ZonedDateTime zonedDateTime = ZonedDateTime.now(ZoneOffset.UTC)
+                .withHour(2)
+                .withMinute(0)
+                .withSecond(0)
+                .withNano(0);
+        return zonedDateTime.format(DATE_TIME_FORMATTER);
     }
 }

@@ -147,4 +147,7 @@ public class AccountOpeningRequestDto {
 
     @JsonProperty("maxOneTimeDebit")
     private BigDecimal maxOneTimeDebit;
+
+    @JsonProperty("primaryRelationshipManager")
+    private String primaryRelationshipManager;
 }

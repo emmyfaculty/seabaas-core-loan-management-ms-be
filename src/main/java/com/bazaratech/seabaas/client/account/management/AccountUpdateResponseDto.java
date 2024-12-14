@@ -1,11 +1,13 @@
 package com.bazaratech.seabaas.client.account.management;
 import java.util.UUID;
 
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import lombok.Getter;
 import lombok.Setter;
 
 @Getter
 @Setter
+@JsonIgnoreProperties(ignoreUnknown = true)
 public class AccountUpdateResponseDto {
     private String requestId;
     private String errorMessage;
@@ -19,6 +21,7 @@ public class AccountUpdateResponseDto {
 
     @Getter
     @Setter
+    @JsonIgnoreProperties(ignoreUnknown = true)
     public class AccountValue {
         private String newAccountName;
         private String ledgerDescription;
