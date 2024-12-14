@@ -2543,6 +2543,7 @@ public class LoanService {
         loanModel.setRelationshipOfficer(relationshipOfficerRequestDto.getRelationshipOfficerId());
         loanModel.setRelationshipOfficerName(relationshipOfficerRequestDto.getRelationshipOfficerName());
         loanModel.setRelationshipOfficerBranch(relationshipOfficerRequestDto.getRelationshipOfficerBranch());
+        loanModel.setRelationshipOfficerCode(relationshipOfficerRequestDto.getRelationshipOfficerCode());
 
         loanRepository.save(loanModel);
 

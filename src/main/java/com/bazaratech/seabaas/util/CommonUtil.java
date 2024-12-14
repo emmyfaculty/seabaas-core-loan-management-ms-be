@@ -1,74 +1,39 @@
 package com.bazaratech.seabaas.util;
 
-import com.bazaratech.seabaas.client.account.management.AccountManagementClient;
-import com.bazaratech.seabaas.client.account.management.AccountUpdateRequestDto;
-import com.bazaratech.seabaas.client.account.management.AccountUpdateResponseDto;
-import com.bazaratech.seabaas.client.account.opening.AccountOpeningRequestDto;
-import com.bazaratech.seabaas.client.account.retriever.AccountRetrieverClient;
-import com.bazaratech.seabaas.client.account.retriever.AccountRetrieverResponseDto;
-import com.bazaratech.seabaas.client.customer.management.CustomerManagementClient;
-import com.bazaratech.seabaas.client.customer.management.CustomerProfileResponseDto;
-import com.bazaratech.seabaas.client.customer.management.CustomerProfileRetrieverService;
-import com.bazaratech.seabaas.client.customer.management.ProfileDto;
-import com.bazaratech.seabaas.client.dms.CollateralDocumentsClient;
-import com.bazaratech.seabaas.client.dms.CollateralResponseWrapper;
-import com.bazaratech.seabaas.client.product.RetrieveProductCreditFactoryDetails;
-import com.bazaratech.seabaas.client.user.DecodeDto;
-import com.bazaratech.seabaas.client.user.RetrieveAllUsersByPermissionService;
-import com.bazaratech.seabaas.client.user.RetrieveUserDetailsService;
-import com.bazaratech.seabaas.client.user.UserProfileDto;
-import com.bazaratech.seabaas.configs.PropConfigs;
-import com.bazaratech.seabaas.dto.*;
-import com.bazaratech.seabaas.dto.request.ImpactedLedgerDto;
-import com.bazaratech.seabaas.dto.response.LoanContractResponseBodyDto;
-import com.bazaratech.seabaas.dto.request.Personalization;
-import com.bazaratech.seabaas.dto.request.RequestBodyWrapperDto;
-import com.bazaratech.seabaas.dto.response.*;
-import com.bazaratech.seabaas.enums.*;
-import com.bazaratech.seabaas.enums.NotificationEventType;
-import com.bazaratech.seabaas.exceptions.*;
-import com.bazaratech.seabaas.model.lms.*;
-import com.bazaratech.seabaas.model.lms.AdditionalFacilityDetailsModel;
-import com.bazaratech.seabaas.model.lms.ConsumedPortfolioModel;
-import com.bazaratech.seabaas.model.lms.CustomerObligorLimitModel;
-import com.bazaratech.seabaas.model.lms.EmailNotification;
-import com.bazaratech.seabaas.model.lms.LoanActivityModel;
-import com.bazaratech.seabaas.model.lms.LoanAssetModel;
-import com.bazaratech.seabaas.model.lms.LoanModel;
-import com.bazaratech.seabaas.model.lms.LoanRepaymentScheduleModel;
-import com.bazaratech.seabaas.model.lms.LoanRequestModel;
-import com.bazaratech.seabaas.model.lms.LoanTranchModel;
-import com.bazaratech.seabaas.model.lms.OverdraftContractModel;
-import com.bazaratech.seabaas.model.lms.SupportingDocument;
-import com.bazaratech.seabaas.repository.lms.*;
-import com.bazaratech.seabaas.repository.lms.AdditionalFacilityDetailsRepo;
-import com.bazaratech.seabaas.repository.lms.ConsumedPortfolioRepo;
-import com.bazaratech.seabaas.repository.lms.CustomerObligorLimitRepository;
-import com.bazaratech.seabaas.repository.lms.EmailNotificationsRepository;
-import com.bazaratech.seabaas.repository.lms.LoanActivityRepository;
-import com.bazaratech.seabaas.repository.lms.LoanAssetRepository;
-import com.bazaratech.seabaas.repository.lms.LoanRepaymentScheduleRepository;
-import com.bazaratech.seabaas.repository.lms.LoanRepository;
-import com.bazaratech.seabaas.repository.lms.LoanRequestRepository;
-import com.bazaratech.seabaas.repository.lms.LoanTranchRepository;
-import com.bazaratech.seabaas.repository.lms.OverdraftContractRepository;
-import com.bazaratech.seabaas.repository.lms.SupportingDocumentRepository;
-import com.bazaratech.seabaas.services.ChargeService;
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.node.NullNode;
-import com.fasterxml.jackson.databind.node.ObjectNode;
-import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
-import com.google.gson.Gson;
-import com.google.gson.JsonElement;
-import com.google.gson.JsonObject;
-import com.google.gson.JsonPrimitive;
-import com.google.gson.JsonSyntaxException;
-import io.netty.util.internal.StringUtil;
-import jakarta.servlet.http.HttpServletRequest;
-import lombok.RequiredArgsConstructor;
-import lombok.extern.slf4j.Slf4j;
+import java.io.PrintWriter;
+import java.io.StringWriter;
+import java.math.BigDecimal;
+import java.math.RoundingMode;
+import java.sql.Timestamp;
+import java.text.DecimalFormat;
+import java.time.Duration;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.ZoneId;
+import java.time.format.DateTimeFormatter;
+import java.time.temporal.ChronoUnit;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collection;
+import java.util.Collections;
+import java.util.Comparator;
+import java.util.Date;
+import java.util.HashSet;
+import java.util.Iterator;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Optional;
+import java.util.Set;
+import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicReference;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
+
 import org.apache.commons.lang3.StringUtils;
 import org.jetbrains.annotations.Nullable;
 import org.json.JSONObject;
@@ -96,34 +61,114 @@ import org.springframework.web.client.ResourceAccessException;
 import org.springframework.web.context.request.RequestContextHolder;
 import org.springframework.web.context.request.ServletRequestAttributes;
 
-import java.io.PrintWriter;
-import java.io.StringWriter;
-import java.math.BigDecimal;
-import java.math.RoundingMode;
-import java.sql.Timestamp;
-import java.text.DecimalFormat;
-import java.time.Duration;
-import java.time.Instant;
-import java.time.LocalDate;
-import java.time.LocalDateTime;
-import java.time.ZoneId;
-import java.time.format.DateTimeFormatter;
-import java.time.temporal.ChronoUnit;
-import java.util.*;
-import java.util.concurrent.CompletableFuture;
-import java.util.concurrent.TimeUnit;
-import java.util.concurrent.atomic.AtomicReference;
-import java.util.stream.Collectors;
-import java.util.stream.Stream;
-
+import com.bazaratech.seabaas.client.account.management.AccountManagementClient;
+import com.bazaratech.seabaas.client.account.management.AccountUpdateRequestDto;
+import com.bazaratech.seabaas.client.account.management.AccountUpdateResponseDto;
+import com.bazaratech.seabaas.client.account.opening.AccountOpeningRequestDto;
+import com.bazaratech.seabaas.client.account.retriever.AccountRetrieverClient;
+import com.bazaratech.seabaas.client.account.retriever.AccountRetrieverResponseDto;
+import com.bazaratech.seabaas.client.customer.management.CustomerManagementClient;
+import com.bazaratech.seabaas.client.customer.management.CustomerProfileResponseDto;
+import com.bazaratech.seabaas.client.customer.management.CustomerProfileRetrieverService;
+import com.bazaratech.seabaas.client.customer.management.ProfileDto;
+import com.bazaratech.seabaas.client.dms.CollateralDocumentsClient;
+import com.bazaratech.seabaas.client.dms.CollateralResponseWrapper;
+import com.bazaratech.seabaas.client.product.RetrieveProductCreditFactoryDetails;
+import com.bazaratech.seabaas.client.user.DecodeDto;
+import com.bazaratech.seabaas.client.user.RetrieveAllUsersByPermissionService;
+import com.bazaratech.seabaas.client.user.RetrieveUserDetailsService;
+import com.bazaratech.seabaas.client.user.UserProfileDto;
+import com.bazaratech.seabaas.configs.PropConfigs;
+import com.bazaratech.seabaas.dto.AccountingEntryDto;
+import com.bazaratech.seabaas.dto.LoanDto;
+import com.bazaratech.seabaas.dto.LoanOutstandingBalanceDto;
+import com.bazaratech.seabaas.dto.LoanTermsDto;
+import com.bazaratech.seabaas.dto.ProductResponseDto;
+import com.bazaratech.seabaas.dto.SupportingDocumentDto;
+import com.bazaratech.seabaas.dto.request.ImpactedLedgerDto;
+import com.bazaratech.seabaas.dto.request.OverdraftContractDto;
+import com.bazaratech.seabaas.dto.request.Personalization;
+import com.bazaratech.seabaas.dto.request.RequestBodyWrapperDto;
+import com.bazaratech.seabaas.dto.response.ChargeResponseBodyDto;
+import com.bazaratech.seabaas.dto.response.DisbursementTrancheResponseDto;
+import com.bazaratech.seabaas.dto.response.LoanContractResponseBodyDto;
+import com.bazaratech.seabaas.dto.response.LoanContractResponseBodyWrapperDto;
+import com.bazaratech.seabaas.dto.response.LoanResponseBodyDto;
+import com.bazaratech.seabaas.dto.response.LoanResponseDto;
+import com.bazaratech.seabaas.dto.response.TaxResponseBodyDto;
+import com.bazaratech.seabaas.enums.AccountEventEnum;
+import com.bazaratech.seabaas.enums.DisbursementMethodEnum;
+import com.bazaratech.seabaas.enums.DisbursementStatusEnum;
+import com.bazaratech.seabaas.enums.EmailNotificationStatus;
+import com.bazaratech.seabaas.enums.LoanActivityState;
+import com.bazaratech.seabaas.enums.LoanCustomTenorPeriod;
+import com.bazaratech.seabaas.enums.LoanFilterRecordStatus;
+import com.bazaratech.seabaas.enums.LoanRepaymentFrequency;
+import com.bazaratech.seabaas.enums.LoanRepaymentStatus;
+import com.bazaratech.seabaas.enums.LoanRequestType;
+import com.bazaratech.seabaas.enums.LoanStatus;
+import com.bazaratech.seabaas.enums.LoanTenorPeriod;
+import com.bazaratech.seabaas.enums.LoanTypesEnum;
+import com.bazaratech.seabaas.enums.NotificationEventType;
+import com.bazaratech.seabaas.enums.PerfomanceConfigurationEnum;
+import com.bazaratech.seabaas.enums.RequestStatusEnum;
+import com.bazaratech.seabaas.enums.TranchMethodEnum;
+import com.bazaratech.seabaas.exceptions.AccountOperationException;
+import com.bazaratech.seabaas.exceptions.BadRequestException;
+import com.bazaratech.seabaas.exceptions.CustomerKYCException;
+import com.bazaratech.seabaas.exceptions.InsufficientFundsException;
+import com.bazaratech.seabaas.model.lms.AdditionalFacilityDetailsModel;
+import com.bazaratech.seabaas.model.lms.ConsumedPortfolioModel;
+import com.bazaratech.seabaas.model.lms.CustomerObligorLimitModel;
+import com.bazaratech.seabaas.model.lms.EmailNotification;
+import com.bazaratech.seabaas.model.lms.LoanActivityModel;
+import com.bazaratech.seabaas.model.lms.LoanAssetModel;
+import com.bazaratech.seabaas.model.lms.LoanModel;
+import com.bazaratech.seabaas.model.lms.LoanRepaymentScheduleModel;
+import com.bazaratech.seabaas.model.lms.LoanRequestModel;
+import com.bazaratech.seabaas.model.lms.LoanTranchModel;
+import com.bazaratech.seabaas.model.lms.OverdraftContractModel;
+import com.bazaratech.seabaas.model.lms.PerformanceConfigurationModel;
+import com.bazaratech.seabaas.model.lms.SupportingDocument;
+import com.bazaratech.seabaas.repository.lms.AdditionalFacilityDetailsRepo;
+import com.bazaratech.seabaas.repository.lms.ConsumedPortfolioRepo;
+import com.bazaratech.seabaas.repository.lms.CustomerObligorLimitRepository;
+import com.bazaratech.seabaas.repository.lms.EmailNotificationsRepository;
+import com.bazaratech.seabaas.repository.lms.LoanActivityRepository;
+import com.bazaratech.seabaas.repository.lms.LoanAssetRepository;
+import com.bazaratech.seabaas.repository.lms.LoanRepaymentScheduleRepository;
+import com.bazaratech.seabaas.repository.lms.LoanRepository;
+import com.bazaratech.seabaas.repository.lms.LoanRequestRepository;
+import com.bazaratech.seabaas.repository.lms.LoanTranchRepository;
+import com.bazaratech.seabaas.repository.lms.OverdraftContractRepository;
+import com.bazaratech.seabaas.repository.lms.PerfomanceConfigurationRepository;
+import com.bazaratech.seabaas.repository.lms.SupportingDocumentRepository;
+import com.bazaratech.seabaas.services.ChargeService;
 import static com.bazaratech.seabaas.services.LoanService.ACTIVE;
 import static com.bazaratech.seabaas.services.LoanService.APPROVED;
 import static com.bazaratech.seabaas.util.DateTimeUtil.getCurrentTimestamp;
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.NullNode;
+import com.fasterxml.jackson.databind.node.ObjectNode;
+import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
+import com.google.gson.Gson;
+import com.google.gson.JsonElement;
+import com.google.gson.JsonObject;
+import com.google.gson.JsonPrimitive;
+import com.google.gson.JsonSyntaxException;
+
+import io.netty.util.internal.StringUtil;
+import jakarta.servlet.http.HttpServletRequest;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 
 @Slf4j
 @Component
 @RequiredArgsConstructor
 public class CommonUtil {
+
     public static final int DAYS_IN_WEEK = 7;
     public static final int DAYS_IN_MONTH = 30;
     public static final int MONTHS_IN_QUARTER = 3;
@@ -167,8 +212,6 @@ public class CommonUtil {
     private final ConsumedPortfolioRepo consumedPortfolioRepo;
     private final AccountManagementClient accountManagementClient;
 
-
-
     public static Double formatValueToDecimalPrecision(BigDecimal value, String decimalPattern) {
         DecimalFormat decimalFormat = new DecimalFormat(decimalPattern);
         decimalFormat.setRoundingMode(RoundingMode.HALF_DOWN);
@@ -180,8 +223,8 @@ public class CommonUtil {
     }
 
     public void persistEmailNotifications(UUID loanId, UUID requestId, LoanStatus status, List<Personalization> recipientEmails,
-                                          NotificationEventType notificationEventType, JSONObject requestData,
-                                          ResponseEntity<JsonNode> response, String errors) {
+            NotificationEventType notificationEventType, JSONObject requestData,
+            ResponseEntity<JsonNode> response, String errors) {
         Collection<EmailNotification> emailNotificationSet = new HashSet<>();
         try {
             boolean isNotificationSentSuccessful = response.getStatusCode().is2xxSuccessful();
@@ -214,7 +257,7 @@ public class CommonUtil {
             List<AccountingEntryDto> accountingEntries, final AccountEventEnum accountEvent) {
         Optional<AccountingEntryDto> accountingEntryDto = accountingEntries.stream()
                 .filter(accountingEntry -> accountingEntry.getAccountEvent().name()
-                        .equalsIgnoreCase(accountEvent.name()))
+                .equalsIgnoreCase(accountEvent.name()))
                 .findFirst();
         return accountingEntryDto;
     }
@@ -278,7 +321,7 @@ public class CommonUtil {
     }
 
     public LoanRequestModel updateGateKeeperFields(UserProfileDto userProfile,
-                                                   LoanRequestModel loanRequestModel) {
+            LoanRequestModel loanRequestModel) {
         String branch = "HQ";
         if (!userProfile.getBranch_code().isEmpty()) {
             branch = extractBranchCode(userProfile.getBranch_code().get(0));
@@ -300,21 +343,26 @@ public class CommonUtil {
     }
 
     public static LocalDateTime getNextTrancheDisbursementDate(LoanRepaymentFrequency frequency, int i,
-                                                               LocalDate trancheDisbursementDate, Integer trancheTenorValue,
-                                                               LoanCustomTenorPeriod customTrancheTenorPeriod) {
+            LocalDate trancheDisbursementDate, Integer trancheTenorValue,
+            LoanCustomTenorPeriod customTrancheTenorPeriod) {
         return switch (frequency) {
-            case DAILY -> java.sql.Date.valueOf(trancheDisbursementDate.plusDays(i)).toLocalDate().atStartOfDay();
-            case WEEKLY -> java.sql.Date.valueOf(trancheDisbursementDate.plusWeeks(i)).toLocalDate().atStartOfDay();
-            case MONTHLY -> java.sql.Date.valueOf(trancheDisbursementDate.plusMonths(i)).toLocalDate().atStartOfDay();
+            case DAILY ->
+                java.sql.Date.valueOf(trancheDisbursementDate.plusDays(i)).toLocalDate().atStartOfDay();
+            case WEEKLY ->
+                java.sql.Date.valueOf(trancheDisbursementDate.plusWeeks(i)).toLocalDate().atStartOfDay();
+            case MONTHLY ->
+                java.sql.Date.valueOf(trancheDisbursementDate.plusMonths(i)).toLocalDate().atStartOfDay();
             case QUARTERLY ->
-                    java.sql.Date.valueOf(trancheDisbursementDate.plusMonths(i * 3L)).toLocalDate().atStartOfDay();
+                java.sql.Date.valueOf(trancheDisbursementDate.plusMonths(i * 3L)).toLocalDate().atStartOfDay();
             case BI_ANNUALLY ->
-                    java.sql.Date.valueOf(trancheDisbursementDate.plusMonths(i * 6L)).toLocalDate().atStartOfDay();
-            case ANNUALLY -> java.sql.Date.valueOf(trancheDisbursementDate.plusYears(i)).toLocalDate().atStartOfDay();
-            case CUSTOM -> java.sql.Date
-                    .valueOf(trancheDisbursementDate.plusDays((long) i
-                            * CommonUtil.convertCustomTenorToDays(customTrancheTenorPeriod) * trancheTenorValue))
-                    .toLocalDate().atStartOfDay();
+                java.sql.Date.valueOf(trancheDisbursementDate.plusMonths(i * 6L)).toLocalDate().atStartOfDay();
+            case ANNUALLY ->
+                java.sql.Date.valueOf(trancheDisbursementDate.plusYears(i)).toLocalDate().atStartOfDay();
+            case CUSTOM ->
+                java.sql.Date
+                .valueOf(trancheDisbursementDate.plusDays((long) i
+                * CommonUtil.convertCustomTenorToDays(customTrancheTenorPeriod) * trancheTenorValue))
+                .toLocalDate().atStartOfDay();
         };
     }
 
@@ -399,14 +447,14 @@ public class CommonUtil {
     }
 
     private static LoanTranchModel formulateTranchModel(LoanRequestModel loanRequest, double disbursementAmount,
-                                                        LoanTranchModel loanTranchModel,
-                                                        int trancheId, LocalDateTime nextTrancheDisbursementDate) {
+            LoanTranchModel loanTranchModel,
+            int trancheId, LocalDateTime nextTrancheDisbursementDate) {
 
         UserProfileDto userProfile = getCurrentUserProfile();
         String userFullname = String.format("%s %s", userProfile.getFirstname(), userProfile.getLastname());
         loanTranchModel.setScheduledDisbursementDate(nextTrancheDisbursementDate);
-        if ((loanRequest.getStatus().equals(LoanStatus.APPROVED) &&
-                !TranchMethodEnum.AdhocTranche.equals(loanRequest.getApplicableTranchMethod()))
+        if ((loanRequest.getStatus().equals(LoanStatus.APPROVED)
+                && !TranchMethodEnum.AdhocTranche.equals(loanRequest.getApplicableTranchMethod()))
                 || ((TranchMethodEnum.AdhocTranche.equals(loanRequest.getApplicableTranchMethod())
                 && trancheId == 1))) {
 
@@ -427,7 +475,7 @@ public class CommonUtil {
     }
 
     public LoanTermsDto determineLoanTerms(LoanTermsDto request, LoanModel loan,
-                                           LoanOutstandingBalanceDto loanOutstandingBalanceDto) {
+            LoanOutstandingBalanceDto loanOutstandingBalanceDto) {
 
         boolean isAtLeastOneLoanTermModified = false;
 
@@ -577,11 +625,11 @@ public class CommonUtil {
         for (LoanModel loanContract : loanContracts) {
             try {
                 String accessToken = CommonUtil.getCurrentUserToken();
-                ResponseEntity<AccountRetrieverResponseDto> accountdetails =
-                        accountRetrieverClient.fetchAccountDetails(loanContract.getLoanAccount(), CommonUtil.prependBearerToAccessToken(accessToken));
+                ResponseEntity<AccountRetrieverResponseDto> accountdetails
+                        = accountRetrieverClient.fetchAccountDetails(loanContract.getLoanAccount(), CommonUtil.prependBearerToAccessToken(accessToken));
 
-                if (accountdetails.getBody() == null || accountdetails.getBody().getValue() == null ||
-                        accountdetails.getBody().getValue().getAvailableBalance() == null) {
+                if (accountdetails.getBody() == null || accountdetails.getBody().getValue() == null
+                        || accountdetails.getBody().getValue().getAvailableBalance() == null) {
                     log.error("Exception occurred while processing the account balance for loan account [{}] . Account response is missing account balance attribute", loanContract.getLoanAccount());
 
                 }
@@ -596,10 +644,9 @@ public class CommonUtil {
     public static boolean hasAnyDueDisbursement(LoanRequestModel loanRequest) {
         return (loanRequest.getTranches().stream()
                 .anyMatch(disbursement -> (disbursement != null && disbursement.getScheduledDisbursementDate() != null
-                        &&
-                        (disbursement.getScheduledDisbursementDate().toLocalDate().isBefore(LocalDate.now())
-                                || disbursement.getScheduledDisbursementDate().toLocalDate().isEqual(LocalDate.now()))
-                        && disbursement.getDisbursementStatus().equals(DisbursementStatusEnum.PENDING))));
+                && (disbursement.getScheduledDisbursementDate().toLocalDate().isBefore(LocalDate.now())
+                || disbursement.getScheduledDisbursementDate().toLocalDate().isEqual(LocalDate.now()))
+                && disbursement.getDisbursementStatus().equals(DisbursementStatusEnum.PENDING))));
     }
 
     public static boolean isCorporateLoan(LoanTypesEnum loanType) {
@@ -740,12 +787,13 @@ public class CommonUtil {
         loanResponse.setSupportingDocuments(retrieveUploadedSupportingDoc(existingLoanRequest, token));
         loanResponse.setCharges(chargeService.getAllChargesByLoanIdOrRequestId(existingLoanRequest.getRequestId()));
 
-        if (LoanStatus.APPROVED.equals(existingLoanRequest.getStatus()))
+        if (LoanStatus.APPROVED.equals(existingLoanRequest.getStatus())) {
             loanResponse.setLoanContracts(getLoanContractResponseBodyWrapperDto(existingLoanRequest.getLoanId(), existingLoanRequest.getPrincipal(), getSumOfLoanContractsByCreditLine(existingLoanRequest.getLoanId())));
+        }
 
         try {
 
-            if(!skipCollateraObjects) {
+            if (!skipCollateraObjects) {
                 // Retrieve the loan asset list by request ID
                 List<LoanAssetModel> loanAssetList = loanAssetRepository
                         .findAllByRequestId(existingLoanRequest.getRequestId());
@@ -783,7 +831,7 @@ public class CommonUtil {
         try {
             Optional.ofNullable(additionalFacilityDetailsRepo.findByRequestId(existingLoanRequest.getRequestId()))
                     .ifPresent(list -> list.forEach(
-                            additionalDetails -> loanResponse.setAdditionalFacilityDetails(additionalDetails)));
+                    additionalDetails -> loanResponse.setAdditionalFacilityDetails(additionalDetails)));
         } catch (Exception e) {
             log.error("CommonUtil | getLoanResponseBodyDto | additionalFacilityDetailsRepo | Exception: {}",
                     e.getLocalizedMessage());
@@ -793,8 +841,8 @@ public class CommonUtil {
     }
 
     public static String retrieveDocumentUrl(UUID documentReferenceId, String token,
-                                             CollateralDocumentsClient collateralDocumentsClient) {
-        if(documentReferenceId != null) {
+            CollateralDocumentsClient collateralDocumentsClient) {
+        if (documentReferenceId != null) {
             ResponseEntity<CollateralResponseWrapper> collateralDetails = collateralDocumentsClient
                     .fetchCollaterals(documentReferenceId, token);
 
@@ -904,7 +952,7 @@ public class CommonUtil {
                         return body.getValue().getAvailableBalance();
                     })
                     .orElseThrow(() -> new AccountOperationException("Unable to fetch principal balance",
-                            HttpStatus.UNPROCESSABLE_ENTITY));
+                    HttpStatus.UNPROCESSABLE_ENTITY));
         } catch (HttpClientErrorException e) {
             throw new AccountOperationException("Client error when fetching account details: " + e.getMessage(),
                     HttpStatus.BAD_REQUEST);
@@ -987,7 +1035,7 @@ public class CommonUtil {
     }
 
     public static String generateUniqueLoanAccountNumber(LoanRequestModel existingLoanRequest,
-                                                         LoanRequestRepository loanRepository) {
+            LoanRequestRepository loanRepository) {
         while (true) {
             String loanAccountNumber = LoanAccountNumberGenerator
                     .generateLoanAccountNumber(existingLoanRequest.getDateCreated(),
@@ -1007,7 +1055,7 @@ public class CommonUtil {
     }
 
     public AccountOpeningRequestDto formulateAccountOpeningRequest(LoanRequestModel loanModel,
-                                                                   PropConfigs propConfigs) {
+            PropConfigs propConfigs) {
         AccountOpeningRequestDto accountOpeningRequestDto = new AccountOpeningRequestDto();
         accountOpeningRequestDto.setAccountNo(loanModel.getLoanAccount());
         accountOpeningRequestDto.setCustomerId(loanModel.getCustomerId());
@@ -1035,6 +1083,7 @@ public class CommonUtil {
         accountOpeningRequestDto.setFreezeCode(propConfigs.getFreezeCode());
         accountOpeningRequestDto
                 .setAccountCategory(BigDecimal.valueOf(Long.parseLong(propConfigs.getAccountCategory())));
+        accountOpeningRequestDto.setPrimaryRelationshipManager(loanModel.getRelationshipOfficerCode());
 
         populateAccountParentAndSubLedgerIds(loanModel, accountOpeningRequestDto);
 
@@ -1042,7 +1091,7 @@ public class CommonUtil {
     }
 
     private void populateAccountParentAndSubLedgerIds(LoanRequestModel loanModel,
-                                                      AccountOpeningRequestDto accountOpeningRequestDto) {
+            AccountOpeningRequestDto accountOpeningRequestDto) {
         try {
             ProductResponseDto product = productDetails.retrieveProductDetails(loanModel.getProductId());
 
@@ -1089,6 +1138,51 @@ public class CommonUtil {
             log.warn("CommonUtil | populateAccountParentAndSubLedgerIds | Exception: {}", ex.getLocalizedMessage());
 
         }
+    }
+
+    public AccountUpdateRequestDto populateAccountUpdateParentLedgersAndNewProductCode(OverdraftContractDto overdraftContractDto, AccountUpdateRequestDto accountUpdateRequestDto) {
+        try {
+            ProductResponseDto product = productDetails.retrieveProductDetails(overdraftContractDto.getProductId());
+
+            if (product != null && product.getResponseData() != null) {
+                accountUpdateRequestDto.setNewProductCode(product.getResponseData().getCode());
+
+                List<AccountingEntryDto> accountingEntries = product.getResponseData().getAccountingEntries();
+
+                if (accountingEntries != null) {
+                    AccountingEntryDto.Ledger overDraftMappingLedger = accountingEntries.stream()
+                            .filter(entry -> entry.getAccountEvent() == AccountEventEnum.OverdraftMapping)
+                            .flatMap(entry -> entry.getAccountingEntryLedgers().stream())
+                            .filter(ledger -> ledger.getType().equalsIgnoreCase("Debit"))
+                            .findFirst().orElse(null);
+
+                    if (overDraftMappingLedger.getParentLedgerId() != null) {
+                        accountUpdateRequestDto.setParentLedgerId(overDraftMappingLedger.getParentLedgerId().toString());
+
+                    }
+
+                    AccountRetrieverResponseDto.AccountValue account;
+
+                    ResponseEntity<AccountRetrieverResponseDto> accountDetails = accountRetrieverClient
+                            .fetchAccountDetails(overDraftMappingLedger.getAccountNumber(),
+                                    prependBearerToAccessToken(getCurrentUserToken()));
+
+                    account = accountDetails.getBody().getValue();
+
+                    accountUpdateRequestDto.setParentLedgerId(account.getParentLedgerId().toString());
+
+                    accountUpdateRequestDto.setParentLedgerCode(account.getParentLedgerCode());
+
+                    accountUpdateRequestDto.setParentLedgerName(account.getParentLedgerName());
+
+                }
+            }
+
+        } catch (Exception ex) {
+            log.warn("CommonUtil | populateAccountParentAndSubLedgerIds | Exception: {}", ex.getLocalizedMessage());
+
+        }
+        return accountUpdateRequestDto;
     }
 
     public ObjectNode getChangedFieldsV2(LoanDto original, LoanDto updated) throws JsonProcessingException {
@@ -1153,7 +1247,7 @@ public class CommonUtil {
 
     @Async("asyncTaskExecutor")
     public void logLoanActivities(UUID loanId, String state, String comment, UserProfileDto user,
-                                  String nextAction, LoanActivityRepository loanActivityRepository) {
+            String nextAction, LoanActivityRepository loanActivityRepository) {
         try {
             CompletableFuture.runAsync(() -> {
                 LoanActivityModel loanActivityModel = new LoanActivityModel();
@@ -1186,7 +1280,7 @@ public class CommonUtil {
     }
 
     public void customerWithinAllowedObligorLimit(LoanDto loanDto, BigDecimal obligorLimit,
-                                                  boolean isALoanBookingRequest) {
+            boolean isALoanBookingRequest) {
         String customerId = "";
         if (loanDto != null && loanDto.getCustomerId() != null) {
             customerId = loanDto.getCustomerId();
@@ -1229,7 +1323,7 @@ public class CommonUtil {
             OverdraftContractRepository overdraftContractRepository) {
 
         BigDecimal totalLoans = loanRepository.findByCustomerIdAndRequestStatusAndIsLoanRecord(
-                        customerId, RequestStatusEnum.ACTIVE, true).stream()
+                customerId, RequestStatusEnum.ACTIVE, true).stream()
                 .map(loan -> getPrincipalBalance(loan.getLoanAccount()))
                 .reduce(BigDecimal.ZERO, BigDecimal::add);
 
@@ -1250,18 +1344,23 @@ public class CommonUtil {
 
     public static Integer convertCustomTenorToDays(LoanCustomTenorPeriod customTenor) {
         return switch (customTenor) {
-            case DAYS -> DAY_VALUE;
-            case WEEKS -> DAYS_IN_WEEK;
-            case MONTHS -> DAYS_IN_MONTH;
-            case QUARTERS -> MONTHS_IN_QUARTER * DAYS_IN_MONTH;
-            case YEARS -> DAYS_IN_MONTH * MONTHS_IN_YEAR;
+            case DAYS ->
+                DAY_VALUE;
+            case WEEKS ->
+                DAYS_IN_WEEK;
+            case MONTHS ->
+                DAYS_IN_MONTH;
+            case QUARTERS ->
+                MONTHS_IN_QUARTER * DAYS_IN_MONTH;
+            case YEARS ->
+                DAYS_IN_MONTH * MONTHS_IN_YEAR;
         };
     }
 
     public boolean validatePortfolioLimit(ProductResponseDto product, LoanDto loan, boolean updateBalance) {
         boolean isValidationSuccess = true;
 
-        Optional<ConsumedPortfolioModel> portfolioModelOptional = consumedPortfolioRepo.findByProductIdAndStatus(loan.getProductId(),"ACTIVE");
+        Optional<ConsumedPortfolioModel> portfolioModelOptional = consumedPortfolioRepo.findByProductIdAndStatus(loan.getProductId(), "ACTIVE");
 
         if (portfolioModelOptional.isPresent()) {
             ConsumedPortfolioModel portfolioModel = portfolioModelOptional.get();
@@ -1271,10 +1370,11 @@ public class CommonUtil {
 
             BigDecimal newConsumedValue = portfolioModel.getConsumedValue();
             if (updateBalance) {
-                if (loan.getLoanRequestType().equals(LoanRequestType.RESTRUCTURING))
+                if (loan.getLoanRequestType().equals(LoanRequestType.RESTRUCTURING)) {
                     newConsumedValue = portfolioModel.getConsumedValue().add(loan.getDisburseAmount());
-                else
+                } else {
                     newConsumedValue = portfolioModel.getConsumedValue().add(loan.getPrincipal());
+                }
                 log.info("CommonUtil | validatePortfolioLimit | Product ID: {} | Loan Request Type: {} | Set portfolio Limit: {} | Consumed portfolio: {}",
                         loan.getProductId(), loan.getLoanRequestType(), portfolioLimit, portfolioModel.getConsumedValue());
             }
@@ -1298,7 +1398,6 @@ public class CommonUtil {
 
         return new BigDecimal(portfolioLimitStr);
     }
-
 
     public AdditionalFacilityDetailsModel associateAdditionalDetailsToLoan(
             AdditionalFacilityDetailsModel additionalFacilityDetails, UUID requestId) {
@@ -1337,7 +1436,6 @@ public class CommonUtil {
 
         int tenorInRepaymentFrequencyPeriod = 0;
 
-
         if (loanDetails.getRepaymentFrequency().equals(LoanRepaymentFrequency.CUSTOM)) {
             int customTenorValue = loanDetails.getCustomTenor();
 
@@ -1369,22 +1467,26 @@ public class CommonUtil {
 
         } else {
 
-
             switch (loanDetails.getTenorPeriod()) {
                 case HOURS -> {
                     switch (loanDetails.getRepaymentFrequency()) {
                         case DAILY ->
-                                tenorInRepaymentFrequencyPeriod = loanDetails.getTenorValue() / CommonUtil.HOURS_IN_DAY;
-                        case WEEKLY -> tenorInRepaymentFrequencyPeriod = loanDetails.getTenorValue()
-                                / (CommonUtil.DAYS_IN_WEEK * CommonUtil.HOURS_IN_DAY);
-                        case MONTHLY -> tenorInRepaymentFrequencyPeriod = loanDetails.getTenorValue()
-                                / (CommonUtil.DAYS_IN_MONTH * CommonUtil.HOURS_IN_DAY);
-                        case QUARTERLY -> tenorInRepaymentFrequencyPeriod = loanDetails.getTenorValue()
-                                / (CommonUtil.DAYS_IN_MONTH * CommonUtil.MONTHS_IN_QUARTER * CommonUtil.HOURS_IN_DAY);
-                        case BI_ANNUALLY -> tenorInRepaymentFrequencyPeriod = loanDetails.getTenorValue()
-                                / (CommonUtil.DAYS_IN_MONTH * CommonUtil.MONTHS_IN_HALF_YEAR * CommonUtil.HOURS_IN_DAY);
-                        case ANNUALLY -> tenorInRepaymentFrequencyPeriod = loanDetails.getTenorValue()
-                                / (CommonUtil.DAYS_IN_MONTH * CommonUtil.MONTHS_IN_YEAR * CommonUtil.HOURS_IN_DAY);
+                            tenorInRepaymentFrequencyPeriod = loanDetails.getTenorValue() / CommonUtil.HOURS_IN_DAY;
+                        case WEEKLY ->
+                            tenorInRepaymentFrequencyPeriod = loanDetails.getTenorValue()
+                                    / (CommonUtil.DAYS_IN_WEEK * CommonUtil.HOURS_IN_DAY);
+                        case MONTHLY ->
+                            tenorInRepaymentFrequencyPeriod = loanDetails.getTenorValue()
+                                    / (CommonUtil.DAYS_IN_MONTH * CommonUtil.HOURS_IN_DAY);
+                        case QUARTERLY ->
+                            tenorInRepaymentFrequencyPeriod = loanDetails.getTenorValue()
+                                    / (CommonUtil.DAYS_IN_MONTH * CommonUtil.MONTHS_IN_QUARTER * CommonUtil.HOURS_IN_DAY);
+                        case BI_ANNUALLY ->
+                            tenorInRepaymentFrequencyPeriod = loanDetails.getTenorValue()
+                                    / (CommonUtil.DAYS_IN_MONTH * CommonUtil.MONTHS_IN_HALF_YEAR * CommonUtil.HOURS_IN_DAY);
+                        case ANNUALLY ->
+                            tenorInRepaymentFrequencyPeriod = loanDetails.getTenorValue()
+                                    / (CommonUtil.DAYS_IN_MONTH * CommonUtil.MONTHS_IN_YEAR * CommonUtil.HOURS_IN_DAY);
 //                    case CUSTOM -> tenorInRepaymentFrequencyPeriod = loanDetails.getTenorValue()
 //                            * convertCustomTenorToDays(loanDetails.getCustomTenorDuration())
 //                            * loanDetails.getCustomTenor() * (CommonUtil.HOURS_IN_DAY);
@@ -1392,17 +1494,22 @@ public class CommonUtil {
                 }
                 case DAYS -> {
                     switch (loanDetails.getRepaymentFrequency()) {
-                        case DAILY -> tenorInRepaymentFrequencyPeriod = loanDetails.getTenorValue();
+                        case DAILY ->
+                            tenorInRepaymentFrequencyPeriod = loanDetails.getTenorValue();
                         case WEEKLY ->
-                                tenorInRepaymentFrequencyPeriod = loanDetails.getTenorValue() / CommonUtil.DAYS_IN_WEEK;
-                        case MONTHLY -> tenorInRepaymentFrequencyPeriod = loanDetails.getTenorValue()
-                                / (CommonUtil.DAYS_IN_WEEK * CommonUtil.WEEKS_IN_MONTH);
-                        case QUARTERLY -> tenorInRepaymentFrequencyPeriod = loanDetails.getTenorValue()
-                                / (CommonUtil.DAYS_IN_WEEK * CommonUtil.WEEKS_IN_MONTH * CommonUtil.MONTHS_IN_QUARTER);
-                        case BI_ANNUALLY -> tenorInRepaymentFrequencyPeriod = loanDetails.getTenorValue()
-                                / (CommonUtil.DAYS_IN_WEEK * CommonUtil.WEEKS_IN_MONTH * CommonUtil.MONTHS_IN_HALF_YEAR);
-                        case ANNUALLY -> tenorInRepaymentFrequencyPeriod = loanDetails.getTenorValue()
-                                / (CommonUtil.DAYS_IN_WEEK * CommonUtil.WEEKS_IN_MONTH * CommonUtil.MONTHS_IN_YEAR);
+                            tenorInRepaymentFrequencyPeriod = loanDetails.getTenorValue() / CommonUtil.DAYS_IN_WEEK;
+                        case MONTHLY ->
+                            tenorInRepaymentFrequencyPeriod = loanDetails.getTenorValue()
+                                    / (CommonUtil.DAYS_IN_WEEK * CommonUtil.WEEKS_IN_MONTH);
+                        case QUARTERLY ->
+                            tenorInRepaymentFrequencyPeriod = loanDetails.getTenorValue()
+                                    / (CommonUtil.DAYS_IN_WEEK * CommonUtil.WEEKS_IN_MONTH * CommonUtil.MONTHS_IN_QUARTER);
+                        case BI_ANNUALLY ->
+                            tenorInRepaymentFrequencyPeriod = loanDetails.getTenorValue()
+                                    / (CommonUtil.DAYS_IN_WEEK * CommonUtil.WEEKS_IN_MONTH * CommonUtil.MONTHS_IN_HALF_YEAR);
+                        case ANNUALLY ->
+                            tenorInRepaymentFrequencyPeriod = loanDetails.getTenorValue()
+                                    / (CommonUtil.DAYS_IN_WEEK * CommonUtil.WEEKS_IN_MONTH * CommonUtil.MONTHS_IN_YEAR);
 //                    case CUSTOM -> tenorInRepaymentFrequencyPeriod = loanDetails.getTenorValue()
 //                            * (convertCustomTenorToDays(loanDetails.getCustomTenorDuration())
 //                                    * loanDetails.getCustomTenor());
@@ -1412,16 +1519,20 @@ public class CommonUtil {
                 case WEEKS -> {
                     switch (loanDetails.getRepaymentFrequency()) {
                         case DAILY ->
-                                tenorInRepaymentFrequencyPeriod = loanDetails.getTenorValue() * CommonUtil.DAYS_IN_WEEK;
-                        case WEEKLY -> tenorInRepaymentFrequencyPeriod = loanDetails.getTenorValue();
+                            tenorInRepaymentFrequencyPeriod = loanDetails.getTenorValue() * CommonUtil.DAYS_IN_WEEK;
+                        case WEEKLY ->
+                            tenorInRepaymentFrequencyPeriod = loanDetails.getTenorValue();
                         case MONTHLY ->
-                                tenorInRepaymentFrequencyPeriod = loanDetails.getTenorValue() / CommonUtil.WEEKS_IN_MONTH;
-                        case QUARTERLY -> tenorInRepaymentFrequencyPeriod = loanDetails.getTenorValue()
-                                / (CommonUtil.WEEKS_IN_MONTH * CommonUtil.MONTHS_IN_QUARTER);
-                        case BI_ANNUALLY -> tenorInRepaymentFrequencyPeriod = loanDetails.getTenorValue()
-                                / (CommonUtil.WEEKS_IN_MONTH * CommonUtil.MONTHS_IN_HALF_YEAR);
-                        case ANNUALLY -> tenorInRepaymentFrequencyPeriod = loanDetails.getTenorValue()
-                                / (CommonUtil.WEEKS_IN_MONTH * CommonUtil.MONTHS_IN_YEAR);
+                            tenorInRepaymentFrequencyPeriod = loanDetails.getTenorValue() / CommonUtil.WEEKS_IN_MONTH;
+                        case QUARTERLY ->
+                            tenorInRepaymentFrequencyPeriod = loanDetails.getTenorValue()
+                                    / (CommonUtil.WEEKS_IN_MONTH * CommonUtil.MONTHS_IN_QUARTER);
+                        case BI_ANNUALLY ->
+                            tenorInRepaymentFrequencyPeriod = loanDetails.getTenorValue()
+                                    / (CommonUtil.WEEKS_IN_MONTH * CommonUtil.MONTHS_IN_HALF_YEAR);
+                        case ANNUALLY ->
+                            tenorInRepaymentFrequencyPeriod = loanDetails.getTenorValue()
+                                    / (CommonUtil.WEEKS_IN_MONTH * CommonUtil.MONTHS_IN_YEAR);
 //                    case CUSTOM -> tenorInRepaymentFrequencyPeriod = (loanDetails.getTenorValue()
 //                            * (convertCustomTenorToDays(loanDetails.getCustomTenorDuration())
 //                                    * loanDetails.getCustomTenor()))
@@ -1431,16 +1542,17 @@ public class CommonUtil {
                 case MONTHS -> {
                     switch (loanDetails.getRepaymentFrequency()) {
                         case DAILY ->
-                                tenorInRepaymentFrequencyPeriod = loanDetails.getTenorValue() * CommonUtil.DAYS_IN_MONTH;
+                            tenorInRepaymentFrequencyPeriod = loanDetails.getTenorValue() * CommonUtil.DAYS_IN_MONTH;
                         case WEEKLY ->
-                                tenorInRepaymentFrequencyPeriod = loanDetails.getTenorValue() * CommonUtil.WEEKS_IN_MONTH;
-                        case MONTHLY -> tenorInRepaymentFrequencyPeriod = loanDetails.getTenorValue();
+                            tenorInRepaymentFrequencyPeriod = loanDetails.getTenorValue() * CommonUtil.WEEKS_IN_MONTH;
+                        case MONTHLY ->
+                            tenorInRepaymentFrequencyPeriod = loanDetails.getTenorValue();
                         case QUARTERLY ->
-                                tenorInRepaymentFrequencyPeriod = loanDetails.getTenorValue() / CommonUtil.MONTHS_IN_QUARTER;
+                            tenorInRepaymentFrequencyPeriod = loanDetails.getTenorValue() / CommonUtil.MONTHS_IN_QUARTER;
                         case BI_ANNUALLY ->
-                                tenorInRepaymentFrequencyPeriod = loanDetails.getTenorValue() / CommonUtil.MONTHS_IN_HALF_YEAR;
+                            tenorInRepaymentFrequencyPeriod = loanDetails.getTenorValue() / CommonUtil.MONTHS_IN_HALF_YEAR;
                         case ANNUALLY ->
-                                tenorInRepaymentFrequencyPeriod = loanDetails.getTenorValue() / CommonUtil.MONTHS_IN_YEAR;
+                            tenorInRepaymentFrequencyPeriod = loanDetails.getTenorValue() / CommonUtil.MONTHS_IN_YEAR;
 //                    case CUSTOM -> tenorInRepaymentFrequencyPeriod = (loanDetails.getTenorValue()
 //                            * (convertCustomTenorToDays(loanDetails.getCustomTenorDuration())
 //                                    * loanDetails.getCustomTenor()))
@@ -1451,16 +1563,17 @@ public class CommonUtil {
                 case YEARS -> {
                     switch (loanDetails.getRepaymentFrequency()) {
                         case DAILY ->
-                                tenorInRepaymentFrequencyPeriod = loanDetails.getTenorValue() * CommonUtil.DAYS_IN_YEAR;
+                            tenorInRepaymentFrequencyPeriod = loanDetails.getTenorValue() * CommonUtil.DAYS_IN_YEAR;
                         case WEEKLY ->
-                                tenorInRepaymentFrequencyPeriod = loanDetails.getTenorValue() * CommonUtil.WEEKS_IN_YEAR;
+                            tenorInRepaymentFrequencyPeriod = loanDetails.getTenorValue() * CommonUtil.WEEKS_IN_YEAR;
                         case MONTHLY ->
-                                tenorInRepaymentFrequencyPeriod = loanDetails.getTenorValue() * CommonUtil.MONTHS_IN_YEAR;
+                            tenorInRepaymentFrequencyPeriod = loanDetails.getTenorValue() * CommonUtil.MONTHS_IN_YEAR;
                         case QUARTERLY ->
-                                tenorInRepaymentFrequencyPeriod = loanDetails.getTenorValue() / CommonUtil.QUARTERS_IN_YEAR;
+                            tenorInRepaymentFrequencyPeriod = loanDetails.getTenorValue() / CommonUtil.QUARTERS_IN_YEAR;
                         case BI_ANNUALLY ->
-                                tenorInRepaymentFrequencyPeriod = loanDetails.getTenorValue() / CommonUtil.HALFS_IN_YEAR;
-                        case ANNUALLY -> tenorInRepaymentFrequencyPeriod = loanDetails.getTenorValue();
+                            tenorInRepaymentFrequencyPeriod = loanDetails.getTenorValue() / CommonUtil.HALFS_IN_YEAR;
+                        case ANNUALLY ->
+                            tenorInRepaymentFrequencyPeriod = loanDetails.getTenorValue();
 //                    case CUSTOM -> tenorInRepaymentFrequencyPeriod = (loanDetails.getTenorValue()
 //                            * convertCustomTenorToDays(loanDetails.getCustomTenorDuration())
 //                            * loanDetails.getCustomTenor()) / CommonUtil.DAYS_IN_YEAR;
@@ -1489,8 +1602,8 @@ public class CommonUtil {
 
                         if (profileDtoOptional.isPresent()) {
                             ProfileDto profile = profileDtoOptional.get();
-                            notificationEmails = Collections.singletonList(CommonUtil.containsValidEmail(profile.getEmail()) ?
-                                    profile.getEmail() : CommonUtil.containsValidEmail(profile.getEmailAddress()) ? profile.getEmailAddress()
+                            notificationEmails = Collections.singletonList(CommonUtil.containsValidEmail(profile.getEmail())
+                                    ? profile.getEmail() : CommonUtil.containsValidEmail(profile.getEmailAddress()) ? profile.getEmailAddress()
                                     : CommonUtil.containsValidEmail(profile.getMailingAddress()) ? profile.getMailingAddress() : null);
                             return notificationEmails;
                         }
@@ -1508,7 +1621,7 @@ public class CommonUtil {
     }
 
     public static long getRemainingTenorInDays(LoanModel loanModel,
-                                               List<LoanRepaymentScheduleModel> repaymentScheduleModels) {
+            List<LoanRepaymentScheduleModel> repaymentScheduleModels) {
 
         Optional<LoanRepaymentScheduleModel> result = repaymentScheduleModels.stream()
                 .max(Comparator.comparing(LoanRepaymentScheduleModel::getDueDate));
@@ -1524,35 +1637,52 @@ public class CommonUtil {
     }
 
     public static int convertRemainingRepaymentFrequencyToTenorInDays(int remainingRepaymentPeriods,
-                                                                      LoanRepaymentFrequency repaymentFrequency, LoanCustomTenorPeriod customTenorDuration) {
+            LoanRepaymentFrequency repaymentFrequency, LoanCustomTenorPeriod customTenorDuration) {
         return switch (repaymentFrequency) {
-            case DAILY -> remainingRepaymentPeriods * CommonUtil.DAY_VALUE;
-            case WEEKLY -> remainingRepaymentPeriods * CommonUtil.DAYS_IN_WEEK;
-            case MONTHLY -> remainingRepaymentPeriods * CommonUtil.DAYS_IN_MONTH;
-            case QUARTERLY -> remainingRepaymentPeriods * CommonUtil.DAYS_IN_MONTH * CommonUtil.MONTHS_IN_QUARTER;
-            case BI_ANNUALLY -> remainingRepaymentPeriods * CommonUtil.DAYS_IN_MONTH * CommonUtil.MONTHS_IN_HALF_YEAR;
-            case ANNUALLY -> remainingRepaymentPeriods * CommonUtil.DAYS_IN_YEAR;
-            case CUSTOM -> remainingRepaymentPeriods * getCustomPeriodInDays(customTenorDuration);
+            case DAILY ->
+                remainingRepaymentPeriods * CommonUtil.DAY_VALUE;
+            case WEEKLY ->
+                remainingRepaymentPeriods * CommonUtil.DAYS_IN_WEEK;
+            case MONTHLY ->
+                remainingRepaymentPeriods * CommonUtil.DAYS_IN_MONTH;
+            case QUARTERLY ->
+                remainingRepaymentPeriods * CommonUtil.DAYS_IN_MONTH * CommonUtil.MONTHS_IN_QUARTER;
+            case BI_ANNUALLY ->
+                remainingRepaymentPeriods * CommonUtil.DAYS_IN_MONTH * CommonUtil.MONTHS_IN_HALF_YEAR;
+            case ANNUALLY ->
+                remainingRepaymentPeriods * CommonUtil.DAYS_IN_YEAR;
+            case CUSTOM ->
+                remainingRepaymentPeriods * getCustomPeriodInDays(customTenorDuration);
         };
     }
 
     public static int getCustomPeriodInDays(LoanCustomTenorPeriod customTenorDuration) {
         return switch (customTenorDuration) {
-            case DAYS -> CommonUtil.DAY_VALUE;
-            case WEEKS -> CommonUtil.DAYS_IN_WEEK;
-            case MONTHS -> CommonUtil.DAYS_IN_MONTH;
-            case QUARTERS -> CommonUtil.DAYS_IN_MONTH * CommonUtil.MONTHS_IN_QUARTER;
-            case YEARS -> CommonUtil.DAYS_IN_YEAR;
+            case DAYS ->
+                CommonUtil.DAY_VALUE;
+            case WEEKS ->
+                CommonUtil.DAYS_IN_WEEK;
+            case MONTHS ->
+                CommonUtil.DAYS_IN_MONTH;
+            case QUARTERS ->
+                CommonUtil.DAYS_IN_MONTH * CommonUtil.MONTHS_IN_QUARTER;
+            case YEARS ->
+                CommonUtil.DAYS_IN_YEAR;
         };
     }
 
     public static int getLoanTenorInDays(LoanTenorPeriod loanTenorPeriod) {
         return switch (loanTenorPeriod) {
-            case HOURS -> CommonUtil.HOURS_IN_DAY;
-            case DAYS -> CommonUtil.DAY_VALUE;
-            case WEEKS -> CommonUtil.DAYS_IN_WEEK;
-            case MONTHS -> CommonUtil.DAYS_IN_MONTH;
-            case YEARS -> CommonUtil.DAYS_IN_YEAR;
+            case HOURS ->
+                CommonUtil.HOURS_IN_DAY;
+            case DAYS ->
+                CommonUtil.DAY_VALUE;
+            case WEEKS ->
+                CommonUtil.DAYS_IN_WEEK;
+            case MONTHS ->
+                CommonUtil.DAYS_IN_MONTH;
+            case YEARS ->
+                CommonUtil.DAYS_IN_YEAR;
         };
     }
 
@@ -1600,10 +1730,10 @@ public class CommonUtil {
     }
 
     public static void validateCustomerKYCProfile(RequestBodyWrapperDto request,
-                                                  CustomerProfileRetrieverService customerProfileRetrieverService) {
+            CustomerProfileRetrieverService customerProfileRetrieverService) {
 
         if (!request.getLoan().getIsPlacement()) {
-            if(request.getLoan().getSkipCustomerKYCValidation()) {
+            if (request.getLoan().getSkipCustomerKYCValidation()) {
                 return;
             }
 
@@ -1665,9 +1795,9 @@ public class CommonUtil {
         repaymentStatuses.add(LoanRepaymentStatus.LATE);
         repaymentStatuses.add(LoanRepaymentStatus.PARTIALLY_PAID);
 
-        for(LoanRepaymentScheduleModel model : repaymentScheduleModelList) {
-            if (repaymentStatuses.contains(model.getPaymentStatus()) ||
-                    (!model.getPaymentStatus().equals(LoanRepaymentStatus.PAID) && model.getDueDate().isBefore(LocalDate.now()))) {
+        for (LoanRepaymentScheduleModel model : repaymentScheduleModelList) {
+            if (repaymentStatuses.contains(model.getPaymentStatus())
+                    || (!model.getPaymentStatus().equals(LoanRepaymentStatus.PAID) && model.getDueDate().isBefore(LocalDate.now()))) {
                 model.setPaymentStatus(repaymentStatus);
                 model.setDeleted(true);
                 repaymentScheduleRepository.save(model);
@@ -1707,9 +1837,9 @@ public class CommonUtil {
     }
 
     public static void releaseLock(String lockKey, String lockValue, RedisTemplate<String, String> redisTemplate) {
-        String luaScript = "if redis.call('get', KEYS[1]) == ARGV[1] then " +
-                "return redis.call('del', KEYS[1]) " +
-                "else return 0 end";
+        String luaScript = "if redis.call('get', KEYS[1]) == ARGV[1] then "
+                + "return redis.call('del', KEYS[1]) "
+                + "else return 0 end";
 
         try {
             redisTemplate.execute((RedisCallback<Long>) connection -> connection.eval(
@@ -1748,7 +1878,7 @@ public class CommonUtil {
                         return body;
                     })
                     .orElseThrow(() -> new AccountOperationException("Unable to fetch account details",
-                            HttpStatus.UNPROCESSABLE_ENTITY));
+                    HttpStatus.UNPROCESSABLE_ENTITY));
 
         } catch (HttpClientErrorException e) {
             throw new AccountOperationException("Client error when fetching account details: " + e.getMessage(),
@@ -1791,17 +1921,17 @@ public class CommonUtil {
         // If not approximately equal, do a regular compare
         return value1.compareTo(value2);
     }
-    
-    public static LocalDate getLocalDate(Timestamp timestamp){
+
+    public static LocalDate getLocalDate(Timestamp timestamp) {
         try {
             return timestamp.toInstant().atZone(ZoneId.systemDefault()).toLocalDate();
-        }catch (Exception e) {
+        } catch (Exception e) {
             throw new BadRequestException("Invalid date provided for a scheduled interest value date.");
         }
     }
 
-    public static void updateConsumedPortfolioLimit(LoanDto loan, ConsumedPortfolioRepo consumedPortfolioRepo){
-        Optional<ConsumedPortfolioModel> consumedPortfolioModel = consumedPortfolioRepo.findByProductIdAndStatus(loan.getProductId(),"ACTIVE");
+    public static void updateConsumedPortfolioLimit(LoanDto loan, ConsumedPortfolioRepo consumedPortfolioRepo) {
+        Optional<ConsumedPortfolioModel> consumedPortfolioModel = consumedPortfolioRepo.findByProductIdAndStatus(loan.getProductId(), "ACTIVE");
         if (consumedPortfolioModel.isPresent()) {
 
             ConsumedPortfolioModel portfolioModel = consumedPortfolioModel.get();
@@ -1839,7 +1969,7 @@ public class CommonUtil {
             }
 
             //Only close loan accounts if the loan account balance is equal to zero
-            if(bigDecimalFuzzyCompare(account.getAvailableBalance(), BigDecimal.ZERO, BigDecimal.valueOf(0.01)) <= 0) {
+            if (bigDecimalFuzzyCompare(account.getAvailableBalance(), BigDecimal.ZERO, BigDecimal.valueOf(0.01)) <= 0) {
                 loan.setStatus(LoanStatus.CLOSED_PAID_OFF);
                 loan.setApplicationStage(LoanActivityState.CLOSED);
                 loanRepository.save(loan);
@@ -1859,10 +1989,7 @@ public class CommonUtil {
                 // }
             } else {
 
-
             }
-
-
 
         } catch (Exception e) {
             log.error("EodActivitiesService | close paid off loan | Error setting account status to close : {}",
@@ -1870,20 +1997,26 @@ public class CommonUtil {
         }
 
     }
+
     public static List<PerfomanceConfigurationEnum> convertEnum(List<LoanFilterRecordStatus> loanStatuses) {
-        return loanStatuses == null ? new ArrayList<>() :
-                loanStatuses.stream()
+        return loanStatuses == null ? new ArrayList<>()
+                : loanStatuses.stream()
                         .map(state -> switch (state) {
-                            case PERFORMING -> PerfomanceConfigurationEnum.Performing;
-                            case NON_PERFORMING -> PerfomanceConfigurationEnum.NonPerforming;
-                            case CLOSED -> PerfomanceConfigurationEnum.CLOSED;
-                            case OVERDRAFT -> PerfomanceConfigurationEnum.Overdraft;
-                            default -> PerfomanceConfigurationEnum.Unclassified;
-                        })
+                    case PERFORMING ->
+                        PerfomanceConfigurationEnum.Performing;
+                    case NON_PERFORMING ->
+                        PerfomanceConfigurationEnum.NonPerforming;
+                    case CLOSED ->
+                        PerfomanceConfigurationEnum.CLOSED;
+                    case OVERDRAFT ->
+                        PerfomanceConfigurationEnum.Overdraft;
+                    default ->
+                        PerfomanceConfigurationEnum.Unclassified;
+                })
                         .collect(Collectors.toList());
     }
 
-    public void loanPerformance(LoanModel loan, LocalDate coreBankingDate) {
+    public void loanPerformance(LoanModel loan, LocalDate cobDate) {
 
         try {
 
@@ -1901,8 +2034,8 @@ public class CommonUtil {
                         ? oldestLoanSchedule.getGracePeriod()
                         : oldestLoanSchedule.getDueDate();
 
-                if (performanceClassificationDate.isBefore(coreBankingDate)) {
-                    dpd = (int) Math.max(ChronoUnit.DAYS.between(performanceClassificationDate, coreBankingDate), 1);
+                if (performanceClassificationDate.isBefore(cobDate)) {
+                    dpd = (int) Math.max(ChronoUnit.DAYS.between(performanceClassificationDate, cobDate), 1);
                 }
 
                 PerformanceConfigurationModel performanceConfiguration = performanceConfigurationRepository
@@ -1918,9 +2051,8 @@ public class CommonUtil {
                     loanRepository.save(loan);
                 }
 
-
             }
-        } catch(Exception ex) {
+        } catch (Exception ex) {
             log.error("Error processing loan performance classifications", ex);
         }
     }
