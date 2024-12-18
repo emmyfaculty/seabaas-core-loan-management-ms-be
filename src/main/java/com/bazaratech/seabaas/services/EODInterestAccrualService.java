@@ -2329,21 +2329,23 @@ public class EODInterestAccrualService {
                                                 return null;
                                         }
 
+                                        BigDecimal outstandingPrincipal = schedule.getPrincipal().subtract(schedule.getPrincipalPaid() != null ? schedule.getPrincipalPaid() : BigDecimal.ZERO);
+
                                         // penalty is calculated by suming up penal rate and interest rate
                                         BigDecimal penalRatePenalty = BigDecimal.valueOf(productResponseDto.getResponseData()
                                                         .getChargeAndTaxResponse().getInterestRate())
-                                                .multiply(schedule.getPrincipal().subtract(schedule.getPrincipalPaid()))
+                                                .multiply(outstandingPrincipal)
                                                 .multiply(daysPastDue)
                                                 .divide(BigDecimal.valueOf(100), 2, RoundingMode.HALF_DOWN)
-                                                .divide(BigDecimal.valueOf(360), 2, RoundingMode.HALF_DOWN); // Convert
+                                                .divide(BigDecimal.valueOf(360), 2, RoundingMode.HALF_DOWN);  // Convert
                                         // to daily
                                         // rate
 
                                         BigDecimal interestRatePenalty = penalRatePenalty.add(loan.getInterestRate()
-                                                .multiply(schedule.getPrincipal().subtract(schedule.getPrincipalPaid()))
+                                                .multiply(outstandingPrincipal))
                                                 .multiply(daysPastDue)
                                                 .divide(BigDecimal.valueOf(100), 2, RoundingMode.HALF_DOWN)
-                                                .divide(BigDecimal.valueOf(360), 2, RoundingMode.HALF_DOWN)); // Convert
+                                                .divide(BigDecimal.valueOf(360), 2, RoundingMode.HALF_DOWN); // Convert
                                         // to
                                         // daily
                                         // rate
