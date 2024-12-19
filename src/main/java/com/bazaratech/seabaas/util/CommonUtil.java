@@ -1998,9 +1998,11 @@ public class CommonUtil {
                 if(accountClosureResponse.getBody().isSuccess()){
                     log.info("Loan account number: {} has been closed", loanAccount);
                 }else{
-                    log.info(("Lo"));
+                    log.warn("Loan account number: {} was not closed", loanAccount);
                 }
             } else {
+                log.warn("Loan account number: {} cannot be closed as the balance is not fully paid off. Remaining balance: {}",
+                        loanAccount, account.getAvailableBalance());
 
             }
 
