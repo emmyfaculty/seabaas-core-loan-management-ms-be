@@ -17,6 +17,7 @@ public class AccountClosureResponseDto {
     private boolean hasError;
     private String responseDescription;
     private LocalDateTime requestTime;
+    private LocalDateTime responseTime;
 
 
 
