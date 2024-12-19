@@ -10,6 +10,7 @@ import lombok.Setter;
 public class AccountClosureResponseDto {
     private Value value;
     private String requestId;
+    private String responseCode;
 
 
 
