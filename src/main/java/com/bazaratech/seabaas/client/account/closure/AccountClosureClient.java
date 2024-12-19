@@ -1,6 +1,7 @@
 package com.bazaratech.seabaas.client.account.closure;
 
 import com.bazaratech.seabaas.configs.FeignClientConfig;
+import org.springframework.cloud.openfeign.FeignClient;
 
 /**
  * Feign Client interface for interacting with the "account-closure-api" service.
@@ -10,5 +11,6 @@ import com.bazaratech.seabaas.configs.FeignClientConfig;
  * URL specified by the property {@code client.integrations.customer-account-endpoint}.
  * </p>
  **/
+@FeignClient(name = "account-closure-api", url = "${}")
 public interface AccountClosureClient {
 }
