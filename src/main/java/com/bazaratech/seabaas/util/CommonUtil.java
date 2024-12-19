@@ -1992,8 +1992,12 @@ public class CommonUtil {
                         .updateAccount(accountUpdateRequestDto, accessToken);
 
                 AccountClosureRequestDto accountClosureRequestDto = new AccountClosureRequestDto();
+                accountClosureRequestDto.setAccountNo(loanAccount);
+                accountClosureRequestDto.setLastModifiedBy(account.getApprovedBy());
                 ResponseEntity<AccountClosureResponseDto> accountClosureResponse = accountClosureClient.closeAccount(accountClosureRequestDto, accessToken);
-                // }
+                if(accountClosureResponse.getBody().isSuccess()){
+                    log.info("Loan account number: {} has been closed", loanAccount);
+                }
             } else {
 
             }
