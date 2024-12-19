@@ -11,4 +11,7 @@ import lombok.Setter;
 public class AccountClosureRequestDto {
     @JsonProperty("accountNo")
     private String accountNo;
+
+    @JsonProperty("lastModifiedBy")
+    private String lastModifiedBy;
 }
