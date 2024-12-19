@@ -1997,6 +1997,8 @@ public class CommonUtil {
                 ResponseEntity<AccountClosureResponseDto> accountClosureResponse = accountClosureClient.closeAccount(accountClosureRequestDto, accessToken);
                 if(accountClosureResponse.getBody().isSuccess()){
                     log.info("Loan account number: {} has been closed", loanAccount);
+                }else{
+                    log.info(("Lo"));
                 }
             } else {
 
