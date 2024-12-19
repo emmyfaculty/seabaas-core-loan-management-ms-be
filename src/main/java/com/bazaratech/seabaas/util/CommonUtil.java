@@ -34,6 +34,9 @@ import java.util.concurrent.atomic.AtomicReference;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
+import com.bazaratech.seabaas.client.account.closure.AccountClosureClient;
+import com.bazaratech.seabaas.client.account.closure.AccountClosureRequestDto;
+import com.bazaratech.seabaas.client.account.closure.AccountClosureResponseDto;
 import org.apache.commons.lang3.StringUtils;
 import org.jetbrains.annotations.Nullable;
 import org.json.JSONObject;
@@ -206,6 +209,7 @@ public class CommonUtil {
     private final OverdraftContractRepository overdraftContractRepository;
     private final CustomerObligorLimitRepository customerObligorLimitRepository;
     private final AccountRetrieverClient accountRetrieverClient;
+    private final AccountClosureClient accountClosureClient;
     private final CustomerManagementClient customerManagementClient;
     private final ChargeService chargeService;
     private final EmailNotificationsRepository emailNotificationsRepository;
@@ -1986,6 +1990,9 @@ public class CommonUtil {
                         mapper.writeValueAsString(accountUpdateRequestDto));
                 ResponseEntity<AccountUpdateResponseDto> response = accountManagementClient
                         .updateAccount(accountUpdateRequestDto, accessToken);
+
+                AccountClosureRequestDto accountClosureRequestDto = new AccountClosureRequestDto();
+                ResponseEntity<AccountClosureResponseDto> accountClosureResponse = accountClosureClient.closeAccount(accountClosureRequestDto, accessToken);
                 // }
             } else {
 
