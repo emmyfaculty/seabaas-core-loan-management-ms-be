@@ -15,6 +15,6 @@ import org.springframework.web.bind.annotation.PutMapping;
  **/
 @FeignClient(name = "account-closure-api" ,url = "${client.integrations.account-closure-endpoint}", configuration = FeignClientConfig.class)
 public interface AccountClosureClient {
-    @PutMapping(value = "${client.integrations.account-closure-url}", consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
+    @PutMapping(value = "${client.integrations.customer-account-closure-uri}", consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
 
 }
