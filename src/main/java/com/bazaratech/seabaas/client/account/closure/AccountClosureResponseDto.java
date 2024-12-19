@@ -11,6 +11,7 @@ public class AccountClosureResponseDto {
     private Value value;
     private String requestId;
     private String responseCode;
+    private String errorMessage;
 
 
 
