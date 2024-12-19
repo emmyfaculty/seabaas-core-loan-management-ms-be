@@ -18,6 +18,7 @@ public class AccountClosureResponseDto {
     private String responseDescription;
     private LocalDateTime requestTime;
     private LocalDateTime responseTime;
+    private boolean isSuccess;
 
 
 
