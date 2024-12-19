@@ -11,6 +11,7 @@ import org.springframework.cloud.openfeign.FeignClient;
  * URL specified by the property {@code client.integrations.customer-account-endpoint}.
  * </p>
  **/
-@FeignClient(name = "account-closure-api", url = "${}")
+@FeignClient(name = "account-closure-api" ,url = "${client.integrations.account-closure-endpoint}", configuration = FeignClientConfig.class)
 public interface AccountClosureClient {
+
 }
