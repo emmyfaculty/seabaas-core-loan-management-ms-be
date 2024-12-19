@@ -8,4 +8,16 @@ import lombok.Setter;
 @Setter
 @JsonIgnoreProperties(ignoreUnknown = true)
 public class AccountClosureResponseDto {
+    private Value value;
+    
+
+
+
+
+    @Getter
+    @Setter
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    public static class Value{
+
+    }
 }
