@@ -5,6 +5,7 @@ import com.bazaratech.seabaas.dto.SupportingDocumentDto;
 import com.bazaratech.seabaas.dto.request.ChargeRequestDto;
 import com.bazaratech.seabaas.enums.LoanActivityState;
 import com.bazaratech.seabaas.enums.LoanRequestType;
+import com.bazaratech.seabaas.enums.PerfomanceConfigurationEnum;
 import com.bazaratech.seabaas.enums.RequestStatusEnum;
 import com.bazaratech.seabaas.model.lms.AdditionalFacilityDetailsModel;
 import com.bazaratech.seabaas.model.lms.LoanAssetModel;
@@ -26,6 +27,7 @@ public class LoanResponseBodyDto {
     private String loanAccount;
     private LoanActivityState loanStatus;
     private String performanceCategoryName;
+    private PerfomanceConfigurationEnum performanceCategoryGroup;
     private LoanResponseDto loan;
     private LoanRepaymentDto loanRepayments;
     private LoanRequestType loanRequestType;
