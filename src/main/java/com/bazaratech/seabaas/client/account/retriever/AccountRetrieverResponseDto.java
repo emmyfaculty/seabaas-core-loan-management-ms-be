@@ -44,6 +44,7 @@ public class AccountRetrieverResponseDto {
         private BigDecimal maxDailyDebit;
         private BigDecimal maxOneTimeDebit;
         private String freezeCode;
+        private String approvedBy;
         private String productId;
         private UUID parentLedgerId;
         private String parentLedgerCode;
