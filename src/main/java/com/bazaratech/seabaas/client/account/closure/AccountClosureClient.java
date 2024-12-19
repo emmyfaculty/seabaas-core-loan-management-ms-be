@@ -2,6 +2,8 @@ package com.bazaratech.seabaas.client.account.closure;
 
 import com.bazaratech.seabaas.configs.FeignClientConfig;
 import org.springframework.cloud.openfeign.FeignClient;
+import org.springframework.http.MediaType;
+import org.springframework.web.bind.annotation.PutMapping;
 
 /**
  * Feign Client interface for interacting with the "account-closure-api" service.
@@ -13,5 +15,6 @@ import org.springframework.cloud.openfeign.FeignClient;
  **/
 @FeignClient(name = "account-closure-api" ,url = "${client.integrations.account-closure-endpoint}", configuration = FeignClientConfig.class)
 public interface AccountClosureClient {
+    @PutMapping(value = "${client.integrations.account-closure-url}", consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
 
 }
