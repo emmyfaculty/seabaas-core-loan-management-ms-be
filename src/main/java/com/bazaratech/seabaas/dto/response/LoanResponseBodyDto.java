@@ -25,6 +25,7 @@ public class LoanResponseBodyDto {
     private UUID loanId;
     private String loanAccount;
     private LoanActivityState loanStatus;
+    private String performanceCategoryName;
     private LoanResponseDto loan;
     private LoanRepaymentDto loanRepayments;
     private LoanRequestType loanRequestType;
