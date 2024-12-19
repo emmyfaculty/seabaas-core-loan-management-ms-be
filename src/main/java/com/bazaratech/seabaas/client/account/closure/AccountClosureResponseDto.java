@@ -9,8 +9,7 @@ import lombok.Setter;
 @JsonIgnoreProperties(ignoreUnknown = true)
 public class AccountClosureResponseDto {
     private Value value;
-    
-
+    private String requestId;
 
 
 
