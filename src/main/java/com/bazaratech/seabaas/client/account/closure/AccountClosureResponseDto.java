@@ -20,12 +20,11 @@ public class AccountClosureResponseDto {
     private LocalDateTime responseTime;
     private boolean isSuccess;
 
-
-
     @Getter
     @Setter
     @JsonIgnoreProperties(ignoreUnknown = true)
     public static class Value{
+        private String accountStatus;
 
     }
 }
