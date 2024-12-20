@@ -26,4 +26,7 @@ public interface AccountManagementClient {
     @PutMapping(value = "${client.integrations.expire-overdraft-uri}" , consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
     ResponseEntity<ExpireOverdraftResponseDto> expireOverdraft(@RequestBody ExpireOverdraftRequestDto requestDto, @RequestHeader("Authorization") String token);
 
+    @PutMapping(value = "${client.integrations.customer-account-closure-uri}", consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
+    ResponseEntity<AccountClosureResponseDto> closeAccount(@RequestBody AccountClosureRequestDto requestDto, @RequestHeader("Authorization") String token);
+
 }

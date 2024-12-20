@@ -1,4 +1,4 @@
-package com.bazaratech.seabaas.client.account.closure;
+package com.bazaratech.seabaas.client.account.management;
 
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import lombok.Getter;

@@ -34,9 +34,6 @@ import java.util.concurrent.atomic.AtomicReference;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
-import com.bazaratech.seabaas.client.account.closure.AccountClosureClient;
-import com.bazaratech.seabaas.client.account.closure.AccountClosureRequestDto;
-import com.bazaratech.seabaas.client.account.closure.AccountClosureResponseDto;
 import org.apache.commons.lang3.StringUtils;
 import org.jetbrains.annotations.Nullable;
 import org.json.JSONObject;
@@ -67,6 +64,8 @@ import org.springframework.web.context.request.ServletRequestAttributes;
 import com.bazaratech.seabaas.client.account.management.AccountManagementClient;
 import com.bazaratech.seabaas.client.account.management.AccountUpdateRequestDto;
 import com.bazaratech.seabaas.client.account.management.AccountUpdateResponseDto;
+import com.bazaratech.seabaas.client.account.management.AccountClosureRequestDto;
+import com.bazaratech.seabaas.client.account.management.AccountClosureResponseDto;
 import com.bazaratech.seabaas.client.account.opening.AccountOpeningRequestDto;
 import com.bazaratech.seabaas.client.account.retriever.AccountRetrieverClient;
 import com.bazaratech.seabaas.client.account.retriever.AccountRetrieverResponseDto;
@@ -209,7 +208,6 @@ public class CommonUtil {
     private final OverdraftContractRepository overdraftContractRepository;
     private final CustomerObligorLimitRepository customerObligorLimitRepository;
     private final AccountRetrieverClient accountRetrieverClient;
-    private final AccountClosureClient accountClosureClient;
     private final CustomerManagementClient customerManagementClient;
     private final ChargeService chargeService;
     private final EmailNotificationsRepository emailNotificationsRepository;
@@ -1994,7 +1992,7 @@ public class CommonUtil {
                 AccountClosureRequestDto accountClosureRequestDto = new AccountClosureRequestDto();
                 accountClosureRequestDto.setAccountNo(loanAccount);
                 accountClosureRequestDto.setLastModifiedBy(account.getApprovedBy());
-                ResponseEntity<AccountClosureResponseDto> accountClosureResponse = accountClosureClient.closeAccount(accountClosureRequestDto, accessToken);
+                ResponseEntity<AccountClosureResponseDto> accountClosureResponse = accountManagementClient.closeAccount(accountClosureRequestDto, accessToken);
                 if(accountClosureResponse.getBody().isSuccess()){
                     log.info("Loan account number: {} has been closed", loanAccount);
                 }else{
