@@ -11,6 +11,8 @@ client:
         customer-account-endpoint: ${CAMS_ACCOUNT_ENQUIRIES_API_URL:https://dev2-peerless-seabaas-accountenquiries.sterling.ng}
         customer-account-balance-uri: ${CUSTOMER_ACCOUNT_URL:/Accounts/DoBalanceEnquiryByAccountNo}
         customer-account-name-enquiry-uri: ${CUSTOMER_ACCOUNT_URL:/Accounts/DoNameEnquiryByAccountNo}
+        customer-account-closure-uri: ${CUSTOMER_ACCOUNT_URL:/accountManager/CloseAccount}
+        
         customer-bulk-journal-creation-uri: ${CUSTOMER_JOURNAL_ENTRY_CREATION_URI:/postjournalBulk}
         opening-and-closing-balance-uri: ${OPENING_CLOSING_BALANCE_URI:/Accounts/GetOpeningClosingBalances}
         transaction-journal-entry-creation-endpoint: ${CAMS_POST_JOURNAL_API_URL:https://dev2-peerless-seabaas-centraljournalposting.sterling.ng}
