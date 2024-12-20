@@ -23,7 +23,7 @@ public class AccountClosureResponseDto {
     @Getter
     @Setter
     @JsonIgnoreProperties(ignoreUnknown = true)
-    public static class Value{
+    public static class Value {
         private String accountStatus;
         private String accountNo;
 
