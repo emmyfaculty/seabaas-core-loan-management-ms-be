@@ -1989,15 +1989,14 @@ public class CommonUtil {
                 ResponseEntity<AccountUpdateResponseDto> response = accountManagementClient
                         .updateAccount(accountUpdateRequestDto, accessToken);
 
+                // set account to complete closure        
                 AccountClosureRequestDto accountClosureRequestDto = new AccountClosureRequestDto();
                 accountClosureRequestDto.setAccountNo(loanAccount);
                 accountClosureRequestDto.setLastModifiedBy(account.getApprovedBy());
+
+                log.info("EodActivitiesService | Complete closure of loan account: {}",
+                        mapper.writeValueAsString(accountClosureRequestDto));
                 ResponseEntity<AccountClosureResponseDto> accountClosureResponse = accountManagementClient.closeAccount(accountClosureRequestDto, accessToken);
-                if(accountClosureResponse.getBody().isSuccess()){
-                    log.info("Loan account number: {} has been closed", loanAccount);
-                }else{
-                    log.warn("Loan account number: {} was not closed", loanAccount);
-                }
             } else {
                 log.warn("Loan account number: {} cannot be closed as the balance is not fully paid off. Remaining balance: {}",
                         loanAccount, account.getAvailableBalance());
