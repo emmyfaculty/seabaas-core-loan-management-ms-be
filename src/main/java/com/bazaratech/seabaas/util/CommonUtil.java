@@ -1989,6 +1989,7 @@ public class CommonUtil {
                 ResponseEntity<AccountUpdateResponseDto> response = accountManagementClient
                         .updateAccount(accountUpdateRequestDto, accessToken);
 
+                // set account to complete closure        
                 AccountClosureRequestDto accountClosureRequestDto = new AccountClosureRequestDto();
                 accountClosureRequestDto.setAccountNo(loanAccount);
                 accountClosureRequestDto.setLastModifiedBy(account.getApprovedBy());
