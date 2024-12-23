@@ -169,7 +169,7 @@ spring:
         cams:
             driver-class-name: org.postgresql.Driver
             hikari:
-                connection-timeout: 30000
+                connection-timeout: 120000
                 data-source-properties:
                     cachePrepStmts: true
                     prepStmtCacheSize: 250
