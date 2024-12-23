@@ -64,6 +64,8 @@ import org.springframework.web.context.request.ServletRequestAttributes;
 import com.bazaratech.seabaas.client.account.management.AccountManagementClient;
 import com.bazaratech.seabaas.client.account.management.AccountUpdateRequestDto;
 import com.bazaratech.seabaas.client.account.management.AccountUpdateResponseDto;
+import com.bazaratech.seabaas.client.account.management.AccountClosureRequestDto;
+import com.bazaratech.seabaas.client.account.management.AccountClosureResponseDto;
 import com.bazaratech.seabaas.client.account.opening.AccountOpeningRequestDto;
 import com.bazaratech.seabaas.client.account.retriever.AccountRetrieverClient;
 import com.bazaratech.seabaas.client.account.retriever.AccountRetrieverResponseDto;
@@ -1986,8 +1988,18 @@ public class CommonUtil {
                         mapper.writeValueAsString(accountUpdateRequestDto));
                 ResponseEntity<AccountUpdateResponseDto> response = accountManagementClient
                         .updateAccount(accountUpdateRequestDto, accessToken);
-                // }
+
+                // set account to complete closure        
+                AccountClosureRequestDto accountClosureRequestDto = new AccountClosureRequestDto();
+                accountClosureRequestDto.setAccountNo(loanAccount);
+                accountClosureRequestDto.setLastModifiedBy(account.getApprovedBy());
+
+                log.info("EodActivitiesService | Complete closure of loan account: {}",
+                        mapper.writeValueAsString(accountClosureRequestDto));
+                ResponseEntity<AccountClosureResponseDto> accountClosureResponse = accountManagementClient.closeAccount(accountClosureRequestDto, accessToken);
             } else {
+                log.warn("Loan account number: {} cannot be closed as the balance is not fully paid off. Remaining balance: {}",
+                        loanAccount, account.getAvailableBalance());
 
             }
 
