@@ -164,7 +164,7 @@ spring:
                     prepStmtCacheSqlLimit: 2048
                     useServerPrepStmts: true
                 idle-timeout: 12000
-                max-lifetime: 1800000
+                max-lifetime: 60000
                 maximum-pool-size: 10
                 minimum-idle: 5
             password: ${DB_PASSWORD:postgres}
