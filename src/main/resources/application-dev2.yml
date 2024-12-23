@@ -165,7 +165,8 @@ spring:
                     useServerPrepStmts: true
                 idle-timeout: 12000
                 max-lifetime: 60000
-                maximum-pool-size: 10
+                maximum-pool-size: 300
+                minimum-pool-size: 200
                 minimum-idle: 5
             password: ${DB_PASSWORD:postgres}
             url: jdbc:postgresql://${DB_HOST:localhost}:${DB_PORT:5432}/${DB_NAME:seaDev}
