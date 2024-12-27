@@ -23,6 +23,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.jdbc.core.SqlOutParameter;
 import org.springframework.jdbc.core.SqlParameter;
+import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
 import org.springframework.jdbc.core.simple.SimpleJdbcCall;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -86,6 +87,8 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import jakarta.validation.Valid;
 import lombok.extern.slf4j.Slf4j;
 
+import javax.sql.DataSource;
+
 /**
  * Service class responsible for booking overdrafts, updating overdrafts,
  * cancelling overdrafts, and registering overdraft transactions.
@@ -113,11 +116,11 @@ public class OverdraftService {
     private final String branchCode = "HQ";
     private final String SYSTEM_NAME = "loan management service";
     private final CommonUtil commonUtil;
-    private final JdbcTemplate camsJdbcTemplate;
-    private final SimpleJdbcCall simpleJdbcCall;
+    private final DataSource camsDataSource;
+    private SimpleJdbcCall simpleJdbcCall;
 
     @Autowired
-    public OverdraftService(@Qualifier("camsJdbcTemplate") JdbcTemplate camsJdbcTemplate,
+    public OverdraftService(@Qualifier("camsDataSource") DataSource camsDataSource,
                             RetrieveProductCreditFactoryDetails productDetails, ObjectMapper objectMapper,
             LoanDisbursementService loanDisbursementService, OverdraftContractRepository overdraftContractRepository,
             AccountManagementClient accountManagementClient, CamsOverdraftBalanceRepository camsOverdraftBalanceRepository,
@@ -125,13 +128,8 @@ public class OverdraftService {
             OverdraftSessionRepository overdraftSessionRepository, AccountRetrieverClient accountRetrieverClient,
             ChargeDetailRetriever chargeDetailRetriever, TaxDetailRetriever taxDetailRetriever,
             CommonUtil commonUtil) {
-        this.camsJdbcTemplate = camsJdbcTemplate;
-        this.simpleJdbcCall = new SimpleJdbcCall(camsJdbcTemplate)
-                .withProcedureName("public.SumOfOverDraftAmountUsed")
-                .declareParameters(
-                        new SqlParameter("accountnumber", Types.VARCHAR),
-                        new SqlOutParameter("totalamount", Types.NUMERIC)
-                );
+        this.camsDataSource = camsDataSource;
+        initializeJdbcCall();
         this.productDetails = productDetails;
         this.overdraftContractRepository = overdraftContractRepository;
         this.accountManagementClient = accountManagementClient;
@@ -144,6 +142,16 @@ public class OverdraftService {
         this.taxDetailRetriever = taxDetailRetriever;
         this.commonUtil = commonUtil;
         this.camsOverdraftBalanceRepository = camsOverdraftBalanceRepository;
+    }
+
+    private void initializeJdbcCall() {
+        simpleJdbcCall = new SimpleJdbcCall(camsDataSource)
+                .withCatalogName("public")
+                .withProcedureName("SumOfOverDraftAmountUsed")
+                .declareParameters(
+                        new SqlParameter("accountnumber", Types.VARCHAR),
+                        new SqlOutParameter("totalamount", Types.NUMERIC)
+                );
     }
 
     public OverdraftContractModel createOverdraftContract(OverdraftContractDto overdraftContractDto) {
@@ -1863,11 +1871,14 @@ public class OverdraftService {
 
     public BigDecimal getSumOfOverdraftAmountUsed(String accountNumber) {
         try {
-            Map<String, Object> inParams = new HashMap<>();
-            inParams.put("accountnumber", accountNumber);
+            MapSqlParameterSource params = new MapSqlParameterSource()
+                    .addValue("accountnumber", accountNumber);
 
-            Map<String, Object> out = simpleJdbcCall.execute(inParams);
-            BigDecimal totalAmount = (BigDecimal) out.get("totalamount");
+            Map<String, Object> result = simpleJdbcCall.execute(params);
+            BigDecimal totalAmount = BigDecimal.ZERO;
+                    if (result != null && result.get("totalamount") != null) {
+                        totalAmount = (BigDecimal) result.get("totalamount");
+                    }
             log.info("Successfully retrieved overdraft amount for account {}: {}", accountNumber, totalAmount);
             return totalAmount;
         } catch (Exception e) {
