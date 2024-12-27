@@ -142,15 +142,15 @@ public class OverdraftService {
         this.commonUtil = commonUtil;
 //        this.camsOverdraftBalanceRepository = camsOverdraftBalanceRepository;
     }
-
+//    CALL public.sumofoverdraftamountused('0098985176', '0'::NUMERIC);
     @PostConstruct
     public void init() {
         simpleJdbcCall = new SimpleJdbcCall(camsDataSource)
-                .withSchemaName("public")
+                .withCatalogName("public")
                 .withProcedureName("sumofoverdraftamountused")
                 .declareParameters(
                         new SqlParameter("accountnumber", Types.VARCHAR),
-                        new SqlOutParameter("totalamount", Types.NUMERIC)
+                        new SqlOutParameter("0", Types.NUMERIC)
                 );
     }
 
