@@ -147,7 +147,7 @@ public class OverdraftService {
     private void initializeJdbcCall() {
         simpleJdbcCall = new SimpleJdbcCall(camsDataSource)
                 .withCatalogName("public")
-                .withProcedureName("SumOfOverDraftAmountUsed")
+                .withProcedureName("\"SumOfOverDraftAmountUsed\"")
                 .declareParameters(
                         new SqlParameter("accountnumber", Types.VARCHAR),
                         new SqlOutParameter("totalamount", Types.NUMERIC)
