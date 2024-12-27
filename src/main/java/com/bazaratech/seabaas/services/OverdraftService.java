@@ -7,6 +7,8 @@ import java.sql.Types;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.*;
+
+import jakarta.annotation.PostConstruct;
 import org.springframework.beans.factory.annotation.Qualifier;
 import com.bazaratech.seabaas.client.charge.ChargeDetailRetriever;
 import com.bazaratech.seabaas.client.user.UserProfileDto;
@@ -110,11 +112,13 @@ public class OverdraftService {
     private final String branchCode = "HQ";
     private final String SYSTEM_NAME = "loan management service";
     private final CommonUtil commonUtil;
-    private final DataSource camsDataSource;
+    @Autowired
+    private DataSource camsDataSource;
     private SimpleJdbcCall simpleJdbcCall;
 
     @Autowired
-    public OverdraftService(@Qualifier("camsDataSource") DataSource camsDataSource,
+    public OverdraftService(
+//            @Qualifier("camsDataSource") DataSource camsDataSource,
                             RetrieveProductCreditFactoryDetails productDetails, ObjectMapper objectMapper,
             LoanDisbursementService loanDisbursementService, OverdraftContractRepository overdraftContractRepository,
             AccountManagementClient accountManagementClient,
@@ -123,8 +127,8 @@ public class OverdraftService {
             OverdraftSessionRepository overdraftSessionRepository, AccountRetrieverClient accountRetrieverClient,
             ChargeDetailRetriever chargeDetailRetriever, TaxDetailRetriever taxDetailRetriever,
             CommonUtil commonUtil) {
-        this.camsDataSource = camsDataSource;
-        initializeJdbcCall();
+//        this.camsDataSource = camsDataSource;
+//        initializeJdbcCall();
         this.productDetails = productDetails;
         this.overdraftContractRepository = overdraftContractRepository;
         this.accountManagementClient = accountManagementClient;
@@ -139,9 +143,10 @@ public class OverdraftService {
 //        this.camsOverdraftBalanceRepository = camsOverdraftBalanceRepository;
     }
 
-    private void initializeJdbcCall() {
+    @PostConstruct
+    public void init() {
         simpleJdbcCall = new SimpleJdbcCall(camsDataSource)
-                .withCatalogName("public")
+                .withSchemaName("public")
                 .withProcedureName("sumofoverdraftamountused")
                 .declareParameters(
                         new SqlParameter("accountnumber", Types.VARCHAR),
