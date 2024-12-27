@@ -19,7 +19,7 @@ import lombok.Setter;
 @Setter
 @Getter
 @Entity
-@NamedStoredProcedureQuery(name = "CamsOverdraftBalanceModel.getCamsOverdraftBalance", procedureName = "SumOfOverDraftAmountUsed", parameters = {
+@NamedStoredProcedureQuery(name = "CamsOverdraftBalanceModel.getCamsOverdraftBalance", procedureName = "sumofoverdraftamountused", parameters = {
     @StoredProcedureParameter(mode = ParameterMode.IN, name = "accountnumber", type = String.class),
     @StoredProcedureParameter(mode = ParameterMode.OUT, name = "totalamount", type = BigDecimal.class)
 })
