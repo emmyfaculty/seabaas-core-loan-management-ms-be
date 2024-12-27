@@ -2,15 +2,16 @@ package com.bazaratech.seabaas.services;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import java.sql.CallableStatement;
+import java.sql.Connection;
 import java.sql.Timestamp;
+import java.sql.Types;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
-import java.util.ArrayList;
-import java.util.Collection;
-import java.util.List;
-import java.util.Optional;
-import java.util.UUID;
+import java.util.*;
 
+import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.jdbc.core.JdbcTemplate;
 import com.bazaratech.seabaas.client.charge.ChargeDetailRetriever;
 import com.bazaratech.seabaas.client.user.UserProfileDto;
 import org.apache.commons.lang.StringUtils;
@@ -20,12 +21,14 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.domain.Specification;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.jdbc.core.SqlOutParameter;
+import org.springframework.jdbc.core.SqlParameter;
+import org.springframework.jdbc.core.simple.SimpleJdbcCall;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.client.HttpClientErrorException;
 import org.springframework.web.client.HttpServerErrorException;
 import org.springframework.web.client.ResourceAccessException;
-
 import com.bazaratech.seabaas.client.account.management.AccountManagementClient;
 import com.bazaratech.seabaas.client.account.management.AccountUpdateRequestDto;
 import com.bazaratech.seabaas.client.account.management.AccountUpdateResponseDto;
@@ -33,7 +36,6 @@ import com.bazaratech.seabaas.client.account.management.ExpireOverdraftRequestDt
 import com.bazaratech.seabaas.client.account.management.ExpireOverdraftResponseDto;
 import com.bazaratech.seabaas.client.account.retriever.AccountRetrieverClient;
 import com.bazaratech.seabaas.client.account.retriever.AccountRetrieverResponseDto;
-import com.bazaratech.seabaas.client.charge.ChargeDetailRetriever;
 import com.bazaratech.seabaas.client.product.RetrieveProductCreditFactoryDetails;
 import com.bazaratech.seabaas.client.tax.TaxDetailRetriever;
 import com.bazaratech.seabaas.dto.AccountingEntryDto;
@@ -81,7 +83,6 @@ import static com.bazaratech.seabaas.util.Constants.TRANSACTION_SOURCE;
 import static com.bazaratech.seabaas.util.Constants.TRANSACTION_SUBSOURCE;
 import static com.bazaratech.seabaas.util.DateTimeUtil.getUTCDateTimeStamp;
 import com.fasterxml.jackson.databind.ObjectMapper;
-
 import jakarta.validation.Valid;
 import lombok.extern.slf4j.Slf4j;
 
@@ -111,17 +112,26 @@ public class OverdraftService {
     private final CamsOverdraftBalanceRepository camsOverdraftBalanceRepository;
     private final String branchCode = "HQ";
     private final String SYSTEM_NAME = "loan management service";
-
     private final CommonUtil commonUtil;
+    private final JdbcTemplate camsJdbcTemplate;
+    private final SimpleJdbcCall simpleJdbcCall;
 
     @Autowired
-    public OverdraftService(RetrieveProductCreditFactoryDetails productDetails, ObjectMapper objectMapper,
+    public OverdraftService(@Qualifier("camsJdbcTemplate") JdbcTemplate camsJdbcTemplate,
+                            RetrieveProductCreditFactoryDetails productDetails, ObjectMapper objectMapper,
             LoanDisbursementService loanDisbursementService, OverdraftContractRepository overdraftContractRepository,
             AccountManagementClient accountManagementClient, CamsOverdraftBalanceRepository camsOverdraftBalanceRepository,
             OverdraftTransactionRepository overdraftTransactionRepository,
             OverdraftSessionRepository overdraftSessionRepository, AccountRetrieverClient accountRetrieverClient,
             ChargeDetailRetriever chargeDetailRetriever, TaxDetailRetriever taxDetailRetriever,
             CommonUtil commonUtil) {
+        this.camsJdbcTemplate = camsJdbcTemplate;
+        this.simpleJdbcCall = new SimpleJdbcCall(camsJdbcTemplate)
+                .withProcedureName("public.SumOfOverDraftAmountUsed")
+                .declareParameters(
+                        new SqlParameter("accountnumber", Types.VARCHAR),
+                        new SqlOutParameter("totalamount", Types.NUMERIC)
+                );
         this.productDetails = productDetails;
         this.overdraftContractRepository = overdraftContractRepository;
         this.accountManagementClient = accountManagementClient;
@@ -1851,15 +1861,28 @@ public class OverdraftService {
         return overdraftSession;
     }
 
+    public BigDecimal getSumOfOverdraftAmountUsed(String accountNumber) {
+        try {
+            Map<String, Object> inParams = new HashMap<>();
+            inParams.put("accountnumber", accountNumber);
+
+            Map<String, Object> out = simpleJdbcCall.execute(inParams);
+            BigDecimal totalAmount = (BigDecimal) out.get("totalamount");
+            log.info("Successfully retrieved overdraft amount for account {}: {}", accountNumber, totalAmount);
+            return totalAmount;
+        } catch (Exception e) {
+            log.error("Error calling stored procedure: " + e.getMessage());
+            throw new RuntimeException("Failed to retrieve overdraft amount", e);
+        }
+    }
+
     @Transactional
     public BigDecimal getAccountOverdraftBalance(OverdraftContractModel overdraftContract) {
 
-        BigDecimal currentOverDrawnBalance = BigDecimal.ZERO;
+        BigDecimal currentOverDrawnBalance = getSumOfOverdraftAmountUsed(overdraftContract.getAccountNumber());
 
-        camsOverdraftBalanceRepository
-                .getCamsOverdraftBalance(overdraftContract.getAccountNumber(), currentOverDrawnBalance);
-
-        log.info("CAMS Overdraft SP returns overdraft balance {} for account {} at time {}", currentOverDrawnBalance, overdraftContract.getAccountNumber(), LocalDateTime.now());
+        log.info("CAMS Overdraft SP returns overdraft balance {} for account {} at time {}", currentOverDrawnBalance,
+                overdraftContract.getAccountNumber(), LocalDateTime.now());
 
         return currentOverDrawnBalance;
     }
@@ -1867,12 +1890,10 @@ public class OverdraftService {
     @Transactional
     public BigDecimal getAccountOverdraftBalance(String accountNumber) {
 
-        BigDecimal currentOverDrawnBalance = BigDecimal.ZERO;
+        BigDecimal currentOverDrawnBalance = getSumOfOverdraftAmountUsed(accountNumber);
 
-        camsOverdraftBalanceRepository
-                .getCamsOverdraftBalance(accountNumber, currentOverDrawnBalance);
-
-        log.info("CAMS Overdraft SP returns overdraft balance {} for account {} at time {}", currentOverDrawnBalance, accountNumber, LocalDateTime.now());
+        log.info("CAMS Overdraft SP returns overdraft balance {} for account {} at time {}", currentOverDrawnBalance,
+                accountNumber, LocalDateTime.now());
 
         return currentOverDrawnBalance;
 
