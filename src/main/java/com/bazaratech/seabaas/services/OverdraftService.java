@@ -2,16 +2,12 @@ package com.bazaratech.seabaas.services;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
-import java.sql.CallableStatement;
-import java.sql.Connection;
 import java.sql.Timestamp;
 import java.sql.Types;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.*;
-
 import org.springframework.beans.factory.annotation.Qualifier;
-import org.springframework.jdbc.core.JdbcTemplate;
 import com.bazaratech.seabaas.client.charge.ChargeDetailRetriever;
 import com.bazaratech.seabaas.client.user.UserProfileDto;
 import org.apache.commons.lang.StringUtils;
@@ -70,7 +66,6 @@ import com.bazaratech.seabaas.exceptions.OutstandingBalanceException;
 import com.bazaratech.seabaas.model.lms.OverdraftContractModel;
 import com.bazaratech.seabaas.model.lms.OverdraftSessionModel;
 import com.bazaratech.seabaas.model.lms.OverdraftTransactionModel;
-import com.bazaratech.seabaas.repository.cams.CamsOverdraftBalanceRepository;
 import com.bazaratech.seabaas.repository.lms.OverdraftContractRepository;
 import com.bazaratech.seabaas.repository.lms.OverdraftSessionRepository;
 import com.bazaratech.seabaas.repository.lms.OverdraftTransactionRepository;
@@ -86,7 +81,6 @@ import static com.bazaratech.seabaas.util.DateTimeUtil.getUTCDateTimeStamp;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import jakarta.validation.Valid;
 import lombok.extern.slf4j.Slf4j;
-
 import javax.sql.DataSource;
 
 /**
@@ -112,7 +106,7 @@ public class OverdraftService {
     private final ChargeDetailRetriever chargeDetailRetriever;
     private final TaxDetailRetriever taxDetailRetriever;
     private final ObjectMapper objectMapper;
-    private final CamsOverdraftBalanceRepository camsOverdraftBalanceRepository;
+//    private final CamsOverdraftBalanceRepository camsOverdraftBalanceRepository;
     private final String branchCode = "HQ";
     private final String SYSTEM_NAME = "loan management service";
     private final CommonUtil commonUtil;
@@ -123,7 +117,8 @@ public class OverdraftService {
     public OverdraftService(@Qualifier("camsDataSource") DataSource camsDataSource,
                             RetrieveProductCreditFactoryDetails productDetails, ObjectMapper objectMapper,
             LoanDisbursementService loanDisbursementService, OverdraftContractRepository overdraftContractRepository,
-            AccountManagementClient accountManagementClient, CamsOverdraftBalanceRepository camsOverdraftBalanceRepository,
+            AccountManagementClient accountManagementClient,
+//                            CamsOverdraftBalanceRepository camsOverdraftBalanceRepository,
             OverdraftTransactionRepository overdraftTransactionRepository,
             OverdraftSessionRepository overdraftSessionRepository, AccountRetrieverClient accountRetrieverClient,
             ChargeDetailRetriever chargeDetailRetriever, TaxDetailRetriever taxDetailRetriever,
@@ -141,13 +136,13 @@ public class OverdraftService {
         this.chargeDetailRetriever = chargeDetailRetriever;
         this.taxDetailRetriever = taxDetailRetriever;
         this.commonUtil = commonUtil;
-        this.camsOverdraftBalanceRepository = camsOverdraftBalanceRepository;
+//        this.camsOverdraftBalanceRepository = camsOverdraftBalanceRepository;
     }
 
     private void initializeJdbcCall() {
         simpleJdbcCall = new SimpleJdbcCall(camsDataSource)
                 .withCatalogName("public")
-                .withProcedureName("\"SumOfOverDraftAmountUsed\"")
+                .withProcedureName("sumofoverdraftamountused")
                 .declareParameters(
                         new SqlParameter("accountnumber", Types.VARCHAR),
                         new SqlOutParameter("totalamount", Types.NUMERIC)
