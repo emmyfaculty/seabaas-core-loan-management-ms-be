@@ -650,7 +650,6 @@ public class EODInterestAccrualService {
                         if (productResponseDto != null && penaltyAccrualForProduct.compareTo(BigDecimal.ZERO) > 0) {
 
                                 JournalResponseStatus response = postPenaltyAccrualJournalForProduct(productResponseDto,
-                                                                                                     
                                                 penaltyAccrualForProduct, eodEODRunTriggerDto.getCobDate());
 
                                 if (response != null && response.is_posting_success()) {
@@ -2148,7 +2147,6 @@ public class EODInterestAccrualService {
                                                 penaltyEodLogDataDto.setLogMessage(returnMessage);
                                                 penaltyEodLogDataDto.setTotalFailed(1);
                                         }
-
                                         // penalty is calculated by suming up penal rate and interest rate
                                         BigDecimal penalRatePenalty = BigDecimal.valueOf(productResponseDto.getResponseData()
                                                         .getChargeAndTaxResponse().getInterestRate())
@@ -2226,7 +2224,7 @@ public class EODInterestAccrualService {
                                                 penaltyRecord.setDescription(returnMessage);
 
                                                 eodPenaltyRecordRepository.save(penaltyRecord);
-
+                                          
                                                 penaltyEodLogDataDto.setActivityStatus(EODStatusEnum.Failed.name());
                                                 penaltyEodLogDataDto.setLogMessage(returnMessage);
                                                 penaltyEodLogDataDto.setTotalFailed(1);
