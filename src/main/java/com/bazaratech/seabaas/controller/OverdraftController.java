@@ -164,8 +164,8 @@ public class OverdraftController {
     }
     /**
      * Defines an endpoint to update the details of an overdraft interest rate.
-     * This endpoint allows the client to update the details of an existing overdraft contract. The contract is identified
-     * by the `overdraftId`, and the new contract details are provided in the request body in the form of an
+     * This endpoint allows the client to update the details of an existing overdraft interest rate. The contract is identified
+     * by the `overdraftId`, and the new interest rate details are provided in the request body in the form of an
      * {@link OverdraftInterestRateDto}. The request is validated to ensure all required fields are provided and valid.
      *
      * @param overdraftId The unique identifier (UUID) of the overdraft contract to be updated.
