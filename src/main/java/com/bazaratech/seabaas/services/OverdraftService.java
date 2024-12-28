@@ -1872,6 +1872,7 @@ public class OverdraftService {
             Map<String, Object> result = simpleJdbcCall.execute(
                     new MapSqlParameterSource()
                             .addValue("accountnumber", accountNumber)
+                            .addValue("totalamount", BigDecimal.ZERO)
             );
 
             BigDecimal totalAmount = BigDecimal.ZERO;
