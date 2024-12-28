@@ -162,7 +162,19 @@ public class OverdraftController {
 
         return ResponseEntity.ok("Success");
     }
-
+    /**
+     * Defines an endpoint to update the details of an overdraft interest rate.
+     * This endpoint allows the client to update the details of an existing overdraft contract. The contract is identified
+     * by the `overdraftId`, and the new contract details are provided in the request body in the form of an
+     * {@link OverdraftInterestRateDto}. The request is validated to ensure all required fields are provided and valid.
+     *
+     * @param overdraftId The unique identifier (UUID) of the overdraft contract to be updated.
+     * @param overdraftInterestRateDto The {@link OverdraftInterestRateDto} object containing the new contract details to update.
+     *                             This may include fields such as the overdraft limit, interest rate, repayment terms,
+     *                             etc.
+     *
+     * @return A {@link ResponseEntity} containing a {@link String} message.
+     **/
     @PutMapping(value = "update-interest-rate/{overdraftId}", consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<String> updateOverdraftInterestRate(
             @PathVariable UUID overdraftId,
