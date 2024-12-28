@@ -570,7 +570,7 @@ public class OverdraftService {
 
     }
 
-    public void updateOverdraftInterestRate(){
+    public void updateOverdraftInterestRate(BigDecimal interestRate, UUID overdraftId){
 
     }
 
