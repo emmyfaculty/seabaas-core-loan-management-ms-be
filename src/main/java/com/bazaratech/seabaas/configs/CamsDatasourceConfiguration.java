@@ -4,27 +4,44 @@ import com.zaxxer.hikari.HikariDataSource;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.boot.autoconfigure.jdbc.DataSourceProperties;
 import org.springframework.boot.context.properties.ConfigurationProperties;
+import org.springframework.boot.orm.jpa.EntityManagerFactoryBuilder;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.orm.jpa.LocalContainerEntityManagerFactoryBean;
+import javax.sql.DataSource;
 
 @Configuration(proxyBeanMethods = false)
 public class CamsDatasourceConfiguration {
 
+    @Qualifier("camsDataSource")
     @Bean
-    @Qualifier("secondDataSourceProperties")
-    @ConfigurationProperties("app.datasource")
-    public DataSourceProperties secondDataSourceProperties() {
+    @ConfigurationProperties("app.datasource.cams")
+    public DataSourceProperties camsDataSourceProperties() {
         return new DataSourceProperties();
     }
 
+    @Qualifier("camsDataSource")
     @Bean
-    @Qualifier("secondDataSource")
-    @ConfigurationProperties("app.datasource.hikari")
-    public HikariDataSource secondDataSource(
-            @Qualifier("secondDataSourceProperties") DataSourceProperties secondDataSourceProperties) {
-        return secondDataSourceProperties
-                .initializeDataSourceBuilder()
-                .type(HikariDataSource.class)
+    @ConfigurationProperties("app.datasource.cams.hikari")
+    public DataSource camsDataSource(@Qualifier("camsDataSourceProperties") DataSourceProperties camsDataSourceProperties) {
+        return camsDataSourceProperties.initializeDataSourceBuilder().type(HikariDataSource.class).build();
+    }
+
+    @Bean
+    public LocalContainerEntityManagerFactoryBean camsOverdraftBalanceEntityManagerFactory(
+            @Qualifier("camsDataSource") DataSource camsDataSource,
+            EntityManagerFactoryBuilder builder) {
+        return builder
+                .dataSource(camsDataSource)
+                .packages("com.bazaratech.seabaas.model.cams")
+                .persistenceUnit("camsPU")
                 .build();
     }
+
+    @Bean
+    public JdbcTemplate camsJdbcTemplate(@Qualifier("camsDataSource") DataSource camsDataSource) {
+        return new JdbcTemplate(camsDataSource);
+    }
+
 }
