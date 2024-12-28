@@ -579,8 +579,8 @@ public class OverdraftService {
                 overdraftContract.setInterestRate(interestRate);
                 overdraftContractRepository.save(overdraftContract);
             }catch (Exception e){
-                log.error("Overdraft Update | Exception: ", e);
-                throw new InternalErrorException(" Error updating CAMS overdraft limit: " + e.getLocalizedMessage());
+                log.error("Overdraft interest rate Update | Exception: ", e);
+                throw new InternalErrorException(" Error updating overdraft interest rate: " + e.getLocalizedMessage());
             }
 
         }else {
