@@ -570,6 +570,10 @@ public class OverdraftService {
 
     }
 
+    public void updateOverdraftInterestRate(){
+
+    }
+
     public void cancelOverdraftContract(UUID accountUUID) {
 
         OverdraftContractModel overdraftContractModel;
