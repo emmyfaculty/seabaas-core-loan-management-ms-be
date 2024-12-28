@@ -162,6 +162,10 @@ public class OverdraftController {
         return ResponseEntity.ok("Success");
     }
 
+    public ResponseEntity<String> updateOverdraftInterestRate(){
+
+    }
+
     /**
      * Defines an endpoint to retrieve a paginated list of overdraft contracts based on search criteria.
      *
