@@ -3,6 +3,7 @@ package com.bazaratech.seabaas.controller;
 import com.bazaratech.seabaas.client.account.retriever.AccountRetrieverResponseDto;
 import com.bazaratech.seabaas.client.user.RetrieveUserDetailsService;
 import com.bazaratech.seabaas.dto.request.OverdraftContractDto;
+import com.bazaratech.seabaas.dto.request.OverdraftInterestRateDto;
 import com.bazaratech.seabaas.dto.request.OverdraftTransactionDto;
 import com.bazaratech.seabaas.dto.response.InnerOverDraftResponseDto;
 import com.bazaratech.seabaas.dto.response.OverDraftResponseDto;
@@ -162,7 +163,10 @@ public class OverdraftController {
         return ResponseEntity.ok("Success");
     }
 
-    public ResponseEntity<String> updateOverdraftInterestRate(){
+    public ResponseEntity<String> updateOverdraftInterestRate(
+            @PathVariable UUID overdraftId,
+            @RequestBody @Valid OverdraftInterestRateDto overdraftInterestRateDto
+            ){
 
     }
 
