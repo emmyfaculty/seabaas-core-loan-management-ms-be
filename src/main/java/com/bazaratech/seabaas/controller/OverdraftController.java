@@ -163,10 +163,12 @@ public class OverdraftController {
         return ResponseEntity.ok("Success");
     }
 
+    @PutMapping(value = "update-interest-rate/{overdraftId}", consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<String> updateOverdraftInterestRate(
             @PathVariable UUID overdraftId,
             @RequestBody @Valid OverdraftInterestRateDto overdraftInterestRateDto
             ){
+
 
     }
 
