@@ -114,12 +114,12 @@ public class OverdraftService {
     private final String branchCode = "HQ";
     private final String SYSTEM_NAME = "loan management service";
     private final CommonUtil commonUtil;
-    private final JdbcTemplate jdbcTemplate;
+    private final JdbcTemplate camsJdbcTemplate;
     private final Gson gson;
 
     @Autowired
     public OverdraftService(
-            @Qualifier("secondDataSource") DataSource dataSource,
+            @Qualifier("camsJdbcTemplate") JdbcTemplate camsJdbcTemplate,
             RetrieveProductCreditFactoryDetails productDetails, ObjectMapper objectMapper,
             LoanDisbursementService loanDisbursementService, OverdraftContractRepository overdraftContractRepository,
             AccountManagementClient accountManagementClient,
@@ -128,7 +128,7 @@ public class OverdraftService {
             OverdraftSessionRepository overdraftSessionRepository, AccountRetrieverClient accountRetrieverClient,
             ChargeDetailRetriever chargeDetailRetriever, TaxDetailRetriever taxDetailRetriever,
             CommonUtil commonUtil, Gson gson) {
-        this.jdbcTemplate = new JdbcTemplate(dataSource);
+        this.camsJdbcTemplate = camsJdbcTemplate;
 //        initializeJdbcCall();
         this.productDetails = productDetails;
         this.overdraftContractRepository = overdraftContractRepository;
@@ -1865,7 +1865,7 @@ public class OverdraftService {
         try {
             log.info("Retrieving top 10 accounts from Accounts table: "+ gson.toJson(getAccounts()));
 
-            SimpleJdbcCall simpleJdbcCall = new SimpleJdbcCall(jdbcTemplate)
+            SimpleJdbcCall simpleJdbcCall = new SimpleJdbcCall(camsJdbcTemplate)
                     .withSchemaName("public")
                     .withProcedureName("sumofoverdraftamountused");
 
@@ -1887,7 +1887,7 @@ public class OverdraftService {
     }
 
     public List<Map<String, Object>> getAccounts() {
-        return jdbcTemplate.queryForList("SELECT * FROM public.\"Accounts\" LIMIT 10");
+        return camsJdbcTemplate.queryForList("SELECT * FROM public.\"Accounts\" LIMIT 10");
     }
 
     @Transactional

@@ -2,7 +2,7 @@ package com.bazaratech.seabaas.model.cams;
 
 import java.math.BigDecimal;
 import java.util.UUID;
-
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.GeneratedValue;
@@ -15,7 +15,6 @@ import lombok.Getter;
 import lombok.Setter;
 
 
-
 @Setter
 @Getter
 @Entity
@@ -24,7 +23,7 @@ import lombok.Setter;
     @StoredProcedureParameter(mode = ParameterMode.OUT, name = "totalamount", type = BigDecimal.class)
 })
 
-
+@JsonIgnoreProperties(ignoreUnknown = true)
 public class CamsOverdraftBalanceModel {
 
     @Id
