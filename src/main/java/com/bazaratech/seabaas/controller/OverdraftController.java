@@ -183,7 +183,8 @@ public class OverdraftController {
         try{
             overdraftService.updateOverdraftInterestRate(overdraftInterestRateDto.getInterestRate(), overdraftId);
         }catch (Exception e){
-
+            log.error("Error updating overdraft interest rate: ", e);
+            return ResponseEntity.badRequest().body(e.getMessage());
         }
         return ResponseEntity.ok("Interest rate updated successfully");
     }
