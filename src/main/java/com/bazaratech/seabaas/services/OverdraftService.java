@@ -571,6 +571,8 @@ public class OverdraftService {
     }
 
     public void updateOverdraftInterestRate(BigDecimal interestRate, UUID overdraftId){
+        Optional<OverdraftContractModel> overdraftContractModel = overdraftContractRepository.findById(overdraftId);
+
 
     }
 
