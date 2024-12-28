@@ -578,7 +578,10 @@ public class OverdraftService {
                 OverdraftContractModel overdraftContract = overdraftContractModel.get();
                 overdraftContract.setInterestRate(interestRate);
                 overdraftContractRepository.save(overdraftContract);
-            }catch ()
+            }catch (Exception e){
+                log.error("Overdraft Update | Exception: ", e);
+                throw new InternalErrorException(" Error updating CAMS overdraft limit: " + e.getLocalizedMessage());
+            }
 
         }else {
             throw new InternalErrorException("Overdraft contract not found");
