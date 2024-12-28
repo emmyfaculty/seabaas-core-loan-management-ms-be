@@ -574,6 +574,10 @@ public class OverdraftService {
         Optional<OverdraftContractModel> overdraftContractModel = overdraftContractRepository.findById(overdraftId);
 
         if(overdraftContractModel.isPresent()){
+            try{
+                OverdraftContractModel overdraftContract = overdraftContractModel.get();
+                overdraftContract.setInterestRate(interestRate);
+            }
 
         }else {
             throw new InternalErrorException("Overdraft contract not found");
