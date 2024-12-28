@@ -169,9 +169,9 @@ public class OverdraftController {
      * {@link OverdraftInterestRateDto}. The request is validated to ensure all required fields are provided and valid.
      *
      * @param overdraftId The unique identifier (UUID) of the overdraft contract to be updated.
-     * @param overdraftInterestRateDto The {@link OverdraftInterestRateDto} object containing the new contract details to update.
-     *                             This may include fields such as the overdraft limit, interest rate, repayment terms,
-     *                             etc.
+     * @param overdraftInterestRateDto The {@link OverdraftInterestRateDto} object containing the new contract interest rate to update.
+     *                             This include the interest rate field only.
+     *
      *
      * @return A {@link ResponseEntity} containing a {@link String} message.
      **/
