@@ -180,6 +180,9 @@ public class OverdraftController {
             @PathVariable UUID overdraftId,
             @RequestBody @Valid OverdraftInterestRateDto overdraftInterestRateDto
             ){
+        try{
+            overdraftService.updateOverdraftInterestRate(overdraftInterestRateDto.getInterestRate(), overdraftId);
+        }
         return ResponseEntity.ok("Interest rate updated successfully");
     }
 
