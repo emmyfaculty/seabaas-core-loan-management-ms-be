@@ -182,6 +182,8 @@ public class OverdraftController {
             ){
         try{
             overdraftService.updateOverdraftInterestRate(overdraftInterestRateDto.getInterestRate(), overdraftId);
+        }catch (Exception e){
+
         }
         return ResponseEntity.ok("Interest rate updated successfully");
     }
