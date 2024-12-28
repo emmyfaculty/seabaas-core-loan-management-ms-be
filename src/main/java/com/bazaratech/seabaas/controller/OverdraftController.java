@@ -168,8 +168,7 @@ public class OverdraftController {
             @PathVariable UUID overdraftId,
             @RequestBody @Valid OverdraftInterestRateDto overdraftInterestRateDto
             ){
-
-
+        return ResponseEntity.ok("Interest rate updated successfully");
     }
 
     /**
