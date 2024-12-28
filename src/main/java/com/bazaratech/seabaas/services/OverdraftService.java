@@ -8,6 +8,7 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.*;
 
+import com.google.gson.Gson;
 import jakarta.annotation.PostConstruct;
 import org.springframework.beans.factory.annotation.Qualifier;
 import com.bazaratech.seabaas.client.charge.ChargeDetailRetriever;
@@ -19,6 +20,7 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.domain.Specification;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.SqlOutParameter;
 import org.springframework.jdbc.core.SqlParameter;
 import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
@@ -112,22 +114,21 @@ public class OverdraftService {
     private final String branchCode = "HQ";
     private final String SYSTEM_NAME = "loan management service";
     private final CommonUtil commonUtil;
-    @Autowired
-    private DataSource camsDataSource;
-    private SimpleJdbcCall simpleJdbcCall;
+    private final JdbcTemplate jdbcTemplate;
+    private final Gson gson;
 
     @Autowired
     public OverdraftService(
-//            @Qualifier("camsDataSource") DataSource camsDataSource,
-                            RetrieveProductCreditFactoryDetails productDetails, ObjectMapper objectMapper,
+            @Qualifier("secondDataSource") DataSource dataSource,
+            RetrieveProductCreditFactoryDetails productDetails, ObjectMapper objectMapper,
             LoanDisbursementService loanDisbursementService, OverdraftContractRepository overdraftContractRepository,
             AccountManagementClient accountManagementClient,
 //                            CamsOverdraftBalanceRepository camsOverdraftBalanceRepository,
             OverdraftTransactionRepository overdraftTransactionRepository,
             OverdraftSessionRepository overdraftSessionRepository, AccountRetrieverClient accountRetrieverClient,
             ChargeDetailRetriever chargeDetailRetriever, TaxDetailRetriever taxDetailRetriever,
-            CommonUtil commonUtil) {
-//        this.camsDataSource = camsDataSource;
+            CommonUtil commonUtil, Gson gson) {
+        this.jdbcTemplate = new JdbcTemplate(dataSource);
 //        initializeJdbcCall();
         this.productDetails = productDetails;
         this.overdraftContractRepository = overdraftContractRepository;
@@ -141,18 +142,9 @@ public class OverdraftService {
         this.taxDetailRetriever = taxDetailRetriever;
         this.commonUtil = commonUtil;
 //        this.camsOverdraftBalanceRepository = camsOverdraftBalanceRepository;
+        this.gson = gson;
     }
 //    CALL public.sumofoverdraftamountused('0098985176', '0'::NUMERIC);
-    @PostConstruct
-    public void init() {
-        simpleJdbcCall = new SimpleJdbcCall(camsDataSource)
-                .withCatalogName("public")
-                .withProcedureName("sumofoverdraftamountused")
-                .declareParameters(
-                        new SqlParameter("accountnumber", Types.VARCHAR),
-                        new SqlOutParameter("0", Types.NUMERIC)
-                );
-    }
 
     public OverdraftContractModel createOverdraftContract(OverdraftContractDto overdraftContractDto) {
 
@@ -1871,10 +1863,17 @@ public class OverdraftService {
 
     public BigDecimal getSumOfOverdraftAmountUsed(String accountNumber) {
         try {
-            MapSqlParameterSource params = new MapSqlParameterSource()
-                    .addValue("accountnumber", accountNumber);
+            log.info("Retrieving top 10 accounts from Accounts table: "+ gson.toJson(getAccounts()));
 
-            Map<String, Object> result = simpleJdbcCall.execute(params);
+            SimpleJdbcCall simpleJdbcCall = new SimpleJdbcCall(jdbcTemplate)
+                    .withSchemaName("public")
+                    .withProcedureName("sumofoverdraftamountused");
+
+            Map<String, Object> result = simpleJdbcCall.execute(
+                    new MapSqlParameterSource()
+                            .addValue("accountnumber", accountNumber)
+            );
+
             BigDecimal totalAmount = BigDecimal.ZERO;
                     if (result != null && result.get("totalamount") != null) {
                         totalAmount = (BigDecimal) result.get("totalamount");
@@ -1885,6 +1884,10 @@ public class OverdraftService {
             log.error("Error calling stored procedure: " + e.getMessage());
             throw new RuntimeException("Failed to retrieve overdraft amount", e);
         }
+    }
+
+    public List<Map<String, Object>> getAccounts() {
+        return jdbcTemplate.queryForList("SELECT * FROM public.\"Accounts\" LIMIT 10");
     }
 
     @Transactional
