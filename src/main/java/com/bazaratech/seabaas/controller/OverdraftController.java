@@ -277,9 +277,9 @@ public class OverdraftController {
 
             AccountRetrieverResponseDto accountRetrieverResponseDto = commonUtil
                     .fetchAccountDetails(overdraftContract.getAccountNumber());
-            innerResponse.setPrincipalBalance(accountRetrieverResponseDto.getValue().getOverDraftLimit());
-            innerResponse.setAmountOverdrown(overdraftContract.getMaxPrincipalLimit()
-                    .subtract(accountRetrieverResponseDto.getValue().getOverDraftLimit()));
+            BigDecimal overdraftBalance = overdraftService.getAccountOverdraftBalance(overdraftContract.getAccountNumber());
+            innerResponse.setPrincipalBalance(accountRetrieverResponseDto.getValue().getOverDraftLimit().subtract(overdraftBalance));
+            innerResponse.setAmountOverdrawn(overdraftBalance);
 
         } catch (Exception e) {
             log.error("Error getting customer name: ", e);
