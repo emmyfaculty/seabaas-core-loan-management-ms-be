@@ -175,7 +175,7 @@ public class OverdraftController {
      *
      * @return A {@link ResponseEntity} containing a {@link String} message.
      **/
-    @PutMapping(value = "update-interest-rate/{overdraftId}", consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
+    @PutMapping(value = "/update-interest-rate/{overdraftId}", consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<String> updateOverdraftInterestRate(
             @PathVariable UUID overdraftId,
             @RequestBody @Valid OverdraftInterestRateDto overdraftInterestRateDto
