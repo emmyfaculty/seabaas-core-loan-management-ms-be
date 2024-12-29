@@ -183,27 +183,28 @@ public class OverdraftService {
             }
 
             //TODO: We need to know if this is used for renewing expired or closed contracts, otherwise we may create the possibility for multiple overdrafts on a single account.
+            //TODO: We need to know if this is used for renewing expired or closed contracts, otherwise we may create the possibility for multiple overdrafts on a single account.
             if (overdraftContractDto.getOverdraftLimit() == null
-                    || BigDecimal.ZERO.equals(overdraftContractDto.getOverdraftLimit())) {
+                    || BigDecimal.ZERO.equals(overdraftContractDto.getOverdraftLimit()) || overdraftContractDto.getOverdraftLimit().toString().isBlank()) {
                 overdraftContractModel.setMaxPrincipalLimit(productResponseDto.getResponseData().getMaxLoanPrincipal());
             } else {
                 overdraftContractModel.setMaxPrincipalLimit(overdraftContractDto.getOverdraftLimit());
             }
 
             if (overdraftContractDto.getInterestRate() == null
-                    || BigDecimal.ZERO.equals(overdraftContractDto.getInterestRate())) {
+                    || BigDecimal.ZERO.equals(overdraftContractDto.getInterestRate()) || overdraftContractDto.getInterestRate().toString().isBlank()) {
                 overdraftContractModel.setInterestRate(productResponseDto.getResponseData().getMaxInterestRate());
             } else {
                 overdraftContractModel.setInterestRate(overdraftContractDto.getInterestRate());
             }
 
-            if (overdraftContractDto.getTenor() == null || overdraftContractDto.getTenor() == 0) {
+            if (overdraftContractDto.getTenor() == null || overdraftContractDto.getTenor() == 0 || overdraftContractDto.getTenor().toString().isBlank()) {
                 overdraftContractModel.setDueDateDurationValue(365);
             } else {
                 overdraftContractModel.setDueDateDurationValue(overdraftContractDto.getTenor());
             }
 
-            if (overdraftContractDto.getTenorPeriod() == null) {
+            if (overdraftContractDto.getTenorPeriod() == null || overdraftContractDto.getTenorPeriod().toString().isBlank()) {
                 overdraftContractModel.setDueDateDuration(LoanTenorPeriod.DAYS);
             } else {
                 overdraftContractModel.setDueDateDuration(overdraftContractDto.getTenorPeriod());
@@ -216,7 +217,7 @@ public class OverdraftService {
                         .setOverdraftRolloverSpecification(overdraftContractDto.getRolloverSpecification());
             }
 
-            if (overdraftContractDto.getExpiryDate() == null) {
+            if (overdraftContractDto.getExpiryDate() == null || overdraftContractDto.getExpiryDate().toString().isBlank()) {
                 overdraftContractModel.setExpiryDate(LocalDate.now().plusDays(365));
             } else {
                 overdraftContractModel.setExpiryDate(overdraftContractDto.getExpiryDate());
@@ -474,7 +475,7 @@ public class OverdraftService {
             overdraftContract.setExpiryDate(overdraftContractDto.getExpiryDate());
             overdraftContract.setPenalRate(overdraftContractDto.getPenalRate());
             overdraftContract.setInterestRate(
-                    null != overdraftContractDto.getInterestRate() ? overdraftContractDto.getInterestRate()
+                    null != overdraftContractDto.getInterestRate() && !overdraftContractDto.getInterestRate().toString().isEmpty() ? overdraftContractDto.getInterestRate()
                     : overdraftContract.getInterestRate());
             overdraftContract.setOverdraftRolloverSpecification(overdraftContractDto.getRolloverSpecification());
 
