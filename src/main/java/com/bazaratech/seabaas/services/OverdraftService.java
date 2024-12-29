@@ -550,6 +550,26 @@ public class OverdraftService {
 
     }
 
+    public void updateOverdraftInterestRate(BigDecimal interestRate, UUID overdraftId){
+        Optional<OverdraftContractModel> overdraftContractModel = overdraftContractRepository.findById(overdraftId);
+
+        if(overdraftContractModel.isPresent()){
+            try{
+                OverdraftContractModel overdraftContract = overdraftContractModel.get();
+                overdraftContract.setInterestRate(interestRate);
+                overdraftContractRepository.save(overdraftContract);
+            }catch (Exception e){
+                log.error("Overdraft interest rate Update | Exception: ", e);
+                throw new InternalErrorException(" Error updating overdraft interest rate: " + e.getLocalizedMessage());
+            }
+
+        }else {
+            throw new InternalErrorException("Overdraft contract not found");
+        }
+
+
+    }
+
     public void cancelOverdraftContract(UUID accountUUID) {
 
         OverdraftContractModel overdraftContractModel;
