@@ -1874,7 +1874,6 @@ public class OverdraftService {
                             .addValue("accountnumber", accountNumber)
                             .addValue("totalamount", BigDecimal.ZERO)
             );
-
             BigDecimal totalAmount = BigDecimal.ZERO;
                     if (result != null && result.get("totalamount") != null) {
                         totalAmount = (BigDecimal) result.get("totalamount");
