@@ -14,7 +14,7 @@ public class Accounts {
     private Boolean hasOverdraft;
 
     @Id
-    @Column(name = "ACCOUNT_ID", nullable = false)
+    @Column(name = "ACCOUNT_UUID", nullable = false)
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     public Integer getAccountId() {
         return accountId;
