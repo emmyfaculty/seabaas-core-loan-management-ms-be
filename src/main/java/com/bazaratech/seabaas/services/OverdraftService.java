@@ -1863,11 +1863,11 @@ public class OverdraftService {
     }
 
     public BigDecimal getSumOfOverdraftAmountUsed(String accountNumber) {
-            Accounts accounts = accountsRepository.findByACCOUNT_NOAndHAS_OVERDRAFTAndCLEARED_BALANCEIsLessThan(
+            Accounts accounts = accountsRepository.findByAccountNoAndHasOverdraftAndClearedBalanceIsLessThan(
                     accountNumber, true, BigDecimal.ZERO);
             BigDecimal totalAmount = BigDecimal.ZERO;
-                    if (accounts != null && accounts.getCLEARED_BALANCE() != null) {
-                        totalAmount = accounts.getCLEARED_BALANCE();
+                    if (accounts != null && accounts.getClearedBalance() != null) {
+                        totalAmount = accounts.getClearedBalance();
                     }
             log.info("Successfully retrieved overdraft amount for account {}: {}", accountNumber, totalAmount);
             return totalAmount;

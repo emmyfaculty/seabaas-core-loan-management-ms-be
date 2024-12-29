@@ -8,7 +8,8 @@ import java.math.BigDecimal;
 
 @Repository
 public interface AccountsRepository extends
-        JpaRepository<Accounts, Long> {
-    Accounts findByACCOUNT_NOAndHAS_OVERDRAFTAndCLEARED_BALANCEIsLessThan(String accountNumber, Boolean hasOverdraft,
-                                                                BigDecimal clearedBalance);
+        JpaRepository<Accounts, Integer> {
+    Accounts findByAccountNoAndHasOverdraftAndClearedBalanceIsLessThan(String accountNo, Boolean hasOverdraft,
+                                                                       BigDecimal clearedBalance);
+
 }
