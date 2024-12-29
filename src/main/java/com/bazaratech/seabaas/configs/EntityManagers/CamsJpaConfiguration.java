@@ -1,7 +1,6 @@
 package com.bazaratech.seabaas.configs.EntityManagers;
 
 import java.util.Objects;
-
 import javax.sql.DataSource;
 import com.zaxxer.hikari.HikariDataSource;
 import org.springframework.beans.factory.annotation.Qualifier;
@@ -42,14 +41,14 @@ public class CamsJpaConfiguration {
 
     @Qualifier("camsDataSource")
     @Bean
-    @ConfigurationProperties("app.datasource.cams")
+    @ConfigurationProperties("spring.datasource.cams")
     public DataSourceProperties camsDataSourceProperties() {
         return new DataSourceProperties();
     }
 
     @Qualifier("camsDataSource")
     @Bean
-    @ConfigurationProperties("app.datasource.cams.hikari")
+    @ConfigurationProperties("spring.datasource.cams.hikari")
     public DataSource camsDataSource(@Qualifier("camsDataSourceProperties") DataSourceProperties camsDataSourceProperties) {
         return camsDataSourceProperties.initializeDataSourceBuilder().type(HikariDataSource.class).build();
     }
