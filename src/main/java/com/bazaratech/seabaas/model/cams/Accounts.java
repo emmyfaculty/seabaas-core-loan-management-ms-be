@@ -8,7 +8,7 @@ import java.math.BigDecimal;
 @Table(name = "Accounts")
 @JsonIgnoreProperties(ignoreUnknown = true)
 public class Accounts {
-    private Integer accountId;
+    private String accountId;
     private String accountNo;
     private BigDecimal clearedBalance;
     private Boolean hasOverdraft;
@@ -16,11 +16,11 @@ public class Accounts {
     @Id
     @Column(name = "ACCOUNT_UUID", nullable = false)
     @GeneratedValue(strategy = GenerationType.IDENTITY)
-    public Integer getAccountId() {
+    public String getAccountId() {
         return accountId;
     }
 
-    public void setAccountId(Integer accountId) {
+    public void setAccountId(String accountId) {
         this.accountId = accountId;
     }
 
