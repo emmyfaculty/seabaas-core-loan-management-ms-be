@@ -647,7 +647,7 @@ public class OverdraftService {
 
         overdraftContractModel.setStatus(OverdraftContractStatus.CLOSED);
         overdraftContractModel.setDateUpdated(new Timestamp(System.currentTimeMillis()));
-        overdraftContractModel.setExpiryDate(new Timestamp(System.currentTimeMillis()));
+        overdraftContractModel.setExpiryDate(LocalDate.now());
         overdraftContractModel.setMinPrincipalLimit(BigDecimal.ZERO);
         overdraftContractModel.setMaxPrincipalLimit(BigDecimal.ZERO);
         // overdraftContractRepository.save(overdraftContractModel);
