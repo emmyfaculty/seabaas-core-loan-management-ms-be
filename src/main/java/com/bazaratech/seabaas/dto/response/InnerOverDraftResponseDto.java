@@ -26,7 +26,7 @@ import jakarta.persistence.Column;
         private OverdraftContractStatus status;
         private String accountNumber;
         private BigDecimal overdraftLimit;
-        private BigDecimal amountOverdrown;
+        private BigDecimal amountOverdrawn;
         private BigDecimal interest;
         private BigDecimal totalRepayment;
         private BigDecimal amountPaid;
