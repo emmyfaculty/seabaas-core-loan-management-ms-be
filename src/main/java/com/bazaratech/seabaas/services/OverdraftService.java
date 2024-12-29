@@ -1869,11 +1869,13 @@ public class OverdraftService {
                     .withSchemaName("public")
                     .withProcedureName("sumofoverdraftamountused");
 
-            Map<String, Object> result = simpleJdbcCall.execute(
-                    new MapSqlParameterSource()
-                            .addValue("accountnumber", accountNumber)
-                            .addValue("totalamount", BigDecimal.ZERO)
-            );
+            MapSqlParameterSource mapSqlParameterSource = new MapSqlParameterSource()
+                    .addValue("accountnumber", accountNumber)
+                    .addValue("totalamount", BigDecimal.ZERO, Types.NUMERIC);
+
+            log.info("Stored procedure called: {}", gson.toJson(mapSqlParameterSource));
+
+            Map<String, Object> result = simpleJdbcCall.execute(mapSqlParameterSource);
             BigDecimal totalAmount = BigDecimal.ZERO;
                     if (result != null && result.get("totalamount") != null) {
                         totalAmount = (BigDecimal) result.get("totalamount");
@@ -1887,7 +1889,7 @@ public class OverdraftService {
     }
 
     public List<Map<String, Object>> getAccounts() {
-        return camsJdbcTemplate.queryForList("SELECT * FROM public.\"Accounts\" LIMIT 10");
+        return camsJdbcTemplate.queryForList("SELECT * FROM public.\"Accounts\" LIMIT 1");
     }
 
     @Transactional
