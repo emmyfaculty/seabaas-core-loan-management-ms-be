@@ -223,7 +223,7 @@ public class OverdraftService {
                 overdraftContractModel.setDueDateDuration(overdraftContractDto.getTenorPeriod());
             }
 
-            if (overdraftContractDto.getRolloverSpecification() == null) {
+            if (overdraftContractDto.getRolloverSpecification() == null || overdraftContractDto.getRolloverSpecification().toString().isBlank()) {
                 overdraftContractModel.setOverdraftRolloverSpecification(OverdraftRolloverSpecificationEnum.AUTOMATIC);
             } else {
                 overdraftContractModel
