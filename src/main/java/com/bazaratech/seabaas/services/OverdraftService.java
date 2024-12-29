@@ -1870,7 +1870,7 @@ public class OverdraftService {
                     accountNumber, true, BigDecimal.ZERO);
             BigDecimal totalAmount = BigDecimal.ZERO;
                     if (accounts != null && accounts.getClearedBalance() != null) {
-                        totalAmount = accounts.getClearedBalance();
+                        totalAmount = accounts.getClearedBalance().abs();
                     }
             log.info("Successfully retrieved overdraft amount for account {}: {}", accountNumber, totalAmount);
             return totalAmount;
