@@ -8,6 +8,8 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.*;
 
+import com.bazaratech.seabaas.model.cams.Accounts;
+import com.bazaratech.seabaas.repository.cams.AccountsRepository;
 import com.google.gson.Gson;
 import jakarta.annotation.PostConstruct;
 import org.springframework.beans.factory.annotation.Qualifier;
@@ -114,12 +116,13 @@ public class OverdraftService {
     private final String branchCode = "HQ";
     private final String SYSTEM_NAME = "loan management service";
     private final CommonUtil commonUtil;
-    private final JdbcTemplate camsJdbcTemplate;
+//    private final JdbcTemplate camsJdbcTemplate;
     private final Gson gson;
+    private AccountsRepository accountsRepository;
 
     @Autowired
     public OverdraftService(
-            @Qualifier("camsJdbcTemplate") JdbcTemplate camsJdbcTemplate,
+            AccountsRepository accountsRepository,
             RetrieveProductCreditFactoryDetails productDetails, ObjectMapper objectMapper,
             LoanDisbursementService loanDisbursementService, OverdraftContractRepository overdraftContractRepository,
             AccountManagementClient accountManagementClient,
@@ -128,8 +131,7 @@ public class OverdraftService {
             OverdraftSessionRepository overdraftSessionRepository, AccountRetrieverClient accountRetrieverClient,
             ChargeDetailRetriever chargeDetailRetriever, TaxDetailRetriever taxDetailRetriever,
             CommonUtil commonUtil, Gson gson) {
-        this.camsJdbcTemplate = camsJdbcTemplate;
-//        initializeJdbcCall();
+        this.accountsRepository = accountsRepository;
         this.productDetails = productDetails;
         this.overdraftContractRepository = overdraftContractRepository;
         this.accountManagementClient = accountManagementClient;
@@ -144,7 +146,6 @@ public class OverdraftService {
 //        this.camsOverdraftBalanceRepository = camsOverdraftBalanceRepository;
         this.gson = gson;
     }
-//    CALL public.sumofoverdraftamountused('0098985176', '0'::NUMERIC);
 
     public OverdraftContractModel createOverdraftContract(OverdraftContractDto overdraftContractDto) {
 
@@ -1862,35 +1863,19 @@ public class OverdraftService {
     }
 
     public BigDecimal getSumOfOverdraftAmountUsed(String accountNumber) {
-        try {
-            log.info("Retrieving top 10 accounts from Accounts table: "+ gson.toJson(getAccounts()));
-
-            SimpleJdbcCall simpleJdbcCall = new SimpleJdbcCall(camsJdbcTemplate)
-                    .withSchemaName("public")
-                    .withProcedureName("sumofoverdraftamountused");
-
-            MapSqlParameterSource mapSqlParameterSource = new MapSqlParameterSource()
-                    .addValue("accountnumber", accountNumber)
-                    .addValue("totalamount", BigDecimal.ZERO, Types.NUMERIC);
-
-            log.info("Stored procedure called: {}", gson.toJson(mapSqlParameterSource));
-
-            Map<String, Object> result = simpleJdbcCall.execute(mapSqlParameterSource);
+            Accounts accounts = accountsRepository.findByACCOUNT_NOAndHAS_OVERDRAFTAndCLEARED_BALANCEIsLessThan(
+                    accountNumber, true, BigDecimal.ZERO);
             BigDecimal totalAmount = BigDecimal.ZERO;
-                    if (result != null && result.get("totalamount") != null) {
-                        totalAmount = (BigDecimal) result.get("totalamount");
+                    if (accounts != null && accounts.getCLEARED_BALANCE() != null) {
+                        totalAmount = accounts.getCLEARED_BALANCE();
                     }
             log.info("Successfully retrieved overdraft amount for account {}: {}", accountNumber, totalAmount);
             return totalAmount;
-        } catch (Exception e) {
-            log.error("Error calling stored procedure: " + e.getMessage());
-            throw new RuntimeException("Failed to retrieve overdraft amount", e);
-        }
     }
 
-    public List<Map<String, Object>> getAccounts() {
-        return camsJdbcTemplate.queryForList("SELECT * FROM public.\"Accounts\" LIMIT 1");
-    }
+//    public List<Map<String, Object>> getAccounts() {
+//        return camsJdbcTemplate.queryForList("SELECT * FROM public.\"Accounts\" LIMIT 1");
+//    }
 
     @Transactional
     public BigDecimal getAccountOverdraftBalance(OverdraftContractModel overdraftContract) {
