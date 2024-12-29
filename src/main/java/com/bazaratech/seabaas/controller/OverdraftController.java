@@ -3,6 +3,7 @@ package com.bazaratech.seabaas.controller;
 import com.bazaratech.seabaas.client.account.retriever.AccountRetrieverResponseDto;
 import com.bazaratech.seabaas.client.user.RetrieveUserDetailsService;
 import com.bazaratech.seabaas.dto.request.OverdraftContractDto;
+import com.bazaratech.seabaas.dto.request.OverdraftInterestRateDto;
 import com.bazaratech.seabaas.dto.request.OverdraftTransactionDto;
 import com.bazaratech.seabaas.dto.response.InnerOverDraftResponseDto;
 import com.bazaratech.seabaas.dto.response.OverDraftResponseDto;
@@ -160,6 +161,32 @@ public class OverdraftController {
         }
 
         return ResponseEntity.ok("Success");
+    }
+    /**
+     * Defines an endpoint to update the details of an overdraft interest rate.
+     * This endpoint allows the client to update the details of an existing overdraft interest rate. The contract is identified
+     * by the `overdraftId`, and the new interest rate details are provided in the request body in the form of an
+     * {@link OverdraftInterestRateDto}. The request is validated to ensure all required fields are provided and valid.
+     *
+     * @param overdraftId The unique identifier (UUID) of the overdraft contract to be updated.
+     * @param overdraftInterestRateDto The {@link OverdraftInterestRateDto} object containing the new contract interest rate to update.
+     *                             This include the interest rate field only.
+     *
+     *
+     * @return A {@link ResponseEntity} containing a {@link String} message.
+     **/
+    @PutMapping(value = "/update-interest-rate/{overdraftId}", consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
+    public ResponseEntity<String> updateOverdraftInterestRate(
+            @PathVariable UUID overdraftId,
+            @RequestBody @Valid OverdraftInterestRateDto overdraftInterestRateDto
+            ){
+        try{
+            overdraftService.updateOverdraftInterestRate(overdraftInterestRateDto.getInterestRate(), overdraftId);
+        }catch (Exception e){
+            log.error("Error updating overdraft interest rate: ", e);
+            return ResponseEntity.badRequest().body(e.getMessage());
+        }
+        return ResponseEntity.ok("Interest rate updated successfully");
     }
 
     /**
