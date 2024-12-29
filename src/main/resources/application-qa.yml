@@ -190,6 +190,7 @@ spring:
             hibernate:
                 format-sql: true
                 dialect: org.hibernate.dialect.PostgreSQLDialect
+                globally_quoted_identifiers: true
         show-sql: true
     mvc:
         pathmatch:

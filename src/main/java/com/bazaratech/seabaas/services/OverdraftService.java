@@ -2,16 +2,13 @@ package com.bazaratech.seabaas.services;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
-import java.sql.CallableStatement;
-import java.sql.Connection;
 import java.sql.Timestamp;
-import java.sql.Types;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.*;
-
-import org.springframework.beans.factory.annotation.Qualifier;
-import org.springframework.jdbc.core.JdbcTemplate;
+import com.bazaratech.seabaas.model.cams.Accounts;
+import com.bazaratech.seabaas.repository.cams.AccountsRepository;
+import com.google.gson.Gson;
 import com.bazaratech.seabaas.client.charge.ChargeDetailRetriever;
 import com.bazaratech.seabaas.client.user.UserProfileDto;
 import org.apache.commons.lang.StringUtils;
@@ -21,10 +18,6 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.domain.Specification;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
-import org.springframework.jdbc.core.SqlOutParameter;
-import org.springframework.jdbc.core.SqlParameter;
-import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
-import org.springframework.jdbc.core.simple.SimpleJdbcCall;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.client.HttpClientErrorException;
@@ -70,7 +63,6 @@ import com.bazaratech.seabaas.exceptions.OutstandingBalanceException;
 import com.bazaratech.seabaas.model.lms.OverdraftContractModel;
 import com.bazaratech.seabaas.model.lms.OverdraftSessionModel;
 import com.bazaratech.seabaas.model.lms.OverdraftTransactionModel;
-import com.bazaratech.seabaas.repository.cams.CamsOverdraftBalanceRepository;
 import com.bazaratech.seabaas.repository.lms.OverdraftContractRepository;
 import com.bazaratech.seabaas.repository.lms.OverdraftSessionRepository;
 import com.bazaratech.seabaas.repository.lms.OverdraftTransactionRepository;
@@ -86,8 +78,6 @@ import static com.bazaratech.seabaas.util.DateTimeUtil.getUTCDateTimeStamp;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import jakarta.validation.Valid;
 import lombok.extern.slf4j.Slf4j;
-
-import javax.sql.DataSource;
 
 /**
  * Service class responsible for booking overdrafts, updating overdrafts,
@@ -112,24 +102,23 @@ public class OverdraftService {
     private final ChargeDetailRetriever chargeDetailRetriever;
     private final TaxDetailRetriever taxDetailRetriever;
     private final ObjectMapper objectMapper;
-    private final CamsOverdraftBalanceRepository camsOverdraftBalanceRepository;
     private final String branchCode = "HQ";
     private final String SYSTEM_NAME = "loan management service";
     private final CommonUtil commonUtil;
-    private final DataSource camsDataSource;
-    private SimpleJdbcCall simpleJdbcCall;
+    private final Gson gson;
+    private AccountsRepository accountsRepository;
 
     @Autowired
-    public OverdraftService(@Qualifier("camsDataSource") DataSource camsDataSource,
-                            RetrieveProductCreditFactoryDetails productDetails, ObjectMapper objectMapper,
+    public OverdraftService(
+            AccountsRepository accountsRepository,
+            RetrieveProductCreditFactoryDetails productDetails, ObjectMapper objectMapper,
             LoanDisbursementService loanDisbursementService, OverdraftContractRepository overdraftContractRepository,
-            AccountManagementClient accountManagementClient, CamsOverdraftBalanceRepository camsOverdraftBalanceRepository,
+            AccountManagementClient accountManagementClient,
             OverdraftTransactionRepository overdraftTransactionRepository,
             OverdraftSessionRepository overdraftSessionRepository, AccountRetrieverClient accountRetrieverClient,
             ChargeDetailRetriever chargeDetailRetriever, TaxDetailRetriever taxDetailRetriever,
-            CommonUtil commonUtil) {
-        this.camsDataSource = camsDataSource;
-        initializeJdbcCall();
+            CommonUtil commonUtil, Gson gson) {
+        this.accountsRepository = accountsRepository;
         this.productDetails = productDetails;
         this.overdraftContractRepository = overdraftContractRepository;
         this.accountManagementClient = accountManagementClient;
@@ -141,17 +130,7 @@ public class OverdraftService {
         this.chargeDetailRetriever = chargeDetailRetriever;
         this.taxDetailRetriever = taxDetailRetriever;
         this.commonUtil = commonUtil;
-        this.camsOverdraftBalanceRepository = camsOverdraftBalanceRepository;
-    }
-
-    private void initializeJdbcCall() {
-        simpleJdbcCall = new SimpleJdbcCall(camsDataSource)
-                .withCatalogName("public")
-                .withProcedureName("SumOfOverDraftAmountUsed")
-                .declareParameters(
-                        new SqlParameter("accountnumber", Types.VARCHAR),
-                        new SqlOutParameter("totalamount", Types.NUMERIC)
-                );
+        this.gson = gson;
     }
 
     public OverdraftContractModel createOverdraftContract(OverdraftContractDto overdraftContractDto) {
@@ -230,7 +209,7 @@ public class OverdraftService {
                 overdraftContractModel.setDueDateDuration(overdraftContractDto.getTenorPeriod());
             }
 
-            if (overdraftContractDto.getRolloverSpecification() == null) {
+            if (overdraftContractDto.getRolloverSpecification() == null || overdraftContractDto.getRolloverSpecification().toString().isBlank()) {
                 overdraftContractModel.setOverdraftRolloverSpecification(OverdraftRolloverSpecificationEnum.AUTOMATIC);
             } else {
                 overdraftContractModel
@@ -654,6 +633,9 @@ public class OverdraftService {
 
         overdraftContractModel.setStatus(OverdraftContractStatus.CLOSED);
         overdraftContractModel.setDateUpdated(new Timestamp(System.currentTimeMillis()));
+        overdraftContractModel.setExpiryDate(LocalDate.now());
+        overdraftContractModel.setMinPrincipalLimit(BigDecimal.ZERO);
+        overdraftContractModel.setMaxPrincipalLimit(BigDecimal.ZERO);
         // overdraftContractRepository.save(overdraftContractModel);
 
         // update account overdraft limit to zero to prevent further withdrawals
@@ -1870,22 +1852,16 @@ public class OverdraftService {
     }
 
     public BigDecimal getSumOfOverdraftAmountUsed(String accountNumber) {
-        try {
-            MapSqlParameterSource params = new MapSqlParameterSource()
-                    .addValue("accountnumber", accountNumber);
-
-            Map<String, Object> result = simpleJdbcCall.execute(params);
+            Accounts accounts = accountsRepository.findByAccountNoAndHasOverdraftAndClearedBalanceIsLessThan(
+                    accountNumber, true, BigDecimal.ZERO);
             BigDecimal totalAmount = BigDecimal.ZERO;
-                    if (result != null && result.get("totalamount") != null) {
-                        totalAmount = (BigDecimal) result.get("totalamount");
+                    if (accounts != null && accounts.getClearedBalance() != null) {
+                        totalAmount = accounts.getClearedBalance().abs();
                     }
             log.info("Successfully retrieved overdraft amount for account {}: {}", accountNumber, totalAmount);
             return totalAmount;
-        } catch (Exception e) {
-            log.error("Error calling stored procedure: " + e.getMessage());
-            throw new RuntimeException("Failed to retrieve overdraft amount", e);
-        }
     }
+
 
     @Transactional
     public BigDecimal getAccountOverdraftBalance(OverdraftContractModel overdraftContract) {
