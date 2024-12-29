@@ -3,16 +3,12 @@ package com.bazaratech.seabaas.services;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.sql.Timestamp;
-import java.sql.Types;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.*;
-
 import com.bazaratech.seabaas.model.cams.Accounts;
 import com.bazaratech.seabaas.repository.cams.AccountsRepository;
 import com.google.gson.Gson;
-import jakarta.annotation.PostConstruct;
-import org.springframework.beans.factory.annotation.Qualifier;
 import com.bazaratech.seabaas.client.charge.ChargeDetailRetriever;
 import com.bazaratech.seabaas.client.user.UserProfileDto;
 import org.apache.commons.lang.StringUtils;
@@ -22,11 +18,6 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.domain.Specification;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
-import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.jdbc.core.SqlOutParameter;
-import org.springframework.jdbc.core.SqlParameter;
-import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
-import org.springframework.jdbc.core.simple.SimpleJdbcCall;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.client.HttpClientErrorException;
@@ -87,7 +78,6 @@ import static com.bazaratech.seabaas.util.DateTimeUtil.getUTCDateTimeStamp;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import jakarta.validation.Valid;
 import lombok.extern.slf4j.Slf4j;
-import javax.sql.DataSource;
 
 /**
  * Service class responsible for booking overdrafts, updating overdrafts,
@@ -112,11 +102,9 @@ public class OverdraftService {
     private final ChargeDetailRetriever chargeDetailRetriever;
     private final TaxDetailRetriever taxDetailRetriever;
     private final ObjectMapper objectMapper;
-//    private final CamsOverdraftBalanceRepository camsOverdraftBalanceRepository;
     private final String branchCode = "HQ";
     private final String SYSTEM_NAME = "loan management service";
     private final CommonUtil commonUtil;
-//    private final JdbcTemplate camsJdbcTemplate;
     private final Gson gson;
     private AccountsRepository accountsRepository;
 
@@ -126,7 +114,6 @@ public class OverdraftService {
             RetrieveProductCreditFactoryDetails productDetails, ObjectMapper objectMapper,
             LoanDisbursementService loanDisbursementService, OverdraftContractRepository overdraftContractRepository,
             AccountManagementClient accountManagementClient,
-//                            CamsOverdraftBalanceRepository camsOverdraftBalanceRepository,
             OverdraftTransactionRepository overdraftTransactionRepository,
             OverdraftSessionRepository overdraftSessionRepository, AccountRetrieverClient accountRetrieverClient,
             ChargeDetailRetriever chargeDetailRetriever, TaxDetailRetriever taxDetailRetriever,
@@ -143,7 +130,6 @@ public class OverdraftService {
         this.chargeDetailRetriever = chargeDetailRetriever;
         this.taxDetailRetriever = taxDetailRetriever;
         this.commonUtil = commonUtil;
-//        this.camsOverdraftBalanceRepository = camsOverdraftBalanceRepository;
         this.gson = gson;
     }
 
@@ -1876,9 +1862,6 @@ public class OverdraftService {
             return totalAmount;
     }
 
-//    public List<Map<String, Object>> getAccounts() {
-//        return camsJdbcTemplate.queryForList("SELECT * FROM public.\"Accounts\" LIMIT 1");
-//    }
 
     @Transactional
     public BigDecimal getAccountOverdraftBalance(OverdraftContractModel overdraftContract) {
