@@ -1512,6 +1512,7 @@ public class EODLoanRepaymentService {
                                 .loanContractId(loan.getLoanAccount())
                                 .isFuture(false)
                                 .isCrossCurrency(false)
+                                .channelId(CHANNEL_ID)
                                 .creditEntries(creditEntries)
                                 .debitEntries(List.of(debitEntries))
                                 .build();
