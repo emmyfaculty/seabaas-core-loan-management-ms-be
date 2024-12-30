@@ -34,6 +34,7 @@ public class TransactionJournalDto {
     private int transactionSubSource;
     private String thirdPartySource;
     private String daoCode;
+    private String channelId;
     @JsonProperty("debitEntries")
     private List<DebitEntries> debitEntries;
     @JsonProperty("creditEntries")
