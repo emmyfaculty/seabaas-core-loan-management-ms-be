@@ -106,6 +106,7 @@ public class EODOverdraftService {
         private final EODOverdraftCapitalizationRecordRepository eodOverdraftCapitalizationRecordRepository;
         private final CamsOverdraftBalanceRepository camsOverdraftBalanceRepository;
         private final CommonUtil commonUtil;
+        private final String CHANNEL_ID = "EOC_001";
 
         @Autowired
         @Qualifier("eodAsyncExecutor")
