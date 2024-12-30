@@ -67,4 +67,7 @@ public class AccountUpdateRequestDto {
     @JsonProperty("newProductCode")
     private String newProductCode;
 
+    @JsonProperty("overDraftProductCode")
+    private String overDraftProductCode;
+
 }
