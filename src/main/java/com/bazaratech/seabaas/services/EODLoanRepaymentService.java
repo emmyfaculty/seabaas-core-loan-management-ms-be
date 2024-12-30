@@ -96,6 +96,8 @@ public class EODLoanRepaymentService {
         private final ObjectMapper objectMapper;
         private final KafkaProducerService kafkaProducer;
 
+        private final String CHANNEL_ID = "EOC_001";
+
         private final LienManagementService lienManagementService;
         int totalRepaymentCount = 0;
         int totalRepaymentProcessedCount = 0;
@@ -1000,6 +1002,7 @@ public class EODLoanRepaymentService {
                                                                 .loanContractId(loan.getLoanAccount())
                                                                 .isFuture(false)
                                                                 .isCrossCurrency(false)
+                                                                .channelId(CHANNEL_ID)
                                                                 .creditEntries(List.of(creditEntry))
                                                                 .debitEntries(List.of(debitEntry))
                                                                 .build();
@@ -1229,6 +1232,7 @@ public class EODLoanRepaymentService {
                                         .loanContractId(loan.getLoanAccount())
                                         .isFuture(false)
                                         .isCrossCurrency(false)
+                                        .channelId(CHANNEL_ID)
                                         .creditEntries(creditEntries)
                                         .debitEntries(List.of(debitEntries))
                                         .build();
@@ -1323,6 +1327,7 @@ public class EODLoanRepaymentService {
                                         .loanContractId(loan.getLoanAccount())
                                         .isFuture(false)
                                         .isCrossCurrency(false)
+                                        .channelId(CHANNEL_ID)
                                         .creditEntries(creditEntries)
                                         .debitEntries(List.of(debitEntries))
                                         .build();
@@ -1400,6 +1405,7 @@ public class EODLoanRepaymentService {
                                         .loanContractId(loan.getLoanAccount())
                                         .isFuture(false)
                                         .isCrossCurrency(false)
+                                        .channelId(CHANNEL_ID)
                                         .creditEntries(creditEntries)
                                         .debitEntries(List.of(debitEntries))
                                         .build();
@@ -1506,6 +1512,7 @@ public class EODLoanRepaymentService {
                                 .loanContractId(loan.getLoanAccount())
                                 .isFuture(false)
                                 .isCrossCurrency(false)
+                                .channelId(CHANNEL_ID)
                                 .creditEntries(creditEntries)
                                 .debitEntries(List.of(debitEntries))
                                 .build();
@@ -1808,6 +1815,7 @@ public class EODLoanRepaymentService {
                                                                                 .loanContractId(loan.getLoanAccount())
                                                                                 .isFuture(false)
                                                                                 .isCrossCurrency(false)
+                                                                                .channelId(CHANNEL_ID)
                                                                                 .creditEntries(List.of(taxCreditEntry))
                                                                                 .debitEntries(List.of(taxDebitEntry))
                                                                                 .build();
