@@ -85,6 +85,8 @@ public class EODService {
 
         private final LoanTranchRepository loanTranchRepository;
 
+        private final String CHANNEL_ID = "EOC_001";
+
         private JournalResponseStatus journalResponseStatus;
         Map<String, String> changedFields = new HashMap<>();
         private final PropConfigs propConfigs;
@@ -436,6 +438,7 @@ public class EODService {
                                                 .loanContractId(loan.getLoanAccount())
                                                 .isFuture(false)
                                                 .isCrossCurrency(false)
+                                                .channelId(CHANNEL_ID)
                                                 .creditEntries(creditEntries)
                                                 .debitEntries(debitEntries)
                                                 .build();
