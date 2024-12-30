@@ -279,7 +279,11 @@ public class OverdraftController {
                     .fetchAccountDetails(overdraftContract.getAccountNumber());
             log.info("Overdraft account number Account: ", overdraftContract.getAccountNumber());
             BigDecimal overdraftBalance = overdraftService.getAccountOverdraftBalance(overdraftContract.getAccountNumber());
-            innerResponse.setPrincipalBalance(accountRetrieverResponseDto.getValue().getOverDraftLimit().subtract(overdraftBalance));
+            if (accountRetrieverResponseDto.getValue().getOverDraftLimit() > 0) {
+                innerResponse.setPrincipalBalance(accountRetrieverResponseDto.getValue().getOverDraftLimit().subtract(overdraftBalance));
+            } else {
+                innerResponse.setPrincipalBalance(BigDecimal.ZERO);
+            }
             innerResponse.setAmountOverdrawn(overdraftBalance);
 
         } catch (Exception e) {
