@@ -438,6 +438,7 @@ public class EODService {
                                                 .loanContractId(loan.getLoanAccount())
                                                 .isFuture(false)
                                                 .isCrossCurrency(false)
+                                                .channelId(CHANNEL_ID)
                                                 .creditEntries(creditEntries)
                                                 .debitEntries(debitEntries)
                                                 .build();
