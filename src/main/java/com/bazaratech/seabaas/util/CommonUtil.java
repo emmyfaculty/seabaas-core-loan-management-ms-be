@@ -1147,7 +1147,7 @@ public class CommonUtil {
             ProductResponseDto product = productDetails.retrieveProductDetails(overdraftContractDto.getProductId());
 
             if (product != null && product.getResponseData() != null) {
-                accountUpdateRequestDto.setNewProductCode(product.getResponseData().getCode());
+                accountUpdateRequestDto.setOverDraftProductCode(product.getResponseData().getCode());
 
                 List<AccountingEntryDto> accountingEntries = product.getResponseData().getAccountingEntries();
 
