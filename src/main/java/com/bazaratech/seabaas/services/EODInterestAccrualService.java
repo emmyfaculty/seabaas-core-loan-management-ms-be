@@ -1910,6 +1910,7 @@ public class EODInterestAccrualService {
                                         .loanContractId(loan.getLoanAccount())
                                         .isFuture(false)
                                         .isCrossCurrency(false)
+                                        .channelId(CHANNEL_ID)
                                         .creditEntries(creditEntries)
                                         .debitEntries(debitEntries)
                                         .build();
