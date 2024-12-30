@@ -278,7 +278,7 @@ public class OverdraftController {
             AccountRetrieverResponseDto accountRetrieverResponseDto = commonUtil
                     .fetchAccountDetails(overdraftContract.getAccountNumber());
             BigDecimal overdraftBalance = overdraftService.getAccountOverdraftBalance(overdraftContract.getAccountNumber());
-            if (accountRetrieverResponseDto.getValue().getOverDraftLimit() > 0) {
+            if (accountRetrieverResponseDto.getValue().getOverDraftLimit().compareTo(BigDecimal.ZERO) > 0) {
                 innerResponse.setPrincipalBalance(accountRetrieverResponseDto.getValue().getOverDraftLimit().subtract(overdraftBalance));
             } else {
                 innerResponse.setPrincipalBalance(BigDecimal.ZERO);
