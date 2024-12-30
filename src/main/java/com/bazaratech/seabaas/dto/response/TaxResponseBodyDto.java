@@ -18,6 +18,7 @@ public class TaxResponseBodyDto {
 
     @Getter
     @Setter
+    @JsonIgnoreProperties(ignoreUnknown = true)
     public static class TaxData {
 
         private String name;
