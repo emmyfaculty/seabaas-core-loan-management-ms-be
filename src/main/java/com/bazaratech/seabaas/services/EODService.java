@@ -85,6 +85,8 @@ public class EODService {
 
         private final LoanTranchRepository loanTranchRepository;
 
+        private final String CHANNEL_ID = "EOC_001";
+
         private JournalResponseStatus journalResponseStatus;
         Map<String, String> changedFields = new HashMap<>();
         private final PropConfigs propConfigs;
