@@ -96,6 +96,8 @@ public class EODLoanRepaymentService {
         private final ObjectMapper objectMapper;
         private final KafkaProducerService kafkaProducer;
 
+        private final String CHANNEL_ID = "EOC_001";
+
         private final LienManagementService lienManagementService;
         int totalRepaymentCount = 0;
         int totalRepaymentProcessedCount = 0;
