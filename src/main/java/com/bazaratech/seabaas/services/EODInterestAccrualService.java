@@ -88,7 +88,7 @@ public class EODInterestAccrualService {
         private static final Logger log = LoggerFactory.getLogger(EODInterestAccrualService.class);
         public static final double ACCRUAL_FLOOR_THRESHOLD = 0.004;
         private static final long DEFAULT_GRACE_PERIOD_DAYS = 7;
-
+        private final String CHANNEL_ID = "EOC_001";
         private final EODAccrualRecordRepository eodAccrualRecordRepository;
         private final LoanRepository loanRepository;
         private final LoanRepaymentScheduleRepository loanRepaymentScheduleRepository;
