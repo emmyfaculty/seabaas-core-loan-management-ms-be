@@ -1172,6 +1172,7 @@ public class EODOverdraftService {
                                         .valueDate(String.valueOf(cobDate))
                                         .isFuture(false)
                                         .isCrossCurrency(false)
+                                        .channelId(CHANNEL_ID)
                                         .creditEntries(creditEntries)
                                         .debitEntries(debitEntries)
                                         .build();
