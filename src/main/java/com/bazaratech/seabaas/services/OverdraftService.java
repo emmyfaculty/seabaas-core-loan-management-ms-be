@@ -599,13 +599,13 @@ public class OverdraftService {
                     .getValue();
 
             //get actual overdrawn balance of account to compare with overdraft contract limit
-            BigDecimal currentOverDrawnBalance = getAccountOverdraftBalance(overdraftContractModel);
-            if (currentOverDrawnBalance.compareTo(BigDecimal.ZERO) > 0) {
-                log.error(
-                        "cancelOverdraftContract | Overdraft cancellation failed. Overdraft contract {} has outstanding balance",
-                        accountUUID);
-                throw new OutstandingBalanceException(String.format("Overdraft contract has outstanding balance: %.2f", currentOverDrawnBalance));
-            }
+            // BigDecimal currentOverDrawnBalance = getAccountOverdraftBalance(overdraftContractModel);
+            // if (currentOverDrawnBalance.compareTo(BigDecimal.ZERO) > 0) {
+            //     log.error(
+            //             "cancelOverdraftContract | Overdraft cancellation failed. Overdraft contract {} has outstanding balance",
+            //             accountUUID);
+            //     throw new OutstandingBalanceException(String.format("Overdraft contract has outstanding balance: %.2f", currentOverDrawnBalance));
+            // }
 
             // get active overdraft session and post interest + penalty repayment
             OverdraftSessionModel overdraftSessionModel = overdraftSessionRepository
@@ -615,12 +615,12 @@ public class OverdraftService {
                 BigDecimal interest = overdraftSessionModel.getAccruedInterest() != null ? overdraftSessionModel.getAccruedInterest() : BigDecimal.ZERO;
                 BigDecimal penalty = overdraftSessionModel.getPenalty() != null ? overdraftSessionModel.getPenalty() : BigDecimal.ZERO;
 
-                if (accountValue.getAvailableBalance().compareTo(interest.add(penalty)) < 0) {
-                    log.error("cancelOverdraftContract | Overdraft cancellation failed. Customer account {} is not sufficiently funded to cover interest charges",
-                            accountUUID);
-                    throw new OutstandingBalanceException(String.format("customer account is not sufficiently funded to cover outstanding overdraft interest: %.2f and penalty charges: %.2f", interest, penalty));
+                // if (accountValue.getAvailableBalance().compareTo(interest.add(penalty)) < 0) {
+                //     log.error("cancelOverdraftContract | Overdraft cancellation failed. Customer account {} is not sufficiently funded to cover interest charges",
+                //             accountUUID);
+                //     throw new OutstandingBalanceException(String.format("customer account is not sufficiently funded to cover outstanding overdraft interest: %.2f and penalty charges: %.2f", interest, penalty));
 
-                }
+                // }
 
                 if (interest.compareTo(BigDecimal.ZERO) > 0) {
                     try {
