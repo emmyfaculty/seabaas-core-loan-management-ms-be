@@ -1278,6 +1278,10 @@ public class LoanRepaymentScheduleService {
 
         for (LoanRepaymentScheduleModel loanRepaymentScheduleModel : rawLoanSchedule) {
 
+            log.info("Loan outstanding principal balance is : {} | Loan Repayment Schedule",
+                    handleNullPointer(loanRepaymentScheduleModel != null && loanRepaymentScheduleModel.getOutstandingPrincipalBalance() != null ?
+                            loanRepaymentScheduleModel.getOutstandingPrincipalBalance() : null));
+
             totalPrincipal = loanRepaymentScheduleModel.getPrincipal() != null
                     ? loanRepaymentScheduleModel.getPrincipal().add(totalPrincipal)
                     : totalPrincipal;
