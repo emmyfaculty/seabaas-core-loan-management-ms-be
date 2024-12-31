@@ -1,0 +1,131 @@
+name: Mizan Image Build and Deploy
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  # cancel-in-progress: true
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, closed]
+    branches:
+      - dev
+      - qa
+  push:
+    branches:
+      - dev
+      - qa
+  
+  workflow_dispatch:
+    inputs:
+      DEPLOY_TARGET:
+        description: 'Deploy to target environment'
+        required: true
+        type: choice
+        options:
+        - simulation
+        - prod
+        
+env:
+  MIZAN_CR: ghcr.io/seabaas-co
+  PROJECT: mizan
+
+permissions:
+  contents: read
+
+jobs:
+  build-and-push:
+    runs-on: ubuntu-latest
+
+    steps:
+    - name: Checkout Repository
+      uses: actions/checkout@v3
+
+    - name: Login to GitHub Container Registry
+      uses: docker/login-action@v3
+      with:
+        registry: ghcr.io
+        username: ${{ github.actor }}
+        password: ${{ secrets.MIZAN_TOKEN }}
+
+    - name: Extract organization and repository name
+      run: |
+        REPO="${{ github.repository }}"
+        REPO_NAME=$(echo $REPO | cut -d'/' -f2)
+        echo "Repo Name: $REPO_NAME"
+        echo "REPO_NAME=$REPO_NAME" >> $GITHUB_ENV  # Set REPO_NAME as environment variable
+
+    - name: Find Dockerfiles
+      id: find_dockerfiles
+      run: |
+        # Find all Dockerfiles in the root directory, join them into a comma-separated string, and store it in the GITHUB_ENV
+        dockerfiles=$(find . -maxdepth 1 -name 'Dockerfile*' | sort | tr '\n' ',')
+        dockerfiles=${dockerfiles%,}  # Remove trailing comma
+        echo "dockerfiles=${dockerfiles}" >> $GITHUB_ENV  # Store dockerfiles as env var for later steps
+        echo "Found Dockerfiles: $dockerfiles"
+
+    - name: Build and Push Images
+      run: |
+        # Split the dockerfiles into an array using a comma as the delimiter
+        IFS=',' read -ra dockerfiles <<< "${dockerfiles}"
+
+        for dockerfile in "${dockerfiles[@]}"; do
+          # Check if it's the default Dockerfile
+          if [[ "$dockerfile" == "./Dockerfile" ]]; then
+            # Default image tag
+            image_tag="${{ github.base_ref }}-${GITHUB_SHA::8}"
+            deploy_target_image_tag="${{ github.ref_name }}"
+          else
+            # Extract prefix from other Dockerfiles
+            prefix=$(basename "$dockerfile" | cut -d'-' -f2 | cut -d'.' -f1)
+            image_tag="${{ github.base_ref }}-${GITHUB_SHA::8}-${prefix}"
+            deploy_target_image_tag="${{ github.ref_name }}-${prefix}"
+          fi
+          echo "image_tag=${image_tag}" >> $GITHUB_ENV  
+          echo "deploy_target_image_tag=${deploy_target_image_tag}" >> $GITHUB_ENV 
+          # Build and push the image
+          echo "Building and pushing image for $dockerfile with tag $image_tag"
+          docker build -f "$dockerfile" -t "${{ env.MIZAN_CR }}/${{env.PROJECT}}/murabah-financing:${image_tag}" .
+          docker push "${{ env.MIZAN_CR }}/${{env.PROJECT}}/murabah-financing:${image_tag}"
+          
+        done
+      env:
+        dockerfiles: ${{ env.dockerfiles }}
+
+    - name: Checkout GitOps Repository
+      uses: actions/checkout@v3
+      with:
+        repository: 'seabaas-co/mizan-gitops'
+        path: mizan-gitops
+        token: ${{ secrets.MIZAN_TOKEN }}
+        ref: main
+
+    - name: Create or Update Mizan gitops
+      run: |
+        # Update GitOps manifest
+          echo "Creating/Updating GitOps manifest for murabah-financing"
+          cd mizan-gitops
+          DIR="${{ github.base_ref }}-seabaas-${{ env.PROJECT }}"
+          FILENAME="$DIR/murabah-financing.yaml"
+
+          if [[ ! -e "$DIR" ]]; then
+            echo "Creating the dir for the microservice"
+            mkdir -p "$DIR"
+          fi
+
+          if [[ ! -e $FILENAME ]]; then
+            echo "Creating GitOps manifest..."
+            cp helmchart-value-sample.yaml "$FILENAME"
+            sed -i "s|MICROSERVICE_NAME|murabah-financing|g" "$FILENAME"
+            sed -i "s|APPNAME|${{ github.base_ref }}-murabah-financing|g" "$FILENAME"
+            sed -i "s|ENVIRONMENT|${{ github.base_ref }}|g" "$FILENAME"
+          fi
+
+          sed -i "s|repository:.*|repository: ${{ env.MIZAN_CR }}/${{ env.PROJECT }}/murabah-financing|g" "$FILENAME"
+          sed -i "s|tag:.*|tag: ${image_tag}|g" "$FILENAME"
+
+          git config user.name "$GITHUB_ACTOR"
+          git config user.email "$GITHUB_ACTOR@users.noreply.github.com"
+          git add --all
+          git commit -m "Deploy murabah-financing to ${{ github.base_ref }} enviroment" || echo "No changes to commit"
+          git push origin main || (git pull --rebase && git push origin main)
+          cd ..
+      env:
+        dockerfiles: ${{ env.dockerfiles }}
