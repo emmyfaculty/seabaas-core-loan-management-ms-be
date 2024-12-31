@@ -5,7 +5,6 @@ import jakarta.persistence.*;
 import lombok.*;
 import org.hibernate.annotations.GenericGenerator;
 
-import java.sql.Time;
 import java.sql.Timestamp;
 import java.time.LocalDate;
 import java.util.UUID;
@@ -40,6 +39,5 @@ public class LoanCobDate {
 
     @Column(name = "lm_updated_at")
     private Timestamp updated_at;
-
 
 }
