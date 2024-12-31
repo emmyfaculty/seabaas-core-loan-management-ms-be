@@ -1278,7 +1278,9 @@ public class LoanRepaymentScheduleService {
 
         for (LoanRepaymentScheduleModel loanRepaymentScheduleModel : rawLoanSchedule) {
 
-            log.info("Loan outstanding principal balance is : {} | Loan Repayment Schedule", handleNullPointer(loanRepaymentScheduleModel.getOutstandingPrincipalBalance()));
+            log.info("Loan outstanding principal balance is : {} | Loan Repayment Schedule",
+                    handleNullPointer(loanRepaymentScheduleModel != null && loanRepaymentScheduleModel.getOutstandingPrincipalBalance() != null ?
+                            loanRepaymentScheduleModel.getOutstandingPrincipalBalance() : null));
 
             totalPrincipal = loanRepaymentScheduleModel.getPrincipal() != null
                     ? loanRepaymentScheduleModel.getPrincipal().add(totalPrincipal)
@@ -1351,7 +1353,8 @@ public class LoanRepaymentScheduleService {
             loanRepaymentScheduleDto.setOutstandingInterestBalance(outStandingInterestBalance);
             loanRepaymentScheduleDto.setOutstandingPenaltyBalance(outStandingPenaltyBalance);
             loanRepaymentScheduleDto.setTotalOutstandingBalance(
-                   handleNullPointer(loanRepaymentScheduleModel.getOutstandingPrincipalBalance()).add(outStandingFeesBalance)
+                    handleNullPointer(loanRepaymentScheduleModel.getOutstandingPrincipalBalance() != null ?
+                            loanRepaymentScheduleModel.getOutstandingPrincipalBalance() : null).add(outStandingFeesBalance)
                             .add(outStandingInterestBalance).add(outStandingPenaltyBalance));
 
             loanRepaymentScheduleDtoList.add(loanRepaymentScheduleDto);
