@@ -5,6 +5,7 @@ import jakarta.persistence.*;
 import lombok.*;
 import org.hibernate.annotations.GenericGenerator;
 
+import java.sql.Timestamp;
 import java.time.LocalDate;
 import java.util.UUID;
 
@@ -32,4 +33,9 @@ public class LoanCobDate {
 
     @Column(name = "lm_cob_date")
     private LocalDate cobDate;
+
+    @Column(name = "lm_created_at")
+    private Timestamp created_at;
+
+
 }
