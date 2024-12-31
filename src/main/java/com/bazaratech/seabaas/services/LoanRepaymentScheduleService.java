@@ -1513,4 +1513,8 @@ public class LoanRepaymentScheduleService {
         return (int) ChronoUnit.DAYS.between(LocalDate.now(), getLocalDate(scheduledDate));
     }
 
+    private BigDecimal handleNullPointer(BigDecimal value){
+
+    }
+
 }
