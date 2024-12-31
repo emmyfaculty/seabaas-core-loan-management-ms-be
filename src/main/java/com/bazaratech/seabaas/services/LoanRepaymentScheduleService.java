@@ -1278,6 +1278,10 @@ public class LoanRepaymentScheduleService {
 
         for (LoanRepaymentScheduleModel loanRepaymentScheduleModel : rawLoanSchedule) {
 
+            log.info("Loan outstanding principal balance is : {} | Loan Repayment Schedule",
+                    handleNullPointer(loanRepaymentScheduleModel != null && loanRepaymentScheduleModel.getOutstandingPrincipalBalance() != null ?
+                            loanRepaymentScheduleModel.getOutstandingPrincipalBalance() : null));
+
             totalPrincipal = loanRepaymentScheduleModel.getPrincipal() != null
                     ? loanRepaymentScheduleModel.getPrincipal().add(totalPrincipal)
                     : totalPrincipal;
@@ -1349,7 +1353,8 @@ public class LoanRepaymentScheduleService {
             loanRepaymentScheduleDto.setOutstandingInterestBalance(outStandingInterestBalance);
             loanRepaymentScheduleDto.setOutstandingPenaltyBalance(outStandingPenaltyBalance);
             loanRepaymentScheduleDto.setTotalOutstandingBalance(
-                    loanRepaymentScheduleModel.getOutstandingPrincipalBalance().add(outStandingFeesBalance)
+                    handleNullPointer(loanRepaymentScheduleModel != null && loanRepaymentScheduleModel.getOutstandingPrincipalBalance() != null ?
+                            loanRepaymentScheduleModel.getOutstandingPrincipalBalance() : null).add(outStandingFeesBalance)
                             .add(outStandingInterestBalance).add(outStandingPenaltyBalance));
 
             loanRepaymentScheduleDtoList.add(loanRepaymentScheduleDto);
@@ -1507,6 +1512,9 @@ public class LoanRepaymentScheduleService {
 
     private int getPeriodInDays(Timestamp scheduledDate) {
         return (int) ChronoUnit.DAYS.between(LocalDate.now(), getLocalDate(scheduledDate));
+    }
+    private BigDecimal handleNullPointer(BigDecimal value){
+        return value == null ? BigDecimal.ZERO : value;
     }
 
 }
