@@ -49,7 +49,7 @@ public class LoanAssetModel implements Serializable {
     @Column(name = "lm_document_name")
     private String documentName;
 
-    @Column(name = "lm_document_Id")
+    @Column(name = "lm_document_id")
     private UUID documentId;
 
     @Column(name = "lm_description")
