@@ -1514,7 +1514,7 @@ public class LoanRepaymentScheduleService {
     }
 
     private BigDecimal handleNullPointer(BigDecimal value){
-
+        return value == null ? BigDecimal.ZERO : value;
     }
 
 }
