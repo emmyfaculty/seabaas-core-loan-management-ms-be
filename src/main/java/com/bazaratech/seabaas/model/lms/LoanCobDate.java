@@ -1,9 +1,12 @@
 package com.bazaratech.seabaas.model.lms;
 
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
-import jakarta.persistence.Entity;
-import jakarta.persistence.Table;
+import jakarta.persistence.*;
 import lombok.*;
+import org.hibernate.annotations.GenericGenerator;
+
+import java.time.LocalDate;
+import java.util.UUID;
 
 /**
  *
@@ -18,4 +21,15 @@ import lombok.*;
 @Builder
 @JsonIgnoreProperties(ignoreUnknown = true)
 public class LoanCobDate {
+
+    @Id
+    @Basic(optional = false)
+    @Lob
+    @GeneratedValue(generator = "uuid2")
+    @GenericGenerator(name = "uuid2", strategy = "uuid2")
+    @Column(name = "lm_id", columnDefinition = "BINARY(16)")
+    private UUID id;
+
+    @Column(name = "lm_cob_date")
+    private LocalDate cobDate;
 }
