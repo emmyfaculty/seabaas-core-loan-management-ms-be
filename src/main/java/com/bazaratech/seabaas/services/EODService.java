@@ -160,7 +160,7 @@ public class EODService {
 
                         }
 
-                        if(eodRunTriggerLoanRepayment != null) {
+                        if(eodRunTriggerLoanRepayment != null && eodRunTriggerLoanRepayment.getCobDate() != null) {
                                 if(loanInterestAccrual != null) {
                                         loanInterestAccrual.join();
                                 }
