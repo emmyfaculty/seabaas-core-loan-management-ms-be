@@ -5,7 +5,6 @@ CREATE TABLE IF NOT EXISTS lm_cob_date (
     updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
 );
 
--- Insert a default row with the specified ID
 INSERT INTO lm_cob_date (id, cob_date, created_at, updated_at)
 VALUES ('49436cf3-7682-49df-a4ea-9d3f83cb9860', CURRENT_DATE, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
 ON CONFLICT (id) DO NOTHING;
