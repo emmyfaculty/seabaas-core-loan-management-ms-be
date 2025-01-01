@@ -31,13 +31,13 @@ public class LoanCobDate {
     @Column(name = "lm_id", columnDefinition = "BINARY(16)")
     private UUID id;
 
-    @Column(name = "lm_cob_date")
+    @Column(name = "cob_date")
     private LocalDate cobDate;
 
-    @Column(name = "lm_created_at")
+    @Column(name = "created_at")
     private Timestamp created_at;
 
-    @Column(name = "lm_updated_at")
+    @Column(name = "updated_at")
     private Timestamp updated_at;
 
 }
