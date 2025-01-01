@@ -88,6 +88,7 @@ public class EODService {
         private final LoanTranchRepository loanTranchRepository;
 
         private final String CHANNEL_ID = "EOC_001";
+        private final String COB_DATE_ID ="49436cf3-7682-49df-a4ea-9d3f83cb9860";
 
         private JournalResponseStatus journalResponseStatus;
         Map<String, String> changedFields = new HashMap<>();
@@ -161,7 +162,7 @@ public class EODService {
                                 .exceptionally(ex -> {return null; });
 
                         }
-                        Optional<LoanCobDate> loanCobDate = loanCobDateRepository.findById(UUID.fromString("49436cf3-7682-49df-a4ea-9d3f83cb9860"));
+                        Optional<LoanCobDate> loanCobDate = loanCobDateRepository.findById(UUID.fromString());
                         if(loanCobDate.isPresent()){
                                 if(eodRunTriggerLoanRepayment != null && eodRunTriggerLoanRepayment.getCobDate() != null && eodRunTriggerLoanRepayment.getCobDate().isAfter(loanCobDate.get().getCobDate())) {
                                         if(loanInterestAccrual != null) {
