@@ -162,15 +162,15 @@ public class EODService {
                                 .exceptionally(ex -> {return null; });
 
                         }
-                        Optional<LoanCobDate> loanCobDate = loanCobDateRepository.findById(UUID.fromString());
+                        Optional<LoanCobDate> loanCobDate = loanCobDateRepository.findById(UUID.fromString(COB_DATE_ID));
                         if(loanCobDate.isPresent()){
                                 if(eodRunTriggerLoanRepayment != null && eodRunTriggerLoanRepayment.getCobDate() != null && eodRunTriggerLoanRepayment.getCobDate().isAfter(loanCobDate.get().getCobDate())) {
+                                        loanCobDateRepository.updateCobDateById(UUID.fromString(COB_DATE_ID), eodRunTriggerLoanRepayment.getCobDate());
                                         if(loanInterestAccrual != null) {
                                                 loanInterestAccrual.join();
                                         }
                                         final List<LoanRepaymentScheduleModel> loansDueForRepayment = eodRunTriggerLoanRepayment != null ?
                                                 loanRepaymentScheduleRepository.findAllUnpaidSchedules() : null;
-                                        loanCobDateRepository.updateCobDateById(UUID.fromString("49436cf3-7682-49df-a4ea-9d3f83cb9860"), eodRunTriggerLoanRepayment.getCobDate());
                                         eodLoanRepaymentService.processEODForDueRepayments(loansDueForRepayment, eodRunTriggerLoanRepayment, inMemoryProductCache, false);
                                 }
 
