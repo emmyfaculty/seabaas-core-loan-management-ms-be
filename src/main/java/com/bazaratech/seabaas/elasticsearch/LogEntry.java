@@ -9,5 +9,6 @@ import lombok.Setter;
 @Setter
 @AllArgsConstructor
 @NoArgsConstructor
+@Document(indexName = "#{@environment.getProperty('elasticsearch.index')}")
 public class LogEntry {
 }
