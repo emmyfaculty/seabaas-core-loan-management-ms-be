@@ -5,6 +5,8 @@ spring:
         uris: http://172.20.150.166:9200
         username: bulkjour
         password: bulkjour
+elasticsearch:
+    index: auditlog-service-logs
 logging:
     level:
         org.apache.kafka.clients.NetworkClient: ERROR
