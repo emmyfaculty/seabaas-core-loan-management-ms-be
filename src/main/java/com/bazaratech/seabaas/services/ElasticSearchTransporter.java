@@ -14,4 +14,9 @@ public class ElasticSearchTransporter {
 
     @Value("${elasticsearch.index}")
     private String indexName;
+
+    public ElasticSearchTransporter(RestHighLevelClient restHighLevelClient, ObjectMapper objectMapper) {
+        this.restHighLevelClient = restHighLevelClient;
+        this.objectMapper = objectMapper;
+    }
 }
