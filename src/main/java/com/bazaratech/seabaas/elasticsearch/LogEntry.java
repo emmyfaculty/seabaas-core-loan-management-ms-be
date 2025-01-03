@@ -25,4 +25,11 @@ public class LogEntry {
 
     @JsonProperty("@version")
     private String version = "1";
+
+    public LogEntry( String level, String message, String logger) {
+        this.level = level;
+        this.message = message;
+        this.logger = logger;
+        this.timestamp = Instant.now();
+    }
 }
