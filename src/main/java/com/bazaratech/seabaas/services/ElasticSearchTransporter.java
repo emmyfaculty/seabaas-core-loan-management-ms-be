@@ -11,6 +11,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
+import java.io.IOException;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 
@@ -37,10 +38,11 @@ public class ElasticSearchTransporter {
                 IndexResponse response = elasticsearchClient.index(request);
                 LOGGER.info("Log successfully sent to Elasticsearch: {}", logEntry);
                 LOGGER.debug("Elasticsearch response: {}", response.result().jsonValue());
+            } catch (IOException e) {
+                LOGGER.error("Unable to push log to Elasticsearch due to an IO exception: {}", e.getMessage());
             } catch (Exception e){
                 LOGGER.error("Unexpected error while pushing log to Elasticsearch: {}", e.getMessage());
             }
-
         });
 
     }
