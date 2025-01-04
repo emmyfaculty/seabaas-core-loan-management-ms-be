@@ -1,7 +1,9 @@
 package com.bazaratech.seabaas.services;
 
+import co.elastic.clients.json.JsonData;
 import com.bazaratech.seabaas.elasticsearch.LogEntry;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import co.elastic.clients.elasticsearch.core.IndexRequest;
 import org.elasticsearch.client.ElasticsearchClient;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -28,7 +30,9 @@ public class ElasticSearchTransporter {
     public void sendLog(LogEntry logEntry){
         CompletableFuture.runAsync(()->{
             try {
-                Map<String, Object> logmap = objectMapper.convertValue(logEntry, Map.class);
+                Map<String, Object> logMap = objectMapper.convertValue(logEntry, Map.class);
+               IndexRequest<JsonData> request = IndexRequest.of(builder -> builder.index(indexName).document(JsonData.of(logMap))
+               );
             }catch (Exception e){
 
             }
