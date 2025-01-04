@@ -24,4 +24,16 @@ public class LoggerUtil {
         LogEntry logEntry = new LogEntry(level, message, logger);
         elasticSearchTransporter.sendLog(logEntry);
     }
+
+    public void info(String message) {
+        log("INFO", message, LOAN_LOGGER);
+    }
+
+    public void info(String message, String logger) {
+        log("INFO", message, logger);
+    }
+
+    public void info(String message, String logger, Object... params) {
+        log("INFO", message, logger, params);
+    }
 }
