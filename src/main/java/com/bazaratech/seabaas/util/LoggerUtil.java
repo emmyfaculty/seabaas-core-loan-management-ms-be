@@ -1,7 +1,11 @@
 package com.bazaratech.seabaas.util;
 
+import com.bazaratech.seabaas.elasticsearch.LogEntry;
 import com.bazaratech.seabaas.services.ElasticSearchTransporter;
+import org.springframework.scheduling.annotation.Async;
 import org.springframework.scheduling.annotation.EnableAsync;
+
+import java.text.MessageFormat;
 
 @EnableAsync
 public class LoggerUtil {
@@ -9,5 +13,14 @@ public class LoggerUtil {
 
     public LoggerUtil(ElasticSearchTransporter elasticSearchTransporter) {
         this.elasticSearchTransporter = elasticSearchTransporter;
+    }
+
+    @Async
+    public void log(String level, String message, String logger, Object... params) {
+        if (params != null && params.length > 0) {
+            message = MessageFormat.format(message, params);
+        }
+        LogEntry logEntry = new LogEntry(level, message, logger);
+        elasticSearchTransporter.sendLog(logEntry);
     }
 }
