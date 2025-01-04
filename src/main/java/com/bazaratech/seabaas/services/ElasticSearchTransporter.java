@@ -35,6 +35,8 @@ public class ElasticSearchTransporter {
                IndexRequest<JsonData> request = IndexRequest.of(builder -> builder.index(indexName).document(JsonData.of(logMap))
                );
                 IndexResponse response = elasticsearchClient.index(request);
+                LOGGER.info("Log successfully sent to Elasticsearch: {}", logEntry);
+                LOGGER.debug("Elasticsearch response: {}", response.result().jsonValue());
             }catch (Exception e){
 
             }
