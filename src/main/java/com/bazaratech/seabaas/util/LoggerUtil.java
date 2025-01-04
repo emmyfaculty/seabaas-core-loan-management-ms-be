@@ -21,7 +21,7 @@ public class LoggerUtil {
     @Async
     public void log(String level, String message, String logger, Object... params) {
         if (params != null && params.length > 0) {
-            message = MessageFormat.format(message, params);
+            message = formatMessageWithPlaceholders(message, params);
         }
         LogEntry logEntry = new LogEntry(level, message, logger);
         elasticSearchTransporter.sendLog(logEntry);
