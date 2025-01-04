@@ -27,6 +27,21 @@ public class LoggerUtil {
         elasticSearchTransporter.sendLog(logEntry);
     }
 
+    private String formatMessageWithPlaceholders(String message, Object... params) {
+        StringBuilder formattedMessage = new StringBuilder();
+        int paramIndex = 0;
+        for (int i = 0; i < message.length(); i++) {
+            char c = message.charAt(i);
+            if (c == '{' && i + 1 < message.length() && message.charAt(i + 1) == '}' && paramIndex < params.length) {
+                formattedMessage.append(params[paramIndex++]);
+                i++;
+            } else {
+                formattedMessage.append(c);
+            }
+        }
+        return formattedMessage.toString();
+    }
+
     public void info(String message) {
         log("INFO", message, LOAN_LOGGER);
     }
