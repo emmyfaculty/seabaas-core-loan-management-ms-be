@@ -8,6 +8,8 @@ import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
+import java.util.concurrent.CompletableFuture;
+
 @Service
 public class ElasticSearchTransporter {
     private final ElasticsearchClient elasticsearchClient;
@@ -23,6 +25,9 @@ public class ElasticSearchTransporter {
     }
 
     public void sendLog(LogEntry logEntry){
+        CompletableFuture.runAsync(()->{
+
+        });
 
     }
 }
