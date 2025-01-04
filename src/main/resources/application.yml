@@ -6,7 +6,7 @@ spring:
         username: bulkjour
         password: bulkjour
 elasticsearch:
-    index: loan-management-logs
+    index: loan-management-logs-${spring.profile.active}
 logging:
     level:
         org.apache.kafka.clients.NetworkClient: ERROR
