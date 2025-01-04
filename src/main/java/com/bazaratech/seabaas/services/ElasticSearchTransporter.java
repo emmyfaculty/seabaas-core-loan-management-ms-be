@@ -36,8 +36,7 @@ public class ElasticSearchTransporter {
                IndexRequest<JsonData> request = IndexRequest.of(builder -> builder.index(indexName).document(JsonData.of(logMap))
                );
                 IndexResponse response = elasticsearchClient.index(request);
-                LOGGER.info("Log successfully sent to Elasticsearch: {}", logEntry);
-                LOGGER.debug("Elasticsearch response: {}", response.result().jsonValue());
+                LOGGER.info("Log successfully sent to Elasticsearch: {} | Response: {}", logEntry, response.result().jsonValue());
             } catch (IOException e) {
                 LOGGER.error("Unable to push log to Elasticsearch due to an IO exception: {}", e.getMessage());
             } catch (Exception e){
