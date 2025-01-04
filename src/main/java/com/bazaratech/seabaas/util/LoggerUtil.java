@@ -43,20 +43,28 @@ public class LoggerUtil {
 //    }
 
     private String formatMessage(String message, Object... params) {
+        if (params == null || params.length == 0) {
+            return message; // Return the message unchanged if no parameters are provided
+        }
+
         StringBuilder formattedMessage = new StringBuilder();
         int paramIndex = 0;
+
         for (int i = 0; i < message.length(); i++) {
-            if (message.charAt(i) == '{' && i + 1 < message.length() && message.charAt(i + 1) == '}') {
+            char currentChar = message.charAt(i);
+
+            if (currentChar == '{' && i + 1 < message.length() && message.charAt(i + 1) == '}') {
                 if (paramIndex < params.length) {
-                    formattedMessage.append(params[paramIndex++]);
+                    formattedMessage.append(params[paramIndex++] != null ? params[paramIndex - 1] : "null");
                 } else {
-                    formattedMessage.append("{}"); // Placeholder remains if no matching param
+                    formattedMessage.append("{}"); // Retain placeholder if no matching parameter exists
                 }
-                i++; // Skip the '}'
+                i++; // Skip '}'
             } else {
-                formattedMessage.append(message.charAt(i));
+                formattedMessage.append(currentChar);
             }
         }
+
         return formattedMessage.toString();
     }
 
