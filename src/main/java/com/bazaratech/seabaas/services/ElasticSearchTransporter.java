@@ -37,8 +37,8 @@ public class ElasticSearchTransporter {
                 IndexResponse response = elasticsearchClient.index(request);
                 LOGGER.info("Log successfully sent to Elasticsearch: {}", logEntry);
                 LOGGER.debug("Elasticsearch response: {}", response.result().jsonValue());
-            }catch (Exception e){
-
+            } catch (Exception e){
+                LOGGER.error("Unexpected error while pushing log to Elasticsearch: {}", e.getMessage());
             }
 
         });
