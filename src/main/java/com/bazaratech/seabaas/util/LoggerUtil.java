@@ -60,4 +60,16 @@ public class LoggerUtil {
     public void debug(String message, String logger, Object... params) {
         log("DEBUG", message, logger, params);
     }
+
+    public void warn(String message) {
+        log("WARN", message, LOAN_LOGGER);
+    }
+
+    public void warn(String message, String logger) {
+        log("WARN", message, logger);
+    }
+
+    public void warn(String message, String logger, Object... params) {
+        log("WARN", message, logger, params);
+    }
 }
