@@ -21,22 +21,40 @@ public class LoggerUtil {
     @Async
     public void log(String level, String message, String logger, Object... params) {
         if (params != null && params.length > 0) {
-            message = formatMessageWithPlaceholders(message, params);
+            message = formatMessage(message, params);
         }
         LogEntry logEntry = new LogEntry(level, message, logger);
         elasticSearchTransporter.sendLog(logEntry);
     }
 
-    private String formatMessageWithPlaceholders(String message, Object... params) {
+//    private String formatMessageWithPlaceholders(String message, Object... params) {
+//        StringBuilder formattedMessage = new StringBuilder();
+//        int paramIndex = 0;
+//        for (int i = 0; i < message.length(); i++) {
+//            char c = message.charAt(i);
+//            if (c == '{' && i + 1 < message.length() && message.charAt(i + 1) == '}' && paramIndex < params.length) {
+//                formattedMessage.append(params[paramIndex++]);
+//                i++;
+//            } else {
+//                formattedMessage.append(c);
+//            }
+//        }
+//        return formattedMessage.toString();
+//    }
+
+    private String formatMessage(String message, Object... params) {
         StringBuilder formattedMessage = new StringBuilder();
         int paramIndex = 0;
         for (int i = 0; i < message.length(); i++) {
-            char c = message.charAt(i);
-            if (c == '{' && i + 1 < message.length() && message.charAt(i + 1) == '}' && paramIndex < params.length) {
-                formattedMessage.append(params[paramIndex++]);
-                i++;
+            if (message.charAt(i) == '{' && i + 1 < message.length() && message.charAt(i + 1) == '}') {
+                if (paramIndex < params.length) {
+                    formattedMessage.append(params[paramIndex++]);
+                } else {
+                    formattedMessage.append("{}"); // Placeholder remains if no matching param
+                }
+                i++; // Skip the '}'
             } else {
-                formattedMessage.append(c);
+                formattedMessage.append(message.charAt(i));
             }
         }
         return formattedMessage.toString();
