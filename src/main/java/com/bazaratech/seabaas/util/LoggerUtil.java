@@ -48,4 +48,16 @@ public class LoggerUtil {
     public void error(String message, String logger, Object... params) {
         log("ERROR", message, logger, params);
     }
+
+    public void debug(String message) {
+        log("DEBUG", message, LOAN_LOGGER);
+    }
+
+    public void debug(String message, String logger) {
+        log("DEBUG", message, logger);
+    }
+
+    public void debug(String message, String logger, Object... params) {
+        log("DEBUG", message, logger, params);
+    }
 }
