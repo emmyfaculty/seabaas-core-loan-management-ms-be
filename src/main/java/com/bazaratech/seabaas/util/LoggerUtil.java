@@ -10,6 +10,7 @@ import java.text.MessageFormat;
 @EnableAsync
 public class LoggerUtil {
     private final ElasticSearchTransporter elasticSearchTransporter;
+    private final String LOAN_LOGGER = "LOAN_LOGGER";
 
     public LoggerUtil(ElasticSearchTransporter elasticSearchTransporter) {
         this.elasticSearchTransporter = elasticSearchTransporter;
