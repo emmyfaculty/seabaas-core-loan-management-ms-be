@@ -27,21 +27,6 @@ public class LoggerUtil {
         elasticSearchTransporter.sendLog(logEntry);
     }
 
-//    private String formatMessageWithPlaceholders(String message, Object... params) {
-//        StringBuilder formattedMessage = new StringBuilder();
-//        int paramIndex = 0;
-//        for (int i = 0; i < message.length(); i++) {
-//            char c = message.charAt(i);
-//            if (c == '{' && i + 1 < message.length() && message.charAt(i + 1) == '}' && paramIndex < params.length) {
-//                formattedMessage.append(params[paramIndex++]);
-//                i++;
-//            } else {
-//                formattedMessage.append(c);
-//            }
-//        }
-//        return formattedMessage.toString();
-//    }
-
     private String formatMessage(String message, Object... params) {
         if (message == null || params == null || params.length == 0) {
             return message; // Return the original message if no placeholders or parameters
@@ -49,26 +34,23 @@ public class LoggerUtil {
 
         StringBuilder result = new StringBuilder();
         int paramIndex = 0;
-        int i = 0;
 
-        while (i < message.length()) {
+        for (int i = 0; i < message.length(); i++) {
             char currentChar = message.charAt(i);
 
-            // Check for '{}' placeholder
             if (currentChar == '{' && i + 1 < message.length() && message.charAt(i + 1) == '}') {
                 if (paramIndex < params.length) {
-                    // Append the corresponding parameter or "null" if parameter is null
+                    // Replace placeholder with the corresponding parameter
                     result.append(params[paramIndex] != null ? params[paramIndex].toString() : "null");
                     paramIndex++;
                 } else {
-                    // No matching parameter; retain "{}"
+                    // No parameter available; retain "{}"
                     result.append("{}");
                 }
-                i += 2; // Skip the '{}'
+                i++; // Skip the '}'
             } else {
                 // Append regular characters
                 result.append(currentChar);
-                i++;
             }
         }
 
