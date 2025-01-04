@@ -43,29 +43,36 @@ public class LoggerUtil {
 //    }
 
     private String formatMessage(String message, Object... params) {
-        if (params == null || params.length == 0) {
-            return message; // Return the message unchanged if no parameters are provided
+        if (message == null || params == null || params.length == 0) {
+            return message; // Return the original message if no placeholders or parameters
         }
 
-        StringBuilder formattedMessage = new StringBuilder();
+        StringBuilder result = new StringBuilder();
         int paramIndex = 0;
+        int i = 0;
 
-        for (int i = 0; i < message.length(); i++) {
+        while (i < message.length()) {
             char currentChar = message.charAt(i);
 
+            // Check for '{}' placeholder
             if (currentChar == '{' && i + 1 < message.length() && message.charAt(i + 1) == '}') {
                 if (paramIndex < params.length) {
-                    formattedMessage.append(params[paramIndex++] != null ? params[paramIndex - 1] : "null");
+                    // Append the corresponding parameter or "null" if parameter is null
+                    result.append(params[paramIndex] != null ? params[paramIndex].toString() : "null");
+                    paramIndex++;
                 } else {
-                    formattedMessage.append("{}"); // Retain placeholder if no matching parameter exists
+                    // No matching parameter; retain "{}"
+                    result.append("{}");
                 }
-                i++; // Skip '}'
+                i += 2; // Skip the '{}'
             } else {
-                formattedMessage.append(currentChar);
+                // Append regular characters
+                result.append(currentChar);
+                i++;
             }
         }
 
-        return formattedMessage.toString();
+        return result.toString();
     }
 
     public void info(String message) {
