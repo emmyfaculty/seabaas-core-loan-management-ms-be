@@ -2,9 +2,6 @@ package com.bazaratech.seabaas.util;
 
 import com.bazaratech.seabaas.elasticsearch.LogEntry;
 import com.bazaratech.seabaas.services.ElasticSearchTransporter;
-import io.netty.util.internal.logging.MessageFormatter;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 import org.springframework.scheduling.annotation.Async;
 import org.springframework.scheduling.annotation.EnableAsync;
 import org.springframework.stereotype.Service;
@@ -16,7 +13,6 @@ import java.text.MessageFormat;
 public class LoggerUtil {
     private final ElasticSearchTransporter elasticSearchTransporter;
     private final String LOAN_LOGGER = "LOAN_LOGGER";
-    private static final Logger logger = LoggerFactory.getLogger(LoggerUtil.class);
 
     public LoggerUtil(ElasticSearchTransporter elasticSearchTransporter) {
         this.elasticSearchTransporter = elasticSearchTransporter;
@@ -25,10 +21,25 @@ public class LoggerUtil {
     @Async
     public void log(String level, String message, String logger, Object... params) {
         if (params != null && params.length > 0) {
-            message = MessageFormat.format(message, params);
+            message = formatMessageWithPlaceholders(message, params);
         }
         LogEntry logEntry = new LogEntry(level, message, logger);
         elasticSearchTransporter.sendLog(logEntry);
+    }
+
+    private String formatMessageWithPlaceholders(String message, Object... params) {
+        StringBuilder formattedMessage = new StringBuilder();
+        int paramIndex = 0;
+        for (int i = 0; i < message.length(); i++) {
+            char c = message.charAt(i);
+            if (c == '{' && i + 1 < message.length() && message.charAt(i + 1) == '}' && paramIndex < params.length) {
+                formattedMessage.append(params[paramIndex++]);
+                i++;
+            } else {
+                formattedMessage.append(c);
+            }
+        }
+        return formattedMessage.toString();
     }
 
     public void info(String message) {
