@@ -14,7 +14,6 @@ public class LoanManagementProcessor {
     @Autowired
     private LoggerUtil log;
 
-
     public LoanManagementProcessor() {
     }
 
