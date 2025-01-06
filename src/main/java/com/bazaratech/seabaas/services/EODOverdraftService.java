@@ -9,6 +9,7 @@ import java.util.*;
 import java.util.concurrent.CompletableFuture;
 import java.util.stream.Collectors;
 
+import com.bazaratech.seabaas.util.LoggerUtil;
 import org.jetbrains.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -87,8 +88,9 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 @Service
 public class EODOverdraftService {
 
-        private static final Logger log = LoggerFactory.getLogger(EODOverdraftService.class);
-
+//        private static final Logger log = LoggerFactory.getLogger(EODOverdraftService.class);
+        @Autowired
+        private LoggerUtil log;
         private final RetrieveProductCreditFactoryDetails productDetails;
         private final OverdraftContractRepository overdraftContractRepository;
         private final OverdraftSessionRepository overdraftSessionRepository;
