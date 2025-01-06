@@ -31,6 +31,7 @@ import com.bazaratech.seabaas.repository.lms.OverdraftContractRepository;
 import com.bazaratech.seabaas.repository.lms.PerfomanceConfigurationRepository;
 import com.bazaratech.seabaas.services.kafka.EODKafkaProducer;
 import com.bazaratech.seabaas.util.CommonUtil;
+import com.bazaratech.seabaas.util.LoggerUtil;
 import com.bazaratech.seabaas.util.SystemsAuditUtil;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import jakarta.servlet.http.HttpServletRequest;
@@ -67,7 +68,9 @@ import static com.bazaratech.seabaas.util.DateTimeUtil.getUTCDateTimeStamp;
 @RequiredArgsConstructor
 public class EODService {
         private final LoanRepository loanRepository;
-        private final Logger log = LoggerFactory.getLogger(this.getClass());
+//        private final Logger log = LoggerFactory.getLogger(this.getClass());
+        @Autowired
+        private LoggerUtil log;
         private final LoanRepaymentScheduleRepository loanRepaymentScheduleRepository;
         private final LoanDisbursementService loanDisbursementService;
         private final RetrieveProductCreditFactoryDetails productDetails;
