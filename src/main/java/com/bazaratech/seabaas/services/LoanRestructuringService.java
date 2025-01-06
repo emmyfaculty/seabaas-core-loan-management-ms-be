@@ -29,6 +29,7 @@ import com.bazaratech.seabaas.repository.lms.LoanRepository;
 import com.bazaratech.seabaas.repository.lms.LoanRequestRepository;
 import com.bazaratech.seabaas.repository.lms.LoanRestructuringRepository;
 import com.bazaratech.seabaas.util.CommonUtil;
+import com.bazaratech.seabaas.util.LoggerUtil;
 import com.bazaratech.seabaas.util.SystemsAuditUtil;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
@@ -36,6 +37,7 @@ import jakarta.servlet.http.HttpServletRequest;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.modelmapper.ModelMapper;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -62,7 +64,7 @@ import static com.bazaratech.seabaas.util.DateTimeUtil.getUTCDateTimeStamp;
  **/
  @Service
 @RequiredArgsConstructor
-@Slf4j
+//@Slf4j
 public class LoanRestructuringService {
     private final LoanRepository loanRepository;
     private final LoanRequestRepository loanRequestRepository;
@@ -94,6 +96,8 @@ public class LoanRestructuringService {
     private final AdditionalFacilityDetailsRepo additionalFacilityDetailsRepo;
     private final CommonUtil commonUtil;
     private final EmailNotificationService emailNotificationService;
+    @Autowired
+    private LoggerUtil log;
 
     @Transactional(rollbackFor = Exception.class)
     public ResponseBodyWrapperDto<LoanResponseBodyDto> requestLoanRestructuring(LoanRestructureRequestDto request) {
