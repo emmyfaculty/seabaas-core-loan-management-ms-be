@@ -7,6 +7,7 @@ import com.bazaratech.seabaas.dto.response.ResponseStatusDto;
 import com.bazaratech.seabaas.enums.NotificationEventType;
 import com.bazaratech.seabaas.services.EmailNotificationService;
 import com.bazaratech.seabaas.util.CommonUtil;
+import com.bazaratech.seabaas.util.LoggerUtil;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.Schema;
@@ -15,6 +16,7 @@ import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.Page;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -23,7 +25,7 @@ import org.springframework.web.bind.annotation.*;
 /**
  * Defines Email Notification APIs
  */
-@Slf4j
+//@Slf4j
 @Tag(name = "Email Notifications", description = "Email Notification Service API")
 @CrossOrigin
 @RestController
@@ -33,6 +35,8 @@ public class EmailNotificationController {
 
     private final EmailNotificationService emailNotificationService;
     private final EmailNotificationScheduler emailNotificationScheduler;
+    @Autowired
+    private LoggerUtil log;
 
     @PostMapping(value = "/run")
     public ResponseEntity<ResponseStatusDto> triggerEmailNotificationJob() {
