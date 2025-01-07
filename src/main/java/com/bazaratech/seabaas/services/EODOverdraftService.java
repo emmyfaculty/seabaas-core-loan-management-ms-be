@@ -168,10 +168,16 @@ public class EODOverdraftService {
                               try{
                                       ResponseEntity<ExpireOverdraftResponseDto> response = accountManagementClient.expireOverdraft(expireOverdraftRequestDto,
                                               CommonUtil.prependBearerToAccessToken(CommonUtil.getCurrentUserToken()));
+                                      if(response.getStatusCode().is2xxSuccessful()){
+                                              overdraftContractRepository.save(overdraftContract);
+                                              log.error("Overdraft Expired on CAMS successfully");
+                                      }else{
+                                              log.error("Overdraft Cancel | Exception: ", e);
+                                      }
 
                               }
 
-                                overdraftContractRepository.save(overdraftContract);
+
 
                                 log.info("Overdraft Session | Overdraft contract has expired");
                         }
