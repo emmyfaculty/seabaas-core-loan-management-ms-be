@@ -165,6 +165,11 @@ public class EODOverdraftService {
                               ExpireOverdraftRequestDto expireOverdraftRequestDto = ExpireOverdraftRequestDto.builder()
                                               .accountNo(overdraftContract.getAccountNumber()).build();
 
+                              try{
+                                      ResponseEntity<ExpireOverdraftRequestDto> response = accountManagementClient.expireOverdraft()
+
+                              }
+
                                 overdraftContractRepository.save(overdraftContract);
 
                                 log.info("Overdraft Session | Overdraft contract has expired");
