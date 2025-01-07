@@ -166,7 +166,8 @@ public class EODOverdraftService {
                                               .accountNo(overdraftContract.getAccountNumber()).build();
 
                               try{
-                                      ResponseEntity<ExpireOverdraftRequestDto> response = accountManagementClient.expireOverdraft()
+                                      ResponseEntity<ExpireOverdraftResponseDto> response = accountManagementClient.expireOverdraft(expireOverdraftRequestDto,
+                                              CommonUtil.prependBearerToAccessToken(CommonUtil.getCurrentUserToken()));
 
                               }
 
