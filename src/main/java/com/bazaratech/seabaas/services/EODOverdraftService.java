@@ -170,10 +170,12 @@ public class EODOverdraftService {
                                               CommonUtil.prependBearerToAccessToken(CommonUtil.getCurrentUserToken()));
                                       if(response.getStatusCode().is2xxSuccessful()){
                                               overdraftContractRepository.save(overdraftContract);
-                                              log.error("Overdraft Expired on CAMS successfully");
+                                              log.error("Overdraft Expired on CAMS successfully for account number: {} ", overdraftContract.getAccountNumber());
                                       }else{
-                                              log.error("Overdraft Cancel | Exception: ", e);
+                                              log.error("Overdraft Expiration failed f");
                                       }
+
+                              }catch (Exception e){
 
                               }
 
