@@ -161,6 +161,10 @@ public class EODOverdraftService {
                         if (overdraftContract.getExpiryDate() != null
                                         && overdraftContract.getExpiryDate().isBefore(eodRunTriggerDtoAccrual.getCobDate())) {
                                 overdraftContract.setStatus(OverdraftContractStatus.EXPIRED);
+
+                              ExpireOverdraftRequestDto expireOverdraftRequestDto = ExpireOverdraftRequestDto.builder()
+                                              .accountNo(overdraftContract.getAccountNumber()).build();
+
                                 overdraftContractRepository.save(overdraftContract);
 
                                 log.info("Overdraft Session | Overdraft contract has expired");
