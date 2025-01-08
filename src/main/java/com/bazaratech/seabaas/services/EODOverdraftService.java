@@ -177,11 +177,7 @@ public class EODOverdraftService {
 
                               }catch (Exception e){
                                       log.error("Overdraft Expiration | Exception: ", e);
-                                      throw new InternalErrorException(" Error Expiring overdraft contract on CAMS : "
-                                              + e.getLocalizedMessage());
                               }
-
-
 
                                 log.info("Overdraft Session | Overdraft contract has expired");
                         }
