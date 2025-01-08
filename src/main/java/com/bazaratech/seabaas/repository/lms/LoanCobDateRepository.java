@@ -8,8 +8,10 @@ import org.springframework.data.jpa.repository.Query;
 import java.time.LocalDate;
 import java.util.UUID;
 
+@Repository
 public interface LoanCobDateRepository extends JpaRepository<LoanCobDate, UUID> {
     @Modifying
+    @Transactional
     @Query("UPDATE LoanCobDate e SET e.cobDate = :newCobDate WHERE e.id = :id")
     void updateCobDateById(UUID id, LocalDate newCobDate);
 }
