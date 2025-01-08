@@ -163,7 +163,23 @@ public class EODOverdraftService {
                         if (overdraftContract.getExpiryDate() != null
                                         && overdraftContract.getExpiryDate().isBefore(eodRunTriggerDtoAccrual.getCobDate())) {
                                 overdraftContract.setStatus(OverdraftContractStatus.EXPIRED);
-                                overdraftContractRepository.save(overdraftContract);
+
+                              ExpireOverdraftRequestDto expireOverdraftRequestDto = ExpireOverdraftRequestDto.builder()
+                                              .accountNo(overdraftContract.getAccountNumber()).build();
+
+                              try{
+                                      ResponseEntity<ExpireOverdraftResponseDto> response = accountManagementClient.expireOverdraft(expireOverdraftRequestDto,
+                                              CommonUtil.prependBearerToAccessToken(CommonUtil.getCurrentUserToken()));
+                                      if(response.getStatusCode().is2xxSuccessful()){
+                                              overdraftContractRepository.save(overdraftContract);
+                                              log.info("Overdraft Expired on CAMS successfully for account number: {} ", overdraftContract.getAccountNumber());
+                                      }else{
+                                              log.error("Overdraft Expiration failed for account number: {} ", overdraftContract.getAccountNumber());
+                                      }
+
+                              }catch (Exception e){
+                                      log.error("Overdraft Expiration | Exception: ", e);
+                              }
 
                                 log.info("Overdraft Session | Overdraft contract has expired");
                         }
