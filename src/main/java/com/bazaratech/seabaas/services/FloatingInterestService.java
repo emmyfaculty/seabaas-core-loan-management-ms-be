@@ -12,8 +12,10 @@ import com.bazaratech.seabaas.repository.lms.FloatingInterestDetailsRepository;
 import com.bazaratech.seabaas.repository.lms.LoanRepository;
 import com.bazaratech.seabaas.repository.lms.LoanRequestRepository;
 
+import com.bazaratech.seabaas.util.LoggerUtil;
 import lombok.extern.slf4j.Slf4j;
 import org.modelmapper.ModelMapper;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Service;
 
@@ -32,7 +34,7 @@ import static com.bazaratech.seabaas.util.CommonUtil.getCurrentUserToken;
  * </p>
  **/
 @Service
-@Slf4j
+//@Slf4j
 public class FloatingInterestService {
     private final FloatingInterestDetailsRepository floatingInterestDetailsRepository;
     private final LoanRequestRepository loanRequestRepository;
@@ -41,6 +43,8 @@ public class FloatingInterestService {
     private final LoanService loanService;
     private final ModelMapper modelMapper;
     private final ExecutorService executorService;
+    @Autowired
+    private LoggerUtil log;
 
     public FloatingInterestService(FloatingInterestDetailsRepository floatingInterestDetailsRepository, LoanRequestRepository loanRequestRepository, LoanRepository loanRepository, LoanOutstandingBalanceCalculator loanOutstandingBalanceCalculator, LoanRepaymentScheduleService loanRepaymentScheduleService, LoanService loanService, ModelMapper modelMapper) {
         this.floatingInterestDetailsRepository = floatingInterestDetailsRepository;

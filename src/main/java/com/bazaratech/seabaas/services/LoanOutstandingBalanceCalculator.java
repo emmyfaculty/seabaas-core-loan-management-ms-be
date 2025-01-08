@@ -10,8 +10,10 @@ import com.bazaratech.seabaas.model.lms.LoanModel;
 import com.bazaratech.seabaas.model.lms.LoanRepaymentScheduleModel;
 import com.bazaratech.seabaas.repository.lms.LoanRepaymentScheduleRepository;
 import com.bazaratech.seabaas.util.CommonUtil;
+import com.bazaratech.seabaas.util.LoggerUtil;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
 import java.math.BigDecimal;
@@ -29,11 +31,13 @@ import static com.bazaratech.seabaas.util.CommonUtil.*;
  * </p>
  **/
 @Service
-@Slf4j
+//@Slf4j
 @RequiredArgsConstructor
 public class LoanOutstandingBalanceCalculator {
     private final LoanRepaymentScheduleRepository loanRepaymentScheduleRepository;
     private final CommonUtil commonUtil;
+    @Autowired
+    private LoggerUtil log;
 
 
 

@@ -1,6 +1,12 @@
 spring:
     profiles:
         active: 'dev'
+    elasticsearch:
+        uris: http://172.20.150.166:9200
+        username: bulkjour
+        password: bulkjour
+elasticsearch:
+    index: loan-management-logs-${spring.profiles.active}
 logging:
     level:
         org.apache.kafka.clients.NetworkClient: ERROR

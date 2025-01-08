@@ -46,6 +46,7 @@ import com.bazaratech.seabaas.repository.lms.OverdraftContractRepository;
 import com.bazaratech.seabaas.repository.lms.SupportingDocumentRepository;
 import com.bazaratech.seabaas.repository.lms.WaiverRequestRepository;
 import com.bazaratech.seabaas.util.CommonUtil;
+import com.bazaratech.seabaas.util.LoggerUtil;
 import com.bazaratech.seabaas.util.ModelMapperUtil;
 import com.bazaratech.seabaas.util.SystemsAuditUtil;
 import com.fasterxml.jackson.core.JsonGenerator;
@@ -95,7 +96,7 @@ import static com.bazaratech.seabaas.util.CommonUtil.*;
  * </p>
  **/
 @Service
-@Slf4j
+//@Slf4j
 public class LoanService {
     public static final String APPROVED = "Approved";
     public static final String ACTIVE = "ACTIVE";
@@ -133,6 +134,9 @@ public class LoanService {
     private final ChargeService chargeService;
     private final RedisTemplate<String, String> redisTemplate;
     private final ConsumedPortfolioRepo consumedPortfolioRepo;
+
+    @Autowired
+    private LoggerUtil log;
 
     @Autowired
     public LoanService(LoanRepository loanRepository, LoanRequestRepository loanRequestRepository, LoanActivityRepository loanActivityRepository,

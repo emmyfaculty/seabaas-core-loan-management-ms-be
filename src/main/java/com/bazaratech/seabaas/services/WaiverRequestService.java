@@ -6,20 +6,24 @@ import com.bazaratech.seabaas.dto.response.WaiverRequestResponseDto;
 import com.bazaratech.seabaas.model.lms.WaiverRequestModel;
 import com.bazaratech.seabaas.repository.lms.WaiverRequestRepository;
 
+import com.bazaratech.seabaas.util.LoggerUtil;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.modelmapper.ModelMapper;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
 import java.util.UUID;
 
 @Service
 @RequiredArgsConstructor
-@Slf4j
+//@Slf4j
 public class WaiverRequestService {
 
     private final WaiverRequestRepository waiverRequestRepository;
     private final ModelMapper modelMapper;
+    @Autowired
+    private LoggerUtil log;
 
     public ResponseBodyWrapperDto<WaiverRequestResponseDto> fetchByRequestId(UUID requestId) {
 

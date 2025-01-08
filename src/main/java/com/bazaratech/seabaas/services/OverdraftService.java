@@ -8,6 +8,7 @@ import java.time.LocalDateTime;
 import java.util.*;
 import com.bazaratech.seabaas.model.cams.Accounts;
 import com.bazaratech.seabaas.repository.cams.AccountsRepository;
+import com.bazaratech.seabaas.util.LoggerUtil;
 import com.google.gson.Gson;
 import com.bazaratech.seabaas.client.charge.ChargeDetailRetriever;
 import com.bazaratech.seabaas.client.user.UserProfileDto;
@@ -90,7 +91,7 @@ import lombok.extern.slf4j.Slf4j;
  *
  */
 @Service
-@Slf4j
+//@Slf4j
 public class OverdraftService {
     private final RetrieveProductCreditFactoryDetails productDetails;
     private final OverdraftContractRepository overdraftContractRepository;
@@ -107,6 +108,9 @@ public class OverdraftService {
     private final CommonUtil commonUtil;
     private final Gson gson;
     private AccountsRepository accountsRepository;
+
+    @Autowired
+    private LoggerUtil log;
 
     @Autowired
     public OverdraftService(

@@ -25,6 +25,7 @@ import com.bazaratech.seabaas.repository.lms.LoanRepaymentScheduleRepository;
 import com.bazaratech.seabaas.repository.lms.LoanRepository;
 import com.bazaratech.seabaas.repository.lms.LoanRequestRepository;
 import com.bazaratech.seabaas.util.CommonUtil;
+import com.bazaratech.seabaas.util.LoggerUtil;
 import com.bazaratech.seabaas.util.SystemsAuditUtil;
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.RequiredArgsConstructor;
@@ -32,6 +33,7 @@ import lombok.SneakyThrows;
 import lombok.extern.slf4j.Slf4j;
 
 import org.modelmapper.ModelMapper;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.Page;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -60,7 +62,7 @@ import static com.bazaratech.seabaas.util.DateTimeUtil.getUTCDateTimeStamp;
  **/
 @Service
 @RequiredArgsConstructor
-@Slf4j
+//@Slf4j
 public class LoanLiquidationService {
     private final LoanRepository loanRepository;
     private final LoanRequestRepository loanRequestRepository;
@@ -79,6 +81,8 @@ public class LoanLiquidationService {
     private final ModelMapper modelMapper;
     private JournalResponseStatus journalResponseStatus;
     private final CommonUtil commonUtil;
+    @Autowired
+    private LoggerUtil log;
 
     @Transactional(rollbackFor = Exception.class)
     @SneakyThrows

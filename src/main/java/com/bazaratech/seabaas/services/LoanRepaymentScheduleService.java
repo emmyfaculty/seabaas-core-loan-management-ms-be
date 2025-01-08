@@ -18,6 +18,7 @@ import com.bazaratech.seabaas.repository.lms.LoanRepository;
 import com.bazaratech.seabaas.repository.lms.LoanRequestRepository;
 import com.bazaratech.seabaas.repository.lms.LoanTranchRepository;
 import com.bazaratech.seabaas.util.CommonUtil;
+import com.bazaratech.seabaas.util.LoggerUtil;
 import com.bazaratech.seabaas.util.SystemsAuditUtil;
 
 import java.math.BigDecimal;
@@ -59,7 +60,9 @@ import static com.bazaratech.seabaas.util.CommonUtil.*;
  **/
 @Service
 public class LoanRepaymentScheduleService {
-    private final static Logger log = LoggerFactory.getLogger(LoanRepaymentScheduleService.class);
+//    private final static Logger log = LoggerFactory.getLogger(LoanRepaymentScheduleService.class);
+    @Autowired
+    private static LoggerUtil log;
     private final LoanRepository loanRepository;
     private final LoanRequestRepository loanRequestRepository;
     private final LoanRepaymentScheduleRepository loanRepaymentScheduleRepository;
@@ -1517,8 +1520,5 @@ public class LoanRepaymentScheduleService {
         return value == null ? BigDecimal.ZERO : value;
     }
 
-    private BigDecimal handleNullPointer(BigDecimal value){
-        return value == null ? BigDecimal.ZERO : value;
-    }
 
 }
