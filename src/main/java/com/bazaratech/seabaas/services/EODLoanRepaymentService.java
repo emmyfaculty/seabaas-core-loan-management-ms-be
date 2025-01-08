@@ -903,15 +903,20 @@ public class EODLoanRepaymentService {
                                                 if (CommonUtil.bigDecimalFuzzyCompare(schedule.getTotalAmountPaid(), totalOwed, BigDecimal.valueOf(0.01)) >= 0) {
                                                         schedule.setPaymentStatus(LoanRepaymentStatus.PAID);
                                                         schedule.setDateFullyPaid(LocalDate.now());
-                                                } else if (penaltyPaid.compareTo(BigDecimal.ZERO) > 0 ||
-                                                        interestPaid.compareTo(BigDecimal.ZERO) > 0 ||
-                                                        principalPaid.compareTo(BigDecimal.ZERO) > 0) {
-
-                                                        //TODO: Set Lien for the outstanding amount here
+                                                } else {
                                                         placeLiensForLoanOutstanding(totalOwed, cobDate, loan, schedule);
-
                                                         schedule.setPaymentStatus(LoanRepaymentStatus.PARTIALLY_PAID);
                                                 }
+
+//                                                else if (penaltyPaid.compareTo(BigDecimal.ZERO) > 0 ||
+//                                                        interestPaid.compareTo(BigDecimal.ZERO) > 0 ||
+//                                                        principalPaid.compareTo(BigDecimal.ZERO) > 0) {
+//
+//                                                        ////TODO: Set Lien for the outstanding amount here
+//                                                        placeLiensForLoanOutstanding(totalOwed, cobDate, loan, schedule);
+//
+//                                                        schedule.setPaymentStatus(LoanRepaymentStatus.PARTIALLY_PAID);
+//                                                }
 
                                                 loanRepaymentScheduleRepository.save(schedule);
 
