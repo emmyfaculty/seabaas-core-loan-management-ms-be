@@ -1,5 +1,6 @@
 package com.bazaratech.seabaas.util;
 
+import lombok.extern.slf4j.Slf4j;
 import org.apache.poi.ss.usermodel.Row;
 import org.apache.poi.xssf.usermodel.XSSFSheet;
 import org.apache.poi.xssf.usermodel.XSSFWorkbook;
@@ -7,7 +8,7 @@ import org.springframework.web.multipart.MultipartFile;
 
 import java.io.IOException;
 import java.util.*;
-
+@Slf4j
 public class ExcelProcessingUtil {
     public static List<Map<String, Object>> convertExcelRows(MultipartFile file) throws IOException {
         try{
@@ -32,7 +33,8 @@ public class ExcelProcessingUtil {
 
             return rowResult;
         }catch (IOException e){
-            throw new RuntimeException(e);
+            log.error("Unable to process file, please try again: "+ e.getMessage());
+            throw new RuntimeException("Unable to process file, please try again: "+ e.getMessage());
         }
 
 
