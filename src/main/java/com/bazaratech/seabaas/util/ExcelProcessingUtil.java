@@ -1,18 +1,21 @@
 package com.bazaratech.seabaas.util;
 
+import com.bazaratech.seabaas.dto.LoanInterestRateDto;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.poi.ss.usermodel.Cell;
 import org.apache.poi.ss.usermodel.DateUtil;
 import org.apache.poi.ss.usermodel.Row;
+import org.apache.poi.ss.usermodel.Sheet;
 import org.apache.poi.xssf.usermodel.XSSFSheet;
 import org.apache.poi.xssf.usermodel.XSSFWorkbook;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.io.IOException;
+import java.math.BigDecimal;
 import java.util.*;
 @Slf4j
 public class ExcelProcessingUtil {
-    public static List<Map<String, Object>> convertExcelRows(MultipartFile file) throws IOException {
+    public static List<LoanInterestRateDto> convertExcelRows(MultipartFile file) throws IOException {
         if(file.isEmpty()){
             throw new IllegalArgumentException("File is empty, please populate your excel file");
         }
@@ -20,80 +23,47 @@ public class ExcelProcessingUtil {
             throw new IllegalArgumentException("Invalid file format. Please upload a .xlsx or .xls file");
         }
         try (XSSFWorkbook workbook = new XSSFWorkbook(file.getInputStream())) {
-            int sheetIndex = workbook.getActiveSheetIndex();
-            XSSFSheet sheetToProcess = workbook.getSheetAt(sheetIndex);
+            Sheet sheet = workbook.getSheetAt(0);
 
-            // Read headers
-            Iterator<Row> rows = sheetToProcess.rowIterator();
+            Iterator<Row> rows = sheet.iterator();
             if (!rows.hasNext()) {
                 throw new IllegalArgumentException("The Excel file has no rows to process.");
             }
 
+            // Read headers
             Row headerRow = rows.next();
             List<String> headers = new ArrayList<>();
-            for (Cell headerCell : headerRow) {
-                String headerValue = headerCell.getStringCellValue().trim();
-                if (!headerValue.isEmpty()) {
-                    headers.add(headerValue);
-                }
+            for (Cell cell : headerRow) {
+                headers.add(cell.getStringCellValue().trim());
             }
 
-            if (headers.isEmpty()) {
-                throw new IllegalArgumentException("No valid headers found in the Excel file.");
+            if (!new HashSet<>(headers).containsAll(List.of("loanAccount", "interestRate"))) {
+                throw new IllegalArgumentException("Missing required columns: 'loanAccount', 'interestRate'.");
             }
 
-            List<Map<String, Object>> rowResult = new ArrayList<>();
+            int loanAccountIndex = headers.indexOf("loanAccount");
+            int interestRateIndex = headers.indexOf("interestRate");
 
-            // Process rows
+            // Map rows to LoanInterestRateDto
+            List<LoanInterestRateDto> result = new ArrayList<>();
             rows.forEachRemaining(row -> {
-                Map<String, Object> rowMap = new LinkedHashMap<>();
-                boolean isRowValid = false;
+                String loanAccount = Optional.ofNullable(row.getCell(loanAccountIndex, Row.MissingCellPolicy.RETURN_BLANK_AS_NULL))
+                        .map(Cell::getStringCellValue)
+                        .orElse("")
+                        .trim();
 
-                for (int i = 0; i < headers.size(); i++) {
-                    Cell cell = row.getCell(i, Row.MissingCellPolicy.RETURN_BLANK_AS_NULL);
-                    Object cellValue = getCellValue(cell);
+                BigDecimal interestRate = Optional.ofNullable(row.getCell(interestRateIndex, Row.MissingCellPolicy.RETURN_BLANK_AS_NULL))
+                        .map(Cell::getNumericCellValue)
+                        .map(BigDecimal::valueOf)
+                        .orElse(BigDecimal.ZERO);
 
-                    if (cellValue != null && !(cellValue instanceof String && ((String) cellValue).isBlank())
-                            && !(cellValue instanceof Double && (Double) cellValue == 0)) {
-                        isRowValid = true;
-                    }
-
-                    rowMap.put(headers.get(i), cellValue);
-                }
-
-                if (isRowValid) {
-                    rowResult.add(rowMap);
+                if (!loanAccount.isEmpty() && interestRate.compareTo(BigDecimal.ZERO) > 0) {
+                    result.add(new LoanInterestRateDto(loanAccount, interestRate));
                 }
             });
 
-            return rowResult;
-        } catch (IOException e) {
-            throw new RuntimeException("Unable to process file. Please try again.", e);
+            return result;
         }
     }
 
-    private static Object getCellValue(Cell cell) {
-        if (cell == null) {
-            return null;
-        }
-
-        switch (cell.getCellType()) {
-            case STRING:
-                return cell.getStringCellValue().trim();
-            case NUMERIC:
-                if (DateUtil.isCellDateFormatted(cell)) {
-                    return cell.getDateCellValue();
-                } else {
-                    return cell.getNumericCellValue();
-                }
-            case BOOLEAN:
-                return cell.getBooleanCellValue();
-            case FORMULA:
-                return cell.getCellFormula();
-            case BLANK:
-                return null;
-            default:
-                return null;
-        }
-    }
 }
