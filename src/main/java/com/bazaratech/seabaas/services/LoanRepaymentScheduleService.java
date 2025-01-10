@@ -29,6 +29,7 @@ import java.util.ArrayList;
 
 import jakarta.servlet.http.HttpServletRequest;
 
+import jakarta.transaction.Transactional;
 import org.modelmapper.ModelMapper;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -1518,6 +1519,11 @@ public class LoanRepaymentScheduleService {
     }
     private BigDecimal handleNullPointer(BigDecimal value){
         return value == null ? BigDecimal.ZERO : value;
+    }
+
+    @Transactional
+    private void updateLoanInterestRates(LoanInterestRateDto loanInterestRateDto){
+
     }
 
 
