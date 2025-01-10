@@ -1213,6 +1213,7 @@ public class LoanRepaymentScheduleService {
     }
 
     public static int getGracePeriodInDays(ProductResponseDto productResponseDto) {
+        LoggerUtil log = SpringContext.getBean(LoggerUtil.class);
         int gracePeriod = 0;
 
         if (productResponseDto.getResponseData().getChargeAndTaxResponse() != null &&
