@@ -35,6 +35,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.BeanUtils;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Service;
 
 import java.sql.Date;
@@ -1522,6 +1523,7 @@ public class LoanRepaymentScheduleService {
     }
 
     @Transactional
+    @Async
     public void updateLoanInterestRates(List<LoanInterestRateDto> loanInterestRateDto){
         for(LoanInterestRateDto newLoanInterestRateDto : loanInterestRateDto){
             LoanModel loan = loanRepository.findByLoanAccount(newLoanInterestRateDto.getLoanAccount())
