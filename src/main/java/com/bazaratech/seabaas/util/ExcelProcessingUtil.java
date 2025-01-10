@@ -15,7 +15,7 @@ public class ExcelProcessingUtil {
             throw new IllegalArgumentException("File is empty, please populate your excel file");
         }
         if(!Objects.requireNonNull(file.getOriginalFilename()).endsWith(".xlsx") && !file.getOriginalFilename().endsWith(".xls")){
-            throw new IllegalArgumentException("invalid file format. Please upload a .xlsx or .xls file");
+            throw new IllegalArgumentException("Invalid file format. Please upload a .xlsx or .xls file");
         }
         try{
             XSSFWorkbook workbook = new XSSFWorkbook(file.getInputStream());
