@@ -1527,6 +1527,9 @@ public class LoanRepaymentScheduleService {
             LoanModel loan = loanRepository.findByLoanAccount(newLoanInterestRateDto.getLoanAccount())
                     .orElseThrow(()->new NotFoundException("Loan account not found: "+ newLoanInterestRateDto.getLoanAccount()));
 
+            loan.setInterestRate(newLoanInterestRateDto.getInterestRate());
+            loanRepository.save(loan);
+
         }
 
     }
