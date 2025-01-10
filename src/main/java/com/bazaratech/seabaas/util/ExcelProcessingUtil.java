@@ -1,6 +1,5 @@
 package com.bazaratech.seabaas.util;
 
-import com.bazaratech.seabaas.dto.LoanInterestRateDto;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.poi.ss.usermodel.Cell;
 import org.apache.poi.ss.usermodel.DateUtil;
@@ -13,7 +12,7 @@ import java.io.IOException;
 import java.util.*;
 @Slf4j
 public class ExcelProcessingUtil {
-    public static List<LoanInterestRateDto> convertExcelRows(MultipartFile file) throws IOException {
+    public static List<Map<String, Object>> convertExcelRows(MultipartFile file) throws IOException {
         if(file.isEmpty()){
             throw new IllegalArgumentException("File is empty, please populate your excel file");
         }
@@ -43,7 +42,7 @@ public class ExcelProcessingUtil {
                 throw new IllegalArgumentException("No valid headers found in the Excel file.");
             }
 
-            List<LoanInterestRateDto> rowResult = new ArrayList<>();
+            List<Map<String, Object>> rowResult = new ArrayList<>();
 
             // Process rows
             rows.forEachRemaining(row -> {
@@ -63,7 +62,7 @@ public class ExcelProcessingUtil {
                 }
 
                 if (isRowValid) {
-                    rowResult.add((LoanInterestRateDto) rowMap);
+                    rowResult.add(rowMap);
                 }
             });
 
