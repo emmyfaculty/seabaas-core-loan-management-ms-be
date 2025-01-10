@@ -1,5 +1,6 @@
 package com.bazaratech.seabaas.controller;
 
+import java.io.IOException;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -164,7 +165,7 @@ public class LoanScheduleController {
         return ResponseEntity.ok(response);
     }
     @PostMapping(value = "/upload", produces = MediaType.APPLICATION_JSON_VALUE)
-    public ResponseEntity<List<Map<String, Object>>> processExcel(@RequestParam(name = "file") MultipartFile file){
+    public ResponseEntity<List<Map<String, Object>>> processExcel(@RequestParam(name = "file") MultipartFile file) throws IOException {
         ExcelProcessingUtil.convertExcelRows(file);
         return ResponseEntity.ok(null);
     }
