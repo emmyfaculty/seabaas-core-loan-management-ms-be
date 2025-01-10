@@ -6,7 +6,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
-import com.bazaratech.seabaas.dto.LoanInterestRateDto;
 import com.bazaratech.seabaas.util.ExcelProcessingUtil;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.propertyeditors.UUIDEditor;
@@ -176,7 +175,7 @@ public class LoanScheduleController {
      *
      * @return A {@link ResponseEntity} containing a {@link Map<String,Object>} as the response body.
      **/
-    @Operation(summary = "Upload Excel file", description = "Upload Excel file with columns loanAccount and interestRate and process the loan repayment schedule going forward")
+    @Operation(summary = "Upload Excel file", description = "Upload Excel file with columns loanAccount and interestRate and process the loan repayment schedule going fowsa")
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "Successful operation", content = {
                     @Content(mediaType = "application/json", schema = @Schema(implementation = Map.class)) }),
@@ -184,7 +183,7 @@ public class LoanScheduleController {
     })
     @PostMapping(value = "/upload", produces = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<Map<String, Object>> processExcel(@RequestParam(name = "file") MultipartFile file) throws IOException {
-        List <LoanInterestRateDto> result = ExcelProcessingUtil.convertExcelRows(file);
+        List <Map<String, Object>> result = ExcelProcessingUtil.convertExcelRows(file);
         Map<String, Object> response = new HashMap<>();
         response.put("statusCode", "0");
         response.put("statusDesc", "Success");
