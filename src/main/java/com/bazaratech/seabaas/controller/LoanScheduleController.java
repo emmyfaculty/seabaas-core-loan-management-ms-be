@@ -5,6 +5,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
+import com.bazaratech.seabaas.util.ExcelProcessingUtil;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.propertyeditors.UUIDEditor;
 import org.springframework.http.MediaType;
@@ -164,6 +165,7 @@ public class LoanScheduleController {
     }
     @PostMapping(value = "/upload", produces = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<List<Map<String, Object>>> processExcel(@RequestParam(name = "file") MultipartFile file){
+        ExcelProcessingUtil.convertExcelRows(file);
         return ResponseEntity.ok(null);
     }
 }
