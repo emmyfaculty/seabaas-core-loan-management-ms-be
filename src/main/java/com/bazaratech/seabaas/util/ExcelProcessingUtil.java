@@ -11,6 +11,12 @@ import java.util.*;
 @Slf4j
 public class ExcelProcessingUtil {
     public static List<Map<String, Object>> convertExcelRows(MultipartFile file) throws IOException {
+        if(file.isEmpty()){
+            throw new IllegalArgumentException("File is empty, please populate your excel file");
+        }
+        if(!Objects.requireNonNull(file.getOriginalFilename()).endsWith(".xlsx") && !file.getOriginalFilename().endsWith(".xls")){
+            throw new IllegalArgumentException("invalid file format. Please upload a .xlsx or .xls file");
+        }
         try{
             XSSFWorkbook workbook = new XSSFWorkbook(file.getInputStream());
             int sheetIndex = workbook.getActiveSheetIndex();
