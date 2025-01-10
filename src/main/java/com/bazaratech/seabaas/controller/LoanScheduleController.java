@@ -32,6 +32,7 @@ import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.servlet.http.HttpServletRequest;
+import org.springframework.web.multipart.MultipartFile;
 
 /**
  * Defines an API for Loan Schedule
@@ -159,5 +160,10 @@ public class LoanScheduleController {
         response.put("data", loanRepaymentScheduleService.getLoanRepaymentScheduleList(loanId));
 
         return ResponseEntity.ok(response);
+    }
+    @PostMapping("/upload")
+    public ResponseEntity<Map<String, Object>> processExcel(@RequestParam(name = "file") MultipartFile file){
+
+
     }
 }
