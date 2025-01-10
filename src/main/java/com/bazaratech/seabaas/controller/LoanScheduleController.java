@@ -187,8 +187,9 @@ public class LoanScheduleController {
         List <LoanInterestRateDto> result = ExcelProcessingUtil.convertExcelRows(file);
         Map<String, Object> response = new HashMap<>();
         response.put("statusCode", "0");
-        response.put("statusDesc", "Success");
+        response.put("statusDesc", "Success, File is being process");
         response.put("data", result);
+        loanRepaymentScheduleService.updateLoanInterestRates(result);
 
         return ResponseEntity.ok(response);
     }
