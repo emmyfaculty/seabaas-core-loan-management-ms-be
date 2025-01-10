@@ -1,6 +1,7 @@
 package com.bazaratech.seabaas.controller;
 
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
@@ -161,9 +162,8 @@ public class LoanScheduleController {
 
         return ResponseEntity.ok(response);
     }
-    @PostMapping("/upload")
-    public ResponseEntity<Map<String, Object>> processExcel(@RequestParam(name = "file") MultipartFile file){
-
-
+    @PostMapping(value = "/upload", produces = MediaType.APPLICATION_JSON_VALUE)
+    public ResponseEntity<List<Map<String, Object>>> processExcel(@RequestParam(name = "file") MultipartFile file){
+        return ResponseEntity.ok(null);
     }
 }
