@@ -166,14 +166,14 @@ public class LoanScheduleController {
     }
 
     /**
-     * Defines an endpoint to retrieve the repayment schedule list for a loan with the specified loan ID.
+     * Defines an endpoint to upload Excel file containing loanAccount and interestRate.
      *
-     * This endpoint allows the client to retrieve the list of repayment schedules for a specific loan, identified by its
-     * unique loan ID.
+     * This endpoint allows the client to Upload an Excel file and  the list of repayment schedules for a specific loans uploaded.
+     * .
      *
-     * @param file The unique identifier of the loan for which the repayment schedule list is to be retrieved.
+     * @param file This is of type Multipart.
      *
-     * @return A {@link ResponseEntity} containing a {@link Map<String, Object>} as the response body.
+     * @return A {@link ResponseEntity} containing a {@link Map<String,Object>} as the response body.
      **/
     @Operation(summary = "Get repayment schedule list", description = "Retrieve the repayment schedule list for the loan with the specified ID")
     @ApiResponses({
