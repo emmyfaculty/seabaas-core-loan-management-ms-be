@@ -1522,7 +1522,7 @@ public class LoanRepaymentScheduleService {
     }
 
     @Transactional
-    private void updateLoanInterestRates(List<LoanInterestRateDto> loanInterestRateDto){
+    public void updateLoanInterestRates(List<LoanInterestRateDto> loanInterestRateDto){
         for(LoanInterestRateDto newLoanInterestRateDto : loanInterestRateDto){
             LoanModel loan = loanRepository.findByLoanAccount(newLoanInterestRateDto.getLoanAccount())
                     .orElseThrow(()->new NotFoundException("Loan account not found: "+ newLoanInterestRateDto.getLoanAccount()));
