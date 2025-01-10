@@ -62,7 +62,7 @@ import static com.bazaratech.seabaas.util.CommonUtil.*;
 public class LoanRepaymentScheduleService {
 //    private final static Logger log = LoggerFactory.getLogger(LoanRepaymentScheduleService.class);
     @Autowired
-    private static LoggerUtil log;
+    private LoggerUtil log;
     private final LoanRepository loanRepository;
     private final LoanRequestRepository loanRequestRepository;
     private final LoanRepaymentScheduleRepository loanRepaymentScheduleRepository;
