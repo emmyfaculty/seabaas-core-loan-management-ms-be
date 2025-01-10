@@ -6,6 +6,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
+import com.bazaratech.seabaas.dto.LoanInterestRateDto;
 import com.bazaratech.seabaas.util.ExcelProcessingUtil;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.propertyeditors.UUIDEditor;
@@ -183,7 +184,7 @@ public class LoanScheduleController {
     })
     @PostMapping(value = "/upload", produces = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<Map<String, Object>> processExcel(@RequestParam(name = "file") MultipartFile file) throws IOException {
-        List <Map<String, Object>> result = ExcelProcessingUtil.convertExcelRows(file);
+        List <LoanInterestRateDto> result = ExcelProcessingUtil.convertExcelRows(file);
         Map<String, Object> response = new HashMap<>();
         response.put("statusCode", "0");
         response.put("statusDesc", "Success");
