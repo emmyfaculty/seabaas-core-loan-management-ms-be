@@ -166,7 +166,7 @@ public class LoanScheduleController {
     }
     @PostMapping(value = "/upload", produces = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<List<Map<String, Object>>> processExcel(@RequestParam(name = "file") MultipartFile file) throws IOException {
-        ExcelProcessingUtil.convertExcelRows(file);
-        return ResponseEntity.ok(null);
+        List <Map<String, Object>> result = ExcelProcessingUtil.convertExcelRows(file);
+        return ResponseEntity.ok(result);
     }
 }
