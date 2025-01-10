@@ -164,6 +164,23 @@ public class LoanScheduleController {
 
         return ResponseEntity.ok(response);
     }
+
+    /**
+     * Defines an endpoint to retrieve the repayment schedule list for a loan with the specified loan ID.
+     *
+     * This endpoint allows the client to retrieve the list of repayment schedules for a specific loan, identified by its
+     * unique loan ID.
+     *
+     * @param file The unique identifier of the loan for which the repayment schedule list is to be retrieved.
+     *
+     * @return A {@link ResponseEntity} containing a {@link Map<String, Object>} as the response body.
+     **/
+    @Operation(summary = "Get repayment schedule list", description = "Retrieve the repayment schedule list for the loan with the specified ID")
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "Successful operation", content = {
+                    @Content(mediaType = "application/json", schema = @Schema(implementation = Map.class)) }),
+            @ApiResponse(responseCode = "401", description = "Unauthorized", content = { @Content(schema = @Schema()) })
+    })
     @PostMapping(value = "/upload", produces = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<Map<String, Object>> processExcel(@RequestParam(name = "file") MultipartFile file) throws IOException {
         List <Map<String, Object>> result = ExcelProcessingUtil.convertExcelRows(file);
