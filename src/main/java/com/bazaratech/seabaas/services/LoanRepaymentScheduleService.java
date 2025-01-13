@@ -1543,7 +1543,13 @@ public class LoanRepaymentScheduleService {
                     .filter(schedule -> schedule.getDueDate().isAfter(recalculationStartDate)
                     || schedule.getDueDate().equals(recalculationStartDate))
                     .toList();
+
+            if(schedulesToUpdate.isEmpty()){
+                log.info("No schedule to updated for loan account {}", newLoanInterestRateDto.getLoanAccount());
+            }
             //generate the new repayment schedule going forward
+            LoanRepaymentScheduleDto[] recalculatedSchedules = generateLoanRepaymentSchedule(newLoanModelInterestRate, false, true,
+                    false, false, loan.getPrincipal());
 
         }
 
