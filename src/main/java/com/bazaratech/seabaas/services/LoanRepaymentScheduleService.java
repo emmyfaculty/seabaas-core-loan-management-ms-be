@@ -1526,12 +1526,10 @@ public class LoanRepaymentScheduleService {
     @Async
     public void updateLoanInterestRates(List<LoanInterestRateDto> loanInterestRateDto){
         for(LoanInterestRateDto newLoanInterestRateDto : loanInterestRateDto){
-            //Get all repayment schedules for the loan
+            //iterate through the loans and find them by their account number
             LoanModel loan = loanRepository.findByLoanAccount(newLoanInterestRateDto.getLoanAccount())
                     .orElseThrow(()->new NotFoundException("Loan account not found: "+ newLoanInterestRateDto.getLoanAccount()));
-
-
-
+            //update the interest rate and save the loan
             loan.setInterestRate(newLoanInterestRateDto.getInterestRate());
             loanRepository.save(loan);
 
