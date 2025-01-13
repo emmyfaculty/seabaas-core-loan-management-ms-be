@@ -1550,6 +1550,8 @@ public class LoanRepaymentScheduleService {
             //generate the new repayment schedule going forward
             LoanRepaymentScheduleDto[] recalculatedSchedules = generateLoanRepaymentSchedule(newLoanModelInterestRate, false, true,
                     false, false, loan.getPrincipal());
+            //update existing repayment schedules with the recalculated value
+            for(int i 0)
 
         }
 
