@@ -1533,6 +1533,9 @@ public class LoanRepaymentScheduleService {
             loan.setInterestRate(newLoanInterestRateDto.getInterestRate());
             loanRepository.save(loan);
 
+            //get all repayment schedules for the loan
+            List<LoanRepaymentScheduleModel> allSchedules = loanRepaymentScheduleRepository.findByLoanIdOrderByDueDateAsc(loan.getLoanId());
+
         }
 
     }
