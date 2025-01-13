@@ -1532,10 +1532,13 @@ public class LoanRepaymentScheduleService {
             //update the interest rate and save the loan
             BigDecimal oldInterestRate = loan.getInterestRate();
             loan.setInterestRate(newLoanInterestRateDto.getInterestRate());
-            loanRepository.save(loan);
+            LoanModel newLoanModelInterestRate = loanRepository.save(loan);
 
-            //get all repayment schedules for the loan
+            //get all repayment schedules for the loan by due date
             List<LoanRepaymentScheduleModel> allSchedules = loanRepaymentScheduleRepository.findByLoanIdOrderByDueDateAsc(loan.getLoanId());
+
+            //find the first schedule where the recalculation starts
+            LocalDate recalculationStartDate = LocalDate.now();
 
         }
 
