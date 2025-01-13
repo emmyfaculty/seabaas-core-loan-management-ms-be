@@ -1539,6 +1539,11 @@ public class LoanRepaymentScheduleService {
 
             //find the first schedule where the recalculation starts
             LocalDate recalculationStartDate = LocalDate.now();
+            List<LoanRepaymentScheduleModel> schedulesToUpdate = allSchedules.stream()
+                    .filter(schedule -> schedule.getDueDate().isAfter(recalculationStartDate)
+                    || schedule.getDueDate().equals(recalculationStartDate))
+                    .toList();
+            //generate the new repayment schedule going forward
 
         }
 
