@@ -1526,33 +1526,11 @@ public class LoanRepaymentScheduleService {
     @Async
     public void updateLoanInterestRates(List<LoanInterestRateDto> loanInterestRateDto){
         for(LoanInterestRateDto newLoanInterestRateDto : loanInterestRateDto){
+            //Get all repayment schedules for the loan
             LoanModel loan = loanRepository.findByLoanAccount(newLoanInterestRateDto.getLoanAccount())
                     .orElseThrow(()->new NotFoundException("Loan account not found: "+ newLoanInterestRateDto.getLoanAccount()));
 
-            LoanOutstandingBalanceDto loanOutstandingBalanceDto = loanOutstandingBalanceCalculator
-                    .calculate(loan, true);
 
-            LoanTermsDto loanTermRequest = new LoanTermsDto();
-            loanTermRequest.setPrincipal(loan.getPrincipal());
-            loanTermRequest.setTenorValue(loan.getTenorValue());
-            loanTermRequest.setTenorPeriod(loan.getTenorPeriod());
-            loanTermRequest.setInterestRate(newLoanInterestRateDto.getInterestRate());
-            loanTermRequest.setRepaymentStartDate(loan.getRepaymentStartDate());
-
-            // This is to check if any loan term was modified
-            LoanTermsDto determinedLoanTerms = commonUtil
-                    .determineLoanTerms(loanTermRequest, loan, loanOutstandingBalanceDto);
-
-            if (!determinedLoanTerms.getIsAtLeastOneLoanTermModified()) {
-                List<LoanRepaymentScheduleModel> loanRepaymentScheduleModels = loanRepaymentScheduleRepository
-                        .findAllByLoanIdAndPaymentStatusOrderByDueDateAsc(loan.getLoanId(),
-                                LoanRepaymentStatus.NOT_DUE);
-
-                loanRepaymentScheduleModels.stream()
-                        .map(model -> modelMapper.map(model, LoanRepaymentScheduleDto.class))
-                        .toList().toArray(new LoanRepaymentScheduleDto[0]);
-
-            }
 
             loan.setInterestRate(newLoanInterestRateDto.getInterestRate());
             loanRepository.save(loan);
