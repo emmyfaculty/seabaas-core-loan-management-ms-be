@@ -1530,6 +1530,7 @@ public class LoanRepaymentScheduleService {
             LoanModel loan = loanRepository.findByLoanAccount(newLoanInterestRateDto.getLoanAccount())
                     .orElseThrow(()->new NotFoundException("Loan account not found: "+ newLoanInterestRateDto.getLoanAccount()));
             //update the interest rate and save the loan
+            BigDecimal oldInterestRate = loan.getInterestRate();
             loan.setInterestRate(newLoanInterestRateDto.getInterestRate());
             loanRepository.save(loan);
 
