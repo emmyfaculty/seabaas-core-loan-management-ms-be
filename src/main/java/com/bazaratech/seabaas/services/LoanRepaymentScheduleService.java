@@ -1555,7 +1555,15 @@ public class LoanRepaymentScheduleService {
                 LoanRepaymentScheduleModel existingSchedule = schedulesToUpdate.get(i);
 
                 if(i < recalculatedSchedules.length){
+                    LoanRepaymentScheduleDto recalculated = recalculatedSchedules[i];
                     //update the existing schedule with the enw values
+                    existingSchedule.setDueDate(recalculated.getDueDate());
+                    existingSchedule.setPrincipal(recalculated.getPrincipal());
+                    existingSchedule.setInterest(recalculated.getInterest());
+                    existingSchedule.setTotalAmount(recalculated.getTotalAmount());
+                    existingSchedule.setOutstandingPrincipalBalance(recalculated.getOutstandingPrincialBalance());
+                    existingSchedule.setPaymentStatus(recalculated.getPaymentStatus());
+                    existingSchedule.setInterestAccrued(recalculated.getAccuredInterest());
                 }
             }
 
