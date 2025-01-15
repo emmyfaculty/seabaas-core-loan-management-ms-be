@@ -64,9 +64,6 @@ public class ExcelProcessingUtil {
             });
 
             return result;
-        }catch (Exception e){
-            log.error("Could not process excel file, try again: " + e.getMessage());
-            throw new ExcelProcessingException("Excel failed to process: " + e.getMessage());
         }
     }
 
