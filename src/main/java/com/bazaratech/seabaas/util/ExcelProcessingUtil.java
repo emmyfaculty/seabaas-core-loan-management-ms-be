@@ -1,6 +1,7 @@
 package com.bazaratech.seabaas.util;
 
 import com.bazaratech.seabaas.dto.LoanInterestRateDto;
+import com.bazaratech.seabaas.exceptions.ExcelProcessingException;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.poi.ss.usermodel.Cell;
 import org.apache.poi.ss.usermodel.DateUtil;
@@ -63,6 +64,9 @@ public class ExcelProcessingUtil {
             });
 
             return result;
+        }catch (Exception e){
+            log.error("Could not process excel file, try again: " + e.getMessage());
+            throw new ExcelProcessingException("Excel failed to process: " + e.getMessage());
         }
     }
 
