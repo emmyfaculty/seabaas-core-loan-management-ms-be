@@ -8,6 +8,7 @@ import com.bazaratech.seabaas.dto.request.RepaymentScheduleRequestDto;
 import com.bazaratech.seabaas.dto.response.LoanRepaymentScheduleResponseDto;
 import com.bazaratech.seabaas.enums.*;
 import com.bazaratech.seabaas.exceptions.BadRequestException;
+import com.bazaratech.seabaas.exceptions.ExcelProcessingException;
 import com.bazaratech.seabaas.exceptions.NotFoundException;
 import com.bazaratech.seabaas.model.lms.LoanModel;
 import com.bazaratech.seabaas.model.lms.LoanRepaymentScheduleModel;
@@ -1528,46 +1529,62 @@ public class LoanRepaymentScheduleService {
     @Transactional
     @Async
     public void updateLoanInterestRates(List<LoanInterestRateDto> loanInterestRateDto){
-        for(LoanInterestRateDto newLoanInterestRateDto : loanInterestRateDto){
-            //iterate through the loans and find them by their account number
-            LoanModel loan = loanRepository.findByLoanAccount(newLoanInterestRateDto.getLoanAccount())
-                    .orElseThrow(()->new NotFoundException("Loan account not found: "+ newLoanInterestRateDto.getLoanAccount()));
-            //update the interest rate and save the loan
-            BigDecimal oldInterestRate = loan.getInterestRate();
-            loan.setInterestRate(newLoanInterestRateDto.getInterestRate());
-            LoanModel newLoanModelInterestRate = loanRepository.save(loan);
+        for(LoanInterestRateDto newLoanInterestRateDto : loanInterestRateDto) {
+            LoanModel loan = null;
+            try {
+                //iterate through the loans and find them by their account number
+                loan = loanRepository.findByLoanAccount(newLoanInterestRateDto.getLoanAccount())
+                        .orElseThrow(() -> new NotFoundException("Loan account not found: " + newLoanInterestRateDto.getLoanAccount()));
+                //update the interest rate and save the loan
+                BigDecimal oldInterestRate = loan.getInterestRate();
+                loan.setInterestRate(newLoanInterestRateDto.getInterestRate());
+                LoanModel newLoanModelInterestRate = loanRepository.save(loan);
 
-            //get all repayment schedules for the loan by due date
-            List<LoanRepaymentScheduleModel> allSchedules = loanRepaymentScheduleRepository.findByLoanIdOrderByDueDateAsc(loan.getLoanId());
+                //get all repayment schedules for the loan by due date
+                List<LoanRepaymentScheduleModel> allSchedules = loanRepaymentScheduleRepository.findByLoanIdOrderByDueDateAsc(loan.getLoanId());
 
-            //find the first schedule where the recalculation starts
-            LocalDate recalculationStartDate = LocalDate.now();
-            List<LoanRepaymentScheduleModel> schedulesToUpdate = allSchedules.stream()
-                    .filter(schedule -> schedule.getDueDate().isAfter(recalculationStartDate)
-                    || schedule.getDueDate().equals(recalculationStartDate))
-                    .toList();
+                //find the first schedule where the recalculation starts
+                LocalDate recalculationStartDate = LocalDate.now();
+                List<LoanRepaymentScheduleModel> schedulesToUpdate = allSchedules.stream()
+                        .filter(schedule -> schedule.getDueDate().isAfter(recalculationStartDate)
+                                || schedule.getDueDate().equals(recalculationStartDate))
+                        .toList();
 
-            if(schedulesToUpdate.isEmpty()){
-                log.info("No schedule to updated for loan account {}", newLoanInterestRateDto.getLoanAccount());
-            }
-            //generate the new repayment schedule going forward
-            LoanRepaymentScheduleDto[] recalculatedSchedules = generateLoanRepaymentSchedule(newLoanModelInterestRate, false, true,
-                    false, false, loan.getPrincipal());
-            //update existing repayment schedules with the recalculated value
-            for(int i = 0; i < schedulesToUpdate.size(); i++){
-                LoanRepaymentScheduleModel existingSchedule = schedulesToUpdate.get(i);
-
-                if(i < recalculatedSchedules.length){
-                    LoanRepaymentScheduleDto recalculated = recalculatedSchedules[i];
-                    //update the existing schedule with the enw values
-                    existingSchedule.setDueDate(recalculated.getDueDate());
-                    existingSchedule.setPrincipal(recalculated.getPrincipal());
-                    existingSchedule.setInterest(recalculated.getInterest());
-                    existingSchedule.setTotalAmount(recalculated.getTotalAmount());
-                    existingSchedule.setOutstandingPrincipalBalance(recalculated.getOutstandingPrincialBalance());
-                    existingSchedule.setPaymentStatus(recalculated.getPaymentStatus());
-                    existingSchedule.setInterestAccrued(recalculated.getAccuredInterest());
+                if (schedulesToUpdate.isEmpty()) {
+                    log.info("No schedule to updated for loan account {}", newLoanInterestRateDto.getLoanAccount());
                 }
+                //generate the new repayment schedule going forward
+                LoanRepaymentScheduleDto[] recalculatedSchedules = generateLoanRepaymentSchedule(newLoanModelInterestRate, false, true,
+                        false, false, loan.getPrincipal());
+                //update existing repayment schedules with the recalculated value
+                for (int i = 0; i < schedulesToUpdate.size(); i++) {
+                    LoanRepaymentScheduleModel existingSchedule = schedulesToUpdate.get(i);
+
+                    if (i < recalculatedSchedules.length) {
+                        LoanRepaymentScheduleDto recalculated = recalculatedSchedules[i];
+                        //update the existing schedule with the enw values
+                        existingSchedule.setDueDate(recalculated.getDueDate());
+                        existingSchedule.setPrincipal(recalculated.getPrincipal());
+                        existingSchedule.setInterest(recalculated.getInterest());
+                        existingSchedule.setTotalAmount(recalculated.getTotalAmount());
+                        existingSchedule.setOutstandingPrincipalBalance(recalculated.getOutstandingPrincialBalance());
+                        existingSchedule.setPaymentStatus(recalculated.getPaymentStatus());
+//                    existingSchedule.setInterestAccrued(recalculated.getAccuredInterest());
+//                    existingSchedule.setOutstandingPrincipalBalance(recalculated.getOutstandingPrincialBalance());
+//                    existingSchedule.setOpeningPrincipalBalance(recalculated.getOpeningPrincialBalance());
+                    }
+                }
+                loanRepaymentScheduleRepository.saveAll(schedulesToUpdate);
+
+                // Log the operation
+                log.info("Updated interest rate for loan {} from {}% to {}%, recalculated {} schedules",
+                        loan.getLoanAccount(), oldInterestRate, newLoanInterestRateDto.getInterestRate(), schedulesToUpdate.size());
+            } catch (Exception e) {
+                assert loan != null;
+                log.error("Failed to update interest rate for loan account {}: {}",
+                        loan.getLoanAccount(), e.getMessage());
+                throw new ExcelProcessingException("Failed to update interest rate for loan account: " +
+                        loan.getLoanAccount(), e);
             }
 
         }
