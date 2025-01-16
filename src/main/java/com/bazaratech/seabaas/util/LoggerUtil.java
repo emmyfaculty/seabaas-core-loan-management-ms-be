@@ -23,6 +23,8 @@ public class LoggerUtil {
 
     @Async
     public void log(String level, String message, String logger, Object... params) {
+
+        logToConsole(level, message, params);
         String formattedMessage = MessageFormatter.arrayFormat(message, params).getMessage();
         LogEntry logEntry = new LogEntry(level, formattedMessage, logger);
         elasticSearchTransporter.sendLog(logEntry);
