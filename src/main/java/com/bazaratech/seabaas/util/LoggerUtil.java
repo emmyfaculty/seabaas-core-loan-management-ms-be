@@ -50,6 +50,7 @@ public class LoggerUtil {
         switch(level.toUpperCase()){
             case "INFO" -> consoleLogger.info(message, params);
             case "ERROR" -> consoleLogger.error(message, params);
+            case "DEBUG" -> consoleLogger.debug(message, params);
 
         }
 
