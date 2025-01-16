@@ -51,6 +51,8 @@ public class LoggerUtil {
             case "INFO" -> consoleLogger.info(message, params);
             case "ERROR" -> consoleLogger.error(message, params);
             case "DEBUG" -> consoleLogger.debug(message, params);
+            case "WARN" -> consoleLogger.warn(message, params);
+
 
         }
 
