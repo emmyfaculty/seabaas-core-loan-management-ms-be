@@ -49,6 +49,7 @@ public class LoggerUtil {
     private void logToConsole(String level, String message, Object... params){
         switch(level.toUpperCase()){
             case "INFO" -> consoleLogger.info(message, params);
+            case "ERROR" -> consoleLogger.error(message, params);
 
         }
 
