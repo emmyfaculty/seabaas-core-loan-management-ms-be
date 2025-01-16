@@ -2,6 +2,8 @@ package com.bazaratech.seabaas.util;
 
 import com.bazaratech.seabaas.elasticsearch.LogEntry;
 import com.bazaratech.seabaas.services.ElasticSearchTransporter;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.scheduling.annotation.Async;
 import org.springframework.scheduling.annotation.EnableAsync;
 import org.springframework.stereotype.Service;
@@ -13,6 +15,7 @@ import java.text.MessageFormat;
 public class LoggerUtil {
     private final ElasticSearchTransporter elasticSearchTransporter;
     private final String LOAN_LOGGER = "LOAN_LOGGER";
+    private final Logger consoleLogger = LoggerFactory.getLogger(LoggerUtil.class);
 
     public LoggerUtil(ElasticSearchTransporter elasticSearchTransporter) {
         this.elasticSearchTransporter = elasticSearchTransporter;
