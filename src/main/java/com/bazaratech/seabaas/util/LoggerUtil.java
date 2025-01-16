@@ -45,4 +45,8 @@ public class LoggerUtil {
     public void warn(String message, Object... params) {
         log("WARN", message, LOAN_LOGGER, params);
     }
+
+    private void logToConsole(String level, String message, Object... params){
+
+    }
 }
