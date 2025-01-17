@@ -32,6 +32,7 @@ import com.bazaratech.seabaas.repository.lms.LoanRepository;
 import com.bazaratech.seabaas.services.model.RepaymentProcessingResult;
 import com.bazaratech.seabaas.services.model.RepaymentTransactionProcessingResult;
 import com.bazaratech.seabaas.util.Constants;
+import com.bazaratech.seabaas.util.LoggerUtil;
 import org.apache.commons.lang.StringUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -79,7 +80,9 @@ import com.fasterxml.jackson.databind.ObjectMapper;
  **/
 @Service
 public class EODLoanRepaymentService {
-        private final Logger log = LoggerFactory.getLogger(this.getClass());
+//        private final Logger log = LoggerFactory.getLogger(this.getClass());
+        @Autowired
+        private LoggerUtil log;
         private final EODRepaymentRecordRepository eodRecordRepository;
         private final LoanRepository loanRepository;
         private final LoanDisbursementService loanDisbursementService;

@@ -20,6 +20,7 @@ import com.bazaratech.seabaas.repository.lms.LoanRepaymentScheduleRepository;
 import com.bazaratech.seabaas.repository.lms.LoanRepository;
 import com.bazaratech.seabaas.util.CommonUtil;
 import com.bazaratech.seabaas.util.Constants;
+import com.bazaratech.seabaas.util.LoggerUtil;
 import com.bazaratech.seabaas.util.SystemsAuditUtil;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.core.type.TypeReference;
@@ -53,7 +54,7 @@ import java.util.concurrent.CompletableFuture;
  * </p>
  **/
 @Service
-@Slf4j
+//@Slf4j
 public class EmailNotificationService {
 
     public static final String MESSAGE = "message";
@@ -88,6 +89,8 @@ public class EmailNotificationService {
     @Value("${notifications.email.templateCodes.loan-restructure-template}")
     private String loanRestructureTemplate;
     private final AsyncTaskExecutor notificationTaskExecutor;
+    @Autowired
+    private LoggerUtil log;
 
     @Autowired
     public EmailNotificationService(final ObjectMapper objectMapper, final LoanRepaymentScheduleRepository loanRepaymentScheduleRepository,

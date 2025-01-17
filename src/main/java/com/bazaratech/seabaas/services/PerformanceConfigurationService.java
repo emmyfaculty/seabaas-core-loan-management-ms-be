@@ -4,6 +4,7 @@ import java.util.List;
 import java.util.UUID;
 
 
+import com.bazaratech.seabaas.util.LoggerUtil;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -25,7 +26,10 @@ import static com.bazaratech.seabaas.util.Constants.*;
 
 @Service
 public class PerformanceConfigurationService {
-    private final static Logger log = LoggerFactory.getLogger(PerformanceConfigurationService.class);
+//    private final static Logger log = LoggerFactory.getLogger(PerformanceConfigurationService.class);
+
+    @Autowired
+    private LoggerUtil log;
     private final ObjectMapper objectMapper;
     private final String branchCode = "HQ";
     private final String SYSTEM_NAME = "loan management service";

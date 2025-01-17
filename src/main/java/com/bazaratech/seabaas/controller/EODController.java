@@ -8,8 +8,10 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
+import com.bazaratech.seabaas.util.LoggerUtil;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.beans.propertyeditors.UUIDEditor;
 import org.springframework.core.task.AsyncTaskExecutor;
@@ -66,7 +68,7 @@ import jakarta.validation.Valid;
 public class EODController {
     private final EODService eodService;
     private final RetrieveUserDetailsService retrieveUserDetailsService;
-    private final Logger log = LoggerFactory.getLogger(this.getClass());
+//    private final Logger log = LoggerFactory.getLogger(this.getClass());
     private final LoanRepository loanRepository;
     private final LoanRepaymentScheduleRepository loanRepaymentScheduleRepository;
     private final EODLoanRepaymentService eodLoanRepaymentService;
@@ -80,6 +82,8 @@ public class EODController {
     private final CamsOverdraftBalanceRepository camsOverdraftBalanceRepository;
 
     private final CommonUtil commonUtil;
+    @Autowired
+    private LoggerUtil log;
 
     @Qualifier("eodAsyncExecutor")
     private final AsyncTaskExecutor eodAsyncExecutor;
