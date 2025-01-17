@@ -12,6 +12,7 @@ import com.bazaratech.seabaas.model.lms.LoanModel;
 import com.bazaratech.seabaas.repository.lms.InAppNotificationRepository;
 import com.bazaratech.seabaas.repository.lms.LoanRepository;
 
+import com.bazaratech.seabaas.util.LoggerUtil;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
@@ -27,7 +28,7 @@ import java.util.stream.Collectors;
 import static com.bazaratech.seabaas.services.EmailNotificationService.LOAN_APPROVE_REJECT_PERMISSION;
 
 @Service
-@Slf4j
+//@Slf4j
 public class InAppNotificationService {
 
     private final InAppNotificationRepository inAppNotificationRepository;
@@ -38,6 +39,8 @@ public class InAppNotificationService {
     private String newLoansReqNotificationMsgTemplate;
     @Value("${notifications.in-app.loans-pending-approval-msg-template}")
     private String loansPendingApprovalMsgTemplate;
+    @Autowired
+    private LoggerUtil log;
 
     @Autowired
     public InAppNotificationService(final InAppNotificationRepository inAppNotificationRepository,

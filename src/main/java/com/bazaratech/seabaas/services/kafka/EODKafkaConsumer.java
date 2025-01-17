@@ -11,10 +11,12 @@ import com.bazaratech.seabaas.repository.lms.OverdraftContractRepository;
 import com.bazaratech.seabaas.services.EODInterestAccrualService;
 import com.bazaratech.seabaas.services.EODLoanRepaymentService;
 import com.bazaratech.seabaas.services.EODOverdraftService;
+import com.bazaratech.seabaas.util.LoggerUtil;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.kafka.annotation.KafkaListener;
 import org.springframework.kafka.support.KafkaHeaders;
 import org.springframework.messaging.Message;
@@ -31,12 +33,14 @@ import java.util.Map;
 import java.util.UUID;
 
 @Service
-@Slf4j
+//@Slf4j
 public class EODKafkaConsumer {
     private final EODInterestAccrualService eodInterestAccrualService;
     private final EODOverdraftService eodOverdraftService;
     private final EODLoanRepaymentService eodLoanRepaymentService;
     private final ObjectMapper objectMapper;
+    @Autowired
+    private LoggerUtil log;
 
     Map<UUID, ProductResponseDto> inMemoryProductCache = new HashMap<>();
 

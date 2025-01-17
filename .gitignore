@@ -88,3 +88,8 @@ nb-configuration.xml
 ## Miscellaneous
 ##############################
 *.log
+
+##############################
+## ignore Mizan workflow
+##############################
+.github/workflows/mizan-build-deploy.yml

@@ -14,6 +14,7 @@ import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.stream.Collectors;
 
+import com.bazaratech.seabaas.util.LoggerUtil;
 import org.apache.commons.lang3.StringUtils;
 import org.jetbrains.annotations.NotNull;
 import org.slf4j.Logger;
@@ -85,7 +86,9 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 @Service
 public class EODInterestAccrualService {
 
-        private static final Logger log = LoggerFactory.getLogger(EODInterestAccrualService.class);
+//        private static final Logger log = LoggerFactory.getLogger(EODInterestAccrualService.class);
+        @Autowired
+        private LoggerUtil log;
         public static final double ACCRUAL_FLOOR_THRESHOLD = 0.004;
         private static final long DEFAULT_GRACE_PERIOD_DAYS = 7;
         private final String CHANNEL_ID = "EOC_001";

@@ -19,6 +19,7 @@ import com.bazaratech.seabaas.repository.lms.ChargeApplicableTaxRepository;
 import com.bazaratech.seabaas.repository.lms.ChargeImpactedLedgerRepository;
 import com.bazaratech.seabaas.repository.lms.ChargeModelRepository;
 import com.bazaratech.seabaas.repository.lms.ChargeValueRepository;
+import com.bazaratech.seabaas.util.LoggerUtil;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import jakarta.transaction.Transactional;
 import lombok.SneakyThrows;
@@ -42,7 +43,7 @@ import static com.bazaratech.seabaas.util.CommonUtil.getCurrentUserProfile;
  * </p>
  **/
 @Service
-@Slf4j
+//@Slf4j
 public class ChargeService {
 
     private final ChargeModelRepository chargeModelRepository;
@@ -50,6 +51,8 @@ public class ChargeService {
     private final ChargeApplicableTaxRepository chargeApplicableTaxRepository;
     private final ChargeImpactedLedgerRepository chargeImpactedLedgerRepository;
     private final ObjectMapper objectMapper;
+    @Autowired
+    private LoggerUtil log;
 
     @Autowired
     public ChargeService(final ChargeModelRepository chargeModelRepository,
