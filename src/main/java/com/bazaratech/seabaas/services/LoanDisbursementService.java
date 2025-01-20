@@ -172,6 +172,7 @@ public class LoanDisbursementService {
                         .isRequest(true)
                         .isApplyDefaultProductFees(loanRequest.isApplyDefaultProductFees())
                         .primaryAccount(loanRequest.getAcctNo())
+                        .loanAccount(loanRequest.getLoanAccount())
                         .isTranchEnabled(loanRequest.isTranchedDisbursementEnabled())
                         .initiatorBranch(loanRequest.getInitiatorBranch())
                         .reviewedBy(loanRequest.getReviewedBy())
