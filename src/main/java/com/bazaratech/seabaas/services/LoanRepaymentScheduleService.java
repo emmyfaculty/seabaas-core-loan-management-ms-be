@@ -1542,14 +1542,16 @@ public class LoanRepaymentScheduleService {
 
         //map loans by account number for easy access and avoid inner looping
         Map<String, LoanModel> loanMap = loans.stream()
-                .collect(Collectors.toMap(LoanModel::getLoanAccount, loan-> loan));
+                .collect(Collectors.toMap(LoanModel::getLoanAccount, loan -> loan));
 
         for(LoanInterestRateDto newLoanInterestRateDto : loanInterestRateDtos) {
-            LoanModel loan = null;
+            LoanModel loan = loanMap.get(newLoanInterestRateDto.getLoanAccount());
+
+            if(loan == null){
+                log.warn("Loan account not found: {}", newLoanInterestRateDto.getLoanAccount());
+                continue;
+            }
             try {
-                //iterate through the loans and find them by their account number:TODO: Rewrite query for optimization
-                loan = loanRepository.findByLoanAccount(newLoanInterestRateDto.getLoanAccount())
-                        .orElseThrow(() -> new NotFoundException("Loan account not found: " + newLoanInterestRateDto.getLoanAccount()));
                 //update the interest rate and save the loan
                 BigDecimal oldInterestRate = loan.getInterestRate();
                 loan.setInterestRate(newLoanInterestRateDto.getInterestRate());
