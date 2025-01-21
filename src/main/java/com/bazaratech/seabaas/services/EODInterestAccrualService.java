@@ -1700,7 +1700,7 @@ public class EODInterestAccrualService {
                         BigDecimal totalInterestAccrued = BigDecimal.ZERO;
 
                         // check if the total interest due for accural is greater than the accured in amount for the schedule
-                        if (totalInterestDueForAccural.compareTo(schedule.getInterestAccrued()) > 0) {
+                        if (totalInterestDueForAccural.compareTo(Optional.ofNullable(schedule.getInterestAccrued()).orElse(BigDecimal.ZERO)) > 0) {
                                 totalInterestAccrued = totalInterestDueForAccural.subtract(schedule.getInterestAccrued());
                         } else {
                                 continue;
