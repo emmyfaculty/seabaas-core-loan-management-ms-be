@@ -76,6 +76,8 @@ import static com.bazaratech.seabaas.util.DateTimeUtil.getUTCDateTimeStampAt2AM;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 
+import javax.swing.text.html.Option;
+
 /**
  * Service class responsible for handling the end-of-day (EOD) interest accrual process.
  * <p>
@@ -1695,13 +1697,18 @@ public class EODInterestAccrualService {
                         BigDecimal dailyInterest = Optional.ofNullable(schedule.getInterest())
                                 .orElse(BigDecimal.ZERO)
                                 .divide(BigDecimal.valueOf(loanScheduleDays), 2, RoundingMode.HALF_UP);
+                        log.info("Daily interest: {}:", dailyInterest);
+                        log.info("Days to accrue: {}:", daysToAccrue);
 
-                        BigDecimal totalInterestDueForAccural = dailyInterest.multiply(BigDecimal.valueOf(daysToAccrue));
+                        BigDecimal totalInterestDueForAccural = Optional.of(dailyInterest).orElse(BigDecimal.ZERO).multiply(BigDecimal.valueOf(daysToAccrue));
                         BigDecimal totalInterestAccrued = BigDecimal.ZERO;
+                        BigDecimal interestAccrued = Optional.ofNullable(schedule.getInterestAccrued()).orElse(BigDecimal.ZERO);
+                        log.info("Interest Accrued: {}:", interestAccrued);
+                        log.info("Total interest Due for accrual: {}:", totalInterestDueForAccural);
 
                         // check if the total interest due for accural is greater than the accured in amount for the schedule
-                        if (totalInterestDueForAccural.compareTo(Optional.ofNullable(schedule.getInterestAccrued()).orElse(BigDecimal.ZERO)) > 0) {
-                                totalInterestAccrued = totalInterestDueForAccural.subtract(Optional.ofNullable(schedule.getInterestAccrued()).orElse(BigDecimal.ZERO));
+                        if (totalInterestDueForAccural.compareTo(interestAccrued) > 0) {
+                                totalInterestAccrued = totalInterestDueForAccural.subtract(interestAccrued);
                         } else {
                                 continue;
                         }
