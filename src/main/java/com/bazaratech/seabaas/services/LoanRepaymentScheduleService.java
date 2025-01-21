@@ -49,6 +49,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.stream.Collectors;
 
 import static com.bazaratech.seabaas.util.CommonUtil.*;
 
@@ -1528,12 +1529,22 @@ public class LoanRepaymentScheduleService {
 
     @Transactional
     @Async
-    public void updateLoanInterestRates(List<LoanInterestRateDto> loanInterestRateDto){
-        if(loanInterestRateDto == null || loanInterestRateDto.isEmpty()){
+    public void updateLoanInterestRates(List<LoanInterestRateDto> loanInterestRateDtos){
+        if(loanInterestRateDtos == null || loanInterestRateDtos.isEmpty()){
             log.error("No loan interest rate updates provided");
             return;
         }
-        for(LoanInterestRateDto newLoanInterestRateDto : loanInterestRateDto) {
+        List<String> loanAccounts = loanInterestRateDtos.stream()
+                .map(LoanInterestRateDto::getLoanAccount)
+                .distinct()
+                .toList();
+        List<LoanModel> loans = loanRepository.findByLoanAccountIn(loanAccounts);
+
+        //map loans by account number for easy access and avoid inner looping
+        Map<String, LoanModel> loanMap = loans.stream()
+                .collect(Collectors.toMap(LoanModel::getLoanAccount, loan-> loan));
+
+        for(LoanInterestRateDto newLoanInterestRateDto : loanInterestRateDtos) {
             LoanModel loan = null;
             try {
                 //iterate through the loans and find them by their account number:TODO: Rewrite query for optimization
