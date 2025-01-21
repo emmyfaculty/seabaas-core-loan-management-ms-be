@@ -76,6 +76,8 @@ import static com.bazaratech.seabaas.util.DateTimeUtil.getUTCDateTimeStampAt2AM;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 
+import javax.swing.text.html.Option;
+
 /**
  * Service class responsible for handling the end-of-day (EOD) interest accrual process.
  * <p>
@@ -1696,7 +1698,7 @@ public class EODInterestAccrualService {
                                 .orElse(BigDecimal.ZERO)
                                 .divide(BigDecimal.valueOf(loanScheduleDays), 2, RoundingMode.HALF_UP);
 
-                        BigDecimal totalInterestDueForAccural = dailyInterest.multiply(BigDecimal.valueOf(daysToAccrue));
+                        BigDecimal totalInterestDueForAccural = Optional.of(dailyInterest).orElse(BigDecimal.ZERO).multiply(BigDecimal.valueOf(daysToAccrue));
                         BigDecimal totalInterestAccrued = BigDecimal.ZERO;
 
                         // check if the total interest due for accural is greater than the accured in amount for the schedule
