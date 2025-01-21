@@ -1529,10 +1529,14 @@ public class LoanRepaymentScheduleService {
     @Transactional
     @Async
     public void updateLoanInterestRates(List<LoanInterestRateDto> loanInterestRateDto){
+        if(loanInterestRateDto == null || loanInterestRateDto.isEmpty()){
+            log.error("No loan interest rate updates provided");
+            return;
+        }
         for(LoanInterestRateDto newLoanInterestRateDto : loanInterestRateDto) {
             LoanModel loan = null;
             try {
-                //iterate through the loans and find them by their account number
+                //iterate through the loans and find them by their account number:TODO: Rewrite query for optimization
                 loan = loanRepository.findByLoanAccount(newLoanInterestRateDto.getLoanAccount())
                         .orElseThrow(() -> new NotFoundException("Loan account not found: " + newLoanInterestRateDto.getLoanAccount()));
                 //update the interest rate and save the loan
