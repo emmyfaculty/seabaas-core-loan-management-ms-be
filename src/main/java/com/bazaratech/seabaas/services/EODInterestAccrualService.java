@@ -1692,14 +1692,16 @@ public class EODInterestAccrualService {
                         
                         // get daily interest value for the schedule
                         Long loanScheduleDays = Math.max(ChronoUnit.DAYS.between(schedule.getScheduleStartDate(), schedule.getDueDate()), 1);
-                        BigDecimal dailyInterest = schedule.getInterest().divide(BigDecimal.valueOf(loanScheduleDays), 2, RoundingMode.HALF_UP);
+                        BigDecimal dailyInterest = Optional.ofNullable(schedule.getInterest())
+                                .orElse(BigDecimal.ZERO)
+                                .divide(BigDecimal.valueOf(loanScheduleDays), 2, RoundingMode.HALF_UP);
 
                         BigDecimal totalInterestDueForAccural = dailyInterest.multiply(BigDecimal.valueOf(daysToAccrue));
                         BigDecimal totalInterestAccrued = BigDecimal.ZERO;
 
                         // check if the total interest due for accural is greater than the accured in amount for the schedule
-                        if (totalInterestDueForAccural.compareTo(schedule.getInterestAccrued()) > 0) {
-                                totalInterestAccrued = totalInterestDueForAccural.subtract(schedule.getInterestAccrued());
+                        if (totalInterestDueForAccural.compareTo(Optional.ofNullable(schedule.getInterestAccrued()).orElse(BigDecimal.ZERO)) > 0) {
+                                totalInterestAccrued = totalInterestDueForAccural.subtract(Optional.ofNullable(schedule.getInterestAccrued()).orElse(BigDecimal.ZERO));
                         } else {
                                 continue;
                         }
