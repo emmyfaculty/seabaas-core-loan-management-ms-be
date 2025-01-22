@@ -1713,8 +1713,6 @@ public class EODInterestAccrualService {
                                 continue;
                         }
 
-                        
-
                         try {
                                 postInterestAccrual(loan, totalInterestAccrued, productResponseDto, singleLoanAccuralRequestDto.getRunDate());
                                 singleLoanAccuralResponseDto.setAccuredInterest(totalInterestAccrued);
