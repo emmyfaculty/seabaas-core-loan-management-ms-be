@@ -458,7 +458,7 @@ public class EODInterestAccrualService {
                                                                                                         .getCobDate()))
                                                                                 &&
                                                                                 (schedule.getPrincipal()
-                                                                                        .add(schedule.getInterest()))
+                                                                                        .add(Optional.ofNullable(schedule.getInterest()).orElse(BigDecimal.ZERO)))
                                                                                         .compareTo(BigDecimal.ZERO) == 0) {
 
                                                                                 schedule.setPaymentStatus(
@@ -2399,7 +2399,7 @@ public class EODInterestAccrualService {
                                         penaltyRecord.setStatus(EODStatusEnum.Successful);
                                         penaltyRecord.setDescription("Successful penalty Accrual for loan ID [" + loan.getLoanId() + "] " + successMessageLog);
                                         penaltyRecord.setPenaltyPrincipal(
-                                                schedule.getPrincipal().subtract(schedule.getPrincipalPaid()));
+                                                schedule.getPrincipal().subtract(Optional.ofNullable(schedule.getPrincipalPaid()).orElse(BigDecimal.ZERO)));
                                         penaltyRecord.setDpd(daysPastDue.intValue());
                                         penaltyRecord.setPenalRate(BigDecimal.valueOf(productResponseDto.getResponseData()
                                                 .getChargeAndTaxResponse().getInterestRate()
