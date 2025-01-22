@@ -458,7 +458,7 @@ public class EODInterestAccrualService {
                                                                                                         .getCobDate()))
                                                                                 &&
                                                                                 (schedule.getPrincipal()
-                                                                                        .add(schedule.getInterest()))
+                                                                                        .add(Optional.ofNullable(schedule.getInterest()).orElse(BigDecimal.ZERO)))
                                                                                         .compareTo(BigDecimal.ZERO) == 0) {
 
                                                                                 schedule.setPaymentStatus(
