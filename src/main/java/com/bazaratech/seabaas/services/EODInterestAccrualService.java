@@ -1726,7 +1726,7 @@ public class EODInterestAccrualService {
                                 throw new LoanAccrualException("Error accruing interest for loan: " + loan.getLoanAccount() + " - " + e.getMessage());
                         }
 
-
+                        log.info("Total interest accrued, {}", totalInterestAccrued);
 
                         // update schedule
                         schedule.setInterestAccrued(Optional.ofNullable(schedule.getInterestAccrued()).orElse(BigDecimal.ZERO).add(totalInterestAccrued));
