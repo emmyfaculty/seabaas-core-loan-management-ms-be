@@ -18,11 +18,9 @@ import com.bazaratech.seabaas.repository.lms.LoanRepaymentScheduleRepository;
 import com.bazaratech.seabaas.repository.lms.LoanRepository;
 import com.bazaratech.seabaas.repository.lms.LoanRequestRepository;
 import com.bazaratech.seabaas.repository.lms.LoanTranchRepository;
-import com.bazaratech.seabaas.util.CommonUtil;
-import com.bazaratech.seabaas.util.LoggerUtil;
-import com.bazaratech.seabaas.util.SpringContext;
-import com.bazaratech.seabaas.util.SystemsAuditUtil;
+import com.bazaratech.seabaas.util.*;
 
+import java.io.IOException;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.sql.Timestamp;
@@ -33,15 +31,13 @@ import jakarta.servlet.http.HttpServletRequest;
 
 import jakarta.transaction.Transactional;
 import org.modelmapper.ModelMapper;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 import org.springframework.beans.BeanUtils;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Service;
+import org.springframework.web.multipart.MultipartFile;
 
 import java.sql.Date;
-import java.text.DecimalFormat;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.HashMap;
@@ -1529,11 +1525,20 @@ public class LoanRepaymentScheduleService {
 
     @Transactional
     @Async
-    public void updateLoanInterestRates(List<LoanInterestRateDto> loanInterestRateDtos){
-        if(loanInterestRateDtos == null || loanInterestRateDtos.isEmpty()){
+    public List<LoanInterestRateDto> updateLoanInterestRates(MultipartFile file) throws IOException {
+        List <LoanInterestRateDto> result = ExcelProcessingUtil.convertExcelRows(file);
+        if(result == null || result.isEmpty()){
             log.error("No loan interest rate updates provided");
-            return;
+            throw new ExcelProcessingException("No loan interest rate updates provided");
         }
+        processBulkInterestRate(result);
+        return result;
+    }
+
+    @Transactional
+    @Async
+    public void processBulkInterestRate(List<LoanInterestRateDto> loanInterestRateDtos){
+
         List<String> loanAccounts = loanInterestRateDtos.stream()
                 .map(LoanInterestRateDto::getLoanAccount)
                 .distinct()
@@ -1544,6 +1549,11 @@ public class LoanRepaymentScheduleService {
         Map<String, LoanModel> loanMap = loans.stream()
                 .collect(Collectors.toMap(LoanModel::getLoanAccount, loan -> loan));
 
+        updateLoanInterest(loanInterestRateDtos, loanMap);
+
+    }
+
+    private void updateLoanInterest(List<LoanInterestRateDto> loanInterestRateDtos, Map<String, LoanModel> loanMap){
         for(LoanInterestRateDto newLoanInterestRateDto : loanInterestRateDtos) {
             LoanModel loan = loanMap.get(newLoanInterestRateDto.getLoanAccount());
 
@@ -1605,7 +1615,6 @@ public class LoanRepaymentScheduleService {
             }
 
         }
-
     }
 
 

@@ -76,6 +76,8 @@ import static com.bazaratech.seabaas.util.DateTimeUtil.getUTCDateTimeStampAt2AM;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 
+import javax.swing.text.html.Option;
+
 /**
  * Service class responsible for handling the end-of-day (EOD) interest accrual process.
  * <p>
@@ -456,7 +458,7 @@ public class EODInterestAccrualService {
                                                                                                         .getCobDate()))
                                                                                 &&
                                                                                 (schedule.getPrincipal()
-                                                                                        .add(schedule.getInterest()))
+                                                                                        .add(Optional.ofNullable(schedule.getInterest()).orElse(BigDecimal.ZERO)))
                                                                                         .compareTo(BigDecimal.ZERO) == 0) {
 
                                                                                 schedule.setPaymentStatus(
@@ -624,8 +626,8 @@ public class EODInterestAccrualService {
 
                                 allOf.join(); // This will block until all futures are complete
 
-                                postPenaltyAccrualForProduct(eodRunTriggerDto, inMemoryProductCache,
-                                        penaltyAccrualResults, productId);
+                                // postPenaltyAccrualForProduct(eodRunTriggerDto, inMemoryProductCache,
+                                //         penaltyAccrualResults, productId);
 
                                 postInterestAccrualForProduct(eodRunTriggerDto, inMemoryProductCache,
                                         interestAccrualResults, productId);
@@ -1692,19 +1694,24 @@ public class EODInterestAccrualService {
                         
                         // get daily interest value for the schedule
                         Long loanScheduleDays = Math.max(ChronoUnit.DAYS.between(schedule.getScheduleStartDate(), schedule.getDueDate()), 1);
-                        BigDecimal dailyInterest = schedule.getInterest().divide(BigDecimal.valueOf(loanScheduleDays), 2, RoundingMode.HALF_UP);
+                        BigDecimal dailyInterest = Optional.ofNullable(schedule.getInterest())
+                                .orElse(BigDecimal.ZERO)
+                                .divide(BigDecimal.valueOf(loanScheduleDays), 2, RoundingMode.HALF_UP);
+                        log.info("Daily interest: {}:", dailyInterest);
+                        log.info("Days to accrue: {}:", daysToAccrue);
 
-                        BigDecimal totalInterestDueForAccural = dailyInterest.multiply(BigDecimal.valueOf(daysToAccrue));
+                        BigDecimal totalInterestDueForAccural = Optional.of(dailyInterest).orElse(BigDecimal.ZERO).multiply(BigDecimal.valueOf(daysToAccrue));
                         BigDecimal totalInterestAccrued = BigDecimal.ZERO;
+                        BigDecimal interestAccrued = Optional.ofNullable(schedule.getInterestAccrued()).orElse(BigDecimal.ZERO);
+                        log.info("Interest Accrued: {}:", interestAccrued);
+                        log.info("Total interest Due for accrual: {}:", totalInterestDueForAccural);
 
                         // check if the total interest due for accural is greater than the accured in amount for the schedule
-                        if (totalInterestDueForAccural.compareTo(schedule.getInterestAccrued()) > 0) {
-                                totalInterestAccrued = totalInterestDueForAccural.subtract(schedule.getInterestAccrued());
+                        if (totalInterestDueForAccural.compareTo(interestAccrued) > 0) {
+                                totalInterestAccrued = totalInterestDueForAccural.subtract(interestAccrued);
                         } else {
                                 continue;
                         }
-
-                        
 
                         try {
                                 postInterestAccrual(loan, totalInterestAccrued, productResponseDto, singleLoanAccuralRequestDto.getRunDate());
@@ -1717,8 +1724,10 @@ public class EODInterestAccrualService {
                                 throw new LoanAccrualException("Error accruing interest for loan: " + loan.getLoanAccount() + " - " + e.getMessage());
                         }
 
+                        log.info("Total interest accrued, {}", totalInterestAccrued);
+
                         // update schedule
-                        schedule.setInterestAccrued(schedule.getInterestAccrued().add(totalInterestAccrued));
+                        schedule.setInterestAccrued(Optional.ofNullable(schedule.getInterestAccrued()).orElse(BigDecimal.ZERO).add(totalInterestAccrued));
                         loanRepaymentScheduleRepository.save(schedule);
 
                         // update accrual record
@@ -2390,7 +2399,7 @@ public class EODInterestAccrualService {
                                         penaltyRecord.setStatus(EODStatusEnum.Successful);
                                         penaltyRecord.setDescription("Successful penalty Accrual for loan ID [" + loan.getLoanId() + "] " + successMessageLog);
                                         penaltyRecord.setPenaltyPrincipal(
-                                                schedule.getPrincipal().subtract(schedule.getPrincipalPaid()));
+                                                schedule.getPrincipal().subtract(Optional.ofNullable(schedule.getPrincipalPaid()).orElse(BigDecimal.ZERO)));
                                         penaltyRecord.setDpd(daysPastDue.intValue());
                                         penaltyRecord.setPenalRate(BigDecimal.valueOf(productResponseDto.getResponseData()
                                                 .getChargeAndTaxResponse().getInterestRate()
