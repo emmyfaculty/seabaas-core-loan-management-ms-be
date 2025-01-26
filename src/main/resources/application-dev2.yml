@@ -168,9 +168,9 @@ spring:
                 maximum-pool-size: 300
                 minimum-pool-size: 200
                 minimum-idle: 5
-            password: Branchdb65#er1
-            url: jdbc:postgresql://172.20.110.16:5432/LoanMgmtDB1
-            username: loan_user
+            password: ${DB_PASSWORD:postgres}
+            url: jdbc:postgresql://${DB_HOST:localhost}:${DB_PORT:5432}/${DB_NAME:seaDev}
+            username: ${DB_USER:postgres}
         cams:
             driver-class-name: org.postgresql.Driver
             hikari:
