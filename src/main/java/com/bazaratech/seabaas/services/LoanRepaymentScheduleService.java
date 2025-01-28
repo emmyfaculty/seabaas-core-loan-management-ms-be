@@ -1531,9 +1531,9 @@ public class LoanRepaymentScheduleService {
 
         BigDecimal oldInterestRate = loan.getInterestRate();
         updateLoanInterestRate(loan,  loanInterestRateDto.getInterestRate());
-        log.info("Loan found for account: {}, Current Interest Rate: {}%", loan.getLoanAccount(), loan.getInterestRate());
+        log.info("Loan found for account: {}, Current Interest Rate: {}%, old interest rate {}%", loan.getLoanAccount(), loan.getInterestRate(), oldInterestRate);
         processRepaymentSchedule(loan);
-        logInterestRateHistory(loan, oldInterestRate);
+//        logInterestRateHistory(loan, oldInterestRate);
         log.info("Logged interest rate change for loan account: {}", loan.getLoanAccount());
     }
 
@@ -1681,10 +1681,10 @@ public class LoanRepaymentScheduleService {
 
         BigDecimal oldInterestRate = loan.getInterestRate();
         updateLoanInterestRate(loan, loanInterestRateDto.getInterestRate());
-        log.info("Loan found for account: {}, Current Interest Rate: {}%", loan.getLoanAccount(), loan.getInterestRate());
+        log.info("Loan found for account: {}, Current Interest Rate: {}%, old interest rate {}%", loan.getLoanAccount(), loan.getInterestRate(), oldInterestRate);
 
         processRepaymentSchedule(loan);
-        logInterestRateHistory(loan, oldInterestRate);
+//        logInterestRateHistory(loan, oldInterestRate);
         log.info("Logged interest rate change for loan account: {}", loan.getLoanAccount());
     }
 
