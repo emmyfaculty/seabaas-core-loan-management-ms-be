@@ -1731,7 +1731,13 @@ public class LoanRepaymentScheduleService {
     }
 
     public void updateSingleInterestRate(LoanInterestRateDto loanInterestRateDto){
+        log.info("Starting interest rate update for loan account: {}", loanInterestRateDto.getLoanAccount());
+        LoanModel loan = fetchLoan(loanInterestRateDto.getLoanAccount());
+        
 
+    }
+
+    private LoanModel fetchLoan(String loanAccount) {
     }
 
 
