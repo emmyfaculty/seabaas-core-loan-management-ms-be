@@ -28,8 +28,8 @@ BEGIN
 
         IF old_rate IS DISTINCT FROM new_rate THEN
             INSERT INTO lm_loan_interest_rate_history (lm_loan_id, lm_old_rate, lm_new_rate, lm_initiated_by)
-            VALUES (OLD.lm_id, old_rate, new_rate, CURRENT_USER);
-            NEW.lm_last_modified_by := CURRENT_USER;
+            VALUES (OLD.lm_id, old_rate, new_rate, NEW.lm_last_modified_by);
+
         END IF;
     END LOOP;
 
@@ -59,8 +59,8 @@ BEGIN
         -- If the value has changed, insert a record into employees_changes
         IF old_rate IS DISTINCT FROM new_rate THEN
             INSERT INTO lm_loan_interest_rate_history (lm_loan_id, lm_old_rate, lm_new_rate, lm_initiated_by)
-            VALUES (OLD.lm_id, old_rate, new_rate, CURRENT_USER);
-             NEW.lm_approved_by_name := CURRENT_USER;
+            VALUES (OLD.lm_id, old_rate, new_rate, NEW.lm_approved_by_name);
+
         END IF;
     END LOOP;
 
