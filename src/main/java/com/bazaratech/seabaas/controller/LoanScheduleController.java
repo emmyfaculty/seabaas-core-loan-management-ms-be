@@ -196,7 +196,7 @@ public class LoanScheduleController {
 
     @PostMapping(value = "/single/upload", produces = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<Map<String, Object>> processSingleLoanInterestRate(@RequestBody LoanInterestRateDto loanInterestRateDto) throws IOException {
-        loanRepaymentScheduleService.updateSingleLoanInterestRate(loanInterestRateDto);
+        loanRepaymentScheduleService.updateSingleInterestRate(loanInterestRateDto);
         Map<String, Object> response = new HashMap<>();
         response.put("statusCode", "0");
         response.put("statusDesc", "Success, File is being processed");
