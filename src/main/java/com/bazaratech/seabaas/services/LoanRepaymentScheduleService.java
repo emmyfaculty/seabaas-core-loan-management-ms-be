@@ -1573,7 +1573,7 @@ public class LoanRepaymentScheduleService {
             updateSchedules(schedulesToUpdate, loan.getInterestRate());
 //            loanRepaymentScheduleRepository.saveAll(schedulesToUpdate);
 
-            log.info("Updated and saved {} schedules in batch for loan account: {}", schedulesToUpdate.size(), loan.getLoanAccount());
+            log.info("{} schedules selected for recalculation for loan account: {}", schedulesToUpdate.size(), loan.getLoanAccount());
             page++;
         } while (!schedulesPage.isLast());
     }
