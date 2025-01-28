@@ -80,7 +80,7 @@ public class LoanRepaymentScheduleService {
             AuditLogPublisherService auditLogPublisherService, LoanRequestRepository loanRequestRepository,
             LoanTranchRepository loanTranchRepository,
             LoanOutstandingBalanceCalculator loanOutstandingBalanceCalculator, ModelMapper modelMapper,
-            CommonUtil commonUtil) {
+            CommonUtil commonUtil, InterestRateHistoryRepository interestRateHistoryRepository) {
         this.loanRepository = loanRepository;
         this.loanRepaymentScheduleRepository = loanRepaymentScheduleRepository;
         this.systemsAuditUtil = systemsAuditUtil;
@@ -91,6 +91,7 @@ public class LoanRepaymentScheduleService {
         this.loanOutstandingBalanceCalculator = loanOutstandingBalanceCalculator;
         this.modelMapper = modelMapper;
         this.commonUtil = commonUtil;
+        this.interestRateHistoryRepository = interestRateHistoryRepository;
     }
 
     public LoanRepaymentScheduleDto[] generateLoanRepaymentSchedule(UUID loanId,
@@ -1712,8 +1713,7 @@ public class LoanRepaymentScheduleService {
          interestRateHistoryModel.setNewRate(updatedLoan.getInterestRate());
          interestRateHistoryModel.setInitiatedBy(userProfile.getFirstname());
 
-
-
+         interestRateHistoryRepository.save(interestRateHistoryModel);
           loanRepaymentScheduleRepository.saveAll(schedulesToUpdate);
 
           log.info("Successfully updated and saved {} repayment schedules for loan account: {}",
