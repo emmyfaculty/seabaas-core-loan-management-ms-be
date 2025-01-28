@@ -94,6 +94,8 @@ public interface LoanRepository extends JpaRepository<LoanModel, UUID> {
 
     List<LoanModel> findByLoanAccountIn(List<String> loanAccounts);
 
+    List<LoanModel> findByLoanAccountInAndStatus(List<String> loanAccounts, LoanStatus status);
+
     @Query("FROM LoanModel l WHERE l.loanAccount = :loanAccount AND l.status = :status")
     Optional<LoanModel> findByLoanAccountAndStatus(@Param("loanAccount") String loanAccount, @Param("status") LoanStatus status);
 
