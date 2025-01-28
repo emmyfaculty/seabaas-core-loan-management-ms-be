@@ -200,9 +200,9 @@ public class LoanScheduleController {
      * This endpoint allows the client to Upload an Excel file and  the list of repayment schedules for a specific loans uploaded.
      * .
      *
-     * @param file This is of type Multipart.
+     * @param loanInterestRateDto is of type LoanInterestRateDto .
      *
-     * @return A {@link ResponseEntity} containing a {@link Map<String,Object>} as the response body.
+     * @return A {@link ResponseEntity} containing a {@link LoanInterestRateDto} as the response body.
      **/
     @Operation(summary = "Upload Excel file", description = "Upload Excel file with columns loanAccount and interestRate and process the loan repayment schedule going fowsa")
     @ApiResponses({
