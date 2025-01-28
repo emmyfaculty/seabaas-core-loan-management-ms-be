@@ -1583,14 +1583,41 @@ public class LoanRepaymentScheduleService {
 
         schedules.forEach(schedule -> {
             schedule.setDeleted(true);
+            log.info("Marked Schedule ID: {} as deleted", schedule.getId());
+
+            //create new schedule
             BigDecimal newInterest = schedule.getPrincipal().multiply(interestRate).divide(BigDecimal.valueOf(100), 2, RoundingMode.HALF_UP);
             BigDecimal newTotalAmount = schedule.getPrincipal().add(newInterest);
 
+            //create new schedule
+            LoanRepaymentScheduleModel newSchedule = new LoanRepaymentScheduleModel();
+            newSchedule.setGracePeriod(schedule.getGracePeriod());
+            newSchedule.setDueDate(schedule.getDueDate());
+            newSchedule.setTotalAmount(newTotalAmount);
+            newSchedule.setPrincipal(schedule.getPrincipal());
+            newSchedule.setInterest(newInterest);
+            newSchedule.setPaymentStatus(schedule.getPaymentStatus());
+            newSchedule.setCreatedBy(schedule.getCreatedBy());
+            newSchedule.setCreatedById(schedule.getCreatedById());
+            newSchedule.setDateCreated(schedule.getDateCreated());
+            newSchedule.setLastModifiedBy(schedule.getLastModifiedBy());
+            newSchedule.setLastModifiedById(schedule.getLastModifiedById());
+            newSchedule.setLastModifiedDate(LocalDateTime.now());
+            newSchedule.setLoanId(schedule.getLoanId());
+            newSchedule.setCurrency(schedule.getCurrency());
+            newSchedule.setTenantId(schedule.getTenantId());
+            newSchedule.setDeleted(false);
+
             log.info("Updating schedule ID: {}, Principal: {}, New Interest: {}, New Total Amount: {}",
                     schedule.getId(), schedule.getPrincipal(), newInterest, newTotalAmount);
-            schedule.setInterest(newInterest);
-            schedule.setTotalAmount(newTotalAmount);
+
+            newSchedules.add(newSchedule);
+//            schedule.setInterest(newInterest);
+//            schedule.setTotalAmount(newTotalAmount);
         });
+        loanRepaymentScheduleRepository.saveAll(schedules);
+        loanRepaymentScheduleRepository.saveAll(newSchedules);
+        log.info("Successfully saved {} new schedules and updated old schedules.", newSchedules.size());
     }
 
     private void logInterestRateHistory(LoanModel loan, BigDecimal oldInterestRate) {
