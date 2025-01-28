@@ -125,7 +125,8 @@ public class EODController {
      * @return - Execution response
      */
     @PostMapping(value = "/run", consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
-    public ResponseEntity<EODResponseDto> runEodService(@RequestHeader("Authorization") String authorizationHeader,
+    public ResponseEntity<EODResponseDto> runEodService(
+            @RequestHeader("Authorization") String authorizationHeader,
             @RequestBody @Valid List<EODRunTriggerDto> eodRequestDto) {
 
         HttpServletRequest httpServletRequest = CommonUtil.getCurrentHttpServletRequest();
