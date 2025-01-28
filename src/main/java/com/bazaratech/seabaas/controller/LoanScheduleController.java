@@ -215,7 +215,7 @@ public class LoanScheduleController {
         loanRepaymentScheduleService.updateSingleInterestRate(loanInterestRateDto);
         Map<String, Object> response = new HashMap<>();
         response.put("statusCode", "0");
-        response.put("statusDesc", "Success, File is being processed");
+        response.put("statusDesc", "Success, Loan is being processed");
         response.put("data", loanInterestRateDto);
 
 
