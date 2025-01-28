@@ -194,6 +194,22 @@ public class LoanScheduleController {
         return ResponseEntity.ok(response);
     }
 
+    /**
+     * Defines an endpoint to upload Excel file containing loanAccount and interestRate.
+     *
+     * This endpoint allows the client to Upload an Excel file and  the list of repayment schedules for a specific loans uploaded.
+     * .
+     *
+     * @param file This is of type Multipart.
+     *
+     * @return A {@link ResponseEntity} containing a {@link Map<String,Object>} as the response body.
+     **/
+    @Operation(summary = "Upload Excel file", description = "Upload Excel file with columns loanAccount and interestRate and process the loan repayment schedule going fowsa")
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "Successful operation", content = {
+                    @Content(mediaType = "application/json", schema = @Schema(implementation = Map.class)) }),
+            @ApiResponse(responseCode = "401", description = "Unauthorized", content = { @Content(schema = @Schema()) })
+    })
     @PostMapping(value = "/single/upload", produces = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<Map<String, Object>> processSingleLoanInterestRate(@RequestBody LoanInterestRateDto loanInterestRateDto) throws IOException {
         loanRepaymentScheduleService.updateSingleInterestRate(loanInterestRateDto);
