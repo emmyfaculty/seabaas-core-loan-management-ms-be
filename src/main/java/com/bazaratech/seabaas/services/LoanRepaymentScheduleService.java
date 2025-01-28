@@ -1740,6 +1740,8 @@ public class LoanRepaymentScheduleService {
     }
 
     private void processRepaymentSchedule(LoanModel loan) {
+
+
     }
 
     private LoanModel fetchLoan(String loanAccount) {
