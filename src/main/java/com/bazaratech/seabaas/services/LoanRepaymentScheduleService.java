@@ -12,10 +12,7 @@ import com.bazaratech.seabaas.exceptions.BadRequestException;
 import com.bazaratech.seabaas.exceptions.ExcelProcessingException;
 import com.bazaratech.seabaas.exceptions.NotFoundException;
 import com.bazaratech.seabaas.model.lms.*;
-import com.bazaratech.seabaas.repository.lms.LoanRepaymentScheduleRepository;
-import com.bazaratech.seabaas.repository.lms.LoanRepository;
-import com.bazaratech.seabaas.repository.lms.LoanRequestRepository;
-import com.bazaratech.seabaas.repository.lms.LoanTranchRepository;
+import com.bazaratech.seabaas.repository.lms.*;
 import com.bazaratech.seabaas.util.*;
 
 import java.io.IOException;
@@ -73,6 +70,7 @@ public class LoanRepaymentScheduleService {
     private final LoanOutstandingBalanceCalculator loanOutstandingBalanceCalculator;
     private final ModelMapper modelMapper;
     private final CommonUtil commonUtil;
+    private final InterestRateHistoryRepository interestRateHistoryRepository;
     Map<String, String> changedFields = new HashMap<>();
 
     @Autowired
