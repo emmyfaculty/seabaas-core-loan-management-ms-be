@@ -1735,10 +1735,10 @@ public class LoanRepaymentScheduleService {
     public void updateSingleInterestRate(LoanInterestRateDto loanInterestRateDto){
         log.info("Starting interest rate update for loan account: {}", loanInterestRateDto.getLoanAccount());
         LoanModel loan = fetchLoan(loanInterestRateDto.getLoanAccount());
+        BigDecimal oldInterestRate = loan.getInterestRate();
         log.info("Loan found for account: {}, Current Interest Rate: {}%", loan.getLoanAccount(), loan.getInterestRate());
         processRepaymentSchedule(loan);
-        
-
+        logInteresRateHistory(loan, oldInterestRate);
     }
 
     private void processRepaymentSchedule(LoanModel loan) {
@@ -1767,7 +1767,17 @@ public class LoanRepaymentScheduleService {
         } while (!schedulesPage.isLast());
     }
 
-    private void updateSchedules(List<LoanRepaymentScheduleModel> schedulesToUpdate, BigDecimal interestRate) {
+    private void updateSchedules(List<LoanRepaymentScheduleModel> schedules, BigDecimal interestRate) {
+        schedules.forEach(schedule -> {
+            BigDecimal newInterest = schedule.getPrincipal().multiply(interestRate).divide(BigDecimal.valueOf(100), 2, RoundingMode.HALF_UP);
+            BigDecimal newTotalAmount = schedule.getPrincipal().add(newInterest);
+
+            log.info("Updating schedule ID: {}, Principal: {}, New Interest: {}, New Total Amount: {}",
+                    schedule.getId(), schedule.getPrincipal(), newInterest, newTotalAmount);
+
+            schedule.setInterest(newInterest);
+            schedule.setTotalAmount(newTotalAmount);
+        });
     }
 
     private LoanModel fetchLoan(String loanAccount) {
