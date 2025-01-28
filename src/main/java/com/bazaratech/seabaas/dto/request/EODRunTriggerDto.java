@@ -36,6 +36,7 @@ public class EODRunTriggerDto {
     private String module;
     private String impactedDatabaseTables;
     private String sortCode;
+    private String page;
     @JsonProperty("isRetry")
     private boolean isRetry;
     @JsonFormat(shape = JsonFormat.Shape.ARRAY, pattern = "yyyy-MM-dd")
