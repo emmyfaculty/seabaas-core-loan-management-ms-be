@@ -1735,10 +1735,30 @@ public class LoanRepaymentScheduleService {
     public void updateSingleInterestRate(LoanInterestRateDto loanInterestRateDto){
         log.info("Starting interest rate update for loan account: {}", loanInterestRateDto.getLoanAccount());
         LoanModel loan = fetchLoan(loanInterestRateDto.getLoanAccount());
+
         BigDecimal oldInterestRate = loan.getInterestRate();
+        updateLoanInterestRate(loan,  loanInterestRateDto.getInterestRate());
         log.info("Loan found for account: {}, Current Interest Rate: {}%", loan.getLoanAccount(), loan.getInterestRate());
         processRepaymentSchedule(loan);
-        logInteresRateHistory(loan, oldInterestRate);
+//        UserProfileDto userProfile = CommonUtil.getCurrentUserProfile();
+//        InterestRateHistoryModel history = new InterestRateHistoryModel();
+//        history.setOldRate(oldInterestRate);
+//        history.setNewRate(newLoanModel.getInterestRate());
+//        history.setInitiatedBy(userProfile.getFirstname());
+//        interestRateHistoryRepository.save(history);
+        logInterestRateHistory(loan, oldInterestRate);
+        log.info("Logged interest rate change for loan account: {}", loan.getLoanAccount());
+    }
+
+    private LoanModel fetchLoan(String loanAccount) {
+        return loanRepository.findByLoanAccountAndStatus(loanAccount, LoanStatus.DISBURSED )
+                .orElseThrow(()-> new NotFoundException("Loan account not found or not in DISBURSED status: " +loanAccount));
+    }
+
+    private void updateLoanInterestRate(LoanModel loan, BigDecimal newInterestRate) {
+        loan.setInterestRate(newInterestRate);
+        loanRepository.save(loan);
+        log.info("Updated interest rate for loan account: {} to {}%", loan.getLoanAccount(), newInterestRate);
     }
 
     private void processRepaymentSchedule(LoanModel loan) {
@@ -1754,6 +1774,10 @@ public class LoanRepaymentScheduleService {
             );
 
             List<LoanRepaymentScheduleModel> schedulesToUpdate = schedulesPage.getContent();
+
+            log.info("{} schedules selected for recalculation for loan account: {}",
+                    schedulesToUpdate.size(), loan.getLoanAccount());
+
             if (schedulesToUpdate.isEmpty()) {
                 log.info("No schedules to update for loan account: {}", loan.getLoanAccount());
                 break;
@@ -1774,16 +1798,22 @@ public class LoanRepaymentScheduleService {
 
             log.info("Updating schedule ID: {}, Principal: {}, New Interest: {}, New Total Amount: {}",
                     schedule.getId(), schedule.getPrincipal(), newInterest, newTotalAmount);
-
             schedule.setInterest(newInterest);
             schedule.setTotalAmount(newTotalAmount);
         });
     }
 
-    private LoanModel fetchLoan(String loanAccount) {
-        return loanRepository.findByLoanAccountAndStatus(loanAccount, LoanStatus.DISBURSED )
-                .orElseThrow(()-> new NotFoundException("Loan account not found or not in DISBURSED status: " +loanAccount));
+    private void logInterestRateHistory(LoanModel loan, BigDecimal oldInterestRate) {
+        UserProfileDto userProfile = CommonUtil.getCurrentUserProfile();
+        InterestRateHistoryModel history = new InterestRateHistoryModel();
+        history.setOldRate(oldInterestRate);
+        history.setNewRate(loan.getInterestRate());
+        history.setInitiatedBy(userProfile.getFirstname());
+        interestRateHistoryRepository.save(history);
+        log.info("Logged interest rate change for loan account: {}", loan.getLoanAccount());
     }
+
+
 
 
 }
