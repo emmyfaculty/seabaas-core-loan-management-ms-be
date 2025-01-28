@@ -1714,7 +1714,7 @@ public class LoanRepaymentScheduleService {
          interestRateHistoryModel.setInitiatedBy(userProfile.getFirstname());
 
          interestRateHistoryRepository.save(interestRateHistoryModel);
-          loanRepaymentScheduleRepository.saveAll(schedulesToUpdate);
+         loanRepaymentScheduleRepository.saveAll(schedulesToUpdate);
 
           log.info("Successfully updated and saved {} repayment schedules for loan account: {}",
                     schedulesToUpdate.size(), loan.getLoanAccount());
@@ -1728,6 +1728,10 @@ public class LoanRepaymentScheduleService {
             throw new RuntimeException("Failed to update interest rate for loan account: " +
                     loanInterestRateDto.getLoanAccount(), e);
         }
+    }
+
+    public void updateSingleInterestRate(LoanInterestRateDto loanInterestRateDto){
+
     }
 
 
