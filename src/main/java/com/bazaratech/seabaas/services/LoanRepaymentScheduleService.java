@@ -14,6 +14,7 @@ import com.bazaratech.seabaas.exceptions.NotFoundException;
 import com.bazaratech.seabaas.model.lms.*;
 import com.bazaratech.seabaas.repository.lms.*;
 import com.bazaratech.seabaas.util.*;
+import org.springframework.data.domain.Page;
 
 import java.io.IOException;
 import java.math.BigDecimal;
@@ -28,6 +29,7 @@ import jakarta.transaction.Transactional;
 import org.modelmapper.ModelMapper;
 import org.springframework.beans.BeanUtils;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
@@ -1740,8 +1742,32 @@ public class LoanRepaymentScheduleService {
     }
 
     private void processRepaymentSchedule(LoanModel loan) {
+        LocalDate recalculationStartDate = LocalDate.now();
+        int page = 0;
+        int pageSize = 100; // Set batch size
+        Page<LoanRepaymentScheduleModel> schedulesPage;
 
+        do {
+            // Fetch schedules in paginated batches
+            schedulesPage = loanRepaymentScheduleRepository.findUnpaidSchedulesByLoanIdPaged(
+                    loan.getLoanId(), recalculationStartDate, PageRequest.of(page, pageSize)
+            );
 
+            List<LoanRepaymentScheduleModel> schedulesToUpdate = schedulesPage.getContent();
+            if (schedulesToUpdate.isEmpty()) {
+                log.info("No schedules to update for loan account: {}", loan.getLoanAccount());
+                break;
+            }
+
+            updateSchedules(schedulesToUpdate, loan.getInterestRate());
+            loanRepaymentScheduleRepository.saveAll(schedulesToUpdate);
+
+            log.info("Updated and saved {} schedules in batch for loan account: {}", schedulesToUpdate.size(), loan.getLoanAccount());
+            page++;
+        } while (!schedulesPage.isLast());
+    }
+
+    private void updateSchedules(List<LoanRepaymentScheduleModel> schedulesToUpdate, BigDecimal interestRate) {
     }
 
     private LoanModel fetchLoan(String loanAccount) {
