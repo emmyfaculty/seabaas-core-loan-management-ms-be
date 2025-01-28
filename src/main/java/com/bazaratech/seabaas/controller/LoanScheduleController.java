@@ -204,7 +204,7 @@ public class LoanScheduleController {
      *
      * @return A {@link ResponseEntity} containing a {@link LoanInterestRateDto} as the response body.
      **/
-    @Operation(summary = "Upload Excel file", description = "Upload Excel file with columns loanAccount and interestRate and process the loan repayment schedule going fowsa")
+    @Operation(summary = "Single loan interest rate update", description = "Upload Excel file with columns loanAccount and interestRate and process the loan repayment schedule going fowsa")
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "Successful operation", content = {
                     @Content(mediaType = "application/json", schema = @Schema(implementation = Map.class)) }),
