@@ -18,6 +18,7 @@ import java.util.UUID;
 public class InterestRateHistoryModel {
 
     @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
     @Column(name = "lm_id")
     private Long id;
 
