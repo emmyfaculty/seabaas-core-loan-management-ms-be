@@ -1571,7 +1571,7 @@ public class LoanRepaymentScheduleService {
             }
 
             updateSchedules(schedulesToUpdate, loan.getInterestRate());
-            loanRepaymentScheduleRepository.saveAll(schedulesToUpdate);
+//            loanRepaymentScheduleRepository.saveAll(schedulesToUpdate);
 
             log.info("Updated and saved {} schedules in batch for loan account: {}", schedulesToUpdate.size(), loan.getLoanAccount());
             page++;
@@ -1579,7 +1579,10 @@ public class LoanRepaymentScheduleService {
     }
 
     private void updateSchedules(List<LoanRepaymentScheduleModel> schedules, BigDecimal interestRate) {
+        List<LoanRepaymentScheduleModel> newSchedules = new ArrayList<>();
+
         schedules.forEach(schedule -> {
+            schedule.setDeleted(true);
             BigDecimal newInterest = schedule.getPrincipal().multiply(interestRate).divide(BigDecimal.valueOf(100), 2, RoundingMode.HALF_UP);
             BigDecimal newTotalAmount = schedule.getPrincipal().add(newInterest);
 
