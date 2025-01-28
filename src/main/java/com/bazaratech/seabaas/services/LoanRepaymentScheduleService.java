@@ -4,16 +4,14 @@ import com.bazaratech.seabaas.client.audit.AuditLogPublisherService;
 import com.bazaratech.seabaas.client.product.RetrieveProductCreditFactoryDetails;
 import com.bazaratech.seabaas.client.user.UserProfileDto;
 import com.bazaratech.seabaas.dto.*;
+import com.bazaratech.seabaas.dto.request.InterestRateHistoryRequestDto;
 import com.bazaratech.seabaas.dto.request.RepaymentScheduleRequestDto;
 import com.bazaratech.seabaas.dto.response.LoanRepaymentScheduleResponseDto;
 import com.bazaratech.seabaas.enums.*;
 import com.bazaratech.seabaas.exceptions.BadRequestException;
 import com.bazaratech.seabaas.exceptions.ExcelProcessingException;
 import com.bazaratech.seabaas.exceptions.NotFoundException;
-import com.bazaratech.seabaas.model.lms.LoanModel;
-import com.bazaratech.seabaas.model.lms.LoanRepaymentScheduleModel;
-import com.bazaratech.seabaas.model.lms.LoanRequestModel;
-import com.bazaratech.seabaas.model.lms.LoanTranchModel;
+import com.bazaratech.seabaas.model.lms.*;
 import com.bazaratech.seabaas.repository.lms.LoanRepaymentScheduleRepository;
 import com.bazaratech.seabaas.repository.lms.LoanRepository;
 import com.bazaratech.seabaas.repository.lms.LoanRequestRepository;
@@ -1710,6 +1708,13 @@ public class LoanRepaymentScheduleService {
               schedule.setInterest(newInterest);
               schedule.setTotalAmount(newTotalAmount);
           });
+          UserProfileDto userProfile = CommonUtil.getCurrentUserProfile();
+          InterestRateHistoryModel interestRateHistoryModel = new InterestRateHistoryModel();
+         interestRateHistoryModel.setOldRate(oldInterestRate);
+         interestRateHistoryModel.setNewRate(updatedLoan.getInterestRate());
+         interestRateHistoryModel.setInitiatedBy(userProfile.getFirstname());
+
+
 
           loanRepaymentScheduleRepository.saveAll(schedulesToUpdate);
 
