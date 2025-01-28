@@ -1733,11 +1733,18 @@ public class LoanRepaymentScheduleService {
     public void updateSingleInterestRate(LoanInterestRateDto loanInterestRateDto){
         log.info("Starting interest rate update for loan account: {}", loanInterestRateDto.getLoanAccount());
         LoanModel loan = fetchLoan(loanInterestRateDto.getLoanAccount());
+        log.info("Loan found for account: {}, Current Interest Rate: {}%", loan.getLoanAccount(), loan.getInterestRate());
+        processRepaymentSchedule(loan);
         
 
     }
 
+    private void processRepaymentSchedule(LoanModel loan) {
+    }
+
     private LoanModel fetchLoan(String loanAccount) {
+        return loanRepository.findByLoanAccountAndStatus(loanAccount, LoanStatus.DISBURSED )
+                .orElseThrow(()-> new NotFoundException("Loan account not found or not in DISBURSED status: " +loanAccount));
     }
 
 
