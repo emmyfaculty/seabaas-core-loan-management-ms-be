@@ -192,4 +192,13 @@ public class GlobalExceptionHandler {
         exception.printStackTrace(printWriter);
         return new ResponseEntity<>(new ErrorResponse(exception.getHttpStatus(),exception.getMessage()),exception.getHttpStatus());
     }
+
+    @ExceptionHandler(ExcelProcessingException.class)
+    public ResponseEntity<Object> handleExcelProcessingException(ExcelProcessingException exception) {
+        HttpStatus status = HttpStatus.INTERNAL_SERVER_ERROR;
+        StringWriter stringWriter = new StringWriter();
+        PrintWriter printWriter = new PrintWriter(stringWriter);
+        exception.printStackTrace(printWriter);
+        return new ResponseEntity<>(new ErrorResponse(status,exception.getMessage()),status);
+    }
 }
