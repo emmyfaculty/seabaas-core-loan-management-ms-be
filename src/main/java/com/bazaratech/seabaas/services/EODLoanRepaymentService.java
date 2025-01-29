@@ -778,7 +778,7 @@ public class EODLoanRepaymentService {
                                                         }
 
 
-                                                        if (result != null && result.getJournalResponseStatus() != null) {
+                                                        if (result != null && result.getJournalResponseStatus() != null && result.getJournalResponseStatus().is_posting_success()) {
                                                                 repaymentResult.setStatus(result.getEodStatus());
                                                                 repaymentResult.appendMessage(result.getEodMessage());
                                                                 repaymentResult.setTotalRepaymentAmount(totalOwed);
