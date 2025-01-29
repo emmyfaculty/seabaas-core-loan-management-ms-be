@@ -1669,7 +1669,7 @@ public class EODInterestAccrualService {
 
                                         Optional<AccountingEntryDto> accountingEntry = CommonUtil.findAccountingEntryByEventName(productResponseDto.getResponseData().getAccountingEntries(), AccountEventEnum.PenaltyAccrual);
 
-                                        String successMessageLog = String.format("Eod Interest Accrual Service | penalty accrual processed | Loan ID: %s | Penalty Accrued: %.2f  | Days to Accrue: %s | Penalty rate %.6f | repayment schedule %s", loan.getLoanAccount(), penalty, daysPastDue, penalRatePenalty.add(loan.getInterestRate()), schedule.getId());
+                                        String successMessageLog = String.format("Eod Interest Accrual Service | penalty accrual processed | Loan ID: %s | Penalty Accrued: %.2f  | Days to Accrue: %s | Principal Amount: %.2f | Penalty rate %.6f | repayment schedule %s", loan.getLoanAccount(), penalty, daysPastDue, penalRatePenalty.add(loan.getInterestRate()), schedule.getId());
 
                                         EODPenaltyRecordModel penaltyRecord = new EODPenaltyRecordModel();
                                         penaltyRecord.setLoanId(loan.getLoanId());
