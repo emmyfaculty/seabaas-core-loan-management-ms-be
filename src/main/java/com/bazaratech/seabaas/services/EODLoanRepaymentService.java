@@ -792,6 +792,8 @@ public class EODLoanRepaymentService {
                                                                 schedule.setPaymentStatus(LoanRepaymentStatus.PAID);
 
                                                                 loanRepaymentScheduleRepository.save(schedule);
+                                                        }else{
+                                                                log.error("EodActivitiesService | Process Repayment Failed journal posting for schedule id: {}", schedule.getId());
                                                         }
                                                 }
 
