@@ -936,7 +936,7 @@ public class EODInterestAccrualService {
 
                                         finalAccruedInterest = finalAccruedInterest.compareTo(BigDecimal.ZERO) > 0 ? finalAccruedInterest : BigDecimal.ZERO;
 
-                                        String successMessageLog = String.format("Eod Interest Accrual Service | accrual processed | Loan ID: %s | Interest Accrued: %.2f  | Days to Accrue: %s | Interest rate %.6f | repayment schedule %s", loan.getLoanAccount(), finalAccruedInterest, daysToAccrue, loan.getInterestRate(), scheduleForAccrual.getId());
+                                        String successMessageLog = String.format("Eod Interest Accrual Service | accrual processed | Loan ID: %s | Interest Accrued: %.2f  | Days to Accrue: %s | Principal Amount: %.2f | Interest rate %.6f | repayment schedule %s", loan.getLoanAccount(), finalAccruedInterest, daysToAccrue, loan.getInterestRate(), scheduleForAccrual.getId());
 
                                         // EODAccrualRecordModel eodAccrualRecord = new EODAccrualRecordModel();
                                         eodAccrualRecord.setLoanId(loan.getLoanId());
