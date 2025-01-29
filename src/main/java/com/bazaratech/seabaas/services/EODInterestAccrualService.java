@@ -726,7 +726,7 @@ public class EODInterestAccrualService {
                                                 loanRepaymentScheduleRepository.save(scheduleForAccrual);
                                         }
 
-                                        String successMessageLog = String.format("Eod Interest Accrual Service | accrual processed | Loan ID: %s | Interest Accrued: %.2f  | Interest Accrued posted: %.2f | Days to Accrue: %s | Days to Accrue: %.6f |  Interest rate %.6f | repayment schedule %s", loan.getLoanAccount(), totalInterestAccrued, finalAccruedInterest, daysToAccrue, loan.getInterestRate(), scheduleForAccrual.getId());
+                                        String successMessageLog = String.format("Eod Interest Accrual Service | accrual processed | Loan ID: %s | Interest Accrued: %.2f  | Interest Accrued posted: %.2f | Days to Accrue: %s | Principal Amount: %.6f |  Interest rate %.6f | repayment schedule %s", loan.getLoanAccount(), totalInterestAccrued, finalAccruedInterest, daysToAccrue, loan.getInterestRate(), scheduleForAccrual.getId());
 
                                         EODAccrualRecordModel eodAccrualRecord = new EODAccrualRecordModel();
                                         eodAccrualRecord.setLoanId(loan.getLoanId());
