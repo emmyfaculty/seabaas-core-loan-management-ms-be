@@ -8,6 +8,8 @@ import java.util.Optional;
 import java.util.UUID;
 
 import com.bazaratech.seabaas.enums.LoanStatus;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
@@ -80,5 +82,21 @@ public interface LoanRepaymentScheduleRepository extends JpaRepository<LoanRepay
 
     @Query("from LoanRepaymentScheduleModel where loanId = ?1 and paymentStatus = ?2 and isDeleted = false order by dueDate asc")
     List<LoanRepaymentScheduleModel> findAllByLoanIdAndPaymentStatusOrderByDueDateAsc(UUID loanId, LoanRepaymentStatus status);
+
+    @Transactional
+    @Query("from LoanRepaymentScheduleModel where paymentStatus NOT IN ('PAID', 'PART_LIQUIDATION', 'FULL_LIQUIDATION', 'RESCHEDULED', 'DUE') and loanId = ?1 and isDeleted = false order by dueDate ASC ")
+    Optional<List<LoanRepaymentScheduleModel>> findAllUnpaidScheduleByLoanIdAndIsDeleted(UUID loanId);
+
+    @Query("SELECT s FROM LoanRepaymentScheduleModel s " +
+            "WHERE s.paymentStatus NOT IN ('PAID', 'PART_LIQUIDATION', 'FULL_LIQUIDATION', 'RESCHEDULED', 'DUE') " +
+            "AND s.loanId = :loanId " +
+            "AND s.isDeleted = false " +
+            "AND s.dueDate >= :recalculationStartDate " +
+            "ORDER BY s.dueDate ASC")
+    Page<LoanRepaymentScheduleModel> findUnpaidSchedulesByLoanIdPaged(
+            @Param("loanId") UUID loanId,
+            @Param("recalculationStartDate") LocalDate recalculationStartDate,
+            Pageable pageable);
+
 
 }

@@ -778,7 +778,7 @@ public class EODLoanRepaymentService {
                                                         }
 
 
-                                                        if (result != null && result.getJournalResponseStatus() != null) {
+                                                        if (result != null && result.getJournalResponseStatus() != null && result.getJournalResponseStatus().is_posting_success()) {
                                                                 repaymentResult.setStatus(result.getEodStatus());
                                                                 repaymentResult.appendMessage(result.getEodMessage());
                                                                 repaymentResult.setTotalRepaymentAmount(totalOwed);
@@ -792,6 +792,8 @@ public class EODLoanRepaymentService {
                                                                 schedule.setPaymentStatus(LoanRepaymentStatus.PAID);
 
                                                                 loanRepaymentScheduleRepository.save(schedule);
+                                                        }else{
+                                                                log.error("EodActivitiesService | Process Repayment Failed journal posting for schedule id: {}", schedule.getId());
                                                         }
                                                 }
 

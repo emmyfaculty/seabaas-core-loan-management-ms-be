@@ -726,7 +726,7 @@ public class EODInterestAccrualService {
                                                 loanRepaymentScheduleRepository.save(scheduleForAccrual);
                                         }
 
-                                        String successMessageLog = String.format("Eod Interest Accrual Service | accrual processed | Loan ID: %s | Interest Accrued: %.2f  | Interest Accrued posted: %.2f | Days to Accrue: %s | Interest rate %.6f | repayment schedule %s", loan.getLoanAccount(), totalInterestAccrued, finalAccruedInterest, daysToAccrue, loan.getInterestRate(), scheduleForAccrual.getId());
+                                        String successMessageLog = String.format("Eod Interest Accrual Service | accrual processed | Loan ID: %s | Interest Accrued: %.2f  | Interest Accrued posted: %.2f | Days to Accrue: %s | Principal Amount: %.2f |  Interest rate %.6f | repayment schedule %s", loan.getLoanAccount(), totalInterestAccrued, finalAccruedInterest, daysToAccrue, loan.getPrincipal(), loan.getInterestRate(), scheduleForAccrual.getId());
 
                                         EODAccrualRecordModel eodAccrualRecord = new EODAccrualRecordModel();
                                         eodAccrualRecord.setLoanId(loan.getLoanId());
@@ -936,7 +936,7 @@ public class EODInterestAccrualService {
 
                                         finalAccruedInterest = finalAccruedInterest.compareTo(BigDecimal.ZERO) > 0 ? finalAccruedInterest : BigDecimal.ZERO;
 
-                                        String successMessageLog = String.format("Eod Interest Accrual Service | accrual processed | Loan ID: %s | Interest Accrued: %.2f  | Days to Accrue: %s | Interest rate %.6f | repayment schedule %s", loan.getLoanAccount(), finalAccruedInterest, daysToAccrue, loan.getInterestRate(), scheduleForAccrual.getId());
+                                        String successMessageLog = String.format("Eod Interest Accrual Service | accrual processed | Loan ID: %s | Interest Accrued: %.2f  | Days to Accrue: %s | Principal Amount: %.2f | Interest rate %.6f | repayment schedule %s", loan.getLoanAccount(), finalAccruedInterest, daysToAccrue, loan.getPrincipal(), loan.getInterestRate(), scheduleForAccrual.getId());
 
                                         // EODAccrualRecordModel eodAccrualRecord = new EODAccrualRecordModel();
                                         eodAccrualRecord.setLoanId(loan.getLoanId());
@@ -1526,7 +1526,7 @@ public class EODInterestAccrualService {
                                                 // commented out for now
                                                 postPenaltyAccrualJournal(loan, penalty, accessToken, accountingEntry.get(), penaltyEodLogDataDto.getCobDate());
 
-                                                String successMessageLog = String.format("Eod Interest Accrual Service | penalty accrual processed | Loan ID: %s | Penalty Accrued: %.2f  | Days to Accrue: %s | Penalty rate %.6f | repayment schedule %s", loan.getLoanAccount(), penalty, daysPastDue, penalRatePenalty.add(loan.getInterestRate()), schedule.getId());
+                                                String successMessageLog = String.format("Eod Interest Accrual Service | penalty accrual processed | Loan ID: %s | Penalty Accrued: %.2f  | Days to Accrue: %s | Principal Amount: %.2f | Penalty rate %.6f | repayment schedule %s", loan.getLoanAccount(), penalty, daysPastDue, loan.getPrincipal(), penalRatePenalty.add(loan.getInterestRate()), schedule.getId());
 
                                                 EODPenaltyRecordModel penaltyRecord = new EODPenaltyRecordModel();
                                                 penaltyRecord.setLoanId(loan.getLoanId());
@@ -1669,7 +1669,7 @@ public class EODInterestAccrualService {
 
                                         Optional<AccountingEntryDto> accountingEntry = CommonUtil.findAccountingEntryByEventName(productResponseDto.getResponseData().getAccountingEntries(), AccountEventEnum.PenaltyAccrual);
 
-                                        String successMessageLog = String.format("Eod Interest Accrual Service | penalty accrual processed | Loan ID: %s | Penalty Accrued: %.2f  | Days to Accrue: %s | Penalty rate %.6f | repayment schedule %s", loan.getLoanAccount(), penalty, daysPastDue, penalRatePenalty.add(loan.getInterestRate()), schedule.getId());
+                                        String successMessageLog = String.format("Eod Interest Accrual Service | penalty accrual processed | Loan ID: %s | Penalty Accrued: %.2f  | Days to Accrue: %s | Principal Amount: %.2f | Penalty rate %.6f | repayment schedule %s", loan.getLoanAccount(), penalty, daysPastDue, loan.getPrincipal(), penalRatePenalty.add(loan.getInterestRate()), schedule.getId());
 
                                         EODPenaltyRecordModel penaltyRecord = new EODPenaltyRecordModel();
                                         penaltyRecord.setLoanId(loan.getLoanId());
