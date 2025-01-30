@@ -12,6 +12,7 @@ public class Accounts {
     private String accountNo;
     private BigDecimal clearedBalance;
     private Boolean hasOverdraft;
+    private String replicatedFrom;
 
     @Id
     @Column(name = "ACCOUNT_UUID", nullable = false)
