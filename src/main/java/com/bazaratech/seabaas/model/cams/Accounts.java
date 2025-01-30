@@ -14,6 +14,7 @@ public class Accounts {
     private Boolean hasOverdraft;
     private String replicatedFrom;
     private String branchCodeOfApprover;
+    private String branchCodeOfInitiator;
 
     @Id
     @Column(name = "ACCOUNT_UUID", nullable = false)
