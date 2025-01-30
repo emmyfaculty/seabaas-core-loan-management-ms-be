@@ -1,9 +1,13 @@
 package com.bazaratech.seabaas.controller;
 
+import java.io.IOException;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
+import com.bazaratech.seabaas.dto.LoanInterestRateDto;
+import com.bazaratech.seabaas.util.ExcelProcessingUtil;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.propertyeditors.UUIDEditor;
 import org.springframework.http.MediaType;
@@ -32,6 +36,7 @@ import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.servlet.http.HttpServletRequest;
+import org.springframework.web.multipart.MultipartFile;
 
 /**
  * Defines an API for Loan Schedule
@@ -157,6 +162,62 @@ public class LoanScheduleController {
         response.put("statusCode", "0");
         response.put("statusDesc", "Success");
         response.put("data", loanRepaymentScheduleService.getLoanRepaymentScheduleList(loanId));
+
+        return ResponseEntity.ok(response);
+    }
+
+    /**
+     * Defines an endpoint to upload Excel file containing loanAccount and interestRate.
+     *
+     * This endpoint allows the client to Upload an Excel file and  the list of repayment schedules for a specific loans uploaded.
+     * .
+     *
+     * @param file This is of type Multipart.
+     *
+     * @return A {@link ResponseEntity} containing a {@link Map<String,Object>} as the response body.
+     **/
+    @Operation(summary = "Upload Excel file", description = "Upload Excel file with columns loanAccount and interestRate and process the loan repayment schedule going forward")
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "Successful operation", content = {
+                    @Content(mediaType = "application/json", schema = @Schema(implementation = Map.class)) }),
+            @ApiResponse(responseCode = "401", description = "Unauthorized", content = { @Content(schema = @Schema()) })
+    })
+    @PostMapping(value = "/upload", produces = MediaType.APPLICATION_JSON_VALUE)
+    public ResponseEntity<Map<String, Object>> processExcel(@RequestParam(name = "file") MultipartFile file) throws IOException {
+        List<LoanInterestRateDto> result = loanRepaymentScheduleService.updateBulkLoanInterestRates(file);
+        Map<String, Object> response = new HashMap<>();
+        response.put("statusCode", "0");
+        response.put("statusDesc", "Success, File is being processed");
+        response.put("data", result);
+
+
+        return ResponseEntity.ok(response);
+    }
+
+    /**
+     * Defines an endpoint to upload Excel file containing loanAccount and interestRate.
+     *
+     * This endpoint allows the client to Upload an Excel file and  the list of repayment schedules for a specific loans uploaded.
+     * .
+     *
+     * @param loanInterestRateDto is of type LoanInterestRateDto .
+     *
+     * @return A {@link ResponseEntity} containing a {@link LoanInterestRateDto} as the response body.
+     **/
+    @Operation(summary = "Single loan interest rate update", description = "Pas in a loanAccount and interestRate and update the loan repayment schedule going forward")
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "Successful operation", content = {
+                    @Content(mediaType = "application/json", schema = @Schema(implementation = Map.class)) }),
+            @ApiResponse(responseCode = "401", description = "Unauthorized", content = { @Content(schema = @Schema()) })
+    })
+    @PostMapping(value = "/single/upload", produces = MediaType.APPLICATION_JSON_VALUE)
+    public ResponseEntity<Map<String, Object>> processSingleLoanInterestRate(@RequestBody LoanInterestRateDto loanInterestRateDto) throws IOException {
+        loanRepaymentScheduleService.updateSingleInterestRate(loanInterestRateDto);
+        Map<String, Object> response = new HashMap<>();
+        response.put("statusCode", "0");
+        response.put("statusDesc", "Success, Loan is being processed");
+        response.put("data", loanInterestRateDto);
+
 
         return ResponseEntity.ok(response);
     }

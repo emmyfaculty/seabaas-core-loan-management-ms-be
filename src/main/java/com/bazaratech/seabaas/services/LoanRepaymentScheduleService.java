@@ -4,24 +4,19 @@ import com.bazaratech.seabaas.client.audit.AuditLogPublisherService;
 import com.bazaratech.seabaas.client.product.RetrieveProductCreditFactoryDetails;
 import com.bazaratech.seabaas.client.user.UserProfileDto;
 import com.bazaratech.seabaas.dto.*;
+import com.bazaratech.seabaas.dto.request.InterestRateHistoryRequestDto;
 import com.bazaratech.seabaas.dto.request.RepaymentScheduleRequestDto;
 import com.bazaratech.seabaas.dto.response.LoanRepaymentScheduleResponseDto;
 import com.bazaratech.seabaas.enums.*;
 import com.bazaratech.seabaas.exceptions.BadRequestException;
+import com.bazaratech.seabaas.exceptions.ExcelProcessingException;
 import com.bazaratech.seabaas.exceptions.NotFoundException;
-import com.bazaratech.seabaas.model.lms.LoanModel;
-import com.bazaratech.seabaas.model.lms.LoanRepaymentScheduleModel;
-import com.bazaratech.seabaas.model.lms.LoanRequestModel;
-import com.bazaratech.seabaas.model.lms.LoanTranchModel;
-import com.bazaratech.seabaas.repository.lms.LoanRepaymentScheduleRepository;
-import com.bazaratech.seabaas.repository.lms.LoanRepository;
-import com.bazaratech.seabaas.repository.lms.LoanRequestRepository;
-import com.bazaratech.seabaas.repository.lms.LoanTranchRepository;
-import com.bazaratech.seabaas.util.CommonUtil;
-import com.bazaratech.seabaas.util.LoggerUtil;
-import com.bazaratech.seabaas.util.SpringContext;
-import com.bazaratech.seabaas.util.SystemsAuditUtil;
+import com.bazaratech.seabaas.model.lms.*;
+import com.bazaratech.seabaas.repository.lms.*;
+import com.bazaratech.seabaas.util.*;
+import org.springframework.data.domain.Page;
 
+import java.io.IOException;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.sql.Timestamp;
@@ -30,15 +25,17 @@ import java.util.ArrayList;
 
 import jakarta.servlet.http.HttpServletRequest;
 
+import jakarta.transaction.Transactional;
 import org.modelmapper.ModelMapper;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 import org.springframework.beans.BeanUtils;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Service;
+import org.springframework.web.multipart.MultipartFile;
 
+import javax.swing.text.html.Option;
 import java.sql.Date;
-import java.text.DecimalFormat;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.HashMap;
@@ -46,6 +43,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.stream.Collectors;
 
 import static com.bazaratech.seabaas.util.CommonUtil.*;
 
@@ -74,6 +72,7 @@ public class LoanRepaymentScheduleService {
     private final LoanOutstandingBalanceCalculator loanOutstandingBalanceCalculator;
     private final ModelMapper modelMapper;
     private final CommonUtil commonUtil;
+    private final InterestRateHistoryRepository interestRateHistoryRepository;
     Map<String, String> changedFields = new HashMap<>();
 
     @Autowired
@@ -83,7 +82,7 @@ public class LoanRepaymentScheduleService {
             AuditLogPublisherService auditLogPublisherService, LoanRequestRepository loanRequestRepository,
             LoanTranchRepository loanTranchRepository,
             LoanOutstandingBalanceCalculator loanOutstandingBalanceCalculator, ModelMapper modelMapper,
-            CommonUtil commonUtil) {
+            CommonUtil commonUtil, InterestRateHistoryRepository interestRateHistoryRepository) {
         this.loanRepository = loanRepository;
         this.loanRepaymentScheduleRepository = loanRepaymentScheduleRepository;
         this.systemsAuditUtil = systemsAuditUtil;
@@ -94,6 +93,7 @@ public class LoanRepaymentScheduleService {
         this.loanOutstandingBalanceCalculator = loanOutstandingBalanceCalculator;
         this.modelMapper = modelMapper;
         this.commonUtil = commonUtil;
+        this.interestRateHistoryRepository = interestRateHistoryRepository;
     }
 
     public LoanRepaymentScheduleDto[] generateLoanRepaymentSchedule(UUID loanId,
@@ -1523,5 +1523,169 @@ public class LoanRepaymentScheduleService {
         return value == null ? BigDecimal.ZERO : value;
     }
 
+//Single loan interest update
+    @Transactional
+    public void updateSingleInterestRate(LoanInterestRateDto loanInterestRateDto){
+        log.info("Starting interest rate update for loan account: {}", loanInterestRateDto.getLoanAccount());
+        LoanModel loan = fetchLoan(loanInterestRateDto.getLoanAccount());
+
+        BigDecimal oldInterestRate = loan.getInterestRate();
+        updateLoanInterestRate(loan,  loanInterestRateDto.getInterestRate());
+        log.info("Loan found for account: {}, Current Interest Rate: {}%, old interest rate {}%", loan.getLoanAccount(), loan.getInterestRate(), oldInterestRate);
+        processRepaymentSchedule(loan);
+//        logInterestRateHistory(loan, oldInterestRate);
+        log.info("Logged interest rate change for loan account: {}", loan.getLoanAccount());
+    }
+
+    private LoanModel fetchLoan(String loanAccount) {
+        return loanRepository.findByLoanAccountAndStatus(loanAccount, LoanStatus.DISBURSED )
+                .orElseThrow(()-> new NotFoundException("Loan account not found or not in DISBURSED status: " +loanAccount));
+    }
+
+    private void updateLoanInterestRate(LoanModel loan, BigDecimal newInterestRate) {
+        loan.setInterestRate(newInterestRate);
+        loanRepository.save(loan);
+        log.info("Updated interest rate for loan account: {} to {}%", loan.getLoanAccount(), newInterestRate);
+    }
+
+    private void processRepaymentSchedule(LoanModel loan) {
+        LocalDate recalculationStartDate = LocalDate.now();
+        int page = 0;
+        int pageSize = 100; // Set batch size
+        Page<LoanRepaymentScheduleModel> schedulesPage;
+
+        do {
+            // Fetch schedules in paginated batches
+            schedulesPage = loanRepaymentScheduleRepository.findUnpaidSchedulesByLoanIdPaged(
+                    loan.getLoanId(), recalculationStartDate, PageRequest.of(page, pageSize)
+            );
+
+            List<LoanRepaymentScheduleModel> schedulesToUpdate = schedulesPage.getContent();
+
+            log.info("{} schedules selected for recalculation for loan account: {}",
+                    schedulesToUpdate.size(), loan.getLoanAccount());
+
+            if (schedulesToUpdate.isEmpty()) {
+                log.info("No schedules to update for loan account: {}", loan.getLoanAccount());
+                break;
+            }
+
+            updateSchedules(schedulesToUpdate, loan.getInterestRate());
+//            loanRepaymentScheduleRepository.saveAll(schedulesToUpdate);
+
+            log.info("{} schedules selected for recalculation for loan account: {}", schedulesToUpdate.size(), loan.getLoanAccount());
+            page++;
+        } while (!schedulesPage.isLast());
+    }
+
+    private void updateSchedules(List<LoanRepaymentScheduleModel> schedules, BigDecimal interestRate) {
+        List<LoanRepaymentScheduleModel> newSchedules = new ArrayList<>();
+
+        schedules.forEach(schedule -> {
+            schedule.setDeleted(true);
+            log.info("Marked Schedule ID: {} as deleted", schedule.getId());
+
+            //create new schedule
+            BigDecimal newInterest = schedule.getPrincipal().multiply(interestRate).divide(BigDecimal.valueOf(100), 2, RoundingMode.HALF_UP);
+            BigDecimal newTotalAmount = schedule.getPrincipal().add(newInterest);
+
+            //create new schedule
+            LoanRepaymentScheduleModel newSchedule = new LoanRepaymentScheduleModel();
+            newSchedule.setGracePeriod(schedule.getGracePeriod());
+            newSchedule.setDueDate(schedule.getDueDate());
+            newSchedule.setTotalAmount(newTotalAmount);
+            newSchedule.setPrincipal(schedule.getPrincipal());
+            newSchedule.setInterest(newInterest);
+            newSchedule.setPaymentStatus(schedule.getPaymentStatus());
+            newSchedule.setCreatedBy(schedule.getCreatedBy());
+            newSchedule.setCreatedById(schedule.getCreatedById());
+            newSchedule.setDateCreated(schedule.getDateCreated());
+            newSchedule.setLastModifiedBy(schedule.getLastModifiedBy());
+            newSchedule.setLastModifiedById(schedule.getLastModifiedById());
+            newSchedule.setLastModifiedDate(LocalDateTime.now());
+            newSchedule.setLoanId(schedule.getLoanId());
+            newSchedule.setCurrency(schedule.getCurrency());
+            newSchedule.setTenantId(schedule.getTenantId());
+            newSchedule.setDeleted(false);
+
+            log.info("Updating schedule ID: {}, Principal: {}, New Interest: {}, New Total Amount: {}",
+                    schedule.getId(), schedule.getPrincipal(), newInterest, newTotalAmount);
+
+            newSchedules.add(newSchedule);
+//            schedule.setInterest(newInterest);
+//            schedule.setTotalAmount(newTotalAmount);
+        });
+        loanRepaymentScheduleRepository.saveAll(schedules);
+        loanRepaymentScheduleRepository.saveAll(newSchedules);
+        log.info("Successfully saved {} new schedules and updated old schedules.", newSchedules.size());
+    }
+
+    private void logInterestRateHistory(LoanModel loan, BigDecimal oldInterestRate) {
+        UserProfileDto userProfile = CommonUtil.getCurrentUserProfile();
+        InterestRateHistoryModel history = new InterestRateHistoryModel();
+        history.setLoanId(loan.getLoanId());
+        history.setOldRate(oldInterestRate);
+        history.setNewRate(loan.getInterestRate());
+        history.setInitiatedBy(userProfile.getFirstname());
+        history.setCreatedTime(LocalDateTime.now());
+        interestRateHistoryRepository.save(history);
+        log.info("Logged interest rate change for loan account: {}", loan.getLoanAccount());
+    }
+
+//Bulk upload
+    @Transactional
+    public List<LoanInterestRateDto> updateBulkLoanInterestRates(MultipartFile file) throws IOException {
+        List <LoanInterestRateDto> result = ExcelProcessingUtil.convertExcelRows(file);
+        if(result == null || result.isEmpty()){
+            log.error("No loan interest rate updates provided");
+            throw new ExcelProcessingException("No loan interest rate updates provided");
+        }
+        processBulkInterestRate(result);
+        return result;
+    }
+
+    @Transactional
+    @Async
+    public void processBulkInterestRate(List<LoanInterestRateDto> loanInterestRateDtos){
+
+        List<String> loanAccounts = loanInterestRateDtos.stream()
+                .map(LoanInterestRateDto::getLoanAccount)
+                .distinct()
+                .toList();
+        List<LoanModel> loans = fetchLoansByAccountNumbers(loanAccounts);
+
+        Map<String, LoanModel> loanMap = loans.stream()
+                .collect(Collectors.toMap(LoanModel::getLoanAccount, loan -> loan));
+
+        for (LoanInterestRateDto loanInterestRateDto : loanInterestRateDtos) {
+            LoanModel loan = loanMap.get(loanInterestRateDto.getLoanAccount());
+
+            if (loan == null) {
+                log.error("Loan account {} not found or not in DISBURSED status, skipping.", loanInterestRateDto.getLoanAccount());
+                continue;  // Skip this loan if not found
+            }
+
+            processAndLogInterestRateUpdate(loan, loanInterestRateDto);
+        }
+        log.info("Bulk interest rate update completed for {} loan accounts", loanInterestRateDtos.size());
+
+    }
+
+    private List<LoanModel> fetchLoansByAccountNumbers(List<String> loanAccounts) {
+        return loanRepository.findByLoanAccountInAndStatus(loanAccounts, LoanStatus.DISBURSED);
+    }
+
+
+    private void processAndLogInterestRateUpdate(LoanModel loan, LoanInterestRateDto loanInterestRateDto) {
+        log.info("Processing interest rate update for loan account: {}", loanInterestRateDto.getLoanAccount());
+
+        BigDecimal oldInterestRate = loan.getInterestRate();
+        updateLoanInterestRate(loan, loanInterestRateDto.getInterestRate());
+        log.info("Loan found for account: {}, Current Interest Rate: {}%, old interest rate {}%", loan.getLoanAccount(), loan.getInterestRate(), oldInterestRate);
+
+        processRepaymentSchedule(loan);
+//        logInterestRateHistory(loan, oldInterestRate);
+        log.info("Logged interest rate change for loan account: {}", loan.getLoanAccount());
+    }
 
 }
