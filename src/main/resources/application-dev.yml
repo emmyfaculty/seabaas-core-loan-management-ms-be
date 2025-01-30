@@ -38,6 +38,7 @@ client:
         post-email-notification-uri: ${POST_EMAIL_NOTIFICATIONS_URI:/api/v1/notifications}
         fetch-users-by-permission-uri: ${FETCH_USER_BY_PERMISSION_URI:/api/v1/users/fetch/by-permission}
         fetch-users-by-userId-uri: ${FETCH_USER_BY_USERID_URI:/api/v1/users/fetch/by-id}
+        get-user-by-userId-uri: ${FETCH_USER_BY_USERID_URI:/api/v1/users/by-id}
         minio-endpoint: ${MINIO_ENDPOINT:https://minio.sterling.ng}
         minio-access-key: ${MINIO_ACCESS_KEY:seabaasbuck} #seabaasbuck
         minio-secret-key: ${MINIO_SECRET_KEY:seabaasbuck123} #seabaasbuck123
