@@ -1260,7 +1260,7 @@ public class EODOverdraftService {
                                         debitEntries.add(debitEntry);
                                 } else {
                                         CreditEntries creditEntry = CreditEntries.builder()
-                                                        .creditAccountNumber(ledger.getAccountNumber())
+                                                        .creditAccountNumber(ledgerAccountNumber)
                                                         .creditNarration("Penalty Accrual - Overdraft "
                                                                         + overdraft.getProductName()
                                                                         + " - Overdraft contract "
