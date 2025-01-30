@@ -56,4 +56,34 @@ public class Accounts {
     public void setHasOverdraft(Boolean hasOverdraft) {
         this.hasOverdraft = hasOverdraft;
     }
+
+    @Basic
+    @Column(name = "REPLICATED_FROM", nullable = true)
+    public Boolean getHasOverdraft() {
+        return hasOverdraft;
+    }
+
+    public void setHasOverdraft(Boolean hasOverdraft) {
+        this.hasOverdraft = hasOverdraft;
+    }
+
+    @Basic
+    @Column(name = "BRANCH_CODE_OF_APPROVER", nullable = true)
+    public Boolean getHasOverdraft() {
+        return hasOverdraft;
+    }
+
+    public void setHasOverdraft(Boolean hasOverdraft) {
+        this.hasOverdraft = hasOverdraft;
+    }
+
+    @Basic
+    @Column(name = "BRANCH_CODE_OF_INITIATOR", nullable = true)
+    public Boolean getHasOverdraft() {
+        return hasOverdraft;
+    }
+
+    public void setHasOverdraft(Boolean hasOverdraft) {
+        this.hasOverdraft = hasOverdraft;
+    }
 }
