@@ -1175,7 +1175,7 @@ public class EODOverdraftService {
                                         debitEntries.add(debitEntry);
                                 } else {
                                         CreditEntries creditEntry = CreditEntries.builder()
-                                                        .creditAccountNumber(ledger.getAccountNumber())
+                                                        .creditAccountNumber(ledgerAccountNumber)
                                                         .creditNarration(String.format(
                                                                         "Overdraft Interest Accrual - Loan: %s - Loan Ref: %s - For dates %s",
                                                                         overdraft.getProductName(),
