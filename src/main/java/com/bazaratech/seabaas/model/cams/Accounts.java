@@ -59,31 +59,31 @@ public class Accounts {
 
     @Basic
     @Column(name = "REPLICATED_FROM", nullable = true)
-    public Boolean getHasOverdraft() {
-        return hasOverdraft;
+    public String getReplicatedFrom() {
+        return replicatedFrom;
     }
 
-    public void setHasOverdraft(Boolean hasOverdraft) {
-        this.hasOverdraft = hasOverdraft;
+    public void setReplicatedFrom(String replicatedFrom) {
+        this.replicatedFrom = replicatedFrom;
     }
 
     @Basic
     @Column(name = "BRANCH_CODE_OF_APPROVER", nullable = true)
-    public Boolean getHasOverdraft() {
-        return hasOverdraft;
+    public String getBranchCodeOfApprover() {
+        return branchCodeOfApprover;
     }
 
-    public void setHasOverdraft(Boolean hasOverdraft) {
-        this.hasOverdraft = hasOverdraft;
+    public void setBranchCodeOfApprover(String branchCodeOfApprover) {
+        this.branchCodeOfApprover = branchCodeOfApprover;
     }
 
     @Basic
     @Column(name = "BRANCH_CODE_OF_INITIATOR", nullable = true)
-    public Boolean getHasOverdraft() {
-        return hasOverdraft;
+    public String getBranchCodeOfInitiator() {
+        return branchCodeOfInitiator;
     }
 
-    public void setHasOverdraft(Boolean hasOverdraft) {
-        this.hasOverdraft = hasOverdraft;
+    public void setBranchCodeOfInitiator(String branchCodeOfInitiator) {
+        this.branchCodeOfInitiator = branchCodeOfInitiator;
     }
 }
