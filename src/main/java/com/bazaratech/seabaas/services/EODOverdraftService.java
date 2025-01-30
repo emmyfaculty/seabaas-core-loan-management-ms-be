@@ -9,6 +9,8 @@ import java.util.*;
 import java.util.concurrent.CompletableFuture;
 import java.util.stream.Collectors;
 
+import com.bazaratech.seabaas.client.user.RetrieveAllUsersByUserIdsService;
+import com.bazaratech.seabaas.client.user.UserProfileDto;
 import com.bazaratech.seabaas.util.LoggerUtil;
 import org.jetbrains.annotations.Nullable;
 import org.slf4j.Logger;
@@ -109,6 +111,7 @@ public class EODOverdraftService {
         private final CamsOverdraftBalanceRepository camsOverdraftBalanceRepository;
         private final CommonUtil commonUtil;
         private final String CHANNEL_ID = "EOC_001";
+        private final RetrieveAllUsersByUserIdsService retrieveAllUsersByUserIdsService;
 
         @Autowired
         @Qualifier("eodAsyncExecutor")
@@ -134,7 +137,8 @@ public class EODOverdraftService {
                         AccountRetrieverClient accountRetrieverClient, ObjectMapper objectMapper,
                         KafkaProducerService kafkaProducer, EODOverdraftRecordRepository eodOverdraftRecordRepository,
                         EODOverdraftCapitalizationRecordRepository eodOverdraftCapitalizationRecordRepository,
-                        CamsOverdraftBalanceRepository camsOverdraftBalanceRepository, CommonUtil commonUtil) {
+                        CamsOverdraftBalanceRepository camsOverdraftBalanceRepository, CommonUtil commonUtil,
+                                   RetrieveAllUsersByUserIdsService retrieveAllUsersByUserIdsService) {
                 this.productDetails = productDetails;
                 this.overdraftContractRepository = overdraftContractRepository;
                 this.overdraftSessionRepository = overdraftSessionRepository;
@@ -152,6 +156,7 @@ public class EODOverdraftService {
                 this.eodOverdraftCapitalizationRecordRepository = eodOverdraftCapitalizationRecordRepository;
                 this.camsOverdraftBalanceRepository = camsOverdraftBalanceRepository;
                 this.commonUtil = commonUtil;
+                this.retrieveAllUsersByUserIdsService = retrieveAllUsersByUserIdsService;
 
         }
 
@@ -1283,6 +1288,19 @@ public class EODOverdraftService {
 
                         throw e;
                 }
+        }
+
+        private String getUserAndBranchCode(OverdraftContractModel overdraftContractModel) {
+                String token = CommonUtil.getCurrentUserToken();
+                UserProfileDto[] userProfileDtos = retrieveAllUsersByUserIdsService.fetchAllUsersByUsersIds(String.valueOf(overdraftContractModel.getApprovedById()), token);
+                if (userProfileDtos != null && userProfileDtos.length > 0) {
+                        UserProfileDto userProfile = userProfileDtos[0]; // Get the first user
+                        if (userProfile.getBranch_code() != null) {
+                                return CommonUtil.extractBranchCode(userProfile.getBranch_code().toString());
+                        }
+                }
+                return null;
+
         }
 
 }
