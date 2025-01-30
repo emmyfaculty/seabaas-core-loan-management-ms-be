@@ -15,5 +15,5 @@ public interface FetchAllUsersByUserIdsClient {
     ResponseEntity<JsonNode> fetchAllUsersByUserIDs(@RequestParam("id") String userIds, @RequestHeader("Authorization") String token, @RequestHeader("ServiceKey") String serviceKey);
 
     @GetMapping(value = "${client.integrations.get-user-by-userId-uri}",produces = MediaType.APPLICATION_JSON_VALUE)
-    ResponseEntity<JsonNode> getUserByUserId(@RequestParam("id") String userIds, @RequestHeader("Authorization") String token, @RequestHeader("ServiceKey") String serviceKey);
+    ResponseEntity<JsonNode> getUserByUserId(@RequestParam("id") String userId, @RequestHeader("Authorization") String token, @RequestHeader("ServiceKey") String serviceKey);
 }
