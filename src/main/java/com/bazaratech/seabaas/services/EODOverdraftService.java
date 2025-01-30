@@ -1240,9 +1240,15 @@ public class EODOverdraftService {
                                         AccountEventEnum.PenaltyAccrual);
 
                         accountingEntry.get().getAccountingEntryLedgers().forEach(ledger -> {
+
+                                Optional<String> accountNumberOpt = getAccountNumber(ledger.getAccountNumber(), branchCodeOfApprover);
+
+                                // Use the retrieved account number or fallback to ledger account number
+                                String ledgerAccountNumber = accountNumberOpt.orElse(ledger.getAccountNumber());
+
                                 if (ledger.getType().equalsIgnoreCase("DEBIT")) {
                                         DebitEntries debitEntry = DebitEntries.builder()
-                                                        .debitAccountNumber(ledger.getAccountNumber())
+                                                        .debitAccountNumber(ledgerAccountNumber)
                                                         .debitNarration("Penalty Accrual - Overdraft "
                                                                         + overdraft.getProductName()
                                                                         + " - Overdraft contract "
