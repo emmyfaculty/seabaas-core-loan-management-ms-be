@@ -15,7 +15,7 @@ public interface AccountsRepository extends
     Accounts findByAccountNoAndHasOverdraftAndClearedBalanceIsLessThan(String accountNo, Boolean hasOverdraft,
                                                                        BigDecimal clearedBalance);
 
-    @Query("SELECT a.accountNo FROM Accounts a WHERE a.replicatedFrom = :replicatedFrom AND a.branchCode = :branchCode")
+    @Query("SELECT a.accountNo FROM Accounts a WHERE a.replicatedFrom = :replicatedFrom AND a.getBranchCodeOfApprover = :getBranchCodeOfApprover")
     Optional<String> findAccountNumberByReplicatedFromAndBranchCode(
             @Param("replicatedFrom") String replicatedFrom,
             @Param("branchCode") String branchCode);
