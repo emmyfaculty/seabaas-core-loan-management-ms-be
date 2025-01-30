@@ -11,11 +11,10 @@ import java.util.stream.Collectors;
 
 import com.bazaratech.seabaas.client.user.RetrieveAllUsersByUserIdsService;
 import com.bazaratech.seabaas.client.user.UserProfileDto;
+import com.bazaratech.seabaas.model.cams.Accounts;
 import com.bazaratech.seabaas.repository.cams.AccountsRepository;
 import com.bazaratech.seabaas.util.LoggerUtil;
 import org.jetbrains.annotations.Nullable;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 import org.springframework.beans.BeanUtils;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
@@ -1307,8 +1306,8 @@ public class EODOverdraftService {
 
         }
 
-        private String getAccountNumber(){
-
+        private Optional<String> getAccountNumber(Accounts accountNo, String branchCodeOfApprover){
+            return accountsRepository.findAccountNumberByReplicatedFromAndBranchCode(String.valueOf(accountNo), branchCodeOfApprover );
         }
 
 }
