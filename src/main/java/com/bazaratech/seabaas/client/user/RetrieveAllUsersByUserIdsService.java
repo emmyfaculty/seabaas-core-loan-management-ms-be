@@ -51,30 +51,4 @@ public class RetrieveAllUsersByUserIdsService {
         }
         return null;
     }
-
-    public  UserProfileDto getUserByUserId(String userId, String token){
-        log.info("FetchAllUsersByUserIdsClient | getUserByUserId | fetch user with userId(s): {}", userId);
-        token = prependBearerToAccessToken(token);
-        log.info("access token: {}", token);
-        ResponseEntity<JsonNode> response = fetchAllUsersByUserIdsClient.getUserByUserId(userId, token, Constants.MODULE_NAME);
-        try {
-            if (response.getStatusCode().is2xxSuccessful()) {
-                if (response.getBody() != null && response.getBody().has("data")) {
-                    String data = response.getBody().get("data").toString();
-                    UserProfileDto user = objectMapper.readValue(data, UserProfileDto.class);
-
-                    if (!user.getIs_superuser() && user.getIs_active()) {
-                        return user;
-                    }
-                }
-            } else if (response.getStatusCode().is4xxClientError()) {
-                log.error("FetchUserByUserIdClient | fetchUserByUserId | Invalid or expired token");
-            }
-        } catch (Exception exception) {
-            log.error("Oops! An error occurred while processing your request for fetching user: Exception detail: {}",
-                    exception.getLocalizedMessage());
-        }
-        return null;
-
-    }
 }

@@ -13,7 +13,4 @@ import org.springframework.web.bind.annotation.RequestParam;
 public interface FetchAllUsersByUserIdsClient {
     @GetMapping(value = "${client.integrations.fetch-users-by-userId-uri}",produces = MediaType.APPLICATION_JSON_VALUE)
     ResponseEntity<JsonNode> fetchAllUsersByUserIDs(@RequestParam("id") String userIds, @RequestHeader("Authorization") String token, @RequestHeader("ServiceKey") String serviceKey);
-
-    @GetMapping(value = "${client.integrations.get-user-by-userId-uri}",produces = MediaType.APPLICATION_JSON_VALUE)
-    ResponseEntity<JsonNode> getUserByUserId(@RequestParam("id") String userId, @RequestHeader("Authorization") String token, @RequestHeader("ServiceKey") String serviceKey);
 }
