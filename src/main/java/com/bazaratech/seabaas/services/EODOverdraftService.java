@@ -1145,7 +1145,7 @@ public class EODOverdraftService {
                 List<TransactionJournalDto.DebitEntries> debitEntries = new ArrayList<>();
 
                 try {
-                        // Retrieve branch code for approver
+
                         String branchCodeOfApprover = getUserAndBranchCode(overdraft);
                         // get loan product accounting entry details
                         ProductResponseDto productResponseDto = productDetails
@@ -1155,9 +1155,15 @@ public class EODOverdraftService {
                                         AccountEventEnum.InterestAccrual);
 
                         accountingEntry.get().getAccountingEntryLedgers().forEach(ledger -> {
+
+                                Optional<String> accountNumberOpt = getAccountNumber(ledger.getAccountNumber(), branchCodeOfApprover);
+
+                                // Use the retrieved account number or fallback to ledger account number
+                                String ledgerAccountNumber = accountNumberOpt.orElse(ledger.getAccountNumber());
+
                                 if (ledger.getType().equalsIgnoreCase("Debit")) {
                                         DebitEntries debitEntry = DebitEntries.builder()
-                                                        .debitAccountNumber(ledger.getAccountNumber())
+                                                        .debitAccountNumber(ledgerAccountNumber)
                                                         .debitNarration(String.format(
                                                                         "Overdraft Interest Accrual - Loan: %s - Loan Ref: %s - For dates %s",
                                                                         overdraft.getProductName(),
@@ -1308,8 +1314,8 @@ public class EODOverdraftService {
 
         }
 
-        private Optional<String> getAccountNumber(Accounts accountNo, String branchCodeOfApprover){
-            return accountsRepository.findAccountNumberByReplicatedFromAndBranchCode(String.valueOf(accountNo), branchCodeOfApprover );
+        private Optional<String> getAccountNumber(String accountNo, String branchCodeOfApprover){
+            return accountsRepository.findAccountNumberByReplicatedFromAndBranchCode(accountNo, branchCodeOfApprover );
         }
 
 }
