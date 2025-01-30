@@ -11,6 +11,7 @@ import java.util.stream.Collectors;
 
 import com.bazaratech.seabaas.client.user.RetrieveAllUsersByUserIdsService;
 import com.bazaratech.seabaas.client.user.UserProfileDto;
+import com.bazaratech.seabaas.repository.cams.AccountsRepository;
 import com.bazaratech.seabaas.util.LoggerUtil;
 import org.jetbrains.annotations.Nullable;
 import org.slf4j.Logger;
@@ -112,6 +113,7 @@ public class EODOverdraftService {
         private final CommonUtil commonUtil;
         private final String CHANNEL_ID = "EOC_001";
         private final RetrieveAllUsersByUserIdsService retrieveAllUsersByUserIdsService;
+        private final AccountsRepository accountsRepository;
 
         @Autowired
         @Qualifier("eodAsyncExecutor")
@@ -138,7 +140,8 @@ public class EODOverdraftService {
                         KafkaProducerService kafkaProducer, EODOverdraftRecordRepository eodOverdraftRecordRepository,
                         EODOverdraftCapitalizationRecordRepository eodOverdraftCapitalizationRecordRepository,
                         CamsOverdraftBalanceRepository camsOverdraftBalanceRepository, CommonUtil commonUtil,
-                                   RetrieveAllUsersByUserIdsService retrieveAllUsersByUserIdsService) {
+                                   RetrieveAllUsersByUserIdsService retrieveAllUsersByUserIdsService,
+                                   AccountsRepository accountsRepository) {
                 this.productDetails = productDetails;
                 this.overdraftContractRepository = overdraftContractRepository;
                 this.overdraftSessionRepository = overdraftSessionRepository;
@@ -157,6 +160,7 @@ public class EODOverdraftService {
                 this.camsOverdraftBalanceRepository = camsOverdraftBalanceRepository;
                 this.commonUtil = commonUtil;
                 this.retrieveAllUsersByUserIdsService = retrieveAllUsersByUserIdsService;
+                this.accountsRepository = accountsRepository;
 
         }
 
@@ -1300,6 +1304,10 @@ public class EODOverdraftService {
                         }
                 }
                 return null;
+
+        }
+
+        private String getAccountNumber(){
 
         }
 
