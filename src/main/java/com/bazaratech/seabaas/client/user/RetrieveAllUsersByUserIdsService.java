@@ -51,4 +51,8 @@ public class RetrieveAllUsersByUserIdsService {
         }
         return null;
     }
+
+    public  UserProfileDto getUserByUserId(String userId, String token){
+
+    }
 }
