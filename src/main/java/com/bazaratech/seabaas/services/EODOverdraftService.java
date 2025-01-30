@@ -1231,6 +1231,7 @@ public class EODOverdraftService {
                 List<TransactionJournalDto.DebitEntries> debitEntries = new ArrayList<>();
 
                 try {
+                        String branchCodeOfApprover = getUserAndBranchCode(overdraft);
 
                         ProductResponseDto productResponseDto = productDetails
                                         .retrieveProductDetails(overdraft.getProductId());
