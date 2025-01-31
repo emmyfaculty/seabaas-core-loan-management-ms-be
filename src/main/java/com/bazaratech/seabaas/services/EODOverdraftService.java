@@ -111,8 +111,6 @@ public class EODOverdraftService {
         private final CamsOverdraftBalanceRepository camsOverdraftBalanceRepository;
         private final CommonUtil commonUtil;
         private final String CHANNEL_ID = "EOC_001";
-        private final RetrieveAllUsersByUserIdsService retrieveAllUsersByUserIdsService;
-        private final AccountsRepository accountsRepository;
 
         @Autowired
         @Qualifier("eodAsyncExecutor")
@@ -158,9 +156,6 @@ public class EODOverdraftService {
                 this.eodOverdraftCapitalizationRecordRepository = eodOverdraftCapitalizationRecordRepository;
                 this.camsOverdraftBalanceRepository = camsOverdraftBalanceRepository;
                 this.commonUtil = commonUtil;
-                this.retrieveAllUsersByUserIdsService = retrieveAllUsersByUserIdsService;
-                this.accountsRepository = accountsRepository;
-
         }
 
         public void overdraftEODAccrualActivities(List<OverdraftContractModel> activeOverdraftContracts,
