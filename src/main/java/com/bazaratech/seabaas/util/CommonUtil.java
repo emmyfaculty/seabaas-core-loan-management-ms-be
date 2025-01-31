@@ -2081,7 +2081,7 @@ public class CommonUtil {
         return null;
     }
 
-    public Optional<String> getAccountNumberFromAccountTable(String accountNo, String branchCodeOfApprover){
-        return accountsRepository.findAccountNumberByReplicatedFromAndBranchCode(accountNo, branchCodeOfApprover );
+    public Optional<String> getAccountNumberFromAccountTable(String accountNo, String branchCode){
+        return accountsRepository.findAccountNumberByReplicatedFromAndBranchCode(accountNo, branchCode);
     }
 }
