@@ -1231,7 +1231,7 @@ public class EODOverdraftService {
                 List<TransactionJournalDto.DebitEntries> debitEntries = new ArrayList<>();
 
                 try {
-                        String branchCodeOfApprover = getUserAndBranchCode(overdraft);
+                        String branchCodeOfApprover = commonUtil.getUserAndBranchCodeUsingOverDraftApprovedById(overdraft);
 
                         ProductResponseDto productResponseDto = productDetails
                                         .retrieveProductDetails(overdraft.getProductId());
@@ -1241,7 +1241,7 @@ public class EODOverdraftService {
 
                         accountingEntry.get().getAccountingEntryLedgers().forEach(ledger -> {
 
-                                Optional<String> accountNumberOpt = getAccountNumber(ledger.getAccountNumber(), branchCodeOfApprover);
+                                Optional<String> accountNumberOpt = commonUtil.getAccountNumberFromAccountTable(ledger.getAccountNumber(), branchCodeOfApprover);
 
                                 // Use the retrieved account number or fallback to ledger account number
                                 String ledgerAccountNumber = accountNumberOpt.orElse(ledger.getAccountNumber());
@@ -1308,20 +1308,5 @@ public class EODOverdraftService {
                 }
         }
 
-        public String getUserAndBranchCode(OverdraftContractModel overdraftContractModel) {
-                String token = CommonUtil.getCurrentUserToken();
-                UserProfileDto[] userProfileDtos = retrieveAllUsersByUserIdsService.fetchAllUsersByUsersIds(String.valueOf(overdraftContractModel.getApprovedById()), token);
-                if (userProfileDtos != null && userProfileDtos.length > 0) {
-                        UserProfileDto userProfile = userProfileDtos[0]; // Get the first user
-                        if (userProfile.getBranch_code() != null) {
-                                return CommonUtil.extractBranchCode(userProfile.getBranch_code().toString());
-                        }
-                }
-                return null;
-        }
-
-        public Optional<String> getAccountNumber(String accountNo, String branchCodeOfApprover){
-            return accountsRepository.findAccountNumberByReplicatedFromAndBranchCode(accountNo, branchCodeOfApprover );
-        }
 
 }
