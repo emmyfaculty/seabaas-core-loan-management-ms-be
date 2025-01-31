@@ -39,9 +39,6 @@ public class SecurityConfig {
                 .authorizeHttpRequests(auth -> {
                     auth.requestMatchers("/api/v1/overdraft/overdraft-transaction-notification").permitAll();
                     auth.requestMatchers("/swagger-ui/**").permitAll();
-//                    auth.requestMatchers("/api/v1/EOD/run").permitAll();
-//                    auth.requestMatchers("/api/v1/EOD/run/accrual").permitAll();
-
                     auth.requestMatchers("/loan-management-api-docs/**").permitAll();
                     auth.anyRequest().authenticated();
                 });
