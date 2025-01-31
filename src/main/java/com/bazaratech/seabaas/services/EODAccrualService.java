@@ -166,9 +166,11 @@ public class EODAccrualService {
         if(loanModel.getCurrency().equalsIgnoreCase(DEFAULT_CURRENCY)) {
             totalNumberOfDays = Year.isLeap(Year.now().getValue()) ? 366 : 365;
         }
+        BigDecimal absolutePrincipal = principal.abs();
+
         BigDecimal denominator = new BigDecimal("100").multiply(new BigDecimal(totalNumberOfDays));
         BigDecimal timeBD = new BigDecimal(time);
-        return principal.multiply(timeBD)
+        return absolutePrincipal.multiply(timeBD)
                 .multiply(rate)
                 .divide(denominator, 2, RoundingMode.HALF_UP);
     }
