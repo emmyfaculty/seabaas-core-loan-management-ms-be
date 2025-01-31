@@ -443,6 +443,10 @@ public class LoanModel implements LoanModelInterface, Serializable {
     @Column(name = "lm_skip_customer_kyc_validation")
     private boolean skipCustomerKYCValidation;
 
+
+    @Column(name = "lm_penal_interest")
+    private String penalInterest;
+
 /*
     @JsonManagedReference
     @OneToMany(fetch = FetchType.EAGER,cascade= CascadeType.ALL,mappedBy = "loanId")
