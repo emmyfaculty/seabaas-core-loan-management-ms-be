@@ -2068,4 +2068,20 @@ public class CommonUtil {
             log.error("Error processing loan performance classifications", ex);
         }
     }
+
+    public String getUserAndBranchCode(OverdraftContractModel overdraftContractModel) {
+        String token = CommonUtil.getCurrentUserToken();
+        UserProfileDto[] userProfileDtos = retrieveAllUsersByUserIdsService.fetchAllUsersByUsersIds(String.valueOf(overdraftContractModel.getApprovedById()), token);
+        if (userProfileDtos != null && userProfileDtos.length > 0) {
+            UserProfileDto userProfile = userProfileDtos[0]; // Get the first user
+            if (userProfile.getBranch_code() != null) {
+                return CommonUtil.extractBranchCode(userProfile.getBranch_code().toString());
+            }
+        }
+        return null;
+    }
+
+    public Optional<String> getAccountNumber(String accountNo, String branchCodeOfApprover){
+        return accountsRepository.findAccountNumberByReplicatedFromAndBranchCode(accountNo, branchCodeOfApprover );
+    }
 }
