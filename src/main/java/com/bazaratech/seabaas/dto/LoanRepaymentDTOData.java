@@ -18,4 +18,5 @@ public class LoanRepaymentDTOData {
     private UUID loanId;
     private  BigDecimal interestRate;
     private UUID rescheduleId;
+    private String currency;
 }
