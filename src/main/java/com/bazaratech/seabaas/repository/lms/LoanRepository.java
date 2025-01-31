@@ -1,5 +1,6 @@
 package com.bazaratech.seabaas.repository.lms;
 
+import com.bazaratech.seabaas.dto.LoanAccrualData;
 import com.bazaratech.seabaas.dto.response.LoanSuggestionDto;
 import com.bazaratech.seabaas.enums.*;
 import com.bazaratech.seabaas.model.lms.ConsumedPortfolioModel;
@@ -101,4 +102,29 @@ public interface LoanRepository extends JpaRepository<LoanModel, UUID> {
 
     @Query("SELECT l FROM LoanModel l WHERE l.status = :status order by l.dateCreated desc")
     Page<LoanModel> findAllByStatusPaginated(@Param("status") LoanStatus status, Pageable pageable);
+
+    @Query("SELECT l FROM LoanModel l WHERE l.status = :status AND l.id = :id ORDER BY l.dateCreated DESC")
+    Page<LoanModel> findAllByStatusAndIdPaginated(@Param("status") LoanStatus status, @Param("id") UUID id, Pageable pageable);
+
+
+
+    @Query("SELECT new com.bazaratech.seabaas.dto.LoanAccrualData(l.productName, l.loanId) FROM LoanModel l WHERE l.status = :status")
+    List<LoanAccrualData> findByStatus(@Param("status") LoanStatus status);
+
+//    @Query(value = "SELECT a.lm_loan_account, b.lm_loan_id " +
+//            "FROM lm_loan a " +
+//            "LEFT JOIN lm_loan_repayment_schedule b " +
+//            "ON a.lm_id = b.lm_loan_id", nativeQuery = true)
+//    List<Object[]> fetchLoanAndRepaymentDetails();
+
+
+    @Query(value = "SELECT a.lm_loan_account, a.lm_id, a.lm_interest_rate, b.lm_loan_id " +
+            "FROM lm_loan a " +
+            "LEFT JOIN lm_loan_repayment_schedule b " +
+            "ON a.lm_id = b.lm_loan_id",
+            countQuery = "SELECT COUNT(*) FROM lm_loan a " +
+                    "LEFT JOIN lm_loan_repayment_schedule b " +
+                    "ON a.lm_id = b.lm_loan_id",
+            nativeQuery = true)
+    Page<Object[]> fetchLoanAndRepaymentDetails(Pageable pageable);
 }
