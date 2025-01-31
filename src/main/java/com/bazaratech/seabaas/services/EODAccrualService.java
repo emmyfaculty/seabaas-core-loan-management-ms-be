@@ -95,7 +95,7 @@ public class EODAccrualService {
             loanPage.parallelStream().forEach(loan -> {
                 List<DailyOperatingBalances> accounts = dailyOperatingBalanceRepository.findAllByAccountNo(loan.getLoanAccount());
                 if (accounts.isEmpty()) {
-                    toFailedAccrualRecord(eodRequestDto, loan);
+//                    toFailedAccrualRecord(eodRequestDto, loan);
                     return;
                 }
                 List<EODAccrualRecordModel> eodAccrualRecordModels = toAccrualRecord(eodRequestDto, loan, accounts);
