@@ -13,8 +13,7 @@ public class Accounts {
     private BigDecimal clearedBalance;
     private Boolean hasOverdraft;
     private String replicatedFrom;
-    private String branchCodeOfApprover;
-    private String branchCodeOfInitiator;
+    private String branchCode;
 
     @Id
     @Column(name = "ACCOUNT_UUID", nullable = false)
