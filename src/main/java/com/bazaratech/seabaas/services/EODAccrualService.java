@@ -62,14 +62,14 @@ public class EODAccrualService {
             do {
                 Pageable pageable = PageRequest.of(page, batchSize);
                 loanPage = loanRepository.fetchLoanAndRepaymentDetails(pageable);
-
                 List<LoanRepaymentDTOData> loanDTOs = loanPage.getContent().parallelStream()
                         .map(row -> new LoanRepaymentDTOData(
                                 (String) row[0],
                                 (row[1] != null) ? ((UUID) row[1]) : null,
                                 (row[2] != null) ? ((BigDecimal) row[2]) : null,
-                                (row[3] != null) ? ((UUID) row[3]) : null,
-                                (row[4] != null) ? ((String) row[4]) : null
+                                (row[3] != null) ? ((String) row[3]) : null,
+                                (row[4] != null) ? ((UUID) row[4]) : null
+
 
                         ))
                         .collect(Collectors.toList());
@@ -141,7 +141,7 @@ public class EODAccrualService {
                     eodAccrualRecordModel.setRepaymentScheduleId(loanModel.getRescheduleId());
                     BigDecimal finalAccruedInterest = computeInterest(loanModel , dailyOperatingBalance.getClosingBalance(), 1, loanModel.getInterestRate());
                     eodAccrualRecordModel.setAmount(finalAccruedInterest);
-                    eodAccrualRecordModel.setAccrualDate(eodRequestDto.get(0).getCobDate());
+                    eodAccrualRecordModel.setAccrualDate(dailyOperatingBalance.getDateCreated());
                     eodAccrualRecordModel.setStatus(EODStatusEnum.Successful);
                     String successMessageLog =
                             String.format("Eod Interest Accrual Service | accrual processed | Loan ID: %s | Interest Accrued: %.2f  | Days to Accrue: %s | Principal Amount: %.2f | Interest rate %.6f | repayment schedule %s",
