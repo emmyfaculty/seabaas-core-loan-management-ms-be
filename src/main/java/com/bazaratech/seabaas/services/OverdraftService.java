@@ -1399,7 +1399,7 @@ public class OverdraftService {
 
         try {
 
-            String branchCodeOfApprover = commonUtil.getUserAndBranchCodeUsingOverDraftApprovedById(overdraft);
+            String branchCode = commonUtil.getUserAndBranchCodeUsingOverDraftApprovedById(overdraft);
             // get loan product accounting entry details
             ProductResponseDto productResponseDto = productDetails.retrieveProductDetails(overdraft.getProductId());
             Optional<AccountingEntryDto> accountingEntry = CommonUtil.findAccountingEntryByEventName(
@@ -1413,7 +1413,7 @@ public class OverdraftService {
 
             // no need to check for the debit ledger cos debit is from the customers account
             accountingEntry.get().getAccountingEntryLedgers().forEach(ledger -> {
-                Optional<String> accountNumberOpt = commonUtil.getAccountNumberFromAccountTable(ledger.getAccountNumber(), branchCodeOfApprover);
+                Optional<String> accountNumberOpt = commonUtil.getAccountNumberFromAccountTable(ledger.getAccountNumber(), branchCode);
                 // Use the retrieved account number or fallback to ledger account number
                 String ledgerAccountNumber = accountNumberOpt.orElse(ledger.getAccountNumber());
                 if (ledger.getType().equalsIgnoreCase("Debit")) {
