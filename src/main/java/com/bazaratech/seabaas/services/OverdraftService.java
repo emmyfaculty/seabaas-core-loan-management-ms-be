@@ -1398,6 +1398,8 @@ public class OverdraftService {
         List<TransactionJournalDto.DebitEntries> debitEntries = new ArrayList<>();
 
         try {
+
+            String branchCodeOfApprover = commonUtil.getUserAndBranchCodeUsingOverDraftApprovedById(overdraft);
             // get loan product accounting entry details
             ProductResponseDto productResponseDto = productDetails.retrieveProductDetails(overdraft.getProductId());
             Optional<AccountingEntryDto> accountingEntry = CommonUtil.findAccountingEntryByEventName(
@@ -1411,9 +1413,12 @@ public class OverdraftService {
 
             // no need to check for the debit ledger cos debit is from the customers account
             accountingEntry.get().getAccountingEntryLedgers().forEach(ledger -> {
+                Optional<String> accountNumberOpt = commonUtil.getAccountNumberFromAccountTable(ledger.getAccountNumber(), branchCodeOfApprover);
+                // Use the retrieved account number or fallback to ledger account number
+                String ledgerAccountNumber = accountNumberOpt.orElse(ledger.getAccountNumber());
                 if (ledger.getType().equalsIgnoreCase("Credit")) {
                     CreditEntries creditEntry = CreditEntries.builder()
-                            .creditAccountNumber(ledger.getAccountNumber())
+                            .creditAccountNumber(ledgerAccountNumber)
                             .creditNarration(String.format("Overdraft Interest Repayment - Loan: %s - Loan Ref: %s",
                                     overdraft.getProductName(), overdraft.getAccountNumber()))
                             .creditAmount(roundBigDecimalAmount(amount))
@@ -1485,9 +1490,12 @@ public class OverdraftService {
             accountingEntry.get().getAccountingEntryLedgers().forEach(ledger -> {
 
                 Optional<String> accountNumberOpt = commonUtil.getAccountNumberFromAccountTable(ledger.getAccountNumber(), branchCodeOfApprover);
+                // Use the retrieved account number or fallback to ledger account number
+                String ledgerAccountNumber = accountNumberOpt.orElse(ledger.getAccountNumber());
+
                 if (ledger.getType().equalsIgnoreCase("Credit")) {
                     CreditEntries creditEntry = CreditEntries.builder()
-                            .creditAccountNumber(ledger.getAccountNumber())
+                            .creditAccountNumber(ledgerAccountNumber)
                             .creditNarration(String.format("Overdraft Penal Charges - Product: %s - Account number: %s",
                                     overdraft.getProductName(), overdraft.getAccountNumber()))
                             .creditAmount(roundBigDecimalAmount(amount))
