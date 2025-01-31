@@ -1632,7 +1632,7 @@ public class OverdraftService {
             ProductResponseDto productResponseDto = productDetails.retrieveProductDetails(overdraft.getProductId());
             Optional<AccountingEntryDto> accountingEntry = CommonUtil.findAccountingEntryByEventName(
                     productResponseDto.getResponseData().getAccountingEntries(),
-                    AccountEventEnum.PenaltyRepayment);
+                    AccountEventEnum.PenaltyAccrual);
 
             if (accountingEntry.isEmpty()) {
                 log.error("Overdraft Repayment | Accounting entry not found");
@@ -1646,7 +1646,7 @@ public class OverdraftService {
                 // Use the retrieved account number or fallback to ledger account number
                 String ledgerAccountNumber = accountNumberOpt.orElse(ledger.getAccountNumber());
 
-                if (ledger.getType().equalsIgnoreCase("Credit")) {
+                if (ledger.getType().equalsIgnoreCase("Debit")) {
                     CreditEntries creditEntry = CreditEntries.builder()
                             .creditAccountNumber(ledgerAccountNumber)
                             .creditNarration(String.format("Overdraft Penal Charges - Product: %s - Account number: %s",
