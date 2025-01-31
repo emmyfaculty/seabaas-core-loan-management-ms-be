@@ -1146,7 +1146,7 @@ public class EODOverdraftService {
 
                 try {
 
-                        String branchCodeOfApprover = getUserAndBranchCode(overdraft);
+                        String branchCodeOfApprover = commonUtil.getUserAndBranchCodeUsingOverDraftApprovedById(overdraft);
                         // get loan product accounting entry details
                         ProductResponseDto productResponseDto = productDetails
                                         .retrieveProductDetails(overdraft.getProductId());
@@ -1156,7 +1156,7 @@ public class EODOverdraftService {
 
                         accountingEntry.get().getAccountingEntryLedgers().forEach(ledger -> {
 
-                                Optional<String> accountNumberOpt = getAccountNumber(ledger.getAccountNumber(), branchCodeOfApprover);
+                                Optional<String> accountNumberOpt = commonUtil.getAccountNumberFromAccountTable(ledger.getAccountNumber(), branchCodeOfApprover);
 
                                 // Use the retrieved account number or fallback to ledger account number
                                 String ledgerAccountNumber = accountNumberOpt.orElse(ledger.getAccountNumber());
