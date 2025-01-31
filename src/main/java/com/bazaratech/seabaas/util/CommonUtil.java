@@ -34,6 +34,8 @@ import java.util.concurrent.atomic.AtomicReference;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
+import com.bazaratech.seabaas.client.user.*;
+import com.bazaratech.seabaas.repository.cams.AccountsRepository;
 import org.apache.commons.lang3.StringUtils;
 import org.jetbrains.annotations.Nullable;
 import org.json.JSONObject;
@@ -76,10 +78,6 @@ import com.bazaratech.seabaas.client.customer.management.ProfileDto;
 import com.bazaratech.seabaas.client.dms.CollateralDocumentsClient;
 import com.bazaratech.seabaas.client.dms.CollateralResponseWrapper;
 import com.bazaratech.seabaas.client.product.RetrieveProductCreditFactoryDetails;
-import com.bazaratech.seabaas.client.user.DecodeDto;
-import com.bazaratech.seabaas.client.user.RetrieveAllUsersByPermissionService;
-import com.bazaratech.seabaas.client.user.RetrieveUserDetailsService;
-import com.bazaratech.seabaas.client.user.UserProfileDto;
 import com.bazaratech.seabaas.configs.PropConfigs;
 import com.bazaratech.seabaas.dto.AccountingEntryDto;
 import com.bazaratech.seabaas.dto.LoanDto;
@@ -213,6 +211,8 @@ public class CommonUtil {
     private final EmailNotificationsRepository emailNotificationsRepository;
     private final ConsumedPortfolioRepo consumedPortfolioRepo;
     private final AccountManagementClient accountManagementClient;
+    private final RetrieveAllUsersByUserIdsService retrieveAllUsersByUserIdsService;
+    private final AccountsRepository accountsRepository;
 
     public static Double formatValueToDecimalPrecision(BigDecimal value, String decimalPattern) {
         DecimalFormat decimalFormat = new DecimalFormat(decimalPattern);
@@ -2069,7 +2069,7 @@ public class CommonUtil {
         }
     }
 
-    public String getUserAndBranchCode(OverdraftContractModel overdraftContractModel) {
+    public String getUserAndBranchCodeUsingOverDraftApprovedById(OverdraftContractModel overdraftContractModel) {
         String token = CommonUtil.getCurrentUserToken();
         UserProfileDto[] userProfileDtos = retrieveAllUsersByUserIdsService.fetchAllUsersByUsersIds(String.valueOf(overdraftContractModel.getApprovedById()), token);
         if (userProfileDtos != null && userProfileDtos.length > 0) {
@@ -2081,7 +2081,7 @@ public class CommonUtil {
         return null;
     }
 
-    public Optional<String> getAccountNumber(String accountNo, String branchCodeOfApprover){
+    public Optional<String> getAccountNumberFromAccountTable(String accountNo, String branchCodeOfApprover){
         return accountsRepository.findAccountNumberByReplicatedFromAndBranchCode(accountNo, branchCodeOfApprover );
     }
 }
