@@ -4,6 +4,7 @@ import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import jakarta.persistence.*;
 
 import java.math.BigDecimal;
+import java.time.LocalDate;
 
 @Entity
 @Table(name = "DailyOperatingBalances")
@@ -11,6 +12,7 @@ import java.math.BigDecimal;
 public class DailyOperatingBalances {
     private Long accountId;
     private String accountNo;
+    private LocalDate dateCreated;
     private BigDecimal closingBalance;
 
     @Id
@@ -43,6 +45,17 @@ public class DailyOperatingBalances {
     public void setClosingBalance(BigDecimal closingBalance) {
         this.closingBalance = closingBalance;
     }
+
+    @Basic
+    @Column(name = "DATE_CREATED")
+    public LocalDate getDateCreated() {
+        return dateCreated;
+    }
+
+    public void setDateCreated(LocalDate dateCreated) {
+        this.dateCreated = dateCreated;
+    }
+
 
 
 
