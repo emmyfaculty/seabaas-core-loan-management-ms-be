@@ -135,7 +135,7 @@ public class EODAccrualService {
         try {
             List<EODAccrualRecordModel> eodAccrualRecordModels = new ArrayList<>();
             for (DailyOperatingBalances dailyOperatingBalance : dailyOperatingBalances) {
-                if (dailyOperatingBalance.getClosingBalance() != null && dailyOperatingBalance.getClosingBalance().compareTo(BigDecimal.ZERO) > 0) {
+                if (dailyOperatingBalance.getClosingBalance() != null && dailyOperatingBalance.getClosingBalance().compareTo(BigDecimal.ZERO) < 0) {
                     EODAccrualRecordModel eodAccrualRecordModel = new EODAccrualRecordModel();
                     eodAccrualRecordModel.setLoanId(loanModel.getLoanId());
                     eodAccrualRecordModel.setRepaymentScheduleId(loanModel.getRescheduleId());
