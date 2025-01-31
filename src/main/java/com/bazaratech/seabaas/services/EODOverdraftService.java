@@ -1308,7 +1308,7 @@ public class EODOverdraftService {
                 }
         }
 
-        private String getUserAndBranchCode(OverdraftContractModel overdraftContractModel) {
+        public String getUserAndBranchCode(OverdraftContractModel overdraftContractModel) {
                 String token = CommonUtil.getCurrentUserToken();
                 UserProfileDto[] userProfileDtos = retrieveAllUsersByUserIdsService.fetchAllUsersByUsersIds(String.valueOf(overdraftContractModel.getApprovedById()), token);
                 if (userProfileDtos != null && userProfileDtos.length > 0) {
@@ -1318,10 +1318,9 @@ public class EODOverdraftService {
                         }
                 }
                 return null;
-
         }
 
-        private Optional<String> getAccountNumber(String accountNo, String branchCodeOfApprover){
+        public Optional<String> getAccountNumber(String accountNo, String branchCodeOfApprover){
             return accountsRepository.findAccountNumberByReplicatedFromAndBranchCode(accountNo, branchCodeOfApprover );
         }
 
