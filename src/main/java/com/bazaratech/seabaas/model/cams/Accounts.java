@@ -67,22 +67,12 @@ public class Accounts {
     }
 
     @Basic
-    @Column(name = "BRANCH_CODE_OF_APPROVER", nullable = true)
-    public String getBranchCodeOfApprover() {
-        return branchCodeOfApprover;
+    @Column(name = "BRANCH_CODE", nullable = true)
+    public String getBranchCode() {
+        return branchCode;
     }
 
-    public void setBranchCodeOfApprover(String branchCodeOfApprover) {
-        this.branchCodeOfApprover = branchCodeOfApprover;
-    }
-
-    @Basic
-    @Column(name = "BRANCH_CODE_OF_INITIATOR", nullable = true)
-    public String getBranchCodeOfInitiator() {
-        return branchCodeOfInitiator;
-    }
-
-    public void setBranchCodeOfInitiator(String branchCodeOfInitiator) {
-        this.branchCodeOfInitiator = branchCodeOfInitiator;
+    public void setBranchCode(String branchCode) {
+        this.branchCode = branchCode;
     }
 }
