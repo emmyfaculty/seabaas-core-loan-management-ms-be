@@ -118,7 +118,7 @@ public interface LoanRepository extends JpaRepository<LoanModel, UUID> {
 //    List<Object[]> fetchLoanAndRepaymentDetails();
 
 
-    @Query(value = "SELECT a.lm_loan_account, a.lm_id, a.lm_interest_rate,  a.lm_currency, b.lm_loan_id " +
+    @Query(value = "SELECT a.lm_loan_account, a.lm_id, a.lm_interest_rate,  a.lm_currency, b.lm_loan_id, b.lm_due_date " +
             "FROM lm_loan a " +
             "LEFT JOIN lm_loan_repayment_schedule b " +
             "ON a.lm_id = b.lm_loan_id",
@@ -127,4 +127,11 @@ public interface LoanRepository extends JpaRepository<LoanModel, UUID> {
                     "ON a.lm_id = b.lm_loan_id",
             nativeQuery = true)
     Page<Object[]> fetchLoanAndRepaymentDetails(Pageable pageable);
+
+
+    @Query(value = "SELECT a.lm_loan_account, a.lm_id, a.lm_interest_rate, a.lm_currency " +
+            "FROM lm_loan a",
+            countQuery = "SELECT COUNT(*) FROM lm_loan a",
+            nativeQuery = true)
+    Page<Object[]> fetchLoanDetails(Pageable pageable);
 }

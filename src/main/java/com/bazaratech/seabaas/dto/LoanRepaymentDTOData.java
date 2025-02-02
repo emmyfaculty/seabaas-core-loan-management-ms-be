@@ -7,6 +7,8 @@ import lombok.Getter;
 import lombok.Setter;
 
 import java.math.BigDecimal;
+import java.sql.Timestamp;
+import java.time.LocalDate;
 import java.util.UUID;
 
 @Data
@@ -19,4 +21,5 @@ public class LoanRepaymentDTOData {
     private  BigDecimal interestRate;
     private String currency;
     private UUID rescheduleId;
+    private Timestamp dueDate;
 }
