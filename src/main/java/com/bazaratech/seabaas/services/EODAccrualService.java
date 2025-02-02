@@ -19,10 +19,13 @@ import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Service;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import java.sql.Timestamp;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.time.Year;
-import java.util.ArrayList;
-import java.util.List;
-import java.util.UUID;
+import java.time.ZoneId;
+import java.time.temporal.ChronoUnit;
+import java.util.*;
 import java.util.stream.Collectors;
 
 
@@ -62,19 +65,18 @@ public class EODAccrualService {
             do {
                 Pageable pageable = PageRequest.of(page, batchSize);
                 loanPage = loanRepository.fetchLoanAndRepaymentDetails(pageable);
-                List<LoanRepaymentDTOData> loanDTOs = loanPage.getContent().parallelStream()
+                Map<String, List<LoanRepaymentDTOData>> loanDTOMap = loanPage.getContent().parallelStream()
                         .map(row -> new LoanRepaymentDTOData(
                                 (String) row[0],
                                 (row[1] != null) ? ((UUID) row[1]) : null,
                                 (row[2] != null) ? ((BigDecimal) row[2]) : null,
                                 (row[3] != null) ? ((String) row[3]) : null,
-                                (row[4] != null) ? ((UUID) row[4]) : null
-
-
+                                (row[4] != null) ? ((UUID) row[4]) : null,
+                                (row[5] != null) ? ((Timestamp) row[5]) : null
                         ))
-                        .collect(Collectors.toList());
+                        .collect(Collectors.groupingBy(LoanRepaymentDTOData::getLoanAccount));
 
-                processLoans(eodRequestDto, loanDTOs);
+                processLoans(eodRequestDto, loanDTOMap);
                 page++;
 
             } while (loanPage.hasNext());
@@ -89,24 +91,30 @@ public class EODAccrualService {
     }
 
 
-    private void processLoans(List<EODRunTriggerDto> eodRequestDto,  List<LoanRepaymentDTOData> loanPage) {
-
+    private void processLoans(List<EODRunTriggerDto> eodRequestDto, Map<String, List<LoanRepaymentDTOData>> loanPage) {
         try {
-            loanPage.parallelStream().forEach(loan -> {
-                List<DailyOperatingBalances> accounts = dailyOperatingBalanceRepository.findAllByAccountNo(loan.getLoanAccount());
+            loanPage.entrySet().parallelStream().forEach(entry -> {
+                String accountNumber = entry.getKey(); // Account number as the key
+                List<LoanRepaymentDTOData> loans = entry.getValue(); // List of loan data associated with the account
+
+                List<DailyOperatingBalances> accounts = dailyOperatingBalanceRepository.findAllByAccountNo(accountNumber);
+
                 if (accounts.isEmpty()) {
-//                    toFailedAccrualRecord(eodRequestDto, loan);
+                    log.info("No record found for account: " + accountNumber);
                     return;
                 }
-                List<EODAccrualRecordModel> eodAccrualRecordModels = toAccrualRecord(eodRequestDto, loan, accounts);
-                eodAccrualRecordRepository.saveAll(eodAccrualRecordModels);
+
+                // Call toAccrualRecord once per account with the list of loans
+                List<EODAccrualRecordModel> eodAccrualRecordModels = toAccrualRecord(eodRequestDto, loans, accountNumber, accounts);
+                if (eodAccrualRecordModels != null && !eodAccrualRecordModels.isEmpty()) {
+                    eodAccrualRecordRepository.saveAll(eodAccrualRecordModels);
+                }
             });
-        }catch (Exception ex) {
-            ex.printStackTrace();
-            String returnMessage = "Exception processing loan (processLoans) , exception thrown" + CommonUtil.getStackTraceAsString(ex, 100);
-            log.error(returnMessage);
+        } catch (Exception ex) {
+            log.error("Exception processing loan (processLoans): {}", CommonUtil.getStackTraceAsString(ex, 100), ex);
         }
     }
+
 
     private List<EODAccrualRecordModel> toFailedAccrualRecord(List<EODRunTriggerDto> eodRequestDto, LoanRepaymentDTOData loanModel) {
         try {
@@ -131,30 +139,63 @@ public class EODAccrualService {
     }
 
 
-    private List<EODAccrualRecordModel> toAccrualRecord(List<EODRunTriggerDto> eodRequestDto,LoanRepaymentDTOData loanModel, List<DailyOperatingBalances> dailyOperatingBalances) {
+    private List<EODAccrualRecordModel> toAccrualRecord(List<EODRunTriggerDto> eodRequestDto, List<LoanRepaymentDTOData> loans, String account, List<DailyOperatingBalances> dailyOperatingBalances) {
         try {
             List<EODAccrualRecordModel> eodAccrualRecordModels = new ArrayList<>();
+
             for (DailyOperatingBalances dailyOperatingBalance : dailyOperatingBalances) {
                 if (dailyOperatingBalance.getClosingBalance() != null && dailyOperatingBalance.getClosingBalance().compareTo(BigDecimal.ZERO) < 0) {
-                    EODAccrualRecordModel eodAccrualRecordModel = new EODAccrualRecordModel();
-                    eodAccrualRecordModel.setLoanId(loanModel.getLoanId());
-                    eodAccrualRecordModel.setRepaymentScheduleId(loanModel.getRescheduleId());
-                    BigDecimal finalAccruedInterest = computeInterest(loanModel , dailyOperatingBalance.getClosingBalance(), 1, loanModel.getInterestRate());
-                    eodAccrualRecordModel.setAmount(finalAccruedInterest);
-                    eodAccrualRecordModel.setAccrualDate(dailyOperatingBalance.getDateCreated());
-                    eodAccrualRecordModel.setStatus(EODStatusEnum.Successful);
-                    String successMessageLog =
-                            String.format("Eod Interest Accrual Service | accrual processed | Loan ID: %s | Interest Accrued: %.2f  | Days to Accrue: %s | Principal Amount: %.2f | Interest rate %.6f | repayment schedule %s",
-                                    loanModel.getLoanAccount(), finalAccruedInterest, 1, dailyOperatingBalance.getClosingBalance(), loanModel.getInterestRate(), loanModel.getRescheduleId());
-                    eodAccrualRecordModel.setDescription(successMessageLog);
-                    eodAccrualRecordModels.add(eodAccrualRecordModel);
+
+                    LoanRepaymentDTOData matchedLoan = loans.stream()
+                            .filter(loan -> loan.getDueDate() != null)
+                            .min(Comparator.comparing(loan -> {
+                                LocalDateTime operatingBalanceCreatedAt = dailyOperatingBalance.getDateCreated().atStartOfDay(); // Converts to LocalDateTime (00:00:00)
+                                LocalDateTime dueDateTime = loan.getDueDate().toLocalDateTime();
+                                return Math.abs(ChronoUnit.SECONDS.between(dueDateTime, operatingBalanceCreatedAt));
+                            }))
+                            .orElse(null);
+
+                    if (matchedLoan != null) {
+                        EODAccrualRecordModel eodAccrualRecordModel = new EODAccrualRecordModel();
+                        eodAccrualRecordModel.setLoanId(matchedLoan.getLoanId());
+                        eodAccrualRecordModel.setRepaymentScheduleId(matchedLoan.getRescheduleId());
+
+                        BigDecimal finalAccruedInterest = computeInterest(matchedLoan, dailyOperatingBalance.getClosingBalance(), 1, matchedLoan.getInterestRate());
+                        eodAccrualRecordModel.setAmount(finalAccruedInterest);
+                        eodAccrualRecordModel.setAccrualDate(dailyOperatingBalance.getDateCreated());
+                        eodAccrualRecordModel.setStatus(EODStatusEnum.Successful);
+
+                        String successMessageLog = String.format(
+                                "Eod Interest Accrual Service | accrual processed | Loan ID: %s | Interest Accrued: %.2f | Days to Accrue: %s | Principal Amount: %.2f | Interest rate %.6f | Repayment Schedule: %s",
+                                account, finalAccruedInterest, 1, dailyOperatingBalance.getClosingBalance(), matchedLoan.getInterestRate(), matchedLoan.getRescheduleId()
+                        );
+
+                        eodAccrualRecordModel.setDescription(successMessageLog);
+                        eodAccrualRecordModels.add(eodAccrualRecordModel);
+                    }else {
+                        EODAccrualRecordModel eodAccrualRecordModel = new EODAccrualRecordModel();
+                        eodAccrualRecordModel.setLoanId(loans.get(0).getLoanId());
+                        eodAccrualRecordModel.setRepaymentScheduleId(loans.get(0).getRescheduleId());
+
+                        BigDecimal finalAccruedInterest = computeInterest(loans.get(0), dailyOperatingBalance.getClosingBalance(), 1, loans.get(0).getInterestRate());
+                        eodAccrualRecordModel.setAmount(finalAccruedInterest);
+                        eodAccrualRecordModel.setAccrualDate(dailyOperatingBalance.getDateCreated());
+                        eodAccrualRecordModel.setStatus(EODStatusEnum.Successful);
+
+                        String successMessageLog = String.format(
+                                "Eod Interest Accrual Service | accrual processed | Loan ID: %s | Interest Accrued: %.2f | Days to Accrue: %s | Principal Amount: %.2f | Interest rate %.6f | Repayment Schedule: %s",
+                                account, finalAccruedInterest, 1, dailyOperatingBalance.getClosingBalance(), loans.get(0).getInterestRate(), loans.get(0).getRescheduleId()
+                        );
+
+                        eodAccrualRecordModel.setDescription(successMessageLog);
+                        eodAccrualRecordModels.add(eodAccrualRecordModel);
+                    }
                 }
             }
             return eodAccrualRecordModels;
         } catch (Exception ex) {
-            String returnMessage = "Exception converting to  EODAccrualRecordModel (toAccrualRecord) , exception thrown" + CommonUtil.getStackTraceAsString(ex, 100);
-            log.error(returnMessage);
-            return  null;
+            log.error("Exception converting to EODAccrualRecordModel (toAccrualRecord): {}", CommonUtil.getStackTraceAsString(ex, 100), ex);
+            return null;
         }
     }
 
