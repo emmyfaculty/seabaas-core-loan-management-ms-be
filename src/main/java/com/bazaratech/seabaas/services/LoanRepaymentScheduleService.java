@@ -1534,6 +1534,11 @@ public class LoanRepaymentScheduleService {
 
         BigDecimal oldInterestRate = loan.getInterestRate();
         ProductResponseDto productResponseDto = retrieveProductCreditFactoryDetails.retrieveProductDetails(loan.getProductId());
+
+        if (!isProductActive(productResponseDto)) {
+            log.warn("Product is inactive for loan account: {}", loan.getLoanAccount());
+            return;
+        }
         updateLoanInterestRate(loan,  loanInterestRateDto.getInterestRate());
         log.info("Loan found for account: {}, Current Interest Rate: {}%, old interest rate {}%", loan.getLoanAccount(), loan.getInterestRate(), oldInterestRate);
         processRepaymentSchedule(loan);
