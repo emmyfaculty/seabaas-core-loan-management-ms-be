@@ -74,6 +74,7 @@ public class LoanRepaymentScheduleService {
     private final CommonUtil commonUtil;
     private final InterestRateHistoryRepository interestRateHistoryRepository;
     Map<String, String> changedFields = new HashMap<>();
+    private final RetrieveProductCreditFactoryDetails retrieveProductCreditFactoryDetails;
 
     @Autowired
     public LoanRepaymentScheduleService(LoanRepository loanRepository,
@@ -82,7 +83,8 @@ public class LoanRepaymentScheduleService {
             AuditLogPublisherService auditLogPublisherService, LoanRequestRepository loanRequestRepository,
             LoanTranchRepository loanTranchRepository,
             LoanOutstandingBalanceCalculator loanOutstandingBalanceCalculator, ModelMapper modelMapper,
-            CommonUtil commonUtil, InterestRateHistoryRepository interestRateHistoryRepository) {
+            CommonUtil commonUtil, InterestRateHistoryRepository interestRateHistoryRepository,
+                                        RetrieveProductCreditFactoryDetails retrieveProductCreditFactoryDetails) {
         this.loanRepository = loanRepository;
         this.loanRepaymentScheduleRepository = loanRepaymentScheduleRepository;
         this.systemsAuditUtil = systemsAuditUtil;
@@ -94,6 +96,7 @@ public class LoanRepaymentScheduleService {
         this.modelMapper = modelMapper;
         this.commonUtil = commonUtil;
         this.interestRateHistoryRepository = interestRateHistoryRepository;
+        this.retrieveProductCreditFactoryDetails = retrieveProductCreditFactoryDetails
     }
 
     public LoanRepaymentScheduleDto[] generateLoanRepaymentSchedule(UUID loanId,
