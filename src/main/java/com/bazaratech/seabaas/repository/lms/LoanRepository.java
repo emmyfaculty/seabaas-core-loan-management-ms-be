@@ -122,9 +122,7 @@ public interface LoanRepository extends JpaRepository<LoanModel, UUID> {
             "FROM lm_loan a " +
             "LEFT JOIN lm_loan_repayment_schedule b " +
             "ON a.lm_id = b.lm_loan_id",
-            countQuery = "SELECT COUNT(*) FROM lm_loan a " +
-                    "LEFT JOIN lm_loan_repayment_schedule b " +
-                    "ON a.lm_id = b.lm_loan_id",
+            countQuery = "SELECT COUNT(DISTINCT a.lm_id)FROM lm_loan a LEFT JOIN lm_loan_repayment_schedule b ON a.lm_id = b.lm_loan_id",
             nativeQuery = true)
     Page<Object[]> fetchLoanAndRepaymentDetails(Pageable pageable);
 
