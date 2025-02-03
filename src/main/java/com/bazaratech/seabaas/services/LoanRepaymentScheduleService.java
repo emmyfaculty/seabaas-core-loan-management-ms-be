@@ -1541,6 +1541,14 @@ public class LoanRepaymentScheduleService {
         log.info("Logged interest rate change for loan account: {}", loan.getLoanAccount());
     }
 
+    private boolean isProductActive(ProductResponseDto productResponseDto) {
+        return productResponseDto.getResponseData() != null && productResponseDto.getResponseData().isActive();
+    }
+
+    private boolean isInterestRateValid(BigDecimal newRate, BigDecimal maxRate) {
+        return newRate.compareTo(maxRate) <= 0;
+    }
+
     private LoanModel fetchLoan(String loanAccount) {
         return loanRepository.findByLoanAccountAndStatus(loanAccount, LoanStatus.DISBURSED )
                 .orElseThrow(()-> new NotFoundException("Loan account not found or not in DISBURSED status: " +loanAccount));
