@@ -118,7 +118,7 @@ public interface LoanRepository extends JpaRepository<LoanModel, UUID> {
 //    List<Object[]> fetchLoanAndRepaymentDetails();
 
 
-    @Query(value = "SELECT a.lm_loan_account, a.lm_id, a.lm_interest_rate,  a.lm_currency, b.lm_loan_id, b.lm_due_date " +
+    @Query(value = "SELECT a.lm_loan_account, a.lm_id, a.lm_interest_rate,  a.lm_currency, b.lm_id, b.lm_due_date " +
             "FROM lm_loan a " +
             "LEFT JOIN lm_loan_repayment_schedule b " +
             "ON a.lm_id = b.lm_loan_id",
