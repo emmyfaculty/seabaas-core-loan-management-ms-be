@@ -69,6 +69,7 @@ public class EODAccrualService {
                 // Break the loop if there's no data
                 if (loanPage == null || loanPage.isEmpty()) {
                     log.info("No more loan records to process. Exiting pagination loop.");
+                    break;
                 }
 
                 Map<String, List<LoanRepaymentDTOData>> loanDTOMap = loanPage.getContent().parallelStream()
@@ -86,13 +87,12 @@ public class EODAccrualService {
                 page++;
 
                 // Stop after processing the expected number of pages
-                if (page >= 1184) { // Maximum expected pages
-                    log.warn("Reached the maximum expected page count: {}. Stopping pagination to prevent infinite loop.", page);
-                }
+
 
                 // Stop the loop if we reach the last page
                 if (!loanPage.hasNext()) {
                     log.info("No more pages available. Stopping pagination.");
+                    break;
                 }
 
             } while (true);
@@ -170,7 +170,6 @@ public class EODAccrualService {
                         EODAccrualRecordModel eodAccrualRecordModel = new EODAccrualRecordModel();
                         eodAccrualRecordModel.setLoanId(matchedLoan.getLoanId());
                         eodAccrualRecordModel.setRepaymentScheduleId(matchedLoan.getRescheduleId());
-
                         BigDecimal finalAccruedInterest = computeInterest(matchedLoan, dailyOperatingBalance.getClosingBalance(), 1, matchedLoan.getInterestRate());
                         eodAccrualRecordModel.setAmount(finalAccruedInterest);
                         eodAccrualRecordModel.setAccrualDate(dailyOperatingBalance.getDateCreated());
@@ -187,7 +186,6 @@ public class EODAccrualService {
                         EODAccrualRecordModel eodAccrualRecordModel = new EODAccrualRecordModel();
                         eodAccrualRecordModel.setLoanId(loans.get(0).getLoanId());
                         eodAccrualRecordModel.setRepaymentScheduleId(loans.get(0).getRescheduleId());
-
                         BigDecimal finalAccruedInterest = computeInterest(loans.get(0), dailyOperatingBalance.getClosingBalance(), 1, loans.get(0).getInterestRate());
                         eodAccrualRecordModel.setAmount(finalAccruedInterest);
                         eodAccrualRecordModel.setAccrualDate(dailyOperatingBalance.getDateCreated());
