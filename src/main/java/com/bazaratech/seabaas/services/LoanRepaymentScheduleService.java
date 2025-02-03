@@ -96,7 +96,7 @@ public class LoanRepaymentScheduleService {
         this.modelMapper = modelMapper;
         this.commonUtil = commonUtil;
         this.interestRateHistoryRepository = interestRateHistoryRepository;
-        this.retrieveProductCreditFactoryDetails = retrieveProductCreditFactoryDetails
+        this.retrieveProductCreditFactoryDetails = retrieveProductCreditFactoryDetails;
     }
 
     public LoanRepaymentScheduleDto[] generateLoanRepaymentSchedule(UUID loanId,
@@ -1533,6 +1533,7 @@ public class LoanRepaymentScheduleService {
         LoanModel loan = fetchLoan(loanInterestRateDto.getLoanAccount());
 
         BigDecimal oldInterestRate = loan.getInterestRate();
+        ProductResponseDto productResponseDto = retrieveProductCreditFactoryDetails.retrieveProductDetails(loan.getProductId());
         updateLoanInterestRate(loan,  loanInterestRateDto.getInterestRate());
         log.info("Loan found for account: {}, Current Interest Rate: {}%, old interest rate {}%", loan.getLoanAccount(), loan.getInterestRate(), oldInterestRate);
         processRepaymentSchedule(loan);
