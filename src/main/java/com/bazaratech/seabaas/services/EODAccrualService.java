@@ -98,7 +98,7 @@ public class EODAccrualService {
             } while (true);
 
         } catch (Exception ex) {
-            log.error("Exception processing loan record accrual (processEODAccrualInterest) [Page {}]: {}", page, CommonUtil.getStackTraceAsString(ex, 100), ex);
+            log.error("Exception processing loan record accrual (processEODAccrualInterest) [Page {}]: {}", page, CommonUtil.getStackTraceAsString(ex, 100));
         }
     }
 
@@ -122,7 +122,7 @@ public class EODAccrualService {
                 }
             });
         } catch (Exception ex) {
-            log.error("Exception processing loan (processLoans): {}", CommonUtil.getStackTraceAsString(ex, 100), ex);
+            log.error("Exception processing loan (processLoans): {}", CommonUtil.getStackTraceAsString(ex, 100));
         }
     }
 
@@ -205,7 +205,7 @@ public class EODAccrualService {
             }
             return eodAccrualRecordModels;
         } catch (Exception ex) {
-            log.error("Exception converting to EODAccrualRecordModel (toAccrualRecord): {}", CommonUtil.getStackTraceAsString(ex, 100), ex);
+            log.error("Exception converting to EODAccrualRecordModel (toAccrualRecord): {}", CommonUtil.getStackTraceAsString(ex, 100));
             return null;
         }
     }
