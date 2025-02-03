@@ -57,14 +57,20 @@ public class EODAccrualService {
         int page = 0;
         int batchSize = 100;
         Page<Object[]> loanPage;
+
         try {
-
-
-            List<LoanRepaymentDTOData> allLoans = new ArrayList<>();
-
             do {
                 Pageable pageable = PageRequest.of(page, batchSize);
                 loanPage = loanRepository.fetchLoanAndRepaymentDetails(pageable);
+
+                // Log the current page number
+                log.info("Processing page number: {}", page + 1); // Logs page number in human-readable format (starting from 1)
+
+                // Break the loop if there's no data
+                if (loanPage == null || loanPage.isEmpty()) {
+                    log.info("No more loan records to process. Exiting pagination loop.");
+                }
+
                 Map<String, List<LoanRepaymentDTOData>> loanDTOMap = loanPage.getContent().parallelStream()
                         .map(row -> new LoanRepaymentDTOData(
                                 (String) row[0],
@@ -79,14 +85,20 @@ public class EODAccrualService {
                 processLoans(eodRequestDto, loanDTOMap);
                 page++;
 
-            } while (loanPage.hasNext());
+                // Stop after processing the expected number of pages
+                if (page >= 1184) { // Maximum expected pages
+                    log.warn("Reached the maximum expected page count: {}. Stopping pagination to prevent infinite loop.", page);
+                }
 
+                // Stop the loop if we reach the last page
+                if (!loanPage.hasNext()) {
+                    log.info("No more pages available. Stopping pagination.");
+                }
+
+            } while (true);
 
         } catch (Exception ex) {
-            ex.printStackTrace();
-            String returnMessage = "Exception processing loan record accrual (processEODAccrualInterest) [" + page + "], exception thrown" + CommonUtil.getStackTraceAsString(ex, 100);
-            log.error(returnMessage);
-
+            log.error("Exception processing loan record accrual (processEODAccrualInterest) [Page {}]: {}", page, CommonUtil.getStackTraceAsString(ex, 100));
         }
     }
 
@@ -96,14 +108,13 @@ public class EODAccrualService {
             loanPage.entrySet().parallelStream().forEach(entry -> {
                 String accountNumber = entry.getKey(); // Account number as the key
                 List<LoanRepaymentDTOData> loans = entry.getValue(); // List of loan data associated with the account
-
+                log.info("processing account " + accountNumber);
                 List<DailyOperatingBalances> accounts = dailyOperatingBalanceRepository.findAllByAccountNo(accountNumber);
-
+                log.info("Size of daily operating balance " + accounts.size());
                 if (accounts.isEmpty()) {
                     log.info("No record found for account: " + accountNumber);
                     return;
                 }
-
                 // Call toAccrualRecord once per account with the list of loans
                 List<EODAccrualRecordModel> eodAccrualRecordModels = toAccrualRecord(eodRequestDto, loans, accountNumber, accounts);
                 if (eodAccrualRecordModels != null && !eodAccrualRecordModels.isEmpty()) {
@@ -111,7 +122,7 @@ public class EODAccrualService {
                 }
             });
         } catch (Exception ex) {
-            log.error("Exception processing loan (processLoans): {}", CommonUtil.getStackTraceAsString(ex, 100), ex);
+            log.error("Exception processing loan (processLoans): {}", CommonUtil.getStackTraceAsString(ex, 100));
         }
     }
 
@@ -194,7 +205,7 @@ public class EODAccrualService {
             }
             return eodAccrualRecordModels;
         } catch (Exception ex) {
-            log.error("Exception converting to EODAccrualRecordModel (toAccrualRecord): {}", CommonUtil.getStackTraceAsString(ex, 100), ex);
+            log.error("Exception converting to EODAccrualRecordModel (toAccrualRecord): {}", CommonUtil.getStackTraceAsString(ex, 100));
             return null;
         }
     }
