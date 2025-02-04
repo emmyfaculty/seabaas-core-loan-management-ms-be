@@ -68,6 +68,8 @@ public class Product {
     @Basic
     @Column(name = "HasPenalty")
     private boolean hasPenalty;
+    @Basic
+    @Column(name = "MinInterestRate")
     private BigDecimal minInterestRate;
     private BigDecimal maxInterestRate;
     private String customerCategory;
