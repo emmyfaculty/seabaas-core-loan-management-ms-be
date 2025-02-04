@@ -75,6 +75,7 @@ public class LoanRepaymentScheduleService {
     private final InterestRateHistoryRepository interestRateHistoryRepository;
     Map<String, String> changedFields = new HashMap<>();
     private final RetrieveProductCreditFactoryDetails retrieveProductCreditFactoryDetails;
+    private final ProductRepository productRepository;
 
     @Autowired
     public LoanRepaymentScheduleService(LoanRepository loanRepository,
@@ -84,7 +85,8 @@ public class LoanRepaymentScheduleService {
             LoanTranchRepository loanTranchRepository,
             LoanOutstandingBalanceCalculator loanOutstandingBalanceCalculator, ModelMapper modelMapper,
             CommonUtil commonUtil, InterestRateHistoryRepository interestRateHistoryRepository,
-                                        RetrieveProductCreditFactoryDetails retrieveProductCreditFactoryDetails) {
+                                        RetrieveProductCreditFactoryDetails retrieveProductCreditFactoryDetails,
+                                        ProductRepository productRepository) {
         this.loanRepository = loanRepository;
         this.loanRepaymentScheduleRepository = loanRepaymentScheduleRepository;
         this.systemsAuditUtil = systemsAuditUtil;
@@ -97,6 +99,7 @@ public class LoanRepaymentScheduleService {
         this.commonUtil = commonUtil;
         this.interestRateHistoryRepository = interestRateHistoryRepository;
         this.retrieveProductCreditFactoryDetails = retrieveProductCreditFactoryDetails;
+        this.productRepository = productRepository;
     }
 
     public LoanRepaymentScheduleDto[] generateLoanRepaymentSchedule(UUID loanId,
@@ -1545,24 +1548,23 @@ public class LoanRepaymentScheduleService {
 
     private void validateMaxProductInterestLimit(LoanModel loan, BigDecimal newInterestRate){
 
-            ProductResponseDto productResponseDto = retrieveProductCreditFactoryDetails.retrieveProductDetails(loan.getProductId());
+//            ProductResponseDto productResponseDto = retrieveProductCreditFactoryDetails.retrieveProductDetails(loan.getProductId());
+            Optional<Product> productOpt = productRepository.findByIdAndIsActive(loan.getProductId());
 
-            System.out.println("product data: "+ productResponseDto.getResponseData());
-            log.info("Product dto {}", productResponseDto.getResponseData());
-
-            if (!isProductActive(productResponseDto)) {
-                log.warn("Product is inactive for loan account: {}", loan.getLoanAccount());
-                throw new BadRequestException("Product is inactive for loan account:");
+            if (productOpt.isEmpty()) {
+                log.warn("Product is inactive or not found for loan account: {}", loan.getLoanAccount());
+                return;
+//                throw new BadRequestException("Product is inactive or not found for loan account.");
             }
-            if (!isInterestRateValid(newInterestRate, productResponseDto.getResponseData().getMaxInterestRate())) {
+
+            Product product = productOpt.get();
+            log.info("Product data retrieved: {}", product);
+
+            if (!isInterestRateValid(newInterestRate, product.getMaxInterestRate())) {
                 log.warn("Interest rate update failed for loan account: {}. New rate {}% exceeds max allowed {}% for product",
-                        loan.getLoanAccount(),newInterestRate, productResponseDto.getResponseData().getMaxInterestRate());
+                        loan.getLoanAccount(),newInterestRate, product.getMaxInterestRate());
                 throw new BadRequestException("Interest rate update failed for loan account");
             }
-    }
-
-    private boolean isProductActive(ProductResponseDto productResponseDto) {
-        return productResponseDto.getResponseData() != null && productResponseDto.getResponseData().isActive();
     }
 
     private boolean isInterestRateValid(BigDecimal newRate, BigDecimal maxRate) {
