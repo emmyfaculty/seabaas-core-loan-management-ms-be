@@ -74,6 +74,8 @@ public class Product {
     @Basic
     @Column(name = "MaxInterestRate")
     private BigDecimal maxInterestRate;
+    @Basic
+    @Column(name = "CustomerCategory")
     private String customerCategory;
     private boolean allowMultipleReq;
     private boolean isDraft;
