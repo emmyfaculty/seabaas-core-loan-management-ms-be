@@ -32,8 +32,8 @@ public class Product {
     @Basic
     @Column(name = "Name")
     private String name;
-
-
+    @Basic
+    @Column(name = "Description")
     private String description;
     private String code;
     private String currency;
