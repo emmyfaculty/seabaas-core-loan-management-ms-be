@@ -7,6 +7,7 @@ import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
 import java.math.BigDecimal;
+import java.util.List;
 import java.util.Optional;
 
 @Repository
@@ -14,6 +15,8 @@ public interface AccountsRepository extends
         JpaRepository<Accounts, Integer> {
     Accounts findByAccountNoAndHasOverdraftAndClearedBalanceIsLessThan(String accountNo, Boolean hasOverdraft,
                                                                        BigDecimal clearedBalance);
+
+    List<Accounts> findAllByAccountNo(String accountNo);
 
     @Query("SELECT a.accountNo FROM Accounts a WHERE a.replicatedFrom = :replicatedFrom AND a.branchCode = :branchCode")
     Optional<String> findAccountNumberByReplicatedFromAndBranchCode(

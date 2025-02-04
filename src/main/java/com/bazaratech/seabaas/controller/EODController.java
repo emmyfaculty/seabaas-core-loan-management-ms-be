@@ -8,6 +8,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
+import com.bazaratech.seabaas.services.*;
 import com.bazaratech.seabaas.util.LoggerUtil;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -46,11 +47,6 @@ import com.bazaratech.seabaas.repository.lms.EODRepaymentRecordRepository;
 import com.bazaratech.seabaas.repository.lms.LoanRepaymentScheduleRepository;
 import com.bazaratech.seabaas.repository.lms.LoanRepository;
 import com.bazaratech.seabaas.repository.lms.OverdraftContractRepository;
-import com.bazaratech.seabaas.services.EODInterestAccrualService;
-import com.bazaratech.seabaas.services.EODLoanRepaymentService;
-import com.bazaratech.seabaas.services.EODOverdraftService;
-import com.bazaratech.seabaas.services.EODService;
-import com.bazaratech.seabaas.services.OverdraftService;
 import com.bazaratech.seabaas.services.model.RepaymentProcessingResult;
 import com.bazaratech.seabaas.util.CommonUtil;
 
@@ -77,6 +73,7 @@ public class EODController {
     private final EODRepaymentRecordRepository eodRepaymentRecordRepository;
     private final OverdraftContractRepository overdraftContractRepository;
     private final EODOverdraftService eodOverdraftService;
+    private final EODAccrualService eodAccrualService;
 
     private final OverdraftService overdraftService;
     private final CamsOverdraftBalanceRepository camsOverdraftBalanceRepository;
@@ -95,7 +92,7 @@ public class EODController {
                          EODAccrualRecordRepository eodAccrualRecordRepository,
                          EODRepaymentRecordRepository eodRepaymentRecordRepository,
                          AsyncTaskExecutor eodAsyncExecutor, OverdraftContractRepository overdraftContractRepository,
-                         EODOverdraftService eodOverdraftService, OverdraftService overdraftService, CamsOverdraftBalanceRepository camsOverdraftBalanceRepository, CommonUtil commonUtil) {
+                         EODOverdraftService eodOverdraftService, EODAccrualService eodAccrualService, OverdraftService overdraftService, CamsOverdraftBalanceRepository camsOverdraftBalanceRepository, CommonUtil commonUtil) {
         this.eodService = eodService;
         this.retrieveUserDetailsService = retrieveUserDetailsService;
         this.loanRepository = loanRepository;
@@ -107,6 +104,7 @@ public class EODController {
         this.eodOverdraftService = eodOverdraftService;
         this.eodAsyncExecutor = eodAsyncExecutor;
         this.overdraftContractRepository = overdraftContractRepository;
+        this.eodAccrualService = eodAccrualService;
         this.overdraftService = overdraftService;
         this.camsOverdraftBalanceRepository = camsOverdraftBalanceRepository;
         this.commonUtil = commonUtil;
@@ -139,6 +137,35 @@ public class EODController {
                 .countAllByStatus(OverdraftContractStatus.ACTIVE);
 
         eodService.runEODService(httpServletRequest, loanMap, eodRequestDto);
+        // eodService.runNewEODService(httpServletRequest, loanMap, eodRequestDto);
+
+        EODResponseDto eodResponseDto = new EODResponseDto();
+        eodResponseDto.setAccrualCount(loansForInterestAccrual);
+        eodResponseDto.setRepaymentCount(loansDueForRepaymentCount);
+        eodResponseDto.setOverdraftCount(activeOverdraftContractsCount);
+        eodResponseDto.setMessage("EOD Started");
+
+        return ResponseEntity.ok(eodResponseDto);
+
+    }
+
+
+
+    @PostMapping(value = "/run/accrual", consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
+    public ResponseEntity<EODResponseDto> runEodAccrualService(
+            @RequestHeader("Authorization") String authorizationHeader,
+            @RequestBody @Valid List<EODRunTriggerDto> eodRequestDto) {
+
+        HttpServletRequest httpServletRequest = CommonUtil.getCurrentHttpServletRequest();
+
+        Map<String, String> loanMap = new HashMap<>();
+
+        long loansForInterestAccrual = loanRepository.countLoansByStatus(LoanStatus.DISBURSED);
+        long loansDueForRepaymentCount = loanRepaymentScheduleRepository.countAllUnpaidSchedules();
+        long activeOverdraftContractsCount = overdraftContractRepository
+                .countAllByStatus(OverdraftContractStatus.ACTIVE);
+
+        eodAccrualService.processEODAccrualInterest(eodRequestDto);
         // eodService.runNewEODService(httpServletRequest, loanMap, eodRequestDto);
 
         EODResponseDto eodResponseDto = new EODResponseDto();
