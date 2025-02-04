@@ -11,6 +11,6 @@ import java.util.UUID;
 
 @Repository
 public interface ProductRepository extends JpaRepository<Product, UUID> {
-    @Query(value = "SELECT * FROM cf_Product WHERE id = :productId AND isActive = true", nativeQuery = true)
+    @Query(value = "SELECT * FROM \"cf_Product\" WHERE \"Id\" = :productId AND \"IsActive\" = true", nativeQuery = true)
     Optional<Product> findByIdAndIsActive(@Param("productId") UUID productId);
 }
