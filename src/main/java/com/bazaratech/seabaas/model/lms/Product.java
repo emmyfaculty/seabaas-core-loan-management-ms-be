@@ -35,6 +35,8 @@ public class Product {
     @Basic
     @Column(name = "Description")
     private String description;
+    @Basic
+    @Column(name = "Code")
     private String code;
     private String currency;
     private UUID currencyId;
