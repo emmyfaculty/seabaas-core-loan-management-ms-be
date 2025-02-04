@@ -41,9 +41,11 @@ public class Product {
     @Basic
     @Column(name = "Currency")
     private String currency;
-    private UUID currencyId;
     @Basic
     @Column(name = "CurrencyId")
+    private UUID currencyId;
+    @Basic
+    @Column(name = "MaxLoanTenure")
     private double maxLoanTenure;
     private double minLoanTenure;
     private LoanTenorPeriod maxLoanTenurePeriod;
