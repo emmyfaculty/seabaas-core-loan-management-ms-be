@@ -56,6 +56,8 @@ public class Product {
     @Basic
     @Column(name = "MinLoanTenurePeriod")
     private LoanTenorPeriod minLoanTenurePeriod;
+    @Basic
+    @Column(name = "MinLoanPrincipal")
     private BigDecimal minLoanPrincipal;
     private BigDecimal maxLoanPrincipal;
     private boolean isInterestRequired;
