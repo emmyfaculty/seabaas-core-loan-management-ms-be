@@ -111,20 +111,24 @@ public interface LoanRepository extends JpaRepository<LoanModel, UUID> {
     @Query("SELECT new com.bazaratech.seabaas.dto.LoanAccrualData(l.productName, l.loanId) FROM LoanModel l WHERE l.status = :status")
     List<LoanAccrualData> findByStatus(@Param("status") LoanStatus status);
 
-//    @Query(value = "SELECT a.lm_loan_account, b.lm_loan_id " +
+
+
+//    @Query(value = "SELECT a.lm_loan_account, a.lm_id, a.lm_interest_rate,  a.lm_currency, b.lm_id, b.lm_due_date " +
 //            "FROM lm_loan a " +
 //            "LEFT JOIN lm_loan_repayment_schedule b " +
-//            "ON a.lm_id = b.lm_loan_id", nativeQuery = true)
-//    List<Object[]> fetchLoanAndRepaymentDetails();
+//            "ON a.lm_id = b.lm_loan_id",
+//            countQuery = "SELECT COUNT(DISTINCT a.lm_id)FROM lm_loan a LEFT JOIN lm_loan_repayment_schedule b ON a.lm_id = b.lm_loan_id",
+//            nativeQuery = true)
+//    Page<Object[]> fetchLoanAndRepaymentDetails(Pageable pageable);
 
 
-    @Query(value = "SELECT a.lm_loan_account, a.lm_id, a.lm_interest_rate,  a.lm_currency, b.lm_id, b.lm_due_date " +
-            "FROM lm_loan a " +
-            "LEFT JOIN lm_loan_repayment_schedule b " +
-            "ON a.lm_id = b.lm_loan_id",
-            countQuery = "SELECT COUNT(DISTINCT a.lm_id)FROM lm_loan a LEFT JOIN lm_loan_repayment_schedule b ON a.lm_id = b.lm_loan_id",
+    @Query(value = "SELECT lm_loan_account, lm_id, lm_interest_rate, lm_currency FROM lm_loan",
+            countQuery = "SELECT COUNT(*) FROM lm_loan",
             nativeQuery = true)
     Page<Object[]> fetchLoanAndRepaymentDetails(Pageable pageable);
+
+
+
 
 
     @Query(value = "SELECT a.lm_loan_account, a.lm_id, a.lm_interest_rate, a.lm_currency " +
