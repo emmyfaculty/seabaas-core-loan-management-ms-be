@@ -719,7 +719,7 @@ public class CommonUtil {
         }
 
         try {
-            additionalFacilityDetailsRepo.findByRequestId(existingLoan.getLoanId())
+            additionalFacilityDetailsRepo.findByRequestId(existingLoan.getRequestId())
                     .forEach(additionalDetails -> loanResponse.setAdditionalFacilityDetails(additionalDetails));
         } catch (Exception e) {
             log.error("CommonUtil | getLoanResponseBodyDto | additionalFacilityDetailsRepo | Exception: {}", e.getLocalizedMessage());
