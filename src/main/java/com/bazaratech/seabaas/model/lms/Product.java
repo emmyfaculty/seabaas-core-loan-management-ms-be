@@ -59,6 +59,8 @@ public class Product {
     @Basic
     @Column(name = "MinLoanPrincipal")
     private BigDecimal minLoanPrincipal;
+    @Basic
+    @Column(name = "MaxLoanPrincipal")
     private BigDecimal maxLoanPrincipal;
     private boolean isInterestRequired;
     private boolean hasPenalty;
