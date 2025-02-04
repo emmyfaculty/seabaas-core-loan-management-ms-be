@@ -1533,17 +1533,29 @@ public class LoanRepaymentScheduleService {
         LoanModel loan = fetchLoan(loanInterestRateDto.getLoanAccount());
 
         BigDecimal oldInterestRate = loan.getInterestRate();
-        ProductResponseDto productResponseDto = retrieveProductCreditFactoryDetails.retrieveProductDetails(loan.getProductId());
+        BigDecimal newInterestRate = loanInterestRateDto.getInterestRate();
 
-        if (!isProductActive(productResponseDto)) {
-            log.warn("Product is inactive for loan account: {}", loan.getLoanAccount());
-            return;
-        }
+        validateMaxProductInterestLimit(loan, newInterestRate);
         updateLoanInterestRate(loan,  loanInterestRateDto.getInterestRate());
         log.info("Loan found for account: {}, Current Interest Rate: {}%, old interest rate {}%", loan.getLoanAccount(), loan.getInterestRate(), oldInterestRate);
         processRepaymentSchedule(loan);
 //        logInterestRateHistory(loan, oldInterestRate);
         log.info("Logged interest rate change for loan account: {}", loan.getLoanAccount());
+    }
+
+    private void validateMaxProductInterestLimit(LoanModel loan, BigDecimal newInterestRate){
+
+            ProductResponseDto productResponseDto = retrieveProductCreditFactoryDetails.retrieveProductDetails(loan.getProductId());
+
+            if (!isProductActive(productResponseDto)) {
+                log.warn("Product is inactive for loan account: {}", loan.getLoanAccount());
+                throw new BadRequestException("Product is inactive for loan account:");
+            }
+            if (!isInterestRateValid(newInterestRate, productResponseDto.getResponseData().getMaxInterestRate())) {
+                log.warn("Interest rate update failed for loan account: {}. New rate {}% exceeds max allowed {}% for product",
+                        loan.getLoanAccount(),newInterestRate, productResponseDto.getResponseData().getMaxInterestRate());
+                throw new BadRequestException("Interest rate update failed for loan account");
+            }
     }
 
     private boolean isProductActive(ProductResponseDto productResponseDto) {
@@ -1682,6 +1694,7 @@ public class LoanRepaymentScheduleService {
                 continue;  // Skip this loan if not found
             }
 
+            validateMaxProductInterestLimit(loan, loanInterestRateDto.getInterestRate());
             processAndLogInterestRateUpdate(loan, loanInterestRateDto);
         }
         log.info("Bulk interest rate update completed for {} loan accounts", loanInterestRateDtos.size());
