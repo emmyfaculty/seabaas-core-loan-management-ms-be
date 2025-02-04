@@ -77,6 +77,8 @@ public class Product {
     @Basic
     @Column(name = "CustomerCategory")
     private String customerCategory;
+    @Basic
+    @Column(name = "AllMultipleReq")
     private boolean allowMultipleReq;
     private boolean isDraft;
     private boolean isActive;
