@@ -86,8 +86,7 @@ public class Product {
     @Basic
     @Column(name = "ProductCategoryId")
     private UUID productCategoryId;
-    private String productCategoryName;
-    private UUID productTypeId;
-    private String productTypeName;
+    @Basic
+    @Column(name = "PortfolioLimit")
     private String portfolioLimit;
 }
