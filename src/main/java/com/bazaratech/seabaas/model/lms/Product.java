@@ -1,4 +1,58 @@
 package com.bazaratech.seabaas.model.lms;
 
+import com.bazaratech.seabaas.enums.LoanTenorPeriod;
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+import jakarta.persistence.*;
+import lombok.AllArgsConstructor;
+import lombok.Getter;
+import lombok.NoArgsConstructor;
+import lombok.Setter;
+import org.hibernate.annotations.GenericGenerator;
+
+import java.math.BigDecimal;
+import java.time.LocalDateTime;
+import java.util.UUID;
+
+@Entity
+@Table(name = "cf_Product")
+@Getter
+@Setter
+@NoArgsConstructor
+@AllArgsConstructor
+@JsonIgnoreProperties(ignoreUnknown = true)
 public class Product {
+    @Id
+    @Basic(optional = false)
+    @Lob
+    @GeneratedValue(generator = "uuid2")
+    @GenericGenerator(name = "uuid2", strategy = "uuid2")
+    @Column(name = "Id", columnDefinition = "BINARY(16)")
+    private UUID id;
+    private String name;
+    private String description;
+    private String code;
+    private String currency;
+    private UUID currencyId;
+    private double maxLoanTenure;
+    private double minLoanTenure;
+    private LoanTenorPeriod maxLoanTenurePeriod;
+    private LoanTenorPeriod minLoanTenurePeriod;
+    private BigDecimal minLoanPrincipal;
+    private BigDecimal maxLoanPrincipal;
+    private boolean isInterestRequired;
+    private boolean hasPenalty;
+    private BigDecimal minInterestRate;
+    private BigDecimal maxInterestRate;
+    private String customerCategory;
+    private boolean allowMultipleReq;
+    private boolean isDraft;
+    private boolean isActive;
+    private LocalDateTime dateCreated;
+    private LocalDateTime lastModifiedDate;
+    private boolean isDeleted;
+    private UUID productCategoryId;
+    private String productCategoryName;
+    private UUID productTypeId;
+    private String productTypeName;
+    private String portfolioLimit;
 }
