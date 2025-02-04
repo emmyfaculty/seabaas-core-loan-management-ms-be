@@ -28,7 +28,12 @@ public class Product {
     @GenericGenerator(name = "uuid2", strategy = "uuid2")
     @Column(name = "Id", columnDefinition = "BINARY(16)")
     private UUID id;
+
+    @Basic
+    @Column(name = "Name")
     private String name;
+
+
     private String description;
     private String code;
     private String currency;
