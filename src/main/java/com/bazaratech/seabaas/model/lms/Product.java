@@ -38,6 +38,8 @@ public class Product {
     @Basic
     @Column(name = "Code")
     private String code;
+    @Basic
+    @Column(name = "Currency")
     private String currency;
     private UUID currencyId;
     private double maxLoanTenure;
