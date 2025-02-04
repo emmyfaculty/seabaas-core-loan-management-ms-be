@@ -80,11 +80,11 @@ public class Product {
     @Basic
     @Column(name = "AllMultipleReq")
     private boolean allowMultipleReq;
-    private boolean isDraft;
+    @Basic
+    @Column(name = "IsActive")
     private boolean isActive;
-    private LocalDateTime dateCreated;
-    private LocalDateTime lastModifiedDate;
-    private boolean isDeleted;
+    @Basic
+    @Column(name = "ProductCategoryId")
     private UUID productCategoryId;
     private String productCategoryName;
     private UUID productTypeId;
