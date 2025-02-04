@@ -65,6 +65,8 @@ public class Product {
     @Basic
     @Column(name = "IsInterestRequired")
     private boolean isInterestRequired;
+    @Basic
+    @Column(name = "HasPenalty")
     private boolean hasPenalty;
     private BigDecimal minInterestRate;
     private BigDecimal maxInterestRate;
