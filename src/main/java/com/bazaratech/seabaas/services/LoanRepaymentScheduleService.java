@@ -1547,6 +1547,9 @@ public class LoanRepaymentScheduleService {
 
             ProductResponseDto productResponseDto = retrieveProductCreditFactoryDetails.retrieveProductDetails(loan.getProductId());
 
+            System.out.println("product data: "+ productResponseDto.getResponseData());
+            log.info("Product dto {}", productResponseDto.getResponseData());
+
             if (!isProductActive(productResponseDto)) {
                 log.warn("Product is inactive for loan account: {}", loan.getLoanAccount());
                 throw new BadRequestException("Product is inactive for loan account:");
