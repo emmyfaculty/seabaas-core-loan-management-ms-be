@@ -719,8 +719,20 @@ public class CommonUtil {
         }
 
         try {
-            additionalFacilityDetailsRepo.findByRequestId(existingLoan.getRequestId())
-                    .forEach(additionalDetails -> loanResponse.setAdditionalFacilityDetails(additionalDetails));
+            if(existingLoan.getIsLoanDraft() != null){
+                Optional<AdditionalFacilityDetailsModel> additionalFacilityOpt = additionalFacilityDetailsRepo.findByLoanIdOpt(existingLoan.getLoanId());
+                if(additionalFacilityOpt.isPresent()){
+                    AdditionalFacilityDetailsModel additionalFacility = additionalFacilityOpt.get();
+                    log.info("Additional Details found. Facility ID: {}", additionalFacility.getFacilityId());
+                    loanResponse.setAdditionalFacilityDetails(additionalFacility);
+                }else{
+                    log.warn("No Additional Facility Details found for Loan ID: {}", existingLoan.getLoanId());
+                }
+
+            }else {
+                log.warn("Loan Id is null");
+            }
+
         } catch (Exception e) {
             log.error("CommonUtil | getLoanResponseBodyDto | additionalFacilityDetailsRepo | Exception: {}", e.getLocalizedMessage());
         }
@@ -1989,7 +2001,7 @@ public class CommonUtil {
                 ResponseEntity<AccountUpdateResponseDto> response = accountManagementClient
                         .updateAccount(accountUpdateRequestDto, accessToken);
 
-                // set account to complete closure        
+                // set account to complete closure
                 AccountClosureRequestDto accountClosureRequestDto = new AccountClosureRequestDto();
                 accountClosureRequestDto.setAccountNo(loanAccount);
                 accountClosureRequestDto.setLastModifiedBy(account.getApprovedBy());
