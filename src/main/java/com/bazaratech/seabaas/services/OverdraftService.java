@@ -1398,11 +1398,13 @@ public class OverdraftService {
         List<TransactionJournalDto.DebitEntries> debitEntries = new ArrayList<>();
 
         try {
+
+            String branchCode = commonUtil.getUserAndBranchCodeUsingOverDraftApprovedById(overdraft);
             // get loan product accounting entry details
             ProductResponseDto productResponseDto = productDetails.retrieveProductDetails(overdraft.getProductId());
             Optional<AccountingEntryDto> accountingEntry = CommonUtil.findAccountingEntryByEventName(
                     productResponseDto.getResponseData().getAccountingEntries(),
-                    AccountEventEnum.InterestRepayment);
+                    AccountEventEnum.InterestAccrual);
 
             if (accountingEntry.isEmpty()) {
                 log.error("Overdraft Repayment | Accounting entry not found");
@@ -1411,9 +1413,12 @@ public class OverdraftService {
 
             // no need to check for the debit ledger cos debit is from the customers account
             accountingEntry.get().getAccountingEntryLedgers().forEach(ledger -> {
-                if (ledger.getType().equalsIgnoreCase("Credit")) {
+                Optional<String> accountNumberOpt = commonUtil.getAccountNumberFromAccountTable(ledger.getAccountNumber(), branchCode);
+                // Use the retrieved account number or fallback to ledger account number
+                String ledgerAccountNumber = accountNumberOpt.orElse(ledger.getAccountNumber());
+                if (ledger.getType().equalsIgnoreCase("Debit")) {
                     CreditEntries creditEntry = CreditEntries.builder()
-                            .creditAccountNumber(ledger.getAccountNumber())
+                            .creditAccountNumber(ledgerAccountNumber)
                             .creditNarration(String.format("Overdraft Interest Repayment - Loan: %s - Loan Ref: %s",
                                     overdraft.getProductName(), overdraft.getAccountNumber()))
                             .creditAmount(roundBigDecimalAmount(amount))
@@ -1462,12 +1467,90 @@ public class OverdraftService {
         }
     }
 
-    private void postJournalPenaltyRepayment(OverdraftContractModel overdraft, BigDecimal amount, LocalDate coreBankingDate) throws Exception {
+    private void postJournalInterestRepaymentOld(OverdraftContractModel overdraft, BigDecimal amount, LocalDate coreBankingDate) throws Exception {
 
         List<TransactionJournalDto.CreditEntries> creditEntries = new ArrayList<>();
         List<TransactionJournalDto.DebitEntries> debitEntries = new ArrayList<>();
 
         try {
+
+            String branchCodeOfApprover = commonUtil.getUserAndBranchCodeUsingOverDraftApprovedById(overdraft);
+            // get loan product accounting entry details
+            ProductResponseDto productResponseDto = productDetails.retrieveProductDetails(overdraft.getProductId());
+            Optional<AccountingEntryDto> accountingEntry = CommonUtil.findAccountingEntryByEventName(
+                    productResponseDto.getResponseData().getAccountingEntries(),
+                    AccountEventEnum.InterestRepayment);
+
+            if (accountingEntry.isEmpty()) {
+                log.error("Overdraft Repayment | Accounting entry not found");
+                return;
+            }
+
+            // no need to check for the debit ledger cos debit is from the customers account
+            accountingEntry.get().getAccountingEntryLedgers().forEach(ledger -> {
+                Optional<String> accountNumberOpt = commonUtil.getAccountNumberFromAccountTable(ledger.getAccountNumber(), branchCodeOfApprover);
+                // Use the retrieved account number or fallback to ledger account number
+                String ledgerAccountNumber = accountNumberOpt.orElse(ledger.getAccountNumber());
+                if (ledger.getType().equalsIgnoreCase("Credit")) {
+                    CreditEntries creditEntry = CreditEntries.builder()
+                            .creditAccountNumber(ledgerAccountNumber)
+                            .creditNarration(String.format("Overdraft Interest Repayment - Loan: %s - Loan Ref: %s",
+                                    overdraft.getProductName(), overdraft.getAccountNumber()))
+                            .creditAmount(roundBigDecimalAmount(amount))
+                            .build();
+
+                    creditEntries.add(creditEntry);
+
+                    DebitEntries debitEntry = DebitEntries.builder()
+                            .debitAccountNumber(overdraft.getAccountNumber())
+                            .debitNarration(String.format("Overdraft Interest Repayment - Loan: %s - Loan Ref: %s",
+                                    overdraft.getProductName(), overdraft.getAccountNumber()))
+                            .debitAmount(roundBigDecimalAmount(amount))
+                            .build();
+
+                    debitEntries.add(debitEntry);
+                }
+            });
+
+            TransactionJournalDto transactionJournalDto = TransactionJournalDto.builder()
+                    .requestId(UUID.randomUUID().toString())
+                    .initiatedBy(SYSTEM_NAME)
+                    .approvedBy(SYSTEM_NAME)
+                    .transactionCategory(TRANSACTION_CATEGORY)
+                    .loanContractId(overdraft.getAccountNumber())
+                    .transactionSource(TRANSACTION_SOURCE)
+                    .transactionSubSource(TRANSACTION_SUBSOURCE)
+                    .initiatedByBranchCode(branchCode)
+                    .approvedByBranchCode(branchCode)
+                    .thirdPartySource(SYSTEM_NAME)
+                    .currencyCode(overdraft.getCurrency())
+                    .approvedDate(getUTCDateTimeStamp())
+                    .initiatedDate(getUTCDateTimeStamp())
+                    .valueDate(getUTCDateTimeStamp())
+                    .isFuture(false)
+                    .isCrossCurrency(false)
+                    .creditEntries(creditEntries)
+                    .debitEntries(debitEntries)
+                    .build();
+
+            JournalResponseStatus response = loanDisbursementService.postJournalEntry(transactionJournalDto);
+            log.info("Overdraft Creation | Overdraft Interest Repayment journal posted | ", response);
+
+        } catch (Exception e) {
+            log.error("Overdraft Creation | Overdraft Interest Repayment journal  | " + amount + " ", e);
+            throw e;
+        }
+    }
+
+
+    private void postJournalPenaltyRepaymentOld(OverdraftContractModel overdraft, BigDecimal amount, LocalDate coreBankingDate) throws Exception {
+
+        List<TransactionJournalDto.CreditEntries> creditEntries = new ArrayList<>();
+        List<TransactionJournalDto.DebitEntries> debitEntries = new ArrayList<>();
+
+        try {
+
+            String branchCodeOfApprover = commonUtil.getUserAndBranchCodeUsingOverDraftApprovedById(overdraft);
             // get loan product accounting entry details
             ProductResponseDto productResponseDto = productDetails.retrieveProductDetails(overdraft.getProductId());
             Optional<AccountingEntryDto> accountingEntry = CommonUtil.findAccountingEntryByEventName(
@@ -1481,9 +1564,14 @@ public class OverdraftService {
 
             // no need to check for the debit ledger cos debit is from the customers account
             accountingEntry.get().getAccountingEntryLedgers().forEach(ledger -> {
+
+                Optional<String> accountNumberOpt = commonUtil.getAccountNumberFromAccountTable(ledger.getAccountNumber(), branchCodeOfApprover);
+                // Use the retrieved account number or fallback to ledger account number
+                String ledgerAccountNumber = accountNumberOpt.orElse(ledger.getAccountNumber());
+
                 if (ledger.getType().equalsIgnoreCase("Credit")) {
                     CreditEntries creditEntry = CreditEntries.builder()
-                            .creditAccountNumber(ledger.getAccountNumber())
+                            .creditAccountNumber(ledgerAccountNumber)
                             .creditNarration(String.format("Overdraft Penal Charges - Product: %s - Account number: %s",
                                     overdraft.getProductName(), overdraft.getAccountNumber()))
                             .creditAmount(roundBigDecimalAmount(amount))
@@ -1531,6 +1619,84 @@ public class OverdraftService {
             throw e;
         }
     }
+
+    private void postJournalPenaltyRepayment(OverdraftContractModel overdraft, BigDecimal amount, LocalDate coreBankingDate) throws Exception {
+
+        List<TransactionJournalDto.CreditEntries> creditEntries = new ArrayList<>();
+        List<TransactionJournalDto.DebitEntries> debitEntries = new ArrayList<>();
+
+        try {
+
+            String branchCode = commonUtil.getUserAndBranchCodeUsingOverDraftApprovedById(overdraft);
+            // get loan product accounting entry details
+            ProductResponseDto productResponseDto = productDetails.retrieveProductDetails(overdraft.getProductId());
+            Optional<AccountingEntryDto> accountingEntry = CommonUtil.findAccountingEntryByEventName(
+                    productResponseDto.getResponseData().getAccountingEntries(),
+                    AccountEventEnum.PenaltyAccrual);
+
+            if (accountingEntry.isEmpty()) {
+                log.error("Overdraft Repayment | Accounting entry not found");
+                return;
+            }
+
+            // no need to check for the debit ledger cos debit is from the customers account
+            accountingEntry.get().getAccountingEntryLedgers().forEach(ledger -> {
+
+                Optional<String> accountNumberOpt = commonUtil.getAccountNumberFromAccountTable(ledger.getAccountNumber(), branchCode);
+                // Use the retrieved account number or fallback to ledger account number
+                String ledgerAccountNumber = accountNumberOpt.orElse(ledger.getAccountNumber());
+
+                if (ledger.getType().equalsIgnoreCase("Debit")) {
+                    CreditEntries creditEntry = CreditEntries.builder()
+                            .creditAccountNumber(ledgerAccountNumber)
+                            .creditNarration(String.format("Overdraft Penal Charges - Product: %s - Account number: %s",
+                                    overdraft.getProductName(), overdraft.getAccountNumber()))
+                            .creditAmount(roundBigDecimalAmount(amount))
+                            .build();
+
+                    creditEntries.add(creditEntry);
+
+                    DebitEntries debitEntry = DebitEntries.builder()
+                            .debitAccountNumber(overdraft.getAccountNumber())
+                            .debitNarration(String.format("Overdraft Penal Charges - Product: %s - Account number: %s",
+                                    overdraft.getProductName(), overdraft.getAccountNumber()))
+                            .debitAmount(roundBigDecimalAmount(amount))
+                            .build();
+
+                    debitEntries.add(debitEntry);
+                }
+            });
+
+            TransactionJournalDto transactionJournalDto = TransactionJournalDto.builder()
+                    .requestId(UUID.randomUUID().toString())
+                    .initiatedBy(SYSTEM_NAME)
+                    .approvedBy(SYSTEM_NAME)
+                    .transactionCategory(TRANSACTION_CATEGORY)
+                    .loanContractId(overdraft.getAccountNumber())
+                    .transactionSource(TRANSACTION_SOURCE)
+                    .transactionSubSource(TRANSACTION_SUBSOURCE)
+                    .initiatedByBranchCode(branchCode)
+                    .approvedByBranchCode(branchCode)
+                    .thirdPartySource(SYSTEM_NAME)
+                    .currencyCode(overdraft.getCurrency())
+                    .approvedDate(getUTCDateTimeStamp(1))
+                    .initiatedDate(getUTCDateTimeStamp(1))
+                    .valueDate(getUTCDateTimeStamp())
+                    .isFuture(false)
+                    .isCrossCurrency(false)
+                    .creditEntries(creditEntries)
+                    .debitEntries(debitEntries)
+                    .build();
+
+            JournalResponseStatus response = loanDisbursementService.postJournalEntry(transactionJournalDto);
+            log.info("Overdraft Creation | Overdraft Penalty Repayment journal posted | ", response);
+
+        } catch (Exception e) {
+            log.error("Overdraft Creation | Overdraft Penalty Repayment journal  | " + amount + " ", e);
+            throw e;
+        }
+    }
+
 
     private void postJournalInterestAccrual(OverdraftContractModel overdraft, BigDecimal amount) throws Exception {
 

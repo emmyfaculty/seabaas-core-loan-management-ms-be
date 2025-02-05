@@ -34,6 +34,8 @@ import java.util.concurrent.atomic.AtomicReference;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
+import com.bazaratech.seabaas.client.user.*;
+import com.bazaratech.seabaas.repository.cams.AccountsRepository;
 import org.apache.commons.lang3.StringUtils;
 import org.jetbrains.annotations.Nullable;
 import org.json.JSONObject;
@@ -76,10 +78,6 @@ import com.bazaratech.seabaas.client.customer.management.ProfileDto;
 import com.bazaratech.seabaas.client.dms.CollateralDocumentsClient;
 import com.bazaratech.seabaas.client.dms.CollateralResponseWrapper;
 import com.bazaratech.seabaas.client.product.RetrieveProductCreditFactoryDetails;
-import com.bazaratech.seabaas.client.user.DecodeDto;
-import com.bazaratech.seabaas.client.user.RetrieveAllUsersByPermissionService;
-import com.bazaratech.seabaas.client.user.RetrieveUserDetailsService;
-import com.bazaratech.seabaas.client.user.UserProfileDto;
 import com.bazaratech.seabaas.configs.PropConfigs;
 import com.bazaratech.seabaas.dto.AccountingEntryDto;
 import com.bazaratech.seabaas.dto.LoanDto;
@@ -213,6 +211,8 @@ public class CommonUtil {
     private final EmailNotificationsRepository emailNotificationsRepository;
     private final ConsumedPortfolioRepo consumedPortfolioRepo;
     private final AccountManagementClient accountManagementClient;
+    private final RetrieveAllUsersByUserIdsService retrieveAllUsersByUserIdsService;
+    private final AccountsRepository accountsRepository;
 
     public static Double formatValueToDecimalPrecision(BigDecimal value, String decimalPattern) {
         DecimalFormat decimalFormat = new DecimalFormat(decimalPattern);
@@ -719,8 +719,20 @@ public class CommonUtil {
         }
 
         try {
-            additionalFacilityDetailsRepo.findByRequestId(existingLoan.getLoanId())
-                    .forEach(additionalDetails -> loanResponse.setAdditionalFacilityDetails(additionalDetails));
+            if(existingLoan.getIsLoanDraft() != null){
+                Optional<AdditionalFacilityDetailsModel> additionalFacilityOpt = additionalFacilityDetailsRepo.findByLoanIdOpt(existingLoan.getLoanId());
+                if(additionalFacilityOpt.isPresent()){
+                    AdditionalFacilityDetailsModel additionalFacility = additionalFacilityOpt.get();
+                    log.info("Additional Details found. Facility ID: {}", additionalFacility.getFacilityId());
+                    loanResponse.setAdditionalFacilityDetails(additionalFacility);
+                }else{
+                    log.warn("No Additional Facility Details found for Loan ID: {}", existingLoan.getLoanId());
+                }
+
+            }else {
+                log.warn("Loan Id is null");
+            }
+
         } catch (Exception e) {
             log.error("CommonUtil | getLoanResponseBodyDto | additionalFacilityDetailsRepo | Exception: {}", e.getLocalizedMessage());
         }
@@ -1989,7 +2001,7 @@ public class CommonUtil {
                 ResponseEntity<AccountUpdateResponseDto> response = accountManagementClient
                         .updateAccount(accountUpdateRequestDto, accessToken);
 
-                // set account to complete closure        
+                // set account to complete closure
                 AccountClosureRequestDto accountClosureRequestDto = new AccountClosureRequestDto();
                 accountClosureRequestDto.setAccountNo(loanAccount);
                 accountClosureRequestDto.setLastModifiedBy(account.getApprovedBy());
@@ -2067,5 +2079,21 @@ public class CommonUtil {
         } catch (Exception ex) {
             log.error("Error processing loan performance classifications", ex);
         }
+    }
+
+    public String getUserAndBranchCodeUsingOverDraftApprovedById(OverdraftContractModel overdraftContractModel) {
+        String token = CommonUtil.getCurrentUserToken();
+        UserProfileDto[] userProfileDtos = retrieveAllUsersByUserIdsService.fetchAllUsersByUsersIds(String.valueOf(overdraftContractModel.getApprovedById()), token);
+        if (userProfileDtos != null && userProfileDtos.length > 0) {
+            UserProfileDto userProfile = userProfileDtos[0]; // Get the first user
+            if (userProfile.getBranch_code() != null) {
+                return CommonUtil.extractBranchCode(userProfile.getBranch_code().toString());
+            }
+        }
+        return null;
+    }
+
+    public Optional<String> getAccountNumberFromAccountTable(String accountNo, String branchCode){
+        return accountsRepository.findAccountNumberByReplicatedFromAndBranchCode(accountNo, branchCode);
     }
 }
