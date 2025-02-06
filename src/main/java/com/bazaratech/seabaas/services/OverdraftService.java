@@ -1413,7 +1413,7 @@ public class OverdraftService {
 
             // no need to check for the debit ledger cos debit is from the customers account
             accountingEntry.get().getAccountingEntryLedgers().forEach(ledger -> {
-                Optional<String> accountNumberOpt = commonUtil.getAccountNumberFromAccountTable(ledger.getAccountNumber(), branchCode);
+                Optional<String> accountNumberOpt = (branchCode == null) ? Optional.of(ledger.getAccountNumber()) : commonUtil.getAccountNumberFromAccountTable(ledger.getAccountNumber(), branchCode);
                 // Use the retrieved account number or fallback to ledger account number
                 String ledgerAccountNumber = accountNumberOpt.orElse(ledger.getAccountNumber());
                 if (ledger.getType().equalsIgnoreCase("Debit")) {
@@ -1488,7 +1488,7 @@ public class OverdraftService {
 
             // no need to check for the debit ledger cos debit is from the customers account
             accountingEntry.get().getAccountingEntryLedgers().forEach(ledger -> {
-                Optional<String> accountNumberOpt = commonUtil.getAccountNumberFromAccountTable(ledger.getAccountNumber(), branchCodeOfApprover);
+                Optional<String> accountNumberOpt = (branchCodeOfApprover == null) ? Optional.of(ledger.getAccountNumber()) : commonUtil.getAccountNumberFromAccountTable(ledger.getAccountNumber(), branchCodeOfApprover);
                 // Use the retrieved account number or fallback to ledger account number
                 String ledgerAccountNumber = accountNumberOpt.orElse(ledger.getAccountNumber());
                 if (ledger.getType().equalsIgnoreCase("Credit")) {
@@ -1565,7 +1565,7 @@ public class OverdraftService {
             // no need to check for the debit ledger cos debit is from the customers account
             accountingEntry.get().getAccountingEntryLedgers().forEach(ledger -> {
 
-                Optional<String> accountNumberOpt = commonUtil.getAccountNumberFromAccountTable(ledger.getAccountNumber(), branchCodeOfApprover);
+                Optional<String> accountNumberOpt = (branchCodeOfApprover == null) ? Optional.of(ledger.getAccountNumber()) : commonUtil.getAccountNumberFromAccountTable(ledger.getAccountNumber(), branchCodeOfApprover);
                 // Use the retrieved account number or fallback to ledger account number
                 String ledgerAccountNumber = accountNumberOpt.orElse(ledger.getAccountNumber());
 
@@ -1641,8 +1641,7 @@ public class OverdraftService {
 
             // no need to check for the debit ledger cos debit is from the customers account
             accountingEntry.get().getAccountingEntryLedgers().forEach(ledger -> {
-
-                Optional<String> accountNumberOpt = commonUtil.getAccountNumberFromAccountTable(ledger.getAccountNumber(), branchCode);
+                Optional<String> accountNumberOpt = (branchCode == null) ? Optional.of(ledger.getAccountNumber()) : commonUtil.getAccountNumberFromAccountTable(ledger.getAccountNumber(), branchCode);
                 // Use the retrieved account number or fallback to ledger account number
                 String ledgerAccountNumber = accountNumberOpt.orElse(ledger.getAccountNumber());
 
