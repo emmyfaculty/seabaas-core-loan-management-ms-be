@@ -36,7 +36,7 @@ public class TransactionResponseBodyDto {
         private BigDecimal clearedBalanceAfterTran;
         private BigDecimal unClearedBalanceAfterTran;
         private String currencyCode;
-        private UUID requestId;
+        private String requestId;
         private boolean isPosted;
         private String valueDate;
     }

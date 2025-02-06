@@ -933,9 +933,10 @@ public class EODOverdraftService {
 
                                 BigDecimal penaltyOverdraftPrincipal = closingOverdraftBalance.subtract(accountRetrieverResponseDto.getValue().getOverDraftLimit());
 
+                                log.info("eodDate: {}, dueDate: {}", eodDate, overdraftSession.getDueDate());
 
                                 // Calculate penal interest if loan is overdue
-                                if(eodDate.isAfter(overdraftSession.getDueDate()) || penaltyOverdraftPrincipal.compareTo(BigDecimal.ZERO) > 0) {
+                                if (eodDate != null && overdraftSession.getDueDate() != null && (eodDate.isAfter(overdraftSession.getDueDate()) || penaltyOverdraftPrincipal.compareTo(BigDecimal.ZERO) > 0)) {
                                 //if (eodDate.isAfter(overdraftContract.getExpiryDate())) {
 
                                         if (overdraftContract.getPenalRate() != null && overdraftContract
@@ -1151,7 +1152,7 @@ public class EODOverdraftService {
 
                         accountingEntry.get().getAccountingEntryLedgers().forEach(ledger -> {
 
-                                Optional<String> accountNumberOpt = commonUtil.getAccountNumberFromAccountTable(ledger.getAccountNumber(), branchCode);
+                                Optional<String> accountNumberOpt = (branchCode == null) ? Optional.of(ledger.getAccountNumber()) : commonUtil.getAccountNumberFromAccountTable(ledger.getAccountNumber(), branchCode);
 
                                 // Use the retrieved account number or fallback to ledger account number
                                 String ledgerAccountNumber = accountNumberOpt.orElse(ledger.getAccountNumber());
@@ -1236,7 +1237,7 @@ public class EODOverdraftService {
 
                         accountingEntry.get().getAccountingEntryLedgers().forEach(ledger -> {
 
-                                Optional<String> accountNumberOpt = commonUtil.getAccountNumberFromAccountTable(ledger.getAccountNumber(), branchCode);
+                                Optional<String> accountNumberOpt = (branchCode == null) ? Optional.of(ledger.getAccountNumber()) : commonUtil.getAccountNumberFromAccountTable(ledger.getAccountNumber(), branchCode);
 
                                 // Use the retrieved account number or fallback to ledger account number
                                 String ledgerAccountNumber = accountNumberOpt.orElse(ledger.getAccountNumber());
