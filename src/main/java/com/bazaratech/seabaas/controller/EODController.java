@@ -181,33 +181,6 @@ public class EODController {
     }
 
 
-    @PostMapping(value = "/run/test", consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
-    public ResponseEntity<EODResponseDto> runEodAccrualServiceTest(
-//            @RequestHeader("Authorization") String authorizationHeader,
-            @RequestBody @Valid List<EODRunTriggerDto> eodRequestDto) {
-
-        HttpServletRequest httpServletRequest = CommonUtil.getCurrentHttpServletRequest();
-
-        Map<String, String> loanMap = new HashMap<>();
-
-        long loansForInterestAccrual = loanRepository.countLoansByStatus(LoanStatus.DISBURSED);
-        long loansDueForRepaymentCount = loanRepaymentScheduleRepository.countAllUnpaidSchedules();
-        long activeOverdraftContractsCount = overdraftContractRepository
-                .countAllByStatus(OverdraftContractStatus.ACTIVE);
-
-        eodInterestAndPenalAccrualService.processEODAccrualInterest(eodRequestDto);
-        // eodService.runNewEODService(httpServletRequest, loanMap, eodRequestDto);
-
-        EODResponseDto eodResponseDto = new EODResponseDto();
-        eodResponseDto.setAccrualCount(loansForInterestAccrual);
-        eodResponseDto.setRepaymentCount(loansDueForRepaymentCount);
-        eodResponseDto.setOverdraftCount(activeOverdraftContractsCount);
-        eodResponseDto.setMessage("EOD Started");
-
-        return ResponseEntity.ok(eodResponseDto);
-
-    }
-
     /**
      * Defines the endpoint to fetch all accruals
      * @param httpServletRequest

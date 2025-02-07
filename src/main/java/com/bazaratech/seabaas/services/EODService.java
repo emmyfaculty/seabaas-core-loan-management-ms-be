@@ -88,6 +88,7 @@ public class EODService {
         private final CommonUtil commonUtil;
         private final ProducerTemplate producerTemplate;
         private final CamelContext camelContext;
+        private final EodInterestAndPenalAccrualService eodInterestAndPenalAccrualService;
 
         private final LoanCobDateRepository loanCobDateRepository;
 
@@ -126,12 +127,13 @@ public class EODService {
 
 
 
-//                        if(eodRunTriggerLoanAccrual != null) {
+                        if(eodRunTriggerLoanAccrual != null) {
+                                eodInterestAndPenalAccrualService.processEODAccrualInterest(eodRequestDto);
 //                                startInterestAccrualProcessing(eodRunTriggerLoanAccrual, inMemoryProductCache, eodRequestDto);
-//                        }
+                        }
 
                         //Return disbursed loans
-                        List<LoanModel> disbursedLoans = eodRunTriggerLoanAccrual != null ? loanRepository.findAllByStatus(LoanStatus.DISBURSED) : null;
+//                        List<LoanModel> disbursedLoans = eodRunTriggerLoanAccrual != null ? loanRepository.findAllByStatus(LoanStatus.DISBURSED) : null;
 
                         List<OverdraftContractModel> activeOverdraftContracts = eodRunTriggerOverdraftCapitalization != null || eodRunTriggerOverdraftAccrual != null ? overdraftContractRepository.findAllByStatus(OverdraftContractStatus.ACTIVE) : null;
 
@@ -143,13 +145,15 @@ public class EODService {
                         CompletableFuture<Void> overdraftInterestAccrual = null;
 
 
-                        if (eodRunTriggerLoanAccrual != null) {
-                                loanInterestAccrual = CompletableFuture.runAsync(() -> {
-                                        eodInterestAccrualService.processInterestAccrualForDisbursedLoansPerProduct(disbursedLoans, eodRunTriggerLoanAccrual, inMemoryProductCache, false);
-                                }, alternateAsyncExecutor).exceptionally(ex -> {
-                                        return null;
-                                });
-                        }
+
+
+//                        if (eodRunTriggerLoanAccrual != null) {
+//                                loanInterestAccrual = CompletableFuture.runAsync(() -> {
+//                                        eodInterestAccrualService.processInterestAccrualForDisbursedLoansPerProduct(disbursedLoans, eodRunTriggerLoanAccrual, inMemoryProductCache, false);
+//                                }, alternateAsyncExecutor).exceptionally(ex -> {
+//                                        return null;
+//                                });
+//                        }
 
                         if (eodRunTriggerOverdraftAccrual != null) {
                                 overdraftInterestAccrual = CompletableFuture.runAsync(() -> {

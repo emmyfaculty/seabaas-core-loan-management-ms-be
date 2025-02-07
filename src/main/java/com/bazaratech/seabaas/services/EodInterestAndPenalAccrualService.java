@@ -104,7 +104,6 @@ public class EodInterestAndPenalAccrualService {
                     log.warn("EOD request DTO list is null or empty. Nothing to process.");
                     return "No EOD requests";
                 }
-
                 EODRunTriggerDto triggerDto = eodRequestDto.get(0);
                 String loanId = triggerDto.getLoanId();
 
@@ -115,18 +114,10 @@ public class EodInterestAndPenalAccrualService {
                     Pageable pageable = PageRequest.of(page, batchSize);
 
                     Page<LoanModel> loanPage;
-                    // Check if loanId is non-null AND not an empty string
                     if (loanId != null && !loanId.trim().isEmpty()) {
-                        loanPage = loanRepository.findAllByStatusAndIdPaginated(
-                                LoanStatus.DISBURSED,
-                                UUID.fromString(loanId),
-                                pageable
-                        );
+                        loanPage = loanRepository.findAllByStatusAndIdPaginated(LoanStatus.DISBURSED, UUID.fromString(loanId), pageable);
                     } else {
-                        loanPage = loanRepository.findAllByStatusPaginated(
-                                LoanStatus.DISBURSED,
-                                pageable
-                        );
+                        loanPage = loanRepository.findAllByStatusPaginated(LoanStatus.DISBURSED, pageable);
                     }
 
                     log.info("Processing page number: {}", page + 1);
@@ -135,16 +126,11 @@ public class EodInterestAndPenalAccrualService {
                         log.info("No more loan records to process. Exiting pagination loop.");
                         break;
                     }
-
-                    processAccrualInterest(
-                            triggerDto,
-                            loanPage.getTotalElements(),
-                            loanPage.getContent()
-                    );
+                    processAccrualInterest(triggerDto, loanPage.getTotalElements(), loanPage.getContent());
 
                     page++;
                     if (!loanPage.hasNext()) {
-                        log.info("No more pages available. Stopping pagination.");
+                        log.info("No more pages available. Stopping pagination. {}", page);
                         break;
                     }
                 }
@@ -201,10 +187,8 @@ public class EodInterestAndPenalAccrualService {
     private void processAccrualInterest(EODRunTriggerDto eodRunTriggerDto, long loansForInterestAccrualCount, List<LoanModel> loanModels) {
         EODLogDataDto eodLogDataDtoTemplate = initializeEODActivityLogging(eodRunTriggerDto, loansForInterestAccrualCount, EOD_CUSTOMER_LOAN_ACCRUALS);
         EODLogDataDto eodLogDataDto = createEODLogDataFromTemplate(eodLogDataDtoTemplate);
-
         for (LoanModel loan : loanModels) {
             log.info("processing load id {}", loan.getLoanId());
-
             List<LoanRepaymentScheduleModel> loanRepaymentSchedules = loanRepaymentScheduleRepository.findAllUnpaidSchedulesIncludeNotDueAndPartiallyPaidByLoanId(loan.getLoanId());
             log.info("Fetch loanRepaymentSchedules: count {} loanID {}", loanRepaymentSchedules.size(), loan.getLoanId());
             if (!loanRepaymentSchedules.isEmpty() && loanRepaymentSchedules.stream().anyMatch(schedule -> schedule.getScheduleStartDate() == null)) {
@@ -214,18 +198,17 @@ public class EodInterestAndPenalAccrualService {
                 commonUtil.closePaidOffLoans(loan.getLoanId(), loan.getLoanAccount());
             }
 
-            processInterestAccrued(loan, loanRepaymentSchedules, eodLogDataDtoTemplate);
-            processLoanRepaymentScheduleAndPenalty(loan, loanRepaymentSchedules, eodRunTriggerDto, eodLogDataDtoTemplate);
+            processInterestAccrued(loan, loanRepaymentSchedules, eodRunTriggerDto, eodLogDataDtoTemplate);
+//            processLoanRepaymentScheduleAndPenalty(loan, loanRepaymentSchedules, eodRunTriggerDto, eodLogDataDtoTemplate);
         }
     }
 
-
-
-    private void processInterestAccrued(LoanModel loan, List<LoanRepaymentScheduleModel> loanRepaymentSchedules, EODLogDataDto eodLogDataDtoTemplate) {
+    private void processInterestAccrued(LoanModel loan, List<LoanRepaymentScheduleModel> loanRepaymentSchedules, EODRunTriggerDto eodRunTriggerDto, EODLogDataDto eodLogDataDtoTemplate) {
         List<InterestAccrualResult> interestAccrualResults = new ArrayList<>();
         try {
+
             boolean exists = eodAccrualRecordRepository.existsByLoanIdAndAccrualDate(loan.getLoanId(), eodLogDataDtoTemplate.getCobDate());
-            log.info("eodAccrualRecordRepository.existsByLoanIdAndAccrualDate" + String.valueOf(exists));
+
             if (!exists) {
                 InterestAccrualResult interestAccrualResult = calculateInterestAccruedPerContract(loan, loanRepaymentSchedules, false, eodLogDataDtoTemplate);
                 if (interestAccrualResult != null && interestAccrualResult.getEodLogDataDto() != null) {
@@ -236,12 +219,14 @@ public class EodInterestAndPenalAccrualService {
                     }
                     eodLogDataDtoTemplate.setHasActivityRunEnded(false);
                     eodLogDataDtoTemplate.setTimeStamp(LocalDateTime.now());
+                    log.info("processInterestAccrued (interestAccrualResult)" + objectMapper.writeValueAsString(interestAccrualResult) );
                     interestAccrualResults.add(interestAccrualResult);
-//                    postInterestAccrualForProduct(loan, eodRunTriggerDto, interestAccrualResults);
+                    postInterestAccrualForProduct(loan, eodRunTriggerDto, interestAccrualResults);
                 }
             } else {
                 log.info("Skipping duplicate interest accrual for loan {} on date {}", loan.getLoanId(), eodLogDataDtoTemplate.getCobDate());
             }
+            log.info("eodAccrualRecordRepository.existsByLoanIdAndAccrualDate" + String.valueOf(exists));
 
         } catch (Exception e) {
             log.error("Error executing EODInterestAccrualService | Error processing accrual for loan %s | {} | {}", loan.getLoanAccount(), CommonUtil.getStackTraceAsString(e, 4));
@@ -321,7 +306,7 @@ public class EodInterestAndPenalAccrualService {
         try {
             BigDecimal penaltyAccrualForProduct = penaltyAccrualResults.stream().map(PenaltyAccrualResult::getPenaltyAccrualAmount).filter(Objects::nonNull).reduce(BigDecimal.ZERO, BigDecimal::add);
 
-            Optional<ProductModel> productModel =  productRepository.findById(loanModel.getProductId());
+            Optional<ProductModel> productModel = productRepository.findById(loanModel.getProductId());
 
 
             if (productModel.isPresent() && penaltyAccrualForProduct.compareTo(BigDecimal.ZERO) > 0) {
@@ -365,10 +350,10 @@ public class EodInterestAndPenalAccrualService {
 
         try {
 //            Optional<AccountingEntryDto> accountingEntry = CommonUtil.findAccountingEntryByEventName(productResponseDto.getResponseData().getAccountingEntries(), AccountEventEnum.PenaltyAccrual);
-            Optional<AccountingEntryModel> accountingEntry =  accountEntryRepository.findByProductIdAndAccountEvent(productModel.getId(), AccountingEntryEvent.PENALTY_ACCRUAL.getValue());
+            Optional<AccountingEntryModel> accountingEntry = accountEntryRepository.findByProductIdAndAccountEvent(productModel.getId(), AccountingEntryEvent.PENALTY_ACCRUAL.getValue());
 
             if (accountingEntry.isPresent()) {
-                List<AccountingEntryLedgerModel> accountingEntryLedgerModelList =  accountEntryLedgerRepository.findAllByAccountingEntryId(accountingEntry.get().getId());
+                List<AccountingEntryLedgerModel> accountingEntryLedgerModelList = accountEntryLedgerRepository.findAllByAccountingEntryId(accountingEntry.get().getId());
 
                 accountingEntryLedgerModelList.forEach(ledger -> {
                     if (ledger.getType().equalsIgnoreCase("DEBIT")) {
@@ -402,24 +387,22 @@ public class EodInterestAndPenalAccrualService {
     }
 
 
-
     @Async
-    private void postInterestAccrualForProduct(LoanModel loanModel, EODRunTriggerDto eodRunTriggerDto,  List<InterestAccrualResult> interestAccrualResults) {
+    private void postInterestAccrualForProduct(LoanModel loanModel, EODRunTriggerDto eodRunTriggerDto, List<InterestAccrualResult> interestAccrualResults) {
         boolean[] journalPosted = {false};
 
+        long start = System.currentTimeMillis();
+
         try {
+
+            log.info("interestAccrualResults.get(0).getEodAccrualRecordModel() :  " + objectMapper.writeValueAsString(interestAccrualResults.get(0).getEodAccrualRecordModel()));
+
             BigDecimal interestAccrualForProduct = interestAccrualResults.stream().filter(result -> result != null && result.getEodAccrualRecordModel() != null && EODStatusEnum.Successful.equals(result.getEodAccrualRecordModel().getStatus())).map(InterestAccrualResult::getInterestAccrualAmount).reduce(BigDecimal.ZERO, BigDecimal::add);
-            System.out.println("interestAccrualResults response: " + objectMapper.writeValueAsString(interestAccrualResults));
-            System.out.println("interestAccrualForProduct response: " + interestAccrualForProduct);
+            log.info("interestAccrualResults response: " + objectMapper.writeValueAsString(interestAccrualResults));
+            log.info("interestAccrualForProduct response: " + loanModel + "========" + interestAccrualForProduct);
 
-//            ProductResponseDto productResponseDto = inMemoryProductCache.get(productId);
-
-            Optional<ProductModel> productModel =  productRepository.findById(loanModel.getProductId());
-
-
-            System.out.println("productResponseDto response: " + objectMapper.writeValueAsString(productModel));
-
-
+            Optional<ProductModel> productModel = productRepository.findById(loanModel.getProductId());
+            log.info("productResponseDto response==: " + loanModel.getProductId()  + "==" + objectMapper.writeValueAsString(productModel.get()));
 
             if (productModel.isPresent() && interestAccrualForProduct.compareTo(BigDecimal.ZERO) > 0) {
 
@@ -473,6 +456,7 @@ public class EodInterestAndPenalAccrualService {
             }
         }
 
+
     }
 
 
@@ -486,7 +470,6 @@ public class EodInterestAndPenalAccrualService {
         try {
             // calculate interest accured for the day
             log.info("EodActivitiesService | calculating Interest accrued for loan | Loan ID: {}", loan.getLoanId());
-
             EODAccrualRecordModel accrualRecordModel = eodAccrualRecordRepository.findLastSuccessfulEODAccrual(loan.getLoanId()).stream().findFirst().orElse(null);
             LocalDate accrualStartDate = accrualRecordModel != null ? accrualRecordModel.getAccrualDate() : loan.getLastEodDate() != null ? loan.getLastEodDate() : loan.getDisburseDate().toLocalDateTime().toLocalDate();
             LocalDate accrualDate = eodLogDataDto.getCobDate();
@@ -595,7 +578,10 @@ public class EodInterestAndPenalAccrualService {
 
                     scheduleForAccrual.setInterestAccrued(scheduleForAccrual.getInterestAccrued() != null ? scheduleForAccrual.getInterestAccrued().add(finalAccruedInterest) : finalAccruedInterest);
 
-                    return InterestAccrualResult.builder().interestAccrualAmount(finalAccruedInterest).eodLogDataDto(eodLogDataDto).eodAccrualRecordModel(eodAccrualRecord).loanRepaymentScheduleModel(scheduleForAccrual).loan(loan).build();
+                    return InterestAccrualResult.builder().interestAccrualAmount(finalAccruedInterest).eodLogDataDto(eodLogDataDto)
+                            .eodAccrualRecordModel(eodAccrualRecord)
+                            .loanRepaymentScheduleModel(scheduleForAccrual)
+                            .loan(loan).build();
 
                     // loanRepaymentScheduleRepository.save(scheduleForAccrual);
 
@@ -841,7 +827,7 @@ public class EodInterestAndPenalAccrualService {
 
         log.info("EodActivitiesService | productResponseDto | {}", objectMapper.writeValueAsString(productModel));
 
-        Optional<AccountingEntryModel> accountingEntry =  accountEntryRepository.findByProductIdAndAccountEvent(productModel.getId(), AccountingEntryEvent.INTEREST_ACCRUAL.getValue());
+        Optional<AccountingEntryModel> accountingEntry = accountEntryRepository.findByProductIdAndAccountEvent(productModel.getId(), AccountingEntryEvent.INTEREST_ACCRUAL.getValue());
 
         if (!accountingEntry.isPresent()) {
             log.error("EodActivitiesService | No accounting entry found for interest accrual | Product ID: {}", productModel.getName());
@@ -849,7 +835,7 @@ public class EodInterestAndPenalAccrualService {
             throw new LoanAccrualException(String.format("Interest Accrual failed - No accounting entries found for interest accrual: %s - Loan Ref: %s", productModel.getName()));
 
         }
-        List<AccountingEntryLedgerModel> accountingEntryLedgerModelList =  accountEntryLedgerRepository.findAllByAccountingEntryId(accountingEntry.get().getId());
+        List<AccountingEntryLedgerModel> accountingEntryLedgerModelList = accountEntryLedgerRepository.findAllByAccountingEntryId(accountingEntry.get().getId());
 
         accountingEntryLedgerModelList
                 // Filter for empty ledgers
@@ -885,22 +871,11 @@ public class EodInterestAndPenalAccrualService {
         JournalResponseStatus journalResponseStatus = null;
 
         try {
-            transactionJournalDto = TransactionJournalDto.builder()
-                    .requestId(UUID.randomUUID().toString())
-                    .initiatedBy(SYSTEM_NAME)
-                    .approvedBy(SYSTEM_NAME)
+            transactionJournalDto = TransactionJournalDto.builder().requestId(UUID.randomUUID().toString()).initiatedBy(SYSTEM_NAME).approvedBy(SYSTEM_NAME)
                     // .loanContractId(loan.getLoanId().toString())
-                    .transactionCategory(TRANSACTION_CATEGORY_SYSTEM)
-                    .transactionSource(TRANSACTION_SOURCE)
-                    .transactionSubSource(TRANSACTION_SUBSOURCE)
-                    .initiatedByBranchCode("HQ").approvedByBranchCode("HQ").thirdPartySource(SYSTEM_NAME)
-                    .currencyCode(productModel.getCurrency()).approvedDate(getUTCDateTimeStampAt2AM())
-                    .initiatedDate(getUTCDateTimeStampAt2AM()).valueDate(String.valueOf(cobDate))
+                    .transactionCategory(TRANSACTION_CATEGORY_SYSTEM).transactionSource(TRANSACTION_SOURCE).transactionSubSource(TRANSACTION_SUBSOURCE).initiatedByBranchCode("HQ").approvedByBranchCode("HQ").thirdPartySource(SYSTEM_NAME).currencyCode(productModel.getCurrency()).approvedDate(getUTCDateTimeStampAt2AM()).initiatedDate(getUTCDateTimeStampAt2AM()).valueDate(String.valueOf(cobDate))
                     // .loanContractId(loan.getLoanAccount())
-                    .isFuture(false).isCrossCurrency(false).channelId(CHANNEL_ID)
-                    .creditEntries(creditEntries).debitEntries(debitEntries)
-                    .reconciliationRemarks(String.format("Interest Accrual - Loan Product: %s", productModel.getName()))
-                    .build();
+                    .isFuture(false).isCrossCurrency(false).channelId(CHANNEL_ID).creditEntries(creditEntries).debitEntries(debitEntries).reconciliationRemarks(String.format("Interest Accrual - Loan Product: %s", productModel.getName())).build();
 
             // Post Journal accrued to customer account
             journalResponseStatus = loanDisbursementService.postJournalEntry(transactionJournalDto);
@@ -917,7 +892,6 @@ public class EodInterestAndPenalAccrualService {
         return new AccrualTransactionProcessingResult(transactionJournalDto, journalResponseStatus, debitEntries, creditEntries);
 
     }
-
 
 
     public void updateLoanScheduleStartDates(LoanModel loan, List<LoanRepaymentScheduleModel> loanRepaymentSchedules) {
