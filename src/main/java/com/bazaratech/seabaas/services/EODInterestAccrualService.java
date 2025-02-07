@@ -362,8 +362,6 @@ public class EODInterestAccrualService {
 
 //                                                                                        calculatePenalties(loan, schedule, inMemoryProductCache, penaltyEodLogDataDto);
                                                                                         PenaltyAccrualResult penaltyAccrualResult = calculatePenaltiesPerContract(loan, schedule, inMemoryProductCache, penaltyEodLogDataDto, executorIsLast[0]);
-
-                                                                                        System.out.println("penaltyAccrualResults==== " +  objectMapper.writeValueAsString(penaltyAccrualResults));
                                                                                         if (penaltyAccrualResult != null) {
                                                                                                 penaltyAccrualResults.add(penaltyAccrualResult);
                                                                                         }
