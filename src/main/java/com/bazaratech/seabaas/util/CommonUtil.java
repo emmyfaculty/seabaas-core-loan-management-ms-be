@@ -35,6 +35,7 @@ import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 import com.bazaratech.seabaas.client.user.*;
+import com.bazaratech.seabaas.model.lms.*;
 import com.bazaratech.seabaas.repository.cams.AccountsRepository;
 import org.apache.commons.lang3.StringUtils;
 import org.jetbrains.annotations.Nullable;
@@ -117,19 +118,6 @@ import com.bazaratech.seabaas.exceptions.AccountOperationException;
 import com.bazaratech.seabaas.exceptions.BadRequestException;
 import com.bazaratech.seabaas.exceptions.CustomerKYCException;
 import com.bazaratech.seabaas.exceptions.InsufficientFundsException;
-import com.bazaratech.seabaas.model.lms.AdditionalFacilityDetailsModel;
-import com.bazaratech.seabaas.model.lms.ConsumedPortfolioModel;
-import com.bazaratech.seabaas.model.lms.CustomerObligorLimitModel;
-import com.bazaratech.seabaas.model.lms.EmailNotification;
-import com.bazaratech.seabaas.model.lms.LoanActivityModel;
-import com.bazaratech.seabaas.model.lms.LoanAssetModel;
-import com.bazaratech.seabaas.model.lms.LoanModel;
-import com.bazaratech.seabaas.model.lms.LoanRepaymentScheduleModel;
-import com.bazaratech.seabaas.model.lms.LoanRequestModel;
-import com.bazaratech.seabaas.model.lms.LoanTranchModel;
-import com.bazaratech.seabaas.model.lms.OverdraftContractModel;
-import com.bazaratech.seabaas.model.lms.PerformanceConfigurationModel;
-import com.bazaratech.seabaas.model.lms.SupportingDocument;
 import com.bazaratech.seabaas.repository.lms.AdditionalFacilityDetailsRepo;
 import com.bazaratech.seabaas.repository.lms.ConsumedPortfolioRepo;
 import com.bazaratech.seabaas.repository.lms.CustomerObligorLimitRepository;
@@ -254,6 +242,7 @@ public class CommonUtil {
             log.error("CommonUtil | persistEmailNotifications | Exception occurred while persisting email notification | Exception {}", exception.getLocalizedMessage());
         }
     }
+
 
     public static Optional<AccountingEntryDto> findAccountingEntryByEventName(
             List<AccountingEntryDto> accountingEntries, final AccountEventEnum accountEvent) {
@@ -1871,9 +1860,7 @@ public class CommonUtil {
     }
 
     public AccountRetrieverResponseDto fetchAccountDetails(String accountNumber) {
-
         try {
-
             log.info("Fetching account details for : {}", accountNumber);
 
             // get account details

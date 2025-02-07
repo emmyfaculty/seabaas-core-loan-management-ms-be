@@ -103,6 +103,7 @@ public interface LoanRepository extends JpaRepository<LoanModel, UUID> {
     @Query("SELECT l FROM LoanModel l WHERE l.status = :status order by l.dateCreated desc")
     Page<LoanModel> findAllByStatusPaginated(@Param("status") LoanStatus status, Pageable pageable);
 
+
     @Query("SELECT l FROM LoanModel l WHERE l.status = :status AND l.id = :id ORDER BY l.dateCreated DESC")
     Page<LoanModel> findAllByStatusAndIdPaginated(@Param("status") LoanStatus status, @Param("id") UUID id, Pageable pageable);
 
