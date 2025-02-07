@@ -153,6 +153,8 @@ public class EODController {
 
 
 
+
+
     @PostMapping(value = "/run/accrual", consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<EODResponseDto> runEodAccrualService(
             @RequestHeader("Authorization") String authorizationHeader,
@@ -179,7 +181,6 @@ public class EODController {
         return ResponseEntity.ok(eodResponseDto);
 
     }
-
 
     /**
      * Defines the endpoint to fetch all accruals
