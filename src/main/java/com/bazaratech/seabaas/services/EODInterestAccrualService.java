@@ -362,8 +362,6 @@ public class EODInterestAccrualService {
 
 //                                                                                        calculatePenalties(loan, schedule, inMemoryProductCache, penaltyEodLogDataDto);
                                                                                         PenaltyAccrualResult penaltyAccrualResult = calculatePenaltiesPerContract(loan, schedule, inMemoryProductCache, penaltyEodLogDataDto, executorIsLast[0]);
-
-                                                                                        System.out.println("penaltyAccrualResults==== " +  objectMapper.writeValueAsString(penaltyAccrualResults));
                                                                                         if (penaltyAccrualResult != null) {
                                                                                                 penaltyAccrualResults.add(penaltyAccrualResult);
                                                                                         }
@@ -443,8 +441,8 @@ public class EODInterestAccrualService {
 
                                 allOf.join(); // This will block until all futures are complete
 
-                                 postPenaltyAccrualForProduct(eodRunTriggerDto, inMemoryProductCache,
-                                         penaltyAccrualResults, productId);
+//                                 postPenaltyAccrualForProduct(eodRunTriggerDto, inMemoryProductCache,
+//                                         penaltyAccrualResults, productId);
 
                                 postInterestAccrualForProduct(eodRunTriggerDto, inMemoryProductCache, interestAccrualResults, productId);
 

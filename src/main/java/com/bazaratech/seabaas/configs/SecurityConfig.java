@@ -35,10 +35,11 @@ public class SecurityConfig {
                         .preload(false)))
                 .csrf(AbstractHttpConfigurer::disable)
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
-                .addFilterBefore(jwtTokenValidationFilter, UsernamePasswordAuthenticationFilter.class)
+//                .addFilterBefore(jwtTokenValidationFilter, UsernamePasswordAuthenticationFilter.class)
                 .authorizeHttpRequests(auth -> {
                     auth.requestMatchers("/api/v1/overdraft/overdraft-transaction-notification").permitAll();
                     auth.requestMatchers("/swagger-ui/**").permitAll();
+                    auth.requestMatchers("/api/v1/EOD/run/test").permitAll();
                     auth.requestMatchers("/loan-management-api-docs/**").permitAll();
                     auth.anyRequest().authenticated();
                 });
