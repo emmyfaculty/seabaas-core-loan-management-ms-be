@@ -70,7 +70,7 @@ import static com.bazaratech.seabaas.util.Constants.EOC_KAFKA_TOPIC;
 import static com.bazaratech.seabaas.util.Constants.EOD_OVERDRAFT_ACCRUALS;
 import static com.bazaratech.seabaas.util.Constants.EOD_OVERDRAFT_CAPITALIZATION;
 import static com.bazaratech.seabaas.util.Constants.SYSTEM_NAME;
-import static com.bazaratech.seabaas.util.Constants.TRANSACTION_CATEGORY_SYSTEM;
+import static com.bazaratech.seabaas.util.Constants.TRANSACTION_CATEGORY;
 import static com.bazaratech.seabaas.util.Constants.TRANSACTION_SOURCE;
 import static com.bazaratech.seabaas.util.Constants.TRANSACTION_SUBSOURCE;
 import static com.bazaratech.seabaas.util.DateTimeUtil.getUTCDateTimeStamp;
@@ -1189,7 +1189,7 @@ public class EODOverdraftService {
                                         .requestId(UUID.randomUUID().toString())
                                         .initiatedBy(SYSTEM_NAME)
                                         .approvedBy(SYSTEM_NAME)
-                                        .transactionCategory(TRANSACTION_CATEGORY_SYSTEM)
+                                        .transactionCategory(TRANSACTION_CATEGORY)
                                         .loanContractId(overdraft.getAccountNumber())
                                         .transactionSource(TRANSACTION_SOURCE)
                                         .transactionSubSource(TRANSACTION_SUBSOURCE)
@@ -1273,7 +1273,7 @@ public class EODOverdraftService {
                                         .requestId(UUID.randomUUID().toString())
                                         .initiatedBy(SYSTEM_NAME)
                                         .approvedBy(SYSTEM_NAME)
-                                        .transactionCategory(TRANSACTION_CATEGORY_SYSTEM)
+                                        .transactionCategory(TRANSACTION_CATEGORY)
                                         .loanContractId(overdraft.getId().toString())
                                         .transactionSource(TRANSACTION_SOURCE)
                                         .transactionSubSource(TRANSACTION_SUBSOURCE)
