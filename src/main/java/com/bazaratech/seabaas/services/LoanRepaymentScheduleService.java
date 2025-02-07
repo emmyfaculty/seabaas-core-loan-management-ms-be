@@ -1538,14 +1538,33 @@ public class LoanRepaymentScheduleService {
         BigDecimal oldInterestRate = loan.getInterestRate();
         BigDecimal newInterestRate = loanInterestRateDto.getInterestRate();
 
-        if (validateMaxProductInterestLimit(loan, newInterestRate)) {
-            log.warn("Interest rate update aborted for loan account: {} due to validation failure.", loan.getLoanAccount());
-            return;
-        }
+        // Validate new interest rate against product max limit
+        validateMaxProductInterestLimitForSingleLoan(loan, newInterestRate);
         updateLoanInterestRate(loan,  loanInterestRateDto.getInterestRate());
         log.info("Loan found for account: {}, Current Interest Rate: {}%, old interest rate {}%", loan.getLoanAccount(), loan.getInterestRate(), oldInterestRate);
         processRepaymentSchedule(loan);
         log.info("Logged interest rate change for loan account: {}", loan.getLoanAccount());
+    }
+
+    private void validateMaxProductInterestLimitForSingleLoan(LoanModel loan, BigDecimal newInterestRate) {
+        Optional<Product> productOpt = productRepository.findByIdAndIsActive(loan.getProductId());
+
+        if (productOpt.isEmpty()) {
+            String errorMessage = String.format("Product (ID: %s) is inactive or not found for loan account: %s",
+                    loan.getProductId(), loan.getLoanAccount());
+            log.warn(errorMessage);
+            throw new BadRequestException(errorMessage);
+        }
+
+        Product product = productOpt.get();
+        log.info("Product data retrieved with max interest rate of: {}%", product.getMaxInterestRate());
+
+        if (!isInterestRateValid(newInterestRate, product.getMaxInterestRate())) {
+            String errorMessage = String.format("Interest rate update failed for loan account: %s. New rate %.2f%% exceeds max allowed %.2f%% for product",
+                    loan.getLoanAccount(), newInterestRate, product.getMaxInterestRate());
+            log.warn(errorMessage);
+            throw new BadRequestException(errorMessage);
+        }
     }
 
     private boolean validateMaxProductInterestLimit(LoanModel loan, BigDecimal newInterestRate){
