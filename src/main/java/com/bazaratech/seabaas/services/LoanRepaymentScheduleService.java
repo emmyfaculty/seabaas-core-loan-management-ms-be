@@ -1540,14 +1540,19 @@ public class LoanRepaymentScheduleService {
 
         // Validate new interest rate against product max limit
         validateMaxProductInterestLimitForSingleLoan(loan, newInterestRate);
+
         updateLoanInterestRate(loan,  loanInterestRateDto.getInterestRate());
         log.info("Loan found for account: {}, Current Interest Rate: {}%, old interest rate {}%", loan.getLoanAccount(), loan.getInterestRate(), oldInterestRate);
         processRepaymentSchedule(loan);
         log.info("Logged interest rate change for loan account: {}", loan.getLoanAccount());
     }
 
+    private Optional<Product> getProductForLoan(LoanModel loan) {
+        return productRepository.findByIdAndIsActive(loan.getProductId());
+    }
+
     private void validateMaxProductInterestLimitForSingleLoan(LoanModel loan, BigDecimal newInterestRate) {
-        Optional<Product> productOpt = productRepository.findByIdAndIsActive(loan.getProductId());
+        Optional<Product> productOpt = getProductForLoan(loan);
 
         if (productOpt.isEmpty()) {
             String errorMessage = String.format("Product (ID: %s) is inactive or not found for loan account: %s",
@@ -1567,7 +1572,7 @@ public class LoanRepaymentScheduleService {
         }
     }
 
-    private boolean validateMaxProductInterestLimit(LoanModel loan, BigDecimal newInterestRate){
+    private boolean validateMaxProductInterestLimitForBulkLoan(LoanModel loan, BigDecimal newInterestRate){
             Optional<Product> productOpt = productRepository.findByIdAndIsActive(loan.getProductId());
 
             if (productOpt.isEmpty()) {
@@ -1582,8 +1587,6 @@ public class LoanRepaymentScheduleService {
                 log.warn("Interest rate update failed for loan account: {}. New rate {}% exceeds max allowed {}% for product",
                         loan.getLoanAccount(),newInterestRate, product.getMaxInterestRate());
                 return true;
-//                throw new BadRequestException("Interest rate update failed for loan account: "+ loan.getLoanAccount() +" New rate: " + newInterestRate +
-//                        " exceeds max allowed "+product.getMaxInterestRate()+ " for product");
             }
             return  false;
     }
@@ -1718,7 +1721,7 @@ public class LoanRepaymentScheduleService {
             }
 
             // Validate interest rate limit and only proceed if valid
-            if (validateMaxProductInterestLimit(loan, loanInterestRateDto.getInterestRate())) {
+            if (validateMaxProductInterestLimitForBulkLoan(loan, loanInterestRateDto.getInterestRate())) {
                 log.warn("Skipping loan account {} due to interest rate validation failure.", loan.getLoanAccount());
                 continue;
             }
