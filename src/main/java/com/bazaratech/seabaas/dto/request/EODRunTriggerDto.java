@@ -10,6 +10,7 @@ import lombok.NoArgsConstructor;
 import lombok.Setter;
 
 import java.time.LocalDate;
+import java.util.UUID;
 
 @Setter
 @Getter
@@ -37,6 +38,7 @@ public class EODRunTriggerDto {
     private String impactedDatabaseTables;
     private String sortCode;
     private String page;
+    private String loanId;
     @JsonProperty("isRetry")
     private boolean isRetry;
     @JsonFormat(shape = JsonFormat.Shape.ARRAY, pattern = "yyyy-MM-dd")
