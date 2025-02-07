@@ -168,7 +168,7 @@ public class EODController {
                 .countAllByStatus(OverdraftContractStatus.ACTIVE);
 
         eodAccrualService.processEODAccrualInterest(eodRequestDto);
-        // eodService.runNewEODService(httpServletRequest, loanMap, eodRequestDto);
+//         eodService.runNewEODService(httpServletRequest, loanMap, eodRequestDto);
 
         EODResponseDto eodResponseDto = new EODResponseDto();
         eodResponseDto.setAccrualCount(loansForInterestAccrual);

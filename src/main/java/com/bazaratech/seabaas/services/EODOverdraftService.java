@@ -70,7 +70,7 @@ import static com.bazaratech.seabaas.util.Constants.EOC_KAFKA_TOPIC;
 import static com.bazaratech.seabaas.util.Constants.EOD_OVERDRAFT_ACCRUALS;
 import static com.bazaratech.seabaas.util.Constants.EOD_OVERDRAFT_CAPITALIZATION;
 import static com.bazaratech.seabaas.util.Constants.SYSTEM_NAME;
-import static com.bazaratech.seabaas.util.Constants.TRANSACTION_CATEGORY_SYSTEM;
+import static com.bazaratech.seabaas.util.Constants.TRANSACTION_CATEGORY;
 import static com.bazaratech.seabaas.util.Constants.TRANSACTION_SOURCE;
 import static com.bazaratech.seabaas.util.Constants.TRANSACTION_SUBSOURCE;
 import static com.bazaratech.seabaas.util.DateTimeUtil.getUTCDateTimeStamp;
@@ -933,9 +933,10 @@ public class EODOverdraftService {
 
                                 BigDecimal penaltyOverdraftPrincipal = closingOverdraftBalance.subtract(accountRetrieverResponseDto.getValue().getOverDraftLimit());
 
+                                log.info("eodDate: {}, dueDate: {}", eodDate, overdraftSession.getDueDate());
 
                                 // Calculate penal interest if loan is overdue
-                                if(eodDate.isAfter(overdraftSession.getDueDate()) || penaltyOverdraftPrincipal.compareTo(BigDecimal.ZERO) > 0) {
+                                if (eodDate != null && overdraftSession.getDueDate() != null && (eodDate.isAfter(overdraftSession.getDueDate()) || penaltyOverdraftPrincipal.compareTo(BigDecimal.ZERO) > 0)) {
                                 //if (eodDate.isAfter(overdraftContract.getExpiryDate())) {
 
                                         if (overdraftContract.getPenalRate() != null && overdraftContract
@@ -1151,7 +1152,7 @@ public class EODOverdraftService {
 
                         accountingEntry.get().getAccountingEntryLedgers().forEach(ledger -> {
 
-                                Optional<String> accountNumberOpt = commonUtil.getAccountNumberFromAccountTable(ledger.getAccountNumber(), branchCode);
+                                Optional<String> accountNumberOpt = (branchCode == null) ? Optional.of(ledger.getAccountNumber()) : commonUtil.getAccountNumberFromAccountTable(ledger.getAccountNumber(), branchCode);
 
                                 // Use the retrieved account number or fallback to ledger account number
                                 String ledgerAccountNumber = accountNumberOpt.orElse(ledger.getAccountNumber());
@@ -1188,7 +1189,7 @@ public class EODOverdraftService {
                                         .requestId(UUID.randomUUID().toString())
                                         .initiatedBy(SYSTEM_NAME)
                                         .approvedBy(SYSTEM_NAME)
-                                        .transactionCategory(TRANSACTION_CATEGORY_SYSTEM)
+                                        .transactionCategory(TRANSACTION_CATEGORY)
                                         .loanContractId(overdraft.getAccountNumber())
                                         .transactionSource(TRANSACTION_SOURCE)
                                         .transactionSubSource(TRANSACTION_SUBSOURCE)
@@ -1236,7 +1237,7 @@ public class EODOverdraftService {
 
                         accountingEntry.get().getAccountingEntryLedgers().forEach(ledger -> {
 
-                                Optional<String> accountNumberOpt = commonUtil.getAccountNumberFromAccountTable(ledger.getAccountNumber(), branchCode);
+                                Optional<String> accountNumberOpt = (branchCode == null) ? Optional.of(ledger.getAccountNumber()) : commonUtil.getAccountNumberFromAccountTable(ledger.getAccountNumber(), branchCode);
 
                                 // Use the retrieved account number or fallback to ledger account number
                                 String ledgerAccountNumber = accountNumberOpt.orElse(ledger.getAccountNumber());
@@ -1272,7 +1273,7 @@ public class EODOverdraftService {
                                         .requestId(UUID.randomUUID().toString())
                                         .initiatedBy(SYSTEM_NAME)
                                         .approvedBy(SYSTEM_NAME)
-                                        .transactionCategory(TRANSACTION_CATEGORY_SYSTEM)
+                                        .transactionCategory(TRANSACTION_CATEGORY)
                                         .loanContractId(overdraft.getId().toString())
                                         .transactionSource(TRANSACTION_SOURCE)
                                         .transactionSubSource(TRANSACTION_SUBSOURCE)
