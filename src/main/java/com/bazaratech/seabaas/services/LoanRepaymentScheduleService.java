@@ -1564,7 +1564,7 @@ public class LoanRepaymentScheduleService {
         Product product = productOpt.get();
         log.info("Product data retrieved with max interest rate of: {}%", product.getMaxInterestRate());
 
-        if (!isInterestRateValid(newInterestRate, product.getMaxInterestRate())) {
+        if (isInterestRateExceedingLimit(newInterestRate, product.getMaxInterestRate())) {
             String errorMessage = String.format("Interest rate update failed for loan account: %s. New rate %.2f%% exceeds max allowed %.2f%% for product",
                     loan.getLoanAccount(), newInterestRate, product.getMaxInterestRate());
             log.warn(errorMessage);
@@ -1573,26 +1573,25 @@ public class LoanRepaymentScheduleService {
     }
 
     private boolean validateMaxProductInterestLimitForBulkLoan(LoanModel loan, BigDecimal newInterestRate){
-            Optional<Product> productOpt = productRepository.findByIdAndIsActive(loan.getProductId());
+            Optional<Product> productOpt =  getProductForLoan(loan);
 
             if (productOpt.isEmpty()) {
                 log.warn("Product (ID: {}) is inactive or not found for loan account: {}", loan.getProductId(), loan.getLoanAccount());
-                return true;
+                return false;
             }
-
             Product product = productOpt.get();
             log.info("Product data retrieved with max interest rate of: {}", product.getMaxInterestRate());
 
-            if (!isInterestRateValid(newInterestRate, product.getMaxInterestRate())) {
+            if (isInterestRateExceedingLimit(newInterestRate, product.getMaxInterestRate())) {
                 log.warn("Interest rate update failed for loan account: {}. New rate {}% exceeds max allowed {}% for product",
                         loan.getLoanAccount(),newInterestRate, product.getMaxInterestRate());
-                return true;
+                return false;
             }
-            return  false;
+            return  true;
     }
 
-    private boolean isInterestRateValid(BigDecimal newRate, BigDecimal maxRate) {
-        return newRate.compareTo(maxRate) <= 0;
+    private boolean isInterestRateExceedingLimit(BigDecimal newRate, BigDecimal maxRate) {
+        return newRate.compareTo(maxRate) > 0;
     }
 
     private LoanModel fetchLoan(String loanAccount) {
@@ -1721,7 +1720,7 @@ public class LoanRepaymentScheduleService {
             }
 
             // Validate interest rate limit and only proceed if valid
-            if (validateMaxProductInterestLimitForBulkLoan(loan, loanInterestRateDto.getInterestRate())) {
+            if (!validateMaxProductInterestLimitForBulkLoan(loan, loanInterestRateDto.getInterestRate())) {
                 log.warn("Skipping loan account {} due to interest rate validation failure.", loan.getLoanAccount());
                 continue;
             }
