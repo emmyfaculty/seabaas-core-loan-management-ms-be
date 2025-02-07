@@ -74,6 +74,7 @@ public class EODController {
     private final OverdraftContractRepository overdraftContractRepository;
     private final EODOverdraftService eodOverdraftService;
     private final EODAccrualService eodAccrualService;
+    private final EodInterestAndPenalAccrualService eodInterestAndPenalAccrualService;
 
     private final OverdraftService overdraftService;
     private final CamsOverdraftBalanceRepository camsOverdraftBalanceRepository;
@@ -92,7 +93,7 @@ public class EODController {
                          EODAccrualRecordRepository eodAccrualRecordRepository,
                          EODRepaymentRecordRepository eodRepaymentRecordRepository,
                          AsyncTaskExecutor eodAsyncExecutor, OverdraftContractRepository overdraftContractRepository,
-                         EODOverdraftService eodOverdraftService, EODAccrualService eodAccrualService, OverdraftService overdraftService, CamsOverdraftBalanceRepository camsOverdraftBalanceRepository, CommonUtil commonUtil) {
+                         EODOverdraftService eodOverdraftService, EODAccrualService eodAccrualService, EodInterestAndPenalAccrualService eodInterestAndPenalAccrualService, OverdraftService overdraftService, CamsOverdraftBalanceRepository camsOverdraftBalanceRepository, CommonUtil commonUtil) {
         this.eodService = eodService;
         this.retrieveUserDetailsService = retrieveUserDetailsService;
         this.loanRepository = loanRepository;
@@ -105,6 +106,7 @@ public class EODController {
         this.eodAsyncExecutor = eodAsyncExecutor;
         this.overdraftContractRepository = overdraftContractRepository;
         this.eodAccrualService = eodAccrualService;
+        this.eodInterestAndPenalAccrualService = eodInterestAndPenalAccrualService;
         this.overdraftService = overdraftService;
         this.camsOverdraftBalanceRepository = camsOverdraftBalanceRepository;
         this.commonUtil = commonUtil;
@@ -166,7 +168,7 @@ public class EODController {
                 .countAllByStatus(OverdraftContractStatus.ACTIVE);
 
         eodAccrualService.processEODAccrualInterest(eodRequestDto);
-        // eodService.runNewEODService(httpServletRequest, loanMap, eodRequestDto);
+//         eodService.runNewEODService(httpServletRequest, loanMap, eodRequestDto);
 
         EODResponseDto eodResponseDto = new EODResponseDto();
         eodResponseDto.setAccrualCount(loansForInterestAccrual);
@@ -177,6 +179,7 @@ public class EODController {
         return ResponseEntity.ok(eodResponseDto);
 
     }
+
 
     /**
      * Defines the endpoint to fetch all accruals

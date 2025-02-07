@@ -1547,12 +1547,12 @@ public class LoanRepaymentScheduleService {
         log.info("Logged interest rate change for loan account: {}", loan.getLoanAccount());
     }
 
-    private Optional<Product> getProductForLoan(LoanModel loan) {
+    private Optional<ProductModel> getProductForLoan(LoanModel loan) {
         return productRepository.findByIdAndIsActive(loan.getProductId());
     }
 
     private void validateMaxProductInterestLimitForSingleLoan(LoanModel loan, BigDecimal newInterestRate) {
-        Optional<Product> productOpt = getProductForLoan(loan);
+        Optional<ProductModel> productOpt = getProductForLoan(loan);
 
         if (productOpt.isEmpty()) {
             String errorMessage = String.format("Product (ID: %s) is inactive or not found for loan account: %s",
@@ -1561,7 +1561,7 @@ public class LoanRepaymentScheduleService {
             throw new BadRequestException(errorMessage);
         }
 
-        Product product = productOpt.get();
+        ProductModel product = productOpt.get();
         log.info("Product data retrieved with max interest rate of: {}%", product.getMaxInterestRate());
 
         if (isInterestRateExceedingLimit(newInterestRate, product.getMaxInterestRate())) {
@@ -1573,13 +1573,13 @@ public class LoanRepaymentScheduleService {
     }
 
     private boolean validateMaxProductInterestLimitForBulkLoan(LoanModel loan, BigDecimal newInterestRate){
-            Optional<Product> productOpt =  getProductForLoan(loan);
+            Optional<ProductModel> productOpt =  getProductForLoan(loan);
 
             if (productOpt.isEmpty()) {
                 log.warn("Product (ID: {}) is inactive or not found for loan account: {}", loan.getProductId(), loan.getLoanAccount());
                 return false;
             }
-            Product product = productOpt.get();
+           ProductModel product = productOpt.get();
             log.info("Product data retrieved with max interest rate of: {}", product.getMaxInterestRate());
 
             if (isInterestRateExceedingLimit(newInterestRate, product.getMaxInterestRate())) {

@@ -12,6 +12,8 @@ public class Accounts {
     private String accountNo;
     private BigDecimal clearedBalance;
     private Boolean hasOverdraft;
+    private String replicatedFrom;
+    private String branchCode;
 
     @Id
     @Column(name = "ACCOUNT_UUID", nullable = false)
@@ -52,5 +54,25 @@ public class Accounts {
 
     public void setHasOverdraft(Boolean hasOverdraft) {
         this.hasOverdraft = hasOverdraft;
+    }
+
+    @Basic
+    @Column(name = "REPLICATED_FROM", nullable = true)
+    public String getReplicatedFrom() {
+        return replicatedFrom;
+    }
+
+    public void setReplicatedFrom(String replicatedFrom) {
+        this.replicatedFrom = replicatedFrom;
+    }
+
+    @Basic
+    @Column(name = "BRANCH_CODE", nullable = true)
+    public String getBranchCode() {
+        return branchCode;
+    }
+
+    public void setBranchCode(String branchCode) {
+        this.branchCode = branchCode;
     }
 }

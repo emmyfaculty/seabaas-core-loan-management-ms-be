@@ -9,10 +9,12 @@ import java.util.*;
 import java.util.concurrent.CompletableFuture;
 import java.util.stream.Collectors;
 
+import com.bazaratech.seabaas.client.user.RetrieveAllUsersByUserIdsService;
+import com.bazaratech.seabaas.client.user.UserProfileDto;
+import com.bazaratech.seabaas.model.cams.Accounts;
+import com.bazaratech.seabaas.repository.cams.AccountsRepository;
 import com.bazaratech.seabaas.util.LoggerUtil;
 import org.jetbrains.annotations.Nullable;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 import org.springframework.beans.BeanUtils;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
@@ -68,7 +70,7 @@ import static com.bazaratech.seabaas.util.Constants.EOC_KAFKA_TOPIC;
 import static com.bazaratech.seabaas.util.Constants.EOD_OVERDRAFT_ACCRUALS;
 import static com.bazaratech.seabaas.util.Constants.EOD_OVERDRAFT_CAPITALIZATION;
 import static com.bazaratech.seabaas.util.Constants.SYSTEM_NAME;
-import static com.bazaratech.seabaas.util.Constants.TRANSACTION_CATEGORY_SYSTEM;
+import static com.bazaratech.seabaas.util.Constants.TRANSACTION_CATEGORY;
 import static com.bazaratech.seabaas.util.Constants.TRANSACTION_SOURCE;
 import static com.bazaratech.seabaas.util.Constants.TRANSACTION_SUBSOURCE;
 import static com.bazaratech.seabaas.util.DateTimeUtil.getUTCDateTimeStamp;
@@ -134,7 +136,9 @@ public class EODOverdraftService {
                         AccountRetrieverClient accountRetrieverClient, ObjectMapper objectMapper,
                         KafkaProducerService kafkaProducer, EODOverdraftRecordRepository eodOverdraftRecordRepository,
                         EODOverdraftCapitalizationRecordRepository eodOverdraftCapitalizationRecordRepository,
-                        CamsOverdraftBalanceRepository camsOverdraftBalanceRepository, CommonUtil commonUtil) {
+                        CamsOverdraftBalanceRepository camsOverdraftBalanceRepository, CommonUtil commonUtil,
+                                   RetrieveAllUsersByUserIdsService retrieveAllUsersByUserIdsService,
+                                   AccountsRepository accountsRepository) {
                 this.productDetails = productDetails;
                 this.overdraftContractRepository = overdraftContractRepository;
                 this.overdraftSessionRepository = overdraftSessionRepository;
@@ -152,7 +156,6 @@ public class EODOverdraftService {
                 this.eodOverdraftCapitalizationRecordRepository = eodOverdraftCapitalizationRecordRepository;
                 this.camsOverdraftBalanceRepository = camsOverdraftBalanceRepository;
                 this.commonUtil = commonUtil;
-
         }
 
         public void overdraftEODAccrualActivities(List<OverdraftContractModel> activeOverdraftContracts,
@@ -930,9 +933,10 @@ public class EODOverdraftService {
 
                                 BigDecimal penaltyOverdraftPrincipal = closingOverdraftBalance.subtract(accountRetrieverResponseDto.getValue().getOverDraftLimit());
 
+                                log.info("eodDate: {}, dueDate: {}", eodDate, overdraftSession.getDueDate());
 
                                 // Calculate penal interest if loan is overdue
-                                if(eodDate.isAfter(overdraftSession.getDueDate()) || penaltyOverdraftPrincipal.compareTo(BigDecimal.ZERO) > 0) {
+                                if (eodDate != null && overdraftSession.getDueDate() != null && (eodDate.isAfter(overdraftSession.getDueDate()) || penaltyOverdraftPrincipal.compareTo(BigDecimal.ZERO) > 0)) {
                                 //if (eodDate.isAfter(overdraftContract.getExpiryDate())) {
 
                                         if (overdraftContract.getPenalRate() != null && overdraftContract
@@ -1137,6 +1141,8 @@ public class EODOverdraftService {
                 List<TransactionJournalDto.DebitEntries> debitEntries = new ArrayList<>();
 
                 try {
+
+                        String branchCode = commonUtil.getUserAndBranchCodeUsingOverDraftApprovedById(overdraft);
                         // get loan product accounting entry details
                         ProductResponseDto productResponseDto = productDetails
                                         .retrieveProductDetails(overdraft.getProductId());
@@ -1145,9 +1151,15 @@ public class EODOverdraftService {
                                         AccountEventEnum.InterestAccrual);
 
                         accountingEntry.get().getAccountingEntryLedgers().forEach(ledger -> {
+
+                                Optional<String> accountNumberOpt = (branchCode == null) ? Optional.of(ledger.getAccountNumber()) : commonUtil.getAccountNumberFromAccountTable(ledger.getAccountNumber(), branchCode);
+
+                                // Use the retrieved account number or fallback to ledger account number
+                                String ledgerAccountNumber = accountNumberOpt.orElse(ledger.getAccountNumber());
+
                                 if (ledger.getType().equalsIgnoreCase("Debit")) {
                                         DebitEntries debitEntry = DebitEntries.builder()
-                                                        .debitAccountNumber(ledger.getAccountNumber())
+                                                        .debitAccountNumber(ledgerAccountNumber)
                                                         .debitNarration(String.format(
                                                                         "Overdraft Interest Accrual - Loan: %s - Loan Ref: %s - For dates %s",
                                                                         overdraft.getProductName(),
@@ -1159,7 +1171,7 @@ public class EODOverdraftService {
                                         debitEntries.add(debitEntry);
                                 } else {
                                         CreditEntries creditEntry = CreditEntries.builder()
-                                                        .creditAccountNumber(ledger.getAccountNumber())
+                                                        .creditAccountNumber(ledgerAccountNumber)
                                                         .creditNarration(String.format(
                                                                         "Overdraft Interest Accrual - Loan: %s - Loan Ref: %s - For dates %s",
                                                                         overdraft.getProductName(),
@@ -1177,7 +1189,7 @@ public class EODOverdraftService {
                                         .requestId(UUID.randomUUID().toString())
                                         .initiatedBy(SYSTEM_NAME)
                                         .approvedBy(SYSTEM_NAME)
-                                        .transactionCategory(TRANSACTION_CATEGORY_SYSTEM)
+                                        .transactionCategory(TRANSACTION_CATEGORY)
                                         .loanContractId(overdraft.getAccountNumber())
                                         .transactionSource(TRANSACTION_SOURCE)
                                         .transactionSubSource(TRANSACTION_SUBSOURCE)
@@ -1215,6 +1227,7 @@ public class EODOverdraftService {
                 List<TransactionJournalDto.DebitEntries> debitEntries = new ArrayList<>();
 
                 try {
+                        String branchCode = commonUtil.getUserAndBranchCodeUsingOverDraftApprovedById(overdraft);
 
                         ProductResponseDto productResponseDto = productDetails
                                         .retrieveProductDetails(overdraft.getProductId());
@@ -1223,9 +1236,15 @@ public class EODOverdraftService {
                                         AccountEventEnum.PenaltyAccrual);
 
                         accountingEntry.get().getAccountingEntryLedgers().forEach(ledger -> {
+
+                                Optional<String> accountNumberOpt = (branchCode == null) ? Optional.of(ledger.getAccountNumber()) : commonUtil.getAccountNumberFromAccountTable(ledger.getAccountNumber(), branchCode);
+
+                                // Use the retrieved account number or fallback to ledger account number
+                                String ledgerAccountNumber = accountNumberOpt.orElse(ledger.getAccountNumber());
+
                                 if (ledger.getType().equalsIgnoreCase("DEBIT")) {
                                         DebitEntries debitEntry = DebitEntries.builder()
-                                                        .debitAccountNumber(ledger.getAccountNumber())
+                                                        .debitAccountNumber(ledgerAccountNumber)
                                                         .debitNarration("Penalty Accrual - Overdraft "
                                                                         + overdraft.getProductName()
                                                                         + " - Overdraft contract "
@@ -1237,7 +1256,7 @@ public class EODOverdraftService {
                                         debitEntries.add(debitEntry);
                                 } else {
                                         CreditEntries creditEntry = CreditEntries.builder()
-                                                        .creditAccountNumber(ledger.getAccountNumber())
+                                                        .creditAccountNumber(ledgerAccountNumber)
                                                         .creditNarration("Penalty Accrual - Overdraft "
                                                                         + overdraft.getProductName()
                                                                         + " - Overdraft contract "
@@ -1254,7 +1273,7 @@ public class EODOverdraftService {
                                         .requestId(UUID.randomUUID().toString())
                                         .initiatedBy(SYSTEM_NAME)
                                         .approvedBy(SYSTEM_NAME)
-                                        .transactionCategory(TRANSACTION_CATEGORY_SYSTEM)
+                                        .transactionCategory(TRANSACTION_CATEGORY)
                                         .loanContractId(overdraft.getId().toString())
                                         .transactionSource(TRANSACTION_SOURCE)
                                         .transactionSubSource(TRANSACTION_SUBSOURCE)
@@ -1284,5 +1303,6 @@ public class EODOverdraftService {
                         throw e;
                 }
         }
+
 
 }
