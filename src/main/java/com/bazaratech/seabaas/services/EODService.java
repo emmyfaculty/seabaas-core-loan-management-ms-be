@@ -126,30 +126,30 @@ public class EODService {
 
 
 
-                        if(eodRunTriggerLoanAccrual != null) {
-                                startInterestAccrualProcessing(eodRunTriggerLoanAccrual, inMemoryProductCache, eodRequestDto);
-                        }
+//                        if(eodRunTriggerLoanAccrual != null) {
+//                                startInterestAccrualProcessing(eodRunTriggerLoanAccrual, inMemoryProductCache, eodRequestDto);
+//                        }
 
                         //Return disbursed loans
-//                        List<LoanModel> disbursedLoans = eodRunTriggerLoanAccrual != null ? loanRepository.findAllByStatus(LoanStatus.DISBURSED) : null;
+                        List<LoanModel> disbursedLoans = eodRunTriggerLoanAccrual != null ? loanRepository.findAllByStatus(LoanStatus.DISBURSED) : null;
 
                         List<OverdraftContractModel> activeOverdraftContracts = eodRunTriggerOverdraftCapitalization != null || eodRunTriggerOverdraftAccrual != null ? overdraftContractRepository.findAllByStatus(OverdraftContractStatus.ACTIVE) : null;
 
                         AuditMetaInfoDto auditMetaInfoDto = new AuditMetaInfoDto();
 
-//                        processScheduledDisbursement(loanMap, httpServletRequest, auditMetaInfoDto);
+                        processScheduledDisbursement(loanMap, httpServletRequest, auditMetaInfoDto);
 
                         CompletableFuture<Void> loanInterestAccrual = null;
                         CompletableFuture<Void> overdraftInterestAccrual = null;
 
 
-//                        if (eodRunTriggerLoanAccrual != null) {
-//                                loanInterestAccrual = CompletableFuture.runAsync(() -> {
-//                                        eodInterestAccrualService.processInterestAccrualForDisbursedLoansPerProduct(disbursedLoans, eodRunTriggerLoanAccrual, inMemoryProductCache, false);
-//                                }, alternateAsyncExecutor).exceptionally(ex -> {
-//                                        return null;
-//                                });
-//                        }
+                        if (eodRunTriggerLoanAccrual != null) {
+                                loanInterestAccrual = CompletableFuture.runAsync(() -> {
+                                        eodInterestAccrualService.processInterestAccrualForDisbursedLoansPerProduct(disbursedLoans, eodRunTriggerLoanAccrual, inMemoryProductCache, false);
+                                }, alternateAsyncExecutor).exceptionally(ex -> {
+                                        return null;
+                                });
+                        }
 
                         if (eodRunTriggerOverdraftAccrual != null) {
                                 overdraftInterestAccrual = CompletableFuture.runAsync(() -> {
@@ -181,11 +181,11 @@ public class EODService {
                         }
 
 //                         run loan performance classification for all loans after all processes
-//                        CompletableFuture.runAsync(() -> {
-//                                if (disbursedLoans != null) {
-//                                        disbursedLoans.forEach(loan -> commonUtil.loanPerformance(loan, eodRequestDto.get(0).getCobDate()));
-//                                }
-//                        });
+                        CompletableFuture.runAsync(() -> {
+                                if (disbursedLoans != null) {
+                                        disbursedLoans.forEach(loan -> commonUtil.loanPerformance(loan, eodRequestDto.get(0).getCobDate()));
+                                }
+                        });
 
 
                         systemsAuditUtil.populateSuccessCall(auditLogPublisherService, "", "", startTime, "run-eod-service", changedFields.toString(), auditMetaInfoDto.getDebitAccountLedgers(), auditMetaInfoDto.getCreditAccountLedgers(), auditMetaInfoDto.getLoanEntryInformation(), auditMetaInfoDto.getLoanAmount(), auditMetaInfoDto.getLoanProductName(), null, null, httpServletRequest);
@@ -194,81 +194,6 @@ public class EODService {
                         log.error("Error executing EodService | runEODService | {}", CommonUtil.getStackTraceAsString(ex, 4));
                 }
 
-        }
-
-//        JobParameters jobParameters = new JobParametersBuilder()
-//                .addLong("time", System.currentTimeMillis()) // Ensure uniqueness of parameters
-//                .toJobParameters();
-//
-//                        jobLauncher.run(processLoanAccrualJob, jobParameters);
-//
-//        @Async
-//        private void processData( EODRunTriggerDto eodRunTriggerLoanAccrual, Map<UUID,
-//                ProductResponseDto> inMemoryProductCache, List<EODRunTriggerDto> eodRequestDto) {
-//                try {
-//                        List<LoanModel> disbursedLoans = loanRepository.findAllByStatusPaginated(LoanStatus.DISBURSED);
-//                        CompletableFuture<Void> loanInterestAccrual = CompletableFuture.runAsync(() -> {
-//                                eodInterestAccrualService.processInterestAccrualForDisbursedLoansPerProduct(disbursedLoans, eodRunTriggerLoanAccrual, inMemoryProductCache, false);
-//                        }, alternateAsyncExecutor).exceptionally(ex -> {
-//                                return null;
-//                        });
-//                        CompletableFuture.runAsync(() -> {
-//                                if (disbursedLoans != null) {
-//                                        disbursedLoans.forEach(loan -> commonUtil.loanPerformance(loan, eodRequestDto.get(0).getCobDate()));
-//                                }
-//                        });
-//
-//                }catch (Exception e) {
-//                        e.printStackTrace();
-//                }
-//        }
-
-
-//        public void startLoanProcessing(EODRunTriggerDto eodRunTriggerLoanAccrual,
-//                                        Map<UUID, ProductResponseDto> inMemoryProductCache,
-//                                        List<EODRunTriggerDto> eodRequestDto) {
-//                try {
-//                        // Set up properties for Camel route
-//                        Map<String, Object> headers = new HashMap<>();
-//                        headers.put("eodRunTriggerLoanAccrual", eodRunTriggerLoanAccrual);
-//                        headers.put("inMemoryProductCache", inMemoryProductCache);
-//                        headers.put("eodRequestDto", eodRequestDto);
-//                        headers.put("page", 0);
-//
-//
-//                        log.info("----------------");
-//                        log.info(objectMapper.writeValueAsString(headers));
-//                        log.info("----------------");
-//
-//                        producerTemplate.sendBodyAndHeaders("direct:startLoanProcessing", null, headers);
-//
-//                        log.info("Loan processing route triggered successfully.");
-//                } catch (Exception e) {
-//                        log.error("Error triggering loan processing route", e);
-//                }
-//        }
-
-        public void startInterestAccrualProcessing(EODRunTriggerDto eodRunTriggerLoanAccrual,
-                                                  Map<UUID, ProductResponseDto> inMemoryProductCache,
-                                                  List<EODRunTriggerDto> eodRequestDto) {
-                try {
-                        // Build the Exchange
-                        Exchange exchangeRequest = ExchangeBuilder.anExchange(camelContext)
-                                .withBody(null)
-                                .withHeader("eodRunTriggerLoanAccrual", eodRunTriggerLoanAccrual)
-                                .withHeader("inMemoryProductCache", inMemoryProductCache)
-                                .withHeader("eodRequestDto", eodRequestDto)
-                                .withHeader("page", (eodRequestDto.get(0).getPage() != null && !eodRequestDto.get(0).getPage().isEmpty()) ? Integer.parseInt(eodRequestDto.get(0).getPage()) : 0)
-                                .withHeader("isLastPage", false)
-                                .build();
-
-                        // Send the exchange to the Camel route
-                        producerTemplate.send("direct:startLoanProcessing", exchangeRequest);
-
-                        log.info("Loan processing route triggered successfully.");
-                } catch (Exception e) {
-                        log.error("Error triggering loan processing route", e);
-                }
         }
 
         @Async
