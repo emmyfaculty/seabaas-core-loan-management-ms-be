@@ -62,7 +62,7 @@ import static com.bazaratech.seabaas.util.CommonUtil.roundBigDecimalAmount;
 import static com.bazaratech.seabaas.util.Constants.EOC_KAFKA_TOPIC;
 import static com.bazaratech.seabaas.util.Constants.EOD_CUSTOMER_LOAN_ACCRUALS;
 import static com.bazaratech.seabaas.util.Constants.SYSTEM_NAME;
-import static com.bazaratech.seabaas.util.Constants.TRANSACTION_CATEGORY_SYSTEM;
+import static com.bazaratech.seabaas.util.Constants.TRANSACTION_CATEGORY;
 import static com.bazaratech.seabaas.util.Constants.TRANSACTION_SOURCE;
 import static com.bazaratech.seabaas.util.Constants.TRANSACTION_SUBSOURCE;
 import static com.bazaratech.seabaas.util.DateTimeUtil.getUTCDateTimeStamp;
@@ -1366,7 +1366,7 @@ public class EODInterestAccrualService {
                 JournalResponseStatus journalResponseStatus = null;
 
                 try {
-                        transactionJournalDto = TransactionJournalDto.builder().requestId(UUID.randomUUID().toString()).initiatedBy(SYSTEM_NAME).approvedBy(SYSTEM_NAME).loanContractId(loan.getLoanId().toString()).transactionCategory(TRANSACTION_CATEGORY_SYSTEM).transactionSource(TRANSACTION_SOURCE).transactionSubSource(TRANSACTION_SUBSOURCE).initiatedByBranchCode(loan.getInitiatorBranch()).approvedByBranchCode(loan.getReviewerBranch()).thirdPartySource(SYSTEM_NAME).currencyCode(loan.getCurrency()).approvedDate(getUTCDateTimeStampAt2AM()).initiatedDate(getUTCDateTimeStampAt2AM()).valueDate(String.valueOf(cobDate)).loanContractId(loan.getLoanAccount()).isFuture(false).isCrossCurrency(false).channelId(CHANNEL_ID).creditEntries(creditEntries).debitEntries(debitEntries).build();
+                        transactionJournalDto = TransactionJournalDto.builder().requestId(UUID.randomUUID().toString()).initiatedBy(SYSTEM_NAME).approvedBy(SYSTEM_NAME).loanContractId(loan.getLoanId().toString()).transactionCategory(TRANSACTION_CATEGORY).transactionSource(TRANSACTION_SOURCE).transactionSubSource(TRANSACTION_SUBSOURCE).initiatedByBranchCode(loan.getInitiatorBranch()).approvedByBranchCode(loan.getReviewerBranch()).thirdPartySource(SYSTEM_NAME).currencyCode(loan.getCurrency()).approvedDate(getUTCDateTimeStampAt2AM()).initiatedDate(getUTCDateTimeStampAt2AM()).valueDate(String.valueOf(cobDate)).loanContractId(loan.getLoanAccount()).isFuture(false).isCrossCurrency(false).channelId(CHANNEL_ID).creditEntries(creditEntries).debitEntries(debitEntries).build();
 
                         // Post Journal accrued to customer account
                         journalResponseStatus = loanDisbursementService.postJournalEntry(transactionJournalDto);
@@ -1436,7 +1436,7 @@ public class EODInterestAccrualService {
                 try {
                         transactionJournalDto = TransactionJournalDto.builder().requestId(UUID.randomUUID().toString()).initiatedBy(SYSTEM_NAME).approvedBy(SYSTEM_NAME)
                                 // .loanContractId(loan.getLoanId().toString())
-                                .transactionCategory(TRANSACTION_CATEGORY_SYSTEM).transactionSource(TRANSACTION_SOURCE).transactionSubSource(TRANSACTION_SUBSOURCE).initiatedByBranchCode("HQ").approvedByBranchCode("HQ").thirdPartySource(SYSTEM_NAME).currencyCode(productResponseDto.getResponseData().getCurrency()).approvedDate(getUTCDateTimeStampAt2AM()).initiatedDate(getUTCDateTimeStampAt2AM()).valueDate(String.valueOf(cobDate))
+                                .transactionCategory(TRANSACTION_CATEGORY).transactionSource(TRANSACTION_SOURCE).transactionSubSource(TRANSACTION_SUBSOURCE).initiatedByBranchCode("HQ").approvedByBranchCode("HQ").thirdPartySource(SYSTEM_NAME).currencyCode(productResponseDto.getResponseData().getCurrency()).approvedDate(getUTCDateTimeStampAt2AM()).initiatedDate(getUTCDateTimeStampAt2AM()).valueDate(String.valueOf(cobDate))
                                 // .loanContractId(loan.getLoanAccount())
                                 .isFuture(false).isCrossCurrency(false).channelId(CHANNEL_ID).creditEntries(creditEntries).debitEntries(debitEntries).build();
 
@@ -1791,7 +1791,7 @@ public class EODInterestAccrualService {
                                 }
                         });
 
-                        TransactionJournalDto transactionJournalDto = TransactionJournalDto.builder().requestId(UUID.randomUUID().toString()).initiatedBy(SYSTEM_NAME).approvedBy(SYSTEM_NAME).transactionCategory(TRANSACTION_CATEGORY_SYSTEM).loanContractId(loan.getLoanId().toString()).transactionSource(TRANSACTION_SOURCE).transactionSubSource(TRANSACTION_SUBSOURCE).initiatedByBranchCode(loan.getInitiatorBranch()).approvedByBranchCode(loan.getReviewerBranch()).thirdPartySource(SYSTEM_NAME).currencyCode(loan.getCurrency()).approvedDate(getUTCDateTimeStampAt2AM()).initiatedDate(getUTCDateTimeStampAt2AM()).valueDate(String.valueOf(cobDate)).loanContractId(loan.getLoanAccount()).isFuture(false).isCrossCurrency(false).channelId(CHANNEL_ID).creditEntries(creditEntries).debitEntries(debitEntries).build();
+                        TransactionJournalDto transactionJournalDto = TransactionJournalDto.builder().requestId(UUID.randomUUID().toString()).initiatedBy(SYSTEM_NAME).approvedBy(SYSTEM_NAME).transactionCategory(TRANSACTION_CATEGORY).loanContractId(loan.getLoanId().toString()).transactionSource(TRANSACTION_SOURCE).transactionSubSource(TRANSACTION_SUBSOURCE).initiatedByBranchCode(loan.getInitiatorBranch()).approvedByBranchCode(loan.getReviewerBranch()).thirdPartySource(SYSTEM_NAME).currencyCode(loan.getCurrency()).approvedDate(getUTCDateTimeStampAt2AM()).initiatedDate(getUTCDateTimeStampAt2AM()).valueDate(String.valueOf(cobDate)).loanContractId(loan.getLoanAccount()).isFuture(false).isCrossCurrency(false).channelId(CHANNEL_ID).creditEntries(creditEntries).debitEntries(debitEntries).build();
 
                         JournalResponseStatus response = loanDisbursementService.postJournalEntry(transactionJournalDto);
                         log.info("EodActivitiesService | Penalty accrual journal posted | ", response);
@@ -1824,7 +1824,7 @@ public class EODInterestAccrualService {
                                         }
                                 });
 
-                                TransactionJournalDto transactionJournalDto = TransactionJournalDto.builder().requestId(UUID.randomUUID().toString()).initiatedBy(SYSTEM_NAME).approvedBy(SYSTEM_NAME).transactionCategory(TRANSACTION_CATEGORY_SYSTEM)
+                                TransactionJournalDto transactionJournalDto = TransactionJournalDto.builder().requestId(UUID.randomUUID().toString()).initiatedBy(SYSTEM_NAME).approvedBy(SYSTEM_NAME).transactionCategory(TRANSACTION_CATEGORY)
                                         // .loanContractId(loan.getLoanId().toString())
                                         .transactionSource(TRANSACTION_SOURCE).transactionSubSource(TRANSACTION_SUBSOURCE).initiatedByBranchCode("HQ").approvedByBranchCode("HQ").thirdPartySource(SYSTEM_NAME).currencyCode(productResponseDto.getResponseData().getCurrency()).approvedDate(getUTCDateTimeStampAt2AM()).initiatedDate(getUTCDateTimeStampAt2AM()).valueDate(String.valueOf(cobDate))
                                         // .loanContractId(loan.getLoanAccount())
