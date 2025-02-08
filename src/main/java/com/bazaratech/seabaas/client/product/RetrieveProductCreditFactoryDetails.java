@@ -52,6 +52,7 @@ public class RetrieveProductCreditFactoryDetails {
             }
         } catch(Exception ex) {
             ex.printStackTrace();
+            log.error("error retrieving ProductDetails", ex.getMessage());
             throw new InternalErrorException("Exception occurred trying to retrieve the product [productId=" + productId + "] from loan-credit-factory : Exception " +
                     ex.getLocalizedMessage());
         }

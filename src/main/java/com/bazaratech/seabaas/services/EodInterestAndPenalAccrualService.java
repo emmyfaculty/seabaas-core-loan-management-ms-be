@@ -654,8 +654,8 @@ public class EodInterestAndPenalAccrualService {
 //            ProductResponseDto productResponseDto = null;
 
             Optional<ProductModel> productModel = productRepository.findById(loan.getProductId());
-            Optional<ChargeAndTax> penaltyModel = penaltyRepository.findById(loan.getProductId());
-            if (productModel != null && productModel.isPresent() && productModel.get().isHasPenalty()) {
+            Optional<ChargeAndTax> penaltyModel = penaltyRepository.findByProductId(loan.getProductId());
+            if (productModel != null && penaltyModel != null && penaltyModel.isPresent() && productModel.isPresent() && productModel.get().isHasPenalty()) {
                 log.info("EodActivitiesService | CALCULATING LATE PENALTIES | LOAN ID [" + loan.getLoanId() + "]" + " | SCHEDULE ID [" + schedule.getId() + "]");
 
                 EODPenaltyRecordModel penaltyAccrualRecordModel = eodPenaltyRecordRepository.findLastSuccessfulEODAccrual(loan.getLoanId()).stream().findFirst().orElse(null);
