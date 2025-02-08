@@ -1642,26 +1642,14 @@ public class LoanRepaymentScheduleService {
             BigDecimal previousOutstandingPrincipal = loanRepaymentScheduleRepository
                     .findLastOutstandingPrincipalBefore(loan.getLoanId(), schedules.get(0).getDueDate())
                     .orElse(schedules.get(0).getOutstandingPrincipalBalance());
-            log.info("Remaining outstanding balance before the last schedule: {}", previousOutstandingPrincipal);
+            log.info("Previous Outstanding Principal Balance: {}", previousOutstandingPrincipal);
 
             for(LoanRepaymentScheduleModel schedule: schedules){
                 schedule.setDeleted(true);
                 log.info("Marked Schedule ID: {} as deleted", schedule.getId());
 
-//                BigDecimal outstandingPrincipal = schedule.getOutstandingPrincipalBalance();
-
                 BigDecimal installmentInterest = previousOutstandingPrincipal.multiply(effectiveRate)
                         .divide(BigDecimal.valueOf(12), 2, RoundingMode.HALF_UP);
-
-                //create new schedule
-//                BigDecimal newInterest = schedule.getPrincipal().multiply(interestRate).divide(BigDecimal.valueOf(100), 2, RoundingMode.HALF_UP);
-//                BigDecimal newTotalAmount = schedule.getPrincipal().add(newInterest);
-//                if (installmentPrincipal.compareTo(remainingOutstandingPrincipal) > 0) {
-//                    installmentPrincipal = remainingOutstandingPrincipal;
-//                }
-//
-//                // Reduce remaining principal
-//                remainingOutstandingPrincipal = remainingOutstandingPrincipal.subtract(installmentPrincipal);
 
                 //create new schedule
                 LoanRepaymentScheduleModel newSchedule = new LoanRepaymentScheduleModel();
@@ -1708,6 +1696,8 @@ public class LoanRepaymentScheduleService {
                 newSchedule.setTotalAmount(newTotalAmount);
                 newSchedule.setPrincipal(schedule.getPrincipal());
                 newSchedule.setInterest(newInterest);
+                newSchedule.setOutstandingPrincipalBalance(schedule.getOutstandingPrincipalBalance());
+                newSchedule.setOpeningPrincipalBalance(schedule.getOpeningPrincipalBalance());
                 newSchedule.setPaymentStatus(schedule.getPaymentStatus());
                 newSchedule.setCreatedBy(schedule.getCreatedBy());
                 newSchedule.setCreatedById(schedule.getCreatedById());
