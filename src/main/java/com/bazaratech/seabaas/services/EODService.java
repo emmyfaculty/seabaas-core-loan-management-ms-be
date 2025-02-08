@@ -128,14 +128,14 @@ public class EODService {
 
 
                         if(eodRunTriggerLoanAccrual != null) {
-                                eodInterestAndPenalAccrualService.processEODAccrualInterest(eodRequestDto);
-//                                startInterestAccrualProcessing(eodRunTriggerLoanAccrual, inMemoryProductCache, eodRequestDto);
+//                                eodInterestAndPenalAccrualService.processEODAccrualInterest(eodRequestDto);
+                                startInterestAccrualProcessing(eodRunTriggerLoanAccrual, inMemoryProductCache, eodRequestDto);
                         }
 //                        if(eodRunTriggerLoanAccrual != null) {
-//                                startInterestAccrualProcessing(eodRunTriggerLoanAccrual, inMemoryProductCache, eodRequestDto);
+//                                processData(eodRunTriggerLoanAccrual, inMemoryProductCache, eodRequestDto);
 //                        }
 
-                        //Return disbursed loans
+//                        Return disbursed loans
 //                        List<LoanModel> disbursedLoans = eodRunTriggerLoanAccrual != null ? loanRepository.findAllByStatus(LoanStatus.DISBURSED) : null;
 
                         List<OverdraftContractModel> activeOverdraftContracts = eodRunTriggerOverdraftCapitalization != null || eodRunTriggerOverdraftAccrual != null ? overdraftContractRepository.findAllByStatus(OverdraftContractStatus.ACTIVE) : null;
@@ -147,7 +147,7 @@ public class EODService {
                         CompletableFuture<Void> loanInterestAccrual = null;
                         CompletableFuture<Void> overdraftInterestAccrual = null;
 
-//
+////
 //                        if (eodRunTriggerLoanAccrual != null) {
 //                                loanInterestAccrual = CompletableFuture.runAsync(() -> {
 //                                        eodInterestAccrualService.processInterestAccrualForDisbursedLoansPerProduct(disbursedLoans, eodRunTriggerLoanAccrual, inMemoryProductCache, false);
@@ -210,13 +210,36 @@ public class EODService {
 
         }
 
+        public void startInterestAccrualProcessing(EODRunTriggerDto eodRunTriggerLoanAccrual,
+                                                   Map<UUID, ProductResponseDto> inMemoryProductCache,
+                                                   List<EODRunTriggerDto> eodRequestDto) {
+                try {
+                        // Build the Exchange
+                        Exchange exchangeRequest = ExchangeBuilder.anExchange(camelContext)
+                                .withBody(null)
+                                .withHeader("eodRunTriggerLoanAccrual", eodRunTriggerLoanAccrual)
+                                .withHeader("inMemoryProductCache", inMemoryProductCache)
+                                .withHeader("eodRequestDto", eodRequestDto)
+                                .withHeader("page", (eodRequestDto.get(0).getPage() != null && !eodRequestDto.get(0).getPage().isEmpty()) ? Integer.parseInt(eodRequestDto.get(0).getPage()) : 0)
+                                .withHeader("isLastPage", false)
+                                .build();
+
+                        // Send the exchange to the Camel route
+                        producerTemplate.send("direct:startLoanProcessing", exchangeRequest);
+
+                        log.info("Loan processing route triggered successfully.");
+                } catch (Exception e) {
+                        log.error("Error triggering loan processing route", e);
+                }
+        }
+
         @Async
         private void processData(EODRunTriggerDto eodRunTriggerLoanAccrual,
                                  Map<UUID, ProductResponseDto> inMemoryProductCache,
                                  List<EODRunTriggerDto> eodRequestDto) {
                 try {
                         // Define batch size
-                        int batchSize = 10000;
+                        int batchSize = 100;
                         int page = 0;
                         Page<LoanModel> loanPage;
 
