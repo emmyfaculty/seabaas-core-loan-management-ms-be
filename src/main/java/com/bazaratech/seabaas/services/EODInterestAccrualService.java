@@ -302,7 +302,7 @@ public class EODInterestAccrualService {
 
                                 for (LoanModel loan : loansPerProduct) {
 
-                                        CompletableFuture<Void> future = eodAsyncExecutor.submitCompletable(() -> {
+//                                        CompletableFuture<Void> future = eodAsyncExecutor.submitCompletable(() -> {
 
                                                 EODLogDataDto eodLogDataDto = createEODLogDataFromTemplate(eodLogDataDtoTemplate);
 
@@ -432,8 +432,8 @@ public class EODInterestAccrualService {
                                                         totalInterestAccrualProcessedCount += 1;
                                                         count[0] += 1;
                                                 }
-                                        });
-                                        futures.add(future);
+//                                        });
+//                                        futures.add(future);
                                 }
 
                                 // Wait for all futures to complete for each product then we can post
@@ -441,10 +441,10 @@ public class EODInterestAccrualService {
 
                                 allOf.join(); // This will block until all futures are complete
 
-//                                 postPenaltyAccrualForProduct(eodRunTriggerDto, inMemoryProductCache,
-//                                         penaltyAccrualResults, productId);
-
                                 postInterestAccrualForProduct(eodRunTriggerDto, inMemoryProductCache, interestAccrualResults, productId);
+                                postPenaltyAccrualForProduct(eodRunTriggerDto, inMemoryProductCache,
+                                         penaltyAccrualResults, productId);
+
 
                         }
 
@@ -519,8 +519,6 @@ public class EODInterestAccrualService {
 
 
                         System.out.println("productResponseDto response: " + objectMapper.writeValueAsString(productResponseDto));
-
-
 
                         if (productResponseDto != null && interestAccrualForProduct.compareTo(BigDecimal.ZERO) > 0) {
 
