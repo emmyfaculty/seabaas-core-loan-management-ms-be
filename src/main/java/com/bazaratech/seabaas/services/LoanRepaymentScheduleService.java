@@ -1627,13 +1627,13 @@ public class LoanRepaymentScheduleService {
                 break;
             }
 
-            updateSchedules(schedulesToUpdate, loan.getInterestRate());
+            updateSchedules(schedulesToUpdate, loan.getInterestRate(), loan);
             log.info("{} schedules selected for recalculation for loan account: {}", schedulesToUpdate.size(), loan.getLoanAccount());
             page++;
         } while (!schedulesPage.isLast());
     }
 
-    private void updateSchedules(List<LoanRepaymentScheduleModel> schedules, BigDecimal interestRate) {
+    private void updateSchedules(List<LoanRepaymentScheduleModel> schedules, BigDecimal interestRate, LoanModel loan) {
         List<LoanRepaymentScheduleModel> newSchedules = new ArrayList<>();
 
         schedules.forEach(schedule -> {
