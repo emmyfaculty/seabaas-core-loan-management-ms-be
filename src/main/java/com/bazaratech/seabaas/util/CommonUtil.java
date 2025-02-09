@@ -2083,12 +2083,12 @@ public class CommonUtil {
             }
     
             UserProfileDto userProfile = userProfileDtos[0];
-            log.info("User found: {} | Branch Code: {}", userProfile.getUser_id(), userProfile.getBranch_code());
+            log.info("User found: {} | Branch Code: {}", userProfile.getId(), userProfile.getBranch_code());
     
             if (userProfile.getBranch_code() != null) {
                 return CommonUtil.extractBranchCode(userProfile.getBranch_code().toString());
             } else {
-                log.warn("Branch code is null for user ID: {}", userProfile.getUser_id());
+                log.warn("Branch code is null for user ID: {}", userProfile.getId());
             }
     
         } catch (Exception e) {
