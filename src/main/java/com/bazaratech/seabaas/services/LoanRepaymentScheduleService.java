@@ -1627,51 +1627,91 @@ public class LoanRepaymentScheduleService {
                 break;
             }
 
-            updateSchedules(schedulesToUpdate, loan.getInterestRate());
+            updateSchedules(schedulesToUpdate, loan.getInterestRate(), loan);
             log.info("{} schedules selected for recalculation for loan account: {}", schedulesToUpdate.size(), loan.getLoanAccount());
             page++;
         } while (!schedulesPage.isLast());
     }
 
-    private void updateSchedules(List<LoanRepaymentScheduleModel> schedules, BigDecimal interestRate) {
+    private void updateSchedules(List<LoanRepaymentScheduleModel> schedules, BigDecimal interestRate, LoanModel loan) {
         List<LoanRepaymentScheduleModel> newSchedules = new ArrayList<>();
 
-        schedules.forEach(schedule -> {
-            schedule.setDeleted(true);
-            log.info("Marked Schedule ID: {} as deleted", schedule.getId());
+        if(loan.getRepaymentPattern().equals(LoanRepaymentPattern.REDUCING_BALANCE)){
+            BigDecimal effectiveRate = interestRate.divide(BigDecimal.valueOf(100), 2, RoundingMode.HALF_UP);
 
-            //create new schedule
-            BigDecimal newInterest = schedule.getPrincipal().multiply(interestRate).divide(BigDecimal.valueOf(100), 2, RoundingMode.HALF_UP);
-            BigDecimal newTotalAmount = schedule.getPrincipal().add(newInterest);
+            BigDecimal previousOutstandingPrincipal = loanRepaymentScheduleRepository
+                    .findLastOutstandingPrincipalBefore(loan.getLoanId(), schedules.get(0).getDueDate())
+                    .orElse(schedules.get(0).getOutstandingPrincipalBalance());
+            log.info("Previous Outstanding Principal Balance: {}", previousOutstandingPrincipal);
 
-            //create new schedule
-            LoanRepaymentScheduleModel newSchedule = new LoanRepaymentScheduleModel();
-            newSchedule.setGracePeriod(schedule.getGracePeriod());
-            newSchedule.setDueDate(schedule.getDueDate());
-            newSchedule.setTotalAmount(newTotalAmount);
-            newSchedule.setPrincipal(schedule.getPrincipal());
-            newSchedule.setInterest(newInterest);
-            newSchedule.setPaymentStatus(schedule.getPaymentStatus());
-            newSchedule.setCreatedBy(schedule.getCreatedBy());
-            newSchedule.setCreatedById(schedule.getCreatedById());
-            newSchedule.setDateCreated(schedule.getDateCreated());
-            newSchedule.setLastModifiedBy(schedule.getLastModifiedBy());
-            newSchedule.setLastModifiedById(schedule.getLastModifiedById());
-            newSchedule.setLastModifiedDate(LocalDateTime.now());
-            newSchedule.setLoanId(schedule.getLoanId());
-            newSchedule.setCurrency(schedule.getCurrency());
-            newSchedule.setTenantId(schedule.getTenantId());
-            newSchedule.setDeleted(false);
+            for(LoanRepaymentScheduleModel schedule: schedules){
+                schedule.setDeleted(true);
+                log.info("Marked Schedule ID: {} as deleted", schedule.getId());
 
-            log.info("Updating schedule ID: {}, Principal: {}, New Interest: {}, New Total Amount: {}",
-                    schedule.getId(), schedule.getPrincipal(), newInterest, newTotalAmount);
+                BigDecimal installmentInterest = previousOutstandingPrincipal.multiply(effectiveRate)
+                        .divide(BigDecimal.valueOf(12), 2, RoundingMode.HALF_UP);
+                BigDecimal installmentPrincipal = schedule.getTotalAmount().subtract(installmentInterest);
 
-            newSchedules.add(newSchedule);
-        });
+                //create new schedule
+                LoanRepaymentScheduleModel newSchedule = createNewSchedule(schedule, installmentPrincipal, installmentInterest);
+
+                log.info("Updating schedule ID: {}, Principal: {}, New Interest: {}, New Total Amount: {}, previousOutstandingPrincipal: {}",
+                        schedule.getId(), installmentPrincipal, installmentInterest, schedule.getTotalAmount(), previousOutstandingPrincipal);
+
+                newSchedules.add(newSchedule);
+
+                previousOutstandingPrincipal = schedule.getOutstandingPrincipalBalance();
+            }
+
+        }else {
+            BigDecimal effectiveRate = interestRate.divide(BigDecimal.valueOf(100), 2, RoundingMode.HALF_UP);
+            schedules.forEach(schedule -> {
+                schedule.setDeleted(true);
+                log.info("Marked Schedule ID: {} as deleted", schedule.getId());
+
+                //create new schedule
+                BigDecimal installmentInterest = loan.getPrincipal().multiply(effectiveRate).divide(BigDecimal.valueOf(12), 2, RoundingMode.HALF_UP);
+
+                BigDecimal installmentPrincipal = schedule.getTotalAmount().subtract(installmentInterest);
+
+                //create new schedule
+                LoanRepaymentScheduleModel newSchedule = createNewSchedule(schedule, installmentPrincipal, installmentInterest);
+
+                log.info("Updating schedule ID: {}, Principal: {}, New Interest: {}, New Total Amount: {}",
+                        schedule.getId(), installmentPrincipal, installmentInterest, schedule.getTotalAmount());
+
+                newSchedules.add(newSchedule);
+            });
+
+        }
 
         loanRepaymentScheduleRepository.saveAll(schedules);
         loanRepaymentScheduleRepository.saveAll(newSchedules);
         log.info("Successfully saved {} new schedules and updated old schedules.", newSchedules.size());
+    }
+
+    private LoanRepaymentScheduleModel createNewSchedule(LoanRepaymentScheduleModel schedule, BigDecimal principal, BigDecimal interest) {
+        LoanRepaymentScheduleModel newSchedule = new LoanRepaymentScheduleModel();
+        newSchedule.setGracePeriod(schedule.getGracePeriod());
+        newSchedule.setDueDate(schedule.getDueDate());
+        newSchedule.setTotalAmount(schedule.getTotalAmount());
+        newSchedule.setPrincipal(principal);
+        newSchedule.setInterest(interest);
+        newSchedule.setOutstandingPrincipalBalance(schedule.getOutstandingPrincipalBalance());
+        newSchedule.setOpeningPrincipalBalance(schedule.getOpeningPrincipalBalance());
+        newSchedule.setPaymentStatus(schedule.getPaymentStatus());
+        newSchedule.setCreatedBy(schedule.getCreatedBy());
+        newSchedule.setCreatedById(schedule.getCreatedById());
+        newSchedule.setDateCreated(schedule.getDateCreated());
+        newSchedule.setLastModifiedBy(schedule.getLastModifiedBy());
+        newSchedule.setLastModifiedById(schedule.getLastModifiedById());
+        newSchedule.setLastModifiedDate(LocalDateTime.now());
+        newSchedule.setLoanId(schedule.getLoanId());
+        newSchedule.setCurrency(schedule.getCurrency());
+        newSchedule.setTenantId(schedule.getTenantId());
+        newSchedule.setDeleted(false);
+
+        return newSchedule;
     }
 
     private void logInterestRateHistory(LoanModel loan, BigDecimal oldInterestRate) {
