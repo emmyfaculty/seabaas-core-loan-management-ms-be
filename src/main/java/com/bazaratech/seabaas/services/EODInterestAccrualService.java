@@ -662,8 +662,8 @@ public class EODInterestAccrualService {
                                 allOf.join(); // This will block until all futures are complete
 
                                 postInterestAccrualForProduct(eodRunTriggerDto, inMemoryProductCache, interestAccrualResults, productId);
-                                postPenaltyAccrualForProduct(eodRunTriggerDto, inMemoryProductCache,
-                                         penaltyAccrualResults, productId);
+                                // postPenaltyAccrualForProduct(eodRunTriggerDto, inMemoryProductCache,
+                                //          penaltyAccrualResults, productId);
 
 
                         }
