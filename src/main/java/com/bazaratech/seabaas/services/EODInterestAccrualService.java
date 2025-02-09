@@ -662,8 +662,8 @@ public class EODInterestAccrualService {
                                 allOf.join(); // This will block until all futures are complete
 
                                 postInterestAccrualForProduct(eodRunTriggerDto, inMemoryProductCache, interestAccrualResults, productId);
-                                postPenaltyAccrualForProduct(eodRunTriggerDto, inMemoryProductCache,
-                                         penaltyAccrualResults, productId);
+                                // postPenaltyAccrualForProduct(eodRunTriggerDto, inMemoryProductCache,
+                                //          penaltyAccrualResults, productId);
 
 
                         }
@@ -2119,7 +2119,7 @@ public class EODInterestAccrualService {
                     .initiatedBy(SYSTEM_NAME)
                     .approvedBy(SYSTEM_NAME)
                     .loanContractId(loan.getLoanId().toString())
-                    .transactionCategory(TRANSACTION_CATEGORY_SYSTEM)
+                    .transactionCategory(TRANSACTION_CATEGORY)
                     .transactionSource(TRANSACTION_SOURCE)
                     .transactionSubSource(TRANSACTION_SUBSOURCE)
                     .initiatedByBranchCode(loan.getInitiatorBranch())
@@ -2797,7 +2797,7 @@ public class EODInterestAccrualService {
                     .requestId(UUID.randomUUID().toString())
                     .initiatedBy(SYSTEM_NAME)
                     .approvedBy(SYSTEM_NAME)
-                    .transactionCategory(TRANSACTION_CATEGORY_SYSTEM)
+                    .transactionCategory(TRANSACTION_CATEGORY)
                     .loanContractId(loan.getLoanId().toString())
                     .transactionSource(TRANSACTION_SOURCE)
                     .transactionSubSource(TRANSACTION_SUBSOURCE)
