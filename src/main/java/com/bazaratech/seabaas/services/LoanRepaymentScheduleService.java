@@ -1670,31 +1670,15 @@ public class LoanRepaymentScheduleService {
                 log.info("Marked Schedule ID: {} as deleted", schedule.getId());
 
                 //create new schedule
-                BigDecimal newInterest = loan.getPrincipal().multiply(effectiveRate).divide(BigDecimal.valueOf(12), 2, RoundingMode.HALF_UP);
+                BigDecimal installmentInterest = loan.getPrincipal().multiply(effectiveRate).divide(BigDecimal.valueOf(12), 2, RoundingMode.HALF_UP);
+
+                BigDecimal installmentPrincipal = schedule.getTotalAmount().subtract(installmentInterest);
 
                 //create new schedule
-                LoanRepaymentScheduleModel newSchedule = new LoanRepaymentScheduleModel();
-                newSchedule.setGracePeriod(schedule.getGracePeriod());
-                newSchedule.setDueDate(schedule.getDueDate());
-                newSchedule.setTotalAmount(schedule.getTotalAmount());
-                newSchedule.setPrincipal(schedule.getPrincipal());
-                newSchedule.setInterest(newInterest);
-                newSchedule.setOutstandingPrincipalBalance(schedule.getOutstandingPrincipalBalance());
-                newSchedule.setOpeningPrincipalBalance(schedule.getOpeningPrincipalBalance());
-                newSchedule.setPaymentStatus(schedule.getPaymentStatus());
-                newSchedule.setCreatedBy(schedule.getCreatedBy());
-                newSchedule.setCreatedById(schedule.getCreatedById());
-                newSchedule.setDateCreated(schedule.getDateCreated());
-                newSchedule.setLastModifiedBy(schedule.getLastModifiedBy());
-                newSchedule.setLastModifiedById(schedule.getLastModifiedById());
-                newSchedule.setLastModifiedDate(LocalDateTime.now());
-                newSchedule.setLoanId(schedule.getLoanId());
-                newSchedule.setCurrency(schedule.getCurrency());
-                newSchedule.setTenantId(schedule.getTenantId());
-                newSchedule.setDeleted(false);
+                LoanRepaymentScheduleModel newSchedule = createNewSchedule(schedule, installmentPrincipal, installmentInterest);
 
                 log.info("Updating schedule ID: {}, Principal: {}, New Interest: {}, New Total Amount: {}",
-                        schedule.getId(), schedule.getPrincipal(), newInterest, schedule.getTotalAmount());
+                        schedule.getId(), installmentPrincipal, installmentInterest, schedule.getTotalAmount());
 
                 newSchedules.add(newSchedule);
             });
