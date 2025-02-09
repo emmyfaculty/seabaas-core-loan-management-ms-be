@@ -51,15 +51,7 @@ public interface LoanRepaymentScheduleRepository extends JpaRepository<LoanRepay
     @Query("from LoanRepaymentScheduleModel where paymentStatus NOT IN ('PAID', 'PART_LIQUIDATION', 'FULL_LIQUIDATION', 'RESCHEDULED') and isDeleted = false")
     List<LoanRepaymentScheduleModel> findAllUnpaidSchedulesIncludeNotDue();
 
-//    @Query("from LoanRepaymentScheduleModel where paymentStatus NOT IN ('PAID', 'PART_LIQUIDATION',
-//    'FULL_LIQUIDATION', 'RESCHEDULED') and loanId = ?1 and isDeleted = false order by dueDate ASC") //Sort in desc order
-//    List<LoanRepaymentScheduleModel> findAllUnpaidSchedulesIncludeNotDueAndPartiallyPaidByLoanId(UUID loanId);
-
-    @Query("FROM LoanRepaymentScheduleModel lrs " +
-            "WHERE lrs.loanId = ?1 " +
-            "AND lrs.isDeleted = false " +
-            "AND lrs.paymentStatus NOT IN ('PAID', 'PART_LIQUIDATION', 'FULL_LIQUIDATION', 'RESCHEDULED') " +
-            "ORDER BY lrs.dueDate DESC")
+    @Query("from LoanRepaymentScheduleModel where paymentStatus NOT IN ('PAID', 'PART_LIQUIDATION','FULL_LIQUIDATION', 'RESCHEDULED') and loanId = ?1 and isDeleted = false order by dueDate ASC") //Sort in desc order
     List<LoanRepaymentScheduleModel> findAllUnpaidSchedulesIncludeNotDueAndPartiallyPaidByLoanId(UUID loanId);
 
     @Transactional
