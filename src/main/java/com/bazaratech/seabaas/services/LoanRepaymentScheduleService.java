@@ -1650,30 +1650,13 @@ public class LoanRepaymentScheduleService {
 
                 BigDecimal installmentInterest = previousOutstandingPrincipal.multiply(effectiveRate)
                         .divide(BigDecimal.valueOf(12), 2, RoundingMode.HALF_UP);
+                BigDecimal installmentPrincipal = schedule.getTotalAmount().subtract(installmentInterest);
 
                 //create new schedule
-                LoanRepaymentScheduleModel newSchedule = new LoanRepaymentScheduleModel();
-                newSchedule.setGracePeriod(schedule.getGracePeriod());
-                newSchedule.setDueDate(schedule.getDueDate());
-                newSchedule.setTotalAmount(schedule.getTotalAmount());
-                newSchedule.setPrincipal(schedule.getPrincipal());
-                newSchedule.setInterest(installmentInterest);
-                newSchedule.setPaymentStatus(schedule.getPaymentStatus());
-                newSchedule.setOutstandingPrincipalBalance(schedule.getOutstandingPrincipalBalance());
-                newSchedule.setOpeningPrincipalBalance(schedule.getOpeningPrincipalBalance());
-                newSchedule.setCreatedBy(schedule.getCreatedBy());
-                newSchedule.setCreatedById(schedule.getCreatedById());
-                newSchedule.setDateCreated(schedule.getDateCreated());
-                newSchedule.setLastModifiedBy(schedule.getLastModifiedBy());
-                newSchedule.setLastModifiedById(schedule.getLastModifiedById());
-                newSchedule.setLastModifiedDate(LocalDateTime.now());
-                newSchedule.setLoanId(schedule.getLoanId());
-                newSchedule.setCurrency(schedule.getCurrency());
-                newSchedule.setTenantId(schedule.getTenantId());
-                newSchedule.setDeleted(false);
+                LoanRepaymentScheduleModel newSchedule = createNewSchedule(schedule, installmentPrincipal, installmentInterest);
 
                 log.info("Updating schedule ID: {}, Principal: {}, New Interest: {}, New Total Amount: {}, previousOutstandingPrincipal: {}",
-                        schedule.getId(), schedule.getPrincipal(), installmentInterest, schedule.getTotalAmount(), previousOutstandingPrincipal);
+                        schedule.getId(), installmentPrincipal, installmentInterest, schedule.getTotalAmount(), previousOutstandingPrincipal);
 
                 newSchedules.add(newSchedule);
 
@@ -1681,19 +1664,19 @@ public class LoanRepaymentScheduleService {
             }
 
         }else {
+            BigDecimal effectiveRate = interestRate.divide(BigDecimal.valueOf(100), 2, RoundingMode.HALF_UP);
             schedules.forEach(schedule -> {
                 schedule.setDeleted(true);
                 log.info("Marked Schedule ID: {} as deleted", schedule.getId());
 
                 //create new schedule
-                BigDecimal newInterest = schedule.getPrincipal().multiply(interestRate).divide(BigDecimal.valueOf(100), 2, RoundingMode.HALF_UP);
-                BigDecimal newTotalAmount = schedule.getPrincipal().add(newInterest);
+                BigDecimal newInterest = loan.getPrincipal().multiply(effectiveRate).divide(BigDecimal.valueOf(12), 2, RoundingMode.HALF_UP);
 
                 //create new schedule
                 LoanRepaymentScheduleModel newSchedule = new LoanRepaymentScheduleModel();
                 newSchedule.setGracePeriod(schedule.getGracePeriod());
                 newSchedule.setDueDate(schedule.getDueDate());
-                newSchedule.setTotalAmount(newTotalAmount);
+                newSchedule.setTotalAmount(schedule.getTotalAmount());
                 newSchedule.setPrincipal(schedule.getPrincipal());
                 newSchedule.setInterest(newInterest);
                 newSchedule.setOutstandingPrincipalBalance(schedule.getOutstandingPrincipalBalance());
@@ -1711,7 +1694,7 @@ public class LoanRepaymentScheduleService {
                 newSchedule.setDeleted(false);
 
                 log.info("Updating schedule ID: {}, Principal: {}, New Interest: {}, New Total Amount: {}",
-                        schedule.getId(), schedule.getPrincipal(), newInterest, newTotalAmount);
+                        schedule.getId(), schedule.getPrincipal(), newInterest, schedule.getTotalAmount());
 
                 newSchedules.add(newSchedule);
             });
@@ -1723,13 +1706,15 @@ public class LoanRepaymentScheduleService {
         log.info("Successfully saved {} new schedules and updated old schedules.", newSchedules.size());
     }
 
-    private LoanRepaymentScheduleModel createNewSchedule(LoanRepaymentScheduleModel schedule, BigDecimal principal, BigDecimal interest, BigDecimal totalAmount) {
+    private LoanRepaymentScheduleModel createNewSchedule(LoanRepaymentScheduleModel schedule, BigDecimal principal, BigDecimal interest) {
         LoanRepaymentScheduleModel newSchedule = new LoanRepaymentScheduleModel();
         newSchedule.setGracePeriod(schedule.getGracePeriod());
         newSchedule.setDueDate(schedule.getDueDate());
-        newSchedule.setTotalAmount(totalAmount);
+        newSchedule.setTotalAmount(schedule.getTotalAmount());
         newSchedule.setPrincipal(principal);
         newSchedule.setInterest(interest);
+        newSchedule.setOutstandingPrincipalBalance(schedule.getOutstandingPrincipalBalance());
+        newSchedule.setOpeningPrincipalBalance(schedule.getOpeningPrincipalBalance());
         newSchedule.setPaymentStatus(schedule.getPaymentStatus());
         newSchedule.setCreatedBy(schedule.getCreatedBy());
         newSchedule.setCreatedById(schedule.getCreatedById());
