@@ -1547,6 +1547,9 @@ public class EODLoanRepaymentService {
 
                         log.info("EodActivitiesService | Principal and Interest payment journal posted | {}" + (isPartialPayment ? " - Partial" : ""),
                                 journalResponseStatus.getJournal_response_body());
+
+                        log.info("EodActivitiesService | Eod Loan Repayment |Journal posting payload:{} "
+                                ,transactionJournalDto);
                 } catch (Exception e) {
                         log.error("EodActivitiesService | Error processing principal payment | "
                                 + principalAmount + " on loan product: " + productResponseDto.getResponseData().getName(), e);
