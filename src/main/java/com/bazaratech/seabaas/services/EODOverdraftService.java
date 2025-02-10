@@ -8,11 +8,12 @@ import java.time.LocalDateTime;
 import java.util.*;
 import java.util.concurrent.CompletableFuture;
 import java.util.stream.Collectors;
+import java.time.format.DateTimeParseException;
 
 import com.bazaratech.seabaas.client.user.RetrieveAllUsersByUserIdsService;
-import com.bazaratech.seabaas.client.user.UserProfileDto;
-import com.bazaratech.seabaas.model.cams.Accounts;
+import com.bazaratech.seabaas.model.cams.ActiveTransaction;
 import com.bazaratech.seabaas.repository.cams.AccountsRepository;
+import com.bazaratech.seabaas.repository.cams.ActiveTransactionRepository;
 import com.bazaratech.seabaas.util.LoggerUtil;
 import org.jetbrains.annotations.Nullable;
 import org.springframework.beans.BeanUtils;
@@ -45,7 +46,6 @@ import com.bazaratech.seabaas.dto.request.TransactionJournalDto.CreditEntries;
 import com.bazaratech.seabaas.dto.request.TransactionJournalDto.DebitEntries;
 import com.bazaratech.seabaas.dto.request.UpdateActivityRunStatusRequestDto;
 import com.bazaratech.seabaas.dto.response.JournalResponseStatus;
-import com.bazaratech.seabaas.dto.response.TransactionResponseBodyDto;
 import com.bazaratech.seabaas.enums.AccountEventEnum;
 import com.bazaratech.seabaas.enums.EODStatusEnum;
 import com.bazaratech.seabaas.enums.OverdraftContractStatus;
@@ -73,7 +73,6 @@ import static com.bazaratech.seabaas.util.Constants.SYSTEM_NAME;
 import static com.bazaratech.seabaas.util.Constants.TRANSACTION_CATEGORY;
 import static com.bazaratech.seabaas.util.Constants.TRANSACTION_SOURCE;
 import static com.bazaratech.seabaas.util.Constants.TRANSACTION_SUBSOURCE;
-import static com.bazaratech.seabaas.util.DateTimeUtil.getUTCDateTimeStamp;
 import static com.bazaratech.seabaas.util.DateTimeUtil.getUTCDateTimeStampAt2AM;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
@@ -111,6 +110,7 @@ public class EODOverdraftService {
         private final CamsOverdraftBalanceRepository camsOverdraftBalanceRepository;
         private final CommonUtil commonUtil;
         private final String CHANNEL_ID = "EOC_001";
+        private final ActiveTransactionRepository activeTransactionRepository;
 
         @Autowired
         @Qualifier("eodAsyncExecutor")
@@ -138,7 +138,9 @@ public class EODOverdraftService {
                         EODOverdraftCapitalizationRecordRepository eodOverdraftCapitalizationRecordRepository,
                         CamsOverdraftBalanceRepository camsOverdraftBalanceRepository, CommonUtil commonUtil,
                                    RetrieveAllUsersByUserIdsService retrieveAllUsersByUserIdsService,
-                                   AccountsRepository accountsRepository) {
+                                   AccountsRepository accountsRepository,
+                                   ActiveTransactionRepository activeTransactionRepository
+                                   ) {
                 this.productDetails = productDetails;
                 this.overdraftContractRepository = overdraftContractRepository;
                 this.overdraftSessionRepository = overdraftSessionRepository;
@@ -156,6 +158,7 @@ public class EODOverdraftService {
                 this.eodOverdraftCapitalizationRecordRepository = eodOverdraftCapitalizationRecordRepository;
                 this.camsOverdraftBalanceRepository = camsOverdraftBalanceRepository;
                 this.commonUtil = commonUtil;
+                this.activeTransactionRepository = activeTransactionRepository;
         }
 
         public void overdraftEODAccrualActivities(List<OverdraftContractModel> activeOverdraftContracts,
@@ -190,7 +193,6 @@ public class EODOverdraftService {
 
                 if (eodRunTriggerDtoAccrual != null) {
                         processOverdraftEODAccrualActivities(eodRunTriggerDtoAccrual, isLast);
-
                 }
         }
 
@@ -596,8 +598,7 @@ public class EODOverdraftService {
                                 } else if (overdraftContract.getOverdraftRolloverSpecification()
                                                 .equals(OverdraftRolloverSpecificationEnum.CREDIT_SWING)) {
 
-                                        ResponseEntity<TransactionResponseBodyDto> response = transactionsByAccountRetrieverClient
-                                                        .fetchAllTransactionsByAccountIdAndTransactionType(
+                                        List<ActiveTransaction> transactions = fetchAllTransactionsByDateRangeAndAccountNo(
                                                                         overdraftSession.getDateCreated()
                                                                                         .toString(),
                                                                         overdraftSession.getDueDate()
@@ -606,19 +607,15 @@ public class EODOverdraftService {
                                                                         null);
 
                                         final Boolean[] hasPostiveBalance = { false };
-                                        if (response.getStatusCode().is2xxSuccessful()) {
-                                                if (!response.getBody().getTransactions().isEmpty()) {
-                                                        for (TransactionResponseBodyDto.Transaction transaction : response
-                                                                        .getBody()
-                                                                        .getTransactions()) {
-                                                                if (transaction.getClearedBalanceAfterTran()
-                                                                                .compareTo(BigDecimal.ZERO) > 0) {
-                                                                        hasPostiveBalance[0] = true;
-                                                                        break;
-                                                                }
+                                        if (!transactions.isEmpty()) {
+                                                for (ActiveTransaction transaction : transactions) {
+                                                        if (transaction.getClearedBalanceAfterTran() != null &&
+                                                                transaction.getClearedBalanceAfterTran().compareTo(BigDecimal.ZERO) > 0) {
+                                                                hasPostiveBalance[0] = true;
+                                                                break;
                                                         }
-
                                                 }
+
                                         }
 
                                         if (hasPostiveBalance[0]) {
@@ -1021,30 +1018,27 @@ public class EODOverdraftService {
         @Nullable
         private BigDecimal calculatedOverdraftClosingBalanceForDate(OverdraftContractModel overdraftContract, LocalDate startDate, LocalDate endDate, BigDecimal closingOverdraftBalance) {
                 try {
-                        ResponseEntity<TransactionResponseBodyDto> dailyCrdResponse = transactionsByAccountRetrieverClient
-                                        .fetchAllTransactionsByAccountIdAndTransactionType(
-                                                        startDate.toString(),
-                                                        endDate.toString(),
-                                                        overdraftContract.getAccountNumber(),
-                                                        "CR");
+                        List<ActiveTransaction> dailyCrdTransactions = fetchAllTransactionsByDateRangeAndAccountNo(
+                                startDate.toString(),
+                                endDate.toString(),
+                                overdraftContract.getAccountNumber(),
+                                "CR");
 
-                        ResponseEntity<TransactionResponseBodyDto> dailyDbtResponse = transactionsByAccountRetrieverClient
-                                        .fetchAllTransactionsByAccountIdAndTransactionType(
-                                                        startDate.toString(),
-                                                        endDate.toString(),
-                                                        overdraftContract.getAccountNumber(),
-                                                        "DR");
+                        List<ActiveTransaction> dailyDbtTransactions = fetchAllTransactionsByDateRangeAndAccountNo(
+                                startDate.toString(),
+                                endDate.toString(),
+                                overdraftContract.getAccountNumber(),
+                                "DR");
 
-                                if (dailyCrdResponse.getStatusCode().is2xxSuccessful()
-                                                && dailyDbtResponse.getStatusCode().is2xxSuccessful()) {
-                                        BigDecimal dailyCredit = dailyCrdResponse.getBody()
-                                                        .getTransactions().stream()
-                                                        .map(TransactionResponseBodyDto.Transaction::getTransactionAmount)
-                                                        .reduce(BigDecimal.ZERO, BigDecimal::add);
-                                        BigDecimal dailyDebit = dailyDbtResponse.getBody()
-                                                        .getTransactions().stream()
-                                                        .map(TransactionResponseBodyDto.Transaction::getTransactionAmount)
-                                                        .reduce(BigDecimal.ZERO, BigDecimal::add);
+                                if (!dailyCrdTransactions.isEmpty()
+                                                && !dailyDbtTransactions.isEmpty()) {
+                                        BigDecimal dailyCredit = dailyCrdTransactions.stream()
+                                                .map(txn -> Optional.ofNullable(txn.getTransactionAmount()).orElse(BigDecimal.ZERO))
+                                                .reduce(BigDecimal.ZERO, BigDecimal::add);
+
+                                        BigDecimal dailyDebit = dailyDbtTransactions.stream()
+                                                .map(txn -> Optional.ofNullable(txn.getTransactionAmount()).orElse(BigDecimal.ZERO))
+                                                .reduce(BigDecimal.ZERO, BigDecimal::add);
 
                                         // We're walking in reverse so need to subtract debits and add
                                         // credits
@@ -1312,5 +1306,42 @@ public class EODOverdraftService {
                 }
         }
 
+        public List<ActiveTransaction> fetchAllTransactionsByDateRangeAndAccountNo(
+                String accountNo, String dateCreated, String dueDate, String transactionType) {
+
+                log.info("EodOverdraftService | Fetching transactions for Account: {}, Start Date: {}, End Date: {}, Transaction Type: {}",
+                        accountNo, dateCreated, dueDate, transactionType);
+
+                List<ActiveTransaction> accounts = new ArrayList<>();
+                LocalDate startDate = null;
+                LocalDate endDate = null;
+
+                try {
+                        // Convert string dates safely
+                        if (dateCreated != null && !dateCreated.isEmpty()) {
+                                startDate = LocalDate.parse(dateCreated);
+                        }
+                        if (dueDate != null && !dueDate.isEmpty()) {
+                                endDate = LocalDate.parse(dueDate);
+                        }
+
+                        log.info("Parsed Start Date: {}, Parsed End Date: {}", startDate, endDate);
+
+                        // Fetch transactions
+                        accounts = activeTransactionRepository.fetchAllTransactionsByDateRangeAndAccountNo(
+                                accountNo, startDate, endDate, transactionType);
+
+                        log.info("EodOverdraftService | Successfully retrieved {} transactions", accounts.size());
+
+                } catch (DateTimeParseException e) {
+                        log.error("EodOverdraftService | Invalid date format: Start Date = {}, End Date = {} | Error: {}",
+                                dateCreated, dueDate, e.getMessage(), e);
+                } catch (Exception e) {
+                        log.error("EodOverdraftService | Error fetching transactions for Account: {}, Start Date: {}, End Date: {}, Transaction Type: {} | Exception: {}",
+                                accountNo, dateCreated, dueDate, transactionType, e.getMessage(), e);
+                }
+
+                return accounts;
+        }
 
 }
