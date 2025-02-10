@@ -1149,10 +1149,12 @@ public class EODOverdraftService {
                         Optional<AccountingEntryDto> accountingEntry = CommonUtil.findAccountingEntryByEventName(
                                         productResponseDto.getResponseData().getAccountingEntries(),
                                         AccountEventEnum.InterestAccrual);
+                        
+                        final String[] recordBranchCodeHolder = { recordBranchCode };
 
                         accountingEntry.get().getAccountingEntryLedgers().forEach(ledger -> {
 
-                                Optional<String> accountNumberOpt = (recordBranchCode == null) ? Optional.of(ledger.getAccountNumber()) : commonUtil.getAccountNumberFromAccountTable(ledger.getAccountNumber(), recordBranchCode);
+                                Optional<String> accountNumberOpt = (recordBranchCodeHolder[0] == null) ? Optional.of(ledger.getAccountNumber()) : commonUtil.getAccountNumberFromAccountTable(ledger.getAccountNumber(), recordBranchCodeHolder[0]);
 
                                 // Use the retrieved account number or fallback to ledger account number
                                 String ledgerAccountNumber = accountNumberOpt.orElse(ledger.getAccountNumber());
@@ -1185,7 +1187,7 @@ public class EODOverdraftService {
 
                         });
                         
-                        recordBranchCode = recordBranchCode == null ? branchCode : recordBranchCode;
+                        recordBranchCode = recordBranchCodeHolder[0] == null ? branchCode : recordBranchCodeHolder[0] == null;
 
                         TransactionJournalDto transactionJournalDto = TransactionJournalDto.builder()
                                         .requestId(UUID.randomUUID().toString())
@@ -1237,9 +1239,11 @@ public class EODOverdraftService {
                                         productResponseDto.getResponseData().getAccountingEntries(),
                                         AccountEventEnum.PenaltyAccrual);
 
+                        final String[] recordBranchCodeHolder = { recordBranchCode };
+                        
                         accountingEntry.get().getAccountingEntryLedgers().forEach(ledger -> {
 
-                                Optional<String> accountNumberOpt = (recordBranchCode == null) ? Optional.of(ledger.getAccountNumber()) : commonUtil.getAccountNumberFromAccountTable(ledger.getAccountNumber(), recordBranchCode);
+                                Optional<String> accountNumberOpt = (recordBranchCodeHolder[0] == null) ? Optional.of(ledger.getAccountNumber()) : commonUtil.getAccountNumberFromAccountTable(ledger.getAccountNumber(), recordBranchCodeHolder[0]);
 
                                 // Use the retrieved account number or fallback to ledger account number
                                 String ledgerAccountNumber = accountNumberOpt.orElse(ledger.getAccountNumber());
@@ -1271,7 +1275,7 @@ public class EODOverdraftService {
                                 }
                         });
 
-                        recordBranchCode = recordBranchCode == null ? branchCode : recordBranchCode;
+                        recordBranchCode = recordBranchCodeHolder[0] == null ? branchCode : recordBranchCodeHolder[0];
 
                         TransactionJournalDto transactionJournalDto = TransactionJournalDto.builder()
                                         .requestId(UUID.randomUUID().toString())
