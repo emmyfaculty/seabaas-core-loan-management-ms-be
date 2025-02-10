@@ -1187,7 +1187,7 @@ public class EODOverdraftService {
 
                         });
                         
-                        recordBranchCode = recordBranchCodeHolder[0] == null ? branchCode : recordBranchCodeHolder[0] == null;
+                        recordBranchCode = recordBranchCodeHolder[0] == null ? branchCode : recordBranchCodeHolder[0];
 
                         TransactionJournalDto transactionJournalDto = TransactionJournalDto.builder()
                                         .requestId(UUID.randomUUID().toString())
