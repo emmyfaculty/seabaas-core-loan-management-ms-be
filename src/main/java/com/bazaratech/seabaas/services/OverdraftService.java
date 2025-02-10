@@ -1437,7 +1437,7 @@ public class OverdraftService {
                 }
             });
 
-            branchCode = recordBranchCode == null ? branchCode : recordBranchCode;
+            recordBranchCode = recordBranchCode == null ? branchCode : recordBranchCode;
 
             TransactionJournalDto transactionJournalDto = TransactionJournalDto.builder()
                     .requestId(UUID.randomUUID().toString())
@@ -1447,8 +1447,8 @@ public class OverdraftService {
                     .loanContractId(overdraft.getAccountNumber())
                     .transactionSource(TRANSACTION_SOURCE)
                     .transactionSubSource(TRANSACTION_SUBSOURCE)
-                    .initiatedByBranchCode(branchCode)
-                    .approvedByBranchCode(branchCode)
+                    .initiatedByBranchCode(recordBranchCode)
+                    .approvedByBranchCode(recordBranchCode)
                     .thirdPartySource(SYSTEM_NAME)
                     .currencyCode(overdraft.getCurrency())
                     .approvedDate(getUTCDateTimeStamp())
@@ -1514,7 +1514,7 @@ public class OverdraftService {
                 }
             });
 
-            branchCode = branchCodeOfApprover == null ? branchCode : branchCodeOfApprover;
+            branchCodeOfApprover = branchCodeOfApprover == null ? branchCode : branchCodeOfApprover;
 
             TransactionJournalDto transactionJournalDto = TransactionJournalDto.builder()
                     .requestId(UUID.randomUUID().toString())
@@ -1524,8 +1524,8 @@ public class OverdraftService {
                     .loanContractId(overdraft.getAccountNumber())
                     .transactionSource(TRANSACTION_SOURCE)
                     .transactionSubSource(TRANSACTION_SUBSOURCE)
-                    .initiatedByBranchCode(branchCode)
-                    .approvedByBranchCode(branchCode)
+                    .initiatedByBranchCode(branchCodeOfApprover)
+                    .approvedByBranchCode(branchCodeOfApprover)
                     .thirdPartySource(SYSTEM_NAME)
                     .currencyCode(overdraft.getCurrency())
                     .approvedDate(getUTCDateTimeStamp())
@@ -1594,7 +1594,7 @@ public class OverdraftService {
                 }
             });
 
-            branchCode = branchCodeOfApprover == null ? branchCode : branchCodeOfApprover;
+            branchCodeOfApprover = branchCodeOfApprover == null ? branchCode : branchCodeOfApprover;
 
             TransactionJournalDto transactionJournalDto = TransactionJournalDto.builder()
                     .requestId(UUID.randomUUID().toString())
@@ -1604,8 +1604,8 @@ public class OverdraftService {
                     .loanContractId(overdraft.getAccountNumber())
                     .transactionSource(TRANSACTION_SOURCE)
                     .transactionSubSource(TRANSACTION_SUBSOURCE)
-                    .initiatedByBranchCode(branchCode)
-                    .approvedByBranchCode(branchCode)
+                    .initiatedByBranchCode(branchCodeOfApprover)
+                    .approvedByBranchCode(branchCodeOfApprover)
                     .thirdPartySource(SYSTEM_NAME)
                     .currencyCode(overdraft.getCurrency())
                     .approvedDate(getUTCDateTimeStamp(1))
@@ -1672,7 +1672,7 @@ public class OverdraftService {
                 }
             });
 
-            branchCode = branchCodeOfApprover == null ? branchCode : branchCodeOfApprover;
+            branchCodeOfApprover = branchCodeOfApprover == null ? branchCode : branchCodeOfApprover;
 
             TransactionJournalDto transactionJournalDto = TransactionJournalDto.builder()
                     .requestId(UUID.randomUUID().toString())
@@ -1682,8 +1682,8 @@ public class OverdraftService {
                     .loanContractId(overdraft.getAccountNumber())
                     .transactionSource(TRANSACTION_SOURCE)
                     .transactionSubSource(TRANSACTION_SUBSOURCE)
-                    .initiatedByBranchCode(branchCode)
-                    .approvedByBranchCode(branchCode)
+                    .initiatedByBranchCode(branchCodeOfApprover)
+                    .approvedByBranchCode(branchCodeOfApprover)
                     .thirdPartySource(SYSTEM_NAME)
                     .currencyCode(overdraft.getCurrency())
                     .approvedDate(getUTCDateTimeStamp(1))
