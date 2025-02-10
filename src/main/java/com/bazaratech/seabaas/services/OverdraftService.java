@@ -1399,7 +1399,7 @@ public class OverdraftService {
 
         try {
 
-            String branchCode = commonUtil.getUserAndBranchCodeUsingOverDraftApprovedById(overdraft);
+            String recordBranchCode = commonUtil.getUserAndBranchCodeUsingOverDraftApprovedById(overdraft);
             // get loan product accounting entry details
             ProductResponseDto productResponseDto = productDetails.retrieveProductDetails(overdraft.getProductId());
             Optional<AccountingEntryDto> accountingEntry = CommonUtil.findAccountingEntryByEventName(
@@ -1413,7 +1413,7 @@ public class OverdraftService {
 
             // no need to check for the debit ledger cos debit is from the customers account
             accountingEntry.get().getAccountingEntryLedgers().forEach(ledger -> {
-                Optional<String> accountNumberOpt = (branchCode == null) ? Optional.of(ledger.getAccountNumber()) : commonUtil.getAccountNumberFromAccountTable(ledger.getAccountNumber(), branchCode);
+                Optional<String> accountNumberOpt = (recordBranchCode == null) ? Optional.of(ledger.getAccountNumber()) : commonUtil.getAccountNumberFromAccountTable(ledger.getAccountNumber(), recordBranchCode);
                 // Use the retrieved account number or fallback to ledger account number
                 String ledgerAccountNumber = accountNumberOpt.orElse(ledger.getAccountNumber());
                 if (ledger.getType().equalsIgnoreCase("Debit")) {
@@ -1436,6 +1436,8 @@ public class OverdraftService {
                     debitEntries.add(debitEntry);
                 }
             });
+
+            branchCode = recordBranchCode == null ? branchCode : recordBranchCode;
 
             TransactionJournalDto transactionJournalDto = TransactionJournalDto.builder()
                     .requestId(UUID.randomUUID().toString())
@@ -1511,6 +1513,8 @@ public class OverdraftService {
                     debitEntries.add(debitEntry);
                 }
             });
+
+            branchCode = branchCodeOfApprover == null ? branchCode : branchCodeOfApprover;
 
             TransactionJournalDto transactionJournalDto = TransactionJournalDto.builder()
                     .requestId(UUID.randomUUID().toString())
@@ -1590,6 +1594,8 @@ public class OverdraftService {
                 }
             });
 
+            branchCode = branchCodeOfApprover == null ? branchCode : branchCodeOfApprover;
+
             TransactionJournalDto transactionJournalDto = TransactionJournalDto.builder()
                     .requestId(UUID.randomUUID().toString())
                     .initiatedBy(SYSTEM_NAME)
@@ -1627,7 +1633,7 @@ public class OverdraftService {
 
         try {
 
-            String branchCode = commonUtil.getUserAndBranchCodeUsingOverDraftApprovedById(overdraft);
+            String branchCodeOfApprover = commonUtil.getUserAndBranchCodeUsingOverDraftApprovedById(overdraft);
             // get loan product accounting entry details
             ProductResponseDto productResponseDto = productDetails.retrieveProductDetails(overdraft.getProductId());
             Optional<AccountingEntryDto> accountingEntry = CommonUtil.findAccountingEntryByEventName(
@@ -1641,7 +1647,7 @@ public class OverdraftService {
 
             // no need to check for the debit ledger cos debit is from the customers account
             accountingEntry.get().getAccountingEntryLedgers().forEach(ledger -> {
-                Optional<String> accountNumberOpt = (branchCode == null) ? Optional.of(ledger.getAccountNumber()) : commonUtil.getAccountNumberFromAccountTable(ledger.getAccountNumber(), branchCode);
+                Optional<String> accountNumberOpt = (branchCodeOfApprover == null) ? Optional.of(ledger.getAccountNumber()) : commonUtil.getAccountNumberFromAccountTable(ledger.getAccountNumber(), branchCodeOfApprover);
                 // Use the retrieved account number or fallback to ledger account number
                 String ledgerAccountNumber = accountNumberOpt.orElse(ledger.getAccountNumber());
 
@@ -1665,6 +1671,8 @@ public class OverdraftService {
                     debitEntries.add(debitEntry);
                 }
             });
+
+            branchCode = branchCodeOfApprover == null ? branchCode : branchCodeOfApprover;
 
             TransactionJournalDto transactionJournalDto = TransactionJournalDto.builder()
                     .requestId(UUID.randomUUID().toString())

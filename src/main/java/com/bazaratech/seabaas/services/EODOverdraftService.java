@@ -1142,7 +1142,7 @@ public class EODOverdraftService {
 
                 try {
 
-                        String branchCode = commonUtil.getUserAndBranchCodeUsingOverDraftApprovedById(overdraft);
+                        String recordBranchCode = commonUtil.getUserAndBranchCodeUsingOverDraftApprovedById(overdraft);
                         // get loan product accounting entry details
                         ProductResponseDto productResponseDto = productDetails
                                         .retrieveProductDetails(overdraft.getProductId());
@@ -1152,7 +1152,7 @@ public class EODOverdraftService {
 
                         accountingEntry.get().getAccountingEntryLedgers().forEach(ledger -> {
 
-                                Optional<String> accountNumberOpt = (branchCode == null) ? Optional.of(ledger.getAccountNumber()) : commonUtil.getAccountNumberFromAccountTable(ledger.getAccountNumber(), branchCode);
+                                Optional<String> accountNumberOpt = (recordBranchCode == null) ? Optional.of(ledger.getAccountNumber()) : commonUtil.getAccountNumberFromAccountTable(ledger.getAccountNumber(), recordBranchCode);
 
                                 // Use the retrieved account number or fallback to ledger account number
                                 String ledgerAccountNumber = accountNumberOpt.orElse(ledger.getAccountNumber());
@@ -1184,6 +1184,8 @@ public class EODOverdraftService {
                                 }
 
                         });
+                        
+                        branchCode = recordBranchCode == null ? branchCode : recordBranchCode;
 
                         TransactionJournalDto transactionJournalDto = TransactionJournalDto.builder()
                                         .requestId(UUID.randomUUID().toString())
@@ -1227,7 +1229,7 @@ public class EODOverdraftService {
                 List<TransactionJournalDto.DebitEntries> debitEntries = new ArrayList<>();
 
                 try {
-                        String branchCode = commonUtil.getUserAndBranchCodeUsingOverDraftApprovedById(overdraft);
+                        String recordBranchCode = commonUtil.getUserAndBranchCodeUsingOverDraftApprovedById(overdraft);
 
                         ProductResponseDto productResponseDto = productDetails
                                         .retrieveProductDetails(overdraft.getProductId());
@@ -1237,7 +1239,7 @@ public class EODOverdraftService {
 
                         accountingEntry.get().getAccountingEntryLedgers().forEach(ledger -> {
 
-                                Optional<String> accountNumberOpt = (branchCode == null) ? Optional.of(ledger.getAccountNumber()) : commonUtil.getAccountNumberFromAccountTable(ledger.getAccountNumber(), branchCode);
+                                Optional<String> accountNumberOpt = (recordBranchCode == null) ? Optional.of(ledger.getAccountNumber()) : commonUtil.getAccountNumberFromAccountTable(ledger.getAccountNumber(), recordBranchCode);
 
                                 // Use the retrieved account number or fallback to ledger account number
                                 String ledgerAccountNumber = accountNumberOpt.orElse(ledger.getAccountNumber());
@@ -1269,6 +1271,8 @@ public class EODOverdraftService {
                                 }
                         });
 
+                        branchCode = recordBranchCode == null ? branchCode : recordBranchCode;
+
                         TransactionJournalDto transactionJournalDto = TransactionJournalDto.builder()
                                         .requestId(UUID.randomUUID().toString())
                                         .initiatedBy(SYSTEM_NAME)
@@ -1277,8 +1281,8 @@ public class EODOverdraftService {
                                         .loanContractId(overdraft.getId().toString())
                                         .transactionSource(TRANSACTION_SOURCE)
                                         .transactionSubSource(TRANSACTION_SUBSOURCE)
-                                        .initiatedByBranchCode("HQ")
-                                        .approvedByBranchCode("HQ")
+                                        .initiatedByBranchCode(branchCode)
+                                        .approvedByBranchCode(branchCode)
                                         .thirdPartySource(SYSTEM_NAME)
                                         .currencyCode(overdraft.getCurrency())
                                         .approvedDate(getUTCDateTimeStampAt2AM())
