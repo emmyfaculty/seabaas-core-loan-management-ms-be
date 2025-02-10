@@ -1019,6 +1019,9 @@ public class EODLoanRepaymentService {
 
                                                         JournalResponseStatus response = loanDisbursementService.postJournalEntry(transactionJournalDto);
 
+                                                        log.info("EodActivitiesService | Eod Loan Repayment |Journal posting payload:{} "
+                                                                ,transactionJournalDto);
+
                                                         if (response != null && response.is_posting_success()) {
                                                                 outstandingBalanceRequired[0] = outstandingBalanceRequired[0].subtract(sweepFunds);
                                                         }
