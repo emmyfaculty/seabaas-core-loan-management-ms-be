@@ -1564,11 +1564,20 @@ public class LoanRepaymentScheduleService {
         ProductModel product = productOpt.get();
         log.info("Product data retrieved with max interest rate of: {}%", product.getMaxInterestRate());
 
-        if (isInterestRateExceedingLimit(newInterestRate, product.getMaxInterestRate())) {
-            String errorMessage = String.format("Interest rate update failed for loan account: %s. New rate %.2f%% exceeds max allowed %.2f%% for product",
-                    loan.getLoanAccount(), newInterestRate, product.getMaxInterestRate());
-            log.warn(errorMessage);
-            throw new BadRequestException(errorMessage);
+        if(product.getMaxInterestRate() != null){
+            if (isInterestRateExceedingLimit(newInterestRate, product.getMaxInterestRate())) {
+                String errorMessage = String.format("Interest rate update failed for loan account: %s. New rate %.2f%% exceeds max allowed %.2f%% for product",
+                        loan.getLoanAccount(), newInterestRate, product.getMaxInterestRate());
+                log.warn(errorMessage);
+                throw new BadRequestException(errorMessage);
+            }
+        }else {
+            if (isInterestRateExceedingLimit(newInterestRate, BigDecimal.ZERO)) {
+                String errorMessage = String.format("Interest rate update failed for loan account: %s. New rate %.2f%% exceeds max allowed %.2f%% for product",
+                        loan.getLoanAccount(), newInterestRate, BigDecimal.ZERO);
+                log.warn(errorMessage);
+                throw new BadRequestException(errorMessage);
+            }
         }
     }
 
@@ -1582,10 +1591,18 @@ public class LoanRepaymentScheduleService {
            ProductModel product = productOpt.get();
             log.info("Product data retrieved with max interest rate of: {}", product.getMaxInterestRate());
 
-            if (isInterestRateExceedingLimit(newInterestRate, product.getMaxInterestRate())) {
-                log.warn("Interest rate update failed for loan account: {}. New rate {}% exceeds max allowed {}% for product",
-                        loan.getLoanAccount(),newInterestRate, product.getMaxInterestRate());
-                return false;
+            if(product.getMaxInterestRate() != null){
+                if (isInterestRateExceedingLimit(newInterestRate, product.getMaxInterestRate())) {
+                    log.warn("Interest rate update failed for loan account: {}. New rate {}% exceeds max allowed {}% for product",
+                            loan.getLoanAccount(),newInterestRate, product.getMaxInterestRate());
+                    return false;
+                }
+            }else {
+                if (isInterestRateExceedingLimit(newInterestRate, BigDecimal.ZERO)) {
+                    log.warn("Interest rate update failed for loan account: {}. New rate {}% exceeds max allowed {}% for product",
+                            loan.getLoanAccount(),newInterestRate, BigDecimal.ZERO);
+                    return false;
+                }
             }
             return  true;
     }
