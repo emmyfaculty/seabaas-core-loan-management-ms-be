@@ -1356,6 +1356,9 @@ public class EODLoanRepaymentService {
 
                         log.info("EodActivitiesService | Interest payment journal posted | {}",
                                         journalResponseStatus.getJournal_response_body());
+
+                        log.info("EodActivitiesService | Eod Loan Repayment |Journal posting payload:{} "
+                                ,transactionJournalDto);
                 } catch (Exception e) {
                         eodMessage = "Interest repayment failed for [" + loan.getLoanAccount() + "] on loan product: " + productResponseDto.getResponseData().getName() +  ", "
                                         + CommonUtil.getStackTraceAsString(e, 4);
