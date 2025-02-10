@@ -1254,6 +1254,9 @@ public class EODLoanRepaymentService {
                                         .postJournalEntry(transactionJournalDto);
                         log.info("EodActivitiesService | Penalty accrual journal posted | ", response);
 
+                        log.info("EodActivitiesService | Eod Loan Repayment |Journal posting payload:{} "
+                                ,transactionJournalDto);
+
                         eodStatus = EODStatusEnum.Successful;
                         eodMessage = "Penalty repayment success for [" + loan.getLoanAccount() + "]";
 
