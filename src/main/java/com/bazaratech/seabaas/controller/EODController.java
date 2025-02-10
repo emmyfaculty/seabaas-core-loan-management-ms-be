@@ -2,11 +2,7 @@ package com.bazaratech.seabaas.controller;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
-import java.util.ArrayList;
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.UUID;
+import java.util.*;
 
 import com.bazaratech.seabaas.util.LoggerUtil;
 import org.slf4j.Logger;
@@ -132,10 +128,11 @@ public class EODController {
 
         Map<String, String> loanMap = new HashMap<>();
 
+        List<OverdraftContractStatus> statuses = Arrays.asList(OverdraftContractStatus.ACTIVE, OverdraftContractStatus.INACTIVE, OverdraftContractStatus.EXPIRED);
+
         long loansForInterestAccrual = loanRepository.countLoansByStatus(LoanStatus.DISBURSED);
         long loansDueForRepaymentCount = loanRepaymentScheduleRepository.countAllUnpaidSchedules();
-        long activeOverdraftContractsCount = overdraftContractRepository
-                .countAllByStatus(OverdraftContractStatus.ACTIVE);
+        long activeOverdraftContractsCount = overdraftContractRepository.countAllByStatusIn(statuses);
 
         eodService.runEODService(httpServletRequest, loanMap, eodRequestDto);
         // eodService.runNewEODService(httpServletRequest, loanMap, eodRequestDto);

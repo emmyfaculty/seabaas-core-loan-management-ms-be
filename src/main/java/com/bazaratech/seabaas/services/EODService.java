@@ -140,8 +140,11 @@ public class EODService {
                         //Return disbursed loans
                         List<LoanModel> disbursedLoans = eodRunTriggerLoanAccrual != null ? loanRepository.findAllByStatus(LoanStatus.DISBURSED) : null;
 
-                        List<OverdraftContractModel> activeOverdraftContracts = eodRunTriggerOverdraftCapitalization != null || eodRunTriggerOverdraftAccrual != null ?
-                                overdraftContractRepository.findAllByStatus(OverdraftContractStatus.ACTIVE) : null;
+                        List<OverdraftContractStatus> statuses = Arrays.asList(OverdraftContractStatus.ACTIVE, OverdraftContractStatus.INACTIVE, OverdraftContractStatus.EXPIRED);
+
+                        List<OverdraftContractModel> overdraftContracts = (eodRunTriggerOverdraftCapitalization != null || eodRunTriggerOverdraftAccrual != null)
+                                        ? overdraftContractRepository.findAllByStatusIn(statuses)
+                                        : null;
 
                         AuditMetaInfoDto auditMetaInfoDto = new AuditMetaInfoDto();
 
@@ -160,7 +163,7 @@ public class EODService {
 
                         if (eodRunTriggerOverdraftAccrual != null) {
                                 overdraftInterestAccrual = CompletableFuture.runAsync(() -> {
-                                        eodOverdraftService.overdraftEODAccrualActivities(activeOverdraftContracts, eodRunTriggerOverdraftAccrual, false);
+                                        eodOverdraftService.overdraftEODAccrualActivities(overdraftContracts, eodRunTriggerOverdraftAccrual, false);
                                 }, alternateAsyncExecutor)
                                 .exceptionally(ex -> {return null; });
 
@@ -184,7 +187,7 @@ public class EODService {
                                 if(overdraftInterestAccrual != null) {
                                         overdraftInterestAccrual.join();
                                 }
-                                eodOverdraftService.overdraftEODCapitalizationActivities(activeOverdraftContracts, eodRunTriggerOverdraftCapitalization, false);
+                                eodOverdraftService.overdraftEODCapitalizationActivities(overdraftContracts, eodRunTriggerOverdraftCapitalization, false);
                         }
 
                         // run loan performance classification for all loans after all processes

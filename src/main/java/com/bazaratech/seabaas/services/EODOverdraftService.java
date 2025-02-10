@@ -161,31 +161,29 @@ public class EODOverdraftService {
                 this.activeTransactionRepository = activeTransactionRepository;
         }
 
-        public void overdraftEODAccrualActivities(List<OverdraftContractModel> activeOverdraftContracts,
+        public void overdraftEODAccrualActivities(List<OverdraftContractModel> overdraftContracts,
                         EODRunTriggerDto eodRunTriggerDtoAccrual, Boolean isLast) {
 
                 // check for expired overdraft contracts and set to expired
-                for (OverdraftContractModel overdraftContract : activeOverdraftContracts) {
-                        if (overdraftContract.getExpiryDate() != null
-                                        && overdraftContract.getExpiryDate().isBefore(eodRunTriggerDtoAccrual.getCobDate())) {
+                for (OverdraftContractModel overdraftContract : overdraftContracts) {
+                        if (overdraftContract.getExpiryDate() != null && overdraftContract.getExpiryDate().isBefore(eodRunTriggerDtoAccrual.getCobDate()) && overdraftContract.getStatus() != OverdraftContractStatus.EXPIRED) {
                                 overdraftContract.setStatus(OverdraftContractStatus.EXPIRED);
 
-                              ExpireOverdraftRequestDto expireOverdraftRequestDto = ExpireOverdraftRequestDto.builder()
-                                              .accountNo(overdraftContract.getAccountNumber()).build();
+                                ExpireOverdraftRequestDto expireOverdraftRequestDto = ExpireOverdraftRequestDto.builder().accountNo(overdraftContract.getAccountNumber()).build();
 
-                              try{
-                                      ResponseEntity<ExpireOverdraftResponseDto> response = accountManagementClient.expireOverdraft(expireOverdraftRequestDto,
-                                              CommonUtil.prependBearerToAccessToken(CommonUtil.getCurrentUserToken()));
-                                      if(response.getStatusCode().is2xxSuccessful()){
-                                              overdraftContractRepository.save(overdraftContract);
-                                              log.info("Overdraft Expired on CAMS successfully for account number: {} ", overdraftContract.getAccountNumber());
-                                      }else{
-                                              log.error("Overdraft Expiration failed for account number: {} ", overdraftContract.getAccountNumber());
-                                      }
+                                try {
+                                        ResponseEntity<ExpireOverdraftResponseDto> response = accountManagementClient.expireOverdraft(expireOverdraftRequestDto,
+                                                CommonUtil.prependBearerToAccessToken(CommonUtil.getCurrentUserToken()));
+                                        if (response.getStatusCode().is2xxSuccessful()){
+                                                overdraftContractRepository.save(overdraftContract);
+                                                log.info("Overdraft Expired on CAMS successfully for account number: {} ", overdraftContract.getAccountNumber());
+                                        } else{
+                                                log.error("Overdraft Expiration failed for account number: {} ", overdraftContract.getAccountNumber());
+                                        }
 
-                              }catch (Exception e){
-                                      log.error("Overdraft Expiration | Exception: ", e);
-                              }
+                                } catch (Exception e){
+                                        log.error("Overdraft Expiration | Exception: ", e);
+                                }
 
                                 log.info("Overdraft Session | Overdraft contract has expired");
                         }
@@ -196,12 +194,9 @@ public class EODOverdraftService {
                 }
         }
 
-        public void overdraftEODCapitalizationActivities(List<OverdraftContractModel> activeOverdraftContracts,
-                        EODRunTriggerDto eodRunTriggerDtoCap, Boolean isLast) {
-
+        public void overdraftEODCapitalizationActivities(List<OverdraftContractModel> overdraftContracts, EODRunTriggerDto eodRunTriggerDtoCap, Boolean isLast) {
                 if (eodRunTriggerDtoCap != null) {
                         processOverdraftEODCapitalizationActivities(eodRunTriggerDtoCap, isLast);
-
                 }
 
         }
