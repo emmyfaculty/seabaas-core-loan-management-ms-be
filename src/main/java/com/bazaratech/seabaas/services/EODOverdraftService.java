@@ -594,11 +594,11 @@ public class EODOverdraftService {
                                                 .equals(OverdraftRolloverSpecificationEnum.CREDIT_SWING)) {
 
                                         List<ActiveTransaction> transactions = fetchAllTransactionsByDateRangeAndAccountNo(
+                                                                        overdraftContract.getAccountNumber(),
                                                                         overdraftSession.getDateCreated()
                                                                                         .toString(),
                                                                         overdraftSession.getDueDate()
                                                                                         .toString(),
-                                                                        overdraftContract.getAccountNumber(),
                                                                         null);
 
                                         final Boolean[] hasPostiveBalance = { false };
@@ -1014,15 +1014,15 @@ public class EODOverdraftService {
         private BigDecimal calculatedOverdraftClosingBalanceForDate(OverdraftContractModel overdraftContract, LocalDate startDate, LocalDate endDate, BigDecimal closingOverdraftBalance) {
                 try {
                         List<ActiveTransaction> dailyCrdTransactions = fetchAllTransactionsByDateRangeAndAccountNo(
+                                overdraftContract.getAccountNumber(),
                                 startDate.toString(),
                                 endDate.toString(),
-                                overdraftContract.getAccountNumber(),
                                 "CR");
 
                         List<ActiveTransaction> dailyDbtTransactions = fetchAllTransactionsByDateRangeAndAccountNo(
+                                overdraftContract.getAccountNumber(),
                                 startDate.toString(),
                                 endDate.toString(),
-                                overdraftContract.getAccountNumber(),
                                 "DR");
 
                                 if (!dailyCrdTransactions.isEmpty()
