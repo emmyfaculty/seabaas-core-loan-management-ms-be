@@ -1658,7 +1658,13 @@ public class LoanRepaymentScheduleService {
 
             BigDecimal previousOutstandingPrincipal = loanRepaymentScheduleRepository
                     .findLastOutstandingPrincipalBefore(loan.getLoanId(), schedules.get(0).getDueDate())
-                    .orElse(schedules.get(0).getOutstandingPrincipalBalance());
+                    .orElseGet(() -> {
+                        BigDecimal fallbackValue = schedules.isEmpty() || schedules.get(0).getOutstandingPrincipalBalance() == null
+                                ? BigDecimal.ZERO
+                                : schedules.get(0).getOutstandingPrincipalBalance();
+                        log.warn("Using fallback Outstanding Principal Balance: {}", fallbackValue);
+                        return fallbackValue;
+                    });
             log.info("Previous Outstanding Principal Balance: {}", previousOutstandingPrincipal);
 
             BigDecimal firstInstallmentInterest = previousOutstandingPrincipal.multiply(effectiveRate)
