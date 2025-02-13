@@ -1128,6 +1128,8 @@ public class EODOverdraftService {
 
                 List<TransactionJournalDto.CreditEntries> creditEntries = new ArrayList<>();
                 List<TransactionJournalDto.DebitEntries> debitEntries = new ArrayList<>();
+                JournalResponseStatus response = null;
+                TransactionJournalDto transactionJournalDto = null;
 
                 try {
 
@@ -1142,6 +1144,8 @@ public class EODOverdraftService {
                         final String[] recordBranchCodeHolder = { recordBranchCode };
 
                         accountingEntry.get().getAccountingEntryLedgers().forEach(ledger -> {
+
+                                log.info("Overdraft Interest Accrual for Overdraft contract {} | Ledger account number {}", overdraft.getId(), ledger.getAccountNumber());
 
                                 Optional<String> accountNumberOpt = (recordBranchCodeHolder[0] == null) ? Optional.of(ledger.getAccountNumber()) : commonUtil.getAccountNumberFromAccountTable(ledger.getAccountNumber(), recordBranchCodeHolder[0]);
 
@@ -1178,7 +1182,7 @@ public class EODOverdraftService {
                         
                         recordBranchCode = recordBranchCodeHolder[0] == null ? branchCode : recordBranchCodeHolder[0];
 
-                        TransactionJournalDto transactionJournalDto = TransactionJournalDto.builder()
+                        transactionJournalDto = TransactionJournalDto.builder()
                                         .requestId(UUID.randomUUID().toString())
                                         .initiatedBy(SYSTEM_NAME)
                                         .approvedBy(SYSTEM_NAME)
@@ -1200,17 +1204,15 @@ public class EODOverdraftService {
                                         .debitEntries(debitEntries)
                                         .build();
 
-                        JournalResponseStatus response = loanDisbursementService
+                        response = loanDisbursementService
                                         .postJournalEntry(transactionJournalDto);
                         log.info("Overdraft Interest Accrual | Overdraft Interest journal posted | {}", response);
 
-                        return new AccrualTransactionProcessingResult(transactionJournalDto, response, debitEntries,
-                                        creditEntries);
-
                 } catch (Exception e) {
                         log.error("Overdraft Interest Accrual | Overdraft Interest journal  | " + amount + " ", e);
-                        throw e;
                 }
+                return new AccrualTransactionProcessingResult(transactionJournalDto, response, debitEntries,
+                        creditEntries);
         }
 
         private void postPenaltyAccrualJournal(OverdraftContractModel overdraft, BigDecimal penalty,
@@ -1231,6 +1233,8 @@ public class EODOverdraftService {
                         final String[] recordBranchCodeHolder = { recordBranchCode };
                         
                         accountingEntry.get().getAccountingEntryLedgers().forEach(ledger -> {
+
+                                log.info("Overdraft Penalty Accrual for Overdraft contract {} | Ledger account number {}", overdraft.getId(), ledger.getAccountNumber());
 
                                 Optional<String> accountNumberOpt = (recordBranchCodeHolder[0] == null) ? Optional.of(ledger.getAccountNumber()) : commonUtil.getAccountNumberFromAccountTable(ledger.getAccountNumber(), recordBranchCodeHolder[0]);
 
@@ -1296,8 +1300,6 @@ public class EODOverdraftService {
                 } catch (Exception e) {
                         log.error("EodOverdraftService | Error processing penalty accrual | For {} | {}", penalty,
                                 daysToAccrueFor.stream().map(LocalDate::toString).collect(Collectors.joining(" ,")), e);
-
-                        throw e;
                 }
         }
 

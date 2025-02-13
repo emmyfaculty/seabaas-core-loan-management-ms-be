@@ -2098,6 +2098,14 @@ public class CommonUtil {
     }     
 
     public Optional<String> getAccountNumberFromAccountTable(String accountNo, String branchCode){
-        return accountsRepository.findAccountNumberByReplicatedFromAndBranchCode(accountNo, branchCode);
+        log.info("Account number: {} | Branch code: {}", accountNo, branchCode);
+        Optional<String> account = null;
+        try {
+            account = accountsRepository.findAccountNumberByReplicatedFromAndBranchCode(accountNo, branchCode);
+        } catch (Exception e) {
+            log.error("Error fetching replicated account number", e);
+        }
+        log.info("Retrieved replicated account number: {}", account);
+        return  account;
     }
 }
