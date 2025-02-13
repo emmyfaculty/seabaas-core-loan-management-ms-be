@@ -4,5 +4,6 @@ public enum LiquidationEvent {
     FULL_LIQUIDATION,
     PARTIAL_LIQUIDATION,
     WRITE_OFF,
-    RESTRUCTURE
+    RESTRUCTURE,
+    OVERDRAW
 }
