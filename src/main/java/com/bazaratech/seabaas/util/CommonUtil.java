@@ -2081,14 +2081,15 @@ public class CommonUtil {
                 log.warn("No user found for ApprovedById: {}", overdraftContractModel.getApprovedById());
                 return null;
             }
-    
-            UserProfileDto userProfile = userProfileDtos[0];
-            log.info("User found: {} | Branch Code: {}", userProfile.getId(), userProfile.getBranch_code());
-    
-            if (userProfile.getBranch_code() != null) {
-                return CommonUtil.extractBranchCode(userProfile.getBranch_code().toString());
-            } else {
-                log.warn("Branch code is null for user ID: {}", userProfile.getId());
+
+            for (UserProfileDto userProfile : userProfileDtos) {
+                log.info("User found: {} | Branch Code: {}", userProfile.getId(), userProfile.getBranch_code());
+
+                if (userProfile.getBranch_code() != null) {
+                    return CommonUtil.extractBranchCode(userProfile.getBranch_code().toString());
+                } else {
+                    log.warn("Branch code is null for user ID: {}", userProfile.getId());
+                }
             }
     
         } catch (Exception e) {
