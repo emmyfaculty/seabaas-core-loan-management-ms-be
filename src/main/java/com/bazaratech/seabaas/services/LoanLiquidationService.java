@@ -62,7 +62,7 @@ import static com.bazaratech.seabaas.util.DateTimeUtil.getUTCDateTimeStamp;
  **/
 @Service
 @RequiredArgsConstructor
-//@Slf4j
+@Slf4j
 public class LoanLiquidationService {
     private final LoanRepository loanRepository;
     private final LoanRequestRepository loanRequestRepository;
@@ -81,8 +81,8 @@ public class LoanLiquidationService {
     private final ModelMapper modelMapper;
     private JournalResponseStatus journalResponseStatus;
     private final CommonUtil commonUtil;
-    @Autowired
-    private LoggerUtil log;
+//    @Autowired
+//    private LoggerUtil log;
 
     @Transactional(rollbackFor = Exception.class)
     @SneakyThrows

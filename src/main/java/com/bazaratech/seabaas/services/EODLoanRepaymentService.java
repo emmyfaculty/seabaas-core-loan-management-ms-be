@@ -80,9 +80,9 @@ import com.fasterxml.jackson.databind.ObjectMapper;
  **/
 @Service
 public class EODLoanRepaymentService {
-//        private final Logger log = LoggerFactory.getLogger(this.getClass());
-        @Autowired
-        private LoggerUtil log;
+        private final Logger log = LoggerFactory.getLogger(this.getClass());
+//        @Autowired
+//        private LoggerUtil log;
         private final EODRepaymentRecordRepository eodRecordRepository;
         private final LoanRepository loanRepository;
         private final LoanDisbursementService loanDisbursementService;
