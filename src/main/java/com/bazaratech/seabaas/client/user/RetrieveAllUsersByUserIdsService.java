@@ -33,8 +33,8 @@ public class RetrieveAllUsersByUserIdsService {
         log.info("FetchAllUsersByUserIdsClient | fetchAllUsersByUsersIds | fetch all user with userId(s): {}", userIds);
         token = prependBearerToAccessToken(token);
         log.info("access token: {}", token);
-        ResponseEntity<JsonNode> response = fetchAllUsersByUserIdsClient.fetchAllUsersByUserIDs(userIds, token, Constants.MODULE_NAME);
         try {
+            ResponseEntity<JsonNode> response = fetchAllUsersByUserIdsClient.fetchAllUsersByUserIDs(userIds, token, Constants.MODULE_NAME);
             if (response.getStatusCode().is2xxSuccessful()) {
                 if (response.getBody() != null && response.getBody().has("data")) {
                     String data = response.getBody().get("data").toString();
@@ -47,7 +47,7 @@ public class RetrieveAllUsersByUserIdsService {
                 log.error("FetchAllUsersByUserIdsClient | fetchAllUsersByUsersIds | Invalid or expired token");
             }
         } catch (Exception exception) {
-            log.error("Oops! An error occurred while processing your request for fetching users: Exception detail: {}" , exception.getLocalizedMessage());
+            log.error("Oops! An error occurred while processing your request for fetching users: Exception detail:" , exception);
         }
         return null;
     }
