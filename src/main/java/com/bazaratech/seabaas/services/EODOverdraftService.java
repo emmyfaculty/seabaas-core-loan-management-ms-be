@@ -813,8 +813,8 @@ public class EODOverdraftService {
                 // Getting list of all days for which accrual should be run
                 // Add one to the core banking date so the list fetched is exclusive
                 // Also we don't want to accrue again for an already successful accrual date
-                List<LocalDate> eodDates = CommonUtil.getDatesBetween(lastSuccessfulAccrualDate.plusDays(1),
-                                cobDate.plusDays(1));
+                List<LocalDate> eodDates = CommonUtil.getDatesBetween(cobDate.plusDays(1),
+                        lastSuccessfulAccrualDate.plusDays(1));
 
                 if (eodDates.isEmpty()) {
                         return OverdraftAccrualTransactionProcessingResult.builder()
