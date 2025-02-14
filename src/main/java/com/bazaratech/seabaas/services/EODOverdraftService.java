@@ -371,8 +371,9 @@ public class EODOverdraftService {
                                                         overdraftSession.getOverdraftId());
 
                                         if (overdraftContract == null) {
-                                                log.info("Overdraft Contract not found | processOverdraftEODAccrualActivities : %s", overdraftSession.getOverdraftId());
-                                                continue;
+                                                throw new NotFoundException(String.format(
+                                                                "Overdraft Contract not found: %s",
+                                                                overdraftSessionModel.getOverdraftId()));
                                         }
 
                                         OverdraftAccrualTransactionProcessingResult result = overdraftInterestAccrual(
@@ -492,7 +493,10 @@ public class EODOverdraftService {
                 // Wait for all futures to complete
                 CompletableFuture<Void> allOf = CompletableFuture.allOf(futures.toArray(new CompletableFuture[0]));
 
-                allOf.join(); // This will block until all futures are complete
+                allOf.exceptionally(ex -> {
+                        System.out.println("Handled exception: " + ex.getMessage());
+                        return null;
+                }).join(); // This will block until all futures are complete
 
                 log.info("executing EOD Overdraft AccrualService | processOverdraftEODAccrualActivities | all overdraft accruals have been processed");
 
@@ -511,7 +515,8 @@ public class EODOverdraftService {
 
                         // Overdraft contract not found by overdraft id
                         if (overdraftContract == null) {
-                                log.info("Overdraft Contract not found | updateOverdraftTenorExpiryStateBasedOnRolloverSpecification : %s", overdraftSession.getOverdraftId());
+                                throw new NotFoundException(String.format("Overdraft Contract not found: %s",
+                                                overdraftSession.getOverdraftId()));
                         }
 
 
