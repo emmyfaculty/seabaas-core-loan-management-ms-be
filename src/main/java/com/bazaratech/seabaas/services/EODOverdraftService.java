@@ -360,8 +360,12 @@ public class EODOverdraftService {
                                                 && activeOverdraftSessions.size() > 1);
                                 EODOverdraftLogObjectDto eodLogObjectDto = new EODOverdraftLogObjectDto();
 
+                                log.info("EodOverdraftService | updateOverdraftTenorExpiryStateBasedOnRolloverSpecification | overdraft session {}", overdraftSession);
+
                                 overdraftSessionModel = updateOverdraftTenorExpiryStateBasedOnRolloverSpecification(
                                                 overdraftSessionModel, eodLogDataDtoAccrual.getCobDate());
+
+                                log.info("EodOverdraftService | result of updateOverdraftTenorExpiryStateBasedOnRolloverSpecification | overdraft session {}", overdraftSession);
 
                                 OverdraftContractModel overdraftContract = overdraftContractRepository
                                                 .findById(overdraftSessionModel.getOverdraftId()).orElse(null);
@@ -386,6 +390,8 @@ public class EODOverdraftService {
                                         String successMessageLog = result.getMessage();
 
                                         if (!result.isEodAlreadyRun()) {
+
+                                                log.info("EodOverdraftService | overdraft session is not ran {}", result);
 
                                                 eodLogObjectDto = EODOverdraftLogObjectDto.builder()
                                                                 .accountNumber(overdraftContract.getAccountNumber())
@@ -412,6 +418,7 @@ public class EODOverdraftService {
 
                                                 eodOverdraftRecordRepository.save(eodOverdraftRecordmodel);
                                         } else {
+                                                log.info("EodOverdraftService | overdraft session is already ran {}", result);
                                                 eodLogObjectDto = EODOverdraftLogObjectDto.builder()
                                                                 .accountNumber(overdraftContract.getAccountNumber())
                                                                 .contractId(overdraftSessionModel.getOverdraftId())
@@ -487,16 +494,18 @@ public class EODOverdraftService {
                                         }
                                 }
                         });
+                        future.exceptionally(ex -> {
+                                ex.printStackTrace();
+                                log.error("Handled exception", ex.getMessage());
+                                return null;
+                        });
                         futures.add(future);
                 }
 
                 // Wait for all futures to complete
                 CompletableFuture<Void> allOf = CompletableFuture.allOf(futures.toArray(new CompletableFuture[0]));
 
-                allOf.exceptionally(ex -> {
-                        System.out.println("Handled exception: " + ex.getMessage());
-                        return null;
-                }).join(); // This will block until all futures are complete
+                allOf.join(); // This will block until all futures are complete
 
                 log.info("executing EOD Overdraft AccrualService | processOverdraftEODAccrualActivities | all overdraft accruals have been processed");
 
@@ -513,6 +522,8 @@ public class EODOverdraftService {
                         OverdraftContractModel overdraftContract = overdraftContractRepository
                                         .findById(overdraftSession.getOverdraftId()).orElse(null);
 
+                        log.info("EodOverdraftService | processOverdraftEODAccrualActivities | retrieved overdraft contract {}", overdraftContract);
+
                         // Overdraft contract not found by overdraft id
                         if (overdraftContract == null) {
                                 throw new NotFoundException(String.format("Overdraft Contract not found: %s",
@@ -525,6 +536,8 @@ public class EODOverdraftService {
                                         && overdraftSession.getDueDate().isBefore(cobDate)) {
                                 // OverdraftContractModel overdraftContract = overdraftContractRepository
                                 // .getReferenceById(overdraftSession.getOverdraftId());
+
+                                log.info("EodOverdraftService | processOverdraftEODAccrualActivities | overdraftSession is before cobDate {}", overdraftSession.getDueDate());
 
                                 if (overdraftContract.getOverdraftRolloverSpecification()
                                                 .equals(OverdraftRolloverSpecificationEnum.AUTOMATIC)) {
