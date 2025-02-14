@@ -39,8 +39,8 @@ public class RetrieveAllUsersByUserIdsService {
                 if (response.getBody() != null && response.getBody().has("data")) {
                     String data = response.getBody().get("data").toString();
                     UserProfileDto[] users = objectMapper.readValue(data, UserProfileDto[].class);
-                    return Arrays.stream(users).filter(userProfileDto -> !userProfileDto.getIs_superuser() &&
-                                    userProfileDto.getIs_active())
+                    return Arrays.stream(users).filter(userProfileDto -> userProfileDto != null &&
+                                    userProfileDto.getIs_active() != null && userProfileDto.getIs_active())
                             .toArray(UserProfileDto[]::new);
                 }
             } else if (response.getStatusCode().is4xxClientError()) {
