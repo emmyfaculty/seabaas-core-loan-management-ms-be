@@ -2086,7 +2086,7 @@ public class CommonUtil {
                 log.info("User found: {} | Branch Code: {}", userProfile.getId(), userProfile.getBranch_code());
 
                 if (userProfile.getBranch_code() != null) {
-                    return CommonUtil.extractBranchCode(userProfile.getBranch_code().toString());
+                    return CommonUtil.extractBranchCode(userProfile.getBranch_code().get(0));
                 } else {
                     log.warn("Branch code is null for user ID: {}", userProfile.getId());
                 }
