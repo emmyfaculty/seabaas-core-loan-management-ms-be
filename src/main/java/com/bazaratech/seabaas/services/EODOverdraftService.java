@@ -371,9 +371,8 @@ public class EODOverdraftService {
                                                         overdraftSession.getOverdraftId());
 
                                         if (overdraftContract == null) {
-                                                throw new NotFoundException(String.format(
-                                                                "Overdraft Contract not found: %s",
-                                                                overdraftSessionModel.getOverdraftId()));
+                                                log.info("Overdraft Contract not found | processOverdraftEODAccrualActivities : %s", overdraftSession.getOverdraftId());
+                                                continue;
                                         }
 
                                         OverdraftAccrualTransactionProcessingResult result = overdraftInterestAccrual(
@@ -512,8 +511,7 @@ public class EODOverdraftService {
 
                         // Overdraft contract not found by overdraft id
                         if (overdraftContract == null) {
-                                throw new NotFoundException(String.format("Overdraft Contract not found: %s",
-                                                overdraftSession.getOverdraftId()));
+                                log.info("Overdraft Contract not found | updateOverdraftTenorExpiryStateBasedOnRolloverSpecification : %s", overdraftSession.getOverdraftId());
                         }
 
 

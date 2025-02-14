@@ -2076,9 +2076,11 @@ public class CommonUtil {
             UserProfileDto[] userProfileDtos = retrieveAllUsersByUserIdsService.fetchAllUsersByUsersIds(
                 String.valueOf(overdraftContractModel.getApprovedById()), token
             );
+
+            log.info("User profile | userProfileDtos: {}", userProfileDtos);
     
             if (userProfileDtos == null || userProfileDtos.length == 0) {
-                log.warn("No user found for ApprovedById: {}", overdraftContractModel.getApprovedById());
+                log.info("No user found for ApprovedById: {}", overdraftContractModel.getApprovedById());
                 return null;
             }
 
@@ -2088,7 +2090,7 @@ public class CommonUtil {
                 if (userProfile.getBranch_code() != null) {
                     return CommonUtil.extractBranchCode(userProfile.getBranch_code().get(0));
                 } else {
-                    log.warn("Branch code is null for user ID: {}", userProfile.getId());
+                    log.info("Branch code is null for user ID: {}", userProfile.getId());
                 }
             }
     
