@@ -1898,7 +1898,9 @@ public class CommonUtil {
 
     public static List<LocalDate> getDatesBetween(
             LocalDate startDate, LocalDate endDate) {
-
+        if (startDate.isAfter(endDate)) {
+            return List.of();
+        }
         return startDate.datesUntil(endDate)
                 .collect(Collectors.toList());
     }
