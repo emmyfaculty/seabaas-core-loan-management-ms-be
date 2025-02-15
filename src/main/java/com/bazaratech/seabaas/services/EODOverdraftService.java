@@ -762,6 +762,7 @@ public class EODOverdraftService {
 
                 StringBuilder eodMessage = new StringBuilder();
 
+            try {
                 AccountRetrieverResponseDto accountRetrieverResponseDto = commonUtil
                                 .fetchAccountDetails(overdraftContract.getAccountNumber());
 
@@ -777,7 +778,6 @@ public class EODOverdraftService {
                         //overdraftSessionRepository.save(overdraftSession);
 
                         log.info("Overdraft Session | Overdraft contract is inactive or has no outstanding balance");
-
                         return OverdraftAccrualTransactionProcessingResult.builder()
                                 .eodAlreadyRun(true)
                                 .message("Overdraft contract is inactive or has no outstanding balance")
@@ -813,8 +813,11 @@ public class EODOverdraftService {
                 // Getting list of all days for which accrual should be run
                 // Add one to the core banking date so the list fetched is exclusive
                 // Also we don't want to accrue again for an already successful accrual date
-                List<LocalDate> eodDates = CommonUtil.getDatesBetween(cobDate.plusDays(1),
-                        lastSuccessfulAccrualDate.plusDays(1));
+                log.info("lastSuccessfulAccrualDate.plusDays(1): "+lastSuccessfulAccrualDate != null ?
+                        lastSuccessfulAccrualDate.plusDays(1).toString() : null);
+                log.info("cobDate.plusDays(1) :"+cobDate != null ? cobDate.plusDays(1).toString() : null);
+                List<LocalDate> eodDates = CommonUtil.getDatesBetween(lastSuccessfulAccrualDate.plusDays(1),
+                        cobDate.plusDays(1));
 
                 if (eodDates.isEmpty()) {
                         return OverdraftAccrualTransactionProcessingResult.builder()
@@ -1023,7 +1026,10 @@ public class EODOverdraftService {
                                 .transactionProcessingResult(txnJournalProcessingResult)
                                 .message(eodMessage.toString())
                                 .build();
-
+            } catch (Exception e) {
+                log.error("OverdraftInterestAccrual method exception: "+e);
+            }
+            return null;
         }
 
         @Nullable
