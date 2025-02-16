@@ -362,8 +362,12 @@ public class EODOverdraftService {
                                                 && activeOverdraftSessions.size() > 1);
                                 EODOverdraftLogObjectDto eodLogObjectDto = new EODOverdraftLogObjectDto();
 
+                                log.info("EodOverdraftService | updateOverdraftTenorExpiryStateBasedOnRolloverSpecification | overdraft session {}", overdraftSession);
+
                                 overdraftSessionModel = updateOverdraftTenorExpiryStateBasedOnRolloverSpecification(
                                                 overdraftSessionModel, eodLogDataDtoAccrual.getCobDate());
+
+                                log.info("EodOverdraftService | result of updateOverdraftTenorExpiryStateBasedOnRolloverSpecification | overdraft session {}", overdraftSession);
 
                                 OverdraftContractModel overdraftContract = overdraftContractRepository
                                                 .findById(overdraftSessionModel.getOverdraftId()).orElse(null);
@@ -388,6 +392,8 @@ public class EODOverdraftService {
                                         String successMessageLog = result.getMessage();
 
                                         if (!result.isEodAlreadyRun()) {
+
+                                                log.info("EodOverdraftService | overdraft session is not ran {}", result);
 
                                                 eodLogObjectDto = EODOverdraftLogObjectDto.builder()
                                                                 .accountNumber(overdraftContract.getAccountNumber())
@@ -414,6 +420,7 @@ public class EODOverdraftService {
 
                                                 eodOverdraftRecordRepository.save(eodOverdraftRecordmodel);
                                         } else {
+                                                log.info("EodOverdraftService | overdraft session is already ran {}", result);
                                                 eodLogObjectDto = EODOverdraftLogObjectDto.builder()
                                                                 .accountNumber(overdraftContract.getAccountNumber())
                                                                 .contractId(overdraftSessionModel.getOverdraftId())
@@ -489,6 +496,11 @@ public class EODOverdraftService {
                                         }
                                 }
                         });
+                        future.exceptionally(ex -> {
+                                ex.printStackTrace();
+                                log.error("Handled exception", ex.getMessage());
+                                return null;
+                        });
                         futures.add(future);
                 }
 
@@ -512,6 +524,8 @@ public class EODOverdraftService {
                         OverdraftContractModel overdraftContract = overdraftContractRepository
                                         .findById(overdraftSession.getOverdraftId()).orElse(null);
 
+                        log.info("EodOverdraftService | processOverdraftEODAccrualActivities | retrieved overdraft contract {}", overdraftContract);
+
                         // Overdraft contract not found by overdraft id
                         if (overdraftContract == null) {
                                 throw new NotFoundException(String.format("Overdraft Contract not found: %s",
@@ -524,6 +538,8 @@ public class EODOverdraftService {
                                         && overdraftSession.getDueDate().isBefore(cobDate)) {
                                 // OverdraftContractModel overdraftContract = overdraftContractRepository
                                 // .getReferenceById(overdraftSession.getOverdraftId());
+
+                                log.info("EodOverdraftService | processOverdraftEODAccrualActivities | overdraftSession is before cobDate {}", overdraftSession.getDueDate());
 
                                 if (overdraftContract.getOverdraftRolloverSpecification()
                                                 .equals(OverdraftRolloverSpecificationEnum.AUTOMATIC)) {
@@ -748,6 +764,7 @@ public class EODOverdraftService {
 
                 StringBuilder eodMessage = new StringBuilder();
 
+            try {
                 AccountRetrieverResponseDto accountRetrieverResponseDto = commonUtil
                                 .fetchAccountDetails(overdraftContract.getAccountNumber());
 
@@ -763,7 +780,6 @@ public class EODOverdraftService {
                         //overdraftSessionRepository.save(overdraftSession);
 
                         log.info("Overdraft Session | Overdraft contract is inactive or has no outstanding balance");
-
                         return OverdraftAccrualTransactionProcessingResult.builder()
                                 .eodAlreadyRun(true)
                                 .message("Overdraft contract is inactive or has no outstanding balance")
@@ -799,8 +815,11 @@ public class EODOverdraftService {
                 // Getting list of all days for which accrual should be run
                 // Add one to the core banking date so the list fetched is exclusive
                 // Also we don't want to accrue again for an already successful accrual date
+                log.info("lastSuccessfulAccrualDate.plusDays(1): "+lastSuccessfulAccrualDate != null ?
+                        lastSuccessfulAccrualDate.plusDays(1).toString() : null);
+                log.info("cobDate.plusDays(1) :"+cobDate != null ? cobDate.plusDays(1).toString() : null);
                 List<LocalDate> eodDates = CommonUtil.getDatesBetween(lastSuccessfulAccrualDate.plusDays(1),
-                                cobDate.plusDays(1));
+                        cobDate.plusDays(1));
 
                 if (eodDates.isEmpty()) {
                         return OverdraftAccrualTransactionProcessingResult.builder()
@@ -1009,7 +1028,10 @@ public class EODOverdraftService {
                                 .transactionProcessingResult(txnJournalProcessingResult)
                                 .message(eodMessage.toString())
                                 .build();
-
+            } catch (Exception e) {
+                log.error("OverdraftInterestAccrual method exception: "+e);
+            }
+            return null;
         }
 
         @Nullable
@@ -1130,6 +1152,8 @@ public class EODOverdraftService {
 
                 List<TransactionJournalDto.CreditEntries> creditEntries = new ArrayList<>();
                 List<TransactionJournalDto.DebitEntries> debitEntries = new ArrayList<>();
+                JournalResponseStatus response = null;
+                TransactionJournalDto transactionJournalDto = null;
 
                 try {
 
@@ -1144,6 +1168,8 @@ public class EODOverdraftService {
                         final String[] recordBranchCodeHolder = { recordBranchCode };
 
                         accountingEntry.get().getAccountingEntryLedgers().forEach(ledger -> {
+
+                                log.info("Overdraft Interest Accrual for Overdraft contract {} | Ledger account number {}", overdraft.getId(), ledger.getAccountNumber());
 
                                 Optional<String> accountNumberOpt = (recordBranchCodeHolder[0] == null) ? Optional.of(ledger.getAccountNumber()) : commonUtil.getAccountNumberFromAccountTable(ledger.getAccountNumber(), recordBranchCodeHolder[0]);
 
@@ -1180,7 +1206,7 @@ public class EODOverdraftService {
                         
                         recordBranchCode = recordBranchCodeHolder[0] == null ? branchCode : recordBranchCodeHolder[0];
 
-                        TransactionJournalDto transactionJournalDto = TransactionJournalDto.builder()
+                        transactionJournalDto = TransactionJournalDto.builder()
                                         .requestId(UUID.randomUUID().toString())
                                         .initiatedBy(SYSTEM_NAME)
                                         .approvedBy(SYSTEM_NAME)
@@ -1202,17 +1228,15 @@ public class EODOverdraftService {
                                         .debitEntries(debitEntries)
                                         .build();
 
-                        JournalResponseStatus response = loanDisbursementService
+                        response = loanDisbursementService
                                         .postJournalEntry(transactionJournalDto);
                         log.info("Overdraft Interest Accrual | Overdraft Interest journal posted | {}", response);
 
-                        return new AccrualTransactionProcessingResult(transactionJournalDto, response, debitEntries,
-                                        creditEntries);
-
                 } catch (Exception e) {
                         log.error("Overdraft Interest Accrual | Overdraft Interest journal  | " + amount + " ", e);
-                        throw e;
                 }
+                return new AccrualTransactionProcessingResult(transactionJournalDto, response, debitEntries,
+                        creditEntries);
         }
 
         private void postPenaltyAccrualJournal(OverdraftContractModel overdraft, BigDecimal penalty,
@@ -1233,6 +1257,8 @@ public class EODOverdraftService {
                         final String[] recordBranchCodeHolder = { recordBranchCode };
                         
                         accountingEntry.get().getAccountingEntryLedgers().forEach(ledger -> {
+
+                                log.info("Overdraft Penalty Accrual for Overdraft contract {} | Ledger account number {}", overdraft.getId(), ledger.getAccountNumber());
 
                                 Optional<String> accountNumberOpt = (recordBranchCodeHolder[0] == null) ? Optional.of(ledger.getAccountNumber()) : commonUtil.getAccountNumberFromAccountTable(ledger.getAccountNumber(), recordBranchCodeHolder[0]);
 
@@ -1298,8 +1324,6 @@ public class EODOverdraftService {
                 } catch (Exception e) {
                         log.error("EodOverdraftService | Error processing penalty accrual | For {} | {}", penalty,
                                 daysToAccrueFor.stream().map(LocalDate::toString).collect(Collectors.joining(" ,")), e);
-
-                        throw e;
                 }
         }
 
