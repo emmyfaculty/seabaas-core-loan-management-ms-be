@@ -1898,7 +1898,9 @@ public class CommonUtil {
 
     public static List<LocalDate> getDatesBetween(
             LocalDate startDate, LocalDate endDate) {
-
+        if (startDate.isAfter(endDate)) {
+            return List.of();
+        }
         return startDate.datesUntil(endDate)
                 .collect(Collectors.toList());
     }
@@ -2076,19 +2078,22 @@ public class CommonUtil {
             UserProfileDto[] userProfileDtos = retrieveAllUsersByUserIdsService.fetchAllUsersByUsersIds(
                 String.valueOf(overdraftContractModel.getApprovedById()), token
             );
+
+            log.info("User profile | userProfileDtos: {}", userProfileDtos);
     
             if (userProfileDtos == null || userProfileDtos.length == 0) {
-                log.warn("No user found for ApprovedById: {}", overdraftContractModel.getApprovedById());
+                log.info("No user found for ApprovedById: {}", overdraftContractModel.getApprovedById());
                 return null;
             }
-    
-            UserProfileDto userProfile = userProfileDtos[0];
-            log.info("User found: {} | Branch Code: {}", userProfile.getId(), userProfile.getBranch_code());
-    
-            if (userProfile.getBranch_code() != null) {
-                return CommonUtil.extractBranchCode(userProfile.getBranch_code().toString());
-            } else {
-                log.warn("Branch code is null for user ID: {}", userProfile.getId());
+
+            for (UserProfileDto userProfile : userProfileDtos) {
+                log.info("User found: {} | Branch Code: {}", userProfile.getId(), userProfile.getBranch_code());
+
+                if (userProfile.getBranch_code() != null) {
+                    return CommonUtil.extractBranchCode(userProfile.getBranch_code().get(0));
+                } else {
+                    log.info("Branch code is null for user ID: {}", userProfile.getId());
+                }
             }
     
         } catch (Exception e) {
@@ -2098,6 +2103,14 @@ public class CommonUtil {
     }     
 
     public Optional<String> getAccountNumberFromAccountTable(String accountNo, String branchCode){
-        return accountsRepository.findAccountNumberByReplicatedFromAndBranchCode(accountNo, branchCode);
+        log.info("Account number: {} | Branch code: {}", accountNo, branchCode);
+        Optional<String> account = null;
+        try {
+            account = accountsRepository.findAccountNumberByReplicatedFromAndBranchCode(accountNo, branchCode);
+        } catch (Exception e) {
+            log.error("Error fetching replicated account number", e);
+        }
+        log.info("Retrieved replicated account number: {}", account);
+        return  account;
     }
 }

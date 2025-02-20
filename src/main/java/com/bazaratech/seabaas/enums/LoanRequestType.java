@@ -10,4 +10,5 @@ public enum LoanRequestType {
     WAIVER_MODIFICATION,
     WRITE_OFF,
     CREDIT_LINE,
+    OVERDRAW_LIQUIDATION
 }

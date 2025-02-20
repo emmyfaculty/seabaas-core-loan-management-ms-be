@@ -18,7 +18,6 @@ import com.bazaratech.seabaas.model.lms.LoanLiquidationModel;
 import com.bazaratech.seabaas.model.lms.LoanModel;
 import com.bazaratech.seabaas.model.lms.LoanRepaymentScheduleModel;
 import com.bazaratech.seabaas.model.lms.LoanRequestModel;
-import com.bazaratech.seabaas.repository.lms.*;
 import com.bazaratech.seabaas.repository.lms.LoanActivityRepository;
 import com.bazaratech.seabaas.repository.lms.LoanLiquidationRepository;
 import com.bazaratech.seabaas.repository.lms.LoanRepaymentScheduleRepository;
@@ -30,7 +29,6 @@ import com.bazaratech.seabaas.util.SystemsAuditUtil;
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.RequiredArgsConstructor;
 import lombok.SneakyThrows;
-import lombok.extern.slf4j.Slf4j;
 
 import org.modelmapper.ModelMapper;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -81,6 +79,8 @@ public class LoanLiquidationService {
     private final ModelMapper modelMapper;
     private JournalResponseStatus journalResponseStatus;
     private final CommonUtil commonUtil;
+    private static final String FULL_LOAN_OVERDRAWING =  "Full loan overdrawing";
+    private static final String FULL_LOAN_LIQUIDATION = "Full loan liquidation";
     @Autowired
     private LoggerUtil log;
 
@@ -95,7 +95,8 @@ public class LoanLiquidationService {
         try {
 
             validateThatUserHasTheRightAuthority(userProfileDto, true);
-            validatePendingApproval(loanLiquidationRequestDto, LiquidationEvent.FULL_LIQUIDATION);
+            validatePendingApproval(loanLiquidationRequestDto,
+                    loanLiquidationRequestDto.getIsOverdraw() ? LiquidationEvent.OVERDRAW_LIQUIDATION : LiquidationEvent.FULL_LIQUIDATION);
 
             loan = getDisbursedLoan(loanLiquidationRequestDto.getLoanId());
             // modification for loan moratorium
@@ -113,16 +114,18 @@ public class LoanLiquidationService {
             validateThatPrepaymentAmountIsValid(loanLiquidationRequestDto.getPrepaymentAmount(),
                     loanOutstandingBalanceDto.getTotalOutstandingAmountOwed(), LiquidationEvent.FULL_LIQUIDATION);
 
-            // Validate that customer can pay off total Outstanding Amount
-            validateThatCustomerCanLiquidateLoan(loan, loanOutstandingBalanceDto,
-                    loanLiquidationRequestDto.getPrepaymentAmount());
-
+            if(!Boolean.TRUE.equals(loanLiquidationRequestDto.getIsOverdraw())){
+                // Validate that customer can pay off total Outstanding Amount
+                validateThatCustomerCanLiquidateLoan(loan, loanOutstandingBalanceDto,
+                        loanLiquidationRequestDto.getPrepaymentAmount());
+            }
             LoanRequestModel loanRequestModel = buildAndPersistLoanRequestModel(loan, userProfileDto,
-                    LoanRequestType.FULL_LIQUIDATION);
+                    loanLiquidationRequestDto.getIsOverdraw() ? LoanRequestType.OVERDRAW_LIQUIDATION : LoanRequestType.FULL_LIQUIDATION);
 
             LoanLiquidationModel liquidationModel = buildLoanLiquidationModel(loan, loanOutstandingBalanceDto,
-                    userProfileDto,
-                    loanLiquidationRequestDto, LiquidationEvent.FULL_LIQUIDATION, loanRequestModel.getRequestId());
+                    userProfileDto, loanLiquidationRequestDto,
+                    loanLiquidationRequestDto.getIsOverdraw() ? LiquidationEvent.OVERDRAW_LIQUIDATION : LiquidationEvent.FULL_LIQUIDATION,
+                    loanRequestModel.getRequestId());
             loanLiquidationRepository.save(liquidationModel);
 
             if (Boolean.TRUE.equals(userProfileDto.getIs_superuser())) {
@@ -139,18 +142,18 @@ public class LoanLiquidationService {
                     loan.getPrincipal().toString(), loan.getProductName(), loan.getCustomerNumber(), loan.getAcctNo(),
                     httpServletRequest);
 
-            commonUtil.logLoanActivities(loan.getLoanId(), "FULL LOAN LIQUIDATION REQUEST",
-                    "Full loan liquidation request initiated by " + userProfileDto.getFirstname(), userProfileDto,
+            commonUtil.logLoanActivities(loan.getLoanId(), loanLiquidationRequestDto.getIsOverdraw() ? "FULL OVERDRAWING REQUEST": "FULL LOAN LIQUIDATION REQUEST",
+                    loanLiquidationRequestDto.getIsOverdraw() ?"Full overdrawing request initiated by ": "Full loan liquidation request initiated by "+ userProfileDto.getFirstname(), userProfileDto,
                     "REVIEW", loanActivityRepository);
 
             return new ResponseBodyWrapperDto<>(createResponseStatusDto(),
-                    "Loan Liquidation request created Successfully");
+                    loanLiquidationRequestDto.getIsOverdraw() ? "Loan overdrawing request created Successfully": "Loan Liquidation request created Successfully");
         } catch (Exception ex) {
 
             try {
                 systemsAuditUtil.populateUnsuccessfulCall(auditLogPublisherService,
                         "", "", LocalDateTime.now(),
-                        "Request full loan liquidation", "", "", "",
+                        loanLiquidationRequestDto.getIsOverdraw() ? "Request full loan overdraw": "Request full loan liquidation", "", "", "",
                         loan == null ? "" : loan.getLoanAccount(), loan == null ? "" : loan.getPrincipal().toString(),
                         loan == null ? "" : loan.getProductName(), loan == null ? "" : loan.getCustomerNumber(),
                         loan == null ? "" : loan.getAcctNo(), httpServletRequest);
@@ -279,15 +282,15 @@ public class LoanLiquidationService {
             loanLiquidationModel.setDateReviewed(LocalDateTime.now());
 
             if (requestReviewDto.getApprovalStatus().equals(LoanRequestReview.REJECTED)) {
-                log.info("LoanLiquidationService | ReviewFullLoanLiquidation : rejecting full loan liquidation");
+                log.info("LoanLiquidationService | ReviewFullLoanLiquidation :rejecting full loan liquidation");
 
                 loanLiquidationModel.setStatus(LiquidationStatus.DECLINED);
                 loanLiquidationRepository.save(loanLiquidationModel);
                 updateAndStoreLoanRequest(loanLiquidationModel.getLoanRequestId(), LoanStatus.CLOSED_REJECTED,
                         LoanActivityState.IN_ISSUE, userProfileDto);
-                responseMessage = "Full Loan Prepayment request rejected.";
-                loanActivityState = "REJECTED FULL LOAN LIQUIDATION";
-                loanActivityComment = "Rejected full loan liquidation by ";
+                responseMessage = requestReviewDto.getIsOverdraw() ? "Full Loan Overdrawing request rejected.": "Full Loan Prepayment request rejected.";
+                loanActivityState = requestReviewDto.getIsOverdraw() ? "REJECTED FULL LOAN OVERDRAWING": "REJECTED FULL LOAN LIQUIDATION";
+                loanActivityComment = requestReviewDto.getIsOverdraw() ? "Rejected full loan overdraw by ": "Rejected full loan liquidation by ";
                 loanActivityNextAction = "PERFORMING";
 
             } else if (requestReviewDto.getApprovalStatus().equals(LoanRequestReview.APPROVED)) {
@@ -297,7 +300,7 @@ public class LoanLiquidationService {
                         true);
 
                 RepaidAmountsDto repaidAmountsDto = processPayment(loanOutstandingBalanceDto, loan, false,
-                        loanLiquidationModel, auditMetaInfoDto, "Full loan liquidation");
+                        loanLiquidationModel, auditMetaInfoDto, requestReviewDto.getIsOverdraw() ? FULL_LOAN_OVERDRAWING : FULL_LOAN_LIQUIDATION);
 
                 persistLoanRepaymentSchedule(loanOutstandingBalanceDto);
 
@@ -311,7 +314,7 @@ public class LoanLiquidationService {
                 commonUtil.closePaidOffLoans(loan.getLoanId(), loan.getLoanAccount());
                 loan.setStatus(LoanStatus.CLOSED_PAID_OFF);
                 loan.setApplicationStage(LoanActivityState.CLOSED);
-                loan.setLoanRequestType(LoanRequestType.FULL_LIQUIDATION);
+                loan.setLoanRequestType(requestReviewDto.getIsOverdraw() ? LoanRequestType.OVERDRAW_LIQUIDATION: LoanRequestType.FULL_LIQUIDATION);
 
                 loanRepository.save(loan);
                 updateAndStoreLoanRequest(loanLiquidationModel.getLoanRequestId(), LoanStatus.APPROVED,
@@ -1050,11 +1053,15 @@ public class LoanLiquidationService {
                 .debitAmount(roundBigDecimalAmount(totalDebitAmount))
                 .build();
 
+        int transactionCategory = FULL_LOAN_OVERDRAWING.equals(liquidationType)
+                ? TRANSACTION_CATEGORY_SYSTEM
+                : TRANSACTION_CATEGORY;
+
         return TransactionJournalDto.builder()
                 .requestId(UUID.randomUUID().toString())
                 .initiatedBy(loanLiquidationModel.getCreatedBy())
                 .approvedBy(loanLiquidationModel.getReviewedBy())
-                .transactionCategory(TRANSACTION_CATEGORY)
+                .transactionCategory(transactionCategory)
                 .loanContractId(loan.getLoanId().toString())
                 .transactionSource(TRANSACTION_SOURCE)
                 .transactionSubSource(TRANSACTION_SUBSOURCE)

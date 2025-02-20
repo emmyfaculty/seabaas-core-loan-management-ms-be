@@ -37,6 +37,8 @@ public interface OverdraftContractRepository extends JpaRepository<OverdraftCont
 
         List<OverdraftContractModel> findAllByStatus(OverdraftContractStatus overdraftContractStatus);
 
+        List<OverdraftContractModel> findAllByStatusIn(List<OverdraftContractStatus> statuses);
+
         List<OverdraftContractModel> findAllByInitiatedById(UUID id, Pageable pageable);
 
         List<OverdraftContractModel> findAllByApprovedById(UUID id, Pageable pageable);
@@ -44,5 +46,7 @@ public interface OverdraftContractRepository extends JpaRepository<OverdraftCont
         long countByStatus(OverdraftContractStatus overdraftContractStatus);
 
         long countAllByStatus(OverdraftContractStatus active);
+
+        long countAllByStatusIn(List<OverdraftContractStatus> statuses);
 
 }
