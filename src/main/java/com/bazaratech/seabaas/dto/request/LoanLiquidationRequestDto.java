@@ -27,5 +27,6 @@ public class LoanLiquidationRequestDto {
     private String reason;
     private Boolean isPrincipalRepayment = false;
     private boolean shouldNotifyCustomer;
+    private Boolean isOverdraw = false;
     
 }
