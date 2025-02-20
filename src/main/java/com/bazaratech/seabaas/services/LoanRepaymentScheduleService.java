@@ -1564,11 +1564,20 @@ public class LoanRepaymentScheduleService {
         ProductModel product = productOpt.get();
         log.info("Product data retrieved with max interest rate of: {}%", product.getMaxInterestRate());
 
-        if (isInterestRateExceedingLimit(newInterestRate, product.getMaxInterestRate())) {
-            String errorMessage = String.format("Interest rate update failed for loan account: %s. New rate %.2f%% exceeds max allowed %.2f%% for product",
-                    loan.getLoanAccount(), newInterestRate, product.getMaxInterestRate());
-            log.warn(errorMessage);
-            throw new BadRequestException(errorMessage);
+        if(product.getMaxInterestRate() != null){
+            if (isInterestRateExceedingLimit(newInterestRate, product.getMaxInterestRate())) {
+                String errorMessage = String.format("Interest rate update failed for loan account: %s. New rate %.2f%% exceeds max allowed %.2f%% for product",
+                        loan.getLoanAccount(), newInterestRate, product.getMaxInterestRate());
+                log.warn(errorMessage);
+                throw new BadRequestException(errorMessage);
+            }
+        }else {
+            if (isInterestRateExceedingLimit(newInterestRate, BigDecimal.ZERO)) {
+                String errorMessage = String.format("Interest rate update failed for loan account: %s. New rate %.2f%% exceeds max allowed %.2f%% for product",
+                        loan.getLoanAccount(), newInterestRate, BigDecimal.ZERO);
+                log.warn(errorMessage);
+                throw new BadRequestException(errorMessage);
+            }
         }
     }
 
@@ -1582,10 +1591,18 @@ public class LoanRepaymentScheduleService {
            ProductModel product = productOpt.get();
             log.info("Product data retrieved with max interest rate of: {}", product.getMaxInterestRate());
 
-            if (isInterestRateExceedingLimit(newInterestRate, product.getMaxInterestRate())) {
-                log.warn("Interest rate update failed for loan account: {}. New rate {}% exceeds max allowed {}% for product",
-                        loan.getLoanAccount(),newInterestRate, product.getMaxInterestRate());
-                return false;
+            if(product.getMaxInterestRate() != null){
+                if (isInterestRateExceedingLimit(newInterestRate, product.getMaxInterestRate())) {
+                    log.warn("Interest rate update failed for loan account: {}. New rate {}% exceeds max allowed {}% for product",
+                            loan.getLoanAccount(),newInterestRate, product.getMaxInterestRate());
+                    return false;
+                }
+            }else {
+                if (isInterestRateExceedingLimit(newInterestRate, BigDecimal.ZERO)) {
+                    log.warn("Interest rate update failed for loan account: {}. New rate {}% exceeds max allowed {}% for product",
+                            loan.getLoanAccount(),newInterestRate, BigDecimal.ZERO);
+                    return false;
+                }
             }
             return  true;
     }
@@ -1641,44 +1658,60 @@ public class LoanRepaymentScheduleService {
 
             BigDecimal previousOutstandingPrincipal = loanRepaymentScheduleRepository
                     .findLastOutstandingPrincipalBefore(loan.getLoanId(), schedules.get(0).getDueDate())
-                    .orElse(schedules.get(0).getOutstandingPrincipalBalance());
+                    .orElseGet(() -> {
+                        BigDecimal fallbackValue = schedules.isEmpty() || schedules.get(0).getOutstandingPrincipalBalance() == null
+                                ? BigDecimal.ZERO
+                                : schedules.get(0).getOutstandingPrincipalBalance();
+                        log.warn("Using fallback Outstanding Principal Balance: {}", fallbackValue);
+                        return fallbackValue;
+                    });
             log.info("Previous Outstanding Principal Balance: {}", previousOutstandingPrincipal);
 
-            for(LoanRepaymentScheduleModel schedule: schedules){
+            BigDecimal firstInstallmentInterest = previousOutstandingPrincipal.multiply(effectiveRate)
+                    .divide(BigDecimal.valueOf(loan.getTenorValue()), 2, RoundingMode.HALF_UP);
+            BigDecimal firstTotalAmount = schedules.get(0).getPrincipal().add(firstInstallmentInterest); // First Total Amount
+
+            log.info("First Installment Interest: {}, First Total Amount: {}", firstInstallmentInterest, firstTotalAmount);
+
+            for (int i = 0; i < schedules.size(); i++) {
+                LoanRepaymentScheduleModel schedule = schedules.get(i);
                 schedule.setDeleted(true);
                 log.info("Marked Schedule ID: {} as deleted", schedule.getId());
 
-                BigDecimal installmentInterest = previousOutstandingPrincipal.multiply(effectiveRate)
-                        .divide(BigDecimal.valueOf(12), 2, RoundingMode.HALF_UP);
-                BigDecimal installmentPrincipal = schedule.getTotalAmount().subtract(installmentInterest);
+                BigDecimal installmentInterest;
+                if (i == 0) {
+                    installmentInterest = firstInstallmentInterest; // First iteration uses the calculated interest
+                } else {
+                    installmentInterest = firstTotalAmount.subtract(schedule.getPrincipal());
+                }
 
                 //create new schedule
-                LoanRepaymentScheduleModel newSchedule = createNewSchedule(schedule, installmentPrincipal, installmentInterest);
+                LoanRepaymentScheduleModel newSchedule = createNewSchedule(schedule, firstTotalAmount, installmentInterest);
 
                 log.info("Updating schedule ID: {}, Principal: {}, New Interest: {}, New Total Amount: {}, previousOutstandingPrincipal: {}",
-                        schedule.getId(), installmentPrincipal, installmentInterest, schedule.getTotalAmount(), previousOutstandingPrincipal);
+                        schedule.getId(), schedule.getPrincipal(), installmentInterest, firstTotalAmount, previousOutstandingPrincipal);
 
                 newSchedules.add(newSchedule);
 
-                previousOutstandingPrincipal = schedule.getOutstandingPrincipalBalance();
             }
 
         }else {
             BigDecimal effectiveRate = interestRate.divide(BigDecimal.valueOf(100), 2, RoundingMode.HALF_UP);
+
             schedules.forEach(schedule -> {
                 schedule.setDeleted(true);
                 log.info("Marked Schedule ID: {} as deleted", schedule.getId());
 
                 //create new schedule
-                BigDecimal installmentInterest = loan.getPrincipal().multiply(effectiveRate).divide(BigDecimal.valueOf(12), 2, RoundingMode.HALF_UP);
+                BigDecimal installmentInterest = loan.getPrincipal().multiply(effectiveRate).divide(BigDecimal.valueOf(loan.getTenorValue()), 2, RoundingMode.HALF_UP);
 
-                BigDecimal installmentPrincipal = schedule.getTotalAmount().subtract(installmentInterest);
+                BigDecimal totalAmount = schedule.getPrincipal().add(installmentInterest);
 
                 //create new schedule
-                LoanRepaymentScheduleModel newSchedule = createNewSchedule(schedule, installmentPrincipal, installmentInterest);
+                LoanRepaymentScheduleModel newSchedule = createNewSchedule(schedule, totalAmount, installmentInterest);
 
                 log.info("Updating schedule ID: {}, Principal: {}, New Interest: {}, New Total Amount: {}",
-                        schedule.getId(), installmentPrincipal, installmentInterest, schedule.getTotalAmount());
+                        schedule.getId(), schedule.getPrincipal(), installmentInterest, totalAmount);
 
                 newSchedules.add(newSchedule);
             });
@@ -1690,12 +1723,12 @@ public class LoanRepaymentScheduleService {
         log.info("Successfully saved {} new schedules and updated old schedules.", newSchedules.size());
     }
 
-    private LoanRepaymentScheduleModel createNewSchedule(LoanRepaymentScheduleModel schedule, BigDecimal principal, BigDecimal interest) {
+    private LoanRepaymentScheduleModel createNewSchedule(LoanRepaymentScheduleModel schedule, BigDecimal totalAmount, BigDecimal interest) {
         LoanRepaymentScheduleModel newSchedule = new LoanRepaymentScheduleModel();
         newSchedule.setGracePeriod(schedule.getGracePeriod());
         newSchedule.setDueDate(schedule.getDueDate());
-        newSchedule.setTotalAmount(schedule.getTotalAmount());
-        newSchedule.setPrincipal(principal);
+        newSchedule.setTotalAmount(totalAmount);
+        newSchedule.setPrincipal(schedule.getPrincipal());
         newSchedule.setInterest(interest);
         newSchedule.setOutstandingPrincipalBalance(schedule.getOutstandingPrincipalBalance());
         newSchedule.setOpeningPrincipalBalance(schedule.getOpeningPrincipalBalance());

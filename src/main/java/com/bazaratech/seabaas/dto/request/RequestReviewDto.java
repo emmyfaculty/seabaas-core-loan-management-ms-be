@@ -17,4 +17,5 @@ public class RequestReviewDto {
     @NotNull(message = "approval status cannot be null")
     private LoanRequestReview approvalStatus;
     private String approverComment;
+    private Boolean isOverdraw = false;
 }

@@ -1399,7 +1399,7 @@ public class OverdraftService {
 
         try {
 
-            String branchCode = commonUtil.getUserAndBranchCodeUsingOverDraftApprovedById(overdraft);
+            String recordBranchCode = commonUtil.getUserAndBranchCodeUsingOverDraftApprovedById(overdraft);
             // get loan product accounting entry details
             ProductResponseDto productResponseDto = productDetails.retrieveProductDetails(overdraft.getProductId());
             Optional<AccountingEntryDto> accountingEntry = CommonUtil.findAccountingEntryByEventName(
@@ -1411,9 +1411,11 @@ public class OverdraftService {
                 return;
             }
 
+            final String[] recordBranchCodeHolder = { recordBranchCode };
+
             // no need to check for the debit ledger cos debit is from the customers account
             accountingEntry.get().getAccountingEntryLedgers().forEach(ledger -> {
-                Optional<String> accountNumberOpt = (branchCode == null) ? Optional.of(ledger.getAccountNumber()) : commonUtil.getAccountNumberFromAccountTable(ledger.getAccountNumber(), branchCode);
+                Optional<String> accountNumberOpt = (recordBranchCodeHolder[0] == null) ? Optional.of(ledger.getAccountNumber()) : commonUtil.getAccountNumberFromAccountTable(ledger.getAccountNumber(), recordBranchCodeHolder[0]);
                 // Use the retrieved account number or fallback to ledger account number
                 String ledgerAccountNumber = accountNumberOpt.orElse(ledger.getAccountNumber());
                 if (ledger.getType().equalsIgnoreCase("Debit")) {
@@ -1437,6 +1439,8 @@ public class OverdraftService {
                 }
             });
 
+            recordBranchCode = recordBranchCodeHolder[0] == null ? branchCode : recordBranchCodeHolder[0];
+
             TransactionJournalDto transactionJournalDto = TransactionJournalDto.builder()
                     .requestId(UUID.randomUUID().toString())
                     .initiatedBy(SYSTEM_NAME)
@@ -1445,8 +1449,8 @@ public class OverdraftService {
                     .loanContractId(overdraft.getAccountNumber())
                     .transactionSource(TRANSACTION_SOURCE)
                     .transactionSubSource(TRANSACTION_SUBSOURCE)
-                    .initiatedByBranchCode(branchCode)
-                    .approvedByBranchCode(branchCode)
+                    .initiatedByBranchCode(recordBranchCode)
+                    .approvedByBranchCode(recordBranchCode)
                     .thirdPartySource(SYSTEM_NAME)
                     .currencyCode(overdraft.getCurrency())
                     .approvedDate(getUTCDateTimeStamp())
@@ -1486,9 +1490,11 @@ public class OverdraftService {
                 return;
             }
 
+            final String[] recordBranchCodeHolder = { branchCodeOfApprover };
+
             // no need to check for the debit ledger cos debit is from the customers account
             accountingEntry.get().getAccountingEntryLedgers().forEach(ledger -> {
-                Optional<String> accountNumberOpt = (branchCodeOfApprover == null) ? Optional.of(ledger.getAccountNumber()) : commonUtil.getAccountNumberFromAccountTable(ledger.getAccountNumber(), branchCodeOfApprover);
+                Optional<String> accountNumberOpt = (recordBranchCodeHolder[0] == null) ? Optional.of(ledger.getAccountNumber()) : commonUtil.getAccountNumberFromAccountTable(ledger.getAccountNumber(), recordBranchCodeHolder[0]);
                 // Use the retrieved account number or fallback to ledger account number
                 String ledgerAccountNumber = accountNumberOpt.orElse(ledger.getAccountNumber());
                 if (ledger.getType().equalsIgnoreCase("Credit")) {
@@ -1512,6 +1518,8 @@ public class OverdraftService {
                 }
             });
 
+            branchCodeOfApprover = recordBranchCodeHolder[0] == null ? branchCode : recordBranchCodeHolder[0];
+
             TransactionJournalDto transactionJournalDto = TransactionJournalDto.builder()
                     .requestId(UUID.randomUUID().toString())
                     .initiatedBy(SYSTEM_NAME)
@@ -1520,8 +1528,8 @@ public class OverdraftService {
                     .loanContractId(overdraft.getAccountNumber())
                     .transactionSource(TRANSACTION_SOURCE)
                     .transactionSubSource(TRANSACTION_SUBSOURCE)
-                    .initiatedByBranchCode(branchCode)
-                    .approvedByBranchCode(branchCode)
+                    .initiatedByBranchCode(branchCodeOfApprover)
+                    .approvedByBranchCode(branchCodeOfApprover)
                     .thirdPartySource(SYSTEM_NAME)
                     .currencyCode(overdraft.getCurrency())
                     .approvedDate(getUTCDateTimeStamp())
@@ -1562,10 +1570,12 @@ public class OverdraftService {
                 return;
             }
 
+            final String[] recordBranchCodeHolder = { branchCodeOfApprover };
+
             // no need to check for the debit ledger cos debit is from the customers account
             accountingEntry.get().getAccountingEntryLedgers().forEach(ledger -> {
 
-                Optional<String> accountNumberOpt = (branchCodeOfApprover == null) ? Optional.of(ledger.getAccountNumber()) : commonUtil.getAccountNumberFromAccountTable(ledger.getAccountNumber(), branchCodeOfApprover);
+                Optional<String> accountNumberOpt = (recordBranchCodeHolder[0] == null) ? Optional.of(ledger.getAccountNumber()) : commonUtil.getAccountNumberFromAccountTable(ledger.getAccountNumber(), recordBranchCodeHolder[0]);
                 // Use the retrieved account number or fallback to ledger account number
                 String ledgerAccountNumber = accountNumberOpt.orElse(ledger.getAccountNumber());
 
@@ -1590,6 +1600,8 @@ public class OverdraftService {
                 }
             });
 
+            branchCodeOfApprover = recordBranchCodeHolder[0] == null ? branchCode : recordBranchCodeHolder[0];
+
             TransactionJournalDto transactionJournalDto = TransactionJournalDto.builder()
                     .requestId(UUID.randomUUID().toString())
                     .initiatedBy(SYSTEM_NAME)
@@ -1598,8 +1610,8 @@ public class OverdraftService {
                     .loanContractId(overdraft.getAccountNumber())
                     .transactionSource(TRANSACTION_SOURCE)
                     .transactionSubSource(TRANSACTION_SUBSOURCE)
-                    .initiatedByBranchCode(branchCode)
-                    .approvedByBranchCode(branchCode)
+                    .initiatedByBranchCode(branchCodeOfApprover)
+                    .approvedByBranchCode(branchCodeOfApprover)
                     .thirdPartySource(SYSTEM_NAME)
                     .currencyCode(overdraft.getCurrency())
                     .approvedDate(getUTCDateTimeStamp(1))
@@ -1627,7 +1639,7 @@ public class OverdraftService {
 
         try {
 
-            String branchCode = commonUtil.getUserAndBranchCodeUsingOverDraftApprovedById(overdraft);
+            String branchCodeOfApprover = commonUtil.getUserAndBranchCodeUsingOverDraftApprovedById(overdraft);
             // get loan product accounting entry details
             ProductResponseDto productResponseDto = productDetails.retrieveProductDetails(overdraft.getProductId());
             Optional<AccountingEntryDto> accountingEntry = CommonUtil.findAccountingEntryByEventName(
@@ -1639,9 +1651,11 @@ public class OverdraftService {
                 return;
             }
 
+            final String[] recordBranchCodeHolder = { branchCodeOfApprover };
+
             // no need to check for the debit ledger cos debit is from the customers account
             accountingEntry.get().getAccountingEntryLedgers().forEach(ledger -> {
-                Optional<String> accountNumberOpt = (branchCode == null) ? Optional.of(ledger.getAccountNumber()) : commonUtil.getAccountNumberFromAccountTable(ledger.getAccountNumber(), branchCode);
+                Optional<String> accountNumberOpt = (recordBranchCodeHolder[0] == null) ? Optional.of(ledger.getAccountNumber()) : commonUtil.getAccountNumberFromAccountTable(ledger.getAccountNumber(), recordBranchCodeHolder[0]);
                 // Use the retrieved account number or fallback to ledger account number
                 String ledgerAccountNumber = accountNumberOpt.orElse(ledger.getAccountNumber());
 
@@ -1666,6 +1680,8 @@ public class OverdraftService {
                 }
             });
 
+            branchCodeOfApprover = recordBranchCodeHolder[0] == null ? branchCode : recordBranchCodeHolder[0];
+
             TransactionJournalDto transactionJournalDto = TransactionJournalDto.builder()
                     .requestId(UUID.randomUUID().toString())
                     .initiatedBy(SYSTEM_NAME)
@@ -1674,8 +1690,8 @@ public class OverdraftService {
                     .loanContractId(overdraft.getAccountNumber())
                     .transactionSource(TRANSACTION_SOURCE)
                     .transactionSubSource(TRANSACTION_SUBSOURCE)
-                    .initiatedByBranchCode(branchCode)
-                    .approvedByBranchCode(branchCode)
+                    .initiatedByBranchCode(branchCodeOfApprover)
+                    .approvedByBranchCode(branchCodeOfApprover)
                     .thirdPartySource(SYSTEM_NAME)
                     .currencyCode(overdraft.getCurrency())
                     .approvedDate(getUTCDateTimeStamp(1))

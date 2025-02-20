@@ -1019,6 +1019,9 @@ public class EODLoanRepaymentService {
 
                                                         JournalResponseStatus response = loanDisbursementService.postJournalEntry(transactionJournalDto);
 
+                                                        log.info("EodActivitiesService | Eod Loan Repayment |Journal posting payload:{} "
+                                                                ,transactionJournalDto);
+
                                                         if (response != null && response.is_posting_success()) {
                                                                 outstandingBalanceRequired[0] = outstandingBalanceRequired[0].subtract(sweepFunds);
                                                         }
@@ -1251,6 +1254,9 @@ public class EODLoanRepaymentService {
                                         .postJournalEntry(transactionJournalDto);
                         log.info("EodActivitiesService | Penalty accrual journal posted | ", response);
 
+                        log.info("EodActivitiesService | Eod Loan Repayment |Journal posting payload:{} "
+                                ,transactionJournalDto);
+
                         eodStatus = EODStatusEnum.Successful;
                         eodMessage = "Penalty repayment success for [" + loan.getLoanAccount() + "]";
 
@@ -1350,6 +1356,9 @@ public class EODLoanRepaymentService {
 
                         log.info("EodActivitiesService | Interest payment journal posted | {}",
                                         journalResponseStatus.getJournal_response_body());
+
+                        log.info("EodActivitiesService | Eod Loan Repayment |Journal posting payload:{} "
+                                ,transactionJournalDto);
                 } catch (Exception e) {
                         eodMessage = "Interest repayment failed for [" + loan.getLoanAccount() + "] on loan product: " + productResponseDto.getResponseData().getName() +  ", "
                                         + CommonUtil.getStackTraceAsString(e, 4);
@@ -1428,6 +1437,9 @@ public class EODLoanRepaymentService {
 
                         log.info("EodActivitiesService | Principal payment journal posted | {}",
                                         journalResponseStatus.getJournal_response_body());
+
+                        log.info("EodActivitiesService | Eod Loan Repayment |Journal posting payload:{} "
+                                ,transactionJournalDto);
                 } catch (Exception e) {
                         log.error("EodActivitiesService | Error processing principal payment | "
                                         + principalAmount + " on loan product: " + productResponseDto.getResponseData().getName(), e);
@@ -1535,6 +1547,9 @@ public class EODLoanRepaymentService {
 
                         log.info("EodActivitiesService | Principal and Interest payment journal posted | {}" + (isPartialPayment ? " - Partial" : ""),
                                 journalResponseStatus.getJournal_response_body());
+
+                        log.info("EodActivitiesService | Eod Loan Repayment |Journal posting payload:{} "
+                                ,transactionJournalDto);
                 } catch (Exception e) {
                         log.error("EodActivitiesService | Error processing principal payment | "
                                 + principalAmount + " on loan product: " + productResponseDto.getResponseData().getName(), e);
