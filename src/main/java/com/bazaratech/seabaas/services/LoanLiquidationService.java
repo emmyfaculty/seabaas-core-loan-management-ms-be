@@ -318,13 +318,16 @@ public class LoanLiquidationService {
                 commonUtil.closePaidOffLoans(loan.getLoanId(), loan.getLoanAccount());
                 loan.setStatus(LoanStatus.CLOSED_PAID_OFF);
                 loan.setApplicationStage(LoanActivityState.CLOSED);
-                loan.setLoanRequestType(requestReviewDto.getIsOverdraw() ? LoanRequestType.OVERDRAW_LIQUIDATION: LoanRequestType.FULL_LIQUIDATION);
+                loan.setLoanRequestType(loanLiquidationModel.getLiquidationEvent() == LiquidationEvent.OVERDRAW_LIQUIDATION
+                        ? LoanRequestType.OVERDRAW_LIQUIDATION: LoanRequestType.FULL_LIQUIDATION);
 
                 loanRepository.save(loan);
                 updateAndStoreLoanRequest(loanLiquidationModel.getLoanRequestId(), LoanStatus.APPROVED,
                         LoanActivityState.APPROVED, userProfileDto);
-                responseMessage = "Full Loan Prepayment request approved.";
-                loanActivityState = "APPROVED FULL LOAN LIQUIDATION";
+                responseMessage = loanLiquidationModel.getLiquidationEvent() == LiquidationEvent.OVERDRAW_LIQUIDATION ? "Overdraw Loan Prepayment request approved":
+                        "Full Loan Prepayment request approved";
+                loanActivityState =  loanLiquidationModel.getLiquidationEvent() == LiquidationEvent.OVERDRAW_LIQUIDATION?
+                        "APPROVED OVERDRAW LOAN LIQUIDATION": "APPROVED FULL LOAN LIQUIDATION";
                 loanActivityComment = "Approved full loan liquidation by ";
                 loanActivityNextAction = "CLOSED_PAID_OFF";
 
@@ -332,8 +335,10 @@ public class LoanLiquidationService {
 
             loanLiquidationRepository.save(loanLiquidationModel);
 
-            log.info(
-                    "LoanLiquidationService | ReviewFullLoanLiquidation : Loan liquidation review successfully processed");
+//            log.info(
+//                    "LoanLiquidationService | ReviewFullLoanLiquidation : Loan liquidation review successfully processed");
+            log.info("LoanLiquidationService | ReviewFullLoanLiquidation : {} review successfully processed", loanLiquidationModel.getLiquidationEvent() == LiquidationEvent.OVERDRAW_LIQUIDATION ?
+                    LiquidationEvent.OVERDRAW_LIQUIDATION : LiquidationEvent.FULL_LIQUIDATION);
 
             systemsAuditUtil.populateSuccessCall(auditLogPublisherService, "", "", LocalDateTime.now(),
                     "Review full loan liquidation", "", auditMetaInfoDto.getDebitAccountLedgers(),
