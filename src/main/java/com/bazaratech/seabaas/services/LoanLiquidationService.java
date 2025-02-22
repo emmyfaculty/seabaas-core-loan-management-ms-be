@@ -134,7 +134,8 @@ public class LoanLiquidationService {
                 requestReviewDto.setApprovalStatus(LoanRequestReview.APPROVED);
                 requestReviewDto.setRequestId(liquidationModel.getLoanRequestId());
 
-                return automaticallyApproveLoanLiquidation(requestReviewDto, LiquidationEvent.FULL_LIQUIDATION);
+                return automaticallyApproveLoanLiquidation(requestReviewDto,loanLiquidationRequestDto.getIsOverdraw() ?
+                        LiquidationEvent.OVERDRAW_LIQUIDATION : LiquidationEvent.FULL_LIQUIDATION);
             }
 
             systemsAuditUtil.populateSuccessCall(auditLogPublisherService, "", "", LocalDateTime.now(),
@@ -749,7 +750,7 @@ public class LoanLiquidationService {
     private ResponseBodyWrapperDto<String> automaticallyApproveLoanLiquidation(RequestReviewDto requestReviewDto,
             LiquidationEvent liquidationEvent) {
 
-        if (liquidationEvent.equals(LiquidationEvent.FULL_LIQUIDATION)) {
+        if (liquidationEvent.equals(LiquidationEvent.FULL_LIQUIDATION) || liquidationEvent.equals(LiquidationEvent.OVERDRAW_LIQUIDATION)) {
 
             return reviewFullLoanLiquidation(requestReviewDto);
         } else {
