@@ -303,7 +303,8 @@ public class LoanLiquidationService {
                         true);
 
                 RepaidAmountsDto repaidAmountsDto = processPayment(loanOutstandingBalanceDto, loan, false,
-                        loanLiquidationModel, auditMetaInfoDto,loanLiquidationModel.getLiquidationEvent() == LiquidationEvent.OVERDRAW_LIQUIDATION ? FULL_LOAN_OVERDRAWING : FULL_LOAN_LIQUIDATION);
+                        loanLiquidationModel, auditMetaInfoDto,loanLiquidationModel.getLiquidationEvent() == LiquidationEvent.OVERDRAW_LIQUIDATION
+                                ? FULL_LOAN_OVERDRAWING : FULL_LOAN_LIQUIDATION);
 
                 persistLoanRepaymentSchedule(loanOutstandingBalanceDto);
 
