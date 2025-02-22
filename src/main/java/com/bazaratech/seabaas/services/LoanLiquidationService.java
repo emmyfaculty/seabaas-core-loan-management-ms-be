@@ -295,13 +295,15 @@ public class LoanLiquidationService {
                 loanActivityNextAction = "PERFORMING";
 
             } else if (requestReviewDto.getApprovalStatus().equals(LoanRequestReview.APPROVED)) {
-                log.info("LoanLiquidationService | ReviewFullLoanLiquidation : Approving full loan liquidation");
+//                log.info("LoanLiquidationService | ReviewFullLoanLiquidation : Approving full loan liquidation");
+                log.info("LoanLiquidationService | ReviewFullLoanLiquidation : Approving {}", loanLiquidationModel.getLiquidationEvent() == LiquidationEvent.OVERDRAW_LIQUIDATION ?
+                        LiquidationEvent.OVERDRAW_LIQUIDATION: LiquidationEvent.FULL_LIQUIDATION);
 
                 LoanOutstandingBalanceDto loanOutstandingBalanceDto = loanOutstandingBalanceCalculator.calculate(loan,
                         true);
 
                 RepaidAmountsDto repaidAmountsDto = processPayment(loanOutstandingBalanceDto, loan, false,
-                        loanLiquidationModel, auditMetaInfoDto, requestReviewDto.getIsOverdraw() ? FULL_LOAN_OVERDRAWING : FULL_LOAN_LIQUIDATION);
+                        loanLiquidationModel, auditMetaInfoDto,loanLiquidationModel.getLiquidationEvent() == LiquidationEvent.OVERDRAW_LIQUIDATION ? FULL_LOAN_OVERDRAWING : FULL_LOAN_LIQUIDATION);
 
                 persistLoanRepaymentSchedule(loanOutstandingBalanceDto);
 
