@@ -290,8 +290,8 @@ public class LoanLiquidationService {
                 updateAndStoreLoanRequest(loanLiquidationModel.getLoanRequestId(), LoanStatus.CLOSED_REJECTED,
                         LoanActivityState.IN_ISSUE, userProfileDto);
                 responseMessage = loanLiquidationModel.getLiquidationEvent() == LiquidationEvent.OVERDRAW_LIQUIDATION ? "Full Loan Overdrawing request rejected.": "Full Loan Prepayment request rejected.";
-                loanActivityState = requestReviewDto.getIsOverdraw() ? "REJECTED FULL LOAN OVERDRAWING": "REJECTED FULL LOAN LIQUIDATION";
-                loanActivityComment = requestReviewDto.getIsOverdraw() ? "Rejected full loan overdraw by ": "Rejected full loan liquidation by ";
+                loanActivityState = loanLiquidationModel.getLiquidationEvent() == LiquidationEvent.OVERDRAW_LIQUIDATION ? "REJECTED FULL LOAN OVERDRAWING": "REJECTED FULL LOAN LIQUIDATION";
+                loanActivityComment = loanLiquidationModel.getLiquidationEvent() == LiquidationEvent.OVERDRAW_LIQUIDATION ? "Rejected full loan overdraw by ": "Rejected full loan liquidation by ";
                 loanActivityNextAction = "PERFORMING";
 
             } else if (requestReviewDto.getApprovalStatus().equals(LoanRequestReview.APPROVED)) {
