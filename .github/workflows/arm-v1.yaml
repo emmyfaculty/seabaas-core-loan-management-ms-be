@@ -1,0 +1,75 @@
+name: ARM Build and Push
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+
+on:
+  workflow_dispatch:
+    inputs:
+      image_tag:
+        description: 'Image Tag'
+        required: true
+        default: 'latest'
+
+permissions:
+  contents: read
+
+jobs:
+  build-and-push:
+    runs-on: ubuntu-latest
+
+    steps:
+    - name: Checkout Repository
+      uses: actions/checkout@v3
+      with:
+        fetch-depth: 0  # Ensures full history for branch detection
+
+    - name: Show Current Branch
+      run: |
+        BRANCH_NAME=$(git rev-parse --abbrev-ref HEAD)
+        echo "Checked out branch: $BRANCH_NAME"
+        echo "BRANCH_NAME=$BRANCH_NAME" >> $GITHUB_ENV  # Save for later steps
+    - name: Login to GitHub Container Registry
+      uses: docker/login-action@v3
+      with:
+        registry: ghcr.io
+        username: ${{ github.actor }}
+        password: ${{ secrets.GH_ACTIONS_PAT }}
+
+    - name: Extract organization and repository name
+      run: |
+        REPO="${{ github.repository }}"
+        REPO_NAME=$(echo $REPO | cut -d'/' -f2)
+        echo "Repo Name: $REPO_NAME"
+        echo "REPO_NAME=$REPO_NAME" >> $GITHUB_ENV  # Set REPO_NAME as environment variable
+    - name: Find Dockerfiles
+      id: find_dockerfiles
+      run: |
+        # Find all Dockerfiles in the root directory, join them into a comma-separated string, and store it in the GITHUB_ENV
+        dockerfiles=$(find . -maxdepth 1 -name 'Dockerfile*' | sort | tr '\n' ',')
+        dockerfiles=${dockerfiles%,}  # Remove trailing comma
+        echo "dockerfiles=${dockerfiles}" >> $GITHUB_ENV  # Store dockerfiles as env var for later steps
+        echo "Found Dockerfiles: $dockerfiles"
+    - name: Build and Push Images
+      run: |
+        # Split the dockerfiles into an array using a comma as the delimiter
+        IFS=',' read -ra dockerfiles <<< "${dockerfiles}"
+        for dockerfile in "${dockerfiles[@]}"; do
+          # Check if it's the default Dockerfile
+          if [[ "$dockerfile" == "./Dockerfile" ]]; then
+            # Default image tag
+            image_tag="${{ github.event.inputs.image_tag }}"
+          else
+            # Extract prefix from other Dockerfiles
+            prefix=$(basename "$dockerfile" | cut -d'-' -f2 | cut -d'.' -f1)
+            image_tag="${{ github.event.inputs.image_tag }}-${prefix}"
+          fi
+          # Build and push the image
+          echo "Building and pushing image for $dockerfile with tag $image_tag"
+          
+          docker build -f "$dockerfile" -t "ghcr.io/seabaas-co/v1/arm/${REPO_NAME}:${image_tag}" .
+          docker push "ghcr.io/seabaas-co/v1/arm/${REPO_NAME}:${image_tag}"
+          
+        done
+      env:
+        dockerfiles: ${{ env.dockerfiles }}
