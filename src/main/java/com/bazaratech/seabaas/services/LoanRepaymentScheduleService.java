@@ -77,6 +77,7 @@ public class LoanRepaymentScheduleService {
     Map<String, String> changedFields = new HashMap<>();
     private final RetrieveProductCreditFactoryDetails retrieveProductCreditFactoryDetails;
     private final ProductRepository productRepository;
+    private final LoanActivityRepository loanActivityRepository;
 
     public static final String INTEREST_RATE_MODIFICATION_REQUEST_AUTHORITY = "INTEREST_RATE_MODIFICATION_REQUEST_AUTHORITY ";
     public static final String INTEREST_RATE_MODIFICATION_REVIEW_AUTHORITY  = "INTEREST_RATE_MODIFICATION_REVIEW_AUTHORITY";
@@ -90,7 +91,7 @@ public class LoanRepaymentScheduleService {
             LoanOutstandingBalanceCalculator loanOutstandingBalanceCalculator, ModelMapper modelMapper,
             CommonUtil commonUtil, InterestRateHistoryRepository interestRateHistoryRepository,
                                         RetrieveProductCreditFactoryDetails retrieveProductCreditFactoryDetails,
-                                        ProductRepository productRepository) {
+                                        ProductRepository productRepository, LoanActivityRepository loanActivityRepository) {
         this.loanRepository = loanRepository;
         this.loanRepaymentScheduleRepository = loanRepaymentScheduleRepository;
         this.systemsAuditUtil = systemsAuditUtil;
@@ -104,6 +105,7 @@ public class LoanRepaymentScheduleService {
         this.interestRateHistoryRepository = interestRateHistoryRepository;
         this.retrieveProductCreditFactoryDetails = retrieveProductCreditFactoryDetails;
         this.productRepository = productRepository;
+        this.loanActivityRepository = loanActivityRepository
     }
 
     public LoanRepaymentScheduleDto[] generateLoanRepaymentSchedule(UUID loanId,
@@ -1589,29 +1591,46 @@ public class LoanRepaymentScheduleService {
     @Transactional
     public void updateSingleInterestRate(LoanInterestRateDto loanInterestRateDto){
         log.info("Starting interest rate update for loan account: {} - inside updateSingleInterestRate method", loanInterestRateDto.getLoanAccount());
+        try{
+            UserProfileDto userProfileDto = CommonUtil.getCurrentUserProfile();
+            HttpServletRequest httpServletRequest = CommonUtil.getCurrentHttpServletRequest();
 
-        UserProfileDto userProfileDto = CommonUtil.getCurrentUserProfile();
-        HttpServletRequest httpServletRequest = CommonUtil.getCurrentHttpServletRequest();
+            validateThatUserHasTheRightAuthority(userProfileDto, true);
+            LoanModel loan = fetchLoan(loanInterestRateDto.getLoanAccount());
 
-        validateThatUserHasTheRightAuthority(userProfileDto, true);
-        LoanModel loan = fetchLoan(loanInterestRateDto.getLoanAccount());
+            BigDecimal oldInterestRate = loan.getInterestRate();
+            BigDecimal newInterestRate = loanInterestRateDto.getInterestRate();
 
-        BigDecimal oldInterestRate = loan.getInterestRate();
-        BigDecimal newInterestRate = loanInterestRateDto.getInterestRate();
+            LoanRequestModel loanRequestModel = buildAndPersistLoanRequestModel(loan, userProfileDto, LoanRequestType.INTEREST_RATE_MODIFICATION);
 
-        LoanRequestModel loanRequestModel = buildAndPersistLoanRequestModel(loan, userProfileDto, LoanRequestType.INTEREST_RATE_MODIFICATION);
+            // Validate new interest rate against product max limit
+            validateMaxProductInterestLimitForSingleLoan(loan, newInterestRate);
 
-        // Validate new interest rate against product max limit
-        validateMaxProductInterestLimitForSingleLoan(loan, newInterestRate);
+            systemsAuditUtil.populateSuccessCall(auditLogPublisherService, "", "", LocalDateTime.now(),
+                    "Request interest rate modification", "", "", "", loan.getLoanId().toString(),
+                    loan.getPrincipal().toString(), loan.getProductName(), loan.getCustomerNumber(), loan.getAcctNo(),
+                    httpServletRequest);
 
-        systemsAuditUtil.populateSuccessCall(auditLogPublisherService, "", "", LocalDateTime.now(),
-                "Request full loan liquidation", "", "", "", loan.getLoanId().toString(),
-                loan.getPrincipal().toString(), loan.getProductName(), loan.getCustomerNumber(), loan.getAcctNo(),
-                httpServletRequest);
+            commonUtil.logLoanActivities(loan.getLoanId(),  "INTEREST RATE MODIFICATION REQUEST",
+                    "Interest rate modification request loan initiated by "+ userProfileDto.getFirstname(), userProfileDto,
+                    "REVIEW", loanActivityRepository);
 
-        commonUtil.logLoanActivities(loan.getLoanId(), loanLiquidationRequestDto.getIsOverdraw() ? "FULL OVERDRAWING REQUEST": "FULL LOAN LIQUIDATION REQUEST",
-                loanLiquidationRequestDto.getIsOverdraw() ?"Full overdrawing request initiated by ": "Full loan liquidation request initiated by "+ userProfileDto.getFirstname(), userProfileDto,
-                "REVIEW", loanActivityRepository);
+        }catch (Exception ex){
+            try {
+                systemsAuditUtil.populateUnsuccessfulCall(auditLogPublisherService,
+                        "", "", LocalDateTime.now(),
+                        loanLiquidationRequestDto.getIsOverdraw() ? "Request full loan overdraw": "Request full loan liquidation", "", "", "",
+                        loan == null ? "" : loan.getLoanAccount(), loan == null ? "" : loan.getPrincipal().toString(),
+                        loan == null ? "" : loan.getProductName(), loan == null ? "" : loan.getCustomerNumber(),
+                        loan == null ? "" : loan.getAcctNo(), httpServletRequest);
+            } catch (Exception e) {
+                log.info(
+                        "LoanLiquidationService | RequestFullLoanLiquidation : An exception occurred while posting unsuccessful audit log | error message : {}",
+                        e.getMessage(), e);
+            }
+            throw ex;
+        }
+
 
     }
 
