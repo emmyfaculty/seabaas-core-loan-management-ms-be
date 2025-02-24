@@ -1533,6 +1533,8 @@ public class LoanRepaymentScheduleService {
     @Transactional
     public void updateSingleInterestRate(LoanInterestRateDto loanInterestRateDto){
         log.info("Starting interest rate update for loan account: {}", loanInterestRateDto.getLoanAccount());
+
+        UserProfileDto userProfileDto = CommonUtil.getCurrentUserProfile();
         LoanModel loan = fetchLoan(loanInterestRateDto.getLoanAccount());
 
         BigDecimal oldInterestRate = loan.getInterestRate();
