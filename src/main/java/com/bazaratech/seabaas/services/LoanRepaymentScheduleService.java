@@ -1604,6 +1604,15 @@ public class LoanRepaymentScheduleService {
         // Validate new interest rate against product max limit
         validateMaxProductInterestLimitForSingleLoan(loan, newInterestRate);
 
+        systemsAuditUtil.populateSuccessCall(auditLogPublisherService, "", "", LocalDateTime.now(),
+                "Request full loan liquidation", "", "", "", loan.getLoanId().toString(),
+                loan.getPrincipal().toString(), loan.getProductName(), loan.getCustomerNumber(), loan.getAcctNo(),
+                httpServletRequest);
+
+        commonUtil.logLoanActivities(loan.getLoanId(), loanLiquidationRequestDto.getIsOverdraw() ? "FULL OVERDRAWING REQUEST": "FULL LOAN LIQUIDATION REQUEST",
+                loanLiquidationRequestDto.getIsOverdraw() ?"Full overdrawing request initiated by ": "Full loan liquidation request initiated by "+ userProfileDto.getFirstname(), userProfileDto,
+                "REVIEW", loanActivityRepository);
+
     }
 
     private String reviewSingleInterestRate(){
