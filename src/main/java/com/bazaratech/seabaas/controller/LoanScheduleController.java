@@ -210,8 +210,8 @@ public class LoanScheduleController {
                     @Content(mediaType = "application/json", schema = @Schema(implementation = Map.class)) }),
             @ApiResponse(responseCode = "401", description = "Unauthorized", content = { @Content(schema = @Schema()) })
     })
-    @PostMapping(value = "/single/upload", produces = MediaType.APPLICATION_JSON_VALUE)
-    public ResponseEntity<Map<String, Object>> processSingleLoanInterestRate(@RequestBody LoanInterestRateDto loanInterestRateDto) throws IOException {
+    @PostMapping(value = "/single/interest-rate/request", produces = MediaType.APPLICATION_JSON_VALUE)
+    public ResponseEntity<Map<String, Object>> processSingleLoanInterestRate(@RequestBody LoanInterestRateDto loanInterestRateDto) {
         loanRepaymentScheduleService.updateSingleInterestRate(loanInterestRateDto);
         Map<String, Object> response = new HashMap<>();
         response.put("statusCode", "0");
