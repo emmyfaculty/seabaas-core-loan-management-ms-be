@@ -48,6 +48,7 @@ import java.util.UUID;
 import java.util.stream.Collectors;
 
 import static com.bazaratech.seabaas.util.CommonUtil.*;
+import static com.bazaratech.seabaas.util.DateTimeUtil.getCurrentTimestamp;
 
 /**
  * Service class responsible for generating and managing the loan repayment schedule.
@@ -80,7 +81,7 @@ public class LoanRepaymentScheduleService {
     private final ProductRepository productRepository;
 
     public static final String INTEREST_RATE_MODIFICATION_REQUEST_AUTHORITY = "INTEREST_RATE_MODIFICATION_REQUEST_AUTHORITY ";
-    public static final String REVIEW_LIQUIDATION_REQUEST_AUTHORITY = "AUTORIZE_BOOKING_OR_RESTRUCTURING_REQUEST_OR_LIQUIDATION_OR_WRITE_OFF_REQUESTS";
+    public static final String INTEREST_RATE_MODIFICATION_REVIEW_AUTHORITY  = "INTEREST_RATE_MODIFICATION_REVIEW_AUTHORITY";
 
     @Autowired
     public LoanRepaymentScheduleService(LoanRepository loanRepository,
@@ -1543,13 +1544,13 @@ public class LoanRepaymentScheduleService {
 
         if (isARequest) {
             for (String permission : userProfileDto.getPermissions()) {
-                if (permission.equals(LIQUIDATION_REQUEST_AUTHORITY)) {
+                if (permission.equals(INTEREST_RATE_MODIFICATION_REQUEST_AUTHORITY)) {
                     return;
                 }
             }
         } else {
             for (String permission : userProfileDto.getPermissions()) {
-                if (permission.equals(REVIEW_LIQUIDATION_REQUEST_AUTHORITY)) {
+                if (permission.equals(INTEREST_RATE_MODIFICATION_REQUEST_AUTHORITY)) {
                     return;
                 }
             }
@@ -1559,10 +1560,28 @@ public class LoanRepaymentScheduleService {
                 HttpStatus.FORBIDDEN);
     }
 
+    private LoanRequestModel buildAndPersistLoanRequestModel(LoanModel loanModel, UserProfileDto userProfileDto,
+                                                             LoanRequestType loanRequestType) {
+
+        String creatorFullName = String.format("%s %s", userProfileDto.getFirstname(), userProfileDto.getLastname());
+        LoanRequestModel loanRequestModel = modelMapper.map(loanModel, LoanRequestModel.class);
+        loanRequestModel.setRequestId(null);
+        loanRequestModel.setLoanRequestType(loanRequestType);
+        loanRequestModel.setCreatedBy(creatorFullName);
+        loanRequestModel.setCreatedById(userProfileDto.getId());
+        loanRequestModel.setStatus(LoanStatus.PENDING_APPROVAL);
+        loanRequestModel.setIsLoanRequest(true);
+        loanRequestModel.setApplicationStage(LoanActivityState.IN_REVIEW);
+        loanRequestModel.setLastModifiedBy(creatorFullName);
+        loanRequestModel.setLastModifiedById(userProfileDto.getId());
+        loanRequestModel.setLastModifiedDate(getCurrentTimestamp());
+        return loanRequestRepository.save(loanRequestModel);
+    }
+
 //Single loan interest update
     @Transactional
     public void updateSingleInterestRate(LoanInterestRateDto loanInterestRateDto){
-        log.info("Starting interest rate update for loan account: {}", loanInterestRateDto.getLoanAccount());
+        log.info("Starting interest rate update for loan account: {} - inside updateSingleInterestRate method", loanInterestRateDto.getLoanAccount());
 
         UserProfileDto userProfileDto = CommonUtil.getCurrentUserProfile();
 
@@ -1576,7 +1595,7 @@ public class LoanRepaymentScheduleService {
         validateMaxProductInterestLimitForSingleLoan(loan, newInterestRate);
 
         updateLoanInterestRate(loan,  loanInterestRateDto.getInterestRate());
-        log.info("Loan found for account: {}, Current Interest Rate: {}%, old interest rate {}%", loan.getLoanAccount(), loan.getInterestRate(), oldInterestRate);
+        log.info("inside updateSingleInterestRate method | Loan found for account: {}, Current Interest Rate: {}%, old interest rate {}%", loan.getLoanAccount(), loan.getInterestRate(), oldInterestRate);
         processRepaymentSchedule(loan);
         log.info("Logged interest rate change for loan account: {}", loan.getLoanAccount());
     }
