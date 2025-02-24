@@ -1591,41 +1591,40 @@ public class LoanRepaymentScheduleService {
     @Transactional
     public void updateSingleInterestRate(LoanInterestRateDto loanInterestRateDto){
         log.info("Starting interest rate update for loan account: {} - inside updateSingleInterestRate method", loanInterestRateDto.getLoanAccount());
+        LoanModel loan = null;
+        UserProfileDto userProfileDto = CommonUtil.getCurrentUserProfile();
+        HttpServletRequest httpServletRequest = CommonUtil.getCurrentHttpServletRequest();
         try{
-            UserProfileDto userProfileDto = CommonUtil.getCurrentUserProfile();
-            HttpServletRequest httpServletRequest = CommonUtil.getCurrentHttpServletRequest();
-
             validateThatUserHasTheRightAuthority(userProfileDto, true);
-            LoanModel loan = fetchLoan(loanInterestRateDto.getLoanAccount());
+            loan = fetchLoan(loanInterestRateDto.getLoanAccount());
 
             BigDecimal oldInterestRate = loan.getInterestRate();
             BigDecimal newInterestRate = loanInterestRateDto.getInterestRate();
 
-            LoanRequestModel loanRequestModel = buildAndPersistLoanRequestModel(loan, userProfileDto, LoanRequestType.INTEREST_RATE_MODIFICATION);
-
+            buildAndPersistLoanRequestModel(loan, userProfileDto, LoanRequestType.INTEREST_RATE_MODIFICATION);
             // Validate new interest rate against product max limit
             validateMaxProductInterestLimitForSingleLoan(loan, newInterestRate);
 
             systemsAuditUtil.populateSuccessCall(auditLogPublisherService, "", "", LocalDateTime.now(),
-                    "Request interest rate modification", "", "", "", loan.getLoanId().toString(),
+                    "Request interest rate modification from "+ oldInterestRate+ "to "+ newInterestRate, "", "", "", loan.getLoanId().toString(),
                     loan.getPrincipal().toString(), loan.getProductName(), loan.getCustomerNumber(), loan.getAcctNo(),
                     httpServletRequest);
 
             commonUtil.logLoanActivities(loan.getLoanId(),  "INTEREST RATE MODIFICATION REQUEST",
-                    "Interest rate modification request loan initiated by "+ userProfileDto.getFirstname(), userProfileDto,
+                    "Interest rate modification request initiated by "+ userProfileDto.getFirstname(), userProfileDto,
                     "REVIEW", loanActivityRepository);
 
         }catch (Exception ex){
             try {
                 systemsAuditUtil.populateUnsuccessfulCall(auditLogPublisherService,
                         "", "", LocalDateTime.now(),
-                        loanLiquidationRequestDto.getIsOverdraw() ? "Request full loan overdraw": "Request full loan liquidation", "", "", "",
+                       "Request interest rate modification", "", "", "",
                         loan == null ? "" : loan.getLoanAccount(), loan == null ? "" : loan.getPrincipal().toString(),
                         loan == null ? "" : loan.getProductName(), loan == null ? "" : loan.getCustomerNumber(),
                         loan == null ? "" : loan.getAcctNo(), httpServletRequest);
             } catch (Exception e) {
                 log.info(
-                        "LoanLiquidationService | RequestFullLoanLiquidation : An exception occurred while posting unsuccessful audit log | error message : {}",
+                        "LoanReRepaymentScheduleService | updateSingleInterestRate : An exception occurred while posting unsuccessful audit log | error message : {}",
                         e.getMessage(), e);
             }
             throw ex;
