@@ -4,7 +4,6 @@ import com.bazaratech.seabaas.client.audit.AuditLogPublisherService;
 import com.bazaratech.seabaas.client.product.RetrieveProductCreditFactoryDetails;
 import com.bazaratech.seabaas.client.user.UserProfileDto;
 import com.bazaratech.seabaas.dto.*;
-import com.bazaratech.seabaas.dto.request.InterestRateHistoryRequestDto;
 import com.bazaratech.seabaas.dto.request.RepaymentScheduleRequestDto;
 import com.bazaratech.seabaas.dto.response.LoanRepaymentScheduleResponseDto;
 import com.bazaratech.seabaas.enums.*;
@@ -36,7 +35,6 @@ import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
 
-import javax.swing.text.html.Option;
 import java.sql.Date;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -1565,13 +1563,7 @@ public class LoanRepaymentScheduleService {
 
         String creatorFullName = String.format("%s %s", userProfileDto.getFirstname(), userProfileDto.getLastname());
         LoanRequestModel loanRequestModel = modelMapper.map(loanModel, LoanRequestModel.class);
-        loanRequestModel.setLoanId(loanModel.getLoanId());
-        loanRequestModel.setCustomerName(loanModel.getCustomerName());
-        loanRequestModel.setCustomerId(loanModel.getCustomerId());
-        loanRequestModel.setLoanAccount(loanModel.getLoanAccount());
-        loanRequestModel.setProductId(loanModel.getProductId());
-        loanRequestModel.setProductName(loanModel.getProductName());
-        loanRequestModel.setInterestRate(loanModel.getInterestRate());
+        loanRequestModel.setRequestId(null); //creates a new entry
         loanRequestModel.setLoanRequestType(loanRequestType);
         loanRequestModel.setCreatedBy(creatorFullName);
         loanRequestModel.setCreatedById(userProfileDto.getId());
@@ -1584,12 +1576,22 @@ public class LoanRepaymentScheduleService {
         return loanRequestRepository.save(loanRequestModel);
     }
 
+    private String automaticallyApproveInterestRate(LoanRequestType loanRequestType) {
+
+        if (loanRequestType.equals(LoanRequestType.INTEREST_RATE_MODIFICATION)){
+
+            return reviewSingleInterestRate();
+        }
+        return "";
+    }
+
 //Single loan interest update
     @Transactional
     public void updateSingleInterestRate(LoanInterestRateDto loanInterestRateDto){
         log.info("Starting interest rate update for loan account: {} - inside updateSingleInterestRate method", loanInterestRateDto.getLoanAccount());
 
         UserProfileDto userProfileDto = CommonUtil.getCurrentUserProfile();
+        HttpServletRequest httpServletRequest = CommonUtil.getCurrentHttpServletRequest();
 
         validateThatUserHasTheRightAuthority(userProfileDto, true);
         LoanModel loan = fetchLoan(loanInterestRateDto.getLoanAccount());
@@ -1602,10 +1604,14 @@ public class LoanRepaymentScheduleService {
         // Validate new interest rate against product max limit
         validateMaxProductInterestLimitForSingleLoan(loan, newInterestRate);
 
+    }
+
+    private String reviewSingleInterestRate(){
         updateLoanInterestRate(loan,  loanInterestRateDto.getInterestRate());
         log.info("inside updateSingleInterestRate method | Loan found for account: {}, Current Interest Rate: {}%, old interest rate {}%", loan.getLoanAccount(), loan.getInterestRate(), oldInterestRate);
         processRepaymentSchedule(loan);
         log.info("Logged interest rate change for loan account: {}", loan.getLoanAccount());
+        return "";
     }
 
     private Optional<ProductModel> getProductForLoan(LoanModel loan) {
