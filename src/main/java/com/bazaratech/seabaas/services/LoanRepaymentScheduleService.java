@@ -1568,6 +1568,7 @@ public class LoanRepaymentScheduleService {
         loanRequestModel.setLoanId(loanModel.getLoanId());
         loanRequestModel.setCustomerName(loanModel.getCustomerName());
         loanRequestModel.setCustomerId(loanModel.getCustomerId());
+        loanRequestModel.setLoanAccount(loanModel.getLoanAccount());
         loanRequestModel.setInterestRate(loanModel.getInterestRate());
         loanRequestModel.setLoanRequestType(loanRequestType);
         loanRequestModel.setCreatedBy(creatorFullName);
