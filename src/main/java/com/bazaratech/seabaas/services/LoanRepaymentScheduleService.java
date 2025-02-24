@@ -10,6 +10,7 @@ import com.bazaratech.seabaas.dto.response.LoanRepaymentScheduleResponseDto;
 import com.bazaratech.seabaas.enums.*;
 import com.bazaratech.seabaas.exceptions.BadRequestException;
 import com.bazaratech.seabaas.exceptions.ExcelProcessingException;
+import com.bazaratech.seabaas.exceptions.LoanLiquidationException;
 import com.bazaratech.seabaas.exceptions.NotFoundException;
 import com.bazaratech.seabaas.model.lms.*;
 import com.bazaratech.seabaas.repository.lms.*;
@@ -30,6 +31,7 @@ import org.modelmapper.ModelMapper;
 import org.springframework.beans.BeanUtils;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.PageRequest;
+import org.springframework.http.HttpStatus;
 import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
@@ -76,6 +78,9 @@ public class LoanRepaymentScheduleService {
     Map<String, String> changedFields = new HashMap<>();
     private final RetrieveProductCreditFactoryDetails retrieveProductCreditFactoryDetails;
     private final ProductRepository productRepository;
+
+    public static final String INTEREST_RATE_MODIFICATION_REQUEST_AUTHORITY = "INTEREST_RATE_MODIFICATION_REQUEST_AUTHORITY ";
+    public static final String REVIEW_LIQUIDATION_REQUEST_AUTHORITY = "AUTORIZE_BOOKING_OR_RESTRUCTURING_REQUEST_OR_LIQUIDATION_OR_WRITE_OFF_REQUESTS";
 
     @Autowired
     public LoanRepaymentScheduleService(LoanRepository loanRepository,
@@ -1529,12 +1534,39 @@ public class LoanRepaymentScheduleService {
         return value == null ? BigDecimal.ZERO : value;
     }
 
+
+    private void validateThatUserHasTheRightAuthority(UserProfileDto userProfileDto, boolean isARequest) {
+
+        if (Boolean.TRUE.equals(userProfileDto.getIs_superuser())) {
+            return;
+        }
+
+        if (isARequest) {
+            for (String permission : userProfileDto.getPermissions()) {
+                if (permission.equals(LIQUIDATION_REQUEST_AUTHORITY)) {
+                    return;
+                }
+            }
+        } else {
+            for (String permission : userProfileDto.getPermissions()) {
+                if (permission.equals(REVIEW_LIQUIDATION_REQUEST_AUTHORITY)) {
+                    return;
+                }
+            }
+        }
+
+        throw new LoanLiquidationException("Access denied: insufficient permissions for this operation",
+                HttpStatus.FORBIDDEN);
+    }
+
 //Single loan interest update
     @Transactional
     public void updateSingleInterestRate(LoanInterestRateDto loanInterestRateDto){
         log.info("Starting interest rate update for loan account: {}", loanInterestRateDto.getLoanAccount());
 
         UserProfileDto userProfileDto = CommonUtil.getCurrentUserProfile();
+
+        validateThatUserHasTheRightAuthority(userProfileDto, true);
         LoanModel loan = fetchLoan(loanInterestRateDto.getLoanAccount());
 
         BigDecimal oldInterestRate = loan.getInterestRate();
