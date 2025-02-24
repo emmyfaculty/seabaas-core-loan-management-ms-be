@@ -1591,6 +1591,8 @@ public class LoanRepaymentScheduleService {
         BigDecimal oldInterestRate = loan.getInterestRate();
         BigDecimal newInterestRate = loanInterestRateDto.getInterestRate();
 
+        LoanRequestModel loanRequestModel = buildAndPersistLoanRequestModel(loan, userProfileDto, LoanRequestType.INTEREST_RATE_MODIFICATION);
+
         // Validate new interest rate against product max limit
         validateMaxProductInterestLimitForSingleLoan(loan, newInterestRate);
 
