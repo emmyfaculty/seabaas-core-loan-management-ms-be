@@ -1565,7 +1565,9 @@ public class LoanRepaymentScheduleService {
 
         String creatorFullName = String.format("%s %s", userProfileDto.getFirstname(), userProfileDto.getLastname());
         LoanRequestModel loanRequestModel = modelMapper.map(loanModel, LoanRequestModel.class);
-        loanRequestModel.setRequestId(null);
+        loanRequestModel.setLoanId(loanModel.getLoanId());
+        loanRequestModel.setCustomerName(loanModel.getCustomerName());
+        loanRequestModel.setInterestRate(loanModel.getInterestRate());
         loanRequestModel.setLoanRequestType(loanRequestType);
         loanRequestModel.setCreatedBy(creatorFullName);
         loanRequestModel.setCreatedById(userProfileDto.getId());
