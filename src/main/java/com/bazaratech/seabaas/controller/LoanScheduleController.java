@@ -199,14 +199,14 @@ public class LoanScheduleController {
     /**
      * Defines an endpoint to update the interest rate of a loan using loanAccount and interestRate.
      *
-     * This endpoint allows the client to Upload an Excel file and  the list of repayment schedules for a specific loans uploaded.
+     * This endpoint allows the user to input the loan and the new interest rate in the body.
      * .
      *
      * @param loanInterestRateDto is of type LoanInterestRateDto .
      *
      * @return A {@link ResponseEntity} containing a {@link LoanInterestRateDto} as the response body.
      **/
-    @Operation(summary = "Single loan interest rate update", description = "Pas in a loanAccount and interestRate and update the loan repayment schedule going forward")
+    @Operation(summary = "Single loan interest rate update", description = "Pass in a loanAccount and interestRate and update the loan repayment schedule going forward")
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "Successful operation", content = {
                     @Content(mediaType = "application/json", schema = @Schema(implementation = Map.class)) }),
