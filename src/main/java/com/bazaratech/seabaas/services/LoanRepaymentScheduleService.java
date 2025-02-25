@@ -1708,7 +1708,7 @@ public class LoanRepaymentScheduleService {
                         LoanActivityState.IN_ISSUE, userProfileDto);
                 responseMessage = "Interest Rate Change Request Rejected.";
                 loanActivityState = "REJECTED INTEREST RATE CHANGE REQUEST";
-                loanActivityComment = "Rejected full loan liquidation by ";
+                loanActivityComment = "Rejected interest rate change by ";
                 loanActivityNextAction = "PERFORMING";
 
             } else if (requestReviewDto.getApprovalStatus().equals(LoanRequestReview.APPROVED)) {
