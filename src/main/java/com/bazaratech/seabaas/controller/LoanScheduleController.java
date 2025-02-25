@@ -197,7 +197,7 @@ public class LoanScheduleController {
     }
 
     /**
-     * Defines an endpoint to upload Excel file containing loanAccount and interestRate.
+     * Defines an endpoint to update the interest rate of a loan using loanAccount and interestRate.
      *
      * This endpoint allows the client to Upload an Excel file and  the list of repayment schedules for a specific loans uploaded.
      * .
