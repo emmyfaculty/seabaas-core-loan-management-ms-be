@@ -1681,8 +1681,10 @@ public class LoanRepaymentScheduleService {
 
     }
 
+    @Transactional
     public ResponseBodyWrapperDto<String> reviewSingleInterestRate(RequestReviewDto requestReviewDto){
-        log.info("Starting interest rate update review for loan request id: {} - inside reviewSingleInterestRate method", requestReviewDto.getRequestId());
+        log.info("Starting interest rate update review for loan request id: {} - inside reviewSingleInterestRate method",
+                requestReviewDto.getRequestId());
         LoanModel loan = null;
         AuditMetaInfoDto auditMetaInfoDto = new AuditMetaInfoDto();
         UserProfileDto userProfileDto = CommonUtil.getCurrentUserProfile();
@@ -1704,7 +1706,7 @@ public class LoanRepaymentScheduleService {
 
                 updateAndStoreLoanRequest(requestReviewDto.getRequestId(), LoanStatus.CLOSED_REJECTED,
                         LoanActivityState.IN_ISSUE, userProfileDto);
-                responseMessage = "Full Loan Prepayment request rejected.";
+                responseMessage = "Interest Rate Change Request Rejected.";
                 loanActivityState = "REJECTED FULL LOAN LIQUIDATION";
                 loanActivityComment = "Rejected full loan liquidation by ";
                 loanActivityNextAction = "PERFORMING";
