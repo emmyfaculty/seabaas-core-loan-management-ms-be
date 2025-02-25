@@ -219,30 +219,24 @@ public class LoanScheduleController {
     }
 
     /**
-     * Defines an endpoint to upload Excel file containing loanAccount and interestRate.
+     * Defines an endpoint to review interest rate change using requestReviewDto .
      *
-     * This endpoint allows the client to Upload an Excel file and  the list of repayment schedules for a specific loans uploaded.
+     * This endpoint allows a maker to approve an interest rate change request
      * .
      *
      * @param requestReviewDto is of type LoanInterestRateDto .
      *
-     * @return A {@link ResponseEntity} containing a {@link LoanInterestRateDto} as the response body.
+     * @return A {@link ResponseEntity} containing a {@link RequestReviewDto} as the response body.
      **/
-    @Operation(summary = "Single loan interest rate update", description = "Pas in a loanAccount and interestRate and update the loan repayment schedule going forward")
+    @Operation(summary = "Single loan interest rate update", description = "Receives the request of the loan")
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "Successful operation", content = {
                     @Content(mediaType = "application/json", schema = @Schema(implementation = Map.class)) }),
             @ApiResponse(responseCode = "401", description = "Unauthorized", content = { @Content(schema = @Schema()) })
     })
     @PostMapping(value = "/single/interest-rate/review", produces = MediaType.APPLICATION_JSON_VALUE)
-    public ResponseEntity<Map<String, Object>> processSingleLoanInterestRateReview(@RequestBody RequestReviewDto requestReviewDto) {
-        loanRepaymentScheduleService.reviewSingleInterestRate(requestReviewDto);
-        Map<String, Object> response = new HashMap<>();
-        response.put("statusCode", "0");
-        response.put("statusDesc", "Success, Loan is being processed");
-        response.put("data", requestReviewDto);
+    public ResponseEntity<ResponseBodyWrapperDto<String>> processSingleLoanInterestRateReview(@RequestBody RequestReviewDto requestReviewDto) {
 
-
-        return ResponseEntity.ok(response);
+        return ResponseEntity.ok(loanRepaymentScheduleService.reviewSingleInterestRate(requestReviewDto));
     }
 }
