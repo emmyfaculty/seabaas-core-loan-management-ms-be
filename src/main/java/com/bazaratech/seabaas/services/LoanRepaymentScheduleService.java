@@ -1616,7 +1616,7 @@ public class LoanRepaymentScheduleService {
         loanRequestModel.setApplicationStage(loanActivityState);
         loanRequestModel.setReviewer(reviewerFullName);
         loanRequestModel.setReviewedById(userProfileDto.getId());
-        loanRequestModel.setRequestStatus(RequestStatusEnum.INACTIVE);
+        loanRequestModel.setRequestStatus(RequestStatusEnum.ACTIVE);
         loanRequestModel.setLastModifiedById(userProfileDto.getId());
         loanRequestModel.setLastModifiedDate(getCurrentTimestamp());
         loanRequestModel.setLastModifiedBy(reviewerFullName);
@@ -1709,7 +1709,7 @@ public class LoanRepaymentScheduleService {
                 responseMessage = "Interest Rate Change Request Rejected.";
                 loanActivityState = "REJECTED INTEREST RATE CHANGE REQUEST";
                 loanActivityComment = "Rejected interest rate change by ";
-                loanActivityNextAction = "PERFORMING";
+                loanActivityNextAction = "REJECTED";
 
             } else if (requestReviewDto.getApprovalStatus().equals(LoanRequestReview.APPROVED)) {
                 log.info("Starting Approval  of interest rate update review for loan account: {} - " +
@@ -1720,18 +1720,19 @@ public class LoanRepaymentScheduleService {
                 log.info("inside updateSingleInterestRate method | Loan found for account: {}, Current Interest Rate: {}%, old interest rate {}%",
                         loan.getLoanAccount(), loan.getInterestRate(), request.getInterestRate());
                 processRepaymentSchedule(loan);
-                log.info("Logged interest rate change for loan account: {}", loan.getLoanAccount());
+                log.info("Finished processRepaymentSchedule for loan account: {}", loan.getLoanAccount());
 
 
                 updateAndStoreLoanRequest(requestReviewDto.getRequestId(), LoanStatus.APPROVED,
                         LoanActivityState.APPROVED, userProfileDto);
-                responseMessage = "Full Loan Prepayment request approved.";
-                loanActivityState = "APPROVED FULL LOAN LIQUIDATION";
-                loanActivityComment = "Approved full loan liquidation by ";
+                responseMessage = "Interest Rate Change Request approved.";
+                loanActivityState = "APPROVED INTEREST RATE CHANGE";
+                loanActivityComment = "Approved interest rate change by ";
                 loanActivityNextAction = "CLOSED_PAID_OFF";
 
             }
 
+            assert loan != null;
             systemsAuditUtil.populateSuccessCall(auditLogPublisherService, "", "", LocalDateTime.now(),
                     "Review full loan liquidation", "", auditMetaInfoDto.getDebitAccountLedgers(),
                     auditMetaInfoDto.getCreditAccountLedgers(), loan.getLoanAccount(),
