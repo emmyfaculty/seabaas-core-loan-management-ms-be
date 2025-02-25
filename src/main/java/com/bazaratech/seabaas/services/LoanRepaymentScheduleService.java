@@ -1752,14 +1752,14 @@ public class LoanRepaymentScheduleService {
             try {
                 systemsAuditUtil.populateUnsuccessfulCall(auditLogPublisherService,
                         "", "", LocalDateTime.now(),
-                        "Review full loan liquidation", "", auditMetaInfoDto.getDebitAccountLedgers(),
+                        "Approved interest rate modification", "", auditMetaInfoDto.getDebitAccountLedgers(),
                         auditMetaInfoDto.getCreditAccountLedgers(),
                         loan == null ? "" : loan.getLoanAccount(), loan == null ? "" : loan.getPrincipal().toString(),
                         loan == null ? "" : loan.getProductName(), loan == null ? "" : loan.getCustomerNumber(),
                         loan == null ? "" : loan.getAcctNo(), httpServletRequest);
             } catch (Exception e) {
                 log.info(
-                        "LoanLiquidationService | ReviewFullLoanLiquidation : An exception occurred while posting unsuccessful audit log | error message : {}",
+                        "LoanRepaymentScheduleService | reviewSingleInterestRate : An exception occurred while posting unsuccessful audit log | error message : {}",
                         e.getMessage(), e);
             }
 
