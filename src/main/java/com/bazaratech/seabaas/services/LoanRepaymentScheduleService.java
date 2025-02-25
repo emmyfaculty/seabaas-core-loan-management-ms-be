@@ -5,7 +5,10 @@ import com.bazaratech.seabaas.client.product.RetrieveProductCreditFactoryDetails
 import com.bazaratech.seabaas.client.user.UserProfileDto;
 import com.bazaratech.seabaas.dto.*;
 import com.bazaratech.seabaas.dto.request.RepaymentScheduleRequestDto;
+import com.bazaratech.seabaas.dto.request.RequestReviewDto;
 import com.bazaratech.seabaas.dto.response.LoanRepaymentScheduleResponseDto;
+import com.bazaratech.seabaas.dto.response.ResponseBodyWrapperDto;
+import com.bazaratech.seabaas.dto.response.ResponseStatusDto;
 import com.bazaratech.seabaas.enums.*;
 import com.bazaratech.seabaas.exceptions.BadRequestException;
 import com.bazaratech.seabaas.exceptions.ExcelProcessingException;
@@ -105,7 +108,7 @@ public class LoanRepaymentScheduleService {
         this.interestRateHistoryRepository = interestRateHistoryRepository;
         this.retrieveProductCreditFactoryDetails = retrieveProductCreditFactoryDetails;
         this.productRepository = productRepository;
-        this.loanActivityRepository = loanActivityRepository
+        this.loanActivityRepository = loanActivityRepository;
     }
 
     public LoanRepaymentScheduleDto[] generateLoanRepaymentSchedule(UUID loanId,
@@ -1561,7 +1564,7 @@ public class LoanRepaymentScheduleService {
     }
 
     private LoanRequestModel buildAndPersistLoanRequestModel(LoanModel loanModel, UserProfileDto userProfileDto,
-                                                             LoanRequestType loanRequestType) {
+                                                             LoanRequestType loanRequestType, BigDecimal newInterestRate) {
 
         String creatorFullName = String.format("%s %s", userProfileDto.getFirstname(), userProfileDto.getLastname());
         LoanRequestModel loanRequestModel = modelMapper.map(loanModel, LoanRequestModel.class);
@@ -1575,21 +1578,54 @@ public class LoanRepaymentScheduleService {
         loanRequestModel.setLastModifiedBy(creatorFullName);
         loanRequestModel.setLastModifiedById(userProfileDto.getId());
         loanRequestModel.setLastModifiedDate(getCurrentTimestamp());
+        //override the interest rate.with the new one
+        loanRequestModel.setInterestRate(newInterestRate);
         return loanRequestRepository.save(loanRequestModel);
     }
 
-    private String automaticallyApproveInterestRate(LoanRequestType loanRequestType) {
+    private LoanModel mapRequestToModel(LoanRequestModel requestModel){
+        return  modelMapper.map(requestModel, LoanModel.class);
+    }
 
-        if (loanRequestType.equals(LoanRequestType.INTEREST_RATE_MODIFICATION)){
+    public ResponseStatusDto createResponseStatusDto() {
+        ResponseStatusDto status = new ResponseStatusDto();
+        status.setStatusDesc("Success");
+        status.setStatusCode("0");
+        return status;
+    }
 
-            return reviewSingleInterestRate();
-        }
-        return "";
+    private ResponseBodyWrapperDto<String> automaticallyApproveInterestRate(RequestReviewDto requestReviewDto) {
+        return  reviewSingleInterestRate(requestReviewDto);
+    }
+
+    private LoanRequestModel getTheLoanRequest(RequestReviewDto requestReviewDto) {
+        return  loanRequestRepository.findByRequestIdAndLoanRequestTypeAndStatus(requestReviewDto.getRequestId(),
+                LoanRequestType.INTEREST_RATE_MODIFICATION, LoanStatus.PENDING_APPROVAL)
+                .orElseThrow(()-> new BadRequestException("There is no loan request pending for this loan"));
+    }
+
+    private void updateAndStoreLoanRequest(UUID loanRequestId, LoanStatus status, LoanActivityState loanActivityState,
+                                           UserProfileDto userProfileDto) {
+        LoanRequestModel loanRequestModel = loanRequestRepository
+                .findByRequestIdAndStatus(loanRequestId, LoanStatus.PENDING_APPROVAL).stream().findFirst()
+                .orElseThrow(() -> new LoanLiquidationException("Request with this request id: "
+                        + loanRequestId + " has either been closed or approved already", HttpStatus.BAD_REQUEST));
+
+        String reviewerFullName = String.format("%s %s", userProfileDto.getFirstname(), userProfileDto.getLastname());
+        loanRequestModel.setStatus(status);
+        loanRequestModel.setApplicationStage(loanActivityState);
+        loanRequestModel.setReviewer(reviewerFullName);
+        loanRequestModel.setReviewedById(userProfileDto.getId());
+        loanRequestModel.setRequestStatus(RequestStatusEnum.INACTIVE);
+        loanRequestModel.setLastModifiedById(userProfileDto.getId());
+        loanRequestModel.setLastModifiedDate(getCurrentTimestamp());
+        loanRequestModel.setLastModifiedBy(reviewerFullName);
+        loanRequestRepository.save(loanRequestModel);
     }
 
 //Single loan interest update
     @Transactional
-    public void updateSingleInterestRate(LoanInterestRateDto loanInterestRateDto){
+    public ResponseBodyWrapperDto<String> updateSingleInterestRate(LoanInterestRateDto loanInterestRateDto){
         log.info("Starting interest rate update for loan account: {} - inside updateSingleInterestRate method", loanInterestRateDto.getLoanAccount());
         LoanModel loan = null;
         UserProfileDto userProfileDto = CommonUtil.getCurrentUserProfile();
@@ -1601,9 +1637,18 @@ public class LoanRepaymentScheduleService {
             BigDecimal oldInterestRate = loan.getInterestRate();
             BigDecimal newInterestRate = loanInterestRateDto.getInterestRate();
 
-            buildAndPersistLoanRequestModel(loan, userProfileDto, LoanRequestType.INTEREST_RATE_MODIFICATION);
+            LoanRequestModel loanRequestModel = buildAndPersistLoanRequestModel(loan, userProfileDto, LoanRequestType.INTEREST_RATE_MODIFICATION,
+                    newInterestRate);
             // Validate new interest rate against product max limit
             validateMaxProductInterestLimitForSingleLoan(loan, newInterestRate);
+
+            if (Boolean.TRUE.equals(userProfileDto.getIs_superuser())) {
+                RequestReviewDto requestReviewDto = new RequestReviewDto();
+                requestReviewDto.setApprovalStatus(LoanRequestReview.APPROVED);
+                requestReviewDto.setRequestId(loanRequestModel.getRequestId());
+
+                return automaticallyApproveInterestRate(requestReviewDto);
+            }
 
             systemsAuditUtil.populateSuccessCall(auditLogPublisherService, "", "", LocalDateTime.now(),
                     "Request interest rate modification from "+ oldInterestRate+ "to "+ newInterestRate, "", "", "", loan.getLoanId().toString(),
@@ -1613,6 +1658,8 @@ public class LoanRepaymentScheduleService {
             commonUtil.logLoanActivities(loan.getLoanId(),  "INTEREST RATE MODIFICATION REQUEST",
                     "Interest rate modification request initiated by "+ userProfileDto.getFirstname(), userProfileDto,
                     "REVIEW", loanActivityRepository);
+
+            return new ResponseBodyWrapperDto<>(createResponseStatusDto(), "Interest rate change request created Successfully");
 
         }catch (Exception ex){
             try {
@@ -1633,12 +1680,88 @@ public class LoanRepaymentScheduleService {
 
     }
 
-    private String reviewSingleInterestRate(){
-        updateLoanInterestRate(loan,  loanInterestRateDto.getInterestRate());
-        log.info("inside updateSingleInterestRate method | Loan found for account: {}, Current Interest Rate: {}%, old interest rate {}%", loan.getLoanAccount(), loan.getInterestRate(), oldInterestRate);
-        processRepaymentSchedule(loan);
-        log.info("Logged interest rate change for loan account: {}", loan.getLoanAccount());
-        return "";
+    public ResponseBodyWrapperDto<String> reviewSingleInterestRate(RequestReviewDto requestReviewDto){
+        log.info("Starting interest rate update review for loan request id: {} - inside reviewSingleInterestRate method", requestReviewDto.getRequestId());
+        LoanModel loan = null;
+        AuditMetaInfoDto auditMetaInfoDto = new AuditMetaInfoDto();
+        UserProfileDto userProfileDto = CommonUtil.getCurrentUserProfile();
+        HttpServletRequest httpServletRequest = CommonUtil.getCurrentHttpServletRequest();
+        LoanRequestModel request;
+
+        try {
+            String responseMessage = "";
+            validateThatUserHasTheRightAuthority(userProfileDto, false);
+            String loanActivityState = "";
+            String loanActivityComment = "";
+            String loanActivityNextAction = "";
+            request = getTheLoanRequest(requestReviewDto);
+
+            if (requestReviewDto.getApprovalStatus().equals(LoanRequestReview.REJECTED)) {
+
+                log.info("Starting Rejection of interest rate update review for loan account: {} - " +
+                        "inside reviewSingleInterestRate method | rejecting interest rate change", request.getLoanAccount());
+
+                updateAndStoreLoanRequest(requestReviewDto.getRequestId(), LoanStatus.CLOSED_REJECTED,
+                        LoanActivityState.IN_ISSUE, userProfileDto);
+                responseMessage = "Full Loan Prepayment request rejected.";
+                loanActivityState = "REJECTED FULL LOAN LIQUIDATION";
+                loanActivityComment = "Rejected full loan liquidation by ";
+                loanActivityNextAction = "PERFORMING";
+
+            } else if (requestReviewDto.getApprovalStatus().equals(LoanRequestReview.APPROVED)) {
+                log.info("Starting Approval  of interest rate update review for loan account: {} - " +
+                        "inside reviewSingleInterestRate method | Approving interest rate change", request.getLoanAccount());
+                loan = mapRequestToModel(request);
+
+                updateLoanInterestRate(loan,  request.getInterestRate());
+                log.info("inside updateSingleInterestRate method | Loan found for account: {}, Current Interest Rate: {}%, old interest rate {}%",
+                        loan.getLoanAccount(), loan.getInterestRate(), request.getInterestRate());
+                processRepaymentSchedule(loan);
+                log.info("Logged interest rate change for loan account: {}", loan.getLoanAccount());
+
+
+                updateAndStoreLoanRequest(requestReviewDto.getRequestId(), LoanStatus.APPROVED,
+                        LoanActivityState.APPROVED, userProfileDto);
+                responseMessage = "Full Loan Prepayment request approved.";
+                loanActivityState = "APPROVED FULL LOAN LIQUIDATION";
+                loanActivityComment = "Approved full loan liquidation by ";
+                loanActivityNextAction = "CLOSED_PAID_OFF";
+
+            }
+
+            systemsAuditUtil.populateSuccessCall(auditLogPublisherService, "", "", LocalDateTime.now(),
+                    "Review full loan liquidation", "", auditMetaInfoDto.getDebitAccountLedgers(),
+                    auditMetaInfoDto.getCreditAccountLedgers(), loan.getLoanAccount(),
+                    loan.getPrincipal().toString(), loan.getProductName(), loan.getCustomerNumber(), loan.getAcctNo(),
+                    httpServletRequest);
+
+            commonUtil.logLoanActivities(loan.getLoanId(), loanActivityState,
+                    loanActivityComment + userProfileDto.getFirstname(), userProfileDto, loanActivityNextAction,
+                    loanActivityRepository);
+            return new ResponseBodyWrapperDto<>(createResponseStatusDto(), responseMessage);
+
+        }catch (Exception ex){
+
+            log.info(
+                    "LoanLiquidationService | ReviewFullLoanLiquidation : Loan liquidation review failed | error message : {}",
+                    ex.getMessage(), ex);
+            try {
+                systemsAuditUtil.populateUnsuccessfulCall(auditLogPublisherService,
+                        "", "", LocalDateTime.now(),
+                        "Review full loan liquidation", "", auditMetaInfoDto.getDebitAccountLedgers(),
+                        auditMetaInfoDto.getCreditAccountLedgers(),
+                        loan == null ? "" : loan.getLoanAccount(), loan == null ? "" : loan.getPrincipal().toString(),
+                        loan == null ? "" : loan.getProductName(), loan == null ? "" : loan.getCustomerNumber(),
+                        loan == null ? "" : loan.getAcctNo(), httpServletRequest);
+            } catch (Exception e) {
+                log.info(
+                        "LoanLiquidationService | ReviewFullLoanLiquidation : An exception occurred while posting unsuccessful audit log | error message : {}",
+                        e.getMessage(), e);
+            }
+
+            throw ex;
+        }
+
     }
 
     private Optional<ProductModel> getProductForLoan(LoanModel loan) {
