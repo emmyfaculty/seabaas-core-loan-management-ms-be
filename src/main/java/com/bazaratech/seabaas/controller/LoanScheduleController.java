@@ -8,6 +8,7 @@ import java.util.UUID;
 
 import com.bazaratech.seabaas.dto.LoanInterestRateDto;
 import com.bazaratech.seabaas.dto.request.RequestReviewDto;
+import com.bazaratech.seabaas.dto.response.ResponseBodyWrapperDto;
 import com.bazaratech.seabaas.util.ExcelProcessingUtil;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.propertyeditors.UUIDEditor;
@@ -212,15 +213,9 @@ public class LoanScheduleController {
             @ApiResponse(responseCode = "401", description = "Unauthorized", content = { @Content(schema = @Schema()) })
     })
     @PostMapping(value = "/single/interest-rate/request", produces = MediaType.APPLICATION_JSON_VALUE)
-    public ResponseEntity<Map<String, Object>> processSingleLoanInterestRateRequest(@RequestBody LoanInterestRateDto loanInterestRateDto) {
-        loanRepaymentScheduleService.updateSingleInterestRate(loanInterestRateDto);
-        Map<String, Object> response = new HashMap<>();
-        response.put("statusCode", "0");
-        response.put("statusDesc", "Success, Loan is being processed");
-        response.put("data", loanInterestRateDto);
+    public ResponseEntity<ResponseBodyWrapperDto<String>> processSingleLoanInterestRateRequest(@RequestBody LoanInterestRateDto loanInterestRateDto) {
 
-
-        return ResponseEntity.ok(response);
+        return ResponseEntity.ok(loanRepaymentScheduleService.updateSingleInterestRate(loanInterestRateDto));
     }
 
     /**
