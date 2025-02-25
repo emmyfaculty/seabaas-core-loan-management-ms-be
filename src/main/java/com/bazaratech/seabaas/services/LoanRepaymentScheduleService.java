@@ -1707,7 +1707,7 @@ public class LoanRepaymentScheduleService {
                 updateAndStoreLoanRequest(requestReviewDto.getRequestId(), LoanStatus.CLOSED_REJECTED,
                         LoanActivityState.IN_ISSUE, userProfileDto);
                 responseMessage = "Interest Rate Change Request Rejected.";
-                loanActivityState = "REJECTED FULL LOAN LIQUIDATION";
+                loanActivityState = "REJECTED INTEREST RATE CHANGE REQUEST";
                 loanActivityComment = "Rejected full loan liquidation by ";
                 loanActivityNextAction = "PERFORMING";
 
