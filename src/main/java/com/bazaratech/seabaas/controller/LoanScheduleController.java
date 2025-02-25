@@ -229,7 +229,7 @@ public class LoanScheduleController {
      * This endpoint allows the client to Upload an Excel file and  the list of repayment schedules for a specific loans uploaded.
      * .
      *
-     * @param loanInterestRateDto is of type LoanInterestRateDto .
+     * @param requestReviewDto is of type LoanInterestRateDto .
      *
      * @return A {@link ResponseEntity} containing a {@link LoanInterestRateDto} as the response body.
      **/
@@ -239,13 +239,13 @@ public class LoanScheduleController {
                     @Content(mediaType = "application/json", schema = @Schema(implementation = Map.class)) }),
             @ApiResponse(responseCode = "401", description = "Unauthorized", content = { @Content(schema = @Schema()) })
     })
-    @PostMapping(value = "/single/interest-rate/request", produces = MediaType.APPLICATION_JSON_VALUE)
+    @PostMapping(value = "/single/interest-rate/review", produces = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<Map<String, Object>> processSingleLoanInterestRateReview(@RequestBody RequestReviewDto requestReviewDto) {
         loanRepaymentScheduleService.reviewSingleInterestRate(requestReviewDto);
         Map<String, Object> response = new HashMap<>();
         response.put("statusCode", "0");
         response.put("statusDesc", "Success, Loan is being processed");
-        response.put("data", loanInterestRateDto);
+        response.put("data", requestReviewDto);
 
 
         return ResponseEntity.ok(response);
