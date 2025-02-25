@@ -1636,6 +1636,7 @@ public class LoanRepaymentScheduleService {
 
             BigDecimal oldInterestRate = loan.getInterestRate();
             BigDecimal newInterestRate = loanInterestRateDto.getInterestRate();
+            log.info("Changing interest rate from {} to {}", oldInterestRate, newInterestRate);
 
             LoanRequestModel loanRequestModel = buildAndPersistLoanRequestModel(loan, userProfileDto, LoanRequestType.INTEREST_RATE_MODIFICATION,
                     newInterestRate);
