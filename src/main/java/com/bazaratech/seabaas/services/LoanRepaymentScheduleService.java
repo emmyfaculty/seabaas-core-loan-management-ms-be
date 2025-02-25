@@ -1728,7 +1728,7 @@ public class LoanRepaymentScheduleService {
                 responseMessage = "Interest Rate Change Request approved.";
                 loanActivityState = "APPROVED INTEREST RATE CHANGE";
                 loanActivityComment = "Approved interest rate change by ";
-                loanActivityNextAction = "CLOSED_PAID_OFF";
+                loanActivityNextAction = "APPROVED";
 
             }
 
