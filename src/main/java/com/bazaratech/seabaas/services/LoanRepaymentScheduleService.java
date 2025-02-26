@@ -1553,7 +1553,7 @@ public class LoanRepaymentScheduleService {
             }
         } else {
             for (String permission : userProfileDto.getPermissions()) {
-                if (permission.equals(INTEREST_RATE_MODIFICATION_REQUEST_AUTHORITY)) {
+                if (permission.equals(INTEREST_RATE_MODIFICATION_REVIEW_AUTHORITY)) {
                     return;
                 }
             }
