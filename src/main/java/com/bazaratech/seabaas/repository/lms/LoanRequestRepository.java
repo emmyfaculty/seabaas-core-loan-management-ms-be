@@ -85,5 +85,8 @@ public interface LoanRequestRepository extends JpaRepository<LoanRequestModel, U
             "GROUP BY lr.productId")
     List<Object[]> findPrincipalSumByProductId();
 
+    Optional<LoanRequestModel> findByRequestIdAndLoanRequestTypeAndStatus(UUID requestId, LoanRequestType loanRequestType, LoanStatus loanStatus);
+
+
 }
 
