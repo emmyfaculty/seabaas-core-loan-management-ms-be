@@ -1586,9 +1586,6 @@ public class LoanRepaymentScheduleService {
         return loanRequestRepository.save(loanRequestModel);
     }
 
-    private LoanModel mapRequestToModel(LoanRequestModel requestModel){
-        return  modelMapper.map(requestModel, LoanModel.class);
-    }
 
     public ResponseStatusDto createResponseStatusDto() {
         ResponseStatusDto status = new ResponseStatusDto();
@@ -1650,7 +1647,6 @@ public class LoanRepaymentScheduleService {
                 RequestReviewDto requestReviewDto = new RequestReviewDto();
                 requestReviewDto.setApprovalStatus(LoanRequestReview.APPROVED);
                 requestReviewDto.setRequestId(loanRequestModel.getRequestId());
-
                 return automaticallyApproveInterestRate(requestReviewDto);
             }
 
@@ -1717,23 +1713,31 @@ public class LoanRepaymentScheduleService {
             } else if (requestReviewDto.getApprovalStatus().equals(LoanRequestReview.APPROVED)) {
                 log.info("Starting Approval  of interest rate update review for loan account: {} - " +
                         "inside reviewSingleInterestRate method | Approving interest rate change", request.getLoanAccount());
-                loan = mapRequestToModel(request);
 
-                updateLoanInterestRate(loan,  request.getInterestRate());
+                loan = loanRepository.findByRequestId(requestReviewDto.getRequestId());
+
+                if(loan != null){
+                    updateLoanInterestRate(loan,  request.getInterestRate());
+                }else{
+                    throw new BadRequestException("loan not found for this request id");
+                }
+
                 log.info("inside updateSingleInterestRate method | Loan found for account: {}, Current Interest Rate: {}%, old interest rate {}%",
                         loan.getLoanAccount(), loan.getInterestRate(), request.getInterestRate());
+
                 processRepaymentSchedule(loan);
                 log.info("Finished processRepaymentSchedule for loan account: {}", loan.getLoanAccount());
 
-
                 updateAndStoreLoanRequest(requestReviewDto.getRequestId(), LoanStatus.APPROVED,
                         LoanActivityState.APPROVED, userProfileDto);
+
                 responseMessage = "Interest Rate Change Request approved.";
                 loanActivityState = "APPROVED INTEREST RATE CHANGE";
                 loanActivityComment = "Approved interest rate change by ";
                 loanActivityNextAction = "APPROVED";
 
             }
+
 
             assert loan != null;
             systemsAuditUtil.populateSuccessCall(auditLogPublisherService, "", "", LocalDateTime.now(),
