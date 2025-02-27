@@ -1540,14 +1540,14 @@ public class LoanRepaymentScheduleService {
 
 
     private void validateThatUserHasTheRightAuthority(UserProfileDto userProfileDto, boolean isARequest) {
-        log.info("validateThatUserHasTheRightAuthority | reviewSingleInterestRate | User permissions",
+        log.info("validateThatUserHasTheRightAuthority | reviewSingleInterestRate | User permissions | {}",
                 userProfileDto.getPermissions());
 
         if (Boolean.TRUE.equals(userProfileDto.getIs_superuser())) {
             return;
         }
 
-        log.info("validateThatUserHasTheRightAuthority | isARequest",isARequest);
+        log.info("validateThatUserHasTheRightAuthority | isARequest | {}",isARequest);
         
         if (isARequest) {
             for (String permission : userProfileDto.getPermissions()) {
