@@ -1604,7 +1604,7 @@ public class LoanRepaymentScheduleService {
                 .orElseThrow(()-> new BadRequestException("There is no loan request pending for this loan"));
     }
 
-    private void updateAndStoreLoanRequest(UUID loanRequestId, LoanStatus status, LoanActivityState loanActivityState,
+    private LoanRequestModel updateAndStoreLoanRequest(UUID loanRequestId, LoanStatus status, LoanActivityState loanActivityState,
                                            UserProfileDto userProfileDto) {
         LoanRequestModel loanRequestModel = loanRequestRepository
                 .findByRequestIdAndStatus(loanRequestId, LoanStatus.PENDING_APPROVAL).stream().findFirst()
@@ -1621,6 +1621,7 @@ public class LoanRepaymentScheduleService {
         loanRequestModel.setLastModifiedDate(getCurrentTimestamp());
         loanRequestModel.setLastModifiedBy(reviewerFullName);
         loanRequestRepository.save(loanRequestModel);
+        return loanRequestModel;
     }
 
 //Single loan interest update
@@ -1714,17 +1715,15 @@ public class LoanRepaymentScheduleService {
             } else if (requestReviewDto.getApprovalStatus().equals(LoanRequestReview.APPROVED)) {
                 log.info("Starting Approval  of interest rate update review for loan account: {} - " +
                         "inside reviewSingleInterestRate method | Approving interest rate change", request.getLoanAccount());
+
+                request = updateAndStoreLoanRequest(requestReviewDto.getRequestId(), LoanStatus.APPROVED,
+                        LoanActivityState.APPROVED, userProfileDto);
+
                 loan = mapRequestToModel(request);
 
                 updateLoanInterestRate(loan,  request.getInterestRate());
                 log.info("inside updateSingleInterestRate method | Loan found for account: {}, Current Interest Rate: {}%, old interest rate {}%",
                         loan.getLoanAccount(), loan.getInterestRate(), request.getInterestRate());
-
-                updateAndStoreLoanRequest(requestReviewDto.getRequestId(), LoanStatus.APPROVED,
-                        LoanActivityState.APPROVED, userProfileDto);
-
-                log.info("Finished updateAndStoreLoanRequest for loan account: {}", loan.getLoanAccount());
-
 
                 processRepaymentSchedule(loan);
                 log.info("Finished processRepaymentSchedule for loan account: {}", loan.getLoanAccount());
