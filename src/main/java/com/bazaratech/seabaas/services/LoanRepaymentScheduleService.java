@@ -24,7 +24,7 @@ import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.sql.Timestamp;
 import java.time.temporal.ChronoUnit;
-import java.util.*;
+import java.util.ArrayList;
 
 import jakarta.servlet.http.HttpServletRequest;
 
@@ -41,6 +41,11 @@ import org.springframework.web.multipart.MultipartFile;
 import java.sql.Date;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.UUID;
 import java.util.stream.Collectors;
 
 import static com.bazaratech.seabaas.util.CommonUtil.*;
@@ -77,7 +82,7 @@ public class LoanRepaymentScheduleService {
     private final ProductRepository productRepository;
     private final LoanActivityRepository loanActivityRepository;
 
-    public static final String INTEREST_RATE_MODIFICATION_REQUEST_AUTHORITY = "INTEREST_RATE_MODIFICATION_REQUEST_AUTHORITY ";
+    public static final String INTEREST_RATE_MODIFICATION_REQUEST_AUTHORITY = "INTEREST_RATE_MODIFICATION_REQUEST_AUTHORITY";
     public static final String INTEREST_RATE_MODIFICATION_REVIEW_AUTHORITY  = "INTEREST_RATE_MODIFICATION_REVIEW_AUTHORITY";
 
     @Autowired
@@ -1535,34 +1540,31 @@ public class LoanRepaymentScheduleService {
 
 
     private void validateThatUserHasTheRightAuthority(UserProfileDto userProfileDto, boolean isARequest) {
-        log.info("validateThatUserHasTheRightAuthority | User permissions | {}", userProfileDto.getPermissions());
-    
+        log.info("validateThatUserHasTheRightAuthority | reviewSingleInterestRate | User permissions", userProfileDto.getPermissions());
+
         if (Boolean.TRUE.equals(userProfileDto.getIs_superuser())) {
             return;
         }
-    
-        log.info("validateThatUserHasTheRightAuthority | isARequest | {}", isARequest);
-    
-        // Define required authority based on request type
-        String requiredAuthority = isARequest ? INTEREST_RATE_MODIFICATION_REQUEST_AUTHORITY : INTEREST_RATE_MODIFICATION_REVIEW_AUTHORITY;
-    
-        // Null check for permissions and apply trimming & case-insensitive comparison
-        if (userProfileDto.getPermissions() != null) {
-            Set<String> permissionSet = userProfileDto.getPermissions().stream()
-                    .map(String::trim)
-                    .map(String::toUpperCase)
-                    .collect(Collectors.toSet());
-    
-            log.info("Processed User Permissions: {}", permissionSet);
-    
-            if (permissionSet.contains(requiredAuthority.toUpperCase())) {
-                return;
+
+        log.info("validateThatUserHasTheRightAuthority | reviewSingleInterestRate | User permissions", userProfileDto.getPermissions());
+        
+        if (isARequest) {
+            for (String permission : userProfileDto.getPermissions()) {
+                if (permission.equals(INTEREST_RATE_MODIFICATION_REQUEST_AUTHORITY)) {
+                    return;
+                }
+            }
+        } else {
+            for (String permission : userProfileDto.getPermissions()) {
+                if (permission.equals(INTEREST_RATE_MODIFICATION_REVIEW_AUTHORITY)) {
+                    return;
+                }
             }
         }
-    
+
         throw new LoanLiquidationException("Access denied: insufficient permissions for this operation",
                 HttpStatus.FORBIDDEN);
-    }    
+    }
 
     private LoanRequestModel buildAndPersistLoanRequestModel(LoanModel loanModel, UserProfileDto userProfileDto,
                                                              LoanRequestType loanRequestType, BigDecimal newInterestRate) {
