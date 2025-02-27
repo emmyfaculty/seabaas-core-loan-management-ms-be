@@ -1711,7 +1711,7 @@ public class LoanRepaymentScheduleService {
                 log.info("Starting Approval  of interest rate update review for loan account: {} - " +
                         "inside reviewSingleInterestRate method | Approving interest rate change", request.getLoanAccount());
 
-                loan = loanRepository.findByRequestId(requestReviewDto.getRequestId());
+                loan = loanRepository.findByLoanAccountNumber(request.getLoanAccount());
 
                 if(loan != null){
                     updateLoanInterestRate(loan,  request.getInterestRate());
