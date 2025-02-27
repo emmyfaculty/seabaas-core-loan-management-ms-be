@@ -950,6 +950,8 @@ public class LoanLiquidationService {
                                                           AuditMetaInfoDto auditMetaInfoDto, ProductResponseDto productResponseDto, RepaidAmountsDto repaidAmountsDto,
                                                           String liquidationType, LoanLiquidationModel loanLiquidationModel) {
 
+        log.info("Entering buildCustomerJournalDto method");
+
         List<TransactionJournalDto.CreditEntries> creditEntries = new ArrayList<>();
         BigDecimal totalDebitAmount = BigDecimal.ZERO;
 
@@ -1066,6 +1068,10 @@ public class LoanLiquidationService {
         int transactionCategory = FULL_LOAN_OVERDRAWING.equals(liquidationType)
                 ? TRANSACTION_CATEGORY_SYSTEM
                 : TRANSACTION_CATEGORY;
+
+        log.info("Transaction category  {}", transactionCategory);
+
+        log.info("Liquidation type: {}", liquidationType);
 
         return TransactionJournalDto.builder()
                 .requestId(UUID.randomUUID().toString())
