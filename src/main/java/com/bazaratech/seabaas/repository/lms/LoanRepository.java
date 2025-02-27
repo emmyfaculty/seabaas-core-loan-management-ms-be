@@ -137,4 +137,7 @@ public interface LoanRepository extends JpaRepository<LoanModel, UUID> {
             countQuery = "SELECT COUNT(*) FROM lm_loan a",
             nativeQuery = true)
     Page<Object[]> fetchLoanDetails(Pageable pageable);
+
+    @Query("SELECT l FROM LoanModel l WHERE l.requestId = :requestId")
+    LoanModel findByRequestId(@Param("requestId") UUID loanRequestId);
 }
