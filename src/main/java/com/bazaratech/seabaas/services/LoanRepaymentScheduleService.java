@@ -82,7 +82,7 @@ public class LoanRepaymentScheduleService {
     private final ProductRepository productRepository;
     private final LoanActivityRepository loanActivityRepository;
 
-    public static final String INTEREST_RATE_MODIFICATION_REQUEST_AUTHORITY = "INTEREST_RATE_MODIFICATION_REQUEST_AUTHORITY ";
+    public static final String INTEREST_RATE_MODIFICATION_REQUEST_AUTHORITY = "INTEREST_RATE_MODIFICATION_REQUEST_AUTHORITY";
     public static final String INTEREST_RATE_MODIFICATION_REVIEW_AUTHORITY  = "INTEREST_RATE_MODIFICATION_REVIEW_AUTHORITY";
 
     @Autowired
@@ -1540,11 +1540,14 @@ public class LoanRepaymentScheduleService {
 
 
     private void validateThatUserHasTheRightAuthority(UserProfileDto userProfileDto, boolean isARequest) {
+        log.info("validateThatUserHasTheRightAuthority | reviewSingleInterestRate | User permissions", userProfileDto.getPermissions());
 
         if (Boolean.TRUE.equals(userProfileDto.getIs_superuser())) {
             return;
         }
 
+        log.info("validateThatUserHasTheRightAuthority | reviewSingleInterestRate | User permissions", userProfileDto.getPermissions());
+        
         if (isARequest) {
             for (String permission : userProfileDto.getPermissions()) {
                 if (permission.equals(INTEREST_RATE_MODIFICATION_REQUEST_AUTHORITY)) {
@@ -1583,9 +1586,6 @@ public class LoanRepaymentScheduleService {
         return loanRequestRepository.save(loanRequestModel);
     }
 
-    private LoanModel mapRequestToModel(LoanRequestModel requestModel){
-        return  modelMapper.map(requestModel, LoanModel.class);
-    }
 
     public ResponseStatusDto createResponseStatusDto() {
         ResponseStatusDto status = new ResponseStatusDto();
@@ -1647,7 +1647,6 @@ public class LoanRepaymentScheduleService {
                 RequestReviewDto requestReviewDto = new RequestReviewDto();
                 requestReviewDto.setApprovalStatus(LoanRequestReview.APPROVED);
                 requestReviewDto.setRequestId(loanRequestModel.getRequestId());
-
                 return automaticallyApproveInterestRate(requestReviewDto);
             }
 
@@ -1714,23 +1713,31 @@ public class LoanRepaymentScheduleService {
             } else if (requestReviewDto.getApprovalStatus().equals(LoanRequestReview.APPROVED)) {
                 log.info("Starting Approval  of interest rate update review for loan account: {} - " +
                         "inside reviewSingleInterestRate method | Approving interest rate change", request.getLoanAccount());
-                loan = mapRequestToModel(request);
 
-                updateLoanInterestRate(loan,  request.getInterestRate());
+                loan = loanRepository.findByLoanAccountNumber(request.getLoanAccount());
+
+                if(loan != null){
+                    updateLoanInterestRate(loan,  request.getInterestRate());
+                }else{
+                    throw new BadRequestException("loan not found for this request id");
+                }
+
                 log.info("inside updateSingleInterestRate method | Loan found for account: {}, Current Interest Rate: {}%, old interest rate {}%",
                         loan.getLoanAccount(), loan.getInterestRate(), request.getInterestRate());
+
                 processRepaymentSchedule(loan);
                 log.info("Finished processRepaymentSchedule for loan account: {}", loan.getLoanAccount());
 
-
                 updateAndStoreLoanRequest(requestReviewDto.getRequestId(), LoanStatus.APPROVED,
                         LoanActivityState.APPROVED, userProfileDto);
+
                 responseMessage = "Interest Rate Change Request approved.";
                 loanActivityState = "APPROVED INTEREST RATE CHANGE";
                 loanActivityComment = "Approved interest rate change by ";
                 loanActivityNextAction = "APPROVED";
 
             }
+
 
             assert loan != null;
             systemsAuditUtil.populateSuccessCall(auditLogPublisherService, "", "", LocalDateTime.now(),
