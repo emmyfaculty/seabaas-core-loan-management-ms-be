@@ -112,25 +112,25 @@ public class EODService {
 
                         Map<UUID, ProductResponseDto> inMemoryProductCache = new HashMap<>();
 
-                        EODRunTriggerDto eodRunTriggerLoanAccrual = eodRequestDto.stream()
-                        .filter(eodTrigger ->
-                                eodTrigger.getActivityName().equalsIgnoreCase(EOD_CUSTOMER_LOAN_ACCRUALS))
-                        .findFirst().orElse(null);
+//                        EODRunTriggerDto eodRunTriggerLoanAccrual = eodRequestDto.stream()
+//                        .filter(eodTrigger ->
+//                                eodTrigger.getActivityName().equalsIgnoreCase(EOD_CUSTOMER_LOAN_ACCRUALS))
+//                        .findFirst().orElse(null);
 
                         EODRunTriggerDto eodRunTriggerLoanRepayment = eodRequestDto.stream()
                                 .filter(eodTrigger ->
                                         eodTrigger.getActivityName().equalsIgnoreCase(EOD_LOAN_REPAYMENTS))
                                 .findFirst().orElse(null);
 
-                        EODRunTriggerDto eodRunTriggerOverdraftAccrual = eodRequestDto.stream()
-                                .filter(eodTrigger ->
-                                        eodTrigger.getActivityName().equalsIgnoreCase(EOD_OVERDRAFT_ACCRUALS))
-                                .findFirst().orElse(null);
-
-                        EODRunTriggerDto eodRunTriggerOverdraftCapitalization = eodRequestDto.stream()
-                                .filter(eodTrigger ->
-                                        eodTrigger.getActivityName().equalsIgnoreCase(EOD_OVERDRAFT_CAPITALIZATION))
-                                .findFirst().orElse(null);
+//                        EODRunTriggerDto eodRunTriggerOverdraftAccrual = eodRequestDto.stream()
+//                                .filter(eodTrigger ->
+//                                        eodTrigger.getActivityName().equalsIgnoreCase(EOD_OVERDRAFT_ACCRUALS))
+//                                .findFirst().orElse(null);
+//
+//                        EODRunTriggerDto eodRunTriggerOverdraftCapitalization = eodRequestDto.stream()
+//                                .filter(eodTrigger ->
+//                                        eodTrigger.getActivityName().equalsIgnoreCase(EOD_OVERDRAFT_CAPITALIZATION))
+//                                .findFirst().orElse(null);
 
                         EODRunTriggerDto eodRunTriggerLoanRepaymentReminders = eodRequestDto.stream()
                                 .filter(eodTrigger ->
@@ -138,43 +138,43 @@ public class EODService {
                                 .findFirst().orElse(null);
 
                         //Return disbursed loans
-                        List<LoanModel> disbursedLoans = eodRunTriggerLoanAccrual != null ? loanRepository.findAllByStatus(LoanStatus.DISBURSED) : null;
+//                        List<LoanModel> disbursedLoans = eodRunTriggerLoanAccrual != null ? loanRepository.findAllByStatus(LoanStatus.DISBURSED) : null;
 
-                        List<OverdraftContractStatus> statuses = Arrays.asList(OverdraftContractStatus.ACTIVE, OverdraftContractStatus.INACTIVE, OverdraftContractStatus.EXPIRED);
-
-                        List<OverdraftContractModel> overdraftContracts = (eodRunTriggerOverdraftCapitalization != null || eodRunTriggerOverdraftAccrual != null)
-                                        ? overdraftContractRepository.findAllByStatusIn(statuses)
-                                        : null;
+//                        List<OverdraftContractStatus> statuses = Arrays.asList(OverdraftContractStatus.ACTIVE, OverdraftContractStatus.INACTIVE, OverdraftContractStatus.EXPIRED);
+//
+//                        List<OverdraftContractModel> overdraftContracts = (eodRunTriggerOverdraftCapitalization != null || eodRunTriggerOverdraftAccrual != null)
+//                                        ? overdraftContractRepository.findAllByStatusIn(statuses)
+//                                        : null;
 
                         AuditMetaInfoDto auditMetaInfoDto = new AuditMetaInfoDto();
 
                         processScheduledDisbursement(loanMap, httpServletRequest, auditMetaInfoDto);
 
-                        CompletableFuture<Void> loanInterestAccrual = null;
-                        CompletableFuture<Void> overdraftInterestAccrual = null;
+//                        CompletableFuture<Void> loanInterestAccrual = null;
+//                        CompletableFuture<Void> overdraftInterestAccrual = null;
 
 
-                        if (eodRunTriggerLoanAccrual != null) {
-                                loanInterestAccrual = CompletableFuture.runAsync(() -> {
-                                        eodInterestAccrualService.processInterestAccrualForDisbursedLoansPerProduct(disbursedLoans, eodRunTriggerLoanAccrual, inMemoryProductCache, false);
-                                }, alternateAsyncExecutor)
-                                .exceptionally(ex -> {return null; });
-                        }
+//                        if (eodRunTriggerLoanAccrual != null) {
+//                                loanInterestAccrual = CompletableFuture.runAsync(() -> {
+//                                        eodInterestAccrualService.processInterestAccrualForDisbursedLoansPerProduct(disbursedLoans, eodRunTriggerLoanAccrual, inMemoryProductCache, false);
+//                                }, alternateAsyncExecutor)
+//                                .exceptionally(ex -> {return null; });
+//                        }
 
-                        if (eodRunTriggerOverdraftAccrual != null) {
-                                overdraftInterestAccrual = CompletableFuture.runAsync(() -> {
-                                        eodOverdraftService.overdraftEODAccrualActivities(overdraftContracts, eodRunTriggerOverdraftAccrual, false);
-                                }, alternateAsyncExecutor)
-                                .exceptionally(ex -> {return null; });
-
-                        }
+//                        if (eodRunTriggerOverdraftAccrual != null) {
+//                                overdraftInterestAccrual = CompletableFuture.runAsync(() -> {
+//                                        eodOverdraftService.overdraftEODAccrualActivities(overdraftContracts, eodRunTriggerOverdraftAccrual, false);
+//                                }, alternateAsyncExecutor)
+//                                .exceptionally(ex -> {return null; });
+//
+//                        }
                         Optional<LoanCobDate> loanCobDate = loanCobDateRepository.findById(UUID.fromString(COB_DATE_ID));
                         if(loanCobDate.isPresent()){
                                 if(eodRunTriggerLoanRepayment != null && eodRunTriggerLoanRepayment.getCobDate() != null && eodRunTriggerLoanRepayment.getCobDate().isAfter(loanCobDate.get().getCobDate())) {
                                         loanCobDateRepository.updateCobDateById(UUID.fromString(COB_DATE_ID), eodRunTriggerLoanRepayment.getCobDate());
-                                        if(loanInterestAccrual != null) {
-                                                loanInterestAccrual.join();
-                                        }
+//                                        if(loanInterestAccrual != null) {
+//                                                loanInterestAccrual.join();
+//                                        }
                                         final List<LoanRepaymentScheduleModel> loansDueForRepayment = eodRunTriggerLoanRepayment != null ?
                                                 loanRepaymentScheduleRepository.findAllUnpaidSchedules() : null;
                                         eodLoanRepaymentService.processEODForDueRepayments(loansDueForRepayment, eodRunTriggerLoanRepayment, inMemoryProductCache, false);
@@ -183,19 +183,19 @@ public class EODService {
                         }
 
 
-                        if (eodRunTriggerOverdraftCapitalization != null) {
-                                if(overdraftInterestAccrual != null) {
-                                        overdraftInterestAccrual.join();
-                                }
-                                eodOverdraftService.overdraftEODCapitalizationActivities(overdraftContracts, eodRunTriggerOverdraftCapitalization, false);
-                        }
+//                        if (eodRunTriggerOverdraftCapitalization != null) {
+//                                if(overdraftInterestAccrual != null) {
+//                                        overdraftInterestAccrual.join();
+//                                }
+//                                eodOverdraftService.overdraftEODCapitalizationActivities(overdraftContracts, eodRunTriggerOverdraftCapitalization, false);
+//                        }
 
                         // run loan performance classification for all loans after all processes
-                        CompletableFuture.runAsync(() -> {
-                                if(disbursedLoans != null){
-                                        disbursedLoans.forEach(loan -> commonUtil.loanPerformance(loan, eodRequestDto.get(0).getCobDate()));
-                                }
-                        });
+//                        CompletableFuture.runAsync(() -> {
+//                                if(disbursedLoans != null){
+//                                        disbursedLoans.forEach(loan -> commonUtil.loanPerformance(loan, eodRequestDto.get(0).getCobDate()));
+//                                }
+//                        });
 
 
                         systemsAuditUtil.populateSuccessCall(auditLogPublisherService,
