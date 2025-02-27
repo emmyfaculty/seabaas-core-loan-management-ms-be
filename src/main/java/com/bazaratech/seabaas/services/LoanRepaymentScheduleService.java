@@ -1719,12 +1719,16 @@ public class LoanRepaymentScheduleService {
                 updateLoanInterestRate(loan,  request.getInterestRate());
                 log.info("inside updateSingleInterestRate method | Loan found for account: {}, Current Interest Rate: {}%, old interest rate {}%",
                         loan.getLoanAccount(), loan.getInterestRate(), request.getInterestRate());
-                processRepaymentSchedule(loan);
-                log.info("Finished processRepaymentSchedule for loan account: {}", loan.getLoanAccount());
-
 
                 updateAndStoreLoanRequest(requestReviewDto.getRequestId(), LoanStatus.APPROVED,
                         LoanActivityState.APPROVED, userProfileDto);
+
+                log.info("Finished updateAndStoreLoanRequest for loan account: {}", loan.getLoanAccount());
+
+
+                processRepaymentSchedule(loan);
+                log.info("Finished processRepaymentSchedule for loan account: {}", loan.getLoanAccount());
+
                 responseMessage = "Interest Rate Change Request approved.";
                 loanActivityState = "APPROVED INTEREST RATE CHANGE";
                 loanActivityComment = "Approved interest rate change by ";
