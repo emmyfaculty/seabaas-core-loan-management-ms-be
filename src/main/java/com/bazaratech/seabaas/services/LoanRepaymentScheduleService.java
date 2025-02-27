@@ -1540,32 +1540,34 @@ public class LoanRepaymentScheduleService {
 
 
     private void validateThatUserHasTheRightAuthority(UserProfileDto userProfileDto, boolean isARequest) {
-        log.info("validateThatUserHasTheRightAuthority | reviewSingleInterestRate | User permissions | {}",
-                userProfileDto.getPermissions());
-
+        log.info("validateThatUserHasTheRightAuthority | User permissions | {}", userProfileDto.getPermissions());
+    
         if (Boolean.TRUE.equals(userProfileDto.getIs_superuser())) {
             return;
         }
-
-        log.info("validateThatUserHasTheRightAuthority | isARequest | {}",isARequest);
-        
-        if (isARequest) {
-            for (String permission : userProfileDto.getPermissions()) {
-                if (permission.equals(INTEREST_RATE_MODIFICATION_REQUEST_AUTHORITY)) {
-                    return;
-                }
-            }
-        } else {
-            for (String permission : userProfileDto.getPermissions()) {
-                if (permission.equals(INTEREST_RATE_MODIFICATION_REVIEW_AUTHORITY)) {
-                    return;
-                }
+    
+        log.info("validateThatUserHasTheRightAuthority | isARequest | {}", isARequest);
+    
+        // Define required authority based on request type
+        String requiredAuthority = isARequest ? INTEREST_RATE_MODIFICATION_REQUEST_AUTHORITY : INTEREST_RATE_MODIFICATION_REVIEW_AUTHORITY;
+    
+        // Null check for permissions and apply trimming & case-insensitive comparison
+        if (userProfileDto.getPermissions() != null) {
+            Set<String> permissionSet = userProfileDto.getPermissions().stream()
+                    .map(String::trim)
+                    .map(String::toUpperCase)
+                    .collect(Collectors.toSet());
+    
+            log.info("Processed User Permissions: {}", permissionSet);
+    
+            if (permissionSet.contains(requiredAuthority.toUpperCase())) {
+                return;
             }
         }
-
+    
         throw new LoanLiquidationException("Access denied: insufficient permissions for this operation",
                 HttpStatus.FORBIDDEN);
-    }
+    }    
 
     private LoanRequestModel buildAndPersistLoanRequestModel(LoanModel loanModel, UserProfileDto userProfileDto,
                                                              LoanRequestType loanRequestType, BigDecimal newInterestRate) {
