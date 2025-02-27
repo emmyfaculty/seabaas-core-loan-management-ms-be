@@ -138,6 +138,6 @@ public interface LoanRepository extends JpaRepository<LoanModel, UUID> {
             nativeQuery = true)
     Page<Object[]> fetchLoanDetails(Pageable pageable);
 
-    @Query("SELECT l FROM LoanModel l WHERE l.requestId = :requestId")
-    LoanModel findByRequestId(@Param("requestId") UUID loanRequestId);
+    @Query("SELECT l FROM LoanModel l WHERE l.loanAccount = :loanAccount")
+    LoanModel findByLoanAccountNumber(@Param("loanAccount") String loanAccount);
 }
