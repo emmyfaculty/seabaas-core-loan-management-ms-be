@@ -38,9 +38,9 @@ public class ElasticSearchTransporter {
                elasticsearchClient.index(request);
 //                LOGGER.info("Log successfully sent to Elasticsearch: {} | Response: {}", logEntry, response.result().jsonValue());
             } catch (IOException e) {
-                LOGGER.error("Unable to push log to Elasticsearch due to an IO exception: {}", e.getMessage());
+//                LOGGER.error("Unable to push log to Elasticsearch due to an IO exception: {}", e.getMessage());
             } catch (Exception e){
-                LOGGER.error("Unexpected error while pushing log to Elasticsearch: {}", e.getMessage());
+//                LOGGER.error("Unexpected error while pushing log to Elasticsearch: {}", e.getMessage());
             }
         });
 
