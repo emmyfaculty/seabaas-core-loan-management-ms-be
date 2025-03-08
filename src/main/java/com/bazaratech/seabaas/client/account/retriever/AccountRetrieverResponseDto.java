@@ -51,5 +51,6 @@ public class AccountRetrieverResponseDto {
         private Boolean isJointAccount;
         private String accountGroup;
         private String parentLedgerName;
+        private String currencyCode;
     }
 }
