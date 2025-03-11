@@ -80,7 +80,8 @@ public class ApplicationStageCountCriteria {
             Predicate excludeSpecificCategories = cb.and(
                     cb.notEqual(loan.get("performanceCategoryGroup"), "Performing"),
                     cb.notEqual(loan.get("performanceCategoryGroup"), "NonPerforming"),
-                    cb.notEqual(loan.get("performanceCategoryGroup"), "Overdraft")
+                    cb.notEqual(loan.get("performanceCategoryGroup"), "Overdraft"),
+                    cb.notEqual(loan.get("performanceCategoryGroup"), "Closed")
             );
             // Add the exclusion predicate to the list of predicates
             predicates.add(excludeSpecificCategories);
@@ -209,7 +210,8 @@ public class ApplicationStageCountCriteria {
         Predicate excludeSpecificCategories = cb.and(
                 cb.notEqual(loan.get("performanceCategoryGroup"), "Performing"),
                 cb.notEqual(loan.get("performanceCategoryGroup"), "NonPerforming"),
-                cb.notEqual(loan.get("performanceCategoryGroup"), "Overdraft")
+                cb.notEqual(loan.get("performanceCategoryGroup"), "Overdraft"),
+                cb.notEqual(loan.get("performanceCategoryGroup"), "Closed")
         );
 
         // Add the exclusion predicate to the list of predicates
