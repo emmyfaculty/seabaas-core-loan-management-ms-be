@@ -1080,6 +1080,40 @@ public class LoanRepaymentScheduleService {
                     startDate = LocalDate.now().plusMonths(moratoriumTenor);
                     log.info("starDate months: {}", startDate);
 
+                    //                else if (loanDetails.getMoratoriumPeriod().equals("YEARS")) {
+//                    if (loanDetails.getRepaymentFrequency().equals("DAILY")) {
+//                        moratoriumTenor = moratoriumTenor
+//                                * (CommonUtil.DAYS_IN_WEEK * CommonUtil.WEEKS_IN_MONTH * CommonUtil.MONTHS_IN_YEAR);
+//                    } else if (loanDetails.getRepaymentFrequency().equals("WEEKLY")) {
+//                        moratoriumTenor = moratoriumTenor * (CommonUtil.WEEKS_IN_MONTH * CommonUtil.MONTHS_IN_YEAR);
+//                    } else if (loanDetails.getRepaymentFrequency().equals("MONTHLY")) {
+//                        moratoriumTenor = moratoriumTenor * CommonUtil.MONTHS_IN_YEAR;
+//                    } else if (loanDetails.getRepaymentFrequency().equals("QUARTERLY")) {
+//                        moratoriumTenor = moratoriumTenor * CommonUtil.MONTHS_IN_QUARTER;
+//                    } else if (loanDetails.getRepaymentFrequency().equals("BI_ANNUALLY")) {
+//                        moratoriumTenor = moratoriumTenor * 2;
+//                    } else if (loanDetails.getRepaymentFrequency().equals("ANNUALLY")) {
+//                        moratoriumTenor = moratoriumTenor;
+//                    } else if (loanDetails.getRepaymentFrequency().equals("CUSTOM")) {
+//                        switch (loanDetails.getCustomTenorDuration()) {
+//                            case WEEKS -> {
+//                                moratoriumTenor = moratoriumTenor
+//                                        * (CommonUtil.WEEKS_IN_MONTH * CommonUtil.MONTHS_IN_YEAR);
+//                            }
+//                            case MONTHS -> {
+//                                moratoriumTenor = moratoriumTenor * CommonUtil.MONTHS_IN_YEAR;
+//                            }
+//                            case QUARTERS -> {
+//                                moratoriumTenor = moratoriumTenor * CommonUtil.MONTHS_IN_QUARTER;
+//                            }
+//                            case YEARS -> {
+//                                moratoriumTenor = moratoriumTenor;
+//                            }
+//
+//                        }
+//                    }
+//                }
+
                 } else if (loanDetails.getMoratoriumPeriod().equals("YEARS")) {
                     if (loanDetails.getRepaymentFrequency().equals("DAILY")) {
                         moratoriumTenor = moratoriumTenor
@@ -1109,10 +1143,12 @@ public class LoanRepaymentScheduleService {
                             case YEARS -> {
                                 moratoriumTenor = moratoriumTenor;
                             }
-
                         }
                     }
+                    startDate = LocalDate.now().plusYears(moratoriumTenor);
+                    log.info("startDate years: {}", startDate);
                 }
+
 
             } else {
                 throw new BadRequestException("Moratorium period cannot be less than 1");
