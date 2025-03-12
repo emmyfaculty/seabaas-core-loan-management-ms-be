@@ -93,3 +93,4 @@ nb-configuration.xml
 ## ignore Mizan workflow
 ##############################
 .github/workflows/mizan-build-deploy.yml
+/src/main/resources/application-local.yml

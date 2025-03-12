@@ -3,11 +3,8 @@ package com.bazaratech.seabaas.services;
 import com.bazaratech.seabaas.client.account.opening.AccountOpeningClient;
 import com.bazaratech.seabaas.client.account.opening.AccountOpeningRequestDto;
 import com.bazaratech.seabaas.client.account.opening.AccountOpeningResponseDto;
-import com.bazaratech.seabaas.client.account.retriever.AccountRetrieverClient;
 import com.bazaratech.seabaas.client.audit.AuditLogPublisherService;
-import com.bazaratech.seabaas.client.customer.management.CustomerManagementClient;
 import com.bazaratech.seabaas.client.customer.management.CustomerProfileRetrieverService;
-import com.bazaratech.seabaas.client.dms.CollateralDocumentsClient;
 import com.bazaratech.seabaas.client.investment.InvestmentCashLockClient;
 import com.bazaratech.seabaas.client.investment.InvestmentLockResponseDto;
 import com.bazaratech.seabaas.client.product.RetrieveProductCreditFactoryDetails;
@@ -31,18 +28,16 @@ import com.bazaratech.seabaas.model.lms.LoanAssetModel;
 import com.bazaratech.seabaas.model.lms.LoanModel;
 import com.bazaratech.seabaas.model.lms.LoanRequestModel;
 import com.bazaratech.seabaas.model.lms.LoanTranchModel;
+import com.bazaratech.seabaas.model.lms.ProductModel;
 import com.bazaratech.seabaas.model.lms.SupportingDocument;
 import com.bazaratech.seabaas.model.lms.WaiverRequestModel;
 import com.bazaratech.seabaas.repository.lms.AdditionalFacilityDetailsRepo;
 import com.bazaratech.seabaas.repository.lms.ConsumedPortfolioRepo;
-import com.bazaratech.seabaas.repository.lms.CustomerGroupObligorLimitRepository;
-import com.bazaratech.seabaas.repository.lms.CustomerObligorLimitRepository;
 import com.bazaratech.seabaas.repository.lms.LoanActivityRepository;
 import com.bazaratech.seabaas.repository.lms.LoanAssetRepository;
-import com.bazaratech.seabaas.repository.lms.LoanRepaymentScheduleRepository;
 import com.bazaratech.seabaas.repository.lms.LoanRepository;
 import com.bazaratech.seabaas.repository.lms.LoanRequestRepository;
-import com.bazaratech.seabaas.repository.lms.OverdraftContractRepository;
+import com.bazaratech.seabaas.repository.lms.ProductRepository;
 import com.bazaratech.seabaas.repository.lms.SupportingDocumentRepository;
 import com.bazaratech.seabaas.repository.lms.WaiverRequestRepository;
 import com.bazaratech.seabaas.util.CommonUtil;
@@ -59,7 +54,6 @@ import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.SneakyThrows;
-import lombok.extern.slf4j.Slf4j;
 import org.modelmapper.ModelMapper;
 import org.springframework.beans.BeanUtils;
 import org.springframework.beans.BeanWrapper;
@@ -103,6 +97,10 @@ public class LoanService {
     public static final String WAIVER_REQUEST_AUTHORITY = "INITIATE_LOAN_WAIVER_REQUESTS";
     public static final String LOAN_MODIFICATION_BOOKING_WRITE_OFF_LIQUIDATION_REQUEST_AUTHORITY = "BOOK_LOAN_OR_LIQUIDATE_LOAN_OR_WRITE_OFF_LOAN";
     public static final String REVIEW_LOAN_MODIFICATION_BOOKING_WRITE_OFF_REQUEST_AUTHORITY = "AUTORIZE_BOOKING_OR_RESTRUCTURING_REQUEST_OR_LIQUIDATION_OR_WRITE_OFF_REQUESTS";
+
+    public static final String PENAL_INTEREST_RATE_MODIFICATION_REQUEST_AUTHORITY = "PENAL_INTEREST_RATE_MODIFICATION_REQUEST_AUTHORITY";
+    public static final String PENAL_INTEREST_RATE_MODIFICATION_REVIEW_AUTHORITY  = "PENAL_INTEREST_RATE_MODIFICATION_REVIEW_AUTHORITY";
+
     private static final String CUSTOMER_CATEGORY = "Individual";
     public static HashMap<String, String> tokenMap = new HashMap<>();
     private final LoanRequestRepository loanRequestRepository;
@@ -134,6 +132,7 @@ public class LoanService {
     private final ChargeService chargeService;
     private final RedisTemplate<String, String> redisTemplate;
     private final ConsumedPortfolioRepo consumedPortfolioRepo;
+    private final ProductRepository productRepository;
 
     @Autowired
     private LoggerUtil log;
@@ -148,7 +147,7 @@ public class LoanService {
                        LoanRepaymentScheduleService loanRepaymentScheduleService, PropConfigs propConfigs, CustomerProfileRetrieverService customerProfileRetrieverService,
                        LoanOutstandingBalanceCalculator loanOutstandingBalanceCalculator, WaiverRequestRepository waiverRequestRepository, InvestmentCashLockClient investmentCashLockClient,
                        AdditionalFacilityDetailsRepo additionalFacilityDetailsRepo,
-                       final CommonUtil commonUtil, RedisTemplate<String, String> redisTemplate, ConsumedPortfolioRepo consumedPortfolioRepo) {
+                       final CommonUtil commonUtil, RedisTemplate<String, String> redisTemplate, ConsumedPortfolioRepo consumedPortfolioRepo, ProductRepository productRepository) {
         this.loanRepository = loanRepository;
         this.supportingDocumentRepository = supportingDocumentRepository;
         this.loanActivityRepository = loanActivityRepository;
@@ -174,6 +173,7 @@ public class LoanService {
         this.chargeService = chargeService;
         this.redisTemplate = redisTemplate;
         this.consumedPortfolioRepo = consumedPortfolioRepo;
+        this.productRepository = productRepository;
     }
 
     @SneakyThrows
@@ -2552,5 +2552,286 @@ public class LoanService {
         loanRepository.save(loanModel);
 
         return true;
+    }
+
+    private LoanModel fetchLoan(String loanAccount) {
+        return loanRepository.findByLoanAccountAndStatus(loanAccount, LoanStatus.DISBURSED )
+                .orElseThrow(()-> new NotFoundException("Loan account not found or not in DISBURSED status: " +loanAccount));
+    }
+
+
+
+    public ResponseBodyWrapperDto<String> updateSinglePenalInterestRate(LoanPenalInterestRateDto loanPenalInterestRateDto){
+        log.info("Starting Penalty interest rate update for loan account: {} - inside updateSinglePenalInterestRate method", loanPenalInterestRateDto.getLoanAccount());
+        LoanModel loan = null;
+        UserProfileDto userProfileDto = CommonUtil.getCurrentUserProfile();
+        HttpServletRequest httpServletRequest = CommonUtil.getCurrentHttpServletRequest();
+        try{
+            validateThatUserHasTheRightAuthority(userProfileDto, true);
+            loan = fetchLoan(loanPenalInterestRateDto.getLoanAccount());
+
+            BigDecimal oldInterestRate = loan.getInterestRate();
+            BigDecimal newInterestRate = loanPenalInterestRateDto.getInterestRate();
+            log.info("Changing Penalty interest rate from {} to {}", oldInterestRate, newInterestRate);
+
+            LoanRequestModel loanRequestModel = buildAndPersistLoanRequestModel(loan, userProfileDto, LoanRequestType.PENAL_INTEREST_RATE_MODIFICATION,
+                    newInterestRate);
+            // Validate new interest rate against product max limit
+            validateProduct(loan, newInterestRate);
+
+            if (Boolean.TRUE.equals(userProfileDto.getIs_superuser())) {
+                RequestReviewDto requestReviewDto = new RequestReviewDto();
+                requestReviewDto.setApprovalStatus(LoanRequestReview.APPROVED);
+                requestReviewDto.setRequestId(loanRequestModel.getRequestId());
+                return automaticallyApproveInterestRate(requestReviewDto);
+            }
+
+            systemsAuditUtil.populateSuccessCall(auditLogPublisherService, "", "", LocalDateTime.now(),
+                    "Request Penalty interest rate modification from "+ oldInterestRate+ "to "+ newInterestRate, "", "", "", loan.getLoanId().toString(),
+                    loan.getPrincipal().toString(), loan.getProductName(), loan.getCustomerNumber(), loan.getAcctNo(),
+                    httpServletRequest);
+
+            commonUtil.logLoanActivities(loan.getLoanId(),  "PENALTY INTEREST RATE MODIFICATION REQUEST",
+                    "Penalty Interest rate modification request initiated by "+ userProfileDto.getFirstname(), userProfileDto,
+                    "REVIEW", loanActivityRepository);
+
+            return new ResponseBodyWrapperDto<>(createResponseStatusDto(), "Penalty Interest rate change request created Successfully");
+
+        }catch (Exception ex){
+            try {
+                systemsAuditUtil.populateUnsuccessfulCall(auditLogPublisherService,
+                        "", "", LocalDateTime.now(),
+                        "Request interest rate modification", "", "", "",
+                        loan == null ? "" : loan.getLoanAccount(), loan == null ? "" : loan.getPrincipal().toString(),
+                        loan == null ? "" : loan.getProductName(), loan == null ? "" : loan.getCustomerNumber(),
+                        loan == null ? "" : loan.getAcctNo(), httpServletRequest);
+            } catch (Exception e) {
+                log.info(
+                        "LoanReRepaymentScheduleService | updateSingleInterestRate : An exception occurred while posting unsuccessful audit log | error message : {}",
+                        e.getMessage(), e);
+            }
+            throw ex;
+        }
+    }
+
+    private ResponseBodyWrapperDto<String> automaticallyApproveInterestRate(RequestReviewDto requestReviewDto) {
+        return  reviewSinglePenalInterestRate(requestReviewDto);
+    }
+
+    private LoanRequestModel buildAndPersistLoanRequestModel(LoanModel loanModel, UserProfileDto userProfileDto,
+                                                             LoanRequestType loanRequestType, BigDecimal newInterestRate) {
+
+        String creatorFullName = String.format("%s %s", userProfileDto.getFirstname(), userProfileDto.getLastname());
+        LoanRequestModel loanRequestModel = modelMapper.map(loanModel, LoanRequestModel.class);
+        loanRequestModel.setRequestId(null);
+        loanRequestModel.setLoanRequestType(loanRequestType);
+        loanRequestModel.setCreatedBy(creatorFullName);
+        loanRequestModel.setCreatedById(userProfileDto.getId());
+        loanRequestModel.setStatus(LoanStatus.PENDING_APPROVAL);
+        loanRequestModel.setIsLoanRequest(true);
+        loanRequestModel.setType(InterestManagementType.PENALTY.name());
+        loanRequestModel.setApplicationStage(LoanActivityState.IN_REVIEW);
+        loanRequestModel.setLastModifiedBy(creatorFullName);
+        loanRequestModel.setLastModifiedById(userProfileDto.getId());
+        loanRequestModel.setLastModifiedDate(getCurrentTimestamp());
+        loanRequestModel.setInterestRate(newInterestRate);
+        return loanRequestRepository.save(loanRequestModel);
+    }
+
+    private void validateThatUserHasTheRightAuthority(UserProfileDto userProfileDto, boolean isARequest) {
+        log.info("Validating user authority for operation. Permissions: {}", userProfileDto.getPermissions());
+        if (Boolean.TRUE.equals(userProfileDto.getIs_superuser())) {
+            return;
+        }
+        String requiredPermission = isARequest
+                ? PENAL_INTEREST_RATE_MODIFICATION_REQUEST_AUTHORITY
+                : PENAL_INTEREST_RATE_MODIFICATION_REVIEW_AUTHORITY;
+        checkUserPermission(userProfileDto, requiredPermission);
+    }
+
+    private void checkUserPermission(UserProfileDto userProfileDto, String requiredPermission) {
+        log.debug("Checking for permission: {}", requiredPermission);
+
+        if (userProfileDto.getPermissions().contains(requiredPermission)) {
+            return;
+        }
+
+        log.error("User lacks required permission: {}", requiredPermission);
+        throw new LoanLiquidationException("Access denied: insufficient permissions for this operation", HttpStatus.FORBIDDEN);
+    }
+
+    public ResponseBodyWrapperDto<String> reviewSinglePenalInterestRate(RequestReviewDto requestReviewDto){
+        log.info("Starting Penalty interest rate update review for loan request id: {} - inside reviewSingleInterestRate method",
+                requestReviewDto.getRequestId());
+        LoanModel loan = null;
+        AuditMetaInfoDto auditMetaInfoDto = new AuditMetaInfoDto();
+        UserProfileDto userProfileDto = CommonUtil.getCurrentUserProfile();
+        HttpServletRequest httpServletRequest = CommonUtil.getCurrentHttpServletRequest();
+        LoanRequestModel request;
+
+        try {
+            String responseMessage = "";
+            validateThatUserHasTheRightAuthority(userProfileDto, false);
+            String loanActivityState = "";
+            String loanActivityComment = "";
+            String loanActivityNextAction = "";
+            request = getTheLoanRequest(requestReviewDto);
+
+            if (requestReviewDto.getApprovalStatus().equals(LoanRequestReview.REJECTED)) {
+
+                log.info("Starting Rejection of penalty interest rate update review for loan account: {} - " +
+                        "inside reviewSingleInterestRate method | rejecting penalty  interest rate change", request.getLoanAccount());
+
+                updateAndStoreLoanRequest(requestReviewDto.getRequestId(), LoanStatus.CLOSED_REJECTED,
+                        LoanActivityState.IN_ISSUE, userProfileDto);
+                responseMessage = "penalty Interest Rate Change Request Rejected.";
+                loanActivityState = "REJECTED PENALTY  INTEREST RATE CHANGE REQUEST";
+                loanActivityComment = "Rejected penalty interest rate change by ";
+                loanActivityNextAction = "REJECTED";
+
+            } else if (requestReviewDto.getApprovalStatus().equals(LoanRequestReview.APPROVED)) {
+                log.info("Starting Approval  of penalty interest rate update review for loan account: {} - " +
+                        "inside reviewSingleInterestRate method | Approving penalty interest rate change", request.getLoanAccount());
+
+                loan = loanRepository.findByLoanAccountNumber(request.getLoanAccount());
+
+                if(loan != null){
+                    updateLoanInterestRate(loan,  request.getInterestRate());
+                }else{
+                    throw new BadRequestException("loan not found for this request id");
+                }
+
+                log.info("inside updateSingleInterestRate method | Loan found for account: {}, Current Interest Rate: {}%, old interest rate {}%",
+                        loan.getLoanAccount(), loan.getInterestRate(), request.getInterestRate());
+
+
+                updateAndStoreLoanRequest(requestReviewDto.getRequestId(), LoanStatus.APPROVED,
+                        LoanActivityState.APPROVED, userProfileDto);
+
+                responseMessage = "penalty Interest Rate Change Request approved.";
+                loanActivityState = "APPROVED PENALTY INTEREST RATE CHANGE";
+                loanActivityComment = "Approved penalty interest rate change by ";
+                loanActivityNextAction = "APPROVED";
+
+            }
+
+            assert loan != null;
+            systemsAuditUtil.populateSuccessCall(auditLogPublisherService, "", "", LocalDateTime.now(),
+                    "penalty Interest Rate Change Request approved", "", auditMetaInfoDto.getDebitAccountLedgers(),
+                    auditMetaInfoDto.getCreditAccountLedgers(), loan.getLoanAccount(),
+                    loan.getPrincipal().toString(), loan.getProductName(), loan.getCustomerNumber(), loan.getAcctNo(),
+                    httpServletRequest);
+
+            commonUtil.logLoanActivities(loan.getLoanId(), loanActivityState,
+                    loanActivityComment + userProfileDto.getFirstname(), userProfileDto, loanActivityNextAction,
+                    loanActivityRepository);
+            return new ResponseBodyWrapperDto<>(createResponseStatusDto(), responseMessage);
+
+        }catch (Exception ex){
+
+            log.error("penalty Interest Rate Change  error message : {}", ex.getMessage(), ex);
+            try {
+                systemsAuditUtil.populateUnsuccessfulCall(auditLogPublisherService,
+                        "", "", LocalDateTime.now(),
+                        "Approved penalty interest rate modification", "", auditMetaInfoDto.getDebitAccountLedgers(),
+                        auditMetaInfoDto.getCreditAccountLedgers(),
+                        loan == null ? "" : loan.getLoanAccount(), loan == null ? "" : loan.getPrincipal().toString(),
+                        loan == null ? "" : loan.getProductName(), loan == null ? "" : loan.getCustomerNumber(),
+                        loan == null ? "" : loan.getAcctNo(), httpServletRequest);
+            } catch (Exception e) {
+                log.error("penalty Interest Rate Change  error message : {}", ex.getMessage(), ex);
+            }
+            throw ex;
+        }
+    }
+
+
+    private void updateAndStoreLoanRequest(UUID loanRequestId, LoanStatus status, LoanActivityState loanActivityState,
+                                           UserProfileDto userProfileDto) {
+        LoanRequestModel loanRequestModel = loanRequestRepository
+                .findByRequestIdAndStatus(loanRequestId, LoanStatus.PENDING_APPROVAL).stream().findFirst()
+                .orElseThrow(() -> new LoanLiquidationException("Request with this request id: "
+                        + loanRequestId + " has either been closed or approved already", HttpStatus.BAD_REQUEST));
+
+        String reviewerFullName = String.format("%s %s", userProfileDto.getFirstname(), userProfileDto.getLastname());
+        loanRequestModel.setStatus(status);
+        loanRequestModel.setApplicationStage(loanActivityState);
+        loanRequestModel.setReviewer(reviewerFullName);
+        loanRequestModel.setReviewedById(userProfileDto.getId());
+        loanRequestModel.setRequestStatus(RequestStatusEnum.ACTIVE);
+        loanRequestModel.setLastModifiedById(userProfileDto.getId());
+        loanRequestModel.setLastModifiedDate(getCurrentTimestamp());
+        loanRequestModel.setLastModifiedBy(reviewerFullName);
+        loanRequestRepository.save(loanRequestModel);
+    }
+
+
+    private void updateLoanInterestRate(LoanModel loan, BigDecimal newInterestRate) {
+        loan.setPenalInterest(String.valueOf(newInterestRate));
+        loanRepository.save(loan);
+        log.info("Updated interest rate for loan account: {} to {}%", loan.getLoanAccount(), newInterestRate);
+    }
+
+
+
+    private LoanRequestModel getTheLoanRequest(RequestReviewDto requestReviewDto) {
+        return  loanRequestRepository.findByRequestIdAndLoanRequestTypeAndStatus(requestReviewDto.getRequestId(),
+                        LoanRequestType.INTEREST_RATE_MODIFICATION, LoanStatus.PENDING_APPROVAL)
+                .orElseThrow(()-> new BadRequestException("There is no loan request pending for this loan"));
+    }
+
+    private Optional<ProductModel> getProductForLoan(LoanModel loan) {
+        return productRepository.findByIdAndIsActive(loan.getProductId());
+    }
+
+    private void validateProduct(LoanModel loan, BigDecimal newInterestRate) {
+        Optional<ProductModel> productOpt = getProductForLoan(loan);
+
+        if (productOpt.isEmpty()) {
+            String errorMessage = String.format("Product (ID: %s) is inactive or not found for loan account: %s",
+                    loan.getProductId(), loan.getLoanAccount());
+            log.warn(errorMessage);
+            throw new BadRequestException(errorMessage);
+        }
+
+        ProductModel product = productOpt.get();
+        log.info("Product data retrieved with max interest rate of: {}%", product.getMaxInterestRate());
+
+        if(!product.isHasPenalty()){
+            String errorMessage = String.format("Interest rate update failed for loan account: %s. New rate %.2f%%  has penalty set to false",
+                    loan.getLoanAccount(), newInterestRate, BigDecimal.ZERO);
+            log.warn(errorMessage);
+            throw new BadRequestException(errorMessage);
+        }
+    }
+
+    private boolean validateMaxProductInterestLimitForBulkLoan(LoanModel loan, BigDecimal newInterestRate){
+        Optional<ProductModel> productOpt =  getProductForLoan(loan);
+
+        if (productOpt.isEmpty()) {
+            log.warn("Product (ID: {}) is inactive or not found for loan account: {}", loan.getProductId(), loan.getLoanAccount());
+            return false;
+        }
+        ProductModel product = productOpt.get();
+        log.info("Product data retrieved with max interest rate of: {}", product.getMaxInterestRate());
+
+        if(product.getMaxInterestRate() != null){
+            if (isInterestRateExceedingLimit(newInterestRate, product.getMaxInterestRate())) {
+                log.warn("Interest rate update failed for loan account: {}. New rate {}% exceeds max allowed {}% for product",
+                        loan.getLoanAccount(),newInterestRate, product.getMaxInterestRate());
+                return false;
+            }
+        }else {
+            if (isInterestRateExceedingLimit(newInterestRate, BigDecimal.ZERO)) {
+                log.warn("Interest rate update failed for loan account: {}. New rate {}% exceeds max allowed {}% for product",
+                        loan.getLoanAccount(),newInterestRate, BigDecimal.ZERO);
+                return false;
+            }
+        }
+        return  true;
+    }
+
+    private boolean isInterestRateExceedingLimit(BigDecimal newRate, BigDecimal maxRate) {
+        return newRate.compareTo(maxRate) > 0;
     }
 }
