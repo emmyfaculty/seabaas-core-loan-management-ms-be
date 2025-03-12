@@ -110,6 +110,10 @@ public class DashboardFiltersCommonUtil {
                         recordDashboardSummaryDto.setOverdraft(performanceClassificationCountDto.getCount());
                         totalCount += performanceClassificationCountDto.getCount();
                         break;
+                    case Closed:
+                        recordDashboardSummaryDto.setClosed(performanceClassificationCountDto.getCount());
+                        totalClosedCount += performanceClassificationCountDto.getCount();
+                        break;
                 }
             }
         }
@@ -525,7 +529,7 @@ public class DashboardFiltersCommonUtil {
             // Apply filtering logic based on loanStatus
 
             spec = spec.and((root, query, criteriaBuilder) ->
-                                criteriaBuilder.equal(root.get("applicationStage"), PerfomanceConfigurationEnum.CLOSED));
+                                criteriaBuilder.equal(root.get("applicationStage"), PerfomanceConfigurationEnum.Closed));
 
             spec = spec.and((root, query, criteriaBuilder) -> criteriaBuilder.isNull(root.get("performanceCategoryGroup")));
 

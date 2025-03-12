@@ -1581,6 +1581,7 @@ public class LoanRepaymentScheduleService {
         loanRequestModel.setLastModifiedBy(creatorFullName);
         loanRequestModel.setLastModifiedById(userProfileDto.getId());
         loanRequestModel.setLastModifiedDate(getCurrentTimestamp());
+        loanRequestModel.setType(InterestManagementType.INTEREST.name());
         //override the interest rate.with the new one
         loanRequestModel.setInterestRate(newInterestRate);
         return loanRequestRepository.save(loanRequestModel);
@@ -1610,7 +1611,6 @@ public class LoanRepaymentScheduleService {
                 .findByRequestIdAndStatus(loanRequestId, LoanStatus.PENDING_APPROVAL).stream().findFirst()
                 .orElseThrow(() -> new LoanLiquidationException("Request with this request id: "
                         + loanRequestId + " has either been closed or approved already", HttpStatus.BAD_REQUEST));
-
         String reviewerFullName = String.format("%s %s", userProfileDto.getFirstname(), userProfileDto.getLastname());
         loanRequestModel.setStatus(status);
         loanRequestModel.setApplicationStage(loanActivityState);

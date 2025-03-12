@@ -61,6 +61,12 @@ public class LoanRequestModel implements LoanModelInterface, Serializable {
     @Column(name = "lm_customer_id")
     private String customerId;
 
+
+    @NotNull
+    @Basic(optional = false)
+    @Column(name = "lm_type")
+    private String type;
+
     @Column(name = "lm_customer_number")
     private String customerNumber;
 
