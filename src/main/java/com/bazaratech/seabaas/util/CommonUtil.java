@@ -2020,7 +2020,7 @@ public class CommonUtil {
                     case NON_PERFORMING ->
                         PerfomanceConfigurationEnum.NonPerforming;
                     case CLOSED ->
-                        PerfomanceConfigurationEnum.CLOSED;
+                        PerfomanceConfigurationEnum.Closed;
                     case OVERDRAFT ->
                         PerfomanceConfigurationEnum.Overdraft;
                     default ->
