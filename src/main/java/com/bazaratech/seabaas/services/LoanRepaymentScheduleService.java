@@ -1145,8 +1145,8 @@ public class LoanRepaymentScheduleService {
                             }
                         }
                     }
-                    startDate = LocalDate.now().plusYears(moratoriumTenor);
-                    log.info("startDate years: {}", startDate);
+//                    startDate = LocalDate.now().plusYears(moratoriumTenor);
+//                    log.info("startDate years: {}", startDate);
                 }
 
 
