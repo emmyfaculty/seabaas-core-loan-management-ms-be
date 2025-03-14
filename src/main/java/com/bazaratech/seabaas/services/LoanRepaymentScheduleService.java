@@ -571,9 +571,10 @@ public class LoanRepaymentScheduleService {
             if (BigDecimal.ZERO.equals(effectiveInterestRatePerPeriod.getDailyRate())) {
                 totalInterestOnLoan = BigDecimal.ZERO;
             } else {
-                totalInterestOnLoan = loanPrincipal.multiply(
-                        effectiveInterestRatePerPeriod.getDailyRate().multiply(
-                                BigDecimal.valueOf(effectiveInterestRatePerPeriod.getTotalTenorInDays())));
+//                totalInterestOnLoan = loanPrincipal.multiply(
+//                        effectiveInterestRatePerPeriod.getDailyRate().multiply(
+//                                BigDecimal.valueOf(effectiveInterestRatePerPeriod.getTotalTenorInDays())));
+                totalInterestOnLoan = loanPrincipal.multiply(effectiveInterestRatePerPeriod.getPeriodRate());
             }
 
             log.info("outstandingPrincipal: {}", loanPrincipal);
@@ -620,9 +621,10 @@ public class LoanRepaymentScheduleService {
                 installmentPrincipal = loanPrincipal.divide(
                         BigDecimal.valueOf(repaymentDateDto.getRemainTenure()), CommonUtil.DECIMAL_RESOLUTION,
                         RoundingMode.HALF_EVEN);
-                installmentInterest = totalInterestOnLoan.divide(
-                        BigDecimal.valueOf(repaymentDateDto.getRemainTenure()), CommonUtil.DECIMAL_RESOLUTION,
-                        RoundingMode.HALF_EVEN);
+//                installmentInterest = totalInterestOnLoan.divide(
+//                        BigDecimal.valueOf(repaymentDateDto.getRemainTenure()), CommonUtil.DECIMAL_RESOLUTION,
+//                        RoundingMode.HALF_EVEN);
+                installmentInterest = totalInterestOnLoan;
             }
 
             int graceperiodAddition = calculateGracePeriodAddition(loanDetails);
@@ -1145,8 +1147,8 @@ public class LoanRepaymentScheduleService {
                             }
                         }
                     }
-                    startDate = LocalDate.now().plusYears(moratoriumTenor);
-                    log.info("startDate years: {}", startDate);
+//                    startDate = LocalDate.now().plusYears(moratoriumTenor);
+//                    log.info("startDate years: {}", startDate);
                 }
 
 
@@ -1203,6 +1205,7 @@ public class LoanRepaymentScheduleService {
 
         BigDecimal periodRate = calculateEffectiveRate(loanDetails.getInterestRate(),
                 loanDetails.getRepaymentFrequency(), loanDetails.getCustomTenorDuration());
+
         BigDecimal dailyRate = calculateEffectiveRate(loanDetails.getInterestRate(), LoanRepaymentFrequency.DAILY,
                 loanDetails.getCustomTenorDuration());
         int totalTenorInDays = calculateTotalTenorInDays(loanDetails);
@@ -1255,6 +1258,7 @@ public class LoanRepaymentScheduleService {
                 case YEARS -> BigDecimal.valueOf(100);
             };
         };
+
 
         if (interestRate != null && interestRate.compareTo(BigDecimal.ZERO) != 0) {
             return interestRate.divide(denominator, 6, RoundingMode.HALF_UP);
