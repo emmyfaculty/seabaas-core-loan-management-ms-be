@@ -1,3 +1,4 @@
+
 client:
     integrations:
         account-funds-management-endpoint: ${CAMS_ACCOUNT_FUNDS_MGMT_API_URL:https://dev-peerless-seabaas-accountfundsmanagement.sterling.ng}
