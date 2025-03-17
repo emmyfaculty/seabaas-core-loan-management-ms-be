@@ -81,6 +81,7 @@ import java.util.concurrent.TimeUnit;
 import java.util.stream.Collectors;
 
 import static com.bazaratech.seabaas.util.CommonUtil.*;
+import lombok.extern.slf4j.Slf4j;
 
 /**
  * Service class responsible for managing loan operations.
