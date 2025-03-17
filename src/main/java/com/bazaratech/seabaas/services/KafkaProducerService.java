@@ -16,13 +16,13 @@ import lombok.extern.slf4j.Slf4j;
  * and provides an easy-to-use interface for sending messages to Kafka topics.
  * </p>
  **/
-//@Slf4j
+@Slf4j
 @Service
 public class KafkaProducerService {
 
     private final KafkaTemplate<String, Object> kafkaTemplate;
-    @Autowired
-    private LoggerUtil log;
+//    @Autowired
+//    private LoggerUtil log;
 
     public KafkaProducerService(KafkaTemplate<String, Object> kafkaTemplate) {
         this.kafkaTemplate = kafkaTemplate;

@@ -23,12 +23,12 @@ import java.util.Optional;
 import java.util.UUID;
 
 @Service
-//@Slf4j
+@Slf4j
 public class InterestRateHistoryService {
 
     private final InterestRateHistoryRepository interestRateHistoryRepository;
-    @Autowired
-    private LoggerUtil log;
+//    @Autowired
+//    private LoggerUtil log;
 
     public InterestRateHistoryService(InterestRateHistoryRepository interestRateHistoryRepository) {
         this.interestRateHistoryRepository = interestRateHistoryRepository;

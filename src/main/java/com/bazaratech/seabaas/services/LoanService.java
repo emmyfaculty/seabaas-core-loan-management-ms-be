@@ -90,7 +90,7 @@ import static com.bazaratech.seabaas.util.CommonUtil.*;
  * </p>
  **/
 @Service
-//@Slf4j
+@Slf4j
 public class LoanService {
     public static final String APPROVED = "Approved";
     public static final String ACTIVE = "ACTIVE";
@@ -134,8 +134,8 @@ public class LoanService {
     private final ConsumedPortfolioRepo consumedPortfolioRepo;
     private final ProductRepository productRepository;
 
-    @Autowired
-    private LoggerUtil log;
+//    @Autowired
+//    private LoggerUtil log;
 
     @Autowired
     public LoanService(LoanRepository loanRepository, LoanRequestRepository loanRequestRepository, LoanActivityRepository loanActivityRepository,

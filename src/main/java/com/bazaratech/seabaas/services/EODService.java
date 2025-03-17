@@ -68,9 +68,9 @@ import static com.bazaratech.seabaas.util.DateTimeUtil.getUTCDateTimeStamp;
 @RequiredArgsConstructor
 public class EODService {
         private final LoanRepository loanRepository;
-//        private final Logger log = LoggerFactory.getLogger(this.getClass());
-        @Autowired
-        private LoggerUtil log;
+        private final Logger log = LoggerFactory.getLogger(this.getClass());
+//        @Autowired
+//        private LoggerUtil log;
         private final LoanRepaymentScheduleRepository loanRepaymentScheduleRepository;
         private final LoanDisbursementService loanDisbursementService;
         private final RetrieveProductCreditFactoryDetails productDetails;
