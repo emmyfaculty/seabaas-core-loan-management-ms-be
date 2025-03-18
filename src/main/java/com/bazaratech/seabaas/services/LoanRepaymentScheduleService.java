@@ -571,9 +571,10 @@ public class LoanRepaymentScheduleService {
             if (BigDecimal.ZERO.equals(effectiveInterestRatePerPeriod.getDailyRate())) {
                 totalInterestOnLoan = BigDecimal.ZERO;
             } else {
-                totalInterestOnLoan = loanPrincipal.multiply(
-                        effectiveInterestRatePerPeriod.getDailyRate().multiply(
-                                BigDecimal.valueOf(effectiveInterestRatePerPeriod.getTotalTenorInDays())));
+//                totalInterestOnLoan = loanPrincipal.multiply(
+//                        effectiveInterestRatePerPeriod.getDailyRate().multiply(
+//                                BigDecimal.valueOf(effectiveInterestRatePerPeriod.getTotalTenorInDays())));
+                totalInterestOnLoan = loanPrincipal.multiply(effectiveInterestRatePerPeriod.getPeriodRate());
             }
 
             log.info("outstandingPrincipal: {}", loanPrincipal);
@@ -620,9 +621,10 @@ public class LoanRepaymentScheduleService {
                 installmentPrincipal = loanPrincipal.divide(
                         BigDecimal.valueOf(repaymentDateDto.getRemainTenure()), CommonUtil.DECIMAL_RESOLUTION,
                         RoundingMode.HALF_EVEN);
-                installmentInterest = totalInterestOnLoan.divide(
-                        BigDecimal.valueOf(repaymentDateDto.getRemainTenure()), CommonUtil.DECIMAL_RESOLUTION,
-                        RoundingMode.HALF_EVEN);
+//                installmentInterest = totalInterestOnLoan.divide(
+//                        BigDecimal.valueOf(repaymentDateDto.getRemainTenure()), CommonUtil.DECIMAL_RESOLUTION,
+//                        RoundingMode.HALF_EVEN);
+                installmentInterest = totalInterestOnLoan;
             }
 
             int graceperiodAddition = calculateGracePeriodAddition(loanDetails);
@@ -1080,6 +1082,40 @@ public class LoanRepaymentScheduleService {
                     startDate = LocalDate.now().plusMonths(moratoriumTenor);
                     log.info("starDate months: {}", startDate);
 
+                    //                else if (loanDetails.getMoratoriumPeriod().equals("YEARS")) {
+//                    if (loanDetails.getRepaymentFrequency().equals("DAILY")) {
+//                        moratoriumTenor = moratoriumTenor
+//                                * (CommonUtil.DAYS_IN_WEEK * CommonUtil.WEEKS_IN_MONTH * CommonUtil.MONTHS_IN_YEAR);
+//                    } else if (loanDetails.getRepaymentFrequency().equals("WEEKLY")) {
+//                        moratoriumTenor = moratoriumTenor * (CommonUtil.WEEKS_IN_MONTH * CommonUtil.MONTHS_IN_YEAR);
+//                    } else if (loanDetails.getRepaymentFrequency().equals("MONTHLY")) {
+//                        moratoriumTenor = moratoriumTenor * CommonUtil.MONTHS_IN_YEAR;
+//                    } else if (loanDetails.getRepaymentFrequency().equals("QUARTERLY")) {
+//                        moratoriumTenor = moratoriumTenor * CommonUtil.MONTHS_IN_QUARTER;
+//                    } else if (loanDetails.getRepaymentFrequency().equals("BI_ANNUALLY")) {
+//                        moratoriumTenor = moratoriumTenor * 2;
+//                    } else if (loanDetails.getRepaymentFrequency().equals("ANNUALLY")) {
+//                        moratoriumTenor = moratoriumTenor;
+//                    } else if (loanDetails.getRepaymentFrequency().equals("CUSTOM")) {
+//                        switch (loanDetails.getCustomTenorDuration()) {
+//                            case WEEKS -> {
+//                                moratoriumTenor = moratoriumTenor
+//                                        * (CommonUtil.WEEKS_IN_MONTH * CommonUtil.MONTHS_IN_YEAR);
+//                            }
+//                            case MONTHS -> {
+//                                moratoriumTenor = moratoriumTenor * CommonUtil.MONTHS_IN_YEAR;
+//                            }
+//                            case QUARTERS -> {
+//                                moratoriumTenor = moratoriumTenor * CommonUtil.MONTHS_IN_QUARTER;
+//                            }
+//                            case YEARS -> {
+//                                moratoriumTenor = moratoriumTenor;
+//                            }
+//
+//                        }
+//                    }
+//                }
+
                 } else if (loanDetails.getMoratoriumPeriod().equals("YEARS")) {
                     if (loanDetails.getRepaymentFrequency().equals("DAILY")) {
                         moratoriumTenor = moratoriumTenor
@@ -1109,10 +1145,12 @@ public class LoanRepaymentScheduleService {
                             case YEARS -> {
                                 moratoriumTenor = moratoriumTenor;
                             }
-
                         }
                     }
+//                    startDate = LocalDate.now().plusYears(moratoriumTenor);
+//                    log.info("startDate years: {}", startDate);
                 }
+
 
             } else {
                 throw new BadRequestException("Moratorium period cannot be less than 1");
@@ -1167,6 +1205,7 @@ public class LoanRepaymentScheduleService {
 
         BigDecimal periodRate = calculateEffectiveRate(loanDetails.getInterestRate(),
                 loanDetails.getRepaymentFrequency(), loanDetails.getCustomTenorDuration());
+
         BigDecimal dailyRate = calculateEffectiveRate(loanDetails.getInterestRate(), LoanRepaymentFrequency.DAILY,
                 loanDetails.getCustomTenorDuration());
         int totalTenorInDays = calculateTotalTenorInDays(loanDetails);
@@ -1219,6 +1258,7 @@ public class LoanRepaymentScheduleService {
                 case YEARS -> BigDecimal.valueOf(100);
             };
         };
+
 
         if (interestRate != null && interestRate.compareTo(BigDecimal.ZERO) != 0) {
             return interestRate.divide(denominator, 6, RoundingMode.HALF_UP);
@@ -1581,6 +1621,7 @@ public class LoanRepaymentScheduleService {
         loanRequestModel.setLastModifiedBy(creatorFullName);
         loanRequestModel.setLastModifiedById(userProfileDto.getId());
         loanRequestModel.setLastModifiedDate(getCurrentTimestamp());
+        loanRequestModel.setType(InterestManagementType.INTEREST.name());
         //override the interest rate.with the new one
         loanRequestModel.setInterestRate(newInterestRate);
         return loanRequestRepository.save(loanRequestModel);
@@ -1610,7 +1651,6 @@ public class LoanRepaymentScheduleService {
                 .findByRequestIdAndStatus(loanRequestId, LoanStatus.PENDING_APPROVAL).stream().findFirst()
                 .orElseThrow(() -> new LoanLiquidationException("Request with this request id: "
                         + loanRequestId + " has either been closed or approved already", HttpStatus.BAD_REQUEST));
-
         String reviewerFullName = String.format("%s %s", userProfileDto.getFirstname(), userProfileDto.getLastname());
         loanRequestModel.setStatus(status);
         loanRequestModel.setApplicationStage(loanActivityState);

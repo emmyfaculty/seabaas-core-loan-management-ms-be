@@ -1557,9 +1557,9 @@ public class CommonUtil {
                         case MONTHLY ->
                             tenorInRepaymentFrequencyPeriod = loanDetails.getTenorValue() * CommonUtil.MONTHS_IN_YEAR;
                         case QUARTERLY ->
-                            tenorInRepaymentFrequencyPeriod = loanDetails.getTenorValue() / CommonUtil.QUARTERS_IN_YEAR;
+                            tenorInRepaymentFrequencyPeriod = loanDetails.getTenorValue() * CommonUtil.QUARTERS_IN_YEAR;
                         case BI_ANNUALLY ->
-                            tenorInRepaymentFrequencyPeriod = loanDetails.getTenorValue() / CommonUtil.HALFS_IN_YEAR;
+                            tenorInRepaymentFrequencyPeriod = loanDetails.getTenorValue() * CommonUtil.HALFS_IN_YEAR;
                         case ANNUALLY ->
                             tenorInRepaymentFrequencyPeriod = loanDetails.getTenorValue();
 //                    case CUSTOM -> tenorInRepaymentFrequencyPeriod = (loanDetails.getTenorValue()
@@ -2005,7 +2005,7 @@ public class CommonUtil {
                     case NON_PERFORMING ->
                         PerfomanceConfigurationEnum.NonPerforming;
                     case CLOSED ->
-                        PerfomanceConfigurationEnum.CLOSED;
+                        PerfomanceConfigurationEnum.Closed;
                     case OVERDRAFT ->
                         PerfomanceConfigurationEnum.Overdraft;
                     default ->

@@ -1,6 +1,7 @@
 package com.bazaratech.seabaas.controller;
 
 import com.bazaratech.seabaas.corporate.services.CorporateLoanService;
+import com.bazaratech.seabaas.dto.LoanInterestRateDto;
 import com.bazaratech.seabaas.dto.request.*;
 import com.bazaratech.seabaas.dto.response.*;
 import com.bazaratech.seabaas.duplicate.prevention.DuplicatePrevention;
@@ -800,5 +801,39 @@ public class LoanController {
 
         return ResponseEntity.ok(statusDto);
 
+    }
+
+
+    @Operation(summary = "Single loan penal interest rate update", description = "Pass in a loanAccount and penalInterestRate and update the loan")
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "Successful operation", content = {
+                    @Content(mediaType = "application/json", schema = @Schema(implementation = Map.class)) }),
+            @ApiResponse(responseCode = "401", description = "Unauthorized", content = { @Content(schema = @Schema()) })
+    })
+    @PostMapping(value = "/single/penal-interest-rate/request", produces = MediaType.APPLICATION_JSON_VALUE)
+    public ResponseEntity<ResponseBodyWrapperDto<String>> processSingleLoanInterestRateRequest(@RequestBody LoanPenalInterestRateDto loanInterestRateDto) {
+        return ResponseEntity.ok(loanService.updateSinglePenalInterestRate(loanInterestRateDto));
+    }
+
+    /**
+     * Defines an endpoint to review interest rate change using requestReviewDto .
+     *
+     * This endpoint allows a maker to approve an interest rate change request
+     * .
+     *
+     * @param requestReviewDto is of type LoanInterestRateDto .
+     *
+     * @return A {@link ResponseEntity} containing a {@link RequestReviewDto} as the response body.
+     **/
+    @Operation(summary = "Single loan interest rate update", description = "Receives the request of the loan")
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "Successful operation", content = {
+                    @Content(mediaType = "application/json", schema = @Schema(implementation = Map.class)) }),
+            @ApiResponse(responseCode = "401", description = "Unauthorized", content = { @Content(schema = @Schema()) })
+    })
+    @PostMapping(value = "/single/penal-interest-rate/review", produces = MediaType.APPLICATION_JSON_VALUE)
+    public ResponseEntity<ResponseBodyWrapperDto<String>> processSingleLoanInterestRateReview(@RequestBody RequestReviewDto requestReviewDto) {
+
+        return ResponseEntity.ok(loanService.reviewSinglePenalInterestRate(requestReviewDto));
     }
 }
