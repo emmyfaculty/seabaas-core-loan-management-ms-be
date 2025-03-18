@@ -35,6 +35,7 @@ import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 import com.bazaratech.seabaas.client.user.*;
+import com.bazaratech.seabaas.enums.*;
 import com.bazaratech.seabaas.model.lms.*;
 import com.bazaratech.seabaas.repository.cams.AccountsRepository;
 import org.apache.commons.lang3.StringUtils;
@@ -97,23 +98,6 @@ import com.bazaratech.seabaas.dto.response.LoanContractResponseBodyWrapperDto;
 import com.bazaratech.seabaas.dto.response.LoanResponseBodyDto;
 import com.bazaratech.seabaas.dto.response.LoanResponseDto;
 import com.bazaratech.seabaas.dto.response.TaxResponseBodyDto;
-import com.bazaratech.seabaas.enums.AccountEventEnum;
-import com.bazaratech.seabaas.enums.DisbursementMethodEnum;
-import com.bazaratech.seabaas.enums.DisbursementStatusEnum;
-import com.bazaratech.seabaas.enums.EmailNotificationStatus;
-import com.bazaratech.seabaas.enums.LoanActivityState;
-import com.bazaratech.seabaas.enums.LoanCustomTenorPeriod;
-import com.bazaratech.seabaas.enums.LoanFilterRecordStatus;
-import com.bazaratech.seabaas.enums.LoanRepaymentFrequency;
-import com.bazaratech.seabaas.enums.LoanRepaymentStatus;
-import com.bazaratech.seabaas.enums.LoanRequestType;
-import com.bazaratech.seabaas.enums.LoanStatus;
-import com.bazaratech.seabaas.enums.LoanTenorPeriod;
-import com.bazaratech.seabaas.enums.LoanTypesEnum;
-import com.bazaratech.seabaas.enums.NotificationEventType;
-import com.bazaratech.seabaas.enums.PerfomanceConfigurationEnum;
-import com.bazaratech.seabaas.enums.RequestStatusEnum;
-import com.bazaratech.seabaas.enums.TranchMethodEnum;
 import com.bazaratech.seabaas.exceptions.AccountOperationException;
 import com.bazaratech.seabaas.exceptions.BadRequestException;
 import com.bazaratech.seabaas.exceptions.CustomerKYCException;
@@ -1331,7 +1315,8 @@ public class CommonUtil {
                 .reduce(BigDecimal.ZERO, BigDecimal::add);
 
         BigDecimal totalOverdraft = overdraftContractRepository.findAllByCustomerId(UUID.fromString(customerId))
-                .stream().map(OverdraftContractModel::getTotalPrincipal)
+                .stream().filter(overdraft -> overdraft.getStatus() == OverdraftContractStatus.ACTIVE)
+                .map(OverdraftContractModel::getTotalPrincipal)
                 .reduce(BigDecimal.ZERO, BigDecimal::add);
 
         return totalLoans.add(totalOverdraft);
