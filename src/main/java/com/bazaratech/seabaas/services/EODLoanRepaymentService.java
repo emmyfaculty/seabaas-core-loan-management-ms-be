@@ -1090,9 +1090,10 @@ public class EODLoanRepaymentService {
 
                 if(schedule.getLienId() == null) {
 
-                        String branchCode = loan.getRelationshipOfficerBranch() != null
-                                ? loan.getRelationshipOfficerBranch()
-                                : loan.getReviewerBranch();
+                        String branchCode = loan.getRelationshipOfficerBranch() != null ?
+                                loan.getRelationshipOfficerBranch()  :
+                                loan.getReviewerBranch() != null ?
+                                        loan.getReviewerBranch()  : "HQ" ;
 
                         PlaceLienRequestDto placeLienRequestDto = PlaceLienRequestDto.builder()
                                 .accountNo(loan.getRepaymentAcct())
@@ -1100,7 +1101,7 @@ public class EODLoanRepaymentService {
                                 .lienPurpose(String.format("Loan Repayment Recovery Lien for Loan %s on schedule %s", loan.getLoanAccount(), schedule.getId()))
                                 .requestedBy(SYSTEM_NAME)
                                 .transactionDate(String.valueOf(cobDate))
-                                .branchCode(branchCode)
+                                .branchCode("HQ")
                                 .build();
 
 
@@ -1121,7 +1122,7 @@ public class EODLoanRepaymentService {
 
                         RemoveLienRequestDto removeLienRequestDto = RemoveLienRequestDto.builder()
                                 .activeLienRequestId(schedule.getLienId())
-                                .branchCode(userProfile.getBranch() != null ? userProfile.getBranch() : "HQ")
+                                .branchCode("HQ")
                                 .deletedBy(SYSTEM_NAME)
                                 .build();
 
