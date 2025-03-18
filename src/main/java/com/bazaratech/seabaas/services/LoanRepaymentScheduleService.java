@@ -1764,8 +1764,8 @@ public class LoanRepaymentScheduleService {
                     throw new BadRequestException("loan not found for this request id");
                 }
 
-                log.info("inside updateSingleInterestRate method | Loan found for account: {}, Current Interest Rate: {}%, old interest rate {}%",
-                        loan.getLoanAccount(), loan.getInterestRate(), request.getInterestRate());
+                log.info("inside updateSingleInterestRate method | Loan found for account: {}, Current Interest Rate: {}%",
+                        loan.getLoanAccount(), request.getInterestRate());
 
                 processRepaymentSchedule(loan);
                 log.info("Finished processRepaymentSchedule for loan account: {}", loan.getLoanAccount());
@@ -1924,7 +1924,9 @@ public class LoanRepaymentScheduleService {
         List<LoanRepaymentScheduleModel> newSchedules = new ArrayList<>();
 
         if(loan.getRepaymentPattern().equals(LoanRepaymentPattern.REDUCING_BALANCE)){
-            BigDecimal effectiveRate = interestRate.divide(BigDecimal.valueOf(100), 2, RoundingMode.HALF_UP);
+            EffectiveLoanDetailsDto effectiveRate = getEffectiveLoanDetails(loan, true, false);
+
+//            BigDecimal effectiveRate = interestRate.divide(BigDecimal.valueOf(100), 2, RoundingMode.HALF_UP);
 
             BigDecimal previousOutstandingPrincipal = loanRepaymentScheduleRepository
                     .findLastOutstandingPrincipalBefore(loan.getLoanId(), schedules.get(0).getDueDate())
@@ -1935,11 +1937,15 @@ public class LoanRepaymentScheduleService {
                         log.warn("Using fallback Outstanding Principal Balance: {}", fallbackValue);
                         return fallbackValue;
                     });
-            log.info("Previous Outstanding Principal Balance: {}", previousOutstandingPrincipal);
+            log.info("Previous Outstanding Principal Balance: {} | opening principal balance:{}", previousOutstandingPrincipal,
+                    schedules.get(0).getOpeningPrincipalBalance());
 
-            BigDecimal firstInstallmentInterest = previousOutstandingPrincipal.multiply(effectiveRate)
-                    .divide(BigDecimal.valueOf(loan.getTenorValue()), 2, RoundingMode.HALF_UP);
+//            BigDecimal firstInstallmentInterest = previousOutstandingPrincipal.multiply(effectiveRate)
+//                    .divide(BigDecimal.valueOf(schedules.size()), 2, RoundingMode.HALF_UP);
+            BigDecimal firstInstallmentInterest = previousOutstandingPrincipal.multiply(effectiveRate.getPeriodRate());
             BigDecimal firstTotalAmount = schedules.get(0).getPrincipal().add(firstInstallmentInterest); // First Total Amount
+
+            log.info("Period rate or effective rate used: {}", effectiveRate.getPeriodRate());
 
             log.info("First Installment Interest: {}, First Total Amount: {}", firstInstallmentInterest, firstTotalAmount);
 

@@ -445,7 +445,7 @@ public class LoanModel implements LoanModelInterface, Serializable {
 
 
     @Column(name = "lm_penal_interest")
-    private String penalInterest;
+    private String penalInterest = "12";
 
 /*
     @JsonManagedReference
