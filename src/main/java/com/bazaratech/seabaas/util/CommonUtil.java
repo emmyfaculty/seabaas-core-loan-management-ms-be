@@ -987,6 +987,11 @@ public class CommonUtil {
         LoanResponseDto loanResponseDto = new LoanResponseDto();
         modelMapper.map(loanModel, loanResponseDto);
         loanResponseDto.setEmails(emailStringToListDeserializer(loanModel.getEmails()));
+
+        if (loanModel.getBvn() != null) {
+            loanResponseDto.setBvn(maskBVN(loanModel.getBvn()));
+        }
+
         return loanResponseDto;
     }
 
@@ -996,6 +1001,14 @@ public class CommonUtil {
 
     public static LoanResponseDto convertModelToDto(LoanModel loanModel) {
         return fromEntity(loanModel);
+    }
+
+    private static String maskBVN(String bvn) {
+        if (bvn == null || bvn.length() < 6) {
+            return bvn;
+        }
+        int length = bvn.length();
+        return bvn.substring(0, length - 6) + "******";
     }
 
     public static List<String> emailStringToListDeserializer(String emailsString) {
