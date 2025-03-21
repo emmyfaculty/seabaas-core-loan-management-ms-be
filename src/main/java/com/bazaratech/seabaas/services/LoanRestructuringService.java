@@ -615,6 +615,7 @@ public class LoanRestructuringService {
             if (journalResponseStatus != null && journalResponseStatus.is_posting_success()) {
                 successfulJournalTransactionIds.add(journalResponseStatus.getTransactionId());
             }
+            assert journalResponseStatus != null;
             log.info("LoanRestructuringService | processed loan restructuring journal posting successfully | {}", journalResponseStatus.getJournal_response_body());
         } catch (Exception e) {
             log.error("LoanRestructuringService | Error processing loan restructuring journal posting", e);
