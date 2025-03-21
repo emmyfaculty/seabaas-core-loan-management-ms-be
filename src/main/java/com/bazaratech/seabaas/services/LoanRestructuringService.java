@@ -13,14 +13,12 @@ import com.bazaratech.seabaas.dto.request.*;
 import com.bazaratech.seabaas.dto.response.*;
 import com.bazaratech.seabaas.enums.*;
 import com.bazaratech.seabaas.exceptions.*;
-import com.bazaratech.seabaas.model.lms.*;
 import com.bazaratech.seabaas.model.lms.ChargeAndTaxModel;
 import com.bazaratech.seabaas.model.lms.LoanAssetModel;
 import com.bazaratech.seabaas.model.lms.LoanModel;
 import com.bazaratech.seabaas.model.lms.LoanRepaymentScheduleModel;
 import com.bazaratech.seabaas.model.lms.LoanRequestModel;
 import com.bazaratech.seabaas.model.lms.LoanRestructuring;
-import com.bazaratech.seabaas.repository.lms.*;
 import com.bazaratech.seabaas.repository.lms.AdditionalFacilityDetailsRepo;
 import com.bazaratech.seabaas.repository.lms.LoanActivityRepository;
 import com.bazaratech.seabaas.repository.lms.LoanAssetRepository;
@@ -35,7 +33,6 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.RequiredArgsConstructor;
-import lombok.extern.slf4j.Slf4j;
 import org.modelmapper.ModelMapper;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
@@ -188,9 +185,8 @@ public class LoanRestructuringService {
         String token = CommonUtil.getCurrentUserToken();
         HttpServletRequest httpServletRequest = CommonUtil.getCurrentHttpServletRequest();
 
-        LoanModel existingLoan = loanRepository.findByLoanIdAndStatus(loanId, LoanStatus.DISBURSED).orElseThrow(
-                () -> new NotFoundException("Loan with loan id: " + loanId + " has not been disbursed"));
-
+        LoanModel existingLoan = loanRepository.findByLoanIdAndStatusIn(loanId, Arrays.asList(LoanStatus.DISBURSED, LoanStatus.EXPIRED)).orElseThrow(
+                () -> new NotFoundException("Loan with ID " + loanId + " is neither disbursed nor expired and cannot be processed."));
         RestructuringLoanResponseDto restructuringLoanResponseDto = buildRestructureLoanResponse(existingLoan, token);
 
         systemsAuditUtil.populateSuccessCall(auditLogPublisherService, ""
@@ -615,7 +611,7 @@ public class LoanRestructuringService {
             if (journalResponseStatus != null && journalResponseStatus.is_posting_success()) {
                 successfulJournalTransactionIds.add(journalResponseStatus.getTransactionId());
             }
-            log.info("LoanRestructuringService | processed loan restructuring journal posting successfully | {}", journalResponseStatus.getJournal_response_body());
+            log.info("LoanRestructuringService | processed loan restructuring journal posting successfully | {}", journalResponseStatus == null ? "" : journalResponseStatus.getJournal_response_body());
         } catch (Exception e) {
             log.error("LoanRestructuringService | Error processing loan restructuring journal posting", e);
             throw e;
