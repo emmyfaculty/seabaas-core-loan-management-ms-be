@@ -1345,6 +1345,41 @@ public class CommonUtil {
         };
     }
 
+    public boolean validatePortfolio(ProductResponseDto product, LoanDto loan, boolean updateBalance){
+        boolean isValidationSuccess = true;
+
+        BigDecimal portfolioLimit = extractPortfolioLimit(product);
+        if(portfolioLimit.equals(BigDecimal.ZERO)){
+            return isValidationSuccess;
+        }
+
+        log.info("The portfolio limit for product Id: {} is {}", product.getResponseData().getId(), portfolioLimit);
+
+        List<String> loanAccountNumbers = loanRepository.findAllLoanAccountNumbersByProductId(product.getResponseData().getId());
+
+        BigDecimal sumOfAllClearBalances = accountsRepository.getTotalClearBalance(loanAccountNumbers);
+        log.info("Total clear balances for this product id: {} is: {}", product.getResponseData().getId(), sumOfAllClearBalances);
+
+        if(sumOfAllClearBalances == null){
+            sumOfAllClearBalances = BigDecimal.ZERO;
+        }
+        if (updateBalance) {
+            BigDecimal amountToAdd = loan.getLoanRequestType().equals(LoanRequestType.RESTRUCTURING)
+                    ? loan.getDisburseAmount() : loan.getPrincipal();
+            sumOfAllClearBalances = sumOfAllClearBalances.add(amountToAdd);
+        }else{
+            sumOfAllClearBalances = sumOfAllClearBalances.add(loan.getPrincipal());
+        }
+        log.info("CommonUtil  | validatePortfolioLimit | Product ID: {} | Loan Request Type: {} | Set portfolio Limit: {} | Consumed portfolio: {}",
+                loan.getProductId(), loan.getLoanRequestType(), portfolioLimit,sumOfAllClearBalances);
+
+        if (portfolioLimit.compareTo(BigDecimal.ZERO) > 0 && sumOfAllClearBalances.compareTo(portfolioLimit) > 0) {
+            isValidationSuccess = false; // Portfolio limit exceeded
+        }
+
+        return isValidationSuccess;
+    }
+
     public boolean validatePortfolioLimit(ProductResponseDto product, LoanDto loan, boolean updateBalance) {
         boolean isValidationSuccess = true;
 
