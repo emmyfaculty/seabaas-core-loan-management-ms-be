@@ -281,4 +281,10 @@ public interface LoanModelInterface {
 
         String getAccountId();
         void setAccountId(String accountId);
+
+        String getLoanOriginatingStaff();
+        void setLoanOriginatingStaff(String loanOriginatingStaff);
+
+        String getLoanOriginatingBranch();
+        void setLoanOriginatingBranch(String loanOriginatingBranch);
 }
