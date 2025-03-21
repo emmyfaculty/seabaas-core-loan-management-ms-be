@@ -447,6 +447,12 @@ public class LoanModel implements LoanModelInterface, Serializable {
     @Column(name = "lm_penal_interest")
     private String penalInterest = "12";
 
+    @Column(name = "lm_originating_staff")
+    private String loanOriginatingStaff;
+
+    @Column(name = "lm_originating_branch")
+    private String loanOriginatingBranch;
+
 /*
     @JsonManagedReference
     @OneToMany(fetch = FetchType.EAGER,cascade= CascadeType.ALL,mappedBy = "loanId")
