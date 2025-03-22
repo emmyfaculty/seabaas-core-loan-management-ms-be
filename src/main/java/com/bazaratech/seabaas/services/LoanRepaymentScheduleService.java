@@ -704,7 +704,7 @@ public class LoanRepaymentScheduleService {
                     } else {
 
                         nextLoanSchedule.setPrincipal(roundBigDecimalAmount(installmentPrincipal));
-                        nextLoanSchedule.setInterest(installmentInterest);
+                        nextLoanSchedule.setInterest(roundBigDecimalAmount(installmentInterest));
                         nextLoanSchedule
                                 .setTotalAmount(roundBigDecimalAmount(installmentPrincipal.add(installmentInterest)));
 
@@ -746,7 +746,7 @@ public class LoanRepaymentScheduleService {
 
                 } else {
                     nextLoanSchedule.setPrincipal(roundBigDecimalAmount(installmentPrincipal));
-                    nextLoanSchedule.setInterest(installmentInterest);
+                    nextLoanSchedule.setInterest(roundBigDecimalAmount(installmentInterest));
                     nextLoanSchedule
                                 .setTotalAmount(roundBigDecimalAmount(installmentPrincipal.add(installmentInterest)));
                     nextLoanSchedule
@@ -1263,7 +1263,7 @@ public class LoanRepaymentScheduleService {
 
 
         if (interestRate != null && interestRate.compareTo(BigDecimal.ZERO) != 0) {
-            return interestRate.divide(denominator, 6, RoundingMode.HALF_UP);
+            return interestRate.divide(denominator, DECIMAL_RESOLUTION, RoundingMode.HALF_UP);
         }
 
         return BigDecimal.ZERO;
