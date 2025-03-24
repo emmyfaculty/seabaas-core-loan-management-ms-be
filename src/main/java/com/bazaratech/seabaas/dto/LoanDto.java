@@ -115,6 +115,9 @@ public class LoanDto {
     private UUID creditLineId;
     private Boolean skipCustomerKYCValidation = false;
 
+    private String loanOriginatingStaff;
+    private String loanOriginatingBranch;
+
     @Setter
     @Getter
     @JsonIgnoreProperties(ignoreUnknown = true)
