@@ -155,7 +155,8 @@ public class LoanDisbursementService {
                 ProductResponseDto productResponseDto = productDetails.retrieveProductDetails(loanRequest.getProductId());
 
                 LoanDto loanDto = modelMapper.map(loanRequest, LoanDto.class);
-                boolean isValidationSuccess = commonUtil.validatePortfolioLimit(productResponseDto, loanDto, true);
+//                boolean isValidationSuccess = commonUtil.validatePortfolioLimit(productResponseDto, loanDto, true);
+                boolean isValidationSuccess = commonUtil.validatePortfolio(productResponseDto, loanDto, true);
 
                 if (!isValidationSuccess) {
                     throw new BadRequestException("The booked loans exceed the portfolio limit. Please try with smaller principal amounts.");

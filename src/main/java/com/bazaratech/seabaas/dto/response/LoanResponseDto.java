@@ -102,4 +102,6 @@ public class LoanResponseDto {
     private String performanceCategoryName;
     private boolean isApplyDefaultProductFees;
     private String performanceCategoryGroup;
+    private String loanOriginatingStaff;
+    private String loanOriginatingBranch;
 }

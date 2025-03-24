@@ -198,7 +198,8 @@ public class LoanService {
             validateObligorLimit(request.getLoan(), token, !request.getLoan().getLoanRequestType().equals(LoanRequestType.RESTRUCTURING));
 
 
-            boolean isValidationSuccess = commonUtil.validatePortfolioLimit(product, request.getLoan(), false);
+//            boolean isValidationSuccess = commonUtil.validatePortfolioLimit(product, request.getLoan(), false);
+            boolean isValidationSuccess = commonUtil.validatePortfolio(product, request.getLoan(), false);
 
             if (!isValidationSuccess) {
                 throw new BadRequestException("The booked loans exceed the portfolio limit. Please try with smaller principal amounts.");
@@ -519,7 +520,8 @@ public class LoanService {
 
             validateObligorLimit(request.getLoan(), token, false);
 
-            boolean isValidationSuccess = commonUtil.validatePortfolioLimit(product, request.getLoan(), true);
+//            boolean isValidationSuccess = commonUtil.validatePortfolioLimit(product, request.getLoan(), true);
+            boolean isValidationSuccess = commonUtil.validatePortfolio(product, request.getLoan(), true);
 
             if (!isValidationSuccess) {
                 throw new BadRequestException("The Principal top-up amount has exceeded the portfolio limit. Please try with smaller principal amounts.");

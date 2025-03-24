@@ -697,10 +697,17 @@ public class LoanLiquidationService {
                 HttpStatus.FORBIDDEN);
     }
 
+//    private LoanModel getDisbursedLoan(UUID loanId) {
+//        return loanRepository.findByLoanIdAndStatus(loanId, LoanStatus.DISBURSED)
+//                .orElseThrow(() -> new LoanLiquidationException(
+//                        "Loan has not been disbursed and as such cannot be liquidated", HttpStatus.BAD_REQUEST));
+//    }
+
     private LoanModel getDisbursedLoan(UUID loanId) {
-        return loanRepository.findByLoanIdAndStatus(loanId, LoanStatus.DISBURSED)
+        return loanRepository.findByLoanIdAndStatusIn(loanId, Arrays.asList(LoanStatus.DISBURSED, LoanStatus.EXPIRED))
                 .orElseThrow(() -> new LoanLiquidationException(
-                        "Loan has not been disbursed and as such cannot be liquidated", HttpStatus.BAD_REQUEST));
+                        "Loan is neither disbursed nor expired and cannot be liquidated.",
+                        HttpStatus.BAD_REQUEST));
     }
 
     private LoanLiquidationModel getLoanLiquidationModel(UUID loanRequestId) {

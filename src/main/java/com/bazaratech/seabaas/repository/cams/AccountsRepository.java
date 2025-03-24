@@ -23,4 +23,7 @@ public interface AccountsRepository extends
             @Param("replicatedFrom") String replicatedFrom,
             @Param("branchCode") String branchCode);
 
+    @Query("SELECT COALESCE(SUM(a.clearBalance), 0) FROM Accounts a WHERE a.accountNo IN :loanAccounts")
+    BigDecimal getTotalClearBalance(@Param("loanAccounts") List<String> loanAccounts);
+
 }
