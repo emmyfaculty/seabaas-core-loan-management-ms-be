@@ -1362,6 +1362,8 @@ public class CommonUtil {
 
         if(sumOfAllClearBalances == null){
             sumOfAllClearBalances = BigDecimal.ZERO;
+        }else{
+            sumOfAllClearBalances = sumOfAllClearBalances.abs();
         }
         if (updateBalance) {
             BigDecimal amountToAdd = loan.getLoanRequestType().equals(LoanRequestType.RESTRUCTURING)
