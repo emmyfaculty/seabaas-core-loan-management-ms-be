@@ -1,6 +1,7 @@
 package com.bazaratech.seabaas.services;
 
 import com.bazaratech.seabaas.dto.request.RepaymentRequestDto;
+import com.bazaratech.seabaas.dto.request.SingleLoanRepaymentRequestDto;
 import com.bazaratech.seabaas.dto.request.TransactionJournalDto;
 import com.bazaratech.seabaas.dto.response.JournalResponseStatus;
 import com.bazaratech.seabaas.dto.response.ResponseBodyWrapperDto;
@@ -50,14 +51,11 @@ public class RepaymentDetailsService {
             if(response.is_posting_success()){
                 //trigger single repayment
                 triggerSingleRepayment(repaymentRequestDto.getLoanId());
-
+                return new ResponseBodyWrapperDto<>(createResponseStatusDto(), "Loan repayment processed successfully");
             }else{
                 log.error("RepaymentDetailsService | Journal posting failed: {}", response);
                 throw new InternalErrorException("Journal posting failed: " + response.getError_message());
             }
-            
-            return new ResponseBodyWrapperDto<>(createResponseStatusDto(), "");
-
         }catch (Exception e){
             throw new InternalErrorException("RepaymentDetailsService |Error processing repayment: " + e);
         }
@@ -65,6 +63,11 @@ public class RepaymentDetailsService {
     }
 
     private void triggerSingleRepayment(String loanId) {
+        try {
+            SingleLoanRepaymentRequestDto singleLoanRepaymentRequestDto = new SingleLoanRepaymentRequestDto(
+                    UUID.fromString(loanId), LocalDate.now()
+            );
+        }
     }
 
     private JournalResponseStatus postJournalEntry(TransactionJournalDto transactionJournalDto) {
