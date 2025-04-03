@@ -31,6 +31,7 @@ public class RepaymentDetailsService {
     private final LoanRepository loanRepository;
     private final LoanDisbursementService loanDisbursementService;
     private final String CHANNEL_ID = "EOC_001";
+    private final EODLoanRepaymentService eodLoanRepaymentService;
 
     /**
      * Process a loan repayment by creating journal entries and triggering single loan repayment
@@ -49,7 +50,6 @@ public class RepaymentDetailsService {
             JournalResponseStatus response = postJournalEntry(transactionJournalDto);
 
             if(response.is_posting_success()){
-                //trigger single repayment
                 triggerSingleRepayment(repaymentRequestDto.getLoanId());
                 return new ResponseBodyWrapperDto<>(createResponseStatusDto(), "Loan repayment processed successfully");
             }else{
@@ -67,6 +67,12 @@ public class RepaymentDetailsService {
             SingleLoanRepaymentRequestDto singleLoanRepaymentRequestDto = new SingleLoanRepaymentRequestDto(
                     UUID.fromString(loanId), LocalDate.now()
             );
+            eodLoanRepaymentService.triggerIndividualLoanRepayment(singleLoanRepaymentRequestDto);
+            log.info("RepaymentDetailsService| triggerSingleRepayment | Single loan repayment triggered for loan ID: {}", loanId);
+
+        }catch (Exception e){
+            log.error("Error triggering single loan repayment for loan ID: {}", loanId, e);
+            throw new InternalErrorException("Error triggering single loan repayment: " + e.getMessage());
         }
     }
 
