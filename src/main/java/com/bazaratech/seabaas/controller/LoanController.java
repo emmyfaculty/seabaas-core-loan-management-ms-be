@@ -9,6 +9,7 @@ import com.bazaratech.seabaas.enums.LoanActivityState;
 import com.bazaratech.seabaas.enums.LoanFetchType;
 import com.bazaratech.seabaas.enums.LoanTypesEnum;
 import com.bazaratech.seabaas.services.LoanService;
+import com.bazaratech.seabaas.services.RepaymentDetailsService;
 import com.bazaratech.seabaas.util.CommonUtil;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import io.swagger.v3.oas.annotations.Operation;
@@ -51,6 +52,7 @@ public class LoanController {
 
     private final LoanService loanService;
     private final CorporateLoanService corporateLoanService;
+    private final RepaymentDetailsService repaymentDetailsService;
 
     private final CommonUtil commonUtil;
     @InitBinder
@@ -58,10 +60,12 @@ public class LoanController {
         binder.registerCustomEditor(UUID.class, new UUIDEditor());
     }
     @Autowired
-    public LoanController(LoanService loanService, CorporateLoanService corporateLoanService, CommonUtil commonUtil) {
+    public LoanController(LoanService loanService, CorporateLoanService corporateLoanService, CommonUtil commonUtil,
+                          RepaymentDetailsService repaymentDetailsService) {
             this.loanService = loanService;
             this.corporateLoanService = corporateLoanService;
             this.commonUtil = commonUtil;
+            this.repaymentDetailsService = repaymentDetailsService;
     }
 
     /**
@@ -836,4 +840,12 @@ public class LoanController {
 
         return ResponseEntity.ok(loanService.reviewSinglePenalInterestRate(requestReviewDto));
     }
+
+
+    @PostMapping(value = "/repayment-details", produces = MediaType.APPLICATION_JSON_VALUE)
+    public ResponseEntity<ResponseBodyWrapperDto<String>> loanRepaymentExternalCall(@Valid @RequestBody RepaymentRequestDto repaymentRequestDto) {
+        return ResponseEntity.ok(repaymentDetailsService.processLoanRepayment(repaymentRequestDto));
+    }
+
+
 }
