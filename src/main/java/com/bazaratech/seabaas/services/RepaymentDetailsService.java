@@ -45,6 +45,8 @@ public class RepaymentDetailsService {
         LoanModel loan = null;
         try {
 
+            log.info("Inside processLoanRepayment | Request payload: {}", objectMapper.writeValueAsString(repaymentRequestDto));
+
             loan = fetchLoanDetails(repaymentRequestDto.getLoanId());
             TransactionJournalDto transactionJournalDto = createJournalEntry(repaymentRequestDto, loan);
             log.info("RepaymentDetailsService | transaction journal request payload | {}",
