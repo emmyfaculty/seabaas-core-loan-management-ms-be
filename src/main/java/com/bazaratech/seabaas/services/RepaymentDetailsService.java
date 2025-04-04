@@ -61,7 +61,7 @@ public class RepaymentDetailsService {
                 throw new InternalErrorException("Journal posting failed: " + response.getError_message());
             }
         }catch (Exception e){
-            throw new InternalErrorException("RepaymentDetailsService |Error processing repayment: " + e);
+            throw new InternalErrorException("RepaymentDetailsService |Error processing repayment: " + e.getMessage());
         }
     }
 
