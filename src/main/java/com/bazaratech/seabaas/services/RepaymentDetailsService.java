@@ -10,6 +10,7 @@ import com.bazaratech.seabaas.exceptions.BadRequestException;
 import com.bazaratech.seabaas.exceptions.InternalErrorException;
 import com.bazaratech.seabaas.model.lms.LoanModel;
 import com.bazaratech.seabaas.repository.lms.LoanRepository;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
 
 import lombok.extern.slf4j.Slf4j;
@@ -32,6 +33,7 @@ public class RepaymentDetailsService {
     private final LoanDisbursementService loanDisbursementService;
     private final String CHANNEL_ID = "EOC_001";
     private final EODLoanRepaymentService eodLoanRepaymentService;
+    private final ObjectMapper objectMapper;
 
     /**
      * Process a loan repayment by creating journal entries and triggering single loan repayment
@@ -46,7 +48,7 @@ public class RepaymentDetailsService {
             loan = fetchLoanDetails(repaymentRequestDto.getLoanId());
             TransactionJournalDto transactionJournalDto = createJournalEntry(repaymentRequestDto, loan);
             log.info("RepaymentDetailsService | transaction journal request payload | {}",
-                   transactionJournalDto);
+                   objectMapper.writeValueAsString(transactionJournalDto));
             JournalResponseStatus response = postJournalEntry(transactionJournalDto);
 
             if(response.is_posting_success()){
@@ -59,7 +61,6 @@ public class RepaymentDetailsService {
         }catch (Exception e){
             throw new InternalErrorException("RepaymentDetailsService |Error processing repayment: " + e);
         }
-
     }
 
     private void triggerSingleRepayment(String loanId) {
