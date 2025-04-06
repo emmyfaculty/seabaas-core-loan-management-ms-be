@@ -1,5 +1,7 @@
 package com.bazaratech.seabaas.services;
 
+import com.bazaratech.seabaas.client.product.RetrieveProductCreditFactoryDetails;
+import com.bazaratech.seabaas.dto.ProductResponseDto;
 import com.bazaratech.seabaas.dto.request.RepaymentRequestDto;
 import com.bazaratech.seabaas.dto.request.SingleLoanRepaymentRequestDto;
 import com.bazaratech.seabaas.dto.request.TransactionJournalDto;
@@ -8,6 +10,7 @@ import com.bazaratech.seabaas.dto.response.ResponseBodyWrapperDto;
 import com.bazaratech.seabaas.dto.response.ResponseStatusDto;
 import com.bazaratech.seabaas.exceptions.BadRequestException;
 import com.bazaratech.seabaas.exceptions.InternalErrorException;
+import com.bazaratech.seabaas.exceptions.NotFoundException;
 import com.bazaratech.seabaas.model.lms.LoanModel;
 import com.bazaratech.seabaas.repository.lms.LoanRepository;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -34,6 +37,7 @@ public class RepaymentDetailsService {
     private final String CHANNEL_ID = "EOC_001";
     private final EODLoanRepaymentService eodLoanRepaymentService;
     private final ObjectMapper objectMapper;
+    private final RetrieveProductCreditFactoryDetails productDetails;
 
     /**
      * Process a loan repayment by creating journal entries and triggering single loan repayment
@@ -42,12 +46,17 @@ public class RepaymentDetailsService {
      * @return Response with status and message
      */
     public ResponseBodyWrapperDto<String> processLoanRepayment(RepaymentRequestDto repaymentRequestDto){
-        LoanModel loan = null;
-        try {
 
+        try {
             log.info("Inside processLoanRepayment | Request payload: {}", objectMapper.writeValueAsString(repaymentRequestDto));
 
-            loan = fetchLoanDetails(repaymentRequestDto.getLoanId());
+            //Todo: Save the request payload to database.
+            //Todo: Fetch loan by loan account
+
+
+            LoanModel loan  = fetchLoanDetails(repaymentRequestDto.getLoanAccount());
+
+            ProductResponseDto productResponseDto = productDetails.retrieveProductDetails(loan.getProductId());
             TransactionJournalDto transactionJournalDto = createJournalEntry(repaymentRequestDto, loan);
             log.info("RepaymentDetailsService | transaction journal request payload | {}",
                    objectMapper.writeValueAsString(transactionJournalDto));
@@ -90,24 +99,27 @@ public class RepaymentDetailsService {
             throw e;
         }
     }
-    private LoanModel fetchLoanDetails(String loanId) {
-        return loanRepository.findByLoanId(UUID.fromString(loanId))
-                .orElseThrow(() -> new BadRequestException("Loan not found with Id::" + loanId));
+    private LoanModel fetchLoanDetails(String loanAccountNumber) {
+        return loanRepository.findByLoanAccount(loanAccountNumber)
+                .orElseThrow(() -> new NotFoundException("No loan record with loan account number: " + loanAccountNumber + " found"));
     }
 
     private TransactionJournalDto createJournalEntry(RepaymentRequestDto repaymentRequestDto, LoanModel loan) {
 
+        //DebitAccount is defaultDisbursementAccount from product object
         TransactionJournalDto.DebitEntries debitEntries = TransactionJournalDto.DebitEntries.builder()
                 .debitAccountNumber(repaymentRequestDto.getDebitAccount())
                 .debitNarration(String.format("Repayment - Loan %s", repaymentRequestDto.getLoanAccount()))
                 .debitAmount(repaymentRequestDto.getAmountFunded())
                 .build();
 
+        //credit account is the repayment account from the loan object
         TransactionJournalDto.CreditEntries creditEntries = TransactionJournalDto.CreditEntries.builder()
                 .creditAccountNumber(repaymentRequestDto.getRepaymentAccount())
                 .creditNarration(String.format("Loan Repayment - %s", repaymentRequestDto.getLoanAccount()))
                 .creditAmount(repaymentRequestDto.getAmountFunded())
                 .build();
+        //transactionCategory should be System induced SI
         return TransactionJournalDto.builder()
                 .requestId(UUID.randomUUID().toString())
                 .initiatedBy(SYSTEM_NAME)
