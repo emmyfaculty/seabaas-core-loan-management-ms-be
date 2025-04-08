@@ -14,17 +14,21 @@ import java.math.BigDecimal;
 @JsonIgnoreProperties(ignoreUnknown = true)
 public class RepaymentRequestDto {
 
-    @NotNull(message = "Repayment Account cannot be null")
+    @NotNull(message = "Request Id cannot be null")
+    private String requestId;
+
     private String repaymentAccount;
 
     @NotNull(message = "Amount to fund cannot be null")
     private BigDecimal amountFunded;
 
-    @NotNull(message = "Debit Account cannot be null")
     private String debitAccount;
 
     @NotNull(message = "Loan Account cannot be null")
     private String loanAccount;
 
     private String loanId;
+
+    private String scheduleId;
+
 }
