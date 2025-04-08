@@ -187,7 +187,6 @@ public class EODLoanRepaymentService {
                                         List<LoanRepaymentScheduleModel> dueLoanRepaymentForLoanId = entry.getValue();
 
                                         for (LoanRepaymentScheduleModel dueLoanRepayment : dueLoanRepaymentForLoanId) {
-                                                ResponseEntity<AccountRetrieverResponseDto> accountDetails = null;
                                                 log.info("Inside dueLoanRepaymentForLoanId for the second loop to pick single schedule");
 
                                                 boolean executorIsLast = isLast || (dueLoanRepayments.size() - (count[0] + 1) == 0 && dueLoanRepayments.size() > 1);
@@ -203,10 +202,10 @@ public class EODLoanRepaymentService {
                                                                         dueLoanRepayment.getId()));
                                                         }
 
-                                                        accountDetails = getAccountDetail(loan, CommonUtil.prependBearerToAccessToken(
-                                                                token), dueLoanRepayment);
-
-                                                        if(accountDetails == null) continue;
+                                                        ResponseEntity<AccountRetrieverResponseDto> accountDetails = accountRetrieverClient
+                                                                .fetchAccountDetails(loan.getRepaymentAcct(),
+                                                                        CommonUtil.prependBearerToAccessToken(
+                                                                                token));
 
                                                         RepaymentProcessingResult repaymentResult = processRepayment(
                                                                 dueLoanRepayment, token, accountDetails, inMemoryProductCache, eodRunTriggerDto.getCobDate());
@@ -414,14 +413,18 @@ public class EODLoanRepaymentService {
                                 .build();
 
                 if (schedule.getPaymentStatus() != LoanRepaymentStatus.PAID) {
+                        BigDecimal totalPaid = schedule.getTotalAmountPaid() != null ? schedule.getTotalAmountPaid() : BigDecimal.ZERO;
+                        BigDecimal totalAmount = schedule.getTotalAmount() != null ? schedule.getTotalAmount() : BigDecimal.ZERO;
+                   if (totalPaid.compareTo(totalAmount) < 0) {
+                           log.info("Continue processing. | totalAmountPaid:: {}  | totalAmount:: {}",
+                                   totalPaid, totalAmount);
 
-//                        if (accountDetails == null || accountDetails.getBody() == null
-//                                        || accountDetails.getBody().getValue() == null) {
-//
-//                                throw new LoanRepaymentException(
-//                                                String.format("Repayment Account %s for Loan Account: %s not found",
-//                                                                loan.getRepaymentAcct(), loan.getLoanAccount()));
-//                        }
+                        if (accountDetails == null || accountDetails.getBody() == null
+                                        || accountDetails.getBody().getValue() == null) {
+                                throw new LoanRepaymentException(
+                                                String.format("Repayment Account %s for Loan Account: %s not found",
+                                                                loan.getRepaymentAcct(), loan.getLoanAccount()));
+                        }
 
                         AccountRetrieverResponseDto.AccountValue account = accountDetails.getBody().getValue();
 
@@ -446,10 +449,10 @@ public class EODLoanRepaymentService {
                                 totalAmountPaid = schedule.getPrincipalPaid();
                                 schedule.setTotalAmountPaid(totalAmountPaid);
                         }
-                        if(schedule.getPenaltyPaid() != null) {
-                                totalAmountPaid = totalAmountPaid.add(schedule.getPenaltyPaid());
-                                schedule.setTotalAmountPaid(totalAmountPaid);
-                        }
+//                        if(schedule.getPenaltyPaid() != null) {
+//                                totalAmountPaid = totalAmountPaid.add(schedule.getPenaltyPaid());
+//                                schedule.setTotalAmountPaid(totalAmountPaid);
+//                        }
 
                         BigDecimal totalOwed = schedule.getTotalAmount().subtract(totalAmountPaid);
 
@@ -977,6 +980,9 @@ public class EODLoanRepaymentService {
                                         loanRepaymentScheduleRepository.save(schedule);
                                 }*/
                         }
+                   } else {
+                           log.warn("Total amount paid is greater than or equal to the total amount.");
+                   }
                 }
                 return repaymentResult;
         }
