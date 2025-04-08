@@ -12,7 +12,9 @@ import com.bazaratech.seabaas.exceptions.BadRequestException;
 import com.bazaratech.seabaas.exceptions.InternalErrorException;
 import com.bazaratech.seabaas.exceptions.NotFoundException;
 import com.bazaratech.seabaas.model.lms.LoanModel;
+import com.bazaratech.seabaas.model.lms.RepaymentDetailsModel;
 import com.bazaratech.seabaas.repository.lms.LoanRepository;
+import com.bazaratech.seabaas.repository.lms.RepaymentDetailsRepository;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
 
@@ -20,6 +22,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -38,6 +41,7 @@ public class RepaymentDetailsService {
     private final EODLoanRepaymentService eodLoanRepaymentService;
     private final ObjectMapper objectMapper;
     private final RetrieveProductCreditFactoryDetails productDetails;
+    private final RepaymentDetailsRepository repaymentDetailsRepository;
 
     /**
      * Process a loan repayment by creating journal entries and triggering single loan repayment
@@ -53,19 +57,43 @@ public class RepaymentDetailsService {
             //Todo: Save the request payload to database.
             //Todo: Fetch loan by loan account
 
+            if(repaymentDetailsRepository.existsByRequestId(repaymentRequestDto.getRequestId())){
+                log.info("RepaymentDetailsService | Request with ID {} already exists", repaymentRequestDto.getRequestId());
+                throw new BadRequestException("Duplicate request ID. A request with this ID has already been processed.");
+            }
+
+            // Save the request payload to database
+            RepaymentDetailsModel repaymentRequest = RepaymentDetailsModel.builder()
+                    .requestId(repaymentRequestDto.getRequestId())
+                    .repaymentAccount(repaymentRequestDto.getRepaymentAccount())
+                    .amountFunded(repaymentRequestDto.getAmountFunded())
+                    .debitAccount(repaymentRequestDto.getDebitAccount())
+                    .loanAccount(repaymentRequestDto.getLoanAccount())
+                    .loanId(repaymentRequestDto.getLoanId())
+                    .scheduleId(repaymentRequestDto.getScheduleId())
+                    .status("INITIATED")
+                    .build();
+            repaymentDetailsRepository.save(repaymentRequest);
+            log.info("RepaymentDetailsService | Saved repayment request with ID: {}", repaymentRequest.getRequestId());
 
             LoanModel loan  = fetchLoanDetails(repaymentRequestDto.getLoanAccount());
 
             ProductResponseDto productResponseDto = productDetails.retrieveProductDetails(loan.getProductId());
-            TransactionJournalDto transactionJournalDto = createJournalEntry(repaymentRequestDto, loan);
+            TransactionJournalDto transactionJournalDto = createJournalEntry(repaymentRequestDto, loan, productResponseDto);
             log.info("RepaymentDetailsService | transaction journal request payload | {}",
                    objectMapper.writeValueAsString(transactionJournalDto));
             JournalResponseStatus response = postJournalEntry(transactionJournalDto);
 
             if(response.is_posting_success()){
+                repaymentRequest.setStatus("PROCESSED");
+                repaymentRequest.setProcessedDate(LocalDateTime.now());
+                repaymentDetailsRepository.save(repaymentRequest);
+
                 triggerSingleRepayment(repaymentRequestDto.getLoanId());
                 return new ResponseBodyWrapperDto<>(createResponseStatusDto(), "Loan repayment processed successfully");
             }else{
+                repaymentRequest.setStatus("FAILED");
+                repaymentDetailsRepository.save(repaymentRequest);
                 log.error("RepaymentDetailsService | Journal posting failed: {}", response);
                 throw new InternalErrorException("Journal posting failed: " + response.getError_message());
             }
@@ -104,18 +132,19 @@ public class RepaymentDetailsService {
                 .orElseThrow(() -> new NotFoundException("No loan record with loan account number: " + loanAccountNumber + " found"));
     }
 
-    private TransactionJournalDto createJournalEntry(RepaymentRequestDto repaymentRequestDto, LoanModel loan) {
+    private TransactionJournalDto createJournalEntry(RepaymentRequestDto repaymentRequestDto, LoanModel loan,
+                                                     ProductResponseDto productResponseDto) {
 
         //DebitAccount is defaultDisbursementAccount from product object
         TransactionJournalDto.DebitEntries debitEntries = TransactionJournalDto.DebitEntries.builder()
-                .debitAccountNumber(repaymentRequestDto.getDebitAccount())
+                .debitAccountNumber(productResponseDto.getResponseData().getDefaultDisbursementAccount())
                 .debitNarration(String.format("Repayment - Loan %s", repaymentRequestDto.getLoanAccount()))
                 .debitAmount(repaymentRequestDto.getAmountFunded())
                 .build();
 
         //credit account is the repayment account from the loan object
         TransactionJournalDto.CreditEntries creditEntries = TransactionJournalDto.CreditEntries.builder()
-                .creditAccountNumber(repaymentRequestDto.getRepaymentAccount())
+                .creditAccountNumber(loan.getRepaymentAcct())
                 .creditNarration(String.format("Loan Repayment - %s", repaymentRequestDto.getLoanAccount()))
                 .creditAmount(repaymentRequestDto.getAmountFunded())
                 .build();
@@ -124,7 +153,7 @@ public class RepaymentDetailsService {
                 .requestId(UUID.randomUUID().toString())
                 .initiatedBy(SYSTEM_NAME)
                 .approvedBy(SYSTEM_NAME)
-                .transactionCategory(TRANSACTION_CATEGORY)
+                .transactionCategory(TRANSACTION_CATEGORY_SYSTEM)
                 .transactionSource(TRANSACTION_SOURCE)
                 .transactionSubSource(TRANSACTION_SUBSOURCE)
                 .initiatedByBranchCode(loan.getInitiatorBranch())
