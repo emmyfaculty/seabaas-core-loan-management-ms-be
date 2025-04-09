@@ -1,6 +1,7 @@
 package com.bazaratech.seabaas.services;
 
 import com.bazaratech.seabaas.client.product.RetrieveProductCreditFactoryDetails;
+import com.bazaratech.seabaas.dto.AccountingEntryDto;
 import com.bazaratech.seabaas.dto.ProductResponseDto;
 import com.bazaratech.seabaas.dto.request.RepaymentRequestDto;
 import com.bazaratech.seabaas.dto.request.SingleLoanRepaymentRequestDto;
@@ -8,6 +9,7 @@ import com.bazaratech.seabaas.dto.request.TransactionJournalDto;
 import com.bazaratech.seabaas.dto.response.JournalResponseStatus;
 import com.bazaratech.seabaas.dto.response.ResponseBodyWrapperDto;
 import com.bazaratech.seabaas.dto.response.ResponseStatusDto;
+import com.bazaratech.seabaas.enums.AccountEventEnum;
 import com.bazaratech.seabaas.exceptions.BadRequestException;
 import com.bazaratech.seabaas.exceptions.InternalErrorException;
 import com.bazaratech.seabaas.exceptions.NotFoundException;
@@ -15,6 +17,7 @@ import com.bazaratech.seabaas.model.lms.LoanModel;
 import com.bazaratech.seabaas.model.lms.RepaymentDetailsModel;
 import com.bazaratech.seabaas.repository.lms.LoanRepository;
 import com.bazaratech.seabaas.repository.lms.RepaymentDetailsRepository;
+import com.bazaratech.seabaas.util.CommonUtil;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
 
@@ -23,11 +26,13 @@ import org.springframework.stereotype.Service;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
 
+import static com.bazaratech.seabaas.util.CommonUtil.roundBigDecimalAmount;
 import static com.bazaratech.seabaas.util.Constants.*;
 import static com.bazaratech.seabaas.util.DateTimeUtil.getUTCDateTimeStampAt2AM;
 
@@ -78,8 +83,7 @@ public class RepaymentDetailsService {
 
             LoanModel loan  = fetchLoanDetails(repaymentRequestDto.getLoanAccount());
 
-            ProductResponseDto productResponseDto = productDetails.retrieveProductDetails(loan.getProductId());
-            TransactionJournalDto transactionJournalDto = createJournalEntry(repaymentRequestDto, loan, productResponseDto);
+            TransactionJournalDto transactionJournalDto = createJournalEntry(repaymentRequestDto, loan);
             log.info("RepaymentDetailsService | transaction journal request payload | {}",
                    objectMapper.writeValueAsString(transactionJournalDto));
             JournalResponseStatus response = postJournalEntry(transactionJournalDto);
@@ -132,15 +136,32 @@ public class RepaymentDetailsService {
                 .orElseThrow(() -> new NotFoundException("No loan record with loan account number: " + loanAccountNumber + " found"));
     }
 
-    private TransactionJournalDto createJournalEntry(RepaymentRequestDto repaymentRequestDto, LoanModel loan,
-                                                     ProductResponseDto productResponseDto) {
+    private TransactionJournalDto createJournalEntry(RepaymentRequestDto repaymentRequestDto, LoanModel loan) {
+        List<TransactionJournalDto.DebitEntries> debitEntries = new ArrayList<>();
+
+        ProductResponseDto productResponseDto = productDetails.retrieveProductDetails(loan.getProductId());
+        Optional<AccountingEntryDto> accountingEntryOptional = CommonUtil.findAccountingEntryByEventName(
+                productResponseDto.getResponseData().getAccountingEntries(),
+                AccountEventEnum.DefaultDisbursementAccount);
+        if (accountingEntryOptional.isEmpty()) {
+            log.error("DefaultDisbursementAccount Accounting entry not found");
+            throw new BadRequestException("DefaultDisbursementAccount Accounting entry not found");
+        }
+        AccountingEntryDto accountingEntry = accountingEntryOptional.get();
 
         //DebitAccount is defaultDisbursementAccount from product object
-        TransactionJournalDto.DebitEntries debitEntries = TransactionJournalDto.DebitEntries.builder()
-                .debitAccountNumber(productResponseDto.getResponseData().getDefaultDisbursementAccount())
-                .debitNarration(String.format("Repayment - Loan %s", repaymentRequestDto.getLoanAccount()))
-                .debitAmount(repaymentRequestDto.getAmountFunded())
-                .build();
+        accountingEntry.getAccountingEntryLedgers().forEach(ledger -> {
+            if (ledger.getType().equalsIgnoreCase("Credit")) {
+                TransactionJournalDto.DebitEntries debitEntry = TransactionJournalDto.DebitEntries.builder()
+                        .debitAccountNumber(ledger.getAccountNumber())
+                        .debitNarration(String.format("%s - Default Disbursement - Loan Product: %s - Loan Ref: %s",
+                                AccountEventEnum.DefaultDisbursementAccount, loan.getProductName(),
+                                loan.getLoanAccount()))
+                        .debitAmount(repaymentRequestDto.getAmountFunded())
+                        .build();
+                debitEntries.add(debitEntry);
+            }
+        });
 
         //credit account is the repayment account from the loan object
         TransactionJournalDto.CreditEntries creditEntries = TransactionJournalDto.CreditEntries.builder()
@@ -168,7 +189,7 @@ public class RepaymentDetailsService {
                 .isCrossCurrency(false)
                 .channelId(CHANNEL_ID)
                 .creditEntries(List.of(creditEntries))
-                .debitEntries(List.of(debitEntries))
+                .debitEntries(debitEntries)
                 .build();
     }
 
