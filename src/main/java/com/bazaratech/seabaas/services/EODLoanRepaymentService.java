@@ -26,13 +26,16 @@ import com.bazaratech.seabaas.exceptions.LoanRepaymentException;
 import com.bazaratech.seabaas.model.lms.EODRepaymentRecordModel;
 import com.bazaratech.seabaas.model.lms.LoanModel;
 import com.bazaratech.seabaas.model.lms.LoanRepaymentScheduleModel;
+import com.bazaratech.seabaas.model.lms.OverPaymentScheduleModel;
 import com.bazaratech.seabaas.repository.lms.EODRepaymentRecordRepository;
 import com.bazaratech.seabaas.repository.lms.LoanRepaymentScheduleRepository;
 import com.bazaratech.seabaas.repository.lms.LoanRepository;
+import com.bazaratech.seabaas.repository.lms.OverPaymentScheduleRepository;
 import com.bazaratech.seabaas.services.model.RepaymentProcessingResult;
 import com.bazaratech.seabaas.services.model.RepaymentTransactionProcessingResult;
 import com.bazaratech.seabaas.util.Constants;
 import com.bazaratech.seabaas.util.LoggerUtil;
+import lombok.SneakyThrows;
 import org.apache.commons.lang.StringUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -98,6 +101,7 @@ public class EODLoanRepaymentService {
         private final ChargeDetailRetriever chargeDetailsRetriever;
         private final ObjectMapper objectMapper;
         private final KafkaProducerService kafkaProducer;
+        private final OverPaymentScheduleRepository overPaymentScheduleRepository;
 
         private final String CHANNEL_ID = "EOC_001";
 
@@ -124,7 +128,8 @@ public class EODLoanRepaymentService {
                                        LoanRepaymentScheduleRepository loanRepaymentScheduleRepository,
                                        CustomerProfileRetrieverService customerProfileRetrieverService,
                                        TaxDetailRetriever taxDetailRetriever, ChargeDetailRetriever chargeDetailsRetriever, KafkaProducerService kafkaProducer,
-                                       LienManagementService lienManagementService) {
+                                       LienManagementService lienManagementService,
+                                       OverPaymentScheduleRepository overPaymentScheduleRepository) {
                 this.eodRecordRepository = eodRecordRepository;
                 this.loanRepository = loanRepository;
                 this.loanDisbursementService = loanDisbursementService;
@@ -140,6 +145,7 @@ public class EODLoanRepaymentService {
                 this.customerProfileRetrieverService = customerProfileRetrieverService;
                 this.kafkaProducer = kafkaProducer;
                 this.lienManagementService = lienManagementService;
+                this.overPaymentScheduleRepository = overPaymentScheduleRepository;
         }
 
         public void processEODForDueRepayments(List<LoanRepaymentScheduleModel> dueLoanRepayments,
@@ -415,8 +421,9 @@ public class EODLoanRepaymentService {
                 if (schedule.getPaymentStatus() != LoanRepaymentStatus.PAID) {
                         BigDecimal totalPaid = schedule.getTotalAmountPaid() != null ? schedule.getTotalAmountPaid() : BigDecimal.ZERO;
                         BigDecimal totalAmount = schedule.getTotalAmount() != null ? schedule.getTotalAmount() : BigDecimal.ZERO;
+
                    if (totalPaid.compareTo(totalAmount) < 0) {
-                           log.info("Continue processing. | totalAmountPaid:: {}  | totalAmount:: {}",
+                           log.info("Total amount paid should be less than total amount. | totalAmountPaid:: {}  | totalAmount:: {}",
                                    totalPaid, totalAmount);
 
                         if (accountDetails == null || accountDetails.getBody() == null
@@ -936,7 +943,8 @@ public class EODLoanRepaymentService {
 
                                                         //This means only penalty was taken
                                                 } else if (penaltyPaid.compareTo(BigDecimal.ZERO) > 0) {
-                                                        schedule.setTotalAmountPaid(schedule.getTotalAmountPaid() != null ? schedule.getTotalAmountPaid().add(schedule.getPenaltyPaid()) : schedule.getPenaltyPaid());
+//                                                        schedule.setTotalAmountPaid(schedule.getTotalAmountPaid() != null ? schedule.getTotalAmountPaid().add(schedule.getPenaltyPaid()) : schedule.getPenaltyPaid());
+                                                        schedule.setPenaltyPaid(penaltyPaid);
 
                                                 }
 
@@ -981,7 +989,20 @@ public class EODLoanRepaymentService {
                                 }*/
                         }
                    } else {
-                           log.warn("Total amount paid is greater than or equal to the total amount.");
+                           OverPaymentScheduleModel overPaymentScheduleModel = OverPaymentScheduleModel.builder()
+                                   .scheduleId(schedule.getId())
+                                   .loanId(schedule.getLoanId())
+                                   .totalAmount(totalAmount)
+                                   .totalAmountPaid(totalPaid)
+                                   .paymentStatus(schedule.getPaymentStatus())
+                                   .createdAt(LocalDateTime.now())
+                                   .build();
+                           overPaymentScheduleRepository.save(overPaymentScheduleModel);
+                           repaymentResult.setStatus(EODStatusEnum.Not_Processed);
+                           repaymentResult.setTotalRepaymentAmount(schedule.getTotalAmount());
+                           repaymentResult.appendMessage(String.format(
+                                   "Total amount paid is greater or equal total amount| Total amount %s | Total amount paid %.2f",
+                                   totalAmount, totalPaid));
                    }
                 }
                 return repaymentResult;
@@ -1092,14 +1113,12 @@ public class EODLoanRepaymentService {
         }
 
 
+        @SneakyThrows
         private void placeLiensForLoanOutstanding(BigDecimal outstandingAmount, LocalDate cobDate, LoanModel loan, LoanRepaymentScheduleModel schedule) {
 
-                if(schedule.getLienId() == null) {
+                log.info("Inside placeLiensForLoanOutstanding | Lien amount :: {}", outstandingAmount);
 
-                        String branchCode = loan.getRelationshipOfficerBranch() != null ?
-                                loan.getRelationshipOfficerBranch()  :
-                                loan.getReviewerBranch() != null ?
-                                        loan.getReviewerBranch()  : "HQ" ;
+                if(schedule.getLienId() == null) {
 
                         PlaceLienRequestDto placeLienRequestDto = PlaceLienRequestDto.builder()
                                 .accountNo(loan.getRepaymentAcct())
@@ -1110,8 +1129,13 @@ public class EODLoanRepaymentService {
                                 .branchCode("HQ")
                                 .build();
 
+                        log.info("placeLiensForLoanOutstanding | Lien placement request dto :: " + objectMapper.writeValueAsString(placeLienRequestDto));
+
 
                         PlaceLienResponseDto placeLienResponseDto =  lienManagementService.placeLien(placeLienRequestDto, schedule);
+
+                        log.info("placeLiensForLoanOutstanding | Lien placement response dto :: " + objectMapper.writeValueAsString(placeLienResponseDto));
+
 
                         if(placeLienResponseDto != null) {
                                 if(placeLienResponseDto.isSuccess()) {
