@@ -67,6 +67,5 @@ public class ProductResponseDto {
         private ProductEligibilityCriteriaDto productEligibilityCriteria;
         @JsonProperty("chargeAndTaxResponse")
         private ChargeAndTaxResponse chargeAndTaxResponse;
-        private String defaultDisbursementAccount;
     }
 }
