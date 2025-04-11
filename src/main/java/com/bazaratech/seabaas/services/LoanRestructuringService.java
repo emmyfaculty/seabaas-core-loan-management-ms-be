@@ -117,8 +117,8 @@ public class LoanRestructuringService {
                         HttpStatus.BAD_REQUEST);
             }
 
-            LoanModel oldLoan = loanRepository.findByLoanIdAndStatus(request.getLoanId(), LoanStatus.DISBURSED)
-                    .orElseThrow(() -> new LoanRestructuringException("Loan has not been disbursed yet",
+            LoanModel oldLoan = loanRepository.findByLoanIdAndStatusIn(request.getLoanId(), Arrays.asList(LoanStatus.DISBURSED, LoanStatus.EXPIRED))
+                    .orElseThrow(() -> new LoanRestructuringException("Loan is neither disbursed nor expired and cannot be liquidated.",
                             HttpStatus.BAD_REQUEST));
 
             LoanOutstandingBalanceDto loanOutstandingBalanceDto = loanOutstandingBalanceCalculator.calculate(oldLoan, true);
@@ -229,7 +229,7 @@ public class LoanRestructuringService {
                     .orElseThrow(
                             () -> new LoanRestructuringException("Loan cannot be restructured", HttpStatus.BAD_REQUEST));
 
-            LoanModel oldLoan = loanRepository.findByLoanIdAndStatus(loanRestructuring.getOldLoanId(), LoanStatus.DISBURSED)
+            LoanModel oldLoan = loanRepository.findByLoanIdAndStatusIn(loanRestructuring.getOldLoanId(), Arrays.asList(LoanStatus.DISBURSED, LoanStatus.EXPIRED))
                     .orElseThrow(() -> new LoanRestructuringException(
                             "Loan cannot be restructured. Kindly check loan status.", HttpStatus.BAD_REQUEST));
 
