@@ -93,7 +93,7 @@ public class RepaymentDetailsService {
                 repaymentRequest.setProcessedDate(LocalDateTime.now());
                 repaymentDetailsRepository.save(repaymentRequest);
 
-                triggerSingleRepayment(repaymentRequestDto.getLoanId());
+                triggerSingleRepayment(String.valueOf(loan.getLoanId()));
                 return new ResponseBodyWrapperDto<>(createResponseStatusDto(), "Loan repayment processed successfully");
             }else{
                 repaymentRequest.setStatus("FAILED");
