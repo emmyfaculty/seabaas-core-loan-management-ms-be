@@ -648,8 +648,6 @@ public class LoanLiquidationService {
         }
     }
 
-
-
     private boolean isScheduleExpired(LoanRepaymentScheduleModel schedule) {
         return LocalDate.now().isAfter(schedule.getDueDate());
     }
