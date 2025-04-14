@@ -472,7 +472,7 @@ public class LoanRepaymentScheduleService {
                         scheduleStartDate = getRepayemntDueDate(loanDetails, i - 1, dueDate);
                     }
                 } else {
-                    dueDate = getRepayemntDueDate(loanDetails, i + 1, repaymentDate);
+                    dueDate = getRepayemntDueDate(loanDetails, i, repaymentDate);
                     if (i > 0) {
 //                        scheduleStartDate = getRepayemntDueDate(loanDetails, i, dueDate);
                         scheduleStartDate = getRepayemntDueDate(loanDetails, i, repaymentDate);
@@ -655,10 +655,9 @@ public class LoanRepaymentScheduleService {
                         scheduleStartDate = getRepayemntDueDate(loanDetails, i - 1, dueDate);
                     }
                 } else {
-                    dueDate = getRepayemntDueDate(loanDetails, i + 1, repaymentDate);
+                    dueDate = getRepayemntDueDate(loanDetails, i, repaymentDate);
                     if (i > 0) {
-//                        scheduleStartDate = getRepayemntDueDate(loanDetails, i, dueDate);
-                        scheduleStartDate = getRepayemntDueDate(loanDetails, i, repaymentDate);
+                        scheduleStartDate = getRepayemntDueDate(loanDetails, i, dueDate);
                     }
                 }
 
@@ -820,7 +819,7 @@ public class LoanRepaymentScheduleService {
                         scheduleStartDate = getRepayemntDueDate(loanDetails, i - 1, dueDate);
                     }
                 } else {
-                    dueDate = getRepayemntDueDate(loanDetails, i + 1, repaymentDate);
+                    dueDate = getRepayemntDueDate(loanDetails, i, repaymentDate);
                     if (i > 0) {
                         scheduleStartDate = getRepayemntDueDate(loanDetails, i, repaymentDate);
                     }
