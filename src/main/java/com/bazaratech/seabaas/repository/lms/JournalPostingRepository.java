@@ -18,9 +18,10 @@ import java.util.UUID;
 public interface JournalPostingRepository extends JpaRepository<JournalPostingModel, UUID> {
     Optional<JournalPostingModel> findByRequestId(String requestId);
 
-    @Query("SELECT * FROM JournalPostingModel r " +
-            "WHERE r.loanAccount = :loanAccount  AND accountEventEnum = :accountEventEnum ")
-    Optional<JournalPostingModel> findByLoanAccountAndTransactionType(@Param("loanAccount") String loanAccount, AccountEventEnum accountEventEnum);
+    @Query("SELECT r FROM JournalPostingModel r " +
+            "WHERE r.loanAccount = :loanAccount  AND r.transactionType = :transactionType ")
+    Optional<JournalPostingModel> findByLoanAccountAndTransactionType(@Param("loanAccount") String loanAccount,
+                                                                      @Param("transactionType") String transactionType);
 
 
 
