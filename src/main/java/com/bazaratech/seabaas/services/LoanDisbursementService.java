@@ -54,17 +54,18 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
 import lombok.SneakyThrows;
-import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
 import org.modelmapper.ModelMapper;
 import org.springframework.beans.BeanUtils;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.*;
 import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.client.RestTemplate;
 
+import javax.print.attribute.standard.JobHoldUntil;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.sql.Timestamp;
@@ -115,6 +116,11 @@ public class LoanDisbursementService {
     private final CommonUtil commonUtil;
     private final ConsumedPortfolioRepo consumedPortfolioRepo;
     private final JournalPostingRepository journalPostingRepository;
+
+    @Value("${client.integrations.transaction-status-query-uri}")
+    private String getStatusByRequestId;
+    @Value("${client.integrations.transaction-enquiries-endpoint}")
+    private String transactionBaseUrl;
     @Autowired
     private LoggerUtil log;
 
@@ -254,23 +260,87 @@ public class LoanDisbursementService {
                     //if the transaction does not exist, post journal and save the request and response to the table.
                     if (!chargeAndTaxCreditEntries.isEmpty() && !chargeAndTaxDebitEntries.isEmpty()) {
                         Optional<JournalPostingModel> journalPostingModelOptional = journalPostingRepository
-                                .findByLoanAccountAndTransactionType(loanRequest.getLoanAccount(), AccountEventEnum.ChargesAndTaxes);
+                                .findByLoanAccountAndTransactionType(loanRequest.getLoanAccount(), AccountEventEnum.ChargesAndTaxes.name());
 
                         if(journalPostingModelOptional.isPresent()){
+                            JournalPostingModel journalPostingModel = journalPostingModelOptional.get();
                             //check status
-                            JournalStatusCheckDto journalStatusCheckDto = verifyStatusOrThrow(journalPostingModelOptional.get().getRequestId(), AccountEventEnum.ChargesAndTaxes.name());
-                            successfulJournalTransactionIds.add(journalStatusCheckDto.getValue().getTransactionId());
+                            ResponseEntity<String> response = getActualStatus(journalPostingModel.getRequestId());
+                            SingleInquiryResp.Value singleInquiryResp =  handleStatusCheckResponse(response, journalPostingModel);
+                            if (singleInquiryResp != null && singleInquiryResp.getTransactionId() != null) {
+                                successfulJournalTransactionIds.add(singleInquiryResp.getTransactionId());
+                            }else{
+                                log.info("No transaction found for this request id: " + journalPostingModel.getRequestId());
+                            }
                         }else{
+                            //post charges journal
+                            String requestId = UUID.randomUUID().toString();
+                            TransactionJournalDto transactionJournalDto = TransactionJournalDto.builder()
+                                    .requestId(requestId)
+                                    .initiatedBy(loanRequest.getCreatedBy())
+                                    .approvedBy(loanRequest.getReviewedBy())
+                                    .transactionCategory(TRANSACTION_CATEGORY)
+                                    .transactionSource(TRANSACTION_SOURCE)
+                                    .transactionSubSource(TRANSACTION_SUBSOURCE)
+                                    .initiatedByBranchCode(loanRequest.getInitiatorBranch())
+                                    .approvedByBranchCode(loanRequest.getReviewerBranch())
+                                    .thirdPartySource(SYSTEM_NAME)
+                                    .initiatedDate(getUTCDateTimeStamp())
+                                    .currencyCode(loanRequest.getCurrency())
+                                    .approvedDate(getUTCDateTimeStamp())
+                                    .valueDate(txnValueDate)
+                                    .loanContractId(loanRequest.getLoanAccount())
+                                    .isFuture(false)
+                                    .isCrossCurrency(false)
+                                    .creditEntries(chargeAndTaxCreditEntries)
+                                    .debitEntries(chargeAndTaxDebitEntries)
+                                    .daoCode(loanRequest.getRelationshipOfficerCode())
+                                    .build();
+                            journalStatusResponse = postJournalEntry(transactionJournalDto);
 
+                            if (journalStatusResponse != null && journalStatusResponse.is_posting_success()){
+                                log.info("LoanDisbursementService | DisburseLoanToCustomer | Charges and taxes journal posted successfully with transaction ID: {} |" +
+                                                "Proceed to Principal disbursement",
+                                        journalStatusResponse.getTransactionId());
+                                successfulJournalTransactionIds.add(journalStatusResponse.getTransactionId());
+                                //save request and response to table
+                                    saveJournalPostingRequest(transactionJournalDto, journalStatusResponse,
+                                        AccountEventEnum.ChargesAndTaxes.name(), null);
+                            }else{
+                                assert journalStatusResponse != null;
+                                saveJournalPostingRequest(transactionJournalDto, journalStatusResponse,
+                                        AccountEventEnum.ChargesAndTaxes.name(), null);
+                                log.info("LoanDisbursementService | DisburseLoanToCustomer | Charges and taxes journal failed with Request ID: {} ",
+                                        requestId);
+                                throw new BadRequestException("LoanDisbursementService |Charges  and taxes Disbursement Failed with Request id: " +
+                                        requestId);
+                            }
                         }
+                    }
 
+                    //collect principal
+                    Optional<JournalPostingModel> journalPostingModelOptional = journalPostingRepository
+                            .findByLoanAccountAndTransactionType(loanRequest.getLoanAccount(), AccountEventEnum.PrincipalRepayment.name());
+                    if(journalPostingModelOptional.isPresent()){
+                        JournalPostingModel journalPostingModel = journalPostingModelOptional.get();
+                        //check status
+                        ResponseEntity<String> response = getActualStatus(journalPostingModel.getRequestId());
+                        SingleInquiryResp.Value singleInquiryResp =  handleStatusCheckResponse(response, journalPostingModel);
+                        if (singleInquiryResp != null && singleInquiryResp.getTransactionId() != null) {
+                            successfulJournalTransactionIds.add(singleInquiryResp.getTransactionId());
+                        }else{
+                            log.info("No transaction found for this request id: " + journalPostingModel.getRequestId());
+                        }
+                    }else{
+                        //post principal journal
+                        String requestId = UUID.randomUUID().toString();
                         TransactionJournalDto transactionJournalDto = TransactionJournalDto.builder()
-                                .requestId(UUID.randomUUID().toString())
+                                .requestId(requestId)
                                 .initiatedBy(loanRequest.getCreatedBy())
                                 .approvedBy(loanRequest.getReviewedBy())
                                 .transactionCategory(TRANSACTION_CATEGORY)
                                 .transactionSource(TRANSACTION_SOURCE)
-                                .transactionSubSource(TRANSACTION_SUBSOURCE)
+                                .transactionSubSource(loanRequest.getTransactionSubSource())
                                 .initiatedByBranchCode(loanRequest.getInitiatorBranch())
                                 .approvedByBranchCode(loanRequest.getReviewerBranch())
                                 .thirdPartySource(SYSTEM_NAME)
@@ -281,129 +351,67 @@ public class LoanDisbursementService {
                                 .loanContractId(loanRequest.getLoanAccount())
                                 .isFuture(false)
                                 .isCrossCurrency(false)
-                                .creditEntries(chargeAndTaxCreditEntries)
-                                .debitEntries(chargeAndTaxDebitEntries)
+                                .creditEntries(principleDisbursementCreditEntries)
+                                .debitEntries(principleDisbursementDebitEntries)
                                 .daoCode(loanRequest.getRelationshipOfficerCode())
                                 .build();
-
                         journalStatusResponse = postJournalEntry(transactionJournalDto);
-
                         String customerJournalRequestString = objectMapper.writeValueAsString(transactionJournalDto);
-                        //save request in table
-                        String txnId = journalStatusResponse != null ? journalStatusResponse.getTransactionId() : null;
-
-                        saveJournalPostingRequest(transactionJournalDto, journalStatusResponse, customerJournalRequestString,
-                                AccountEventEnum.ChargesAndTaxes.name(), txnId);
 
                         if (journalStatusResponse != null && journalStatusResponse.is_posting_success()){
-                            log.info("LoanDisbursementService | DisburseLoanToCustomer | Charges and taxes journal posted successfully with transaction ID: {} |" +
-                                            "Proceed to Principal disbursement",
+                            log.info("LoanDisbursementService | DisburseLoanToCustomer | Principal journal posted successfully with transaction ID: {}",
                                     journalStatusResponse.getTransactionId());
-                        }else {
-                            //Status check
-                            Optional<JournalPostingModel> journalPostingModelOptional = journalPostingRepository.findByRequestId(transactionJournalDto.getRequestId());
-                            String requestId = transactionJournalDto.getRequestId();
-
-                            if (journalPostingModelOptional.isPresent()) {
-                                JournalPostingModel journalPostingModel = journalPostingModelOptional.get();
-                                // run statusCheck
-                                verifyStatusOrThrow(journalPostingModel.getRequestId(), "Charges and Taxes");
-                            } else {
-                                log.info("Charges and Taxed Disbursement Failed after status check | Request id: {}", requestId);
-                                throw new BadRequestException("Charges and Taxed Disbursement Failed after status check | Request id: " +
-                                        requestId);
-                            }
-
-                        }
-                        assert journalStatusResponse != null;
-                        successfulJournalTransactionIds.add(journalStatusResponse.getTransactionId());
-                    }
-                    //collect principal
-                    TransactionJournalDto transactionJournalDto = TransactionJournalDto.builder()
-                            .requestId(UUID.randomUUID().toString())
-                            .initiatedBy(loanRequest.getCreatedBy())
-                            .approvedBy(loanRequest.getReviewedBy())
-                            .transactionCategory(TRANSACTION_CATEGORY)
-                            .transactionSource(TRANSACTION_SOURCE)
-                            .transactionSubSource(loanRequest.getTransactionSubSource())
-                            .initiatedByBranchCode(loanRequest.getInitiatorBranch())
-                            .approvedByBranchCode(loanRequest.getReviewerBranch())
-                            .thirdPartySource(SYSTEM_NAME)
-                            .initiatedDate(getUTCDateTimeStamp())
-                            .currencyCode(loanRequest.getCurrency())
-                            .approvedDate(getUTCDateTimeStamp())
-                            .valueDate(txnValueDate)
-                            .loanContractId(loanRequest.getLoanAccount())
-                            .isFuture(false)
-                            .isCrossCurrency(false)
-                            .creditEntries(principleDisbursementCreditEntries)
-                            .debitEntries(principleDisbursementDebitEntries)
-                            .daoCode(loanRequest.getRelationshipOfficerCode())
-                            .build();
-                    String customerJournalRequestString = objectMapper.writeValueAsString(transactionJournalDto);
-                    journalStatusResponse = postJournalEntry(transactionJournalDto);
-                    successfulJournalTransactionIds.add(journalStatusResponse.getTransactionId());
-
-                    String principalTxnId = journalStatusResponse != null ? journalStatusResponse.getTransactionId() : null;
-
-                    saveJournalPostingRequest(transactionJournalDto, journalStatusResponse, customerJournalRequestString,
-                            "principal", principalTxnId);
-                    if (journalStatusResponse != null && journalStatusResponse.is_posting_success()){
-                        log.info("LoanDisbursementService | DisburseLoanToCustomer | Principal journal posted successfully with transaction ID: {} |" +
-                                        "Proceed to Principal disbursement",
-                                journalStatusResponse.getTransactionId());
-                    }else {
-                        //Status check
-                        Optional<JournalPostingModel> journalPostingModelOptional = journalPostingRepository.findByRequestId(transactionJournalDto.getRequestId());
-                        String requestId = transactionJournalDto.getRequestId();
-
-                        if (journalPostingModelOptional.isPresent()) {
-                            JournalPostingModel journalPostingModel = journalPostingModelOptional.get();
-                            // run statusCheck
-                            verifyStatusOrThrow(journalPostingModel.getRequestId(), "Principal");
-                        } else {
-                            log.info("Principal Disbursement Failed after status check | Request id: {}", requestId);
-                            throw new BadRequestException("Principal Disbursement Failed after status check | Request id: " +
+                            successfulJournalTransactionIds.add(journalStatusResponse.getTransactionId());
+                            //save request and response to table
+                            saveJournalPostingRequest(transactionJournalDto, journalStatusResponse,
+                                    AccountEventEnum.PrincipalRepayment.name(), null);
+                        }else{
+                            assert journalStatusResponse != null;
+                            saveJournalPostingRequest(transactionJournalDto, journalStatusResponse,
+                                    AccountEventEnum.PrincipalRepayment.name(), null);
+                            log.info("LoanDisbursementService | DisburseLoanToCustomer | Principal journal failed with Request ID: {} ",
+                                    requestId);
+                            throw new BadRequestException("LoanDisbursementService | Principal Disbursement Failed with Request id: " +
                                     requestId);
                         }
 
-                    }
-
                         //sb: logic to disburse loan that has equity contribution.
-                    if (isEquityContributionSufficientlyFunded
-                            && loanRequest.isEquityContributionRequired() && (loanRequest.getDisbursementAccountSource().equals(DisbursementAccountSourceEnum.ACCOUNT_INFORMATION_OF_ANY_OTHER_CUSTOMER) ||
-                            loanRequest.getDisbursementAccountSource().equals(DisbursementAccountSourceEnum.SUSPENSE_ACCOUNT))) {
-                        log.info("LoanDisbursementService | disburseLoanInTranchesToCustomer | TRANSFER THE PRINCIPAL LOAN AMOUNT TO CUSTOMER'S OTHER ACCOUNT");
-                        journalStatusResponse = transferEquityContributionAndPrincipalAmountToCustomerOtherAccount(loanRequest, chargeAndTaxCreditEntries, chargeAndTaxDebitEntries, equityContributionModels);
-                        successfulJournalTransactionIds.add(journalStatusResponse.getTransactionId());
-                    }
+                        if (isEquityContributionSufficientlyFunded
+                                && loanRequest.isEquityContributionRequired() && (loanRequest.getDisbursementAccountSource().equals(DisbursementAccountSourceEnum.ACCOUNT_INFORMATION_OF_ANY_OTHER_CUSTOMER) ||
+                                loanRequest.getDisbursementAccountSource().equals(DisbursementAccountSourceEnum.SUSPENSE_ACCOUNT))) {
+                            log.info("LoanDisbursementService | disburseLoanInTranchesToCustomer | TRANSFER THE PRINCIPAL LOAN AMOUNT TO CUSTOMER'S OTHER ACCOUNT");
+                            journalStatusResponse = transferEquityContributionAndPrincipalAmountToCustomerOtherAccount(loanRequest, chargeAndTaxCreditEntries, chargeAndTaxDebitEntries, equityContributionModels);
+                            successfulJournalTransactionIds.add(journalStatusResponse.getTransactionId());
+                        }
 
-                    if (journalStatusResponse != null && journalStatusResponse.is_posting_success()) {
-                        try {
-                            persistLoanUpdates(loanRequest, tranches,
-                                    loanMap, auditMetaInfoDto, updatedTranchModels, journalStatusResponse,
-                                    customerJournalRequestString, equityContributionModels, chargeAndTaxModels);
-                        } catch (Exception exception) {
-                            log.error("LoanDisbursementService | disburseLoanInTranchesToCustomer | Exception occurred while persisting loan disbursements update into the database | Exception details: {}",
-                                    exception.getLocalizedMessage());
-                            int index = 0;
-                            if (successfulJournalTransactionIds != null && successfulJournalTransactionIds.size() > 0) {
-                                while (index < successfulJournalTransactionIds.size()) {
-                                    journalReversal(successfulJournalTransactionIds.get(index));
-                                    index++;
+                        if (journalStatusResponse != null && journalStatusResponse.is_posting_success()) {
+                            try {
+                                persistLoanUpdates(loanRequest, tranches,
+                                        loanMap, auditMetaInfoDto, updatedTranchModels, journalStatusResponse,
+                                        customerJournalRequestString, equityContributionModels, chargeAndTaxModels);
+                            } catch (Exception exception) {
+                                log.error("LoanDisbursementService | disburseLoanInTranchesToCustomer | Exception occurred while persisting loan disbursements update into the database | Exception details: {}",
+                                        exception.getLocalizedMessage());
+                                int index = 0;
+                                if (successfulJournalTransactionIds != null && successfulJournalTransactionIds.size() > 0) {
+                                    while (index < successfulJournalTransactionIds.size()) {
+                                        journalReversal(successfulJournalTransactionIds.get(index));
+                                        index++;
+                                    }
                                 }
+                                updateConsumedPortfolioLimit(modelMapper.map(loanRequest,LoanDto.class), consumedPortfolioRepo);
+                                throw new InternalErrorException(exception.getMessage());
                             }
-                            updateConsumedPortfolioLimit(modelMapper.map(loanRequest,LoanDto.class), consumedPortfolioRepo);
-                            throw new InternalErrorException(exception.getMessage());
+                        } else {
+                            if (!loanRequest.isPlacement()) {
+                                loanRequest.setLoanAccount(null);
+                            }
+                            loanRequestRepository.save(loanRequest);
+                            log.error("LoanDisbursementService | disburseLoanInTranchesToCustomer | Disbursement Failed. Journal posting could not be completed: error: {} ",
+                                    journalStatusResponse.getError_message());
+                            throw new InternalErrorException("Disbursement Failed. Journal posting could not be completed: error: " + journalStatusResponse.getError_message());
                         }
-                    } else {
-                        if (!loanRequest.isPlacement()) {
-                            loanRequest.setLoanAccount(null);
-                        }
-                        loanRequestRepository.save(loanRequest);
-                        log.error("LoanDisbursementService | disburseLoanInTranchesToCustomer | Disbursement Failed. Journal posting could not be completed: error: {} ",
-                                journalStatusResponse.getError_message());
-                        throw new InternalErrorException("Disbursement Failed. Journal posting could not be completed: error: " + journalStatusResponse.getError_message());
+
                     }
 
                 }
@@ -1440,12 +1448,19 @@ public class LoanDisbursementService {
 
     public void saveJournalPostingRequest(TransactionJournalDto dto,
                                           JournalResponseStatus responseStatus,
-                                          String requestJson, String transactionType, String transactionId) throws JsonProcessingException {
+                                          String transactionType, JournalPostingModel oldJournalRecord) throws JsonProcessingException {
 
         String journalResponseJson = objectMapper.writeValueAsString(responseStatus);
+        String journalRequestJson = objectMapper.writeValueAsString(dto);
 
         TransactionJournalDto.DebitEntries debit = dto.getDebitEntries().get(0); // assuming 1 entry
         TransactionJournalDto.CreditEntries credit = dto.getCreditEntries().get(0); // assuming 1 entry
+
+        if (oldJournalRecord != null && !oldJournalRecord.getIsDeleted()) {
+            oldJournalRecord.setIsDeleted(true);
+            oldJournalRecord.setUpdatedAt(LocalDateTime.now());
+            journalPostingRepository.save(oldJournalRecord);
+        }
 
         JournalPostingModel journal = JournalPostingModel.builder()
                 .requestId(dto.getRequestId())
@@ -1454,7 +1469,6 @@ public class LoanDisbursementService {
                 .initiatedByBranchCode(dto.getInitiatedByBranchCode())
                 .approvedByBranchCode(dto.getApprovedByBranchCode())
                 .initiatedDate(dto.getInitiatedDate())
-                .approvedDate(dto.getApprovedDate())
                 .currency(dto.getCurrencyCode())
                 .loanAccount(dto.getLoanContractId())
                 .debitAccountNumber(debit.getDebitAccountNumber())
@@ -1463,29 +1477,28 @@ public class LoanDisbursementService {
                 .creditAccountNumber(credit.getCreditAccountNumber())
                 .creditNarration(credit.getCreditNarration())
                 .creditAmount(credit.getCreditAmount())
-                .responseMessage(requestJson)
-                .transactionId(transactionId)
-                .responseErrorMessage(responseStatus.getError_message())
-                .responseDescription(journalResponseJson)
-                .paymentStatus(responseStatus.is_posting_success())
-                .dateCreated(LocalDateTime.now())
+                .responseMessage(journalResponseJson)
+                .transactionId(responseStatus.getTransactionId())
+                .requestDescription(journalRequestJson)
+                .paymentStatus(responseStatus.is_posting_success()
+                        ? "SUCCESSFUL" : "FAILED")
                 .isDeleted(false)
-                .lmPostedDate(LocalDateTime.now())
+                .valueDate(dto.getValueDate())
+                .createdAt(LocalDateTime.now())
                 .build();
         journalPostingRepository.save(journal);
-
     }
 
-    private ResponseEntity<JournalStatusCheckDto> statusCheck(String requestId) {
-        ResponseEntity<JournalStatusCheckDto> response = null;
+    private ResponseEntity<String> getActualStatus(String requestId) {
+        ResponseEntity<String> response = null;
         try {
-            String url = String.format("%s?RequestId=%s", journalConfig.getJournalPostingQueryUrl(), requestId);
+            String url = String.format("%s%s?RequestId=%s%s", transactionBaseUrl, getStatusByRequestId, requestId, 1);
             log.info("Status check URL: {} ", url);
             RestTemplate restTemplate = new RestTemplate();
             HttpHeaders headers = new HttpHeaders();
             headers.setContentType(MediaType.APPLICATION_JSON);
             HttpEntity<String> requestEntity = new HttpEntity<>("", headers);
-            response = restTemplate.exchange(url, HttpMethod.GET, requestEntity, JournalStatusCheckDto.class);
+            response = restTemplate.exchange(url, HttpMethod.GET, requestEntity, String.class);
             log.info("Response for Status check| Request Id:: {} | Response:: {} ", requestId,
                     objectMapper.writeValueAsString(response));
         } catch (Exception e) {
@@ -1494,15 +1507,88 @@ public class LoanDisbursementService {
         return response;
     }
 
-    public JournalStatusCheckDto verifyStatusOrThrow(String requestId, String txnType) {
-        ResponseEntity<JournalStatusCheckDto> response = statusCheck(requestId);
-        if (response != null && response.getBody() != null &&
-                response.getBody().isSuccess() && "000".equals(response.getBody().getResponseCode())) {
-            log.info("Journal posted successfully via fallback for {} txn with ID {}", txnType, requestId);
-        } else {
-            throw new InternalErrorException(txnType + " journal posting failed: fallback status check unsuccessful.");
+    private SingleInquiryResp.Value handleStatusCheckResponse(ResponseEntity<String> response, JournalPostingModel trans) {
+        if (response == null || !response.getStatusCode().is2xxSuccessful()) {
+            handleErrorResponse(response);
+            return null;
         }
-        return response.getBody();
+        try {
+//            JournalPostingModel journalPostingModel = new JournalPostingModel();
+            SingleInquiryResp jPResp = objectMapper.readValue(response.getBody(),
+                    SingleInquiryResp.class);
+
+            if (jPResp == null) {
+                log.warn("Status check response is null");
+                return null;
+            }
+            //SUCCESS
+            if (jPResp.isSuccess() && jPResp.getResponseCode().equals("000")) {
+
+                List<SingleInquiryResp.Value> valueList = jPResp.getValue();
+
+                for (SingleInquiryResp.Value item : valueList) {
+
+                    if (Objects.equals(item.getRequestId(), trans.getRequestId() +"1")) {
+                        String resp = objectMapper.writeValueAsString(item);
+                        if (item.getTransactionIndex() != null  && item.isPosted() && item.getTransactionId() != null) {
+
+                            // Recreate the DTO from stored request JSON
+                            TransactionJournalDto dto = objectMapper.readValue(trans.getRequestDescription(), TransactionJournalDto.class);
+
+                            JournalResponseStatus responseStatus = JournalResponseStatus.builder()
+                                    .transactionId(item.getTransactionId())
+                                    .is_posting_success(true)
+                                    .build();
+                            saveJournalPostingRequest(dto, responseStatus,
+                                    trans.getTransactionType(), trans);
+
+                            log.info("Request Id {} was successful and it is now updated to SUCCESSFUL:",
+                                    trans.getRequestId());
+                        } else {
+                            // Recreate the DTO from stored request JSON
+                            TransactionJournalDto dto = objectMapper.readValue(trans.getRequestDescription(), TransactionJournalDto.class);
+                            JournalResponseStatus responseStatus = JournalResponseStatus.builder()
+                                    .is_posting_success(false)
+                                    .build();
+                            saveJournalPostingRequest(dto, responseStatus,
+                                    trans.getTransactionType(), trans);
+                            log.info("Request Id {} has no transaction id, updated status to FAILED",
+                                    trans.getRequestId());
+                        }
+                        return item;
+                    }
+                }
+            }else if (jPResp.getResponseCode().equals("003")) {
+                // Recreate the DTO from stored request JSON
+                TransactionJournalDto dto = objectMapper.readValue(trans.getRequestDescription(), TransactionJournalDto.class);
+                JournalResponseStatus responseStatus = JournalResponseStatus.builder()
+                        .is_posting_success(false)
+                        .build();
+                saveJournalPostingRequest(dto, responseStatus,
+                        trans.getTransactionType(), trans);
+                log.info("Request Id {} actually failed, updated status to FAILED",
+                        trans.getRequestId());
+            }
+        } catch (JsonProcessingException e) {
+            log.error("Json processing error: ", e);
+            //throw new RuntimeException(e);
+        } catch (Exception e) {
+            log.error("Unable to decode the response due to JSON parsing error: {}", response.getBody(), e);
+        }
+        return null;
     }
+
+
+    public void handleErrorResponse(ResponseEntity<String> response) {
+        if (response == null) {
+            log.info("No response received from the server");
+        } else if (response.getStatusCode().is4xxClientError()) {
+            log.error("Invalid or expired token");
+        } else {
+            log.error("Oops! An error occurred while processing your request. Kindly contact the systems administrator");
+        }
+    }
+
+
 
 }
