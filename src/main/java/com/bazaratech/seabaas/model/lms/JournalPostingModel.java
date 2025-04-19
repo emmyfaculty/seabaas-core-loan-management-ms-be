@@ -6,6 +6,7 @@ import org.hibernate.annotations.GenericGenerator;
 
 import java.io.Serializable;
 import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.UUID;
 
@@ -76,58 +77,33 @@ public class JournalPostingModel implements Serializable {
     @Column(name = "lm_response_message", columnDefinition = "text")
     private String responseMessage;
 
-    @Column(name = "lm_status_response_message", columnDefinition = "text")
-    private String statusResponseMessage;
-
-    @Column(name = "lm_single_response_message", columnDefinition = "text")
-    private String singleResponseMessage;
-
     @Column(name = "lm_response_code")
     private String responseCode;
 
-    @Column(name = "lm_response_error_message")
-    private String responseErrorMessage;
-
-    @Column(name = "lm_response_description", columnDefinition = "text")
-    private String responseDescription;
-
-    @Column(name = "lm_post_count")
-    private int postedCount;
+    @Column(name = "lm_request_description", columnDefinition = "text")
+    private String requestDescription;
 
     @Column(name = "lm_payment_status")
-    private boolean paymentStatus;
+    private String paymentStatus;
 
     @Column(name = "lm_cob_date")
     private String lmCobDate;
 
     @Column(name = "lm_is_deleted")
-    private boolean isDeleted;
-
-    @Basic(optional = false)
-    @Column(name = "lm_date_created")
-    @Temporal(TemporalType.TIMESTAMP)
-    private LocalDateTime dateCreated;
+    private Boolean isDeleted = false;
 
     @Basic(optional = false)
     @Column(name = "lm_initiated_date")
     private String initiatedDate;
 
-    @Basic(optional = false)
-    @Column(name = "lm_approved_date")
-    private String approvedDate;
+    @Column(name = "lm_value_date")
+    private String valueDate;
 
-    @Column(name = "lm_posted_date")
-    @Temporal(TemporalType.TIMESTAMP)
-    private LocalDateTime lmPostedDate;
+    @Column(name = "created_at")
+    private LocalDateTime createdAt;
 
-    @Column(name = "lm_updated_date")
-    @Temporal(TemporalType.TIMESTAMP)
-    private LocalDateTime updatedDate;
-
-
-    @Column(name = "lm_posted_response_date")
-    @Temporal(TemporalType.TIMESTAMP)
-    private LocalDateTime lmPostedRespDate;
+    @Column(name = "lm_updated_at")
+    private LocalDateTime updatedAt;
 
 }
 
